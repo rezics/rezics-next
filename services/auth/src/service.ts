@@ -63,6 +63,7 @@ import { createAuthenticatorStore } from './authenticator.ts';
 import { securityInventory, type SecurityInventoryInput } from './security-inventory.ts';
 import { securityActivity, reviewSecurityActivity, securityActivityPending } from './security-activity.ts';
 import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
+import { accountData } from './account-data.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
 import { normalizeConsentRequestedScopes, parseConsentRequestedScopes, projectConsentPage } from './consent-page.ts';
 import { signInPage, type SignInPageViewer } from './signin-page.ts';
@@ -2940,6 +2941,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const activityReview = url.pathname === '/security-activity/review';
       const activityRead = url.pathname === '/security-activity';
       const identityRead = url.pathname === '/account-identity';
+      const exportRead = url.pathname === '/account-data';
       const signInPageRead = url.pathname === '/signin/page';
       const recoveryPageRead = url.pathname === '/recovery/page';
       const securityRead = url.pathname === '/security-page';
@@ -2949,6 +2951,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           inventoryRead ||
           consentRead ||
           identityRead ||
+          exportRead ||
           activityRead ||
           activityReview ||
           signInPageRead ||
@@ -3073,7 +3076,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const protocol = await website.handler(request, deadline);
         if (protocol) return protocol;
         if (url.origin !== options.issuer || (url.search && !inventoryRead && !consentRead)) throw new Denied(400);
-        if (identityRead || activityRead || activityReview) {
+        if (identityRead || activityRead || activityReview || exportRead) {
           if (
             request.method !== 'POST' ||
             request.headers.get('origin') !== options.issuer ||
@@ -3087,11 +3090,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             fields(body, home ? ['activity'] : []);
             return respond(await readAccountIdentity(request.headers, home));
           }
-          fields(body, activityReview ? ['account_id', 'revision'] : []);
+          fields(
+            body,
+            exportRead ? ['account_id', 'category', 'cursor'] : activityReview ? ['account_id', 'revision'] : [],
+          );
           return respond(
             await readSecurityInventory<Record<string, unknown>>({ headers: request.headers }, async (binding) => {
               const viewer = await interactiveViewer(request.headers);
               if (viewer.id !== binding.sessionId || viewer.proof.account_id !== binding.accountId) throw new Denied();
+              if (exportRead) return accountData(database, inventory, scopeLimit, binding, body, trustedNowSeconds);
               if (!activityReview) return securityActivity(database, binding.accountId);
               if (body.account_id !== binding.accountId) throw new Denied(409);
               if (

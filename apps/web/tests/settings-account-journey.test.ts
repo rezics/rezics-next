@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { AccountSafetyCard } from '../src/settings/account-safety';
-import { accountSafetyLinks, securityHrefFromIssuer } from '../src/settings/account-safety-links';
+import { accountDataHref, accountSafetyLinks, securityHrefFromIssuer } from '../src/settings/account-safety-links';
 import { SectionsNavigation, selectedSettingsSection, settingsSections } from '../src/settings/sections-navigation';
 import { csrfTokenFromRequest, csrfTokenMatches, isAllowedSiteOrigin, newCsrfToken } from '../src/session/csrf';
 import { createKernelClient } from '@rezics/client';
@@ -88,6 +88,7 @@ test('Phone and desktop users can navigate directly to every available settings 
 test('Account safety uses the configured Auth security and account-delete pages and never fabricates deletion completion', () => {
   const security = securityHrefFromIssuer('https://accounts.example.test:8443/oidc');
   expect(security).toBe('https://accounts.example.test:8443/security');
+  expect(accountDataHref(security)).toBe('https://accounts.example.test:8443/data');
   const html = account(security);
   expect(hrefs(html)).toEqual([
     'https://accounts.example.test:8443/security',
@@ -113,6 +114,7 @@ test.each([
 ])('unusable issuer %s leaves security and deletion unavailable', (issuer) => {
   const security = securityHrefFromIssuer(issuer);
   expect(security).toBeNull();
+  expect(accountDataHref(security)).toBeNull();
   const html = account(security);
   expect(hrefs(html)).toEqual([]);
   expect(html).toContain('role="status"');
@@ -122,6 +124,8 @@ test.each([
 test('only the configured security page can supply the deletion origin; the BFF loopback exception stays local', () => {
   expect(accountSafetyLinks('https://accounts.example.test/security?return_to=https://untrusted.example')).toBeNull();
   expect(accountSafetyLinks('https://accounts.example.test/other')).toBeNull();
+  expect(accountDataHref('https://accounts.example.test/security?account_id=someone')).toBeNull();
+  expect(accountDataHref('https://accounts.example.test/other')).toBeNull();
   expect(accountSafetyLinks('http://auth.example.test/security')).toBeNull();
   expect(accountSafetyLinks('/security')).toBeNull();
   for (const host of ['localhost', '127.0.0.1', '[::1]']) {
@@ -361,6 +365,119 @@ test('the account file contains only selected owner values and is withheld after
   expect(paths).toEqual(['/v1/accounts/immutable-account/preferences']);
   current = { ...current, csrfToken: newCsrfToken() };
   expect(await read(accountId)).toEqual({ state: 'denied' });
+});
+
+test('watch parts resume only unfinished kinds and never put native cursors or commands in the file', async () => {
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { parseAccountExport } = await import('../src/settings/account-export');
+  const { loadAccountExport } = await import('../src/settings/account-export-data');
+  const { default: preferences } = await import('../src/kernel/recorded/settings-preferences.json');
+  const accountId = '01900000-0000-7000-8000-000000000001';
+  const csrfToken = newCsrfToken();
+  const credential = { status: 'active', subject: accountId, accessToken: 'private-owner', csrfToken };
+  let current = { signedIn: true, subject: accountId, csrfToken };
+  const env = accountSession({ credential: async () => credential, signedIn: async () => current });
+  const reads: Array<[string, string | null]> = [];
+  let preferenceReads = 0;
+  let mode = 'normal';
+  const client = (authorization: string) =>
+    createKernelClient('https://kernel.example.test', {
+      headers: { authorization },
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        expect(request.headers.get('authorization')).toBe('Bearer private-owner');
+        if (url.pathname.endsWith('/preferences')) {
+          preferenceReads++;
+          return Response.json(preferences);
+        }
+        expect(url.pathname).toBe(`/v1/accounts/${accountId}/watches`);
+        expect(url.searchParams.get('limit')).toBe('20');
+        const kind = url.searchParams.get('kind')!;
+        const cursor = url.searchParams.get('cursor');
+        reads.push([kind, cursor]);
+        if (mode === 'failure') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+        if (mode === 'stale') return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+        const page = cursor ? Number(cursor.slice('private-page-'.length)) : 0;
+        const more = kind === 'thread' && page < 5;
+        const items = Array.from({ length: more ? 20 : kind === 'thread' ? 1 : 0 }, (_, index) => {
+          const id = '01900000-0000-7000-8000-' + String(10 + page * 20 + index).padStart(12, '0');
+          return {
+            id,
+            kind,
+            revision: 1,
+            createdAt: '2026-11-03T10:00:00.000Z',
+            state: 'unavailable',
+            command: { watchId: id, kind, expectedRevision: 1 },
+          };
+        });
+        return Response.json({
+          viewer: { state: 'current', accountId },
+          actions: { remove: 'available' },
+          items,
+          next: mode === 'loop' ? cursor : more ? `private-page-${page + 1}` : null,
+        });
+      }) as typeof fetch,
+    });
+  const run = (input: unknown, token = csrfToken) =>
+    loadAccountExport(
+      new Request('https://site.example.test/en/settings', {
+        method: 'POST',
+        headers: {
+          cookie: `__Host-rezics_session=${'a'.repeat(43)}`,
+          origin: 'https://site.example.test',
+          'X-CSRF-Token': token,
+        },
+      }),
+      env,
+      parseAccountExport(input),
+      client,
+    );
+
+  const first = await run({ accountId, categories: ['preferences', 'watches'] });
+  if (first.state !== 'ready' || !first.next) throw new Error('Missing continuation');
+  expect(first.next).toEqual({ part: 2, thread: 'private-page-5', publication: null });
+  expect(reads).toHaveLength(6);
+  expect(JSON.parse(first.json).data.watches.thread.items).toHaveLength(100);
+  expect(JSON.parse(first.json).data.watches.thread.truncated).toBe(true);
+  expect(first.json).not.toMatch(/private-page-|private-owner|command|csrfToken/);
+  const resume = { accountId, categories: ['watches'], continuation: first.next };
+  expect(() => parseAccountExport({ ...resume, categories: ['preferences', 'watches'] })).toThrow();
+  for (const thread of [null, '', 'a'.repeat(4097)]) {
+    expect(() => parseAccountExport({ ...resume, continuation: { ...first.next, thread } })).toThrow();
+  }
+  expect(await run(resume, newCsrfToken())).toEqual({ state: 'denied' });
+  expect(await run({ ...resume, accountId: 'another' })).toEqual({ state: 'denied' });
+  expect(reads).toHaveLength(6);
+
+  mode = 'failure';
+  expect(await run(resume)).toEqual({ state: 'unavailable', categories: ['watches'] });
+  mode = 'normal';
+  const last = await run(resume);
+  if (last.state !== 'ready') throw new Error('Missing last part');
+  expect(last.next).toBeNull();
+  expect(reads.slice(6)).toEqual([
+    ['thread', 'private-page-5'],
+    ['thread', 'private-page-5'],
+  ]);
+  expect(preferenceReads).toBe(1);
+  expect(last.json).not.toMatch(/private-page-|private-owner|command|csrfToken/);
+  expect(JSON.parse(last.json)).toMatchObject({ part: 2, categories: ['watches'] });
+  expect(JSON.parse(last.json).data).toEqual({
+    watches: {
+      thread: {
+        items: [{ subscriptionId: expect.any(String), createdAt: expect.any(String), target: null }],
+        truncated: false,
+      },
+    },
+  });
+  mode = 'stale';
+  expect(await run(resume)).toEqual({ state: 'invalid_cursor' });
+  mode = 'loop';
+  expect(await run(resume)).toEqual({ state: 'invalid_cursor' });
+  mode = 'normal';
+  current = { ...current, csrfToken: newCsrfToken() };
+  expect(await run(resume)).toEqual({ state: 'denied' });
 });
 
 test('the prepared preference loader carries only an established native account identity, including failures', async () => {

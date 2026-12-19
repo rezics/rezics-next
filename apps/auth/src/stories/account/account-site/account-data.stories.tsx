@@ -1,0 +1,80 @@
+import { useMemo } from 'react';
+import { parseAccountData } from '../../../account-data';
+import { AccountData } from '../../../account-data-view';
+import type { AccountDataPorts } from '../../../account-data-session';
+import { AuthShell } from '../../../frame';
+import { authLocale, reviewParameters } from '../../support/auth-story';
+
+type Scenario = 'personal' | 'signed-out' | 'denied' | 'blocked' | 'expired' | 'changed';
+const viewer = { kind: 'ready', accountId: 'sample-account', email: 'reader@example.test' } as const;
+const at = '2026-12-18T10:00:00.000Z';
+
+function Example({ scenario }: { scenario: Scenario }) {
+  const ports = useMemo<AccountDataPorts>(
+    () => ({
+      identity: async () => (scenario === 'signed-out' || scenario === 'denied' ? { kind: scenario } : viewer),
+      request: async (input) => {
+        if (scenario === 'changed') return { kind: 'changed' };
+        if (scenario === 'expired' && input.cursor) return { kind: 'expired' };
+        const next = input.category === 'connections' && !input.cursor ? 'a'.repeat(64) : null;
+        const items = {
+          activity: [{ kind: 'sign_in', at }],
+          connections: [
+            {
+              client_id: input.cursor ? 'city-guide' : 'reader',
+              display_name: input.cursor ? 'City guide' : 'Reading companion',
+              granted: ['openid'],
+              status: 'current',
+              reducible: true,
+              pending_reduction: false,
+            },
+          ],
+          apps: [],
+        };
+        return parseAccountData(input, {
+          file: {
+            format: 'rezics-auth',
+            version: 1,
+            account_id: viewer.accountId,
+            exported_at: at,
+            category: input.category,
+            has_more: !!next,
+            items: items[input.category],
+          },
+          next,
+        });
+      },
+      download: () => scenario !== 'blocked',
+    }),
+    [scenario],
+  );
+  return (
+    <AuthShell>
+      <AccountData key={scenario} {...ports} />
+    </AuthShell>
+  );
+}
+
+export default {
+  title: 'Account/Account Site/Account Data',
+  id: 'account-site-data',
+  component: Example,
+  parameters: {
+    ...reviewParameters,
+    docs: {
+      story: { inline: false },
+      description: {
+        component:
+          'Simulated local downloads. Connected apps has two parts. Try the second part in the expired example to restart from the beginning.',
+      },
+    },
+  },
+  decorators: [authLocale],
+};
+
+export const Personal = { args: { scenario: 'personal' } };
+export const ExpiredContinuation = { args: { scenario: 'expired' } };
+export const BrowserBlocked = { args: { scenario: 'blocked' } };
+export const AccountChanged = { args: { scenario: 'changed' } };
+export const SignedOut = { args: { scenario: 'signed-out' } };
+export const Denied = { args: { scenario: 'denied' } };

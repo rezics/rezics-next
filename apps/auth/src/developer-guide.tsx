@@ -1,4 +1,5 @@
-import { CodeXml } from 'lucide-react';
+import { CodeXml, Download } from 'lucide-react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { authFocusClass } from './auth-task-view';
 import { useHydrated } from './button';
 import { developerMessages } from './developer-messages';
@@ -18,6 +19,8 @@ export function DeveloperGuide() {
   const t = developerMessages(locale);
   const origin = websiteOrigin(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com');
   const hydrated = useHydrated();
+  const reader = typeof __CONNECT_READER__ === 'undefined' ? null : __CONNECT_READER__;
+  const issuer = hydrated ? window.location.origin + '/connect' : '';
   return (
     <aside
       id="guide"
@@ -29,6 +32,29 @@ export function DeveloperGuide() {
         <CodeXml aria-hidden="true" size={20} />
         {t.guide}
       </h2>
+      {reader ? (
+        <NativeDisclosure label={t.tryLogin}>
+          <div className="grid min-w-0 gap-3 py-2">
+            <p>{t.localClient}</p>
+            <code dir="ltr" className="select-all text-xs">
+              http://127.0.0.1:4317/return
+            </code>
+            <a
+              href={reader.href}
+              download="server.ts"
+              className={'flex min-h-11 items-center gap-2 underline underline-offset-4 ' + authFocusClass}
+            >
+              <Download aria-hidden="true" className="size-4 shrink-0" /> {t.downloadExample}
+            </a>
+            <p>{t.runExample}</p>
+            {issuer && /^https?:\/\/(?:[a-zA-Z0-9.-]+|\[[a-f0-9:]+\])(?::\d+)?\/connect$/.test(issuer) ? (
+              <pre dir="ltr" className="rounded-lg bg-background p-3 text-xs/relaxed whitespace-pre-wrap wrap-anywhere">
+                <code>{`bun add openid-client@${reader.version}\nREZICS_CLIENT_ID='app-…' REZICS_ISSUER='${issuer}' bun server.ts`}</code>
+              </pre>
+            ) : null}
+          </div>
+        </NativeDisclosure>
+      ) : null}
       <p>{t.publicClient}</p>
       <dl className="grid gap-2">
         <div className="mb-1">

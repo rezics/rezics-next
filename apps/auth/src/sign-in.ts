@@ -109,6 +109,6 @@ export function signInTarget(query: string, origin?: string): string {
   // Only a listed path is honoured, so return_to can never name another origin or an arbitrary page.
   const developer = developerReturn(returnTo);
   if (developer) return localTarget(developer);
-  if (returnTo === '/device' || returnTo === '/activity') return localTarget(returnTo);
+  if (returnTo === '/device' || returnTo === '/activity' || returnTo === '/data') return localTarget(returnTo);
   return localTarget(STEP_UP_RETURN_PATHS.find((path) => path === returnTo) ?? DEFAULT_RETURN_PATH);
 }

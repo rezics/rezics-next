@@ -20,6 +20,8 @@ test('sign-in page projects installed methods and a safe interactive continuatio
 
 test('sign-in page bounds its query and drops unsafe local returns', () => {
   expect(signInPage('return_to=https%3A%2F%2Fevil.example', origin, signedOut)?.continuation.href).toBe('/security');
+  expect(signInPage('return_to=%2Fdata', origin, signedOut)?.continuation.href).toBe('/data');
+  expect(signInPage('return_to=%2Fdata%3Fcategory%3Dapps', origin, signedOut)?.continuation.href).toBe('/security');
   expect(signInPage('x'.repeat(4097), origin, signedOut)).toBeNull();
 });
 

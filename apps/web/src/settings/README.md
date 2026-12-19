@@ -55,27 +55,42 @@ page as the encyclopedia. Settings never loads the author's proposal list.
 ## Download my data
 
 Open **Settings → Account → Download my data** on your personal account. Choose any combination of
-profile, saved preferences and watches, then choose **Download selected data**. Keep the JSON file private.
-Sign-in details, posts, messages and orders are outside this export. Use the
-[privacy contact](../features/feed/community-feed-layout.tsx) to request other records, including after
-account deletion. Managed accounts do not offer this action.
+profile, saved preferences and watches, then choose **Download selected data**. Keep every JSON file private.
+Managed accounts do not offer this action.
 
-The account file `rezics-account.json` identifies the account, export time, format `rezics-account`,
-version 1, private audience and `fullExport: false`. Only selected categories appear under `data`.
+Without watches, the file is `rezics-account.json`. A download with watches starts at
+`rezics-account-part-1.json`. If more watches remain, choose **Download watches, part 2** and continue
+one file at a time until the page identifies the last part. Keep the files in the same set together.
+Closing the download section, changing categories, leaving Account or replacing the session clears the
+position. **Start over** returns to the first part. A failed continuation offers the same part again.
+If the position is invalid or has expired, restart with a new set of files.
+
+Every account file identifies the account, export time, format `rezics-account`, version 1, private
+audience and `fullExport: false`. The `categories` field lists only the data in that file.
 
 - `profile` includes the handle, display name, biography, links, avatar reference and public activity choices.
 - `preferences` includes reading, notifications, Library views, editor and sidebar settings confirmed by
   the current account read. Browser-only preferences and unsaved drafts stay on the device.
-- `watches` covers up to five pages of 20 subscriptions per kind, including empty continuation pages.
-  A concealed target remains null. Each kind has its own `truncated` flag and the page warns if more exist.
+- Each watch file has a numeric `part`. Under `data.watches`, each included kind has `items` and
+  `truncated`. A true flag means more pages remain for that kind. The first part reads both `thread`
+  and `publication`. Later parts contain only the unfinished kinds. A concealed target remains null.
+  These pages reflect the current inventory at each read. Changes during the download can affect later parts.
 
 One deliberate download sends one private, uncached POST. The server checks the origin, CSRF token and
 expected account against the session. It uses one native read for each selected profile or preferences
-category and at most ten reads for watches, all within one ten-second deadline. It checks the current
-session again before returning any bytes. If a category fails, retry or clear that selection. A failed
-read never produces an apparently empty category. The browser checks the original owner before dispatch
-and delivery. Closing the disclosure, changing sections or replacing the session prevents late delivery.
-The browser offers the file locally without saving the response in a shared cache, URL or browser storage.
+category and up to five pages of 20 watches per unfinished kind, including empty continuation pages.
+All reads share one ten-second deadline. The server checks the current session again before returning
+any bytes. A failed read produces no file and advances neither kind. The browser also checks the original
+owner before dispatch and delivery. It keeps at most two opaque positions in memory, each at most 4,096
+UTF-16 units. Only the private request and response carry these positions between the browser and server.
+The native [watch listing](../../../../services/kernel/src/content/watch-management.ts) checks each one
+against its viewer, kind, page size, client, authorization context and generation. Files, browser storage
+and browser URLs contain no continuation state.
+
+**Sign-in and app data** opens `/data` on the validated Auth issuer origin without a referrer,
+account selector or return target. Auth checks its own signed-in account. Posts, messages and purchases
+remain outside these downloads. Use the [privacy contact](../features/feed/community-feed-layout.tsx)
+to request other records, including after account deletion.
 
 **Export Library and Collections as a separate file** opens the existing
 [private Library export](../library/private-export/README.md) in place. This separate action preserves

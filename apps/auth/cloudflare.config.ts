@@ -7,6 +7,7 @@ const pageRoutes = [
   '/developers',
   '/apps',
   '/activity',
+  '/data',
   '/connect/authorize',
   '/recovery',
   '/privacy-contact',

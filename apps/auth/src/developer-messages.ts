@@ -1,6 +1,11 @@
 import { getLocale, type Locale } from './paraglide/runtime.js';
 
 const en = {
+  tryLogin: 'Try a local sign-in',
+  localClient: 'Register a web client with this redirect URI.',
+  downloadExample: 'Download the TypeScript example',
+  runExample:
+    'In a new folder with server.ts, replace app-… with your client ID and run these commands. Open the printed address and sign in as the owner.',
   saveLink: 'Create a Save to REZICS link',
   guide: 'Sign-in setup',
   publicClient: 'Use the authorization code flow with PKCE (S256). Public clients have no client secret.',
@@ -76,6 +81,11 @@ export type DeveloperMessages = typeof en;
 const messages: Record<Locale, DeveloperMessages> = {
   en,
   de: {
+    tryLogin: 'Anmeldung lokal testen',
+    localClient: 'Registriere einen Webclient mit dieser Weiterleitungs-URI.',
+    downloadExample: 'TypeScript-Beispiel herunterladen',
+    runExample:
+      'Speichere server.ts in einem neuen Ordner. Ersetze app-… durch deine Client-ID und führe dort die Befehle aus. Öffne die angezeigte Adresse und melde dich als Inhaber an.',
     saveLink: 'Link für „In REZICS speichern“ erstellen',
     guide: 'Anmeldung einrichten',
     publicClient: 'Verwende den Autorisierungscode mit PKCE (S256). Öffentliche Clients haben kein Client-Secret.',
@@ -149,6 +159,11 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Eine frühere Änderung wurde möglicherweise übernommen. Das Neuladen der Liste kann sie weder bestätigen noch abbrechen.',
   },
   es: {
+    tryLogin: 'Probar el inicio de sesión local',
+    localClient: 'Registra un cliente web con este URI de redirección.',
+    downloadExample: 'Descargar el ejemplo en TypeScript',
+    runExample:
+      'Guarda server.ts en una carpeta nueva. Sustituye app-… por tu ID de cliente y ejecuta estos comandos allí. Abre la dirección que aparece e inicia sesión como propietario.',
     saveLink: 'Crear un enlace «Guardar en REZICS»',
     guide: 'Configurar el inicio de sesión',
     publicClient:
@@ -222,6 +237,11 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: 'Es posible que se haya aplicado un cambio anterior. Recargar la lista no lo confirma ni lo cancela.',
   },
   fr: {
+    tryLogin: 'Tester la connexion en local',
+    localClient: 'Enregistrez un client web avec cette URI de redirection.',
+    downloadExample: 'Télécharger l’exemple TypeScript',
+    runExample:
+      'Enregistrez server.ts dans un nouveau dossier. Remplacez app-… par votre identifiant client et exécutez ces commandes dans ce dossier. Ouvrez l’adresse affichée et connectez-vous avec le compte propriétaire.',
     saveLink: 'Créer un lien « Enregistrer dans REZICS »',
     guide: 'Configurer la connexion',
     publicClient:
@@ -297,6 +317,11 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Une modification précédente a peut-être pris effet. Recharger la liste ne peut ni la confirmer ni l’annuler.',
   },
   ja: {
+    tryLogin: 'ローカルでログインを試す',
+    localClient: 'このリダイレクト URI でウェブクライアントを登録します。',
+    downloadExample: 'TypeScript のサンプルをダウンロード',
+    runExample:
+      '新しいフォルダに server.ts を保存し、app-… を自分のクライアント ID に置き換えて次のコマンドを実行します。表示されたアドレスを開き、所有者としてログインします。',
     saveLink: '「REZICS に保存」リンクを作成',
     guide: 'ログインの設定',
     publicClient:
@@ -369,6 +394,11 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: '以前の変更が反映された可能性があります。一覧を再読み込みしても、その結果の確定や取り消しはできません。',
   },
   ko: {
+    tryLogin: '로컬에서 로그인 테스트',
+    localClient: '이 리디렉션 URI로 웹 클라이언트를 등록하세요.',
+    downloadExample: 'TypeScript 예제 다운로드',
+    runExample:
+      '새 폴더에 server.ts를 저장하고 app-…을 클라이언트 ID로 바꾼 뒤 그 폴더에서 다음 명령을 실행하세요. 표시된 주소를 열고 소유자 계정으로 로그인하세요.',
     saveLink: '‘REZICS에 저장’ 링크 만들기',
     guide: '로그인 설정',
     publicClient:
@@ -439,6 +469,11 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: '이전 변경이 적용되었을 수 있습니다. 목록을 새로 고쳐도 해당 변경을 확정하거나 취소할 수 없습니다.',
   },
   'zh-Hans': {
+    tryLogin: '在本地试用登录',
+    localClient: '使用以下重定向 URI 注册一个网页客户端。',
+    downloadExample: '下载 TypeScript 示例',
+    runExample:
+      '将 server.ts 保存到新文件夹，把 app-… 换成你的客户端 ID，然后在该文件夹中运行以下命令。打开显示的网址并使用所有者账号登录。',
     saveLink: '创建“保存到 REZICS”链接',
     guide: '配置登录',
     publicClient: '使用带 PKCE（S256）的授权码流程。公共客户端没有客户端密钥。',
@@ -504,6 +539,11 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: '之前的修改可能已生效。重新加载列表无法确认或取消该操作。',
   },
   'zh-Hant': {
+    tryLogin: '在本機試用登入',
+    localClient: '使用以下重新導向 URI 註冊網頁用戶端。',
+    downloadExample: '下載 TypeScript 範例',
+    runExample:
+      '將 server.ts 存入新資料夾，把 app-… 換成你的用戶端 ID，在該資料夾執行下列指令。開啟顯示的網址，使用擁有者帳號登入。',
     saveLink: '建立「儲存至 REZICS」連結',
     guide: '設定登入',
     publicClient: '使用搭配 PKCE（S256）的授權碼流程。公開用戶端沒有用戶端密碼。',

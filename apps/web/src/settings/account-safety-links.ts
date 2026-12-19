@@ -36,3 +36,9 @@ export function accountRenameHref(securityHref: string | null): string | null {
   const links = accountSafetyLinks(securityHref);
   return links ? new URL('/account/rename', links.security).href : null;
 }
+
+/** Keep the separate identity export on the configured issuer. Auth establishes its own current account. */
+export function accountDataHref(securityHref: string | null): string | null {
+  const links = accountSafetyLinks(securityHref);
+  return links ? new URL('/data', links.security).href : null;
+}

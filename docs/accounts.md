@@ -456,8 +456,9 @@ From the [Account home](../apps/auth/README.md#account-home) open Security to ch
 devices and connected applications. [Recent security activity](../apps/auth/README.md#recent-security-activity)
 shows up to 20 recent successful events without collecting additional device identifiers. Home signals
 new security activity until the person marks that exact history reviewed. Reviewing events never authorizes
-the underlying actions or changes access. Profile, privacy choices, personal export and the account directory
-remain with Web. Developer console is a separate destination for creating and managing apps.
+the underlying actions or changes access. People can download their [sign-in and app data](../apps/auth/README.md#sign-in-and-app-data)
+from Account. Profile, privacy choices, personal and Library downloads and the account directory remain
+with Web. Developer console is a separate destination for creating and managing apps.
 
 An **app** is a developer product with a stable ID and one or more registered **clients**. Each client
 identifies one platform and exact callback. Its owner can test it, submit it for operator review or retire

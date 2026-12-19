@@ -6,36 +6,61 @@ import { Download } from 'lucide-react';
 import { Suspense, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { exportCategories, watchPageLimit, type ExportCategory } from './account-export';
+import {
+  exportCategories,
+  watchesPerFile,
+  type AccountExportRequest,
+  type ExportCategory,
+  type WatchContinuation,
+} from './account-export';
+import { accountDataHref } from './account-safety-links';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { BoundLibraryExport } from './adapters/library-view.tsx';
 import { useSettingsShell } from './adapters/shell';
 import { withManagedReadDeadline } from './managed-read-deadline';
 import { useSettingsLiveness, type SettingsSessionOwner } from './settings-session-owner';
 
-type Status = 'idle' | 'reading' | 'offered' | 'limited' | 'denied' | 'failed' | ExportCategory[];
+type Status = 'idle' | 'reading' | 'offered' | 'complete' | 'invalid' | 'denied' | 'failed' | ExportCategory[];
 
-export function AccountDataExport({ owner }: { owner: SettingsSessionOwner }) {
+export function AccountDataExport({
+  owner,
+  securityHref,
+}: {
+  owner: SettingsSessionOwner;
+  securityHref: string | null;
+}) {
+  const authData = accountDataHref(securityHref);
   const id = useId();
   const ambient = useSettingsAmbient();
   const { downloadLocalBlob } = useSettingsShell();
   const current = useSettingsLiveness(owner.isCurrent);
   const [categories, setCategories] = useState<ExportCategory[]>(['profile', 'preferences']);
   const [status, setStatus] = useState<Status>('idle');
+  const [next, setNext] = useState<WatchContinuation | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
   const active = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => active.current?.abort(), []);
   const labels = {
     profile: m.settings_export_profile(),
     preferences: m.settings_export_preferences(),
-    watches: m.settings_export_watches({ limit: watchPageLimit * 20 }),
+    watches: m.settings_export_watches({ limit: watchesPerFile }),
   };
   const busy = status === 'reading';
   const accountId = owner.subject;
   const csrfToken = owner.credential();
 
+  function reset() {
+    active.current?.abort();
+    active.current = null;
+    setStatus('idle');
+    setNext(null);
+  }
+
   async function download() {
     if (!accountId || !current() || !downloadLocalBlob || active.current || !categories.length) return;
+    const data: AccountExportRequest = next
+      ? { accountId, categories: ['watches'], continuation: next }
+      : { accountId, categories };
     const attempt = new AbortController();
     active.current = attempt;
     setStatus('reading');
@@ -44,18 +69,27 @@ export function AccountDataExport({ owner }: { owner: SettingsSessionOwner }) {
         async (signal) => {
           const { readAccountExport } = await import('./actions');
           signal.throwIfAborted();
-          return owner.guard((token) =>
-            readAccountExport({ data: { accountId, categories }, headers: { 'X-CSRF-Token': token }, signal }),
-          );
+          return owner.guard((token) => readAccountExport({ data, headers: { 'X-CSRF-Token': token }, signal }));
         },
         attempt.signal,
         ambient.timer,
       );
       if (attempt.signal.aborted || !current()) return;
-      if (result.state === 'unavailable') return setStatus(result.categories);
-      if (result.state === 'denied' || result.accountId !== accountId) return setStatus('denied');
-      downloadLocalBlob(new Blob([result.json], { type: 'application/json' }), 'rezics-account.json');
-      setStatus(result.limited ? 'limited' : 'offered');
+      if (result.state === 'unavailable') return setStatus(next ? 'failed' : result.categories);
+      if (result.state === 'invalid_cursor') {
+        setNext(null);
+        return setStatus('invalid');
+      }
+      if (result.state === 'denied' || result.accountId !== accountId) {
+        setNext(null);
+        return setStatus('denied');
+      }
+      const part = data.categories.includes('watches') ? (next?.part ?? 1) : null;
+      const filename = part === null ? 'rezics-account.json' : `rezics-account-part-${part}.json`;
+      downloadLocalBlob(new Blob([result.json], { type: 'application/json' }), filename);
+      // Advance both kinds together only after the browser has been offered this file.
+      setNext(result.next);
+      setStatus(part !== null && !result.next ? 'complete' : 'offered');
     } catch {
       if (!attempt.signal.aborted && current()) setStatus('failed');
     } finally {
@@ -68,10 +102,7 @@ export function AccountDataExport({ owner }: { owner: SettingsSessionOwner }) {
       label={m.settings_export_heading()}
       className="border-t border-border pt-2"
       onToggle={(event) => {
-        if (event.currentTarget.open || !active.current) return;
-        active.current.abort();
-        active.current = null;
-        setStatus('idle');
+        if (!event.currentTarget.open) reset();
       }}
     >
       <div className="grid min-w-0 gap-4">
@@ -86,7 +117,7 @@ export function AccountDataExport({ owner }: { owner: SettingsSessionOwner }) {
                     checked={categories.includes(category)}
                     disabled={busy}
                     onCheckedChange={(checked) => {
-                      setStatus('idle');
+                      reset();
                       setCategories((values) =>
                         exportCategories.filter((key) => (key === category ? checked : values.includes(key))),
                       );
@@ -101,18 +132,31 @@ export function AccountDataExport({ owner }: { owner: SettingsSessionOwner }) {
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <Button
                 type="button"
-                className="ui-control min-w-0 w-full @sm:w-fit"
-                disabled={busy || !categories.length}
+                className="ui-control w-full min-w-0 whitespace-normal @sm:w-fit"
+                disabled={busy || status === 'denied' || !categories.length}
                 aria-busy={busy}
                 onClick={() => void download()}
               >
                 <Download aria-hidden="true" />
-                {m.settings_export_download()}
+                {next
+                  ? status === 'failed'
+                    ? m.settings_export_retry({ part: next.part })
+                    : m.settings_export_next({ part: next.part })
+                  : status === 'invalid'
+                    ? m.settings_export_restart()
+                    : m.settings_export_download()}
               </Button>
+              {next && (
+                <Button type="button" variant="outline" className="ui-control" disabled={busy} onClick={reset}>
+                  {m.settings_export_restart()}
+                </Button>
+              )}
               <p role="status" className="min-w-0 flex-1 basis-52 text-muted-foreground empty:sr-only">
                 {busy && m.library_export_preparing()}
-                {(status === 'offered' || status === 'limited') && m.library_export_downloaded()}
-                {status === 'limited' && ` ${m.settings_export_limited()}`}
+                {(status === 'offered' || status === 'complete') && m.library_export_downloaded()}
+                {status === 'offered' && next && ` ${m.settings_export_limited()}`}
+                {status === 'complete' && ` ${m.settings_export_complete()}`}
+                {status === 'invalid' && m.settings_export_invalid()}
                 {status === 'denied' && m.settings_export_denied()}
                 {status === 'failed' && m.settings_export_failed()}
                 {Array.isArray(status) &&
@@ -138,7 +182,17 @@ export function AccountDataExport({ owner }: { owner: SettingsSessionOwner }) {
         ) : (
           <p>{m.settings_export_denied()}</p>
         )}
-        <div className="min-w-0 text-muted-foreground">
+        <div className="grid min-w-0 justify-items-start gap-1 text-muted-foreground">
+          {authData && (
+            <a
+              href={authData}
+              rel="noreferrer"
+              referrerPolicy="no-referrer"
+              className="ui-control inline-flex items-center rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.settings_export_auth()}
+            </a>
+          )}
           <p>{m.settings_export_scope()}</p>
           <a
             href="/auth/privacy-contact"

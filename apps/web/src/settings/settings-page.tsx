@@ -621,7 +621,7 @@ function SettingsSections({
                 <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
               </Link>
             )}
-            {selected === 'account' && <AccountDataExport owner={owner} />}
+            {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
           </AccountSafetySection>
         )}
       </section>

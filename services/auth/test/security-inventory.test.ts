@@ -540,3 +540,91 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
 });
+
+test('private files page exact viewer grants without exporting continuation, credentials or activity acknowledgement', async () => {
+  const account_id = randomUUID();
+  const account: AccessAccount = {
+    accountId: account_id,
+    kind: 'actor',
+    state: 'pending',
+    authnEpoch: 1,
+    automated: false,
+  };
+  accounts.set(account_id, account);
+  await service.internal.provisionPassword({
+    authorization: account_id,
+    email: `${account_id}@example.test`,
+    password,
+  });
+  account.state = 'active';
+  const current = await signin(account_id);
+  const send = (body: object, session = current, path = '/account-data') =>
+    service.handler(
+      new Request(issuer + path, {
+        method: 'POST',
+        headers: headers(session),
+        body: JSON.stringify(body),
+      }),
+    );
+  await database.query(
+    `INSERT INTO auth_consent (account_id,client_id,scopes)
+     SELECT $1,client_id,ARRAY['read'] FROM auth_client WHERE client_id=ANY($2::text[])`,
+    [account_id, owned],
+  );
+  const start = { category: 'connections', account_id };
+  expect((await send(start, otherCookie)).status).toBe(409);
+  expect((await send({ ...start, email: true })).status).toBe(400);
+  const first = await send(start);
+  expect(first.headers.get('cache-control')).toBe('private, no-store');
+  const page = await first.json();
+  expect(page.file).toMatchObject({ format: 'rezics-auth', version: 1, ...start, has_more: true });
+  expect(page.next).toBeTruthy();
+  expect((await send({ category: 'activity', account_id, cursor: page.next })).status).toBe(400);
+  expect((await send({ ...start, account_id: other, cursor: page.next }, otherCookie)).status).toBe(400);
+  const clients: string[] = [];
+  let part = page;
+  for (let i = 0; i <= owned.length; i++) {
+    const { file, next } = part;
+    expect(file.has_more).toBe(next !== null);
+    expect(Object.keys(file).sort()).toEqual([
+      'account_id',
+      'category',
+      'exported_at',
+      'format',
+      'has_more',
+      'items',
+      'version',
+    ]);
+    expect(JSON.stringify(file)).not.toContain('never disclose');
+    for (const row of file.items) {
+      expect(Object.keys(row).sort()).toEqual([
+        'client_id',
+        'display_name',
+        'granted',
+        'pending_reduction',
+        'reducible',
+        'status',
+      ]);
+      clients.push(row.client_id);
+    }
+    if (!next) break;
+    part = await (await send({ ...start, cursor: next })).json();
+  }
+  expect(clients.sort()).toEqual([...owned, web].sort());
+  const activity = await (await send({ category: 'activity', account_id })).json();
+  expect(Object.keys(activity.file.items[0]).sort()).toEqual(['at', 'kind']);
+  const home = await (await send({ activity: true }, current, '/account-identity')).json();
+  expect(home.unreviewed).toBe(true);
+  const create = {
+    account_id,
+    action: 'create',
+    name: 'Export Reader',
+    platform: 'web',
+    redirect_uri: 'https://reader.example.test/callback',
+  };
+  const created = await (await send(create, current, '/developer/apps')).json();
+  expect(created.apps).toHaveLength(1);
+  const registrations = await (await send({ category: 'apps', account_id })).json();
+  expect(registrations.file.items).toEqual(created.apps);
+  expect(registrations.next).toBeNull();
+});

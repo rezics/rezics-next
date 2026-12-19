@@ -3869,6 +3869,29 @@ bindings keep the R2 binding. Media configuration does not expand session or con
 The ordinary host constructs its service through the internal service factory. The package entry point only
 re-exports that factory; deployment composition does not feed back through the package entry point.
 
+## Private data downloads
+
+[Account downloads](../../apps/auth/README.md#sign-in-and-app-data) use same-origin, private, no-store
+`POST /account-data`. An interactive first-party human supplies `{account_id,category}`. Only the current
+viewer selects rows. The account echo rejects a changed viewer. Apply native security inventory admission
+and session recheck around the read. Never accept a bearer credential, a list of accounts or a delivery URL.
+
+Each response contains `file` and a separate nullable `next`. The local JSON file is `rezics-auth` version 1
+with `account_id`, `exported_at`, `category`, `items` and `has_more`. Each category has a closed source.
+
+- `activity` returns up to 20 event kinds and UTC timestamps. A download cannot acknowledge activity.
+- `connections` returns at most 20 effective permission records with the native inventory's status and
+  pending fields. Keep unavailable rows explicit. Select the largest page up to 20 that fits a 4 MiB
+  transport bound under the installed scope ceiling and security response budgets. Only this category
+  accepts `cursor`, copied from the previous response's `next`. Use the signed-in viewer's original
+  consent cursor, bound to session, account, scopes, epoch and page size. Each part reflects a fresh read.
+- `apps` returns up to 32 developer registrations, including retired clients, public service links and
+  feedback. Omit operator submission IDs, provider metadata and credentials.
+
+There is no server-side archive, background job, email delivery, token export or durable cursor copy.
+The security activity row and its review flag cascade with the Auth user. The client and consent drains
+erase the stored source data of other categories.
+
 ## Recent security activity
 
 `POST /security-activity` accepts only `{}` with an exact-origin interactive first-party human session.

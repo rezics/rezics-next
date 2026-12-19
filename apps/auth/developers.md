@@ -3,7 +3,9 @@
 On [Account](README.md#account-home), open **Developer console** or visit `/developers`. Sign-in returns to that
 fixed page without an app selector. The current account owns the registrations shown. The technical account ID
 lets a developer check the owner before creating an app. The [sign-in guide](src/developer-guide.tsx) at
-`/developers#guide` stays available while signed out.
+`/developers#guide` stays available while signed out. Open **Try a local sign-in** to download the standalone
+`server.ts` example, with the callback and Bun commands beside it. The build packages the example as
+public text. No session data, application identifier or deployment secret is embedded in that file.
 
 **New app** registers the first public client. **Add client** keeps the app ID and name and registers another
 web, desktop or mobile client with its own redirect URI. Group by app ID even when names coincide. Repeated
