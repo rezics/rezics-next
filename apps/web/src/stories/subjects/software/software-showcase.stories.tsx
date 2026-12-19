@@ -273,7 +273,11 @@ export const ReleaseHistory: Story = {
     await userEvent.click(history);
     await waitFor(() => expect(secondaryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
     const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
-    await expect(current).toHaveAttribute('href', subjectHref(fieldnotesCurrent, getLocale()).href);
+    const destination = new URL(current.getAttribute('href')!, document.baseURI);
+    await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
+    await expect(destination.searchParams.get('via')).toBe(
+      `${subjectViewHref(fieldnotes, getLocale(), 'releases')}?node=software-releases#software-releases`,
+    );
     await expect(canvas.getByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
     await userEvent.click(current);
     await expect(await canvas.findByRole('heading', { name: fieldnotesCurrent.label, level: 1 })).toBeVisible();

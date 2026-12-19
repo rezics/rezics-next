@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { ContentItemHeading } from '@rezics/ui/content-item';
@@ -20,7 +20,7 @@ import { isScreenType, screenReaderVisit, type ScreenReaderVisit } from './scree
 import { screenGroupLabel } from './screen-profile-fields';
 import type { ScreenGroup } from './screen-profile';
 import { browserObservation } from '../../session';
-import { useScreenReadingApplication } from './screen-reading-application';
+import { ScreenReadingApplicationContext, useScreenReadingApplication } from './screen-reading-application';
 import type { ScreenPageValueProps } from './screen-reading-port';
 import { loadScreenProfileFactsForReader, loadScreenProfileForReader } from './screen-episode-reader/actions';
 import {
@@ -547,6 +547,7 @@ export function ScreenProfileReader({
 } & ScreenOverviewDestinations) {
   const Link = link;
   const publication = useWorkPublicationStatements(publicRead?.subject);
+  const creditHref = useContext(ScreenReadingApplicationContext)?.creditHref;
   const visit: ScreenReaderVisit = screenReaderVisit({
     locale,
     ...(publicRead !== undefined ? { public: publicRead } : {}),
@@ -636,7 +637,11 @@ export function ScreenProfileReader({
   function factRows(fields: ScreenFieldReading[]) {
     return fields.flatMap(({ field, statements }) => {
       const group = release?.properties[field.property]?.relation?.group;
-      const href = group === 'appearance' ? charactersHref : group === 'credit' ? creditsHref : undefined;
+      const creditsDestination =
+        creditsHref && principalRoles.includes(field.property) && creditHref
+          ? creditHref(creditsHref, field.property)
+          : creditsHref;
+      const href = group === 'appearance' ? charactersHref : group === 'credit' ? creditsDestination : undefined;
       const values = statements.filter((statement) => {
         if (statement.rank === 'deprecated' || publication?.has(statement.id)) return false;
         const { content } = statement.value;
@@ -668,6 +673,12 @@ export function ScreenProfileReader({
     });
   }
 
+  const castRoles = castFields.filter(
+    ({ field }) =>
+      field.label.text &&
+      field.label.text !== field.property &&
+      cast.some((entry) => entry.field === field && spoilerLevel(entry.statement) <= readerSpoilerLevel),
+  );
   const facts = factRows(metadata);
   const principalCredits = factRows(creditOrder);
   const evidenceFields = fields.filter(
@@ -784,15 +795,6 @@ export function ScreenProfileReader({
         <>
           {compact ? (
             <>
-              <ScreenGalleryPreview
-                read={publicRead}
-                release={release}
-                locale={locale}
-                spoilerLevel={readerSpoilerLevel}
-                suitability={suitability}
-                href={galleryHref}
-                link={link}
-              />
               {cast.length > 0 && (
                 <OverviewSection
                   data-slot="profile-group-cast"
@@ -800,14 +802,27 @@ export function ScreenProfileReader({
                   title={m.subject_cast({}, o)}
                   count={<OverviewSectionCount count={castCount} locale={locale} />}
                   action={
-                    creditsHref && (
+                    creditsHref && (creditHref && castRoles.length ? (
+                      <div className="flex min-w-0 flex-wrap gap-x-4">
+                        {castRoles.map(({ field }) => (
+                          <Link
+                            key={field.property}
+                            href={creditHref(creditsHref, field.property)}
+                            className="ui-touch-target inline-flex items-center text-sm font-medium underline-offset-4 hover:underline wrap-anywhere"
+                            lang={field.label.lang ?? undefined}
+                          >
+                            {fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale).text}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
                       <ScreenDetailDestination
                         href={creditsHref}
                         label={m.subject_cast({}, o)}
                         locale={locale}
                         link={link}
                       />
-                    )
+                    ))
                   }
                 >
                   <SubjectListPreview
@@ -834,6 +849,15 @@ export function ScreenProfileReader({
                   </SubjectListPreview>
                 </OverviewSection>
               )}
+              <ScreenGalleryPreview
+                read={publicRead}
+                release={release}
+                locale={locale}
+                spoilerLevel={readerSpoilerLevel}
+                suitability={suitability}
+                href={galleryHref}
+                link={link}
+              />
               {principalCredits.length > 0 && (
                 <OverviewSection
                   data-slot="profile-group-credits"

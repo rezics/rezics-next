@@ -13367,6 +13367,7 @@
   "search_share_unavailable": "Sharing is unavailable. Your query is preserved; try again.",
   "search_share_unsupported": "This query has conditions that cannot be shared in a link. Edit the query, run it, then try again.",
   "search_sort_distance": "Distance",
+  "software_history_partial": "Some releases could not be shown on this page.",
   "software_project_website": "Project website",
   "sort_best": "Best",
   "sort_page": "Sort this page by",

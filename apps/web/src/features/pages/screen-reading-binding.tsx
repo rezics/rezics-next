@@ -6,6 +6,7 @@ import {
   type ScreenReadingPort,
 } from '../catalogue/screen-reading-application';
 import { subjectVisitReturn } from './subject-visit-navigation';
+import { subjectStreamHref } from './subject-streams';
 import { SpoilerBlur } from './values';
 
 /** Bind Search page values, spoiler disclosure, canonical hrefs and visit-return admission. */
@@ -14,6 +15,7 @@ export function screenReadingPort(PageValue: ScreenReadingPort['PageValue']): Sc
     PageValue,
     SpoilerBlur,
     visitReturn: subjectVisitReturn,
+    creditHref: (base, property) => subjectStreamHref(base, `credit-${property.replace(':', '-')}`),
     subjectHref: (subject, locale) => subjectHref(subject, locale),
   };
 }
