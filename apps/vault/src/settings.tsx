@@ -8,6 +8,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { SignIn } from './sign-in';
+import { EmergencySection } from './emergency';
 import { download } from './files';
 import { automatic, security, syncLabel, text } from './messages';
 import type { BackupStatus } from './backups';
@@ -172,7 +173,7 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
   );
 }
 
-export function Settings({ state, backupStatus }: { state: State; backupStatus?: BackupStatus | null }) {
+export function Settings({ state, openVault, backupStatus }: { state: State; openVault: (id:string)=>void; backupStatus?: BackupStatus | null }) {
   const client = useClient();
   const [connect, setConnect] = useState(false);
   const close = useCallback(() => setConnect(false), []);
@@ -232,6 +233,7 @@ export function Settings({ state, backupStatus }: { state: State; backupStatus?:
           ))}
         </FormSection>
       )}
+      {!state.delegation && <EmergencySection state={state} openVault={openVault} />}
       <FormSection title={text.backup} description={text.backupDetail}>
         <Failure message={backup.error} />
         <Button

@@ -185,7 +185,7 @@ export const path = (id: string) => '/vaults/' + encodeURIComponent(id);
 export function recipients(d: Directory, item: string) {
   return Array.from(
     new Map(
-      d.members
+      [...d.members, ...(d.standby ?? [])]
         .filter((m) => m.item === null || m.item === item)
         .map((m) => [m.id, { id: m.id, publicKey: m.publicKey }]),
     ).values(),
@@ -384,12 +384,17 @@ export async function synchronize(
   unlocked: boolean,
   progress: Progress = () => {},
   checkpoints?: Checkpoints,
+  onEmergency?: (rows: SyncOverview['emergency']) => Promise<Checkpoints | undefined>,
 ) {
   // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
-  const { profile: identity, devices, directories: known, recovery } = await api.request<SyncOverview>('/sync');
+  const { profile: identity, devices, directories: known, recovery, emergency } = await api.request<SyncOverview>('/sync');
   await syncPassword(next, identity, api, unlocked);
+  next.emergency = emergency;
+  const noticesChanged = JSON.stringify(source.emergency ?? []) !== JSON.stringify(emergency ?? []);
+  // Surface requests even when a later vault download stalls or fails.
+  if (noticesChanged && onEmergency) checkpoints = await onEmergency(emergency);
   const publish = unlocked ? next.replicas.filter((r) => !r.published) : [];
   for (const r of publish) {
     await api.request(path(r.directory.id), 'PUT', { destroyKey: r.directory.destroyKey });
@@ -454,6 +459,7 @@ export async function synchronize(
   next.replicas = replicas;
   if (!failures.length) next.lastSync = new Date().toISOString();
   const dirty =
+    (noticesChanged && !onEmergency) ||
     source.passwordChange !== next.passwordChange ||
     source.profile?.wrappedKey !== profile.wrappedKey ||
     next.replicas.length !== source.replicas.length ||

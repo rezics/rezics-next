@@ -22,7 +22,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
   // each commit and revision's JSON fields, and each parent UUID. Always fit one visible commit.
   const rows = await s.tx.rows<Change>(
     `WITH candidates AS MATERIALIZED (
-       SELECT g.id AS access_id, hit.seq FROM vault_grants g
+       SELECT g.id AS access_id, hit.seq FROM vault_access g
        CROSS JOIN LATERAL (
          SELECT DISTINCT b.seq FROM vault_boxes b
          WHERE b.vault=$1 AND b.access_id=g.id AND b.seq>$3

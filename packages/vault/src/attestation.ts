@@ -10,6 +10,8 @@ export function ownerOf(d: Directory) {
 }
 
 async function authorize(host: Platform, vault: string, owner: Member, member: Member) {
+  if (member.emergency && (member.id === owner.id || member.write || member.history || member.item !== null))
+    throw Error('Incorrect emergency access scope.');
   if (member.id === owner.id) {
     if (member.publicKey !== owner.publicKey || member.signingKey !== owner.signingKey)
       throw Error('Owner key changed.');
@@ -30,6 +32,10 @@ export async function verifyDirectory(host: Platform, profile: Profile, d: Direc
   if (!mine.length || mine.some((m) => m.publicKey !== profile.publicKey || m.signingKey !== profile.signingKey))
     throw Error('Unexpected profile key.');
   for (const member of d.members) await authorize(host, d.id, owner, member);
+  for (const member of d.standby ?? []) {
+    if (!member.emergency) throw Error('Missing emergency invitation.');
+    await authorize(host, d.id, owner, member);
+  }
 }
 
 function record(context: string, author: string, payload: string) {

@@ -1,4 +1,5 @@
 import { labelDevice, readDevices } from './devices';
+import { prepareTakeover } from './takeover';
 import { verifyDirectory } from './attestation';
 import { authorization, checksum, type Destruction, type Directory, type Identity, type Revision } from './protocol';
 import { choosePassword, sameProfile } from './password';
@@ -107,6 +108,7 @@ export async function connect(host: Platform): Promise<Client> {
       assistance: assistance
         ? { code: assistance.code, expires: assistance.request.expires, device, server: assistance.server.server }
         : undefined,
+      emergency: unlocked ? store.state.emergency : undefined,
       pending: server ? pending : 0,
       status,
       error,
@@ -264,6 +266,15 @@ export async function connect(host: Platform): Promise<Client> {
           emit();
         },
         store.checkpoints(source),
+        async (emergency) => {
+          if (connection !== server || source !== store.state) return;
+          const next = { ...source, emergency };
+          await write(source, next);
+          source = next;
+          emit();
+          // Checkpoints compare against the disk object that owns the current manifest.
+          return store.checkpoints(source);
+        },
       );
       if (connection !== server) return;
       if (store.state !== source) {
@@ -737,7 +748,7 @@ export async function connect(host: Platform): Promise<Client> {
       observedSync = undefined;
       status = 'local';
       error = undefined;
-      await persist(d, { ...d, ticket: undefined, server: undefined, lastSync: undefined });
+      await persist(d, { ...d, ticket: undefined, server: undefined, lastSync: undefined, emergency: undefined });
       if (prior)
         await new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {
           throw Error('Disconnected locally. Revoke this device from another signed-in device to end server access.');
@@ -843,6 +854,44 @@ export async function connect(host: Platform): Promise<Client> {
     async person(id) {
       active();
       return remote().request<Recipient>('/people/' + encodeURIComponent(id));
+    },
+    async inviteEmergency(contact, terms) {
+      active();
+      if (terms.vault && !owned(terms.vault).published) throw Error('Sync this vault first.');
+      await remote().request('/emergency', 'POST', { action: 'invite', id: crypto.randomUUID(), contact, ...terms });
+      schedule(0);
+    },
+    async emergency(row, action, password) {
+      const profile = active();
+      const entered = generation;
+      const server = remote();
+      const { id, version, vault, peer } = row;
+      const current = store.state.emergency?.find((entry) => entry.id === id);
+      if (!current || current.version !== version) throw Error('Review the latest emergency access details.');
+      let grant, transfer;
+      if (action === 'confirm') {
+        if (profile.id !== row.owner || row.contact !== peer.id || !password)
+          throw Error('Confirm with your master password.');
+        await host.confirm(profile, password, false);
+        if (vault) {
+          const r = owned(vault);
+          if (!r.published || view(vault).history.some((m) => m.entries.some((e) => e.invalid)))
+            throw Error('Sync and verify the vault before sharing.');
+          grant = await makeGrant(host, r, { ...peer, emergency: id, item: null, write: false, history: false });
+        } else transfer = await prepareTakeover(host, id, profile, peer);
+      }
+      if (generation !== entered || remote() !== server) throw Error('Vault locked.');
+      try {
+        await server.request('/emergency', 'POST', { id, version, action, grant, transfer });
+      } finally {
+        schedule(0);
+      }
+    },
+    async emergencyAudit(before) {
+      active();
+      return remote().request<import('./client').EmergencyEvent[]>(
+        '/emergency/audit' + (before ? '?before=' + before : ''),
+      );
     },
     async grant(id, member) {
       const r = owned(id);

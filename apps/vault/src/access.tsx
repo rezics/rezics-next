@@ -8,7 +8,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { date, Failure, Field, Prompt, useClient, useTask, Value } from './ui';
 import { Revoke } from './settings';
-import { access, security, text } from './messages';
+import { access, emergency, security, text } from './messages';
 
 type Destruction = {
   view: View;
@@ -256,9 +256,16 @@ export function Access({ view, connected }: { view: View; connected: boolean }) 
       {others.length > 0 && (
         <FormSection title={access.members}>
           {others.map((member) => (
-            <div className="flex flex-wrap items-center justify-between gap-3" key={member.id + member.item}>
+            <div
+              className="flex flex-wrap items-center justify-between gap-3"
+              key={member.emergency ?? member.id + member.item}
+            >
               <Scope view={view} member={member} />
-              {connected && <Revoke label={member.id} action={() => client.revoke(dir.id, member.id, member.item)} />}
+              {member.emergency ? (
+                <p>{emergency.settings}</p>
+              ) : (
+                connected && <Revoke label={member.id} action={() => client.revoke(dir.id, member.id, member.item)} />
+              )}
             </div>
           ))}
         </FormSection>

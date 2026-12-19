@@ -1,4 +1,4 @@
-import type { Batch, Commit, Directory, Page, Profile } from './protocol';
+import type { Batch, Commit, Directory, Emergency, Page, Profile } from './protocol';
 import type { Platform, Snapshot } from './ports';
 
 export type Replica = {
@@ -20,6 +20,7 @@ export type Disk = {
   unsent?: { directory: Directory; batches: Batch[] }[];
   server?: string;
   account?: string;
+  emergency?: Emergency[];
   ticket?: { ciphertext: string; box: string };
   lastSync?: string;
   // Fingerprints only. Keeping a previous password wrapper here would also keep

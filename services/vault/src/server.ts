@@ -23,6 +23,7 @@ import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
 import * as trusted from './trusted.ts';
 import { delegatedAccount, releaseKey, resetByContact } from './takeover.ts';
+import { clearEmergency, emergency, emergencyAudit, emergencyList } from './emergency.ts';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
 pool.on('error', () => console.error('Vault lost an idle database connection.'));
@@ -178,7 +179,12 @@ const app = new Elysia()
       directories: await directories(s),
       devices: await devices(s),
       recovery: s.delegated ? { trusted: [], requests: [] } : await trusted.recoveryInbox(s),
+      emergency: s.delegated ? [] : await emergencyList(s),
     })),
+  )
+  .post('/v1/emergency', ({ request, body }) => authorized(request, (s) => emergency(s, input.emergency(body)), body))
+  .get('/v1/emergency/audit', ({ request, query }) =>
+    authorized(request, (s) => emergencyAudit(s, query.before === undefined ? null : input.count(query.before))),
   )
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
   .put('/v1/recovery/trust', ({ request, body }) => authorized(request, (s, i) => trusted.enroll(s, i, body), body))
@@ -319,6 +325,7 @@ async function start() {
     await lease.query(await Bun.file(import.meta.dir + '/' + file).text());
   await reconcile(tx);
   if (process.env.VAULT_RECOVER === '1') {
+    await clearEmergency(tx);
     // A snapshot may predate both a device revocation and a change of sharing scope.
     await lease.query(`
       TRUNCATE vault_sessions,vault_pairing,vault_recovery_requests;

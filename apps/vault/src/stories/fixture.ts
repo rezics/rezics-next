@@ -2,6 +2,7 @@ import type { Client, Content, Edit, Entry, Member, Moment, State, View } from '
 import { at, heads, restorePlan, safeContent } from '@rezics/vault/view';
 
 export type Scenario =
+  | 'emergency'
   | 'studio'
   | 'offline'
   | 'downloading'
@@ -145,6 +146,39 @@ function initial(scenario: Scenario): State {
     refreshServer: scenario === 'locked' ? server : undefined,
     lastSync: loading || local ? undefined : stamp(scenario === 'offline' ? 15 : 19),
     pending: scenario === 'offline' ? 2 : 0,
+    emergency:
+      scenario === 'emergency'
+        ? [
+            {
+              id: id(31),
+              owner: profile,
+              contact: reader,
+              peer: identity(reader),
+              role: 'takeover',
+              vault: null,
+              status: 'requested',
+              version: 4,
+              delay: 7,
+              requested: stamp(17),
+              deadline: stamp(17 + 7 * 24),
+              ready: false,
+            },
+            {
+              id: id(32),
+              owner: id(33),
+              contact: profile,
+              peer: identity(id(33)),
+              role: 'read',
+              vault: id(34),
+              status: 'invited',
+              version: 1,
+              delay: 14,
+              requested: null,
+              deadline: null,
+              ready: false,
+            },
+          ]
+        : [],
     passwordChange: scenario === 'password' ? { review: 'preview' } : undefined,
     transfer: scenario === 'downloading' ? { phase: 'download', completed: 64, total: 103 } : undefined,
     status: local
@@ -311,6 +345,9 @@ export function previewClient(scenario: Scenario): Client {
     async person(key) {
       return identity(key.toLowerCase());
     },
+    inviteEmergency: unavailable,
+    emergencyAudit: unavailable,
+    emergency: unavailable,
     async grant(key, member) {
       members(key, (list) => [...list.filter((m) => m.item !== member.item || m.id !== member.id), member]);
     },
