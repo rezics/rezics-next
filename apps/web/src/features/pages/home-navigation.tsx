@@ -1,4 +1,4 @@
-import { ArrowDownRight, BookOpen, ChevronRight, LibraryBig, MessagesSquare } from 'lucide-react';
+import { ArrowDownRight, BookOpen, ChevronRight, LibraryBig, MessagesSquare, Rss, Users } from 'lucide-react';
 import type { RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -9,15 +9,28 @@ import { feedCardKind, feedCardKindLabel } from '../feed/card-presentation';
 import { homeFeedDestination, homeFeedTitle } from './home-feed-destination';
 import type { FeedItem } from './home-feed-read';
 
-/** Public directories are independent of the current feed selection. */
-export function HomeExplore({ locale, compact = false }: { locale: string; compact?: boolean }) {
+/** Keep discovery and personal source management in the same responsive navigation slot. */
+export function HomeExplore({
+  locale,
+  compact = false,
+  following = false,
+}: {
+  locale: string;
+  compact?: boolean;
+  following?: boolean;
+}) {
   const options = { locale: locale as Locale };
-  const links = [
-    { href: `/${locale}/books`, label: m.rw_home_books({}, options), Icon: BookOpen },
-    { href: publicCollectionDirectoryHref(locale), label: m.library_collections({}, options), Icon: LibraryBig },
-    { href: `/${locale}/discussions`, label: m.board_directory_discussion({}, options), Icon: MessagesSquare },
-  ];
-  const heading = m.rw_home_explore({}, options);
+  const links = following
+    ? [
+        { href: `/${locale}/library/following`, label: m.home_manage_follows({}, options), Icon: Users },
+        { href: `/${locale}/feeds`, label: m.feeds_title({}, options), Icon: Rss },
+      ]
+    : [
+        { href: `/${locale}/books`, label: m.rw_home_books({}, options), Icon: BookOpen },
+        { href: publicCollectionDirectoryHref(locale), label: m.library_collections({}, options), Icon: LibraryBig },
+        { href: `/${locale}/discussions`, label: m.board_directory_discussion({}, options), Icon: MessagesSquare },
+      ];
+  const heading = following ? m.home_feed_following({}, options) : m.rw_home_explore({}, options);
   return (
     <nav
       aria-label={heading}

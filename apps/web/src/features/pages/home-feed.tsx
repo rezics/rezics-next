@@ -68,6 +68,9 @@ import {
   type HomeFeedResult,
 } from './home-feed-read';
 
+// Only the last activated entry can return. Keep ordering out of the URL and the native request.
+const returnSort = new WeakMap<object, { key: string; owner: string; order: PageOrder | 'title' }>();
+
 function requestIdentity({ stream, cursor, kind, realmId, ratingQuestionId }: FeedInput) {
   return JSON.stringify([stream, cursor ?? null, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
 }
@@ -82,6 +85,8 @@ export function HomeFeed({
   as: Root = 'main',
   stream = 'home',
   signedIn = false,
+  signedOut = false,
+  readerReady = false,
   reader,
   busy = false,
   background = false,
@@ -106,6 +111,8 @@ export function HomeFeed({
   as?: 'main' | 'div' | undefined;
   stream?: FeedStream;
   signedIn?: boolean;
+  signedOut?: boolean;
+  readerReady?: boolean;
   reader?: string | null | undefined;
   busy?: boolean;
   background?: boolean;
@@ -165,18 +172,39 @@ export function HomeFeed({
   const page = result.state === 'ready' ? result.page : undefined;
   const router = useRouter({ warn: false });
   const returnOwner =
-    reader && signedIn && !stale && stream === 'following' && page?.sources.following === 'ready'
-      ? JSON.stringify([locale, reader, requestKey])
+    mounted &&
+    page &&
+    !stale &&
+    !applied &&
+    input &&
+    (stream !== 'following' || page.sources.following === 'ready') &&
+    (signedIn ? reader && readerReady : signedOut)
+      ? JSON.stringify([locale, reader ?? null, requestKey])
       : undefined;
+  const matchesEntry = (browser: Window) => {
+    const selection = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
+    if (!selection && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) return false;
+    return !selection?.frontierUnavailable && requestIdentity(selection?.input ?? { stream: 'home' }) === requestKey;
+  };
+  const [selection, setOrder] = useState<PageOrder | 'title'>('best');
   useLayoutEffect(() => {
     const region = boundary.current;
-    if (!router || !region || !returnOwner) return;
+    const browser = region?.ownerDocument.defaultView;
+    if (!router || !region || !browser || !returnOwner || !matchesEntry(browser)) return;
+    const saved = returnSort.get(router);
+    if (saved && saved.key === router.history.location.state.__TSR_key && saved.owner === returnOwner) {
+      returnSort.delete(router);
+      if (selection !== saved.order) {
+        setOrder(saved.order);
+        return;
+      }
+    }
     restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) =>
       Array.from(region.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link="home-activity"]')).find(
         (link) => link.closest<HTMLElement>('[data-feed-id]')?.dataset.feedId === id,
       ),
     );
-  }, [page, returnOwner, router]);
+  }, [page, returnOwner, router, selection]);
 
   const menuWindow = useMemo(
     () => ({ page, busy: stale, requestKey, stream, locale }),
@@ -188,7 +216,6 @@ export function HomeFeed({
   const recovery = useHomeReactionRecovery(onRetry);
   const hasPreparing = page ? Object.values(page.sources).includes('preparing') : false;
   const hasUnavailable = page ? Object.values(page.sources).includes('unavailable') : false;
-  const [selection, setOrder] = useState<PageOrder | 'title'>('best');
   const dated = page?.feedItems.some((item) => item.occurredAt !== null);
   const order = !dated && (selection === 'new' || selection === 'oldest') ? 'best' : selection;
   const items = useMemo(() => {
@@ -279,7 +306,7 @@ export function HomeFeed({
           {realmControl}
           {questionControl}
         </HomeFeedControls>
-        <HomeExplore locale={locale} compact />
+        <HomeExplore locale={locale} following={signedIn && stream === 'following'} compact />
       </header>
       <div className="min-w-0">
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={onRetry} />
@@ -324,25 +351,24 @@ export function HomeFeed({
             const presentation = homeFeedItemPresentation(item, locale, reactions.origin, item === lead);
             return {
               ...presentation,
-              ...(item.source === 'following' &&
-                (item.destination.kind === 'thread' || item.destination.kind === 'post') && {
-                  primaryLinkDataSlot: 'home-activity',
-                  onClick(event: MouseEvent<HTMLLIElement>) {
-                    if (!router || !returnOwner || menuWindow.busy || currentMenuWindow.current !== menuWindow) return;
-                    const href = presentation.href;
-                    const browser = event.currentTarget.ownerDocument.defaultView;
-                    if (!href || !browser || !(event.target instanceof browser.Element)) return;
-                    const link = event.target.closest<HTMLAnchorElement>('a[data-content-item-link="home-activity"]');
-                    if (!link || link.origin !== browser.location.origin || link.getAttribute('href') !== href) return;
-                    const selection = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
-                    if (!selection || selection.frontierUnavailable || requestIdentity(selection.input) !== requestKey)
-                      return;
-                    if (!rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id }))
-                      return;
-                    event.preventDefault();
-                    void router.navigate({ href });
-                  },
-                }),
+              primaryLinkDataSlot: 'home-activity',
+              onClick(event: MouseEvent<HTMLLIElement>) {
+                if (!router || !returnOwner || currentMenuWindow.current !== menuWindow) return;
+                const browser = event.currentTarget.ownerDocument.defaultView;
+                if (!browser || !(event.target instanceof browser.Element) || !matchesEntry(browser)) return;
+                const link = event.target.closest<HTMLAnchorElement>(
+                  'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], ' +
+                    '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a',
+                );
+                const href = link?.getAttribute('href');
+                if (!link || !href || link.origin !== browser.location.origin || !presentation.href) return;
+                const key = router.history.location.state.__TSR_key;
+                if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id }))
+                  return;
+                returnSort.set(router, { key, owner: returnOwner, order });
+                event.preventDefault();
+                void router.navigate({ href });
+              },
               context: (
                 <HomeFeedHeader
                   item={item}
@@ -461,7 +487,7 @@ export function HomeFeed({
     <CommunityFeedLayout>
       {reading}
       <FeedInformationSidebar>
-        <HomeExplore locale={locale} />
+        <HomeExplore locale={locale} following={signedIn && stream === 'following'} />
         {mounted && page ? (
           <HomePageOutline items={items} boundary={boundary} locale={locale} inactive={!!applied} />
         ) : null}
@@ -886,6 +912,8 @@ export function HomeFeedConsumer({
       locale={locale}
       signedIn={signedIn}
       reader={reader}
+      signedOut={!!signedOut}
+      readerReady={snapshot.result !== initial}
       stream={displayed.stream}
       busy={snapshot.busy}
       background={snapshot.background === true}

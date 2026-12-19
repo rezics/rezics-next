@@ -3,7 +3,7 @@ import { PersonalRating } from '../../../shell/reader-facts';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { pillClass } from '../action-bar';
-import { BookMarkedIcon, StarIcon } from 'lucide-react';
+import { BookmarkIcon, StarIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -182,10 +182,10 @@ export function HomeWorkLibraryAction({
             size="sm"
             title={label}
             data-slot="feed-library-action"
-            className={pillClass}
+            className={cn(pillClass, 'h-auto max-w-full whitespace-normal')}
           >
-            <BookMarkedIcon aria-hidden />
-            <span className="sr-only">{label}</span>
+            <BookmarkIcon aria-hidden />
+            <span>{label}</span>
           </Button>
         }
       />
@@ -200,12 +200,16 @@ export function HomeWorkLibraryAction({
   return (
     <a
       href={href}
-      className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), pillClass)}
+      className={cn(
+        buttonVariants({ variant: 'secondary', size: 'sm' }),
+        pillClass,
+        'h-auto max-w-full whitespace-normal',
+      )}
       title={action}
       data-slot="feed-library-action"
     >
-      <BookMarkedIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
-      <span className="sr-only">{action}</span>
+      <BookmarkIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
+      <span>{action}</span>
     </a>
   );
 }

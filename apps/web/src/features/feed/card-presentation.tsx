@@ -85,7 +85,7 @@ export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: 
       ? m.home_card_source_discovery({}, options)
       : item.source === 'following'
         ? m.home_card_source_following({}, options)
-        : m.home_card_source_continue({}, options);
+        : m.home_continue_heading({}, options);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-feed-card-kind={kind}>
       <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
@@ -94,7 +94,7 @@ export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: 
           ? m.library_bangumi_medium_book({}, options)
           : feedCardKindLabel(kind, locale)}
       </span>
-      <span className="sr-only" data-feed-card-source={item.source}>
+      <span className="text-xs text-muted-foreground" data-feed-card-source={item.source}>
         {source}
       </span>
     </div>
