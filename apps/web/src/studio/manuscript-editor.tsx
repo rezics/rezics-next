@@ -155,6 +155,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
   const reviewButton = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   const completion = useRef<HTMLDivElement>(null);
+  const failure = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const copyNotice = useRef<HTMLDivElement>(null);
   const imageSource = state.copiedFrom ?? saved;
@@ -202,9 +203,13 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
       (reviewButton.current ?? back.current)?.focus();
     }
     if (phase === 'created' || phase === 'placed') completion.current?.focus();
+    if (phase === 'failed-read' || phase === 'uncertain') failure.current?.focus();
   }, [phase]);
   const hasBody = hasDocumentContent(working.body);
   function saveStatus() {
+    if (phase === 'sending' && !review) return m.studio_workspace_saving({}, options);
+    if (phase === 'confirming') return copy.confirming;
+    if (phase === 'preparing') return m.studio_draft_point_loading({}, options);
     if (busy) return null;
     if (uploading) return m.studio_workspace_upload_pending({}, options);
     if (snapshot === 'pending') return m.studio_workspace_snapshot_pending({}, options);
@@ -319,6 +324,29 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
           ) : null}
         </div>
       ) : null}
+      {error && !recover ? (
+        <div role="alert" className="studio-stack" ref={failure} tabIndex={-1}>
+          {phase === 'failed-read' && state.acknowledged ? <p>{copy.readback}</p> : null}
+          <p>
+            {phase === 'uncertain'
+              ? m.studio_workspace_failure_uncertain({}, options)
+              : stale
+                ? dirty
+                  ? m.studio_workspace_failure_stale({}, options)
+                  : copy.stale
+                : error.message || m.studio_workspace_failure_unavailable({}, options)}
+          </p>
+          {phase === 'failed-read' && stale && owner ? (
+            <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
+          ) : null}
+          {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
+              {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
       {editable ? (
         <form
           className="studio-stack"
@@ -483,7 +511,6 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               </StudioDraftPreview>
             </div>
           ) : null}
-          {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
         </form>
       ) : null}
       {published && !review && !history && !done && saved && phase !== 'failed-read' ? (
@@ -633,7 +660,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
           </div>
         </section>
       ) : null}
-      {pending && !loading ? (
+      {pending && !loading && (!editable || review || phase === 'copying') ? (
         <p role="status">
           {phase === 'copying'
             ? m.studio_workspace_reading_version({}, options)
@@ -649,28 +676,6 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
                     ? m.studio_workspace_saving_outline({}, options)
                     : m.studio_workspace_saving({}, options)}
         </p>
-      ) : null}
-      {error && !recover ? (
-        <div role="alert" className="studio-stack">
-          {phase === 'failed-read' && state.acknowledged ? <p>{copy.readback}</p> : null}
-          <p>
-            {phase === 'uncertain'
-              ? m.studio_workspace_failure_uncertain({}, options)
-              : stale
-                ? dirty
-                  ? m.studio_workspace_failure_stale({}, options)
-                  : copy.stale
-                : error.message || m.studio_workspace_failure_unavailable({}, options)}
-          </p>
-          {phase === 'failed-read' && stale && owner ? (
-            <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
-          ) : null}
-          {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
-              {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}
-            </Button>
-          ) : null}
-        </div>
       ) : null}
     </section>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -53,12 +54,22 @@ export function ManuscriptVersions({
   locale: ManuscriptBinding['locale'];
 }) {
   return (
-    <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
-      <dt>{m.studio_revision_current({}, { locale })}</dt>
-      <dd>{head.revisionId}</dd>
-      <dt>{m.studio_revision_selected({}, { locale })}</dt>
-      <dd>{source.revisionId}</dd>
-    </dl>
+    <div className="studio-stack">
+      <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
+        <dt>{m.studio_revision_current({}, { locale })}</dt>
+        <dd>{head.title}</dd>
+        <dt>{m.studio_revision_selected({}, { locale })}</dt>
+        <dd>{source.title}</dd>
+      </dl>
+      <NativeDisclosure label={m.studio_revision_exact({}, { locale })}>
+        <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
+          <dt>{m.studio_revision_current({}, { locale })}</dt>
+          <dd>{head.revisionId}</dd>
+          <dt>{m.studio_revision_selected({}, { locale })}</dt>
+          <dd>{source.revisionId}</dd>
+        </dl>
+      </NativeDisclosure>
+    </div>
   );
 }
 
