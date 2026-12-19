@@ -1,0 +1,10 @@
+**
+!package.json
+!bun.lock
+!patches/*.patch
+!services/*/package.json
+!packages/*/package.json
+!apps/*/package.json
+!services/vault/src/*.ts
+!services/vault/src/*.sql
+!packages/vault/src/protocol.ts

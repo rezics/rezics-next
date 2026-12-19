@@ -1,0 +1,92 @@
+# Self-hosting Vault sync
+
+[Vault behavior](../../docs/vault.md) · [Wire types](../../packages/vault/src/protocol.ts) · [Account setup](identity.md)
+
+Run one API process against a dedicated PostgreSQL 15+ database and a separate durable POSIX volume.
+The Compose example binds the API to loopback and keeps the database private. The service uses a session
+advisory lock, so connect directly to PostgreSQL or through a session pooler.
+
+## First start
+
+Register the account provider and configure a TLS reverse proxy. Forward the entire API origin to
+`127.0.0.1:8080`, including the login callback. Pass authorization and device headers through,
+disable buffering for `GET /v1/events`, and allow idle connections for at least 30 seconds.
+Exclude credentials, request bodies and query strings from logs. Limit unauthenticated login traffic
+at the proxy and align its request size limit with the largest encrypted batch or sharing request.
+
+Keep the following settings in a private environment file outside the image and repository. For local
+development use the primary checkout's `.temp/.vault/vault.env`. Generate separate random database passwords
+and use URL-safe characters for `VAULT_DB_PASSWORD`. Select one [account configuration](identity.md).
+The following example uses a confidential OpenID Connect client.
+
+```dotenv
+POSTGRES_PASSWORD=
+VAULT_DB_PASSWORD=
+VAULT_ORIGINS=https://vault.example.org
+VAULT_ISSUER=https://accounts.example.org
+VAULT_CLIENT_ID=
+VAULT_CLIENT_SECRET=
+VAULT_REDIRECT_URI=https://sync.example.org/v1/login/callback
+```
+
+`VAULT_ORIGINS` accepts a comma-separated list of exact client origins, including any trusted app or
+extension origin. Omit it for same-origin use. Serve the client separately and connect it to the API origin.
+
+From the repository root, point `VAULT_ENV` at the private file and run the following commands.
+
+```sh
+vault_compose() {
+  docker compose --env-file "$VAULT_ENV" -f services/vault/compose.yaml "$@"
+}
+vault_compose up --build -d
+vault_compose ps
+curl --fail http://127.0.0.1:8080/health
+```
+
+For a direct Bun deployment install workspace dependencies from the root lockfile, supply
+`DATABASE_URL`, an existing private `VAULT_JOURNAL` directory, and the account and origin settings.
+Run `bun services/vault/src/server.ts`. The default `PORT` is 8080. The database role must own the
+schema. On startup the service provisions the tables and reconciles destruction before opening HTTP.
+
+## Sync and access
+
+Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. The owner grants
+a recipient an item or a vault using a signed membership and a complete set of key envelopes at the
+expected head and access epoch. Current-only sharing includes all conflicting heads and later revisions.
+History sharing includes every surviving revision. Replacing a grant replaces that scope's envelopes.
+An overlapping grant retains its own access.
+
+The client retries a batch using its original identity, ciphertext, timestamp and parent links. Key envelopes
+can change with membership. Read pages through their returned cursor, including empty pages. A changed epoch
+requires fetching the directory and rescanning from zero. Event stream hints trigger another pull and can be
+lost during disconnection. Owners can inspect `GET /v1/vaults/{id}/audit?after=0` and continue using `next`.
+
+## Backup, erasure and recovery
+
+Back up PostgreSQL and the independent `erasures` volume under separate custody. Protect both from
+unauthorized reads, changes and rollback. The journal contains the installation identifier and signed
+destruction receipts. Each erasure is recorded there before the database transaction commits.
+Keep the journal current across database restores. A local Compose volume alone cannot survive loss of
+the host. Arrange synchronous durable storage and an independently protected copy to meet the deployment's
+recovery requirements. Never roll both stores back together. The server cannot detect matching stale copies.
+
+An owner can erase a superseded revision, a whole item or a vault. SQL removes affected ciphertext and
+key envelopes, retaining tombstones and audit metadata. PostgreSQL backups, WAL and storage snapshots
+can retain old bytes until retired under the operator's retention policy. A previously downloaded or
+exported copy remains outside the service's control.
+
+For disaster recovery, keep the proxy closed throughout the following procedure.
+
+1. Stop the API with `vault_compose stop api`. Stop other writers. Restore PostgreSQL offline with the same
+   database ownership. Mount the latest independent journal from this installation. If its completeness
+   is uncertain, leave the service offline.
+2. Start the database with `vault_compose up -d database`. Run
+   `vault_compose run --rm -e VAULT_RECOVER=1 api`. This one-shot process checks the installation and
+   receipt signatures, replays missing erasures, clears restored sessions and pending approvals, removes
+   all non-owner grants and advances access epochs. It exits without listening. On failure, preserve both
+   stores and resolve the discrepancy before continuing.
+3. Check the recovered data against the backup inventory. A snapshot can predate edits, password changes
+   and spending of recovery codes. Reconcile those changes with the owners and issuing services. Keep
+   newer device copies intact. A client may reject a directory whose sequence has moved backwards.
+4. Start the API, verify health and reopen the proxy. Pair devices again and have owners review access
+   before issuing fresh grants.
