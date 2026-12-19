@@ -80,10 +80,10 @@ export function createReporterHistoryFocus() {
       if (!activation.current() || !current()) return cancel();
       const document = root.ownerDocument;
       if (document.activeElement !== activation.source && document.activeElement !== document.body) return cancel();
-      // Exact native selection may accompany a bounded page. Only its actual selected control receives focus.
+      // Exact native selection may accompany a bounded page. Focus only its admitted status link.
       const selected = query.reportId
-        ? [...root.querySelectorAll<HTMLButtonElement>('button[data-report-id][aria-pressed="true"]')].find(
-            (button) => button.dataset.reportId === query.reportId,
+        ? [...root.querySelectorAll<HTMLAnchorElement>('a[data-reporter-status]')].find(
+            (link) => link.dataset.reportId === query.reportId,
           )
         : undefined;
       const target = selected ?? root.querySelector<HTMLElement>('#reporter-history-heading');

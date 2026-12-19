@@ -25,7 +25,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { FavoriteMenu } from '../favorites/menu';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
-import { submittedReason } from './submission';
+import { reportTargetKind, submittedReason } from './submission';
 import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
@@ -154,10 +154,18 @@ function reportLeaseId(lease: OperationLease<'report'> | undefined): number | nu
   return id;
 }
 
-function labels(title: string): ReportDialogLabels {
+function reportContext(kind: ResourceActionTarget['kind'], shareTitle?: string) {
+  if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return m.report_description();
+  const label = reportTargetKind(kind);
+  const title = shareTitle?.trim().replace(/^(.{100}).+$/su, '$1…');
+  const context = title ? `${label} · ${title}` : label;
+  return `${context} — ${m.report_description()}`;
+}
+
+function labels(title: string, description: string): ReportDialogLabels {
   return {
     title,
-    description: m.report_description(),
+    description,
     reasons: m.report_reasons(),
     offTopic: m.report_off_topic(),
     offTopicDescription: m.report_off_topic_description(),
@@ -815,12 +823,25 @@ function ReportActionsVisit({
       type: 'item',
       label: reportEntry.title,
       icon: <FlagIcon />,
-      disabled: !canReport,
+      disabled: !canReport || !!uncertainReport,
       onSelect: () => changeReportOpen(true, reportEntry),
     });
   }
+  const offerReport = reportOpen || (canReport && !uncertainReport);
+  if (showReport && !offerReport) {
+    entries.push({
+      type: 'item',
+      label: resourceReportLabel ?? m.report_action(),
+      icon: <FlagIcon />,
+      disabled: true,
+      onSelect: () => {},
+    });
+  }
   const dialogLabels = {
-    ...labels(activeReportEntry?.title ?? resourceReportLabel ?? m.report_title()),
+    ...labels(
+      activeReportEntry?.title ?? resourceReportLabel ?? m.report_title(),
+      reportContext(reportKind, shareTitle),
+    ),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
       : {}),
@@ -844,7 +865,7 @@ function ReportActionsVisit({
               extraEntries={favorite ? [favorite, ...entries] : entries}
               onCopyLink={() => sendLink(false)}
               showCopyLink={showCopyLink}
-              showReport={showReport}
+              showReport={offerReport}
               closeOnNavigation
               triggerRef={copyTrigger}
               onReport={report}

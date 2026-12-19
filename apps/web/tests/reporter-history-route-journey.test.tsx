@@ -215,7 +215,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     await click('Load more');
     await click('Select report');
     expect(router.state.location.search).toEqual({ reportId: otherId });
-    expect(window.document.activeElement === host.querySelector('[aria-pressed="true"]')).toBe(true);
+    expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
     expect(statuses).toEqual([]);
     await click('Load more');
     const selectedAddress = history.location.href;
@@ -233,7 +233,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     await follow(back);
     expect(history.location.href).toBe(selectedAddress);
     expect(reads.at(-1)).toEqual({ cursor, reportId: otherId });
-    expect(window.document.activeElement === host.querySelector('[aria-pressed="true"]')).toBe(true);
+    expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
     expect(button('Previous')).toBeDefined();
     const beforeBack = statuses.length;
     await act(async () => {
@@ -279,7 +279,7 @@ test('served operands, exact own status and recovery form one fresh private rout
         expect(new URL(back.href).searchParams.get('cursor')).toBe(cursor);
         await follow(back);
         expect(router.state.location.search).toEqual({ cursor, reportId: otherId });
-        expect(window.document.activeElement === host.querySelector('[aria-pressed="true"]')).toBe(true);
+        expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
       } else {
         // Revoked access leaves a normal localized anchor. Capture the browser handoff before default navigation.
         expect(back.getAttribute('href')).toBe('/en/moderation/reports');

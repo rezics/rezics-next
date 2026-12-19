@@ -166,14 +166,13 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     const firstRow = container.querySelector('ol > li')!;
     expect(firstRow.querySelector('h2')?.textContent).toBe('First private report');
     expect(firstRow.textContent?.split(m.reporter_status_pending())).toHaveLength(2);
-    expect(firstRow.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
     expect(firstRow.querySelector('a[data-reporter-status]')).toBeNull();
     const target = firstRow.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
     expect(target.getAttribute('href')).toBe(`/${getLocale()}/threads/${targetId}`);
     expect(firstRow.querySelector('a[href^="/v1/"]')).toBeNull();
     target.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await act(() => target.click());
-    expect(firstRow.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
+    expect(firstRow.querySelector('button[data-report-id]')?.textContent).toContain(m.reporter_history_select());
     expect(reads).toEqual([]);
 
     const continueButton = [...container.querySelectorAll('button')].find((button) =>
@@ -327,8 +326,7 @@ test('localized page states distinguish preparation, completion, denial, continu
       expect(markup).toContain(m.reporter_history_item_unavailable());
       expect(markup).not.toContain(withheldTarget);
       expect(markup).not.toContain('Never disclose this label');
-      expect(markup).toContain('data-report-id');
-      expect(markup).toContain('aria-pressed="true"');
+      expect(markup.split(`data-report-id="${secondReportId}"`)).toHaveLength(2);
     }
   } finally {
     setLocale(currentLocale, { reload: false });

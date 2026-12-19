@@ -272,7 +272,7 @@ test('independent dialogs share one URL load without one cleanup clearing the ot
   expect(api.removals).toEqual([widgetA!.id]);
 });
 
-test('a failed script clears only its current token and a later explicit mount can use the same configured URL', async () => {
+test('a failed script clears only its current token and in-place retry uses the same configured URL without closing the form', async () => {
   const tokens: string[] = [];
   const config = { sitekey: 'failure-key', scriptUrl: 'https://turnstile.test/fail.js' };
   const first = await mount(config, { onToken: (token) => tokens.push(`first:${token}`) });
@@ -282,17 +282,19 @@ test('a failed script clears only its current token and a later explicit mount c
   });
   expect(tokens.at(-1)).toBe('first:');
 
-  await unmountRoot(first.root);
-  await tick();
-  expect(scriptList()).toHaveLength(0);
-  const second = await mount(config, { onToken: (token) => tokens.push(`second:${token}`) });
+  const retry = first.node.querySelector('button')!;
+  expect(retry.type).toBe('button');
+  await act(async () => retry.click());
   expect(scriptList()).toHaveLength(1);
-  const api = fakeApi('retry-after-close');
+  const api = fakeApi('retry');
   await deliver(scriptList()[0]!, api);
-  expect(api.widgets.size).toBe(1);
-  expect(tokens.some((token) => token === 'second:')).toBe(true);
-  expect(scriptsLoaded).toHaveLength(1);
-  await unmountRoot(second.root);
+  const widget = [...api.widgets.values()][0]!;
+  await act(async () => widget.options.callback('fresh'));
+  expect(tokens.at(-1)).toBe('first:fresh');
+  expect(first.node.querySelector('button')).toBeNull();
+  await act(async () => widget.options['expired-callback']());
+  expect(tokens.at(-1)).toBe('first:');
+  expect(first.node.querySelector('button')).not.toBeNull();
 });
 
 test('a successor sharing the reset ref owns token publication and cleanup even while the prior widget is mounted', async () => {

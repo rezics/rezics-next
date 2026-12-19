@@ -1,6 +1,18 @@
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
+export function reportTargetKind(kind: 'account' | 'board' | 'manuscript' | 'thread' | 'post' | 'subject' | 'realm') {
+  return {
+    account: m.public_account_heading,
+    board: m.reporter_status_board,
+    manuscript: m.reporter_status_manuscript,
+    thread: m.reporter_status_thread,
+    post: m.reporter_status_post,
+    subject: m.reporter_status_subject,
+    realm: m.reporter_status_realm,
+  }[kind]();
+}
+
 export function submittedReason(reason: string): string {
   switch (reason) {
     case 'off_topic':
