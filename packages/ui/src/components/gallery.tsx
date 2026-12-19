@@ -1,12 +1,11 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../utils';
-import { Button } from '../shadcn/button';
 import { NativeSelect, NativeSelectOption } from '../shadcn/native-select';
 import { Dialog, DialogTrigger } from '../shadcn/dialog';
-import { MediaStage, MediaViewerDialog, type MediaPosition } from './media-viewer';
+import { MediaButton, MediaStage, MediaViewerDialog, type MediaPosition } from './media-viewer';
 import { GalleryArrow, GalleryFilmstrip } from './gallery-filmstrip';
 import { GalleryVideoPlayer, type GalleryVideoMessages } from './gallery-video-player';
 import { galleryVideoKey, type GalleryVideoSource } from './gallery-video';
@@ -40,6 +39,8 @@ export type GalleryMessages = GalleryVideoMessages & {
   previous: string;
   next: string;
   empty: string;
+  fullscreen: string;
+  exitFullscreen: string;
 };
 
 export function Gallery({
@@ -70,6 +71,8 @@ export function Gallery({
     entries.findIndex((entry) => entry.id === selected),
   );
   const entry = entries[index];
+  // Share a playback cue only while the same trailer moves between the page and the dialog.
+  const cue = useMemo(() => ({ seconds: 0 }), [entry?.id]);
 
   if (!entry) return <p className="text-sm text-muted-foreground">{messages.empty}</p>;
   const open = expanded && !!options.closeInspector;
@@ -87,6 +90,7 @@ export function Gallery({
       <GalleryVideoPlayer
         key={galleryVideoKey(entry.source)}
         stage={staged || open}
+        cue={cue}
         source={entry.source}
         title={entry.title}
         messages={messages}
@@ -103,10 +107,7 @@ export function Gallery({
   );
   const expandVideo =
     entry.kind === 'video' && entry.source.provider === 'youtube' && options.closeInspector && options.expandVideo ? (
-      <DialogTrigger
-        aria-label={options.expandVideo}
-        render={<Button type="button" size="icon-sm" variant="ghost" className="shrink-0" />}
-      >
+      <DialogTrigger aria-label={options.expandVideo} render={<MediaButton type="button" className="shrink-0" />}>
         <Maximize aria-hidden />
       </DialogTrigger>
     ) : null;
@@ -116,7 +117,8 @@ export function Gallery({
         data-slot="gallery-stage"
         className={cn(
           'relative aspect-video w-full min-w-0 rounded-xl',
-          navigation === 'filmstrip' ? 'bg-muted has-[iframe]:min-h-60' : 'max-h-[500px] has-[iframe]:min-h-68',
+          navigation === 'filmstrip' ? 'bg-muted' : 'max-h-[500px]',
+          video && (navigation === 'filmstrip' ? 'min-h-72' : 'min-h-80'),
         )}
       >
         <MediaStage {...position} labels={labels}>
@@ -203,20 +205,18 @@ export function Gallery({
         {numbered ? (
           <div role="group" aria-label={messages.choose} className="flex min-w-0 flex-wrap gap-1">
             {entries.map((item, number) => (
-              <Button
+              <MediaButton
                 ref={item === entry ? activeRef : null}
                 key={item.id}
                 type="button"
-                variant={item.id === entry.id ? 'default' : 'outline'}
-                size="icon"
-                className="size-11 tabular-nums"
+                className="tabular-nums aria-pressed:font-bold aria-pressed:underline aria-pressed:underline-offset-4"
                 aria-label={item.title}
                 aria-pressed={item.id === entry.id}
                 lang={item.lang}
                 onClick={() => setSelected(item.id)}
               >
                 {number + 1}
-              </Button>
+              </MediaButton>
             ))}
           </div>
         ) : (
@@ -240,28 +240,22 @@ export function Gallery({
           </div>
         )}
         <div className="flex gap-1">
-          <Button
+          <MediaButton
             type="button"
-            variant="outline"
-            size="icon"
-            className="size-11"
             aria-label={messages.previous}
             aria-disabled={index === 0}
             onClick={() => index > 0 && setSelected(entries[index - 1]?.id)}
           >
             <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
-          </Button>
-          <Button
+          </MediaButton>
+          <MediaButton
             type="button"
-            variant="outline"
-            size="icon"
-            className="size-11"
             aria-label={messages.next}
             aria-disabled={index === entries.length - 1}
             onClick={() => index < entries.length - 1 && setSelected(entries[index + 1]?.id)}
           >
             <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-          </Button>
+          </MediaButton>
         </div>
       </div>
     ) : null;
@@ -304,6 +298,7 @@ export function Gallery({
         <MediaViewerDialog
           {...position}
           title={entry.title}
+          video={!!video}
           lang={entry.lang}
           labels={{ ...messages, close: options.closeInspector }}
           returnFocus={() => (opener.current?.isConnected ? opener.current : (control.current ?? false))}
@@ -311,7 +306,7 @@ export function Gallery({
           {video ? (
             <MediaStage {...position} labels={labels}>
               <div className="mx-auto grid size-full max-w-[100rem] grid-rows-[minmax(0,1fr)] place-items-center">
-                <div className="aspect-video max-h-full min-h-[240px] w-full min-w-0 overflow-auto rounded-lg bg-background text-foreground">
+                <div className="aspect-video max-h-full min-h-[288px] w-full min-w-0 overflow-auto bg-black text-white">
                   {video}
                 </div>
               </div>

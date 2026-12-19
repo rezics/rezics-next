@@ -2441,7 +2441,10 @@ Gallery collects explicitly selected images and external videos. Screenshots use
 video role. Game, screen and software subjects share the same Gallery. The selector applies the reader's spoiler
 setting before showing entries. Selecting an image uses the existing native Artwork read, its suitability reveal and
 its image credit. Selecting a supported YouTube video, including the initial selection, connects to the
-privacy-enhanced player. Playback starts when the reader presses Play. A provider error or timeout leaves a retry
+privacy-enhanced player. The player loads the official YouTube IFrame API on selection. Playback starts when
+the reader presses Play. The separate controls below the video support seeking, mute and volume. When the
+reader opens or closes the viewer, the same video can resume near the last reported position on the next Play.
+A provider error or timeout leaves a retry
 and a labeled link to the source. Other admitted HTTPS sources open through their labeled outbound link.
 
 The game filmstrip keeps one ordered selection across the inline and expanded views. Readers can move between

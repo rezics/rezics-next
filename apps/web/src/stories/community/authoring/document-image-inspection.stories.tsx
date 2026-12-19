@@ -76,6 +76,10 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
   const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog');
   await expect(dialog.querySelector('[data-slot="document-image-inspection-stage"] img')).not.toBeNull();
   await expect(dialog).toHaveTextContent(image.credit!.rightsHolder);
+  const info = within(dialog).getByRole('button', { name: m.subject_gallery_info() });
+  await expect(info).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.click(info);
+  await expect(within(dialog).getByRole('region', { name: m.subject_gallery_info() })).toBeVisible();
   const delivered = selectDocumentImageInspectionVariant(image)!;
   await expect(dialog).toHaveTextContent(
     m.document_image_inspection_size({
@@ -83,6 +87,7 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
       height: delivered.height,
     }),
   );
+  await userEvent.click(info);
   await userEvent.click(
     within(dialog).getByRole('button', {
       name: m.document_image_inspection_actual(),

@@ -729,6 +729,9 @@ when the viewer opens. Repeated uses of the same photo keep their own title and 
 photos updates the credit, source link and licence with the selection. Readers can use arrow keys to browse
 the fitted photos. Closing returns focus to the photo that opened the viewer.
 
+The viewer uses a black canvas with transparent controls. The source credit stays visible near the lower edge.
+Image information reveals the delivered dimensions, title and alternative text. The upper toolbar groups Fit,
+Actual pixels, zoom, fullscreen where supported and Close. Navigation arrows stay at the sides.
 The viewer starts in Fit mode and preserves the aspect ratio. **Actual pixels** shows the admitted derivative
 with the largest pixel area at its delivered dimensions. The inline picture remains lazy and the viewer mounts
 only the selected derivative. Browsing never requests new presentations, resolves originals, preloads neighbours

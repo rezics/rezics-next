@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
-import { Button } from '../shadcn/button';
+import { MediaButton } from './media-viewer';
 import { ScrollArea, ScrollBar } from '../shadcn/scroll-area';
 import type { GalleryEntry, GalleryMessages } from './gallery';
 
@@ -17,16 +17,14 @@ export function GalleryArrow({
 }) {
   const Icon = previous ? ChevronLeft : ChevronRight;
   return (
-    <Button
+    <MediaButton
       type="button"
-      size="icon-sm"
-      variant="ghost"
-      className="ui-touch-target"
+      className="size-9"
       aria-label={previous ? messages.previous : messages.next}
       onClick={onClick}
     >
       <Icon aria-hidden="true" className="rtl:rotate-180" />
-    </Button>
+    </MediaButton>
   );
 }
 
@@ -88,10 +86,9 @@ export function GalleryFilmstrip({
           className="flex gap-2 pb-4"
         >
           {entries.map((item, number) => (
-            <Button
+            <MediaButton
               key={item.id}
               type="button"
-              variant="ghost"
               aria-pressed={item === entry}
               aria-label={item.title}
               lang={item.lang}
@@ -99,10 +96,10 @@ export function GalleryFilmstrip({
               tabIndex={item === entry ? 0 : -1}
               onClick={() => onSelect(number)}
               ref={item === entry ? activeRef : null}
-              className="group/thumbnail relative aspect-video h-auto w-[clamp(5.5rem,17vw,9rem)] shrink-0 overflow-hidden rounded-md border-0 bg-muted p-0 aria-pressed:outline-2 aria-pressed:outline-solid aria-pressed:-outline-offset-2 aria-pressed:outline-primary focus-visible:ring-inset [&_img]:size-full [&_img]:object-cover"
+              className="group/thumbnail relative opacity-100 aspect-video h-auto w-[clamp(5.5rem,17vw,9rem)] shrink-0 overflow-hidden rounded-md border-0 p-0 ring-1 ring-inset ring-border aria-pressed:outline-2 aria-pressed:outline-solid aria-pressed:-outline-offset-2 aria-pressed:outline-primary focus-visible:ring-inset [&_img]:size-full [&_img]:object-cover"
             >
               {item.kind === 'video' ? (
-                <span className="grid size-full place-items-center bg-foreground text-background">
+                <span className="grid size-full place-items-center text-foreground">
                   <Play aria-hidden="true" className="size-5 fill-current" />
                 </span>
               ) : (
@@ -113,7 +110,7 @@ export function GalleryFilmstrip({
                   </span>
                 </>
               )}
-            </Button>
+            </MediaButton>
           ))}
         </div>
         <ScrollBar

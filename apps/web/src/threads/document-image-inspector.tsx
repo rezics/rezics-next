@@ -1,16 +1,16 @@
-import { Maximize } from 'lucide-react';
+import { Info, Maximize } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GalleryInspection } from '@rezics/ui/gallery';
 import {
   actualPixelZoom,
+  MediaButton,
   MediaStage,
   MediaViewerDialog,
   type MediaPosition,
   type MediaZoom,
 } from '@rezics/ui/media-viewer';
 import { Dialog, DialogTrigger } from '@rezics/ui/shadcn/dialog';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
 import { DocumentImageCredit } from './document-image-credit-text';
@@ -61,17 +61,14 @@ export function DocumentImageInspector({
   const inlineClass =
     'block w-fit max-w-full cursor-zoom-in rounded-xl text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default';
   const enlarge = stage && ready && (
-    <Button
-      type="button"
-      variant="secondary"
-      size="icon"
-      className="absolute end-0 bottom-0 size-12"
+    <MediaButton
+      className="absolute end-0 bottom-0 size-12 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
       aria-label={label}
       aria-haspopup="dialog"
       onClick={gallery ? undefined : (event) => setOpener(event.currentTarget)}
     >
       <Maximize aria-hidden="true" />
-    </Button>
+    </MediaButton>
   );
   if (gallery) {
     return (
@@ -127,6 +124,8 @@ function imageViewerLabels(locale: string) {
   return {
     label: m.document_image_inspection_title({}, options),
     close: m.document_image_inspection_close({}, options),
+    fullscreen: m.subject_gallery_fullscreen({}, options),
+    exitFullscreen: m.subject_gallery_exit_fullscreen({}, options),
     previous: m.subject_gallery_previous({}, options),
     next: m.subject_gallery_next({}, options),
   };
@@ -152,7 +151,8 @@ export function DocumentImageViewer({
       <MediaViewerDialog
         {...position}
         labels={labels}
-        title={labels.label}
+        title={details.title || labels.label}
+        showTitle={!!details.title}
         returnFocus={() => (trigger.isConnected && !trigger.disabled ? trigger : false)}
       >
         <DocumentImageSlide
@@ -189,32 +189,24 @@ function DocumentImageSlide({
   );
   const zoom = useRef<MediaZoom>(null);
   const [mode, setMode] = useState<DocumentImageInspectionMode>('fit');
+  const [expanded, setExpanded] = useState(false);
   if (!variant || !media) return null;
-  const metadata = [
-    title && m.editor_media_image_title({}, options),
-    alt && m.document_image_inspection_alt({}, options),
-    image.credit && m.document_image_credit({}, options),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const size = m.document_image_inspection_size({ width: variant.width, height: variant.height }, options);
+  const status =
+    mode === 'fit'
+      ? m.document_image_inspection_fit_state({}, options)
+      : mode === 'actual'
+        ? m.document_image_inspection_actual_state({}, options)
+        : null;
 
   return (
-    <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-2">
-      <DocumentImageInspectionControls
-        mode={mode}
-        variant={variant}
-        locale={locale}
-        onModeChange={(next) => {
-          zoom.current?.changeZoom(next === 'fit' ? 1 : actualPixelZoom(zoom.current));
-          setMode(next);
-        }}
-      />
+    <div className="relative min-h-0 min-w-0 text-white">
       <div
         data-slot="document-image-inspection-stage"
         data-scale={mode}
         role="region"
         aria-label={labels.label}
-        className="min-h-0 min-w-0"
+        className="size-full min-h-0 min-w-0"
       >
         <MediaStage
           index={index}
@@ -225,6 +217,17 @@ function DocumentImageSlide({
           onError={onUnavailable}
           zoom={{
             ref: zoom,
+            tools: (
+              <DocumentImageInspectionControls
+                key="size"
+                mode={mode}
+                locale={locale}
+                onModeChange={(next) => {
+                  zoom.current?.changeZoom(next === 'fit' ? 1 : actualPixelZoom(zoom.current));
+                  setMode(next);
+                }}
+              />
+            ),
             in: m.asset_media_zoom_in({}, options),
             out: m.asset_media_zoom_out({}, options),
             onChange: (value) => {
@@ -236,36 +239,48 @@ function DocumentImageSlide({
           }}
         />
       </div>
-      {metadata ? (
-        <div
-          role="region"
-          aria-label={metadata}
-          tabIndex={0}
-          className="max-h-[25dvh] min-w-0 space-y-3 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {image.credit ? (
+      <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-3 pt-4 sm:px-4">
+        <div className="flex min-h-12 min-w-0 items-center justify-end gap-2">
+          {image.credit && (
             <div
               role="group"
               aria-label={m.document_image_credit({}, options)}
-              className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
+              className="me-auto max-h-[15dvh] min-w-0 overflow-y-auto text-sm text-white [overflow-wrap:anywhere]"
             >
               <DocumentImageCredit credit={image.credit} locale={locale} />
             </div>
-          ) : null}
-          {title ? (
-            <section aria-label={m.editor_media_image_title({}, options)} className="min-w-0 space-y-1">
-              <h2 className="text-sm font-medium">{m.editor_media_image_title({}, options)}</h2>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">{title}</p>
-            </section>
-          ) : null}
-          {alt ? (
-            <section aria-label={m.document_image_inspection_alt({}, options)} className="min-w-0 space-y-1">
-              <h2 className="text-sm font-medium">{m.document_image_inspection_alt({}, options)}</h2>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">{alt}</p>
-            </section>
-          ) : null}
+          )}
+          <MediaButton
+            aria-label={m.subject_gallery_info({}, options)}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Info aria-hidden />
+          </MediaButton>
         </div>
-      ) : null}
+        <div
+          hidden={!expanded}
+          role="region"
+          aria-label={m.subject_gallery_info({}, options)}
+          tabIndex={0}
+          className="max-h-[25dvh] space-y-2 overflow-y-auto overscroll-contain pb-4 text-sm [overflow-wrap:anywhere] focus-visible:outline-2"
+        >
+          <p role="status" className="text-xs text-white/80">
+            {status && `${status} · `}
+            {size}
+          </p>
+          {title && (
+            <p className="whitespace-pre-wrap">
+              <strong>{m.editor_media_image_title({}, options)}</strong> · {title}
+            </p>
+          )}
+          {alt && (
+            <p className="whitespace-pre-wrap">
+              <strong>{m.document_image_inspection_alt({}, options)}</strong> · {alt}
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
