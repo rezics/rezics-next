@@ -9,6 +9,7 @@ import { SearchIcon } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { QuestionStatus } from './question-status';
 import { discussionFilters, discussionQueryLimit, type DiscussionFiltersValue } from './discussion-filter-values';
 
 type Props = {
@@ -68,7 +69,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
           {m.board_discussion_questions_only({}, options)}
         </FieldLabel>
       </Field>
-      {questionsEnabled && (
+      {questionsEnabled ? (
         <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
           <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
           <NativeSelect
@@ -83,7 +84,12 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
             <NativeSelectOption value="answered">{m.board_question_answered({}, options)}</NativeSelectOption>
           </NativeSelect>
         </Field>
-      )}
+      ) : value.questionStatus ? (
+        <div className="flex min-h-9 min-w-0 items-center">
+          <input type="hidden" name="questionStatus" value={value.questionStatus} />
+          <QuestionStatus status={value.questionStatus} />
+        </div>
+      ) : null}
       <Button type="submit" className="ui-control">
         <SearchIcon aria-hidden="true" />
         {m.search_submit({}, options)}
@@ -97,9 +103,5 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
   );
   // A returned search always shows its scope and reset, even before hydration.
   if (active) return form;
-  return (
-    <NativeDisclosure label={m.board_discussion_find({}, options)}>
-      {form}
-    </NativeDisclosure>
-  );
+  return <NativeDisclosure label={m.board_discussion_find({}, options)}>{form}</NativeDisclosure>;
 }
