@@ -256,17 +256,14 @@ export const KeyboardHistory: Story = {
     await expect(select).toHaveAttribute('data-report-id', reportId);
     select.focus();
     await userEvent.keyboard('{Enter}');
-    const selected = await canvas.findByRole('button', { name: m.reporter_history_selected() });
-    await waitFor(() => expect(selected).toHaveFocus());
-    await expect(selected).toHaveAttribute('aria-pressed', 'true');
-    await expect(selected).toHaveAttribute('data-report-id', reportId);
     const status = await canvas.findByRole('link', { name: m.reporter_status_view() });
     const href = new URL(status.getAttribute('href')!, 'https://site.test');
     await expect(status).toBeVisible();
     await expect(href.pathname).toBe(localizeHref(`/moderation/reports/${reportId}`));
     await expect(href.searchParams.get('historyCursor')).toBeNull();
     await expect(href.searchParams.get('historyReportId')).toBe(reportId);
-    status.focus();
+    await waitFor(() => expect(status).toHaveFocus());
+    await expect(status).toHaveAttribute('data-report-id', reportId);
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.reporter_status_dismissed_explanation());
     await waitFor(() =>
@@ -280,9 +277,8 @@ export const KeyboardHistory: Story = {
     back.focus();
     await userEvent.keyboard('{Enter}');
     const returnedReport = within(await canvas.findByRole('group', { name: discussion }));
-    const returnedSelection = returnedReport.getByRole('button', { name: m.reporter_history_selected() });
+    const returnedSelection = returnedReport.getByRole('link', { name: m.reporter_status_view() });
     await waitFor(() => expect(returnedSelection).toHaveFocus());
-    await expect(returnedSelection).toHaveAttribute('aria-pressed', 'true');
     await expect(returnedSelection).toHaveAttribute('data-report-id', reportId);
   },
 };

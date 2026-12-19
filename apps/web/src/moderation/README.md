@@ -252,8 +252,13 @@ grant. The served route uses one replacement page, exact selected-report confirm
 return carrying its opaque cursor and selected report ID. Session, credential, exposure, locale, source and
 navigation replacement retire the visit.
 
+The public report dialog names the kind of item and includes the supplied discussion or Subject title when available.
+A failed or expired verification offers another challenge in the same form. Retry preserves the draft and never
+submits it. A report with an uncertain result retains its own separate command retry.
+
 Each history row uses ContentItem with one outcome and a selection control. Only the selected row offers
-a status link after the exact report is admitted. Its anchor carries the report ID and current
+a status link after the exact report is admitted. It replaces the selection button and receives keyboard focus
+after selection and on return, unless the reader has moved focus. Its anchor carries the report ID and current
 cursor. Selection still starts its own first window. Status return rereads the captured page with that report selected.
 
 ### Reporter reading hierarchy
@@ -268,7 +273,7 @@ invented context.
 The single outcome describes the supplied history observation. One instruction above the list describes the selection
 gate for every row and distinguishes it from a fresh exact status read. Only the selected row links to status so
 the return preserves its coordinates and keyboard orientation. The status page leads with its
-own observed outcome. The timeline contains only observed events. Show the submitted reason, any supplied
+own observed outcome, target availability and submission. On phones the timeline follows the submission. The timeline contains only observed events. Show the submitted reason, any supplied
 evidence, current target availability and inspectable references. Times use UTC. A missing review time on a
 resolved receipt is explicitly unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.

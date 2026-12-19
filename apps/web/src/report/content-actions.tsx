@@ -25,7 +25,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { FavoriteMenu } from '../favorites/menu';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
-import { submittedReason } from './submission';
+import { reportTargetKind, submittedReason } from './submission';
 import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
@@ -156,9 +156,9 @@ function reportLeaseId(lease: OperationLease<'report'> | undefined): number | nu
 
 function reportContext(kind: ResourceActionTarget['kind'], shareTitle?: string) {
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return m.report_description();
-  const label = { thread: m.reporter_status_thread, post: m.reporter_status_post, subject: m.reporter_status_subject };
+  const label = reportTargetKind(kind);
   const title = shareTitle?.trim().replace(/^(.{100}).+$/su, '$1…');
-  const context = title ? `${label[kind]()} · ${title}` : label[kind]();
+  const context = title ? `${label} · ${title}` : label;
   return `${context} — ${m.report_description()}`;
 }
 
