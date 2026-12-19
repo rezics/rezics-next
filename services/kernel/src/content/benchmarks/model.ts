@@ -25,8 +25,9 @@ export type Version = {
   tasks: Task[];
   created_at: Date;
 };
-export type Run = Extract<BenchmarkCommand, { kind: 'run' }>;
+export type Run = Extract<BenchmarkCommand, { kind: 'run' }> & { blind?: boolean };
 export type Result = {
+  blind?: boolean;
   left: BenchmarkEvidence;
   right?: BenchmarkEvidence;
   score?: number;
@@ -35,6 +36,7 @@ export type Result = {
   seed?: string;
 };
 export type Compact = {
+  blind?: boolean;
   left: Omit<BenchmarkEvidence, 'output' | 'source'>;
   right?: Omit<BenchmarkEvidence, 'output' | 'source'>;
   score?: number;

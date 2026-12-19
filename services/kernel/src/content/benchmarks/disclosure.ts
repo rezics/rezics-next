@@ -29,3 +29,20 @@ export async function verify(deps: Sources, info: Info, tasks: Task[], releases:
   )
     throw new KnowledgeNotFoundError();
 }
+
+// The common path takes one batch. Isolate concealed references without dropping unrelated public entries.
+export async function visibleSet(deps: Sources, ids: string[], deadline: number) {
+  const allowed = new Set<string>();
+  const unique = [...new Set(ids)];
+  async function disclose(group: string[]): Promise<void> {
+    if (await visible(deps, group, deadline)) {
+      for (const id of group) allowed.add(id);
+    } else if (group.length > 1) {
+      const half = group.length >> 1;
+      await disclose(group.slice(0, half));
+      await disclose(group.slice(half));
+    }
+  }
+  for (let i = 0; i < unique.length; i += 100) await disclose(unique.slice(i, i + 100));
+  return allowed;
+}

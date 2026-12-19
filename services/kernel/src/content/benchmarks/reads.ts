@@ -4,7 +4,7 @@ import { accessCheck, type Actor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
 import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge-model.ts';
-import { references, visible } from './disclosure.ts';
+import { references, visible, visibleSet } from './disclosure.ts';
 import {
   beforeAll,
   choices,
@@ -77,7 +77,7 @@ function presentBattle(
     owned,
     left: left.output,
     right: right.output,
-    ...(owned || mine
+    ...((owned && !result.blind) || mine
       ? {
           reveal: {
             left,
@@ -128,18 +128,7 @@ async function loadDetail(
   const releases = [
     ...new Set(all.flatMap((row) => (row.opponent_id ? [row.release_id, row.opponent_id] : [row.release_id]))),
   ];
-  const allowed = new Set<string>();
-  async function disclose(ids: string[]): Promise<void> {
-    if (!ids.length) return;
-    if (await visible(deps, ids, deadline)) {
-      for (const id of ids) allowed.add(id);
-    } else if (ids.length > 1) {
-      const half = ids.length >> 1;
-      await disclose(ids.slice(0, half));
-      await disclose(ids.slice(half));
-    }
-  }
-  for (let i = 0; i < releases.length; i += 100) await disclose(releases.slice(i, i + 100));
+  const allowed = await visibleSet(deps, releases, deadline);
   const tally = tallies(answers);
   const tasks = v.tasks.map(({ expected, ...task }, index) => {
     const { counts, mine } = tally(id, index);
@@ -170,7 +159,7 @@ async function loadDetail(
     const { left, right, prediction } = row.summary;
     if (right) {
       const { counts, mine } = tally(row.id, row.task);
-      if (!mine && row.author_id !== viewer) blind = true;
+      if (!mine && (row.author_id !== viewer || row.summary.blind)) blind = true;
       if (result) detail.battles.push(presentBattle(row, result, viewer, counts, mine));
       const n = counts.reduce((a, b) => a + b, 0);
       board.add(left, row.task, n ? (counts[0]! + counts[2]! / 2) / n : undefined);
@@ -214,7 +203,12 @@ export async function readBenchmarks(
   }
   const providers = viewer && canRunBenchmarks(viewer) ? listBenchmarkProviders() : [];
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
-  for (const p of providers) if (await visible(deps, [p.releaseId], deadline)) page.providers.push(p);
+  const allowed = await visibleSet(
+    deps,
+    providers.map((p) => p.releaseId),
+    deadline,
+  );
+  page.providers = providers.filter((p) => allowed.has(p.releaseId));
   if (filter.id) return { ...page, ...(await loadDetail(deps, filter.id, viewer, filter, deadline)) };
   if (filter.releaseId && !(await visible(deps, [filter.releaseId], deadline))) return page;
   const candidates = await withReadTransaction(
@@ -228,8 +222,13 @@ export async function readBenchmarks(
       }),
     deadline,
   );
+  const subjects = await visibleSet(
+    deps,
+    candidates.rows.flatMap((v) => references(v.info)),
+    deadline,
+  );
   for (const v of candidates.rows.slice(0, 12)) {
-    if (await visible(deps, references(v.info), deadline)) page.items.push(summary(v, viewer, v.task_count));
+    if (references(v.info).every((id) => subjects.has(id))) page.items.push(summary(v, viewer, v.task_count));
   }
   if (candidates.rows.length > 12) page.nextCursor = candidates.rows[11]!.id;
   return page;

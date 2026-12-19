@@ -31,7 +31,7 @@ async function execute({ author_id: accountId, payload, info, task }: Job, signa
     origin: 'platform' as const,
   });
   const left = await run(payload.target);
-  if (payload.opponent) return pair(left, await run(payload.opponent));
+  if (payload.opponent) return { ...pair(left, await run(payload.opponent)), blind: !!payload.blind };
   if (info.mode === 'rubric') {
     const judge = await judgeBenchmarkOutput({
       ...info.judge!,

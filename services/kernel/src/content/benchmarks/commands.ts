@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { BenchmarkCommand } from '@rezics/document/benchmarks';
 import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
 import {
@@ -19,7 +20,7 @@ import {
   type KnowledgeCommandContext,
   type KnowledgeDependencies,
 } from '../knowledge-model.ts';
-import { verify } from './disclosure.ts';
+import { verify, visibleSet } from './disclosure.ts';
 import {
   choices,
   compact,
@@ -33,6 +34,7 @@ import {
   validateVersion,
   verifyPair,
   type Result,
+  type Run,
   type Version,
 } from './model.ts';
 import version from './version.sql';
@@ -45,7 +47,7 @@ import respond from './respond.sql';
 import capacity from './capacity.sql';
 import addEntry from './add-entry.sql';
 
-type Change = Exclude<BenchmarkCommand, { kind: 'publish' }>;
+type Change = Exclude<BenchmarkCommand, { kind: 'publish' | 'match' }>;
 function missing(): never {
   throw new KnowledgeNotFoundError();
 }
@@ -157,8 +159,26 @@ export async function changeBenchmark(
   const route = routeOf(owner) ?? missing();
   const id = selected?.id ?? Bun.randomUUIDv7();
   if (command.kind === 'publish') validateVersion(command);
-  const releases =
-    command.kind === 'submit'
+  let match: Run | undefined;
+  if (command.kind === 'match') {
+    if (!canRunBenchmarks(account)) throw new ContentForbiddenError();
+    if (selected?.info.mode !== 'arena') invalid();
+    const candidates = listBenchmarkProviders().filter((p) => p.outputType === selected.info.outputType);
+    const available = await visibleSet(
+      deps,
+      candidates.map((p) => p.releaseId),
+      deadline,
+    );
+    const models = candidates
+      .filter((p) => available.has(p.releaseId))
+      .map(({ provider, releaseId }) => ({ provider, releaseId }));
+    if (models.length < 2) invalid();
+    const target = models.splice(randomInt(models.length), 1)[0]!;
+    match = { kind: 'run', blind: true, id, task: command.task, target, opponent: models[randomInt(models.length)]! };
+  }
+  const releases = match
+    ? [match.target.releaseId, match.opponent!.releaseId]
+    : command.kind === 'submit'
       ? [command.answer.releaseId]
       : command.kind === 'pair'
         ? [command.left.releaseId, command.right.releaseId]
@@ -219,7 +239,7 @@ export async function changeBenchmark(
             tasks: jsonParameter(tasks),
           }),
         );
-      } else await amend(tx, selected!, account, command);
+      } else await amend(tx, selected!, account, command.kind === 'match' ? match! : command);
       return { events: [{ type: 'com.rezics.content.benchmark.changed.v1', subject: id, data: {} }], value: { id } };
     },
   );
