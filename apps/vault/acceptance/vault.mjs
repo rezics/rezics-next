@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 import {
+  backend,
   pass,
   secret,
   button,
@@ -25,23 +26,6 @@ function fallback(origin) {
   const store = { name: 'records', autoIncrement: false, indexes: [], records: [{ key: 0, value: 'indexeddb' }] };
   const indexedDB = [{ name: 'rezics-vault', version: 1, stores: [store] }];
   return { cookies: [], origins: [{ origin, localStorage: [], indexedDB }] };
-}
-
-async function backend(page) {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const open = indexedDB.open('rezics-vault');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const read = db.transaction('records').objectStore('records').get(0);
-          read.onsuccess = () => resolve(read.result);
-          read.onerror = () => reject(read.error);
-          db.close();
-        };
-      }),
-  );
 }
 
 await fixture(async (ctx) => {

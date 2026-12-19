@@ -11,6 +11,7 @@
     "tauri": "tauri",
     "mobile:icons": "tauri icon ../web/public/favicon.svg --output src-tauri/.temp",
     "acceptance": "node acceptance/vault.mjs",
+    "acceptance:browsers": "node acceptance/browsers.mjs",
     "acceptance:account": "bun ../web/scripts/check.ts --auth-binding-host --test-name-pattern=Vault",
     "acceptance:oidc": "node acceptance/oidc.mjs",
     "acceptance:resume": "node acceptance/resume.mjs",

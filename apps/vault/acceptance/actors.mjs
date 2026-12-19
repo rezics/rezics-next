@@ -78,3 +78,20 @@ export async function startPasswordRefresh(page, ctx) {
   await button(page, 'Continue in browser').waitFor();
   return page.locator('.tracking-widest').innerText();
 }
+
+export async function backend(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('rezics-vault');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db.transaction('records').objectStore('records').get(0);
+          read.onsuccess = () => resolve(read.result);
+          read.onerror = () => reject(read.error);
+          db.close();
+        };
+      }),
+  );
+}
