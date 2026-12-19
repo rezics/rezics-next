@@ -1,7 +1,7 @@
 # REZICS Vault clients
 
 [Vault behavior](../../docs/vault.md) · [Client API](../../packages/vault/src/client.ts) ·
-[Self-host sync](../../services/vault/README.md)
+[Self-host sync](../../services/vault/README.md) · [Candidate acceptance](../../docs/goals/vault.capabilities.md)
 
 The same React manager runs in a browser, a browser extension and the Tauri shell. Each installation
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.

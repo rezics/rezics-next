@@ -29,6 +29,8 @@ PostgreSQL, REZICS Account for hosted sync, Rust, SQLite, WASM, React and Tauri.
 
 ## Acceptance
 
+[Executable journeys and evidence limits](vault.capabilities.md)
+
 Exercise local onboarding and recovery without a network. On independent devices check initial catch-up,
 manual and automatic sync, interruption during acknowledgement, concurrent delete/edit, time travel and
 revocation. Inspect stored and transported data for plaintext. Review extension, mobile, desktop and web
