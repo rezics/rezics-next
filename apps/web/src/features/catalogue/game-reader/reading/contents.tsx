@@ -10,6 +10,7 @@ import { contextHref } from '../../../pages/context-navigation';
 import { spoilerLevel } from '../../../pages/shared';
 import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
 import { SubjectListPreview } from '../../../pages/subject-list-preview';
+import { gameExternalReading } from '../external';
 import { GameExternalLinks } from './external';
 import { readGameRequirementEditions } from '../../game-requirements/read';
 import type { GameReaderReady } from '../model';
@@ -159,6 +160,12 @@ export function GameContent({
     return [{ option, release, included, title, description }];
   });
   if (!options.length && !extras.length && !href) return null;
+  const links = preview && href ? gameExternalReading(subject, page.destinationFields ?? []).links : [];
+  const play = links.find(({ property }) => property === 'rezics:gamePlayUrl');
+  const download = links.find(({ property }) => property === 'schema:downloadUrl');
+  const access = [play && m.game_reader_external_play({}, o), download && m.game_reader_external_download({}, o)]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <section data-slot="game-content" className="min-w-0 space-y-4">
       {preview && (
@@ -167,8 +174,17 @@ export function GameContent({
             <h2 className="text-2xl font-semibold">{m.subject_contents({}, o)}</h2>
           )}
           {href && (
-            <GameDestination href={href} className="min-h-9 gap-1 font-medium">
-              {m.subject_view_all({ label: m.subject_contents({}, o) }, o)}
+            <GameDestination
+              href={href}
+              aria-description={access || undefined}
+              className="flex-wrap gap-x-3 gap-y-1 font-medium"
+            >
+              <span>{m.subject_view_all({ label: m.subject_contents({}, o) }, o)}</span>
+              {access && (
+                <span aria-hidden="true" className="text-xs text-muted-foreground">
+                  {access}
+                </span>
+              )}
             </GameDestination>
           )}
         </div>
@@ -194,7 +210,7 @@ export function GameContent({
                         <a
                           href={contextHref(subjectHref(release, locale).href, realm)}
                           className={
-                            linkClass + ' inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground'
+                            linkClass + ' inline-flex min-h-10 min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-muted-foreground'
                           }
                         >
                           {release.platforms.length ? (

@@ -57,15 +57,12 @@ export function GameLeadLayout({
             {portrait && (
               <div
                 data-slot="game-cover"
-                className={cn(
-                  'w-full max-w-sm',
-                  gallery && '@max-2xl/game:float-start @max-2xl/game:me-4 @max-2xl/game:w-1/3',
-                )}
+                className="w-full max-w-sm @max-2xl/game:float-start @max-2xl/game:me-4 @max-2xl/game:w-1/3"
               >
                 {portrait}
               </div>
             )}
-            <div className="space-y-2 empty:hidden">
+            <div className="min-w-0 space-y-2 empty:hidden">
               {identity}
               {rating}
             </div>
@@ -77,7 +74,7 @@ export function GameLeadLayout({
           </div>
           <div
             data-slot="subject-primary-actions"
-            className={cn('grid min-w-0 grid-cols-1 gap-3 empty:hidden', !gallery && 'max-w-sm')}
+            className={cn('clear-both grid min-w-0 grid-cols-1 gap-3 empty:hidden', !gallery && 'max-w-sm')}
           >
             {actions}
           </div>
