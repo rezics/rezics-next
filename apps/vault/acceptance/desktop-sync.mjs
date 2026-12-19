@@ -24,22 +24,27 @@ await fixture(
     const exited = once(native, 'exit');
     native.stdin.end(JSON.stringify({ sync, password: pass }) + '\n');
     let approved = false;
+    let replied = false;
     try {
       for await (const line of createInterface({ input: native.stdout })) {
         // Some xvfb-run versions combine stderr with stdout. Never print a pairing code.
         if (/^RuntimeError: (?:Missing control|Could not activate|Could not focus)/.test(line)) throw Error(line);
-        if (!/^[A-F0-9]{12}$/.test(line)) continue;
-        assert.ok(!approved);
-        await ctx.approve(account, line);
-        approved = true;
-        await page.getByRole('button', { name: /nativecopy/ }).waitFor({ timeout: 15000 });
-        await save(page, 'webreply');
+        if (/^[A-F0-9]{12}$/.test(line)) {
+          assert.ok(!approved);
+          await ctx.approve(account, line);
+          approved = true;
+        } else if (line === 'Native item saved') {
+          assert.ok(approved && !replied);
+          await page.getByRole('button', { name: /nativecopy/ }).waitFor({ timeout: 15000 });
+          await save(page, 'webreply');
+          replied = true;
+        }
       }
     } finally {
       await exited;
     }
     assert.equal(native.exitCode, 0);
-    assert.ok(approved);
+    assert.ok(replied);
     assert.equal(sql('SELECT count(*) FROM vault_devices'), '2');
     assert.equal(sql('SELECT count(*) FROM vault_commits'), '4');
     console.info('Passed · web to Linux Tauri, native edit back to the web, desktop restart');

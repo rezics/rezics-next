@@ -98,6 +98,7 @@ def pair_with_web(vault):
         fill("Title", "nativecopy", "entry")
         click("Save")
         control("nativecopy", "heading")
+        print("Native item saved", flush=True)
         # Only after Chromium sees nativecopy does it send the reply.
         control("webreply", "button", prefix=True)
     with running(vault):
