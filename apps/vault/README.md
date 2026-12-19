@@ -100,7 +100,10 @@ an app-switcher snapshot before Vault receives the suspension signal.
    independent choices. Revocation stops future delivery for the selected grant. A separate grant can still
    provide access. When a grant changes, unrelated edits continue syncing. Choose **Recover
    unpublished edits** to copy blocked edits and their dependent drafts into a new private vault.
-6. Under **Conflicts**, review each version and merge from a selected version or keep a deletion. **History**
+6. Under **Conflicts**, review each version and merge from a selected version or keep a deletion.
+   If another edit arrives while you type, review the versions below your draft. **Keep new versions
+   separate** saves your draft alongside later changes. **Merge all current versions** replaces the
+   reviewed versions with your draft. A further edit asks you to choose again. **History**
    filters commits by item, author and device. Choose a commit or local time. The time stays fixed as
    offline edits get their server timestamps. Compare the complete vault at
    that point with the current state, including trash. Restore selected items or the whole vault in a new commit.

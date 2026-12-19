@@ -61,11 +61,19 @@ pairs through the browser and unlocks the profile locally. The device can resume
 an interrupted connection using the session from that approval. The client seals the device session
 to the profile and omits it from portable backups. While running, listen for change hints, poll every minute,
 and catch up on unlock, foreground, reconnect, local edits or Sync now. The displayed timestamp is the
-last successful round trip. A silent event connection expires after 25 seconds without a heartbeat
-or change, so the client can reconnect before the next scheduled poll. A hint during an active read
+last successful round trip. One request checks the profile, available vaults and paired devices.
+The server sends an immediate hint when the event stream opens. After five seconds without data
+the client checks for changes directly and reconnects. Slower connections get up to 25 seconds on
+later attempts. A running stream times out after 25 seconds without data. A hint during an active read
 requests another round. An online or resume event replaces the background connection and starts a
 fresh read. A history page can take longer than 30 seconds if bytes keep arriving. Retrying an
 interrupted batch keeps its identity. A locked session may pull ciphertext. New writes require unlock.
+
+An offline queue can send several edits in one request. Each edit retains its own sequence,
+recorded time and audit entry. If one edit is refused the server rolls back the group. The
+client can then isolate the rejected work and publish the rest. A lost response is reconciled
+by operation ID on the next read. History downloads count bytes visible to the recipient and
+keep a large commit together even when it needs its own page.
 
 When a browser hides the page or a mobile WebView reports suspension, cover the manager and its
 dialogs and remask revealed values. Check the five-minute idle deadline before uncovering the page.
@@ -73,7 +81,10 @@ A brief switch can preserve an unsaved draft in the running app. Locking discard
 An OS can capture a preview before the app receives the event or terminate the process while suspended.
 
 A new grant starts at the current heads and includes future edits. Trash markers carry no prior
-secret. Resolving a conflict names all heads being replaced. A stale restore preview must be reviewed
+secret. Resolving a conflict names all heads being replaced. If another device edits an item
+while its editor is open, keep the draft and review the latest versions with secrets masked.
+The author can keep the new versions separate or merge all reviewed versions. Another incoming
+change resets that decision. A stale restore preview must be reviewed
 again. Restore skips items with erased or unverifiable target values. When an item is absent at the
 selected time, only a reader with full history for that item can treat it as a later creation and
 move it to trash. Edits that cannot be published after access changes stay in a separate encrypted queue.
