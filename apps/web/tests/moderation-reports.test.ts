@@ -40,12 +40,18 @@ test('a publication queue reads one filtered window without exposing reporter id
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       calls.push(new Request(input, init));
-      return Response.json({ reports, next: 'next+page==' });
+      return Response.json({
+        reports: reports.map((item) => ({
+          ...item,
+          triage: { revision: 1, urgent: true, assigneeId: id(900), offeredTo: null },
+        })),
+        next: 'next+page==',
+      });
     },
   });
   const page = await readWorkbenchPage(
     client,
-    workbenchSearch({ place: id(1), cursor: 'current/page==', publicationKind: 'review', order: 'oldest' }),
+    workbenchSearch({ place: id(1), cursor: 'current/page==', publicationKind: 'review', order: 'oldest', triage: 'urgent' }),
     'Bearer moderator',
     { subject: id(900), csrfFingerprint: 'original' },
   );
@@ -55,12 +61,14 @@ test('a publication queue reads one filtered window without exposing reporter id
   expect(Object.fromEntries(url.searchParams)).toEqual({
     kind: 'review',
     cursor: 'current/page==',
+    triage: 'urgent',
     order: 'oldest',
     status: 'pending',
     targetKind: 'all',
     limit: '20',
   });
   expect(page.next).toBe('next+page==');
+  expect(page.cases[0]?.triage).toMatchObject({ urgent: true, assigneeId: id(900) });
   expect(page.cases.map((item) => item.target.kind)).toEqual(['post', 'post', 'thread']);
   expect(JSON.stringify(page)).not.toContain('private-reporter');
   expect(JSON.stringify(page)).not.toContain(id(53));

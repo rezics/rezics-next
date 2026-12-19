@@ -1,3 +1,4 @@
+import { triageCase, type Triage, type TriageFilter } from '../triage-model';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
@@ -43,6 +44,7 @@ import {
 export { WORKBENCH_PAGE_SIZE, workbenchSearch } from './scope';
 
 export type WorkbenchCase = {
+  triage?: Triage;
   kind: 'report' | 'appeal';
   id: string;
   createdAt: string;
@@ -100,6 +102,7 @@ export type WorkbenchNativeSource = {
     cursor: string | undefined,
     selection: {
       status: 'pending' | 'resolved';
+      triage?: TriageFilter;
       publicationKind?: 'review';
       targetKind: WorkbenchSearch['targetKind'];
       order: WorkbenchSearch['order'];
@@ -109,11 +112,11 @@ export type WorkbenchNativeSource = {
   containerReports?: (
     target: CommunityReportTarget,
     cursor: string | undefined,
-    selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
+    selection: { triage?: TriageFilter; status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
   ) => Promise<ScopedReportPage>;
   catalogueReports: (
     cursor: string | undefined,
-    selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
+    selection: { triage?: TriageFilter; status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
   ) => Promise<{
     reports: Array<Omit<Report, 'target'> & { target: { kind: 'subject'; id: string } }>;
     next: string | null;
@@ -169,6 +172,7 @@ function reportCase(
 ): WorkbenchCase {
   return {
     kind: 'report',
+    ...triageCase(report.triage),
     id: report.id,
     createdAt: report.createdAt,
     outcome: report.outcome,
@@ -250,6 +254,7 @@ export async function readWorkbench(
   }
   if (scope.kind === 'catalogue') {
     const page = await source.catalogueReports(search.cursor, {
+      ...(search.triage ? { triage: search.triage } : {}),
       status: search.queue === 'resolved' ? 'resolved' : 'pending',
       order: search.order,
     });
@@ -258,6 +263,7 @@ export async function readWorkbench(
   if (scope.kind === 'container') {
     if (!source.containerReports || search.queue === 'appeals') return { ...identity, state: 'unavailable', ...idle };
     const page = await source.containerReports(scope.target, search.cursor, {
+      ...(search.triage ? { triage: search.triage } : {}),
       status: search.queue === 'resolved' ? 'resolved' : 'pending',
       order: search.order,
     });
@@ -292,6 +298,7 @@ export async function readWorkbench(
     };
   }
   const page = await source.boardReports(scope.boardId, search.cursor, {
+    ...(search.triage ? { triage: search.triage } : {}),
     status: search.queue === 'resolved' ? 'resolved' : 'pending',
     targetKind: search.targetKind,
     order: search.order,
@@ -360,7 +367,17 @@ function nativeSource(
         reports: result.data.reports.map((row) => {
           if (!reportTargetsContainer(row, target)) throw new WorkbenchReadFailure('unavailable');
           const { id, revisionId, reason, evidence, createdAt, outcome, resolvedAt } = row;
-          return { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt };
+          return {
+            id,
+            target,
+            revisionId,
+            reason,
+            evidence,
+            createdAt,
+            outcome,
+            resolvedAt,
+            ...triageCase(row.triage),
+          };
         }),
         reporters: new Map(result.data.reports.map(({ id, reporterId }) => [id, reporterId])),
         next: result.data.next,
@@ -390,6 +407,7 @@ function nativeSource(
       const result = await client.catalogue.reports.get({
         query: {
           limit: WORKBENCH_PAGE_SIZE,
+          ...(selection.triage ? { triage: selection.triage } : {}),
           status: selection.status,
           order: selection.order,
           targetKind: 'subject',
@@ -404,6 +422,7 @@ function nativeSource(
           report.target.kind === 'subject'
             ? [
                 {
+                  ...triageCase(report.triage),
                   id: report.id,
                   target: { kind: 'subject' as const, id: report.target.id },
                   revisionId: report.revisionId,
@@ -519,6 +538,7 @@ export async function readWorkbenchRelatedReports(
 ): Promise<RelatedReportSummary[]> {
   const source = nativeSource(client, authorization, readerOrigin, signal);
   const selection = {
+    ...(search.triage ? { triage: search.triage } : {}),
     status: search.queue === 'resolved' ? 'resolved' : 'pending',
     order: search.order,
   } as const;

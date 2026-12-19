@@ -1,3 +1,4 @@
+import { triageFilter, type TriageFilter } from '../triage-model';
 import {
   reportSelection,
   communityReportTarget,
@@ -13,6 +14,7 @@ import {
 } from '../reports-read';
 
 export type WorkbenchCaseSearch = {
+  triage?: TriageFilter;
   cursor?: string;
   status: 'all' | 'pending' | 'resolved';
   targetKind: 'all' | 'board' | 'thread' | 'post';
@@ -62,6 +64,8 @@ export function parseWorkbenchCaseSearch(input: Record<string, unknown>): Workbe
   )
     return null;
   const selection = reportSelection(input);
+  const triage = triageFilter(input.triage);
+  if (input.triage !== triage.triage || (triage.triage && selection.status !== 'pending')) return null;
   for (const key of ['status', 'targetKind', 'order'] as const)
     if (input[key] !== undefined && input[key] !== selection[key]) return null;
   const queue = input.queue === 'resolved' || input.queue === 'reports' ? input.queue : undefined;
@@ -70,6 +74,7 @@ export function parseWorkbenchCaseSearch(input: Record<string, unknown>): Workbe
   if (container)
     return {
       container,
+      ...triage,
       status: selection.status,
       targetKind: 'all',
       order: selection.order,
@@ -80,6 +85,7 @@ export function parseWorkbenchCaseSearch(input: Record<string, unknown>): Workbe
     boardId: input.boardId as string,
     ...(input.publicationKind === 'review' ? { publicationKind: 'review' as const } : {}),
     ...selection,
+    ...triage,
     ...(typeof input.thread === 'string' && input.thread ? { thread: input.thread } : {}),
     ...(typeof input.post === 'string' && input.post ? { post: input.post } : {}),
     ...(typeof input.cursor === 'string' && input.cursor ? { cursor: input.cursor } : {}),
@@ -97,12 +103,14 @@ export function workbenchCaseInput(search: WorkbenchCaseSearch, reportId: string
       container: search.container,
       reportId,
       ...reportSelection(search),
+      ...triageFilter(search.triage),
       ...(search.cursor ? { cursor: search.cursor } : {}),
     };
   }
   return {
     boardId: search.boardId,
     reportId,
+    ...triageFilter(search.triage),
     ...reportSelection(search),
     ...(search.thread ? { threadId: search.thread } : {}),
     ...(search.post ? { postId: search.post } : {}),
@@ -115,6 +123,7 @@ export function workbenchCaseSearchParams(search: WorkbenchCaseSearch): URLSearc
   const params = new URLSearchParams({
     status: selection.status,
     targetKind: selection.targetKind,
+    ...triageFilter(search.triage),
     order: selection.order,
     ...(!search.container ? { boardId: search.boardId } : {}),
     queue: search.queue ?? (selection.status === 'resolved' ? 'resolved' : 'reports'),
@@ -136,6 +145,7 @@ export function workbenchCaseSearchParams(search: WorkbenchCaseSearch): URLSearc
 
 function asCaseSearch(input: WorkbenchCaseSearch | ReportReadInput): WorkbenchCaseSearch {
   const selection = reportSelection(input);
+  const triage = triageFilter(input.triage);
   const thread = 'threadId' in input && input.threadId ? input.threadId : 'thread' in input ? input.thread : undefined;
   const post = 'postId' in input && input.postId ? input.postId : 'post' in input ? input.post : undefined;
   const realm = 'realm' in input && typeof input.realm === 'string' ? input.realm : undefined;
@@ -149,6 +159,7 @@ function asCaseSearch(input: WorkbenchCaseSearch | ReportReadInput): WorkbenchCa
     return {
       container: input.container,
       ...selection,
+      ...triage,
       ...(input.cursor ? { cursor: input.cursor } : {}),
       queue,
     };
@@ -156,6 +167,7 @@ function asCaseSearch(input: WorkbenchCaseSearch | ReportReadInput): WorkbenchCa
     boardId: input.boardId,
     ...('publicationKind' in input && input.publicationKind === 'review' ? { publicationKind: 'review' as const } : {}),
     ...selection,
+    ...triage,
     ...(thread ? { thread } : {}),
     ...(post ? { post } : {}),
     ...(input.cursor ? { cursor: input.cursor } : {}),
@@ -179,6 +191,7 @@ export function workbenchCaseQueueHref(input: WorkbenchCaseSearch | ReportReadIn
     queue: search.queue ?? (search.status === 'resolved' ? 'resolved' : 'reports'),
     ...(!search.container ? { place: search.boardId } : {}),
     targetKind: search.targetKind,
+    ...triageFilter(search.triage),
     order: search.order,
   });
   if (search.container) {

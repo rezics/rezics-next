@@ -53,14 +53,26 @@ stays closed until the moderator requests a fresh read.
 Keyboard recovery focuses the current retry control or current Workbench boundary only while the original focus
 handoff remains owned. Announcements describe the current page, and long labels wrap on narrow screens.
 
+### Staff triage and case return
+
+The [Staff workspace](../../staff/moderation/README.md) opens the same workbench. Pending queues accept one
+additional `triage` filter, either `urgent`, `unassigned` or `mine`. Mine includes offers awaiting acceptance.
+The filter travels with the native cursor through exact and related reports, case return, History and recovery.
+Changing the filter starts at the first window. A sparse window with continuation is still navigable.
+
+On a case link, Up and Down or K and J move focus between primary case links. Enter follows the focused link.
+The moderator can opt into returning to the captured window after a confirmed dismissal or takedown. The fresh
+queue focuses another visible report when the original visit still owns focus. An uncertain command stays on
+the case with the original retry. No shortcut sends a decision.
+
 ### Touches, bound and growth
 
 The private return chain stores only queue identity, up to eight previous cursor addresses plus the current address,
 the independent directory cursor/filter, the private reader fence, the inspected report ID and an optional related
-group's row ID during a case visit. At the field limits this is at most 83,448 bytes of UTF-16 string payload including
+group's row ID during a case visit. At the field limits this is at most 83,468 bytes of UTF-16 string payload including
 nine 4,096-character queue cursors, one 4,096-character directory cursor, five 128-character identity/report values,
 two UUIDs, the seven-character locale, bounded queue/filter/order/mode/transition labels and the optional
-six-character `review` kind. This excludes JavaScript object overhead and the short-lived focus control reference.
+six-character `review` kind and ten-character triage filter. This excludes JavaScript object overhead and the short-lived focus control reference.
 No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared hydration or
 persistent storage.
 

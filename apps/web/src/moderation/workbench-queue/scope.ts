@@ -1,3 +1,4 @@
+import { triageFilter, type TriageFilter } from '../triage-model';
 import { workbenchCaseHref as reportCaseHref } from '../workbench-case/read-model';
 import {
   communityReportTarget,
@@ -10,6 +11,7 @@ export const WORKBENCH_PAGE_SIZE = 20;
 export type WorkbenchQueueKind = 'reports' | 'appeals' | 'resolved';
 export type WorkbenchSearch = ReportSelection & {
   queue: WorkbenchQueueKind;
+  triage?: TriageFilter;
   history?: true;
   historyCursor?: string;
   historyTargetKind?: 'all' | 'board' | 'thread' | 'post';
@@ -54,6 +56,7 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
     search.queue === 'appeals' ||
     (search.queue === undefined && search.tab === 'appeals' && place && search.scope !== 'catalogue');
   const queue: WorkbenchQueueKind = appeals ? 'appeals' : search.queue === 'resolved' ? 'resolved' : 'reports';
+  const triage = queue === 'reports' ? triageFilter(search.triage) : {};
   const cursor = token(search.cursor, 4096);
   const directoryCursor = token(search.directoryCursor, 4096);
   const directoryRealm = token(search.directoryRealm, 128);
@@ -70,6 +73,7 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
       status: queue === 'resolved' ? 'resolved' : 'pending',
       targetKind: 'all',
       order: selection.order,
+      ...triage,
       scope: container.kind,
       container: container.id,
       ...(cursor ? { cursor } : {}),
@@ -81,6 +85,7 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
       status: queue === 'resolved' ? 'resolved' : 'pending',
       targetKind: 'all',
       order: selection.order,
+      ...triage,
       scope: 'catalogue',
       ...discovery,
       ...(cursor ? { cursor } : {}),
@@ -102,6 +107,7 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
   return {
     queue,
     status: queue === 'resolved' ? 'resolved' : queue === 'reports' ? 'pending' : selection.status,
+    ...triage,
     targetKind: selection.targetKind,
     order: selection.order,
     ...(realm ? { realm } : {}),
@@ -125,6 +131,7 @@ export function workbenchWithoutContinuation(search: WorkbenchSearch): Workbench
     queue: search.queue,
     status: search.status,
     targetKind: search.targetKind,
+    ...triageFilter(search.triage),
     order: search.order,
     ...(search.scope ? { scope: search.scope } : {}),
     ...(search.container ? { container: search.container } : {}),
@@ -156,6 +163,7 @@ export function workbenchQueueSearchParams(search: WorkbenchSearch): URLSearchPa
   const params = new URLSearchParams({
     queue: search.queue,
     targetKind: search.targetKind,
+    ...triageFilter(search.triage),
     order: search.order,
   });
   if (search.queue === 'appeals' && search.status !== 'all') params.set('status', search.status);
@@ -205,6 +213,7 @@ export function workbenchReadKey(search: WorkbenchSearch): string {
     search.status,
     search.targetKind,
     search.order,
+    search.triage ?? '',
     search.history ? 'history' : '',
     search.historyCursor ?? '',
     search.historyTargetKind ?? 'all',
@@ -232,6 +241,7 @@ export function workbenchCaseHref(item: { kind: 'report' | 'appeal'; id: string 
       container: scope.target,
       status: search.status,
       targetKind: 'all',
+      ...triageFilter(search.triage),
       order: search.order,
       ...(search.cursor ? { cursor: search.cursor } : {}),
       queue: search.queue === 'resolved' ? 'resolved' : 'reports',
@@ -243,6 +253,7 @@ export function workbenchCaseHref(item: { kind: 'report' | 'appeal'; id: string 
     ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
     status: search.queue === 'resolved' ? 'resolved' : 'pending',
     targetKind: search.targetKind,
+    ...triageFilter(search.triage),
     order: search.order,
     ...(search.cursor ? { cursor: search.cursor } : {}),
     ...(search.realm ? { realm: search.realm } : {}),

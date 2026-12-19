@@ -79,6 +79,7 @@ test('a stable case request performs one exact report GET and keeps the captured
   const search = parseWorkbenchCaseSearch({
     boardId: 'board-opened',
     queue: 'reports',
+    triage: 'urgent',
     status: 'pending',
     targetKind: 'post',
     order: 'oldest',
@@ -88,7 +89,9 @@ test('a stable case request performs one exact report GET and keeps the captured
   expect(search).not.toBeNull();
   const input = workbenchCaseInput(search!, reportId);
   expect(input.reportId).toBe(reportId);
-  expect(new URL(workbenchCaseQueueHref(input), 'https://site.test').searchParams.get('cursor')).toBe(search!.cursor);
+  const params = new URL(workbenchCaseQueueHref(input), 'https://site.test').searchParams;
+  expect(params.get('cursor')).toBe(search!.cursor);
+  expect(params.get('triage')).toBe('urgent');
   expect(reportReadKey(input)).toBe(reportReadKey({ ...input, cursor: 'new-page' }));
   expect(reportReadKey(input)).not.toBe(reportReadKey({ reportId, boardId: 'another-place' }));
 

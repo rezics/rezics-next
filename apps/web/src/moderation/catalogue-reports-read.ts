@@ -1,3 +1,4 @@
+import { triageCase, type TriageCase } from './triage-model';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
@@ -28,7 +29,8 @@ export type CatalogueAccountInspection = {
   canDismiss: boolean;
   profile: { handle: string; displayName: string | null } | null;
 };
-export type CatalogueReport = {
+export type CatalogueReport = TriageCase & {
+  canTriage?: boolean;
   id: string;
   target: { kind: CatalogueReportKind; id: string };
   accountInspection?: CatalogueAccountInspection;
@@ -88,6 +90,7 @@ function projectCatalogueReport(
   kind: CatalogueReportKind,
 ): CatalogueReport {
   return {
+    ...triageCase(report.triage),
     id: report.id,
     target: { kind, id: report.target.id },
     revisionId: report.revisionId,
@@ -166,7 +169,11 @@ async function readExactCatalogueReport(
       (report.resolvedAt !== null && typeof report.resolvedAt !== 'string')
     )
       return refused('denied');
-    const projected = projectCatalogueReport(report, kind);
+    const projected: CatalogueReport = {
+      ...projectCatalogueReport(report, kind),
+      ...triageCase(report.triage, inspection.notes),
+      canTriage: inspection.viewer.canDismiss,
+    };
     if (kind === 'manuscript') {
       // Both observations describe the reported public selection. Neither supplies the working head.
       const { currentTarget, reportedRevision, viewer } = inspection;

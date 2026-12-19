@@ -1,3 +1,4 @@
+import { triageCase, triageFilter, type TriageCase, type TriageFilter } from './triage-model';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -45,7 +46,7 @@ type CommunityReportReadInput = Partial<ReportSelection> & {
   cursor?: string;
   reportId: string;
 };
-export type ReportReadInput = BoardReportReadInput | CommunityReportReadInput;
+export type ReportReadInput = (BoardReportReadInput | CommunityReportReadInput) & { triage?: TriageFilter };
 export function communityReportTarget(value: unknown): CommunityReportTarget | null {
   const target = record(value);
   return target &&
@@ -69,7 +70,7 @@ export function reportReadKey(input: ReportReadInput): string {
   ]);
 }
 export type ReportReadState = 'ready' | 'loading' | 'denied' | 'error' | 'stale' | 'unavailable';
-export type Report = {
+export type Report = TriageCase & {
   id: string;
   target: { kind: 'board' | 'thread' | 'post' | 'realm'; id: string };
   revisionId: string | null;
@@ -104,10 +105,22 @@ export type ReportInspectionRead = Readonly<{
 
 /** Board/thread/post queues keep those kinds; subject reports stay on the catalogue reports surface. */
 export function publishedReports(reports: readonly ReportRecord[]): Report[] {
-  return reports.flatMap(({ id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt }) => {
+  return reports.flatMap(({ id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt, triage }) => {
     const kind = target.kind;
     if (kind !== 'board' && kind !== 'thread' && kind !== 'post') return [];
-    return [{ id, target: { kind, id: target.id }, revisionId, reason, evidence, createdAt, outcome, resolvedAt }];
+    return [
+      {
+        id,
+        target: { kind, id: target.id },
+        revisionId,
+        reason,
+        evidence,
+        createdAt,
+        outcome,
+        resolvedAt,
+        ...triageCase(triage),
+      },
+    ];
   });
 }
 
@@ -124,7 +137,8 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
     if (value.postId !== undefined && (typeof value.postId !== 'string' || value.postId.length > 128)) throw notFound();
     if (value.cursor !== undefined && (typeof value.cursor !== 'string' || value.cursor.length > 4096))
       throw notFound();
-    const selection = reportSelection(value);
+    const selection = { ...reportSelection(value), ...triageFilter(value.triage) };
+    if (value.triage !== selection.triage) throw notFound();
     for (const key of ['status', 'targetKind', 'order'] as const)
       if (value[key] !== undefined && value[key] !== selection[key]) throw notFound();
     if (value.container !== undefined) {
@@ -263,6 +277,7 @@ function reportInspectionEnvelope(
   )
     return null;
   const report: Report = {
+    ...triageCase(rawReport.triage, rawInspection.notes),
     id: requestedId,
     target: { kind: rawTarget.kind, id: rawTarget.id },
     revisionId: typeof rawReport.revisionId === 'string' ? rawReport.revisionId : null,
