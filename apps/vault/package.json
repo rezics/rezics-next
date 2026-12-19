@@ -21,6 +21,7 @@
     "acceptance:extension-sync": "xvfb-run -a node acceptance/extension-sync.mjs",
     "acceptance:extension": "xvfb-run -a node acceptance/extension.mjs",
     "acceptance:desktop-sync": "node acceptance/desktop-sync.mjs",
+    "acceptance:android": "node acceptance/android.mjs",
     "acceptance:linux": "sh acceptance/desktop.sh",
     "typecheck": "bun check --no-script -p tsconfig.json"
   },
