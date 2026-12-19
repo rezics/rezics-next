@@ -6,6 +6,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import { ReadingDate } from '../../pages/reading-date';
 import { OverviewSection } from '../../pages/overview-section';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
+import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { contextHref } from '../../pages/context-navigation';
 import { workReadingSectionClass } from '../work-reading-port';
 import type { SoftwareCurrent, SoftwareDestination, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
@@ -15,10 +16,19 @@ const pageLink = buttonVariants({ variant: 'outline' });
 type Text = SoftwareFacts['labels']['license'];
 type Reading = { locale: string; realm?: string | undefined };
 
-function SubjectLink({ destination, locale, realm }: Reading & { destination: SoftwareDestination }) {
+function SubjectLink({
+  destination,
+  locale,
+  realm,
+  returnTo,
+}: Reading & { destination: SoftwareDestination; returnTo?: string }) {
   const href = subjectHref({ id: destination.id, label: destination.label }, locale).href;
   return (
-    <a className={textLink} href={contextHref(href, realm)} lang={destination.lang}>
+    <a
+      className={returnTo ? `ui-touch-target flex items-center py-2 ${textLink}` : textLink}
+      href={withSubjectVisitReturn(contextHref(href, realm), returnTo ?? '', locale)}
+      lang={destination.lang}
+    >
       {destination.label}
     </a>
   );
@@ -232,19 +242,23 @@ export function SoftwareReleaseHistory({
       </div>
     );
   }
+  const returnTo = historyPageHref(firstHref, cursor) + '#software-releases';
   return (
-    <div data-slot="software-release-history" className={workReadingSectionClass}>
+    <div id="software-releases" data-slot="software-release-history" className={workReadingSectionClass}>
+      {history.partial && (
+        <p role="status" className="text-sm text-muted-foreground">{m.software_history_partial({}, o)}</p>
+      )}
       {history.rows.length ? (
         <ul className="divide-y divide-border">
           {history.rows.map(({ statement, release }) => (
-            <li className="min-w-0 py-3" key={statement}>
-              <SubjectLink destination={release} locale={locale} realm={realm} />
+            <li className="min-w-0" key={statement}>
+              <SubjectLink destination={release} locale={locale} realm={realm} returnTo={returnTo} />
             </li>
           ))}
         </ul>
-      ) : (
+      ) : !history.partial ? (
         <p className="text-sm text-muted-foreground">{m.game_reader_editions_empty({}, o)}</p>
-      )}
+      ) : null}
       {(cursor || history.next) && (
         <div className="flex flex-wrap gap-2">
           {cursor && (

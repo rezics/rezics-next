@@ -13343,6 +13343,7 @@
   "search_share_unavailable": "共有を利用できません。検索は保持されています。再試行してください。",
   "search_share_unsupported": "この検索には、リンクで共有できない条件があります。検索を編集して実行してから、もう一度お試しください。",
   "search_sort_distance": "距離",
+  "software_history_partial": "このページには表示できないリリースがあります。",
   "software_project_website": "プロジェクトサイト",
   "sort_best": "おすすめ",
   "sort_page": "このページの並び順",
