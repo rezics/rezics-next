@@ -17,7 +17,7 @@ import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, BookOpen, Download, GitBranch, Printer } from 'lucide-react';
+import { ArrowLeft, BookOpen, GitBranch, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { BookPublicationsList } from './book-publications-list';
@@ -26,6 +26,7 @@ import { m } from '../../paraglide/messages.js';
 import { localizeHref, type Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
 import { PublicBookOpening, type OpeningOrigin } from './public-opening';
+import { EpubDownload } from './epub-download';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { ChapterActions } from './reading-actions';
@@ -748,10 +749,13 @@ export function HostedBookVisitView({
         <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
       ) : null}
       {visit.epubExportHref ? (
-        <a className={action} href={visit.epubExportHref} download>
-          <Download aria-hidden="true" className="size-4 shrink-0" />
-          {m.book_reader_epub_export({}, options)}
-        </a>
+        <EpubDownload
+          key={visit.epubExportHref}
+          href={visit.epubExportHref}
+          locale={locale}
+          className={action}
+          session={session}
+        />
       ) : null}
       {visit.printHref ? (
         <a className={action} href={visit.printHref}>

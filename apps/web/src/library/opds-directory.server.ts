@@ -2,9 +2,9 @@ import { env } from 'cloudflare:workers';
 import {
   configuredHostedEpubOffer,
   hostedEpubHref,
-  hostedEpubMediaType,
   type HostedEpubBinding,
 } from '../books/reader/epub-offer';
+import { hostedEpubMediaType } from '../books/reader/epub-format';
 import { admitsHostedEpubAcquisition } from '../books/reader/epub.server';
 import { configuredKernelOrigin, kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';

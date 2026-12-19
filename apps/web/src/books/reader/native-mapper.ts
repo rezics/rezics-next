@@ -158,10 +158,10 @@ export function mapHostedBookNavigation(
 }
 
 /** Decode only the exact, admitted canonical bytes. No current Post head or JSON reserialization fallback. */
-export async function decodeHostedBookDocument(
+export async function verifiedHostedBookBytes(
   resolution: HostedResolution,
   selection: BookSelection,
-): Promise<DocumentSnapshot | null> {
+): Promise<Uint8Array<ArrayBuffer> | null> {
   const body = resolution.document;
   if (
     !body ||
@@ -175,16 +175,32 @@ export async function decodeHostedBookDocument(
   try {
     const binary = atob(body.canonicalBytes);
     if (binary.length > 2097152 || btoa(binary) !== body.canonicalBytes) return null;
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
     const hash = await crypto.subtle.digest('SHA-256', bytes);
     const digest = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
-    if (digest !== selection.body.sha256) return null;
+    return digest === selection.body.sha256 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseHostedBookDocument(bytes: Uint8Array<ArrayBuffer>): DocumentSnapshot | null {
+  try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const document: unknown = JSON.parse(text);
     return checkDocument(document) ? document : null;
   } catch {
     return null;
   }
+}
+
+export async function decodeHostedBookDocument(
+  resolution: HostedResolution,
+  selection: BookSelection,
+): Promise<DocumentSnapshot | null> {
+  const bytes = await verifiedHostedBookBytes(resolution, selection);
+  return bytes && parseHostedBookDocument(bytes);
 }
 
 /**

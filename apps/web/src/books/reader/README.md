@@ -385,6 +385,27 @@ originating window and the precise body. Test focus independently of scroll, inc
 pixels. Exercise the [installed journey](../../stories/book/reader/installed-reader.stories.tsx) through the chooser,
 two chapters, Contents and the selected chapter again. A withdrawn earlier version must expose no body or tools.
 
+### EPUB delivery
+
+The [reader action](epub-download.tsx) keeps a direct download link. An ordinary click starts a
+dedicated [worker](epub.worker.ts) that requests the authorized text publication, renders XHTML and
+compresses the EPUB locally. A retired visit cancels the worker. If local delivery fails the user
+can retry through the direct link. External readers and OPDS receive an EPUB by default.
+
+[Export admission](epub.server.ts) requires the configured author, current release, optional Edition
+association and that author's CC0 chapters. Both representations use the same checks, including a
+closing read before delivery. Only this author may receive the Text snapshots as export inputs.
+A reader's right to a finished file alone cannot enable source delivery. Printing keeps its separate
+pinned chapter, disclosure checks and print-specific treatment of hidden passages.
+
+One complete outline may contain up to eight chapters, read two at a time in publication order.
+Each source is limited to 256 KiB. The [shared packager](../../../../../packages/document/src/epub-publication.ts)
+checks the 4 MiB stored archive budget including headers, even when the browser compresses the file.
+OPDS verifies renderability and size without writing a ZIP. One server isolate may reuse one set of
+rendered files or its archive for up to a minute, only under the same renderer, offer and exact outline
+including chapter digests and language selections. Each request still verifies the bodies and rights.
+Responses remain private and uncached. See [where to generate files](../../../../../docs/architecture.md#where-to-generate-files).
+
 ### Chapter contents and publication selection
 
 Book Overview opens a readable saved chapter through **Continue reading** or the first unambiguous chapter

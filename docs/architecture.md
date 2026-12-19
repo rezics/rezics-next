@@ -152,6 +152,30 @@ Time [direct delivery](research/knowledge-serving-codex.md#providing-the-works)
 separately. Use the combined path from discovery to first usable content and a return to the
 same location to judge a release. A successful metadata response only measures one step.
 
+### Where to generate files
+
+Remove work that produces no result for the caller first. A directory can check whether a file is
+available without packaging it. A preview can read only the entries it displays. Then decide who
+will consume the bytes and how often the same input will produce the same file.
+
+- Prefer the device for personal exports, local imports and interactive transformations when it
+  already holds the inputs or may receive them for that purpose. Send only the required data.
+  Avoid an intermediate archive that the device would immediately unpack. Move expensive work off
+  the UI thread, bound memory and cancel pending delivery when the visit or account changes.
+- For repeated, identical downloads, reuse the rendered output when retention is allowed. Include
+  the exact revisions, language, resources, options and renderer version in the reuse boundary.
+  Bound storage and lifetime. Recheck current authority before each delivery, including cache hits.
+- Keep a direct file response for external readers, crawlers and clients that cannot run the
+  application. Use the same format implementation across clients where possible. A failed local
+  export can offer that response without silently repeating a refused request.
+- The service owns authorization, validation of writes and shared background processing. Permission
+  to receive a rendered file does not imply permission to receive its sources. Keep transformations
+  on the service when source disclosure would exceed the grant.
+
+Compare CPU time, transfer size, device memory and time to a usable result on both cold and repeated
+requests. A smaller server workload can still make an export slower on a constrained device.
+[Book exports](../apps/web/src/books/reader/README.md#epub-delivery) illustrate the split.
+
 ### Scaling the index
 
 The [product goal](README.md#why-rezics-exists) requires old references to remain useful while many

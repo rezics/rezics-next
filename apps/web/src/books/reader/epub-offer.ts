@@ -4,7 +4,6 @@ import { locales, type Locale } from '../../paraglide/runtime.js';
 import { hostedId } from './native-api';
 
 export const hostedEpubPath = '/api/book-epub';
-export const hostedEpubMediaType = 'application/epub+zip';
 
 const selectionSchema = v.strictObject({
   catalogueId: hostedId,

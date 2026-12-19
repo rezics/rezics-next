@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strToU8, zipSync } from 'fflate';
 import type { DocumentNode, DocumentSnapshot } from './snapshot.ts';
 
 export type EpubEntry =
   | Readonly<{ kind: 'part'; title: string; children: readonly EpubEntry[] }>
   | Readonly<{ kind: 'chapter'; title: string; language: string; document: DocumentSnapshot }>;
 
-type EpubPublication = Readonly<{
+export type EpubPublication = Readonly<{
   identifier: string;
   title: string;
   language: string;
@@ -121,10 +121,9 @@ function xhtml(title: string, language: string, content: string): string {
 <head><title>${xml(title)}</title></head><body>${content}</body></html>`;
 }
 
-/** Package the already-authorized, ordered text documents. The caller owns source and rights checks. */
-export function createTextEpub(publication: EpubPublication): Uint8Array<ArrayBuffer> {
-  // OCF requires the exact, uncompressed MIME entry first, with no ZIP extra fields.
-  const files: Zippable = {
+/** Validate the exact stored archive budget without allocating a ZIP or computing entry CRCs. */
+export function prepareTextEpub(publication: EpubPublication) {
+  const files: Record<string, Uint8Array> = {
     mimetype: strToU8(mediaType),
     'META-INF/container.xml': strToU8(`${declaration}
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>
@@ -175,7 +174,25 @@ ${chapters.map((file, index) => `<item id="c${index + 1}" href="${file}" media-t
 </manifest>
 <spine>${chapters.map((_, index) => `<itemref idref="c${index + 1}"/>`).join('')}</spine>
 </package>`);
+  // Fixed ASCII paths, no extras or comments. Each name occurs in both ZIP headers.
+  let storedBytes = 22;
+  for (const [name, data] of Object.entries(files)) storedBytes += 30 + 46 + 2 * name.length + data.length;
+  if (storedBytes > maxArchiveBytes) throw new UnsupportedEpubContent('Publication exceeds the EPUB size limit');
+  return { files, now, storedBytes };
+}
+
+export function packageTextEpub({ files, now }: ReturnType<typeof prepareTextEpub>, compress = false) {
+  // OCF requires the exact, uncompressed MIME entry first, with no ZIP extra fields.
+  if (compress) {
+    const compressed = zipSync({ ...files, mimetype: [files.mimetype!, { level: 0 }] }, { level: 6, mtime: now });
+    if (compressed.byteLength <= maxArchiveBytes) return compressed;
+  }
   const archive = zipSync(files, { level: 0, mtime: now });
   if (archive.byteLength > maxArchiveBytes) throw new UnsupportedEpubContent('Publication exceeds the EPUB size limit');
   return archive;
+}
+
+/** Package already-authorized text. Only opt into compression off the request thread. */
+export function createTextEpub(publication: EpubPublication, compress = false) {
+  return packageTextEpub(prepareTextEpub(publication), compress);
 }
