@@ -62,6 +62,10 @@ export const benchmarkPageSchema = t.Object({
   providers:t.Array(t.Object({...model,outputType},closed)),
   detail:t.Optional(t.Object({...summary,
     tasks:t.Array(t.Object({...item, digest:text(64), ratings:t.Optional(buckets), myRating:t.Optional(rating)},closed)),
+    rankings:t.Array(t.Object({...model, origin:evidence.origin,settings:t.Optional(settings),
+    samples:count,tasks:count,score:t.Union([t.Number(),t.Null()]),
+    costUsd:t.Union([t.Number(),t.Null()]),durationMs:t.Union([t.Number(),t.Null()]),
+    tokensPerSecond:t.Union([t.Number(),t.Null()])},closed)),
     runs:t.Array(run), battles:t.Array(battle),
     jobs:t.Array(t.Object({id,task,state:t.Union([t.Literal('pending'),t.Literal('failed')])},closed)),
   },closed))
