@@ -62,6 +62,7 @@ export async function checkVaultAccount(
     const { session } = await signIn(account, target.searchParams.get('return_to')!);
     const form = await fetch(url, { headers: { cookie: session }, redirect: 'manual' });
     expect(form.status).toBe(200);
+    expect(form.headers.get('referrer-policy')).toBe('same-origin');
     expect(form.headers.get('cache-control')).toContain('no-store');
     const html = await form.text();
     // Use boolean comparisons to keep page and token values out of diagnostics.

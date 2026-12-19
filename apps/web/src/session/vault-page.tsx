@@ -89,7 +89,8 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'private, no-store',
-      'Referrer-Policy': 'no-referrer',
+      // Same-origin form submissions need the Website origin for CSRF validation.
+      'Referrer-Policy': approved ? 'no-referrer' : 'same-origin',
       'X-Robots-Tag': 'noindex, nofollow',
       'Content-Security-Policy':
         "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
