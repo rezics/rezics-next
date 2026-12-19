@@ -180,6 +180,7 @@ export declare const ReportResponseSchema: import("typebox").TObject<{
             canDismiss: boolean;
             canTakeDown: boolean;
         }>;
+        notes?: import("./report-triage-schemas.ts").TriageNotes;
         relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
     }>>>;
 }>;
@@ -3170,6 +3171,7 @@ export declare const ReportPageQuerySchema: import("typebox").TObject<{
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     status: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"resolved">]>>;
     targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">]>>;
+    triage: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"urgent">, import("typebox").TLiteral<"mine">, import("typebox").TLiteral<"unassigned">]>>;
     order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
 }>;
 export declare const ReportPageResponseSchema: import("typebox").TObject<{
@@ -3184,6 +3186,7 @@ export declare const ReportPageResponseSchema: import("typebox").TObject<{
         outcome: import("./reports.ts").ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
+        triage?: import("./report-triage-schemas.ts").ReportTriage;
         reporterId: string | null;
     }>>>;
     next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
@@ -3191,6 +3194,7 @@ export declare const ReportPageResponseSchema: import("typebox").TObject<{
 export declare const CatalogueReportPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     status: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"resolved">]>>;
+    triage: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"urgent">, import("typebox").TLiteral<"mine">, import("typebox").TLiteral<"unassigned">]>>;
     order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
     targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">, import("typebox").TLiteral<"manuscript">]>>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
@@ -3208,6 +3212,7 @@ export declare const CatalogueReportPageResponseSchema: import("typebox").TObjec
         outcome: import("./reports.ts").ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
+        triage?: import("./report-triage-schemas.ts").ReportTriage;
         reporterId: string | null;
     }>>>;
 }>;

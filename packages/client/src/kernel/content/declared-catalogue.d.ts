@@ -179,6 +179,13 @@ export declare function contentDeclaredEvents(): Readonly<{
     'com.rezics.content.catalogue-report.projected.v1': Type.TObject<{
         reportId: Type.TString;
     }>;
+    'com.rezics.content.report.triaged.v1': Type.TObject<{
+        reportId: Type.TString;
+        revision: Type.TInteger;
+    }>;
+    'com.rezics.content.report-assignment.projected.v1': Type.TObject<{
+        reportId: Type.TString;
+    }>;
     'com.rezics.content.report.resolved.v1': Type.TObject<{
         reportId: Type.TString;
     }>;

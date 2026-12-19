@@ -8503,6 +8503,283 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
         };
     } & {
         v1: {
+            me: {
+                "moderation-tasks": {
+                    get: {
+                        body: unknown;
+                        params: {};
+                        query: {
+                            limit?: string | number;
+                            cursor?: string;
+                            reportId?: string;
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                entries: {
+                                    reportId: string;
+                                    targetKind: "account" | "board" | "manuscript" | "post" | "realm" | "subject" | "thread";
+                                    targetId: string;
+                                    placeId: string | null;
+                                    publicationKind: "discussion" | "review" | null;
+                                    pending: boolean;
+                                    reason: string;
+                                    createdAt: string;
+                                    triage: {
+                                        revision: number;
+                                        assigneeId: string | null;
+                                        offeredTo: string | null;
+                                        urgent: boolean;
+                                    };
+                                }[];
+                                next: string | null;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            500: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    } & {
+        v1: {
+            reports: {
+                ":id": {
+                    $triage: {
+                        post: {
+                            body: {
+                                revision: number;
+                                action: "claim";
+                            } | {
+                                revision: number;
+                                action: "release";
+                            } | {
+                                revision: number;
+                                action: "offer";
+                                accountId: string;
+                            } | {
+                                revision: number;
+                                action: "cancel";
+                            } | {
+                                revision: number;
+                                action: "priority";
+                                urgent: boolean;
+                            } | {
+                                revision: number;
+                                action: "note";
+                                text: string;
+                            };
+                            params: {
+                                id: string;
+                            };
+                            query: unknown;
+                            headers: {
+                                "idempotency-key": string;
+                            };
+                            response: {
+                                200: {
+                                    reportId: string;
+                                    revision: number;
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                403: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                409: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                413: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                429: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
+                    };
+                };
+            };
+        };
+    } & {
+        v1: {
             reports: {
                 ":id": {
                     $dismiss: {
@@ -9091,6 +9368,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         canDismiss: boolean;
                                         canTakeDown: boolean;
                                     }>;
+                                    notes?: import("./report-triage-schemas.ts").TriageNotes;
                                     relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
                                 }>;
                             };
@@ -9196,6 +9474,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 limit?: string | number;
                                 status?: "all" | "pending" | "resolved";
                                 targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
+                                triage?: "mine" | "unassigned" | "urgent";
                                 order?: "newest" | "oldest";
                                 kind: "discussion" | "review";
                             };
@@ -9213,6 +9492,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         outcome: import("./reports.ts").ReportOutcome | null;
                                         resolvedAt: string | null;
                                         transactionId: string;
+                                        triage?: import("./report-triage-schemas.ts").ReportTriage;
                                         reporterId: string | null;
                                     }>[];
                                     next: string | null;
@@ -9320,6 +9600,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 limit?: string | number;
                                 status?: "all" | "pending" | "resolved";
                                 targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
+                                triage?: "mine" | "unassigned" | "urgent";
                                 order?: "newest" | "oldest";
                             };
                             headers: unknown;
@@ -9336,6 +9617,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         outcome: import("./reports.ts").ReportOutcome | null;
                                         resolvedAt: string | null;
                                         transactionId: string;
+                                        triage?: import("./report-triage-schemas.ts").ReportTriage;
                                         reporterId: string | null;
                                     }>[];
                                     next: string | null;
@@ -9443,6 +9725,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 limit?: string | number;
                                 status?: "all" | "pending" | "resolved";
                                 targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
+                                triage?: "mine" | "unassigned" | "urgent";
                                 order?: "newest" | "oldest";
                             };
                             headers: unknown;
@@ -9459,6 +9742,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         outcome: import("./reports.ts").ReportOutcome | null;
                                         resolvedAt: string | null;
                                         transactionId: string;
+                                        triage?: import("./report-triage-schemas.ts").ReportTriage;
                                         reporterId: string | null;
                                     }>[];
                                     next: string | null;
@@ -9564,6 +9848,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             query: {
                                 cursor?: string;
                                 status?: "all" | "pending" | "resolved";
+                                triage?: "mine" | "unassigned" | "urgent";
                                 order?: "newest" | "oldest";
                                 targetKind?: "account" | "all" | "board" | "manuscript" | "post" | "realm" | "subject" | "thread";
                                 limit?: string | number;
@@ -9583,6 +9868,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         outcome: import("./reports.ts").ReportOutcome | null;
                                         resolvedAt: string | null;
                                         transactionId: string;
+                                        triage?: import("./report-triage-schemas.ts").ReportTriage;
                                         reporterId: string | null;
                                     }>[];
                                 };
@@ -9689,6 +9975,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 limit?: string | number;
                                 status?: "all" | "pending" | "resolved";
                                 targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
+                                triage?: "mine" | "unassigned" | "urgent";
                                 order?: "newest" | "oldest";
                             };
                             headers: unknown;
@@ -9705,6 +9992,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         outcome: import("./reports.ts").ReportOutcome | null;
                                         resolvedAt: string | null;
                                         transactionId: string;
+                                        triage?: import("./report-triage-schemas.ts").ReportTriage;
                                         reporterId: string | null;
                                     }>[];
                                     next: string | null;
@@ -9807,6 +10095,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                         query: {
                             cursor?: string;
                             status?: "all" | "pending" | "resolved";
+                            triage?: "mine" | "unassigned" | "urgent";
                             order?: "newest" | "oldest";
                             targetKind?: "account" | "all" | "board" | "manuscript" | "post" | "realm" | "subject" | "thread";
                             limit?: string | number;
@@ -9826,6 +10115,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
+                                    triage?: import("./report-triage-schemas.ts").ReportTriage;
                                     reporterId: string | null;
                                 }>[];
                             };

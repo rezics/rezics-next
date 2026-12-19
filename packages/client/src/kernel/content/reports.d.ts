@@ -1,7 +1,9 @@
+import type { ReportTriage } from './report-triage-schemas.ts';
 import { type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import type { Pool } from 'pg';
 import { type CommandOutcome } from '../command/command.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
+import type { KeyRing } from '../tokens/seal.ts';
 import type { TurnstileVerifier } from './turnstile.ts';
 import type { Anchored, BoardId, Page, PostId, ReportId, RequestContext, RevisionId, ThreadId } from './model.ts';
 export type ReportTarget = Readonly<{
@@ -34,6 +36,7 @@ export type ReportSelection = Readonly<{
     status?: 'all' | 'pending' | 'resolved';
     targetKind?: 'all' | ReportTarget['kind'];
     order?: 'newest' | 'oldest';
+    triage?: 'urgent' | 'mine' | 'unassigned';
 }>;
 export type ReportInput = Readonly<{
     target: ReportTarget;
@@ -55,6 +58,7 @@ export type ReportView = Readonly<{
     outcome: ReportOutcome | null;
     resolvedAt: string | null;
     transactionId: string;
+    triage?: ReportTriage;
     reporterId: string | null;
 }>;
 export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' | 'resolvedAt'>;
@@ -89,6 +93,8 @@ export declare class ReportProofRequiredError extends Error {
 export declare class ReportProofUnavailableError extends Error {
     constructor();
 }
+/** Cursor signing has a separate domain from stable report-home derivation. */
+export declare function reportTokens(dependencies: ReportDependencies): KeyRing;
 export declare function createReport(dependencies: ReportDependencies, actor: Actor, input: ReportInput, context: ReportRequestContext): Promise<CommandOutcome<Readonly<{
     reportId: ReportId;
 }>>>;
@@ -181,6 +187,7 @@ export declare function listCatalogueReports(dependencies: ReportDependencies, c
         outcome: ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
+        triage?: ReportTriage;
         reporterId: string | null;
     }>[];
     nextCursor: string | null;

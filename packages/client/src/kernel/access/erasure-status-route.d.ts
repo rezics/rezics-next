@@ -7672,6 +7672,8 @@ export declare function erasureStatusRoutes(app: ReturnType<typeof definitionRou
     detail: {
         operationId: string;
         'x-action': string;
+        'x-authority-resource-types': string[];
+        'x-authority-resource-id': string;
         'x-exposure': string;
         security: {
             bearerAuth: never[];
@@ -7909,6 +7911,8 @@ export declare function erasureStatusRoutes(app: ReturnType<typeof definitionRou
         detail: {
             operationId: string;
             'x-action': string;
+            'x-authority-resource-types': string[];
+            'x-authority-resource-id': string;
             'x-exposure': string;
             security: {
                 bearerAuth: never[];
@@ -8060,6 +8064,8 @@ export declare function erasureStatusRoutes(app: ReturnType<typeof definitionRou
     detail: {
         operationId: string;
         'x-action': string;
+        'x-authority-resource-types': string[];
+        'x-authority-resource-id': string;
         'x-exposure': string;
         security: {
             bearerAuth: never[];
