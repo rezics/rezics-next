@@ -1,3 +1,4 @@
+import { benchmarkTools } from './benchmarks.ts';
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
 import { catalogueTools } from './catalogue.ts';
@@ -18,7 +19,7 @@ export interface RezicsAgentOptions extends AgentOptions {
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
   /** An optional host allowlist further restricts domain tools. Local guides remain available. */
-  topics?: readonly ('subjects' | 'knowledge' | 'conversations' | 'api')[];
+  topics?: readonly ('subjects' | 'benchmarks' | 'knowledge' | 'conversations' | 'api')[];
 }
 
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
@@ -62,6 +63,7 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
       );
     if (enabled('api')) tools.push(...catalogueTools(context));
     if (enabled('subjects')) tools.push(...subjectTools(context));
+    if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
     if (enabled('conversations')) tools.push(...conversationTools(context));
     if (enabled('knowledge')) tools.push(...knowledgeTools(context));
     return tools;

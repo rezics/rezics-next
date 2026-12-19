@@ -1,0 +1,109 @@
+import { expect, test } from 'bun:test';
+import { postPublicationFixture } from './support/post-publication-fixture.ts';
+import { evaluate, judgmentScore, promptFor, type Info } from '../../src/content/benchmarks/model.ts';
+import { rankingTable } from '../../src/content/benchmarks/rankings.ts';
+
+test('delayed reader evidence affects scoring but cannot enter the prediction request', () => {
+  const info: Info = {
+    title: 'Private title',
+    subjectId: crypto.randomUUID(),
+    version: '1',
+    visibility: 'public',
+    category: 'Fiction',
+    mode: 'judgment',
+    outputType: 'text',
+  };
+  const work = { workId: crypto.randomUUID(), revision: 'Known author', input: 'Only this text' };
+  const answer = {
+    releaseId: crypto.randomUUID(),
+    provider: 'Example',
+    origin: 'declared' as const,
+    output: '[0,0,0,0.2,0.8]',
+  };
+  const predicted = evaluate(info, work, answer).prediction!;
+  expect(judgmentScore(predicted, [0, 0, 0, 0, 4])).toBeUndefined();
+  expect(judgmentScore(predicted, [0, 0, 0, 1, 4])).toBe(1);
+  expect(judgmentScore([0, 0, 0, 0, 1], [5, 0, 0, 0, 0])).toBe(0);
+  expect(promptFor(info, work)).toEndWith('\n\nOnly this text');
+  for (const secret of [info.title, work.workId, work.revision, answer.output])
+    expect(promptFor(info, work)).not.toContain(secret);
+  for (const output of ['null', '[0,0,0,0,0]', '[0,0,0,-1,2]', '[0.5,0.5]'])
+    expect(() => evaluate(info, work, { ...answer, output })).toThrow();
+  const ranks = rankingTable(false);
+  ranks.add(answer, 0, 1);
+  ranks.add(answer, 0, 1);
+  ranks.add(answer, 1, 0);
+  ranks.add({ ...answer, origin: 'platform' }, 0, 0);
+  expect(ranks.results()).toMatchObject([
+    { origin: 'declared', score: 0.5, samples: 3, tasks: 2 },
+    { origin: 'platform', score: 0, samples: 1, tasks: 1 },
+  ]);
+});
+
+test('a blind voter sees no model metadata before choosing, and cannot revise the vote after reveal', async () => {
+  const f = await postPublicationFixture();
+  try {
+    async function subject(type: string) {
+      const { subject } = await f.command('/v1/subjects', { type, labels: { en: crypto.randomUUID() } });
+      return subject.id as string;
+    }
+    const subjectId = await subject('rezics:Benchmark');
+    const left = { releaseId: await subject('rezics:AIModelRelease'), provider: 'First', output: 'A poem' };
+    const right = { releaseId: await subject('rezics:AIModelRelease'), provider: 'Second', output: 'Another poem' };
+    const author = '/v1/accounts/' + f.author.actor.accountId + '/benchmarks';
+    const voter = '/v1/accounts/' + f.system.actors.other.actor.accountId + '/benchmarks';
+    const publication = {
+      kind: 'publish',
+      title: 'Poetry',
+      version: '1',
+      category: 'writing',
+      mode: 'arena',
+      visibility: 'public',
+      subjectId,
+      outputType: 'text',
+      tasks: [{ input: 'Write a poem' }],
+      permissionConfirmed: true,
+    };
+    const { id } = await f.command(author, publication, 200);
+    await f.command(author, { kind: 'pair', id, task: 0, left, right }, 200);
+    const path = '/v1/benchmarks?id=' + id;
+    const read = () => f.call('GET', path, undefined, { other: true });
+    const before = (await read()).value.detail;
+    expect(before.rankings).toEqual([]);
+    for (const secret of [left.releaseId, right.releaseId, left.provider, right.provider])
+      expect(JSON.stringify(before)).not.toContain(secret);
+    const [pair] = before.battles;
+    const vote = { kind: 'vote', id, battleId: pair.id, choice: 'left' };
+    expect((await f.call('POST', author, vote)).status).toBe(404);
+    const key = crypto.randomUUID();
+    expect((await f.call('POST', voter, vote, { other: true, key })).status).toBe(200);
+    expect((await f.call('POST', voter, vote, { other: true, key })).status).toBe(200);
+    expect((await f.call('POST', voter, { ...vote, choice: 'right' }, { other: true })).status).toBe(412);
+    const after = (await read()).value.detail;
+    expect(after.battles[0].reveal).toMatchObject({
+      choice: 'left',
+      left: { output: pair.left },
+      votes: { left: 1, right: 0 },
+    });
+    expect(after.rankings[0].releaseId).toBe(after.battles[0].reveal.left.releaseId);
+    expect((await f.call('GET', path, undefined, { anonymous: true })).value.detail.battles[0].reveal).toBeUndefined();
+    await f.command(author, { kind: 'withdraw', id }, 200);
+    expect((await read()).status).toBe(404);
+    const privateVersion = await f.command(
+      author,
+      {
+        ...publication,
+        version: '2',
+        visibility: 'private',
+        mode: 'exact',
+        tasks: [{ input: 'A', expected: 'Secret answer' }],
+      },
+      200,
+    );
+    const privatePath = '/v1/benchmarks?id=' + privateVersion.id;
+    expect((await f.call('GET', privatePath, undefined, { other: true })).status).toBe(404);
+    expect(JSON.stringify((await f.call('GET', privatePath)).value)).not.toContain('Secret answer');
+  } finally {
+    await f.close();
+  }
+}, 180000);

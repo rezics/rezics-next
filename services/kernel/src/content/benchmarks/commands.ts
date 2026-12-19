@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { BenchmarkCommand } from '@rezics/document/benchmarks';
 import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
 import {
+  preflightCommandReceipt,
   principalCommandIdentity,
   runCommand,
   type CommandAuthorization,
@@ -12,7 +13,7 @@ import { jsonParameter } from '../../database/json.ts';
 import type { AccountActor } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
-import { lockKnowledgeRevisionAccounts } from '../access-port.ts';
+import { lockKnowledgeRevisionAccounts, readAccount } from '../access-port.ts';
 import { ContentForbiddenError, RevisionPreconditionError } from '../commands.ts';
 import { accountUpdateAuthorization } from '../knowledge-commands.ts';
 import {
@@ -146,6 +147,20 @@ export async function changeBenchmark(
 ) {
   const base = await accountUpdateAuthorization(deps, actor, account, context);
   const { deadline } = context;
+  const kind = 'content.benchmark.' + command.kind;
+  const identity = {
+    ...principalCommandIdentity(actor),
+    deadline,
+    receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { account, command }) },
+  };
+  if (command.kind === 'withdraw') {
+    const replay = await preflightCommandReceipt<{ id: string }>(deps.pool, {
+      ...identity,
+      partition: partitionOf(routeOf(account)!),
+      authorization: base,
+    });
+    if (replay) return replay;
+  }
   const selected =
     command.kind === 'publish'
       ? null
@@ -211,19 +226,17 @@ export async function changeBenchmark(
     },
     async authorize(tx, attempt, evidence) {
       if ((await lockKnowledgeRevisionAccounts(tx, account, owner, route)) !== 'active') missing();
+      if (command.kind === 'rate' || command.kind === 'vote') {
+        const reader = await readAccount(tx, routeOf(account)!, account);
+        if (actor.requestedBy !== null || !reader || reader.operatorAccountId !== null || reader.kind !== 'actor')
+          throw new ContentForbiddenError();
+      }
       return base.authorize(tx, attempt, evidence);
     },
   };
-  const kind = 'content.benchmark.' + command.kind;
   return runCommand<{ id: string }>(
     deps.pool,
-    {
-      ...principalCommandIdentity(actor),
-      partition: partitionOf(route),
-      deadline,
-      authorization,
-      receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { account, command }) },
-    },
+    { ...identity, partition: partitionOf(route), authorization },
     async (tx) => {
       if (command.kind === 'publish') {
         const { kind, permissionConfirmed, tasks, ...info } = command;
