@@ -74,6 +74,7 @@ export const benchmarkCommandSchema = t.Union([
     },
     closed,
   ),
+  t.Object({ kind: t.Literal('match'), ...reference }, closed),
   t.Object({ kind: t.Literal('run'), ...reference, target, opponent: t.Optional(target) }, closed),
   t.Object({ kind: t.Literal('pair'), ...reference, left: supplied, right: supplied }, closed),
   t.Object({ kind: t.Literal('rate'), ...reference, rating }, closed),
