@@ -2,7 +2,7 @@ mod storage;
 
 use rezics_vault_core::Vault;
 use std::sync::{Arc, Mutex};
-use storage::Storage;
+use storage::{Records, Storage};
 use tauri::{Manager, State};
 
 type Shared<T> = Arc<Mutex<T>>;
@@ -31,10 +31,9 @@ async fn vault_request(state: State<'_, Shared<Vault>>, request: String) -> Resp
 }
 
 #[tauri::command]
-async fn vault_read(state: State<'_, Shared<Storage>>, key: String) -> Response<Option<String>> {
+async fn vault_read(state: State<'_, Shared<Storage>>) -> Response<Records> {
     blocking(state, move |db| {
-        db.read(&key)
-            .map_err(|_| "Could not read local vault storage.")
+        db.read().map_err(|_| "Could not read local vault storage.")
     })
     .await
 }
@@ -42,12 +41,21 @@ async fn vault_read(state: State<'_, Shared<Storage>>, key: String) -> Response<
 #[tauri::command]
 async fn vault_swap(
     state: State<'_, Shared<Storage>>,
-    key: String,
     expected: Option<String>,
-    value: Option<String>,
+    manifest: String,
+    records: Records,
+    remove: Vec<String>,
 ) -> Response<bool> {
+    if records
+        .iter()
+        .map(|(key, _)| key)
+        .chain(&remove)
+        .any(|key| key.is_empty() || !key.is_ascii() || key.contains('\0') || key == "manifest")
+    {
+        return Err("Invalid vault block identifier.");
+    }
     blocking(state, move |db| {
-        db.swap(&key, expected.as_deref(), value.as_deref())
+        db.swap(expected.as_deref(), &manifest, &records, &remove)
             .map_err(|_| "Could not commit the change to local vault storage.")
     })
     .await

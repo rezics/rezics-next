@@ -9,7 +9,7 @@ advisory lock, so connect directly to PostgreSQL or through a session pooler.
 ## First start
 
 Register the account provider and configure a TLS reverse proxy. Forward the entire API origin to
-`127.0.0.1:8080`, including the login callback. Pass authorization and device headers through,
+`127.0.0.1:8080`, including the login callback. Pass `Authorization`, `X-Vault-Device` and `X-Vault-Proof` through,
 disable buffering for `GET /v1/events`, and allow idle connections for at least 30 seconds.
 Exclude credentials, request bodies and query strings from logs. Limit unauthenticated login traffic
 at the proxy and align its request size limit with the largest encrypted batch or sharing request.
@@ -45,12 +45,15 @@ curl --fail http://127.0.0.1:8080/health
 
 For a direct Bun deployment install workspace dependencies from the root lockfile, supply
 `DATABASE_URL`, an existing private `VAULT_JOURNAL` directory, and the account and origin settings.
-Run `bun services/vault/src/server.ts`. The default `PORT` is 8080. The database role must own the
-schema. On startup the service provisions the tables and reconciles destruction before opening HTTP.
+Run `bun services/vault/src/server.ts`. The default listener is `127.0.0.1:8080`. Set `VAULT_HOST` and
+`PORT` to change the bind address. Compose binds all interfaces inside the container and publishes
+only to host loopback. The database role must own the schema. On startup the service provisions the tables and reconciles destruction before opening HTTP.
 
 ## Sync and access
 
-Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. The owner grants
+Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. Data mutations
+require a profile signature in `X-Vault-Proof`. Preserve the exact request path, query and JSON field
+order through the proxy. The owner grants
 a recipient an item or a vault using a signed membership and a complete set of key envelopes at the
 expected head and access epoch. Current-only sharing includes all conflicting heads and later revisions.
 History sharing includes every surviving revision. Replacing a grant replaces that scope's envelopes.
@@ -74,6 +77,40 @@ An owner can erase a superseded revision, a whole item or a vault. SQL removes a
 key envelopes, retaining tombstones and audit metadata. PostgreSQL backups, WAL and storage snapshots
 can retain old bytes until retired under the operator's retention policy. A previously downloaded or
 exported copy remains outside the service's control.
+
+### Create a database backup
+
+Use the deployment's managed PostgreSQL backup system or run the [backup command](scripts/backup.sh)
+from a Linux host with an existing private directory on protected storage. Run it under the operator's
+scheduler at the chosen interval. For Compose, keep `VAULT_ENV` set as above. For direct PostgreSQL,
+set `PGDATABASE` to the database name and configure libpq with `PGHOST`, `PGUSER` and `PGPASSFILE`.
+Use PostgreSQL client tools compatible with the server.
+
+```sh
+services/vault/scripts/backup.sh compose "$BACKUP_DIRECTORY"
+# Direct PostgreSQL
+services/vault/scripts/backup.sh postgres "$BACKUP_DIRECTORY"
+```
+
+Each invocation creates a distinct private directory and prints its path on success. The command
+excludes session and pairing records, checks for the expected tables, decodes the dump without
+applying it, then publishes `SHA256SUMS`. Treat a missing checksum file as an incomplete backup.
+Protect the directory, including its inventory, from disclosure or substitution. Checksums detect
+accidental damage. Store the backup off the database host. Keep replicating the independent erasure
+journal after each database backup. It must still cover every subsequent destruction.
+
+For this archive format, restore only into a new empty database owned by the Vault role. Verify the
+trusted backup before reading it. For example, with an isolated replacement Compose project and the
+API stopped, run the following during the first recovery step. Reuse the latest independent journal
+before starting the recovery job.
+
+```sh
+(cd "$SNAPSHOT" && sha256sum --check SHA256SUMS) &&
+  vault_compose exec -T database pg_restore -U vault -d vault --no-owner --no-acl \
+    --single-transaction --exit-on-error < "$SNAPSHOT/vault.dump"
+```
+
+### Recover the service
 
 For disaster recovery, keep the proxy closed throughout the following procedure.
 

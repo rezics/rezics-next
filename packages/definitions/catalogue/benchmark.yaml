@@ -1,0 +1,89 @@
+id: https://rezics.com/catalogue/benchmark
+name: benchmark
+version: 1.0.0
+description: Named evaluation methods, their published versions and suites.
+prefixes:
+  rezics: https://rezics.com/vocab/
+  schema: http://schema.org/
+  wdt: http://www.wikidata.org/prop/direct/
+default_range: string
+imports:
+  - core
+  - classification
+  - asset
+classes:
+  Benchmark:
+    is_a: Thing
+    class_uri: rezics:Benchmark
+    description: A named, repeatable evaluation method or suite, independent of its implementations and results.
+    slots:
+      - alternateName
+      - abstract
+      - benchmarkScope
+      - benchmarkMethod
+      - benchmarkMetric
+      - author
+      - developer
+      - contributor
+      - keywords
+      - datePublished
+      - inLanguage
+      - versionLabel
+      - versionOfBenchmark
+      - includesBenchmark
+      - licenseName
+      - license
+      - citation
+      - descriptiveLink
+      - furtherReading
+      - furtherReadingUrl
+      - background
+      - history
+      - culturalImpact
+    annotations:
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [schema:author, rezics:versionLabel, schema:datePublished]
+      facets: keywords author developer datePublished inLanguage versionLabel versionOfBenchmark includesBenchmark licenseName
+      schema_org_type: https://schema.org/Thing
+slots:
+  benchmarkScope:
+    slot_uri: rezics:benchmarkScope
+    description: What the benchmark evaluates and where the method applies.
+    multivalued: true
+    annotations:
+      datatype: monolingualtext
+  benchmarkMethod:
+    slot_uri: rezics:benchmarkMethod
+    description: A public account of the evaluation procedure and conditions.
+    multivalued: true
+    annotations:
+      datatype: monolingualtext
+  benchmarkMetric:
+    slot_uri: rezics:benchmarkMetric
+    description: A measure defined by the method, including its unit and interpretation.
+    multivalued: true
+    annotations:
+      datatype: monolingualtext
+  versionOfBenchmark:
+    slot_uri: rezics:versionOfBenchmark
+    description: The benchmark identified by this independently named edition.
+    range: Benchmark
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      inverse: rezics:benchmarkVersions
+      relation_order: date
+      acyclic: true
+  includesBenchmark:
+    slot_uri: rezics:includesBenchmark
+    description: A benchmark or specific edition included in this suite.
+    range: Benchmark
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: position
+      relation_group: membership
+      inverse: rezics:inBenchmarkSuite
+      relation_order: position
+      acyclic: true

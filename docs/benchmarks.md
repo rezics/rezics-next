@@ -1,0 +1,97 @@
+# Benchmarks
+
+A Benchmark Subject describes a method independently of any particular implementation or score.
+An account can publish a version of a benchmark with immutable tasks and scoring rules. Track the publisher as well as the version. New data or methods require a new version. A model result records its specific release, provider, settings, origin and measurement. Compare like cohorts and disclose missing coverage. Keep external claims distinguishable from measurements.
+
+REZICS Judgment asks a model to predict audience response using only work content and a common instruction. Associate predictions and reader ratings with the same revision. Allow one work at a time, before or after ratings arrive. Never include rating history, author, popularity, reviewer information or retrieval in the generated request.
+
+Arena lets a voter compare two outputs on the same input and reveal their origins after voting. Identified comparisons are separate from blind preferences. A published score should lead back to its conditions, sample sizes and available evidence.
+
+## Catalogue and versions
+
+Start at `/{locale}/benchmarks`, a [Benchmark Subject](../packages/definitions/README.md#benchmarks)
+or a specific model release. Contribute [sourced facts](catalogue-editing.md#benchmarks) about the
+method independently of who runs it. A publication on that Subject identifies a publisher and a version
+label. It does not make the publisher the creator of the method or endorse their measurements.
+
+Choose a Subject and publish between 1 and 32 tasks in one request (1 MiB including metadata). Confirm
+permission to use the inputs and consider what an external provider will receive. The version ID binds
+the exact instructions, task order, contents, scoring mode and any judge. Editing a task or changing
+the judge requires a new version. Withdraw the old version to remove its tasks, runs and responses.
+A participant can retract an entry, including a pending request. Withdrawal cannot recall data already
+delivered to a provider. Public versions accept contributions from other accounts. Private versions
+are visible only to the publisher. Private runs remain private. A private prediction has no audience
+score until a suitable public evaluation is conducted.
+
+The [wire contract](../packages/document/src/benchmarks.ts) provides `benchmark.read` and
+`benchmark.change` with the [agent guide](../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md).
+List with `GET /v1/benchmarks` and optional `subjectId` or `releaseId`. Select one version with
+`id`. Continue using the same parameters and the returned `nextCursor` as `cursor`. A version page
+contains a window of entries and rankings across all its disclosed entries. A release filter selects
+evidence within that version. Arena excludes release filtering to prevent probing a match.
+Use `POST /v1/accounts/{accountId}/benchmarks` for commands, authenticating as the account with
+`account:update`. Send the same Idempotency-Key and body when retrying an uncertain command. Use
+`account:read` for private results and personalized ballots. The index and details require current
+Subject visibility. Removed accounts no longer supply results or votes.
+
+## REZICS Judgment
+
+Publish one or more texts with the work Subject and a revision label from the source. The publisher
+attests to the association. The digest identifies the submitted UTF-8 text exactly. A title or
+revision label alone does not prove that a public edition contains that text. Keep author notes,
+attribution, reviews and other contextual clues out of the submitted text. Earlier publication may
+also have exposed a work to model training. Use separate versions to study that effect.
+
+Each request contains the [common instruction](../packages/document/src/benchmarks.ts) followed by
+two line breaks and one text. It has no earlier turns or tools. For an external prediction submit
+five probabilities in ascending star order as the answer, for example `[0.05,0.1,0.15,0.4,0.3]`.
+The mean is 3.8 stars and the predicted share of four or five stars is 70%. The five probabilities
+must sum to one within 0.000001. Models may predict after readers vote, one work at a time.
+Only the platform execution path controls the request that reaches a provider.
+
+One reader account may rate a public task once. No individual response is disclosed to another reader.
+Below five active ratings, show neither the histogram nor the score. At five or more, normalize the
+counts to proportions. For each of the first four rating cutoffs, compare the cumulative predicted
+proportion with the cumulative observed proportion. Subtract the mean of the four squared differences
+from one. A perfect distribution scores one. All predictions use the current audience for that version
+and task. This lets later models reuse the same audience without a new round of recruitment.
+The result estimates that audience's reactions, with no claim that it represents all readers.
+
+## Execution and comparison
+
+- **Exact** compares the literal output with the publisher's answer key. The key stays out of reads
+  and provider input. A score can reveal a correct guess. Do not use secrets as answer keys.
+- **Rubric** runs a text judge separately on the prompt, answer and published rubric. Inspect its
+  explanation, score and consumption separately from the evaluated model.
+- **Reported** records a numeric observation in the publisher's stated units and direction. Cite the
+  source using HTTPS. A cited submission is an external claim. An uncited one is a declaration.
+  Neither can acquire the platform execution label by including timings or prices.
+- **Arena** compares two answers to the same task. Publish a pair, run a named pair, or request
+  a random pair from the configured providers. An author who knows the assignment can inspect
+  their pair but cannot vote on it. Random matchmaking allows the requester to vote. Each voter
+  has a stable presentation order. The server withholds the identity fields until the vote commits.
+  Output content and external media hosts may themselves give clues. Ties give each side half
+  a win and rejecting both gives neither side a win. Each pair contributes its mean preference
+  to the task. Unvoted pairs contribute no measurements. While the viewer has unresolved blind
+  assignments, including for anonymous visitors, show only aggregates for cohorts with at least
+  five scored pairs. This threshold counts pairs, not distinct voters. Each vote reveals only that
+  pair to the voter. The complete table is available after all of the viewer's decisions.
+  A judgment of preference and a prediction of reader ratings measure different things.
+
+Use the price frontier to identify the best available score for each budget. Apply the filters first.
+Compare only complete task sets with cost recorded for every sample. Keep a model when no model of
+the same origin is cheaper at the same score or better for the same or lower cost. Preserve exact ties.
+A missing price makes the cohort cost unknown. Judge charges remain separate.
+
+Keep release, provider, origin and generation settings separate. Compare cost in USD and latency in
+milliseconds per run, and output tokens per elapsed second where known. Repeated runs first contribute
+to a task mean. Each scored task has equal weight. Always read coverage beside a score. For a weighted
+comparison, select up to five versions and assign positive weights. Only complete cohorts receive an
+index. Reported metrics have arbitrary scales and are excluded. For a historical view inspect versions
+in date order and keep changes in method separate from changes in model performance.
+
+Use [provider configuration](../services/kernel/README.md#benchmark-providers) to authorize spending.
+The Kernel queues an immutable request. The worker claims up to eight jobs per scheduled pass, runs
+two concurrently and settles only a still-present claim. A lost claim becomes failed after five minutes.
+A new attempt may incur another charge. Provider errors do not publish partial results. Each version
+holds up to 1,024 entries including pending and failed requests. Retract an unwanted entry to free space.

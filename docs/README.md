@@ -54,6 +54,9 @@ the chapter and can choose a translation. The essay keeps its author and revisio
 A correction can reach one edition while the other keeps its original citation. The shared
 content and the two editorial decisions are all knowledge worth preserving.
 
+A reader can [compare model releases](benchmarks.md) or rate a work for REZICS Judgment. Later models can
+try to predict that audience from the same text, and the reader can inspect how each prediction fared.
+
 A researcher publishes a [Conversation](conversations.md) with two different answers to one question.
 Each answer links to the model that produced it. A reader can open the exact exchange from a model's
 Subject page, cite one reply in a Knowledge document and continue that branch in private.

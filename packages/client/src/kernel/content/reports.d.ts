@@ -184,10 +184,6 @@ export declare function listCatalogueReports(dependencies: ReportDependencies, c
         reporterId: string | null;
     }>[];
     nextCursor: string | null;
-    anchor: Readonly<{
-        partition: import("../partition/partition.ts").Partition;
-        epoch: number;
-        position: bigint;
-    }>;
+    anchor: import("./model.ts").AnchoredPosition;
 }>>;
 export {};

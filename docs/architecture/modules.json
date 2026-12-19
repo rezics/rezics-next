@@ -457,7 +457,7 @@
       "id": "kernel-content",
       "kind": "adapter",
       "owner": "content",
-      "paths": ["services/kernel/src/content/**", "services/kernel/db/content/**"],
+      "paths": ["services/kernel/src/benchmarks/**", "services/kernel/src/content/**", "services/kernel/db/content/**"],
       "excludes": [
         "services/kernel/src/content/community-projection/**",
         "services/kernel/src/content/contract/**",

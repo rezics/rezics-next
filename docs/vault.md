@@ -6,6 +6,12 @@ Each vault orders accepted batches independently. A delayed edit joins the timel
 Keep every conflicting head until an explicit merge names the parents it replaces. A page of changes
 ends at a whole commit. A locked client can receive ciphertext. Unlocking never depends on the network.
 
+Native and browser SQLite and the IndexedDB fallback store one encrypted record per batch. Each
+transaction checks the prior manifest before updating the changed records and cursor together.
+A stale writer reloads the winning version and must review its edit. Sequence gaps can represent
+hidden commits. A missing local record stops loading. Opening a profile still loads all records into
+memory, including encrypted attachments. An unlocked view can contain the full readable history.
+
 History covers complete item contents, relationships, folders and trash. Choose a time or a commit,
 review changes and restore by adding a new batch. Current authorization, revocation, spent recovery
 codes, external validity and destruction always prevail. A new member gets current and future contents
@@ -21,7 +27,9 @@ decrypted or exported by another person cannot be recalled. Keep a separately pr
 The local password or recovery code opens the profile on a trusted client. The account session can
 retrieve ciphertext. Mutations additionally require the profile's signature over the device, request
 method, target and body digest. Device revocation stops delivery, including streams, independently of
-profile access on other devices. A master password change replaces the protected profile key. It does
+profile access on other devices. A signed, encrypted device name binds to its profile and device ID.
+The ID and last connection time remain visible to the service. Losing a grant while a sync is in
+progress refreshes membership and leaves unrelated device sessions intact. A master password change replaces the protected profile key. It does
 not invalidate older exports, decrypted copies or a copied recovery code.
 
 Each revision has its own random key. A recipient gets an envelope only for authorized revisions.
@@ -44,7 +52,9 @@ its identity. A locked session may pull ciphertext. New writes require unlock.
 
 A new grant starts at the current heads and includes future edits. Trash markers carry no prior
 secret. Resolving a conflict names all heads being replaced. A stale restore preview must be reviewed
-again. Edits that cannot be published after access changes stay in a separate encrypted queue.
+again. Restore skips items with erased or unverifiable target values. When an item is absent at the
+selected time, only a reader with full history for that item can treat it as a later creation and
+move it to trash. Edits that cannot be published after access changes stay in a separate encrypted queue.
 Recover them into a new private vault. Each retained edit becomes an independent item for review.
 References to inaccessible source items can remain unresolved.
 

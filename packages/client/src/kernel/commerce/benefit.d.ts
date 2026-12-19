@@ -8,11 +8,11 @@ import type { CapturedContentEdition, CapturedContentPost, CheckoutDecision } fr
 import type { ContentPostSaleAuthority } from '../content/post-benefit.ts';
 export declare function ContentEditionUnavailableError(): {
     new (cause?: AccessUnavailableError): {
+        readonly reason: 'deadline' | 'overloaded' | 'contention';
         name: string;
         message: string;
         stack?: string;
         cause?: unknown;
-        readonly reason: 'deadline' | 'overloaded' | 'contention';
     };
     isError(error: unknown): error is Error;
     isError(value: unknown): value is Error;

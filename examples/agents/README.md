@@ -11,6 +11,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | --- | --- |
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
+| [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
 | [Knowledge](../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md) | Prepare a note with native citations, review its public projection or withdraw it. |
 
@@ -35,7 +36,7 @@ accepts newline-delimited JSON-RPC frames up to 16 MiB. It exposes tool discover
 plus read-only [MCP resources](https://modelcontextprotocol.io/specification/2025-11-25/server/resources).
 Use `resources/list` and `resources/read` with a listed URI such as `rezics://skills/subjects`, or use
 `rezics_guide` in a client that supports only tools. Readers load the same checked-in skill files.
-For hosts that discover skills on disk, the four folders under
+For hosts that discover skills on disk, the folders under
 [skills](../../apps/web/public/agents/skills) can also be copied into the host's skill directory.
 
 ## Configure access in the host
@@ -46,7 +47,7 @@ For hosts that discover skills on disk, the four folders under
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `subjects`, `conversations` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
+| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `subjects`, `benchmarks`, `conversations` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
 | `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit the separate confirmed discard of an unpublished Conversation under a write grant. |
 
 Pass credentials in the trusted host environment. Keep development secrets in the primary checkout's

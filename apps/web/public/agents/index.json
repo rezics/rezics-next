@@ -25,6 +25,12 @@
       "name": "rezics-knowledge",
       "description": "Draft a Knowledge document in a notebook, cite an exact Conversation reply and review publication.",
       "href": "/agents/skills/rezics-knowledge/SKILL.md"
+    },
+    {
+      "topic": "benchmarks",
+      "name": "rezics-benchmarks",
+      "description": "Find comparable evaluation evidence, publish tasks and submit attributable results.",
+      "href": "/agents/skills/rezics-benchmarks/SKILL.md"
     }
   ]
 }

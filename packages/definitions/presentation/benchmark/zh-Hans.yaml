@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: 基准测试
+properties:
+  rezics:benchmarkScope: 评测范围
+  rezics:benchmarkMethod: 评测方法
+  rezics:benchmarkMetric: 评测指标
+  rezics:versionOfBenchmark: 所属基准测试
+  rezics:includesBenchmark: 包含的基准测试
+inverseProperties:
+  rezics:versionOfBenchmark: 基准测试版本
+  rezics:includesBenchmark: 所属测试套件
+typeDescriptions:
+  rezics:Benchmark: 有明确名称、可重复使用的评测方法或测试套件。每次运行和得分另行记录。
+propertyDescriptions:
+  rezics:benchmarkScope: 说明评测对象和适用场景。
+  rezics:benchmarkMethod: 介绍公开的评测步骤和条件。请勿填写私密输入或参考答案。
+  rezics:benchmarkMetric: 填写一项指标的名称，说明单位和解读方式。
+  rezics:versionOfBenchmark: 选择该版本所属的基准测试。请另行填写公开的版本号并注明出处。
+  rezics:includesBenchmark: 选择套件中的一项基准测试。若来源指定了版本，请选择该版本。

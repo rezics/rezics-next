@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: ベンチマーク
+properties:
+  rezics:benchmarkScope: 評価範囲
+  rezics:benchmarkMethod: 評価方法
+  rezics:benchmarkMetric: 評価指標
+  rezics:versionOfBenchmark: 元のベンチマーク
+  rezics:includesBenchmark: 構成ベンチマーク
+inverseProperties:
+  rezics:versionOfBenchmark: ベンチマークの各版
+  rezics:includesBenchmark: このベンチマークを含むスイート
+typeDescriptions:
+  rezics:Benchmark: 繰り返し使える、名前の付いた評価方法やテストスイートです。個別の実行やスコアは別に記録します。
+propertyDescriptions:
+  rezics:benchmarkScope: 測定する内容と、この方法が適用できる条件を記入します。
+  rezics:benchmarkMethod: 公開されている手順と条件を説明します。非公開の入力や解答は含めないでください。
+  rezics:benchmarkMetric: 指標を一つ挙げ、単位と数値の読み方を説明します。
+  rezics:versionOfBenchmark: この版の元になったベンチマークを選びます。公表された版名とその出典は別に記録します。
+  rezics:includesBenchmark: スイートに含まれるベンチマークを選びます。出典に版の指定がある場合は、その版を選んでください。

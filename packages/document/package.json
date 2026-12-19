@@ -19,6 +19,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./conversation": "./src/conversation.ts",
+    "./benchmarks": "./src/benchmarks.ts",
     "./conversation-context": "./src/conversation-context.ts",
     "./conversation-import": "./src/conversation-import.ts",
     "./atlas": "./src/atlas.ts",

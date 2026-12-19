@@ -1,6 +1,7 @@
-use rusqlite::{Connection, OptionalExtension, Result};
+use rusqlite::{Connection, OptionalExtension, Result, TransactionBehavior};
 use std::{path::Path, time::Duration};
 
+pub type Records = Vec<(String, String)>;
 pub struct Storage(Connection);
 
 impl Storage {
@@ -17,33 +18,52 @@ impl Storage {
         Ok(Self(db))
     }
 
-    pub fn read(&self, key: &str) -> Result<Option<String>> {
-        self.0
-            .query_row(
-                "SELECT record FROM vault_records WHERE slot = ?1",
-                [key],
-                |row| row.get(0),
-            )
-            .optional()
+    pub fn read(&self) -> Result<Records> {
+        // One SELECT keeps the manifest and every block in the same read transaction.
+        let mut query = self.0.prepare("SELECT slot, record FROM vault_records")?;
+        query
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
     }
 
-    // Each mutation compares and writes in one implicit transaction, including across processes.
-    pub fn swap(&self, key: &str, expected: Option<&str>, value: Option<&str>) -> Result<bool> {
-        let affected = match (expected, value) {
-            (None, Some(next)) => self.0.execute(
-                "INSERT INTO vault_records (slot,record) VALUES (?1,?2) ON CONFLICT(slot) DO NOTHING",
-                [key, next],
-            )?,
-            (Some(old), Some(next)) => self.0.execute(
-                "UPDATE vault_records SET record = ?3 WHERE slot = ?1 AND record = ?2",
-                [key, old, next],
-            )?,
-            (Some(old), None) => self.0.execute(
-                "DELETE FROM vault_records WHERE slot = ?1 AND record = ?2",
-                [key, old],
-            )?,
-            (None, None) => return Ok(self.read(key)?.is_none()),
-        };
-        Ok(affected == 1)
+    pub fn swap(
+        &mut self,
+        expected: Option<&str>,
+        manifest: &str,
+        records: &[(String, String)],
+        remove: &[String],
+    ) -> Result<bool> {
+        // Acquire the writer before checking the manifest, including across app processes.
+        let tx = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let current: Option<String> = tx
+            .query_row(
+                "SELECT record FROM vault_records WHERE slot = 'manifest'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if current.as_deref() != expected {
+            return Ok(false);
+        }
+        if !remove.is_empty() {
+            let mut delete = tx.prepare("DELETE FROM vault_records WHERE slot = ?1")?;
+            for key in remove {
+                delete.execute([key])?;
+            }
+        }
+        {
+            let mut put = tx.prepare(
+                "INSERT INTO vault_records (slot, record) VALUES (?1, ?2)
+                 ON CONFLICT(slot) DO UPDATE SET record = excluded.record",
+            )?;
+            for (key, value) in records {
+                put.execute([key, value])?;
+            }
+            put.execute(["manifest", manifest])?;
+        }
+        tx.commit()?;
+        Ok(true)
     }
 }

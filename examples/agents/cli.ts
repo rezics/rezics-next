@@ -34,8 +34,15 @@ function optionsFromEnvironment(): RezicsAgentOptions {
     throw new AgentError('Choose read, draft or publish access.');
   const topics = groups?.split(',').map((group): NonNullable<RezicsAgentOptions['topics']>[number] => {
     const topic = group.trim();
-    if (topic === 'subjects' || topic === 'conversations' || topic === 'knowledge' || topic === 'api') return topic;
-    throw new AgentError('Unknown tool topic. Choose api, subjects, conversations or knowledge.');
+    if (
+      topic === 'subjects' ||
+      topic === 'benchmarks' ||
+      topic === 'conversations' ||
+      topic === 'knowledge' ||
+      topic === 'api'
+    )
+      return topic;
+    throw new AgentError('Unknown tool topic. Choose api, subjects, benchmarks, conversations or knowledge.');
   });
   return {
     access,

@@ -1,0 +1,135 @@
+import {
+  benchmarkCommandSchema,
+  benchmarkPageSchema,
+  benchmarkQuerySchema,
+  type BenchmarkCommand,
+  type BenchmarkPage,
+  type BenchmarkQuery,
+} from '@rezics/document/benchmarks';
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+import { Value } from 'typebox/value';
+import * as v from 'valibot';
+import { hasKernelOrigin, kernelClient } from '../kernel/client';
+import { isPlatformClosedError } from '../kernel/platform-closed';
+import { MediaProblem } from '../media/kernel';
+import { recordPageReadCacheControl } from '../security/page-cache';
+import type { SessionEnv } from '../session/client';
+import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+
+export type Viewer = { accountId: string; csrf: string };
+export type Failure = 'missing' | 'denied' | 'conflict' | 'invalid' | 'unavailable' | 'uncertain';
+type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Failure };
+const fail = (reason: Failure) => ({ ok: false, reason }) as const;
+const id = v.pipe(v.string(), v.uuid());
+const receipt = v.strictObject({ id });
+const read = v.strictObject({
+  accountId: v.nullable(id),
+  query: v.custom<BenchmarkQuery>((value) => Value.Check(benchmarkQuerySchema, value)),
+});
+const write = v.strictObject({
+  accountId: id,
+  key: id,
+  command: v.custom<BenchmarkCommand>((value) => Value.Check(benchmarkCommandSchema, value)),
+});
+
+const connect = createServerOnlyFn(async (accountId: string | null) => {
+  const request = getRequest();
+  setResponseHeader('cache-control', 'private, no-store');
+  recordPageReadCacheControl(request, 'private, no-store');
+  if (!hasKernelOrigin()) return fail('unavailable');
+  try {
+    await prepareSession(request, env as Partial<SessionEnv>);
+  } catch (error) {
+    return fail(error instanceof MediaProblem && error.problem.status === 403 ? 'denied' : 'unavailable');
+  }
+  if ((sessionSubject(request) ?? null) !== accountId) return fail('denied');
+  const credential = viewerCredential(request);
+  if (accountId && !credential) return fail('denied');
+  if (
+    request.method === 'POST' &&
+    (!accountId || !requestCsrfToken(request) || requestCsrfToken(request) !== request.headers.get('x-csrf-token'))
+  )
+    return fail('denied');
+  return {
+    ok: true as const,
+    client: kernelClient(undefined, accountId && credential ? credential : undefined),
+    fetch: { signal: request.signal, cache: 'no-store' as const, redirect: 'manual' as const },
+  };
+});
+
+function refusal(status: number, mutation = false) {
+  if (status === 401 || status === 403) return fail('denied');
+  if (status === 404 || status === 410) return fail('missing');
+  if (status === 409 || status === 412) return fail('conflict');
+  if ([400, 413, 422].includes(status)) return fail('invalid');
+  return fail(mutation ? 'uncertain' : 'unavailable');
+}
+
+export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
+  .validator((value: unknown) => v.parse(read, value))
+  .handler(async ({ data: { accountId, query } }): Promise<Outcome<BenchmarkPage>> => {
+    const session = await connect(accountId);
+    if (!session.ok) return session;
+    try {
+      const result = await session.client.benchmarks.get({ query, fetch: session.fetch });
+      if (result.status !== 200 || result.error) return refusal(result.status);
+      if (!Value.Check(benchmarkPageSchema, result.data)) return fail('unavailable');
+      const page: BenchmarkPage = result.data;
+      if (page.detail?.id !== query.id) return fail('missing');
+      const detail = page.detail;
+      if (
+        detail &&
+        (!detail.taskCount ||
+          detail.tasks.length !== detail.taskCount ||
+          detail.runs.some(
+            (run) => !detail.tasks[run.task] || (query.releaseId && run.releaseId !== query.releaseId),
+          ) ||
+          detail.battles.some((battle) => !detail.tasks[battle.task]) ||
+          (detail.visibility === 'private' && !detail.owned))
+      )
+        return fail('unavailable');
+      if (query.subjectId && page.items.some((row) => row.subjectId !== query.subjectId)) return fail('unavailable');
+      return { ok: true, value: page };
+    } catch (error) {
+      return fail(isPlatformClosedError(error) ? 'denied' : 'unavailable');
+    }
+  });
+
+const command = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => v.parse(write, value))
+  .handler(async ({ data }): Promise<Outcome<{ id: string }>> => {
+    const session = await connect(data.accountId);
+    if (!session.ok) return session;
+    const result = await session.client.accounts({ accountId: data.accountId }).benchmarks.post(data.command, {
+      headers: { 'idempotency-key': JSON.stringify(data.key) },
+      fetch: session.fetch,
+    });
+    if (result.error || result.status < 200 || result.status >= 300) return refusal(result.status, true);
+    const parsed = v.safeParse(receipt, result.data);
+    if (!parsed.success || ('id' in data.command && data.command.id !== parsed.output.id)) return fail('uncertain');
+    return { ok: true, value: parsed.output };
+  });
+
+export async function sendBenchmark(
+  viewer: Viewer,
+  key: string,
+  action: BenchmarkCommand,
+  signal: AbortSignal,
+): Promise<Outcome<{ id: string }>> {
+  if (
+    !Value.Check(benchmarkCommandSchema, action) ||
+    new TextEncoder().encode(JSON.stringify(action)).length > 1_048_576
+  )
+    return fail('invalid');
+  try {
+    return await command({
+      data: { accountId: viewer.accountId, key, command: action },
+      headers: { 'x-csrf-token': viewer.csrf },
+      signal,
+    });
+  } catch (error) {
+    return fail(isPlatformClosedError(error) ? 'denied' : 'uncertain');
+  }
+}

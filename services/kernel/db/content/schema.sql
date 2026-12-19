@@ -2445,6 +2445,61 @@ CREATE TABLE content.authored_field_purge (
 
 
 --
+-- Name: benchmark_entry; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.benchmark_entry (
+    version_id uuid NOT NULL,
+    id uuid NOT NULL,
+    author_id uuid NOT NULL,
+    task integer NOT NULL,
+    state text NOT NULL,
+    release_id uuid NOT NULL,
+    opponent_id uuid,
+    payload jsonb NOT NULL,
+    summary jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    CONSTRAINT benchmark_entry_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'running'::text, 'failed'::text, 'ready'::text]))),
+    CONSTRAINT benchmark_entry_task_check CHECK (((task >= 0) AND (task <= 31)))
+);
+
+
+--
+-- Name: benchmark_response; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.benchmark_response (
+    version_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    task integer NOT NULL,
+    account_id uuid NOT NULL,
+    value integer NOT NULL,
+    CONSTRAINT benchmark_response_task_check CHECK (((task >= 0) AND (task <= 31))),
+    CONSTRAINT benchmark_response_value_check CHECK (((value >= 1) AND (value <= 5)))
+);
+
+
+--
+-- Name: benchmark_version; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.benchmark_version (
+    route integer NOT NULL,
+    id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    version text NOT NULL,
+    public boolean NOT NULL,
+    info jsonb NOT NULL,
+    tasks jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT benchmark_version_check CHECK ((route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
+    CONSTRAINT benchmark_version_tasks_check CHECK (((jsonb_array_length(tasks) >= 1) AND (jsonb_array_length(tasks) <= 32)))
+);
+
+
+--
 -- Name: catalogue_report_candidate; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -6691,6 +6746,38 @@ ALTER TABLE ONLY content.authored_field_purge
 
 
 --
+-- Name: benchmark_entry benchmark_entry_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_entry
+    ADD CONSTRAINT benchmark_entry_pkey PRIMARY KEY (version_id, id);
+
+
+--
+-- Name: benchmark_response benchmark_response_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_response
+    ADD CONSTRAINT benchmark_response_pkey PRIMARY KEY (version_id, target_id, task, account_id);
+
+
+--
+-- Name: benchmark_version benchmark_version_owner_id_subject_id_version_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_version
+    ADD CONSTRAINT benchmark_version_owner_id_subject_id_version_key UNIQUE (owner_id, subject_id, version);
+
+
+--
+-- Name: benchmark_version benchmark_version_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_version
+    ADD CONSTRAINT benchmark_version_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: publication_policy board_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8500,6 +8587,62 @@ CREATE INDEX author_item_page_idx ON content.author_item USING btree (route, aut
 --
 
 CREATE INDEX author_item_post_page_idx ON content.author_item USING btree (route, author_account_id, created_at DESC, item_id) WHERE (item_kind = 'post'::text);
+
+
+--
+-- Name: benchmark_author; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_author ON content.benchmark_entry USING btree (author_id, version_id, id);
+
+
+--
+-- Name: benchmark_model; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_model ON content.benchmark_entry USING btree (release_id, version_id DESC, id DESC) WHERE ((state = 'ready'::text) AND (opponent_id IS NULL));
+
+
+--
+-- Name: benchmark_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_owner ON content.benchmark_version USING btree (owner_id, id DESC);
+
+
+--
+-- Name: benchmark_public; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_public ON content.benchmark_version USING btree (id DESC) WHERE public;
+
+
+--
+-- Name: benchmark_respondent; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_respondent ON content.benchmark_response USING btree (account_id, version_id, target_id, task);
+
+
+--
+-- Name: benchmark_stalled; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_stalled ON content.benchmark_entry USING btree (started_at) WHERE (state = 'running'::text);
+
+
+--
+-- Name: benchmark_subject; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_subject ON content.benchmark_version USING btree (subject_id, id DESC);
+
+
+--
+-- Name: benchmark_waiting; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_waiting ON content.benchmark_entry USING btree (created_at, id) WHERE (state = 'pending'::text);
 
 
 --
@@ -10455,6 +10598,22 @@ CREATE TRIGGER thread_review_live BEFORE UPDATE ON content.thread FOR EACH ROW E
 
 ALTER TABLE ONLY content.authored_field_purge
     ADD CONSTRAINT authored_field_purge_route_document_id_fkey FOREIGN KEY (route, document_id) REFERENCES content.authored_field(route, id);
+
+
+--
+-- Name: benchmark_entry benchmark_entry_version_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_entry
+    ADD CONSTRAINT benchmark_entry_version_id_fkey FOREIGN KEY (version_id) REFERENCES content.benchmark_version(id) ON DELETE CASCADE;
+
+
+--
+-- Name: benchmark_response benchmark_response_version_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_response
+    ADD CONSTRAINT benchmark_response_version_id_fkey FOREIGN KEY (version_id) REFERENCES content.benchmark_version(id) ON DELETE CASCADE;
 
 
 --

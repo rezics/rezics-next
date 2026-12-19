@@ -103,8 +103,14 @@ function Manager({ state }: { state: State }) {
               </Button>
             )}
             <span role="status" className="text-xs text-muted-foreground">
-              {statuses[state.status]}
-              {state.pending > 0 && ' · ' + state.pending.toLocaleString()}
+              {state.transfer
+                ? (state.transfer.phase === 'download' ? text.download : text.upload) +
+                  ' · ' +
+                  (state.transfer.completed + 1).toLocaleString() +
+                  ' / ' +
+                  state.transfer.total.toLocaleString()
+                : statuses[state.status]}
+              {!state.transfer && state.pending > 0 && ' · ' + state.pending.toLocaleString()}
             </span>
             {state.signedIn && (
               <Button
@@ -215,7 +221,7 @@ function Manager({ state }: { state: State }) {
               }
             />
           ) : active === 'history' ? (
-            <History view={view} profile={profile} />
+            <History view={view} profile={profile} devices={state.devices} />
           ) : active === 'access' ? (
             <Access view={view} connected={state.signedIn} />
           ) : (

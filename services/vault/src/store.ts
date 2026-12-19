@@ -72,7 +72,8 @@ export async function enter(tx: Query, account: string, device: string, profile?
     identity.id,
     device,
   );
-  requireThat(active, 403);
+  // Keep device revocation distinct from losing access to one shared vault mid-pull.
+  requireThat(active, 423);
   return { identity, session: { tx, actor: identity.id, device, changed: new Set<string>() } };
 }
 
@@ -94,6 +95,11 @@ export async function revokeDevice(s: Session, target: string) {
   requireThat(
     await tx.first('UPDATE vault_devices SET revoked=true WHERE profile=$1 AND id=$2 RETURNING id', actor, target),
     404,
+  );
+  await tx.rows(
+    'DELETE FROM vault_pairing WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',
+    target,
+    actor,
   );
   changed.add(actor);
   return { ok: true };

@@ -1,3 +1,4 @@
+import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
 import { contentRoutes, subjectReactionRoutes } from './routes.ts';
 import type { Dependencies as NoticeDependencies } from './notice-routes.ts';
@@ -35,6 +36,7 @@ export function mountContentHttp(
   const knowledge = knowledgeRoutes(chapters, dependencies.content);
   const content = revisionDisclosureRoutes(knowledge, dependencies.content);
   knowledgeCollaborationRoutes(knowledge, dependencies.content);
+  benchmarkRoutes(searched, dependencies.content);
   conversationRoutes(searched, dependencies.content);
   favoriteRoutes(content as unknown as Parameters<typeof favoriteRoutes>[0], dependencies.content);
   noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
@@ -51,6 +53,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof revisionDisclosureRoutes> &
   ReturnType<typeof knowledgeRoutes> &
   ReturnType<typeof knowledgeCollaborationRoutes> &
+  ReturnType<typeof benchmarkRoutes> &
   ReturnType<typeof conversationRoutes> &
   ReturnType<typeof noticeRoutes> &
   ReturnType<typeof subjectReactionRoutes> &

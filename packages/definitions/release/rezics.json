@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.29"
+    "version": "1.0.30"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -1652,6 +1652,84 @@
         "ko": "특정 버전의 패키지입니다. 해당 릴리스의 구성과 의존성을 기록합니다.",
         "zh-Hans": "软件包的一个发行版，记录该版的内容和依赖。",
         "zh-Hant": "套件的一個發行版，可記錄該版的內容與依賴。"
+      }
+    },
+    "rezics:Benchmark": {
+      "iri": "https://rezics.com/vocab/Benchmark",
+      "labels": {
+        "de": "Benchmark",
+        "en": "Benchmark",
+        "es": "Prueba de referencia",
+        "fr": "Test de référence",
+        "ja": "ベンチマーク",
+        "ko": "벤치마크",
+        "zh-Hans": "基准测试",
+        "zh-Hant": "基準測試"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:background",
+        "rezics:benchmarkMethod",
+        "rezics:benchmarkMetric",
+        "rezics:benchmarkScope",
+        "rezics:culturalImpact",
+        "rezics:editorialNote",
+        "rezics:furtherReading",
+        "rezics:furtherReadingUrl",
+        "rezics:history",
+        "rezics:includesBenchmark",
+        "rezics:licenseName",
+        "rezics:versionLabel",
+        "rezics:versionOfBenchmark",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "schema:datePublished",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:keywords",
+        "schema:license",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P178",
+        "wdt:P973"
+      ],
+      "facets": [
+        "schema:keywords",
+        "schema:author",
+        "wdt:P178",
+        "schema:datePublished",
+        "schema:inLanguage",
+        "rezics:versionLabel",
+        "rezics:versionOfBenchmark",
+        "rezics:includesBenchmark",
+        "rezics:licenseName"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "schema:author",
+          "rezics:versionLabel",
+          "schema:datePublished"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/Thing",
+      "descriptions": {
+        "de": "Ein benanntes Verfahren oder eine Testsammlung für wiederholbare Messungen. Einzelne Durchläufe und Ergebnisse werden separat erfasst.",
+        "en": "A named method or suite for repeatable evaluation. Record individual runs and scores separately.",
+        "es": "Método o conjunto de pruebas con nombre propio que permite repetir una evaluación. Registra las ejecuciones y puntuaciones por separado.",
+        "fr": "Méthode ou suite de tests portant un nom et permettant de répéter une évaluation. Consignez chaque exécution et ses résultats séparément.",
+        "ja": "繰り返し使える、名前の付いた評価方法やテストスイートです。個別の実行やスコアは別に記録します。",
+        "ko": "이름이 있고 반복해서 사용할 수 있는 평가 방법이나 테스트 모음입니다. 개별 실행과 점수는 별도로 기록하세요.",
+        "zh-Hans": "有明确名称、可重复使用的评测方法或测试套件。每次运行和得分另行记录。",
+        "zh-Hant": "有明確名稱、可重複使用的評測方法或測試套件。每次執行和得分另行記錄。"
       }
     },
     "bf:Instance": {
@@ -8066,6 +8144,246 @@
       "minimum": 0,
       "descriptions": {
         "en": "Number of vertices for this representation, retaining the source measurement convention."
+      }
+    },
+    "rezics:benchmarkMethod": {
+      "iri": "https://rezics.com/vocab/benchmarkMethod",
+      "labels": {
+        "de": "Prüfverfahren",
+        "en": "Evaluation method",
+        "es": "Método de evaluación",
+        "fr": "Méthode d’évaluation",
+        "ja": "評価方法",
+        "ko": "평가 방법",
+        "zh-Hans": "评测方法",
+        "zh-Hant": "評測方法"
+      },
+      "mappings": [],
+      "datatype": "monolingualtext",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Beschreibe den öffentlichen Ablauf und die Bedingungen. Lass private Eingaben und Lösungsschlüssel weg.",
+        "en": "Describe the public procedure and conditions. Omit private inputs and answer keys.",
+        "es": "Describe el procedimiento público y sus condiciones. Omite los datos privados y las claves de respuesta.",
+        "fr": "Décrivez la procédure publique et ses conditions. Omettez les données privées et les corrigés.",
+        "ja": "公開されている手順と条件を説明します。非公開の入力や解答は含めないでください。",
+        "ko": "공개된 절차와 조건을 설명하세요. 비공개 입력과 정답은 제외하세요.",
+        "zh-Hans": "介绍公开的评测步骤和条件。请勿填写私密输入或参考答案。",
+        "zh-Hant": "介紹公開的評測步驟和條件。請勿填寫私人輸入或參考答案。"
+      }
+    },
+    "rezics:benchmarkMetric": {
+      "iri": "https://rezics.com/vocab/benchmarkMetric",
+      "labels": {
+        "de": "Messgröße",
+        "en": "Metric",
+        "es": "Métrica",
+        "fr": "Indicateur",
+        "ja": "評価指標",
+        "ko": "평가 지표",
+        "zh-Hans": "评测指标",
+        "zh-Hant": "評測指標"
+      },
+      "mappings": [],
+      "datatype": "monolingualtext",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Nenne eine Messgröße und erkläre ihre Einheit und Bedeutung.",
+        "en": "Name one measure and explain its unit and how to interpret it.",
+        "es": "Indica el nombre de una métrica y explica su unidad y cómo interpretarla.",
+        "fr": "Nommez un indicateur et expliquez son unité et son interprétation.",
+        "ja": "指標を一つ挙げ、単位と数値の読み方を説明します。",
+        "ko": "한 가지 지표의 이름과 단위, 해석 방법을 적으세요.",
+        "zh-Hans": "填写一项指标的名称，说明单位和解读方式。",
+        "zh-Hant": "填寫一項指標的名稱，說明單位和解讀方式。"
+      }
+    },
+    "rezics:benchmarkScope": {
+      "iri": "https://rezics.com/vocab/benchmarkScope",
+      "labels": {
+        "de": "Anwendungsbereich",
+        "en": "Scope",
+        "es": "Ámbito de aplicación",
+        "fr": "Champ d’application",
+        "ja": "評価範囲",
+        "ko": "평가 범위",
+        "zh-Hans": "评测范围",
+        "zh-Hant": "評測範圍"
+      },
+      "mappings": [],
+      "datatype": "monolingualtext",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Was misst der Benchmark und wo lässt er sich anwenden?",
+        "en": "What does the benchmark measure, and in which settings does it apply?",
+        "es": "¿Qué mide la prueba y en qué situaciones se aplica?",
+        "fr": "Que mesure ce test et dans quels contextes s’applique-t-il ?",
+        "ja": "測定する内容と、この方法が適用できる条件を記入します。",
+        "ko": "측정 대상과 이 방법을 적용할 수 있는 상황을 설명하세요.",
+        "zh-Hans": "说明评测对象和适用场景。",
+        "zh-Hant": "說明評測對象和適用情境。"
+      }
+    },
+    "rezics:includesBenchmark": {
+      "iri": "https://rezics.com/vocab/includesBenchmark",
+      "labels": {
+        "de": "Enthaltene Benchmarks",
+        "en": "Component benchmarks",
+        "es": "Pruebas incluidas",
+        "fr": "Tests de la suite",
+        "ja": "構成ベンチマーク",
+        "ko": "구성 벤치마크",
+        "zh-Hans": "包含的基准测试",
+        "zh-Hant": "包含的基準測試"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:position"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "position",
+        "inverse": "rezics:inBenchmarkSuite",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Enthalten in Testsammlungen",
+          "en": "Included in suites",
+          "es": "Conjuntos que incluyen esta prueba",
+          "fr": "Suites incluant ce test",
+          "ja": "このベンチマークを含むスイート",
+          "ko": "이 벤치마크를 포함하는 모음",
+          "zh-Hans": "所属测试套件",
+          "zh-Hant": "所屬測試套件"
+        }
+      },
+      "targets": [
+        "rezics:Benchmark"
+      ],
+      "descriptions": {
+        "de": "Wähle einen Benchmark dieser Sammlung. Gibt die Quelle eine Ausgabe an, wähle genau diese.",
+        "en": "Choose a benchmark in this suite. Use the exact edition when the source specifies one.",
+        "es": "Elige una prueba de este conjunto. Si la fuente especifica una edición, elige esa edición.",
+        "fr": "Sélectionnez un test de cette suite. Si la source précise une édition, choisissez celle-ci.",
+        "ja": "スイートに含まれるベンチマークを選びます。出典に版の指定がある場合は、その版を選んでください。",
+        "ko": "모음에 포함된 벤치마크를 선택하세요. 출처가 버전을 명시하면 해당 버전을 선택하세요.",
+        "zh-Hans": "选择套件中的一项基准测试。若来源指定了版本，请选择该版本。",
+        "zh-Hant": "選擇套件中的一項基準測試。若來源指定了版本，請選擇該版本。"
+      }
+    },
+    "rezics:versionOfBenchmark": {
+      "iri": "https://rezics.com/vocab/versionOfBenchmark",
+      "labels": {
+        "de": "Version von",
+        "en": "Version of",
+        "es": "Versión de",
+        "fr": "Version de",
+        "ja": "元のベンチマーク",
+        "ko": "원본 벤치마크",
+        "zh-Hans": "所属基准测试",
+        "zh-Hant": "所屬基準測試"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "date",
+        "inverse": "rezics:benchmarkVersions",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Ausgaben des Benchmarks",
+          "en": "Benchmark editions",
+          "es": "Ediciones de la prueba",
+          "fr": "Éditions du test",
+          "ja": "ベンチマークの各版",
+          "ko": "벤치마크 버전",
+          "zh-Hans": "基准测试版本",
+          "zh-Hant": "基準測試版本"
+        }
+      },
+      "targets": [
+        "rezics:Benchmark"
+      ],
+      "descriptions": {
+        "de": "Wähle den ursprünglichen Benchmark dieser Ausgabe. Erfasse die veröffentlichte Versionsbezeichnung mit Quelle separat.",
+        "en": "Choose the original benchmark for this edition. Cite its published version label separately.",
+        "es": "Elige la prueba original de esta edición. Registra por separado la versión publicada y su fuente.",
+        "fr": "Sélectionnez le test dont cette édition est issue. Consignez le nom de version publié et sa source séparément.",
+        "ja": "この版の元になったベンチマークを選びます。公表された版名とその出典は別に記録します。",
+        "ko": "이 버전의 원본 벤치마크를 선택하세요. 공개된 버전 명칭과 출처는 별도로 기록하세요.",
+        "zh-Hans": "选择该版本所属的基准测试。请另行填写公开的版本号并注明出处。",
+        "zh-Hant": "選擇此版本所屬的基準測試。請另行填寫公開的版本號並註明出處。"
       }
     },
     "schema:exampleOfWork": {
@@ -17540,6 +17858,25 @@
           "in": [
             "rezics:CreativeAsset",
             "rezics:AssetVersion"
+          ]
+        }
+      }
+    },
+    "catalogue/benchmarks": {
+      "labels": {
+        "de": "Benchmarks",
+        "en": "Benchmarks",
+        "es": "Pruebas de referencia",
+        "fr": "Tests de référence",
+        "ja": "ベンチマーク",
+        "ko": "벤치마크",
+        "zh-Hans": "基准测试",
+        "zh-Hant": "基準測試"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "rezics:Benchmark"
           ]
         }
       }

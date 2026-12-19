@@ -3594,6 +3594,104 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                                     } | null;
                                                 }>;
                                             };
+                                            'wdt:P437': {
+                                                state: "unsupported";
+                                            } | {
+                                                state: "withheld";
+                                            } | {
+                                                state: "missing";
+                                            } | {
+                                                state: "unavailable";
+                                            } | {
+                                                state: "available";
+                                                statements: {
+                                                    id: string;
+                                                    rank: "deprecated" | "normal" | "preferred";
+                                                    property: {
+                                                        id: string;
+                                                        data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                    };
+                                                    value: {
+                                                        type: "value";
+                                                        content: any;
+                                                    } | {
+                                                        type: "somevalue";
+                                                    } | {
+                                                        type: "novalue";
+                                                    };
+                                                    qualifiers: {
+                                                        property: {
+                                                            id: string;
+                                                            data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                        };
+                                                        value: {
+                                                            type: "value";
+                                                            content: any;
+                                                        } | {
+                                                            type: "somevalue";
+                                                        } | {
+                                                            type: "novalue";
+                                                        };
+                                                    }[];
+                                                    references: {
+                                                        parts: {
+                                                            property: {
+                                                                id: string;
+                                                                data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                            };
+                                                            value: {
+                                                                type: "value";
+                                                                content: any;
+                                                            } | {
+                                                                type: "somevalue";
+                                                            } | {
+                                                                type: "novalue";
+                                                            };
+                                                        }[];
+                                                        hash: string;
+                                                    }[];
+                                                    rezics: {
+                                                        release: string;
+                                                        revision: number;
+                                                    };
+                                                }[];
+                                                related: Record<string, {
+                                                    id: string;
+                                                    type: string;
+                                                    types: string[];
+                                                    label: {
+                                                        value: string;
+                                                        language: string;
+                                                    } | null;
+                                                    creativeWork: boolean;
+                                                    cover: {
+                                                        media: string;
+                                                        width: number;
+                                                        height: number;
+                                                        placeholder: {
+                                                            thumbhash: string;
+                                                            color: string;
+                                                        };
+                                                        variants: {
+                                                            format: "avif" | "webp";
+                                                            width: number;
+                                                        }[];
+                                                        focalPoint: {
+                                                            x: number;
+                                                            y: number;
+                                                        } | null;
+                                                        credit: {
+                                                            rightsHolder: string;
+                                                            via: {
+                                                                name: string;
+                                                                url: string;
+                                                            };
+                                                            license: string;
+                                                            obligations: string[];
+                                                        };
+                                                    } | null;
+                                                }>;
+                                            };
                                             'schema:inLanguage': {
                                                 state: "unsupported";
                                             } | {
@@ -27510,11 +27608,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     cursor?: string;
                     limit?: string;
                     includeTitle?: "1";
+                    includeLatestChapter?: "1";
                 };
                 output: {
                     cursor?: string;
                     limit?: string;
                     includeTitle?: "1";
+                    includeLatestChapter?: "1";
                 };
             } | undefined;
             validate(value: unknown): {
@@ -27522,6 +27622,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     cursor?: string;
                     limit?: string;
                     includeTitle?: "1";
+                    includeLatestChapter?: "1";
                 };
                 issues?: never;
             } | {
@@ -27535,11 +27636,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     cursor: import("typebox").TOptional<import("typebox").TString>;
                     limit: import("typebox").TOptional<import("typebox").TString>;
                     includeTitle: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
+                    includeLatestChapter: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
                 }>;
                 output: () => import("typebox").TObject<{
                     cursor: import("typebox").TOptional<import("typebox").TString>;
                     limit: import("typebox").TOptional<import("typebox").TString>;
                     includeTitle: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
+                    includeLatestChapter: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
                 }>;
             };
         };
@@ -27699,6 +27802,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: string | null;
                             threadId: string | null;
                             title?: string;
+                            latestChapter?: {
+                                title: string;
+                                releasedAt: string;
+                                occurrenceId: string;
+                                language: string | null;
+                                body: {
+                                    revisionId: string;
+                                    sha256: string;
+                                    postId: string;
+                                } | {
+                                    revisionId: string;
+                                    sha256: string;
+                                    documentId: string;
+                                };
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -27711,6 +27829,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: string | null;
                             threadId: string | null;
                             title?: string;
+                            latestChapter?: {
+                                title: string;
+                                releasedAt: string;
+                                occurrenceId: string;
+                                language: string | null;
+                                body: {
+                                    revisionId: string;
+                                    sha256: string;
+                                    postId: string;
+                                } | {
+                                    revisionId: string;
+                                    sha256: string;
+                                    documentId: string;
+                                };
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -27725,6 +27858,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: string | null;
                             threadId: string | null;
                             title?: string;
+                            latestChapter?: {
+                                title: string;
+                                releasedAt: string;
+                                occurrenceId: string;
+                                language: string | null;
+                                body: {
+                                    revisionId: string;
+                                    sha256: string;
+                                    postId: string;
+                                } | {
+                                    revisionId: string;
+                                    sha256: string;
+                                    documentId: string;
+                                };
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -27745,6 +27893,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             threadId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             title: import("typebox").TOptional<import("typebox").TString>;
+                            latestChapter: import("typebox").TOptional<import("typebox").TObject<{
+                                title: import("typebox").TString;
+                                releasedAt: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                                body: import("typebox").TUnion<[import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    postId: import("typebox").TString;
+                                }>, import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    documentId: import("typebox").TString;
+                                }>]>;
+                            }>>;
                         }>>;
                         nextCursor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                     }>;
@@ -27757,6 +27920,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             threadId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             title: import("typebox").TOptional<import("typebox").TString>;
+                            latestChapter: import("typebox").TOptional<import("typebox").TObject<{
+                                title: import("typebox").TString;
+                                releasedAt: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                                body: import("typebox").TUnion<[import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    postId: import("typebox").TString;
+                                }>, import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    documentId: import("typebox").TString;
+                                }>]>;
+                            }>>;
                         }>>;
                         nextCursor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                     }>;
@@ -27908,6 +28086,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                 sourceRevisionId: string | null;
                 threadId: string | null;
                 title?: string;
+                latestChapter?: {
+                    title: string;
+                    releasedAt: string;
+                    occurrenceId: string;
+                    language: string | null;
+                    body: {
+                        revisionId: string;
+                        sha256: string;
+                        postId: string;
+                    } | {
+                        revisionId: string;
+                        sha256: string;
+                        documentId: string;
+                    };
+                };
             }[];
             nextCursor: string | null;
         };
@@ -28032,6 +28225,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                 sourceRevisionId: string | null;
                 threadId: string | null;
                 title?: string;
+                latestChapter?: {
+                    title: string;
+                    releasedAt: string;
+                    occurrenceId: string;
+                    language: string | null;
+                    body: {
+                        revisionId: string;
+                        sha256: string;
+                        postId: string;
+                    } | {
+                        revisionId: string;
+                        sha256: string;
+                        documentId: string;
+                    };
+                };
             }[];
             nextCursor: string | null;
         };
@@ -28049,11 +28257,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         cursor?: string;
                         limit?: string;
                         includeTitle?: "1";
+                        includeLatestChapter?: "1";
                     };
                     output: {
                         cursor?: string;
                         limit?: string;
                         includeTitle?: "1";
+                        includeLatestChapter?: "1";
                     };
                 } | undefined;
                 validate(value: unknown): {
@@ -28061,6 +28271,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         cursor?: string;
                         limit?: string;
                         includeTitle?: "1";
+                        includeLatestChapter?: "1";
                     };
                     issues?: never;
                 } | {
@@ -28074,11 +28285,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         cursor: import("typebox").TOptional<import("typebox").TString>;
                         limit: import("typebox").TOptional<import("typebox").TString>;
                         includeTitle: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
+                        includeLatestChapter: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
                     }>;
                     output: () => import("typebox").TObject<{
                         cursor: import("typebox").TOptional<import("typebox").TString>;
                         limit: import("typebox").TOptional<import("typebox").TString>;
                         includeTitle: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
+                        includeLatestChapter: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
                     }>;
                 };
             };
@@ -28238,6 +28451,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 sourceRevisionId: string | null;
                                 threadId: string | null;
                                 title?: string;
+                                latestChapter?: {
+                                    title: string;
+                                    releasedAt: string;
+                                    occurrenceId: string;
+                                    language: string | null;
+                                    body: {
+                                        revisionId: string;
+                                        sha256: string;
+                                        postId: string;
+                                    } | {
+                                        revisionId: string;
+                                        sha256: string;
+                                        documentId: string;
+                                    };
+                                };
                             }[];
                             nextCursor: string | null;
                         };
@@ -28250,6 +28478,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 sourceRevisionId: string | null;
                                 threadId: string | null;
                                 title?: string;
+                                latestChapter?: {
+                                    title: string;
+                                    releasedAt: string;
+                                    occurrenceId: string;
+                                    language: string | null;
+                                    body: {
+                                        revisionId: string;
+                                        sha256: string;
+                                        postId: string;
+                                    } | {
+                                        revisionId: string;
+                                        sha256: string;
+                                        documentId: string;
+                                    };
+                                };
                             }[];
                             nextCursor: string | null;
                         };
@@ -28264,6 +28507,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 sourceRevisionId: string | null;
                                 threadId: string | null;
                                 title?: string;
+                                latestChapter?: {
+                                    title: string;
+                                    releasedAt: string;
+                                    occurrenceId: string;
+                                    language: string | null;
+                                    body: {
+                                        revisionId: string;
+                                        sha256: string;
+                                        postId: string;
+                                    } | {
+                                        revisionId: string;
+                                        sha256: string;
+                                        documentId: string;
+                                    };
+                                };
                             }[];
                             nextCursor: string | null;
                         };
@@ -28284,6 +28542,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 sourceRevisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 threadId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 title: import("typebox").TOptional<import("typebox").TString>;
+                                latestChapter: import("typebox").TOptional<import("typebox").TObject<{
+                                    title: import("typebox").TString;
+                                    releasedAt: import("typebox").TString;
+                                    occurrenceId: import("typebox").TString;
+                                    language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                                    body: import("typebox").TUnion<[import("typebox").TObject<{
+                                        revisionId: import("typebox").TString;
+                                        sha256: import("typebox").TString;
+                                        postId: import("typebox").TString;
+                                    }>, import("typebox").TObject<{
+                                        revisionId: import("typebox").TString;
+                                        sha256: import("typebox").TString;
+                                        documentId: import("typebox").TString;
+                                    }>]>;
+                                }>>;
                             }>>;
                             nextCursor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                         }>;
@@ -28296,6 +28569,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 sourceRevisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 threadId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                                 title: import("typebox").TOptional<import("typebox").TString>;
+                                latestChapter: import("typebox").TOptional<import("typebox").TObject<{
+                                    title: import("typebox").TString;
+                                    releasedAt: import("typebox").TString;
+                                    occurrenceId: import("typebox").TString;
+                                    language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                                    body: import("typebox").TUnion<[import("typebox").TObject<{
+                                        revisionId: import("typebox").TString;
+                                        sha256: import("typebox").TString;
+                                        postId: import("typebox").TString;
+                                    }>, import("typebox").TObject<{
+                                        revisionId: import("typebox").TString;
+                                        sha256: import("typebox").TString;
+                                        documentId: import("typebox").TString;
+                                    }>]>;
+                                }>>;
                             }>>;
                             nextCursor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                         }>;
@@ -28348,6 +28636,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
         cursor?: string;
         limit?: string;
         includeTitle?: "1";
+        includeLatestChapter?: "1";
     };
     params: {
         id: string;
@@ -28380,6 +28669,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
         sourceRevisionId: string | null;
         threadId: string | null;
         title?: string;
+        latestChapter?: {
+            title: string;
+            releasedAt: string;
+            occurrenceId: string;
+            language: string | null;
+            body: Omit<import("./hosted-chapters-model.ts").HostedDocumentTarget, 'catalogueId'> | Omit<import("./hosted-chapters-model.ts").HostedPostTarget, 'threadId'>;
+        };
     }>[];
 }>, {
     params: import("typebox").TObject<{
@@ -28394,11 +28690,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     cursor?: string;
                     limit?: string;
                     includeTitle?: "1";
+                    includeLatestChapter?: "1";
                 };
                 output: {
                     cursor?: string;
                     limit?: string;
                     includeTitle?: "1";
+                    includeLatestChapter?: "1";
                 };
             } | undefined;
             validate(value: unknown): {
@@ -28406,6 +28704,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     cursor?: string;
                     limit?: string;
                     includeTitle?: "1";
+                    includeLatestChapter?: "1";
                 };
                 issues?: never;
             } | {
@@ -28419,11 +28718,13 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     cursor: import("typebox").TOptional<import("typebox").TString>;
                     limit: import("typebox").TOptional<import("typebox").TString>;
                     includeTitle: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
+                    includeLatestChapter: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
                 }>;
                 output: () => import("typebox").TObject<{
                     cursor: import("typebox").TOptional<import("typebox").TString>;
                     limit: import("typebox").TOptional<import("typebox").TString>;
                     includeTitle: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
+                    includeLatestChapter: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
                 }>;
             };
         };
@@ -28583,6 +28884,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: string | null;
                             threadId: string | null;
                             title?: string;
+                            latestChapter?: {
+                                title: string;
+                                releasedAt: string;
+                                occurrenceId: string;
+                                language: string | null;
+                                body: {
+                                    revisionId: string;
+                                    sha256: string;
+                                    postId: string;
+                                } | {
+                                    revisionId: string;
+                                    sha256: string;
+                                    documentId: string;
+                                };
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -28595,6 +28911,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: string | null;
                             threadId: string | null;
                             title?: string;
+                            latestChapter?: {
+                                title: string;
+                                releasedAt: string;
+                                occurrenceId: string;
+                                language: string | null;
+                                body: {
+                                    revisionId: string;
+                                    sha256: string;
+                                    postId: string;
+                                } | {
+                                    revisionId: string;
+                                    sha256: string;
+                                    documentId: string;
+                                };
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -28609,6 +28940,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: string | null;
                             threadId: string | null;
                             title?: string;
+                            latestChapter?: {
+                                title: string;
+                                releasedAt: string;
+                                occurrenceId: string;
+                                language: string | null;
+                                body: {
+                                    revisionId: string;
+                                    sha256: string;
+                                    postId: string;
+                                } | {
+                                    revisionId: string;
+                                    sha256: string;
+                                    documentId: string;
+                                };
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -28629,6 +28975,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             threadId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             title: import("typebox").TOptional<import("typebox").TString>;
+                            latestChapter: import("typebox").TOptional<import("typebox").TObject<{
+                                title: import("typebox").TString;
+                                releasedAt: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                                body: import("typebox").TUnion<[import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    postId: import("typebox").TString;
+                                }>, import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    documentId: import("typebox").TString;
+                                }>]>;
+                            }>>;
                         }>>;
                         nextCursor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                     }>;
@@ -28641,6 +29002,21 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             sourceRevisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             threadId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                             title: import("typebox").TOptional<import("typebox").TString>;
+                            latestChapter: import("typebox").TOptional<import("typebox").TObject<{
+                                title: import("typebox").TString;
+                                releasedAt: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                                body: import("typebox").TUnion<[import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    postId: import("typebox").TString;
+                                }>, import("typebox").TObject<{
+                                    revisionId: import("typebox").TString;
+                                    sha256: import("typebox").TString;
+                                    documentId: import("typebox").TString;
+                                }>]>;
+                            }>>;
                         }>>;
                         nextCursor: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                     }>;

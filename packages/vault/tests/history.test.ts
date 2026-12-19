@@ -47,14 +47,16 @@ test('a concurrent edit and deletion both survive and restore in one batch with 
   const v = timeline([initial], [deleted], [updated], [merged, second]);
   expect(at(v, '2')).toEqual([deleted, updated]);
   const preview = v.heads.map((e) => e.id);
-  expect(restorePlan(v, '2', preview)).toEqual([
+  expect(restorePlan(v, 'owner', '2', preview)).toEqual([
     { item, parents: [merged.id], value: deleted.value, restoredFrom: deleted.id, deleted: true },
     { item, parents: [merged.id], value: updated.value, restoredFrom: updated.id, deleted: false },
     { item: second.item, parents: [second.id], value: second.value, deleted: true },
   ]);
+  // A member with current-only sharing cannot infer when the other item was created.
+  expect(restorePlan(v, 'member', '2', preview).map((edit) => edit.item)).toEqual([item, item]);
   const concurrent = entry('Another device', [merged]);
   const changed = timeline([initial], [deleted], [updated], [merged, second], [concurrent]);
-  expect(() => restorePlan(changed, '2', preview)).toThrow('preview changed');
+  expect(() => restorePlan(changed, 'owner', '2', preview)).toThrow('preview changed');
 });
 
 test('an erased middle revision cannot turn its previous credential into a live conflict', () => {
@@ -63,7 +65,8 @@ test('an erased middle revision cannot turn its previous credential into a live 
   const current = entry('Current', [removed]);
   const v = timeline([previous], [removed], [current]);
   expect(at(v, '0')).toEqual([previous]);
-  expect(at(v, '1')).toEqual([]);
+  expect(at(v, '1')).toEqual([removed]);
+  expect(restorePlan(v, 'owner', '1', [current.id])).toEqual([]);
   expect(at(v, '2')).toEqual([current]);
 });
 
@@ -73,6 +76,6 @@ test('restoring an old recovery list preserves spending without copying discarde
     value: { kind: 'recovery' as const, title: 'Codes', secret: 'old\nused', spent: ['old', 'used'] },
   };
   const rotated = { ...prior.value, secret: 'used\nnew', spent: [] };
-  expect(safeContent(rotated, item, timeline([prior])).spent).toEqual(['used']);
+  expect(safeContent(rotated, [prior]).spent).toEqual(['used']);
   expect(() => content({ ...rotated, links: {} })).toThrow();
 });

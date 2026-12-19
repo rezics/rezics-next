@@ -3594,6 +3594,104 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                                     } | null;
                                                 }>;
                                             };
+                                            'wdt:P437': {
+                                                state: "unsupported";
+                                            } | {
+                                                state: "withheld";
+                                            } | {
+                                                state: "missing";
+                                            } | {
+                                                state: "unavailable";
+                                            } | {
+                                                state: "available";
+                                                statements: {
+                                                    id: string;
+                                                    rank: "deprecated" | "normal" | "preferred";
+                                                    property: {
+                                                        id: string;
+                                                        data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                    };
+                                                    value: {
+                                                        type: "value";
+                                                        content: any;
+                                                    } | {
+                                                        type: "somevalue";
+                                                    } | {
+                                                        type: "novalue";
+                                                    };
+                                                    qualifiers: {
+                                                        property: {
+                                                            id: string;
+                                                            data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                        };
+                                                        value: {
+                                                            type: "value";
+                                                            content: any;
+                                                        } | {
+                                                            type: "somevalue";
+                                                        } | {
+                                                            type: "novalue";
+                                                        };
+                                                    }[];
+                                                    references: {
+                                                        parts: {
+                                                            property: {
+                                                                id: string;
+                                                                data_type: "document" | "external-id" | "media" | "monolingualtext" | "quantity" | "string" | "time" | "url" | "wikibase-item";
+                                                            };
+                                                            value: {
+                                                                type: "value";
+                                                                content: any;
+                                                            } | {
+                                                                type: "somevalue";
+                                                            } | {
+                                                                type: "novalue";
+                                                            };
+                                                        }[];
+                                                        hash: string;
+                                                    }[];
+                                                    rezics: {
+                                                        release: string;
+                                                        revision: number;
+                                                    };
+                                                }[];
+                                                related: Record<string, {
+                                                    id: string;
+                                                    type: string;
+                                                    types: string[];
+                                                    label: {
+                                                        value: string;
+                                                        language: string;
+                                                    } | null;
+                                                    creativeWork: boolean;
+                                                    cover: {
+                                                        media: string;
+                                                        width: number;
+                                                        height: number;
+                                                        placeholder: {
+                                                            thumbhash: string;
+                                                            color: string;
+                                                        };
+                                                        variants: {
+                                                            format: "avif" | "webp";
+                                                            width: number;
+                                                        }[];
+                                                        focalPoint: {
+                                                            x: number;
+                                                            y: number;
+                                                        } | null;
+                                                        credit: {
+                                                            rightsHolder: string;
+                                                            via: {
+                                                                name: string;
+                                                                url: string;
+                                                            };
+                                                            license: string;
+                                                            obligations: string[];
+                                                        };
+                                                    } | null;
+                                                }>;
+                                            };
                                             'schema:inLanguage': {
                                                 state: "unsupported";
                                             } | {
@@ -27488,6 +27586,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             cursor?: string;
                             limit?: string;
                             includeTitle?: "1";
+                            includeLatestChapter?: "1";
                         };
                         headers: unknown;
                         response: {
@@ -27500,6 +27599,21 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     sourceRevisionId: string | null;
                                     threadId: string | null;
                                     title?: string;
+                                    latestChapter?: {
+                                        title: string;
+                                        releasedAt: string;
+                                        occurrenceId: string;
+                                        language: string | null;
+                                        body: {
+                                            revisionId: string;
+                                            sha256: string;
+                                            postId: string;
+                                        } | {
+                                            revisionId: string;
+                                            sha256: string;
+                                            documentId: string;
+                                        };
+                                    };
                                 }[];
                                 nextCursor: string | null;
                             };

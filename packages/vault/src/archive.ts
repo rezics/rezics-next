@@ -28,14 +28,14 @@ export async function recoverCopy(host: Platform, json: string, password: string
   if ((await host.signingKey()) !== profile.signingKey) throw Error('Incorrect signing key.');
   for (const r of replicas) {
     await verifyDirectory(host, profile, r.directory);
-    await project(host, profile.id, r, new Map(), true);
+    await project(host, profile.id, r, new WeakMap(), true);
   }
   for (const group of unsent ?? [])
     await project(
       host,
       profile.id,
       { directory: group.directory, commits: [], cursor: 0, published: false, pending: group.batches },
-      new Map(),
+      new WeakMap(),
       true,
     );
 

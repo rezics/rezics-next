@@ -124,7 +124,7 @@ import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, fieldLabel, pageText, PlainLink, spoilerLevel, type PageLink } from './shared';
 import { OverviewFactLinks, ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { ReadingCommunity } from './reading-community';
-import { SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
+import { SubjectBenchmarkEntry, SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
@@ -1671,6 +1671,9 @@ export function SubjectPage({
     </>
   );
   const gameDescription = readingDomain === 'game' && read ? pageText(read.subject.descriptions, locale) : undefined;
+  const benchmarkEntry = overview && !framed && read && !page.account && !read.account && (
+    <SubjectBenchmarkEntry subjectId={read.subject.id} subjectType={read.subject.type} locale={locale} />
+  );
   const detailLead =
     detailTop && read && !bookTop
       ? {
@@ -1738,6 +1741,7 @@ export function SubjectPage({
                   zone={geographyZone}
                 />
               )}
+              {benchmarkEntry}
               {factLinks}
             </>
           ),
@@ -1932,6 +1936,7 @@ export function SubjectPage({
   const contents = detailTop && (bookTop || !!mangaSubject) && viewHref('contents');
   const discoveryLinks = overview && !page.account && read && (
     <div className="flex min-w-0 flex-wrap gap-2">
+      {!detailTop && benchmarkEntry}
       <a
         href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
         className={buttonVariants({

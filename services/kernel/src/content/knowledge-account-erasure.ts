@@ -1,3 +1,5 @@
+import eraseBenchmarks from './benchmarks/erase.sql';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { authoritativeTimeValue, commandTime, type CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { purgeKnowledgeCollaborationRoles } from './access-port.ts';
@@ -218,6 +220,12 @@ export async function advanceKnowledgeAccountErasure(
   let found = 0;
   // The same owner lock fences new drafts. Each deleted row cascades at most 320 role edges.
   if (cursor.phase === 'conversations') {
+    const removedBenchmarks = await tx.query<{ removed: number }>(
+      eraseBenchmarks.sql,
+      nativeQueryValues(eraseBenchmarks, { route, account: accountId, size: Math.min(limit, 16) }),
+    );
+    const count = removedBenchmarks.rows[0]!.removed;
+    if (count) return { next: cursor, found: count };
     const size = Math.min(limit, 4);
     const removed = await tx.query(
       `DELETE FROM content.conversation c USING (

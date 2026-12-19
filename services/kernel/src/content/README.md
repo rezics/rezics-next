@@ -2,6 +2,8 @@
 
 ## Conversation publication
 
+[Benchmarks](../../../../docs/benchmarks.md) owns comparison, reader feedback, provider execution and blind voting.
+
 [Conversations](../../../../docs/conversations.md) owns the portable transcript, selection, consent,
 disclosure and revision rules. Content stores the private draft, the current public excerpt and
 Subject role edges. [Knowledge](../../../../docs/knowledge-workspaces.md) and

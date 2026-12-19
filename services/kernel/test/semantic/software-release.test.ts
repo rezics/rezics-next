@@ -45,6 +45,12 @@ async function exact(subject: CreatedSubject) {
   return body(await fixture.read(subject, 'anonymous'), 200).subject as Subject;
 }
 
+async function incoming(target: CreatedSubject, property: string, type: string) {
+  const params = new URLSearchParams({ property, type, language: 'en' });
+  const page = body(await fixture.request('anonymous', 'GET', `/v1/subjects/${target.id}/links?${params}`), 200);
+  return (page.links as { subject: string }[]).map((link) => link.subject);
+}
+
 test('normal candidate adoption publishes independent software licenses and re-designates the exact current release', async () => {
   const app = await fixture.createSubject(applicationType, 'Drift Ledger');
   const old = await fixture.createSubject(releaseType, 'Drift Ledger first release');
@@ -172,20 +178,45 @@ test('a model release links back to a model and family even when the app has the
   expect((await exact(model)).statements[familyLink]?.map((fact) => fact.value.content)).toEqual([family.id]);
 
   await fixture.catchUp([family, model, snapshot, app]);
-  for (const [target, property, type, expected] of [
-    [family.id, familyLink, 'rezics:AIModel', model.id],
-    [model.id, releaseLink, 'rezics:AIModelRelease', snapshot.id],
-  ] as const) {
-    const params = new URLSearchParams({ property, type, language: 'en' });
-    const page = body(await fixture.request('anonymous', 'GET', `/v1/subjects/${target}/links?${params}`), 200);
-    expect((page.links as { subject: string }[]).map((link) => link.subject)).toEqual([expected]);
-  }
+  expect(await incoming(family, familyLink, 'rezics:AIModel')).toEqual([model.id]);
+  expect(await incoming(model, releaseLink, 'rezics:AIModelRelease')).toEqual([snapshot.id]);
 
   const wrong = await fixture.request(
     'editor',
     'POST',
     `/v1/subjects/${snapshot.id}/candidates`,
     { statement: cited(releaseLink, app.id, '/apps/drift-2') },
+    discoveryKey(),
+  );
+  expect(body(wrong, 400).errors).toContainEqual({ pointer: '/statement/value/content', code: 'out_of_range' });
+}, 180_000);
+
+test('a suite identifies a benchmark edition separately from the software implementing it', async () => {
+  const type = 'rezics:Benchmark';
+  const protocol = await fixture.createSubject(type, 'Harbor latency');
+  const edition = await fixture.createSubject(type, 'Harbor latency 2');
+  const suite = await fixture.createSubject(type, 'Harbor storage suite');
+  const tool = await fixture.createSubject(releaseType, 'Harbor latency 2');
+  const versionOf = 'rezics:versionOfBenchmark';
+  const includes = 'rezics:includesBenchmark';
+  const method = { language: 'en', text: 'Read the same block after each cache reset.' };
+  await fixture.adopt(edition, cited(versionOf, protocol.id, '/latency/2'));
+  await fixture.adopt(edition, cited('rezics:benchmarkMethod', method, '/latency/2/method'));
+  await fixture.adopt(suite, { ...cited(includes, edition.id, '/suite'), qualifiers: [snak('schema:position', '1')] });
+
+  expect((await exact(suite)).statements[includes]).toMatchObject([
+    { value: { content: edition.id }, qualifiers: [snak('schema:position', '1')] },
+  ]);
+  expect((await exact(edition)).statements['rezics:benchmarkMethod']?.[0]?.value.content).toEqual(method);
+  await fixture.catchUp([protocol, edition, suite, tool]);
+  expect(await incoming(protocol, versionOf, type)).toEqual([edition.id]);
+  expect(await incoming(edition, includes, type)).toEqual([suite.id]);
+
+  const wrong = await fixture.request(
+    'editor',
+    'POST',
+    `/v1/subjects/${suite.id}/candidates`,
+    { statement: cited(includes, tool.id, '/suite') },
     discoveryKey(),
   );
   expect(body(wrong, 400).errors).toContainEqual({ pointer: '/statement/value/content', code: 'out_of_range' });

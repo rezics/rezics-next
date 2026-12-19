@@ -445,11 +445,7 @@ export declare function prepareThreadPostPage(dependencies: ContentReadDependenc
     posts: (beforeFinal?: PostPageEnrichment) => Promise<Readonly<{
         entries: readonly PostEntry[];
         nextCursor: string | null;
-        anchor: Readonly<{
-            partition: Partition;
-            epoch: number;
-            position: bigint;
-        }>;
+        anchor: AnchoredPosition;
     }>>;
 }>;
 /** `beforeFinal` receives the disclosed entries and runs once, before the thread's final disclosure. */

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Entry, Moment, View } from '@rezics/vault';
+import { restorable, type Entry, type KnownDevice, type Moment, type View } from '@rezics/vault';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -106,8 +106,9 @@ function Comparison({ view, moment, profile, focus }: { view: View; moment: Mome
     const before = past.get(id);
     const after = current.get(id);
     const first = (before ?? after)![0]!;
-    const change = difference(before, after);
-    const actionable = change !== timeline.same && (!!before || !!after?.some((e) => !e.deleted));
+    const eligible = restorable(view, profile, id, before, after);
+    const change = eligible ? difference(before, after) : timeline.unavailable;
+    const actionable = eligible && change !== timeline.same && (!!before || !!after?.some((e) => !e.deleted));
     return { id, first, change, actionable };
   });
   if (focus) rows.sort((a, b) => Number(b.id === focus) - Number(a.id === focus));
@@ -245,7 +246,7 @@ function Comparison({ view, moment, profile, focus }: { view: View; moment: Mome
   );
 }
 
-export function History({ view, profile }: { view: View; profile: string }) {
+export function History({ view, profile, devices }: { view: View; profile: string; devices: KnownDevice[] }) {
   const [id, setId] = useState<string>();
   const [filters, setFilters] = useState({ item: '', device: '', actor: '' });
   const [time, setTime] = useState('');
@@ -253,8 +254,13 @@ export function History({ view, profile }: { view: View; profile: string }) {
     const item = new Map<string, string>(),
       device = new Map<string, string>(),
       actor = new Map<string, string>();
+    const names = new Map(devices.map((d) => [d.id, d.name]));
     for (const m of view.history) {
-      if (m.device) device.set(m.device, m.device);
+      if (m.device)
+        device.set(
+          m.device,
+          [m.actor === profile ? names.get(m.device) : undefined, m.device].filter(Boolean).join(' · '),
+        );
       actor.set(m.actor, m.actor);
       for (const row of m.entries)
         if (!row.destroyed) {
@@ -265,7 +271,7 @@ export function History({ view, profile }: { view: View; profile: string }) {
         }
     }
     return { item, device, actor };
-  }, [view]);
+  }, [view, devices, profile]);
   const moments = useMemo(
     () =>
       view.history
@@ -338,12 +344,12 @@ export function History({ view, profile }: { view: View; profile: string }) {
             <Field
               label={timeline.time}
               type="datetime-local"
-              step="1"
+              step="0.001"
               value={time}
               onChange={(event) => {
                 const raw = event.target.value;
                 setTime(raw);
-                const limit = Date.parse(raw) + 999;
+                const limit = Date.parse(raw);
                 setId(raw ? (moments.find((m) => Date.parse(m.recorded) <= limit)?.id ?? '') : undefined);
               }}
             />

@@ -1,3 +1,4 @@
+import { downloadConversation } from './download';
 import { documentTextWithoutSpoilers } from '@rezics/document';
 import {
   conversationSubjects,
@@ -24,16 +25,8 @@ type Actions = (message: ConversationMessage, index: number) => ReactNode;
 const windowSize = 40;
 
 export function ExportConversation({ conversation }: { conversation: Conversation }) {
-  function download() {
-    const file = new Blob([JSON.stringify(conversation, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file);
-    a.download = 'conversation.json';
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
   return (
-    <Button type="button" variant="outline" onClick={download}>
+    <Button type="button" variant="outline" onClick={() => downloadConversation(conversation)}>
       <Download aria-hidden="true" />
       {m.conversation_export()}
     </Button>

@@ -1,14 +1,16 @@
+import { labelDevice, readDevices } from './devices';
 import { verifyDirectory } from './attestation';
-import { authorization, type Destruction, type Device, type Directory, type Identity, type Profile } from './protocol';
-import type { Client, Entry, State, View, Recipient } from './client';
+import { authorization, type Destruction, type Directory, type Identity, type Revision } from './protocol';
+import type { Client, Entry, State, View, Recipient, KnownDevice } from './client';
 import type { Platform } from './ports';
 import { platform } from './platform';
 import { backup, recoverCopy } from './archive';
-import { Store, fresh, type Disk } from './storage';
+import { ExternalChange, Store, fresh, type Disk } from './storage';
 import { endpoint, path, Refused, Remote, synchronize } from './sync';
 import { project, at } from './history';
 import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
 export * from './client';
+export { restorable } from './operations';
 
 function binding(d: Disk) {
   return JSON.stringify(['vault-sync-v1', d.server, d.account, d.device, d.profile!.id]);
@@ -37,9 +39,10 @@ export async function connect(host: Platform): Promise<Client> {
   let alarm: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let observedSync: string | undefined;
-  let cache = new Map<string, Entry>();
+  let transfer: State['transfer'];
+  let cache = new WeakMap<Revision, Entry>();
   let views: View[] = [];
-  let devices: Device[] = [];
+  let devices: KnownDevice[] = [];
   let status: State['status'] = store.state.server ? 'sign-in' : 'local';
   let error: string | undefined;
   let state: State;
@@ -57,6 +60,7 @@ export async function connect(host: Platform): Promise<Client> {
       vaults: views,
       server,
       lastSync: observedSync ?? lastSync,
+      transfer: status === 'syncing' ? transfer : undefined,
       signedIn: !!api || !!store.state.ticket,
       devices: unlocked ? devices : [],
       pending: server ? pending : 0,
@@ -90,9 +94,49 @@ export async function connect(host: Platform): Promise<Client> {
     }
     emit();
   }
-  async function persist(before: Disk, next: Disk) {
-    await store.put(before, next);
+  async function changedElsewhere(previous: Disk) {
+    const current = store.state;
+    cache = new WeakMap();
+    observedSync = undefined;
+    if (
+      previous.device !== current.device ||
+      previous.profile?.id !== current.profile?.id ||
+      previous.profile?.wrappedKey !== current.profile?.wrappedKey ||
+      previous.server !== current.server ||
+      previous.ticket?.ciphertext !== current.ticket?.ciphertext
+    ) {
+      client.cancelLogin();
+      stop();
+      status = current.server ? 'sign-in' : 'local';
+      error = undefined;
+      await client.lock();
+      return;
+    }
+    if (unlocked && current.profile) {
+      for (const r of current.replicas) {
+        const old = previous.replicas.find((p) => p.directory.id === r.directory.id);
+        await verifyDirectory(host, current.profile, r.directory, old?.directory);
+      }
+    }
+    if (current !== store.state) return;
+    if (api) {
+      status = current.replicas.some((r) => r.pending.length) ? 'pending' : 'synced';
+      schedule(0);
+    }
+    await render();
+  }
+  async function write(before: Disk, next: Disk) {
+    try {
+      await store.put(before, next);
+    } catch (e) {
+      // A second process may have committed without delivering a broadcast to this client.
+      if (e instanceof ExternalChange) await changedElsewhere(before).catch(() => client.lock());
+      throw e;
+    }
     channel?.postMessage('update');
+  }
+  async function persist(before: Disk, next: Disk) {
+    await write(before, next);
     await render();
   }
   async function saveTicket(server: Remote, next: Disk) {
@@ -137,7 +181,11 @@ export async function connect(host: Platform): Promise<Client> {
         await persist(source, next);
         source = next;
       }
-      const result = await synchronize(host, server, source, unlocked);
+      const result = await synchronize(host, server, source, unlocked, (step) => {
+        if (api !== server) return;
+        transfer = step;
+        emit();
+      });
       if (api !== server) return;
       if (store.state !== source) {
         requested = true;
@@ -147,16 +195,16 @@ export async function connect(host: Platform): Promise<Client> {
         (r) => source.replicas.find((s) => s.directory.id === r.directory.id)?.directory.epoch !== r.directory.epoch,
       );
       if (changed || source.replicas.length !== result.next.replicas.length) {
-        cache = new Map();
+        cache = new WeakMap();
       }
-      devices = result.devices;
-      if (unlocked && result.dirty) {
-        for (const replica of result.next.replicas) await project(host, result.next.profile!.id, replica, cache);
-      }
-      if (source !== store.state) {
+      const entered = generation;
+      const known = unlocked ? await readDevices(host, source.profile!, result.devices) : [];
+      if (api !== server) return;
+      if (store.state !== source) {
         requested = true;
         return;
       }
+      if (entered === generation) devices = known;
       if (result.dirty) await persist(source, result.next);
       observedSync = result.next.lastSync;
       if (result.error) throw result.error;
@@ -169,11 +217,12 @@ export async function connect(host: Platform): Promise<Client> {
     } catch (e) {
       if (server !== api) return;
       failures++;
-      if (e instanceof Refused && (e.status === 401 || e.status === 403)) {
+      if (e instanceof Refused && (e.status === 401 || e.status === 423)) {
         stop();
         status = 'sign-in';
         const d = store.state;
-        await persist(d, { ...d, ticket: undefined });
+        // A fresh identity still requires an explicit browser approval. Never reuse a revoked ID.
+        await persist(d, { ...d, ticket: undefined, device: e.status === 423 ? crypto.randomUUID() : d.device });
       } else if (e instanceof Refused && e.status === 409 && failures === 1) {
         requested = true;
         return;
@@ -186,6 +235,7 @@ export async function connect(host: Platform): Promise<Client> {
             : 'Sync unavailable.';
       throw e;
     } finally {
+      transfer = undefined;
       emit();
     }
   }
@@ -233,7 +283,7 @@ export async function connect(host: Platform): Promise<Client> {
       await host.unlock(source.profile, password, recovery);
       for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
       if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
-      const next = structuredClone(source);
+      const next = { ...source, profile: { ...source.profile } };
       if (newPassword !== undefined) {
         if (source.account || source.replicas.some((r) => r.published)) next.previousKey ??= source.profile.wrappedKey;
         next.profile!.wrappedKey = await host.rewrap(newPassword);
@@ -246,12 +296,13 @@ export async function connect(host: Platform): Promise<Client> {
       }
       if (entered !== generation) throw Error('Vault locked.');
       if (newPassword !== undefined || (next.ticket && !source.ticket)) {
-        await store.put(source, next);
-        channel?.postMessage('update');
+        await write(source, next);
       }
       if (entered !== generation) throw Error('Vault locked.');
+      if (store.state !== source && store.state !== next) throw Error('Vault changed. Unlock again.');
       unlocked = true;
       await render();
+      if (entered !== generation) throw Error('Vault locked.');
       if (resumed) watch(resumed);
       else if (api && !source.ticket) watch(api);
       schedule(0);
@@ -280,7 +331,7 @@ export async function connect(host: Platform): Promise<Client> {
       checkPassword(password);
       const { profile: created, recoveryCode } = await host.create(crypto.randomUUID(), password);
       try {
-        await store.put(source, { ...source, profile: { ...created, signingKey: await host.signingKey() } });
+        await write(source, { ...source, profile: { ...created, signingKey: await host.signingKey() } });
         unlocked = true;
         emit();
         return recoveryCode;
@@ -294,9 +345,11 @@ export async function connect(host: Platform): Promise<Client> {
     setPassword: (old, password) => open(old, false, password),
     async lock() {
       generation++;
+      client.cancelLogin();
       unlocked = false;
-      cache = new Map();
+      cache = new WeakMap();
       views = [];
+      devices = [];
       emit();
       await host.lock();
     },
@@ -317,27 +370,34 @@ export async function connect(host: Platform): Promise<Client> {
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
     async startLogin(address) {
-      pairing = undefined;
+      client.cancelLogin();
       const url = endpoint(address);
       if (store.state.server && store.state.server !== url) throw Error('Disconnect the current server first.');
       if (store.state.profile) active();
       const starter = new Remote(url, store.state.device);
+      pairing = { api: starter, ticket: '' };
       const {
         url: approval,
         code,
         ticket,
       } = await starter.request<{ url: string; code: string; ticket: string }>('/login/start', 'POST', {});
+      if (pairing?.api !== starter) throw Error('Start sign-in again.');
       pairing = { api: starter, ticket };
       return { url: approval, code };
     },
+    cancelLogin() {
+      pairing?.api.controller.abort();
+      pairing = undefined;
+    },
     async finishLogin() {
-      if (!pairing) throw Error('Start sign-in again.');
+      if (!pairing?.ticket) throw Error('Start sign-in again.');
       const attempt = pairing;
       const info = await attempt.api.request<{ pending: true } | { account: string; token: string }>(
         '/login/finish',
         'POST',
         { ticket: attempt.ticket },
       );
+      if (attempt !== pairing || store.state.device !== attempt.api.device) throw Error('Start sign-in again.');
       if ('pending' in info) return 'pending';
       const source = store.state;
       const server = new Remote(attempt.api.server, source.device, info.token, host);
@@ -346,6 +406,10 @@ export async function connect(host: Platform): Promise<Client> {
       try {
         identity = await server.request<Identity>('/profile');
       } catch (e) {
+        if (e instanceof Refused && e.status === 423 && attempt === pairing) {
+          pairing = undefined;
+          await persist(source, { ...source, device: crypto.randomUUID(), ticket: undefined });
+        }
         if (!(e instanceof Refused && e.status === 404)) throw e;
         if (!source.profile) throw Error('This account has no Vault yet. Create a local profile, then connect it.');
         if (source.replicas.some((r) => r.published))
@@ -389,6 +453,12 @@ export async function connect(host: Platform): Promise<Client> {
         });
     },
     sync: synchronizeNow,
+    async nameDevice(id, name) {
+      const server = remote();
+      const label = await labelDevice(host, active(), id, name);
+      await server.request('/devices/' + encodeURIComponent(id) + '/label', 'PUT', label);
+      await synchronizeNow();
+    },
     async revokeDevice(id) {
       active();
       await remote().request('/devices/' + encodeURIComponent(id), 'DELETE');
@@ -427,7 +497,7 @@ export async function connect(host: Platform): Promise<Client> {
           host,
           p.id,
           { directory: group.directory, cursor: 0, published: false, commits: [], pending: group.batches },
-          new Map(),
+          new WeakMap(),
           true,
         );
         for (const moment of original.history) {
@@ -477,7 +547,7 @@ export async function connect(host: Platform): Promise<Client> {
     save: mutate,
     at: (id, moment) => at(view(id), moment),
     async restore(id, moment, expected, items) {
-      await mutate(id, restorePlan(view(id), moment, expected, items));
+      await mutate(id, restorePlan(view(id), active().id, moment, expected, items));
     },
     async person(id) {
       active();
@@ -509,7 +579,7 @@ export async function connect(host: Platform): Promise<Client> {
         await remote().request(path(id) + '/destroy', 'POST', { request, signature });
         await synchronizeNow();
       } else {
-        const next = structuredClone(source);
+        const next = { ...source, replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r } : r)) };
         if (kind === 'vault') next.replicas = next.replicas.filter((r) => r.directory.id !== id);
         else
           await purgeLocal(
@@ -518,7 +588,7 @@ export async function connect(host: Platform): Promise<Client> {
             kind,
             target,
           );
-        cache.clear();
+        cache = new WeakMap();
         await persist(source, next);
       }
     },
@@ -536,7 +606,7 @@ export async function connect(host: Platform): Promise<Client> {
       if (source.profile) throw Error('Import into an empty profile.');
       try {
         const next = await recoverCopy(host, json, password, recovery);
-        await store.put(source, next);
+        await write(source, next);
         unlocked = true;
         await render();
       } catch (e) {
@@ -555,19 +625,7 @@ export async function connect(host: Platform): Promise<Client> {
       const previous = store.state;
       void store
         .load()
-        .then(async (changed) => {
-          if (!changed) return;
-          if (
-            previous.profile?.id !== store.state.profile?.id ||
-            previous.server !== store.state.server ||
-            previous.ticket?.ciphertext !== store.state.ticket?.ciphertext
-          ) {
-            stop();
-            await client.lock();
-          }
-          cache.clear();
-          await render();
-        })
+        .then((changed) => (changed ? changedElsewhere(previous) : undefined))
         .catch(() => client.lock());
     });
   }

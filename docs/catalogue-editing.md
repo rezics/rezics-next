@@ -10,9 +10,10 @@ to submit a cited candidate through the same native proposal API.
 ## Choosing a creation page
 
 At `/{locale}/catalogue/new`, a contributor can search all released Types by name prefix or exact ID, or
-follow a named shortcut. Four groups link to standalone editors. Two more groups select an asset, package or AI model
-Type in place. Each editor checks availability and permission. A work or ISBN is still required for Publication.
-A related-work visit keeps its offered targets and return controls separate from the standalone directory.
+follow a named shortcut. Four groups link to standalone editors. Two more groups select an asset, package,
+AI model or benchmark Type in place. Each editor checks availability and permission. Publication requires
+a work or ISBN. A related-work visit keeps its offered targets and return controls separate from the
+standalone directory.
 
 The [desktop reference review of 2026-12-12](../ref/web/reference-structure.md#outside-references) found
 named groups of links in LINUX DO and a visible selected category beside GitHub Discussions results.
@@ -37,6 +38,21 @@ Create the family, model and release separately when the source identifies each 
 provider’s records on the family membership and release statements. After adoption, open the
 family’s incoming models and the selected model’s releases to check the exact links.
 Keep an uncertain source label on the message until a matching Subject is known.
+
+### Benchmarks
+
+In Browse by type, choose **Benchmarks**. Check the credited authors, what the benchmark measures,
+and the procedure and metrics. A suite can include a particular edition of another benchmark. Follow
+the component link and check the edition against the specification before comparing results.
+
+If the [Benchmark](../packages/definitions/README.md#benchmarks) is missing, choose **Benchmark** in
+Create Subject under **AI models and benchmarks**. Use the published name and aliases. Add the scope,
+public method and metrics in the source language, with a reference for each fact. Keep private cases
+and answer keys out of the Catalogue. Review the identity and sources together.
+
+Open **Versions and results** on the Benchmark page to publish or inspect a
+[version](benchmarks.md). From an exact AI model release choose **Benchmark results** to see
+measurements for that snapshot. A family or model alone cannot identify the release tested.
 
 ### Assets and packages
 
@@ -74,7 +90,8 @@ reload and authority changes in the mounted application. Each row below is an ac
 | `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
 | `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
 | `new` → Assets and packages | Choose Asset version, set the parent and kind, add a licence and video, and inspect the review. Change Type and return to the private draft. Verify a withdrawn Type keeps the draft and blocks creation. |
-| `new` → AI models | Choose Model release, add the Model link, version label and evidence. Confirm the link requires an AI model even when an application has the same name. |
+| `new` → AI models and benchmarks | Choose Model release, add the Model link, version label and evidence. Confirm the link requires an AI model even when an application has the same name. |
+| `new` → Benchmark | Create a suite with a cited component edition. Confirm readers can follow the edition to its original benchmark and the suite. Check that the workspace opens on the chosen Subject. |
 | `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |
 | `new` as guest or refused contributor | Search for matches without a write. Sign-in returns to the localized visit. Recheck authority on confirmation. A failed match search requires explicit acknowledgement. |
 | `new?relatedWorkHandoff=…` | Reject expired and foreign visits. An admitted visit retains exact relation targets, its source and the return to the private draft. |

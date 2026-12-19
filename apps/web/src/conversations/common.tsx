@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { readBookSubjects, bookSubjectPageSize } from '../books/book-subjects-read';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { subjectHref } from '../subject/subject-href';
 import type { Failure, Outcome } from './actions';
+
+export { useSubjectLabels, SubjectLink } from '../subject/public-labels';
 
 export const layout = 'mx-auto grid w-full min-w-0 max-w-3xl gap-6 px-4 py-6 wrap-anywhere sm:gap-8';
 export const textLink =
@@ -87,42 +86,5 @@ export function Read<T>({
         {m.knowledge_retry()}
       </Button>
     </div>
-  );
-}
-
-type Labels = ReadonlyMap<string, string>;
-export function useSubjectLabels(ids: string[]): Labels {
-  const locale = getLocale();
-  const signature = ids.join(',');
-  const [labels, setLabels] = useState<{ signature: string; values: Labels }>();
-  useEffect(() => {
-    if (!signature) return;
-    const controller = new AbortController();
-    const requested = signature.split(',');
-    void (async () => {
-      const values = new Map<string, string>();
-      for (let start = 0; start < requested.length; start += bookSubjectPageSize) {
-        const rows = await readBookSubjects({
-          data: { locale, subjectIds: requested.slice(start, start + bookSubjectPageSize) },
-          signal: controller.signal,
-        }).catch(() => []);
-        if (controller.signal.aborted) return;
-        for (const { id, label } of rows) values.set(id, label);
-        setLabels({ signature, values: new Map(values) });
-      }
-    })();
-    return () => controller.abort();
-  }, [signature, locale]);
-  return labels?.signature === signature ? labels.values : new Map();
-}
-
-export function SubjectLink({ id, labels, fallback }: { id: string; labels: Labels; fallback: string }) {
-  const label = labels.get(id);
-  const locale = getLocale();
-  const href = label ? subjectHref({ id, label }, locale).href : '/' + locale + '/subjects/' + encodeURIComponent(id);
-  return (
-    <a href={href} className={textLink}>
-      {label ?? fallback}
-    </a>
   );
 }

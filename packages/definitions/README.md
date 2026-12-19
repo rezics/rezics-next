@@ -145,6 +145,34 @@ model to snapshot through inverse links. Each model and each release has its own
 [Conversation](../../docs/conversations.md) records the generation claim on the individual turn.
 A reference to a model in the topic or text establishes no such claim.
 
+## Benchmarks
+
+A [Benchmark](catalogue/benchmark.yaml) identifies a repeatable evaluation method in any field.
+For example, a storage latency protocol and a suite combining several protocols can each have
+a `rezics:Benchmark` Subject. Search `catalogue/benchmarks` for the methods, suites and editions.
+A tool that implements a method keeps its own identity.
+
+| Evidence | Property |
+| --- | --- |
+| People or organizations credited with the method | `schema:author` for authors, `wdt:P178` for developers and `schema:contributor` for other roles |
+| What the method measures and where it applies | `rezics:benchmarkScope` and topic Concepts on `schema:keywords` |
+| Public procedure and conditions | `rezics:benchmarkMethod` |
+| Measure, unit and interpretation | `rezics:benchmarkMetric`, one statement per measure and language |
+| Public specification and sources | `schema:url` for the official page, `wdt:P973` for documentation and `schema:citation` for works the specification cites |
+| Date, language and terms | `schema:datePublished`, `schema:inLanguage`, `rezics:licenseName` and `schema:license` |
+
+Keep the language and source of each statement. Cite a fact in its reference group even when
+the Subject also links to the source. Attach an independently identified edition to the original
+Benchmark with `rezics:versionOfBenchmark` and give the edition its own `rezics:versionLabel`.
+From a suite use `rezics:includesBenchmark` for each component, qualifying its `schema:position`
+when known. Target the exact edition if specified. Both relations are acyclic and expose inverse
+links to editions and containing suites, respectively.
+
+The [evaluation workspace](../../docs/benchmarks.md) owns publisher-specific versions, tasks,
+scoring rules, submissions and results. Publishing there does not require creating a new Catalogue
+edition. A revision to a Wiki fact cannot change an existing run. Keep private inputs, answer keys,
+votes and reader responses out of public statements and references.
+
 ## Semantic language selection
 
 The pure `@rezics/definitions/language` entry also exports `canonicalLanguageKey` and

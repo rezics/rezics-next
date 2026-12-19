@@ -141,3 +141,16 @@ ai-models:
   filter:
     type:
       in: ['rezics:AIModelFamily', 'rezics:AIModel', 'rezics:AIModelRelease']
+benchmarks:
+  labels:
+    en: Benchmarks
+    zh-Hant: 基準測試
+    zh-Hans: 基准测试
+    ja: ベンチマーク
+    ko: 벤치마크
+    de: Benchmarks
+    fr: Tests de référence
+    es: Pruebas de referencia
+  filter:
+    type:
+      in: ['rezics:Benchmark']

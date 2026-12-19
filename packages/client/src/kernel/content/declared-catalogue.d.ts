@@ -265,6 +265,7 @@ export declare function contentDeclaredEvents(): Readonly<{
         subjectId: Type.TString;
     }>;
     'com.rezics.content.conversation.changed.v1': Type.TObject<{}>;
+    'com.rezics.content.benchmark.changed.v1': Type.TObject<{}>;
     'com.rezics.content.knowledge.notebook.created.v1': Type.TObject<{
         notebookId: Type.TString;
         subjectId: Type.TString;

@@ -269,7 +269,7 @@ export type WorkReleaseCardMembershipLink = Readonly<{
 }>;
 export declare const workReleaseCardLimit = 20;
 export declare const workReleaseCardFieldLimit = 32;
-export declare const workReleaseCardProperties: readonly ['schema:gamePlatform', 'schema:inLanguage', 'schema:datePublished', 'schema:creativeWorkStatus', 'wdt:P5804', 'rezics:releaseStatus', 'schema:contentRating', 'schema:publisher', 'schema:producer', 'wdt:P178', 'wdt:P162', 'wdt:P2899'];
+export declare const workReleaseCardProperties: readonly ['schema:gamePlatform', 'wdt:P437', 'schema:inLanguage', 'schema:datePublished', 'schema:creativeWorkStatus', 'wdt:P5804', 'rezics:releaseStatus', 'schema:contentRating', 'schema:publisher', 'schema:producer', 'wdt:P178', 'wdt:P162', 'wdt:P2899'];
 export declare const workReleaseCardQualifierLimit = 64;
 export declare const workReleaseCardReferenceLimit = 32;
 export declare const workReleaseCardReferencePartLimit = 64;
