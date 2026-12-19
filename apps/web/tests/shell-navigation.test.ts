@@ -307,7 +307,9 @@ test.serial(
             await nav.getByRole('link', { name: copy.nav_home!, exact: true }).waitFor();
             if (signed) await nav.getByRole('link', { name: copy.nav_library!, exact: true }).waitFor();
             expect(await links.evaluateAll((a) => a.map((link) => link.getAttribute('href')))).toEqual(
-              signed ? [home, library] : [home],
+              signed
+                ? [home, `${home}/discover`, `${home}/discussions`, `${home}/feeds`, library]
+                : [home, `${home}/discover`, `${home}/discussions`],
             );
             const selected = nav.locator('[data-shell-primary-links] a[aria-current="page"]');
             if (href === home || signed)
@@ -341,6 +343,8 @@ test.serial(
           ['library_nav_collections', 'library/collections'],
           ['library_nav_following', 'library/following'],
           ['settings_heading', 'settings'],
+          ['studio_title', 'studio'],
+          ['nav_drafts', 'drafts'],
         ] as const) {
           const link = menu.getByRole('link', { name: copy[key]!, exact: true });
           await link.waitFor();

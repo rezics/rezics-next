@@ -1,3 +1,5 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { publicationReturnForPlace } from '../threads/publication-return';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { House, Inbox, LayoutGrid, Library, LogIn, MessagesSquare, Plus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,7 +9,7 @@ import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { SessionState } from '../session/state';
-import { NavigationEntries } from './navigation-view';
+import { NavigationEntries, NavigationLink } from './navigation-view';
 import { navigationPathMatches, navigationPathname } from './navigation';
 import { ShellPathLink } from './path-link';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
@@ -49,29 +51,26 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
         </a>
       </div>
     );
+  const locale = getLocale();
+  const searchStr = returnTo?.includes('?') ? returnTo.slice(returnTo.indexOf('?')) : '';
+  const discussionReturn = publicationReturnForPlace(returnTo, PAGE_GLOBAL_CONTEXT, locale) ?? `/${locale}/discussions`;
   return (
     <div className="ui-menu-list grid min-w-0 gap-1">
-      <NavigationEntries context={{ locale: getLocale(), pathname }} session={session} kind="creation">
+      <NavigationEntries context={{ locale, pathname, searchStr }} session={session} kind="creation">
         {(entry) => {
-          const Icon = entry.icon;
-          if (entry.unavailable)
+          if (entry.id === 'shell.global-discussion') {
+            const search = { returnTo: discussionReturn };
             return (
-              <span role="link" aria-disabled="true" className="ui-menu-row text-muted-foreground">
-                {Icon && <Icon aria-hidden="true" />}
-                <span className="min-w-0">{entry.label}</span>
-              </span>
+              <NavigationLink
+                entry={{ ...entry, href: `${entry.href}?${new URLSearchParams(search)}` }}
+                locale={locale}
+                clientRoute
+                search={search}
+                menu
+              />
             );
-          return (
-            <ShellPathLink
-              path={/[?#]/.test(entry.path) ? undefined : entry.path}
-              href={entry.href}
-              className="ui-menu-row"
-              aria-current={entry.current ? 'page' : undefined}
-            >
-              {Icon && <Icon aria-hidden="true" />}
-              <span className="min-w-0">{entry.label}</span>
-            </ShellPathLink>
-          );
+          }
+          return <NavigationLink entry={entry} locale={locale} clientRoute menu />;
         }}
       </NavigationEntries>
       <p className="hidden p-3 text-sm text-muted-foreground only:block">{m.shell_creation_unavailable()}</p>
@@ -145,12 +144,7 @@ export function PhoneNavigationView({
           className={phoneTabClass}
           path="/library"
           href={`/${locale}/library`}
-          aria-current={
-            navigationPathMatches(navigationContext, '/library', 'prefix') ||
-            navigationPathMatches(navigationContext, '/collections', 'prefix')
-              ? 'page'
-              : undefined
-          }
+          aria-current={navigationPathMatches(navigationContext, '/library', 'prefix') ? 'page' : undefined}
         >
           <Library aria-hidden="true" className="size-4 shrink-0" />
           <span>{m.nav_library()}</span>

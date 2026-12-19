@@ -1,6 +1,7 @@
 import { createNavigation } from './navigation';
 import { m } from '../paraglide/messages.js';
-import { Tags, ChartNoAxesCombined, FileText } from 'lucide-react';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { myLogsNavigation } from '../library/my-logs';
 import { zonesNavigation } from '../features/zones/manage/navigation';
@@ -17,6 +18,27 @@ export const siteNavigation = createNavigation([
   ...importReviewNavigation,
   ...communityNavigation,
   ...libraryNavigation,
+  {
+    id: 'shell.global-discussion',
+    kind: 'creation',
+    group: 'create',
+    order: 0,
+    href: `/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
+    signedIn: true,
+    icon: MessageSquarePlus,
+    label: ({ locale }) => m.shell_global_discussion({}, { locale }),
+  },
+  {
+    id: 'shell.studio-draft',
+    kind: 'creation',
+    group: 'create',
+    order: 1,
+    href: '/studio?section=create',
+    match: 'query',
+    signedIn: true,
+    icon: FilePenLine,
+    label: ({ locale }) => m.studio_workspace_create({}, { locale }),
+  },
   {
     id: 'commerce.creator-offers',
     kind: 'navigation',
