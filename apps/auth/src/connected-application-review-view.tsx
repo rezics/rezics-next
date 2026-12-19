@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type Ref } from 'react';
+import { isDeveloperClientId } from '@rezics/auth-contract';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@rezics/ui/shadcn/item';
 import { AuthButton as Button } from './button';
 import { ErrorAlert } from './alert';
@@ -116,6 +117,7 @@ export function ConnectedApplicationReviewView({
   function review(row: GrantedConsent) {
     if (!selection || selection.consent.client_id !== row.client_id || preflight) return null;
     const removed = selection.consent.granted.filter((scope) => !selection.retained.includes(scope));
+    const name = row.display_name?.trim() || m.auth_inventory_unnamed();
     return (
       <fieldset
         ref={reviewElement}
@@ -124,14 +126,14 @@ export function ConnectedApplicationReviewView({
         className="flex min-w-0 flex-col gap-3 wrap-anywhere"
         aria-busy={reducing}
       >
-        <legend className="sr-only">
-          {m.auth_inventory_review_named({ name: row.display_name?.trim() || m.auth_inventory_unnamed() })}
-        </legend>
+        <legend className="sr-only">{m.auth_inventory_review_named({ name })}</legend>
         {selection.confirming ? (
           <p>
-            {selection.retained.length === 0
-              ? m.auth_inventory_remove_confirm({ name: row.display_name?.trim() || m.auth_inventory_unnamed() })
-              : m.auth_inventory_reduce_confirm({ name: row.display_name?.trim() || m.auth_inventory_unnamed() })}
+            {selection.retained.length > 0
+              ? m.auth_inventory_reduce_confirm({ name })
+              : isDeveloperClientId(row.client_id)
+                ? m.auth_inventory_remove_signin_confirm({ name })
+                : m.auth_inventory_remove_confirm({ name })}
           </p>
         ) : (
           <p>{m.auth_inventory_choose_removals()}</p>
@@ -211,6 +213,8 @@ export function ConnectedApplicationReviewView({
   return (
     <section
       ref={sectionRef}
+      id={preflight ? undefined : 'connections'}
+      tabIndex={preflight ? undefined : -1}
       aria-labelledby="inventory-consents-heading"
       className="flex min-w-0 flex-col gap-4 text-start"
     >
@@ -293,6 +297,9 @@ export function ConnectedApplicationReviewView({
                             ? m.auth_inventory_consent_inactive()
                             : m.auth_inventory_consent_current()}
                     </ItemDescription>
+                    {isDeveloperClientId(row.client_id) ? (
+                      <ItemDescription className="line-clamp-none">{m.auth_inventory_signin_only()}</ItemDescription>
+                    ) : null}
                     {selection?.consent.client_id !== row.client_id && row.granted.length > 0 ? (
                       <ul
                         className="grid min-w-0 gap-4"

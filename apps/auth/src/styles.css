@@ -288,18 +288,16 @@ body {
   outline-offset: 2px;
 }
 
-.auth-card:has(.auth-account-home) {
-  width: min(100%, 54rem);
-}
-
-.auth-card:has(.auth-account-home) h1 {
-  margin-bottom: 1.25rem;
-}
-
 .auth-security-page section {
   display: grid;
   gap: 1rem;
   min-width: 0;
+  scroll-margin-block-start: 1rem;
+}
+
+.auth-security-page section[id]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
 }
 
 .auth-security-page section .auth-login-form {

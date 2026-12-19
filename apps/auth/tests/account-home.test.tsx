@@ -23,6 +23,7 @@ for (const [name, value] of Object.entries(globals))
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const { createRoot } = await import('react-dom/client');
 const { AccountHome } = await import('../src/account-home-view');
+const { m } = await import('../src/paraglide/messages.js');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { applyDocumentLocale, initializeDocumentLocale } = await import('../src/locale-observation');
 overwriteGetLocale(() => 'en');
@@ -86,27 +87,27 @@ afterAll(async () => {
 
 test('signed-out, denied, unavailable and missing-email states stay distinct', async () => {
   const signedOut = await mount(async () => ({ kind: 'signed-out' }));
-  expect(signedOut.host.querySelector('[role="status"]')?.textContent).toContain('You are signed out');
+  expect(signedOut.host.querySelector('[role="status"]')?.textContent).toContain(m.auth_home_identity_signed_out());
   const denied = await mount(async () => ({ kind: 'denied' }));
-  expect(denied.host.querySelector('[role="status"]')?.textContent).toContain('was refused');
+  expect(denied.host.querySelector('[role="status"]')?.textContent).toContain(m.auth_home_identity_denied());
   expect(denied.host.querySelector('button')).toBeNull();
 
   const unavailable = await mount(async () => ({ kind: 'unavailable' }));
-  expect(unavailable.host.querySelector('[role="status"]')?.textContent).toContain('status is unknown');
-  expect(unavailable.host.querySelector('button')?.textContent).toContain('Retry account check');
+  expect(unavailable.host.querySelector('[role="status"]')?.textContent).toContain(m.auth_home_identity_unavailable());
+  expect(unavailable.host.querySelector('button')?.textContent).toContain(m.auth_home_identity_retry());
   expect(unavailable.host.querySelector('a[href="/recovery"]')).not.toBeNull();
 
   const missingEmail = await mount(async () => identity('sample-account', null));
-  expect(missingEmail.host.textContent).toContain('No email address is available');
+  expect(missingEmail.host.textContent).toContain(m.auth_home_identity_missing_email());
   expect(missingEmail.host.querySelector('.auth-account-identity details')?.textContent).toContain('sample-account');
-  expect(missingEmail.host.textContent).not.toContain('verified');
+  expect(missingEmail.host.querySelector('a[href="/login"]')?.textContent).toBe(m.auth_login_switch_account());
 });
 
 test('independent home instances own separate reads and displayed identities', async () => {
   const firstRead = deferred<AccountIdentityResult>();
   const first = await mount(() => firstRead.promise);
   const second = await mount(async () => identity('second-account', 'second@example.test'));
-  expect(first.host.querySelector('[role="status"]')?.textContent).toContain('Checking');
+  expect(first.host.querySelector('[role="status"]')?.textContent).toContain(m.auth_home_identity_loading());
   expect(second.host.textContent).toContain('second@example.test');
   firstRead.resolve(identity('first-account', 'first@example.test'));
   await flush();
@@ -183,9 +184,9 @@ test('one installed identity observation, public tasks and read Retry never prep
   const expire = timeout.mock.calls[deadline]![0] as () => void;
   clearTimeout(timeout.mock.results[deadline]!.value as ReturnType<typeof setTimeout>);
   timeout.mockRestore();
-  expect(page.host.textContent).toContain('Checking');
+  expect(page.host.textContent).toContain(m.auth_home_identity_loading());
   await flush(expire);
-  expect(page.host.textContent).toContain('status is unknown');
+  expect(page.host.textContent).toContain(m.auth_home_identity_unavailable());
   expect(calls).toEqual(['/account-identity']);
   const task = page.host.querySelector<HTMLAnchorElement>('a[href="/automated/new"]')!;
   await flush(() => {
@@ -240,11 +241,14 @@ test('a mounted language change updates the public guide without another identit
   });
   const task = page.host.querySelector<HTMLAnchorElement>('a[href="/automated/new"]')!;
   task.focus();
+  const directory = page.host.querySelector<HTMLAnchorElement>('a[href$="/accounts"]')!;
+  expect(directory.pathname).toBe('/en/accounts');
   try {
     await flush(() => {
       applyDocumentLocale('ja');
     });
-    expect(task.textContent).toContain('自動化アカウントの作成を確認');
+    expect(task.textContent).toContain(m.auth_home_automated());
+    expect(directory.pathname).toBe('/ja/accounts');
     expect(document.activeElement).toBe(task);
     expect(page.host.textContent).toContain('own@example.test');
     expect(calls).toBe(1);

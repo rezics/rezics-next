@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
-import { AuthButton as Button } from './button';
+import { AuthButton as Button, authLinkClass } from './button';
 import { m } from './paraglide/messages.js';
 import { Permission } from './permission-view';
 import { useOwnedApplicationReview, type OwnedApplicationReviewOptions } from './owned-application-review';
@@ -46,6 +46,8 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
   return (
     <section
       ref={section}
+      id={options.preflight ? undefined : 'applications'}
+      tabIndex={options.preflight ? undefined : -1}
       aria-labelledby={`${id}-heading`}
       className="flex min-w-0 flex-col gap-4 text-start wrap-anywhere"
     >
@@ -57,7 +59,14 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
       >
         {m.auth_inventory_clients_heading()}
       </h2>
-      <p className="text-muted-foreground">{m.auth_owned_description()}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex-1 basis-80 text-muted-foreground">{m.auth_owned_description()}</p>
+        {options.preflight ? null : (
+          <a className={authLinkClass()} href="/developers">
+            {m.auth_home_developers()}
+          </a>
+        )}
+      </div>
       {options.preflight ? <p>{m.auth_inventory_preflight()}</p> : null}
       <div id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" className="text-sm">
         {pending ? <p>{m.auth_inventory_loading()}</p> : null}

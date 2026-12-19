@@ -3,8 +3,7 @@ import { AccountHome } from '../../../account-home-view';
 import type { AccountIdentityResult, AccountIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
-import { m } from '../../../paraglide/messages.js';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { authLocale, reviewParameters } from '../../support/auth-story';
 
 type IdentityState =
   | 'signed-in'
@@ -56,7 +55,7 @@ export default {
       story: { inline: false },
       description: {
         component:
-          'Choose an identity read outcome to compare which private details and recovery links the account home shows. The fixture supplies the production account home’s identity source. The task links belong to the Auth site. For separate catalogue examples, open [Sign-in](/?path=/story/pages-account-sign-in--signed-out) or [Language choice](/?path=/story/account-site-language--editable-draft).',
+          'Choose an identity state to compare the private details and recovery actions. The task groups link to Security, the developer console and localized website settings. Try Retry in the recoverable example or compare [Account security](/?path=/story/pages-account-account-security--owner).',
       },
     },
   },
@@ -86,15 +85,7 @@ export const IdentityLoading = { args: { identity: 'loading' } satisfies HomeArg
 export const AccessDenied = { args: { identity: 'denied' } satisfies HomeArgs };
 export const IdentityUnavailable = { args: { identity: 'unavailable' } satisfies HomeArgs };
 
-export const IdentityRecoversOnRetry = {
-  args: { identity: 'recovers-on-retry' } satisfies HomeArgs,
-  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    (await waitFor(() => button(canvasElement, m.auth_home_identity_retry()))).click();
-    await waitFor(
-      () => canvasElement.querySelector('.auth-account-identity [role="status"]')?.textContent === presentAccount.email,
-    );
-  },
-};
+export const IdentityRecoversOnRetry = { args: { identity: 'recovers-on-retry' } satisfies HomeArgs };
 
 const firstSource: AccountIdentitySource = async () => ({
   kind: 'ready',

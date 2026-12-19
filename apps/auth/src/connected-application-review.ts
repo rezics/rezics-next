@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { isDeveloperClientId } from '@rezics/auth-contract';
 import { m } from './paraglide/messages.js';
 import {
   createConsentReduction,
@@ -183,7 +184,7 @@ export function useConnectedApplicationReview({
     setError('');
     setSelection(null);
     setFailedTransition(null);
-    const result = await source('consents', target);
+    const result = await source('consents', target, lifetime);
     if (generation.current !== current || requestedRead.current !== transition || lifetime?.aborted) return;
     pendingRef.current = false;
     requestedRead.current = null;
@@ -336,6 +337,11 @@ export function useConnectedApplicationReview({
 
     finishReview();
     if (result.kind === 'accepted') {
+      if (isDeveloperClientId(target.clientId)) {
+        // Sign-in-only removal keeps the viewer's sessions. Keep acknowledgement separate from current access.
+        await navigate(acceptedCursorRef.current, 'reload', false);
+        return;
+      }
       setPage(null);
       setError('');
       onSessionEndedRef.current?.();

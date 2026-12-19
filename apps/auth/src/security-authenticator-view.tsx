@@ -113,7 +113,7 @@ export function SecurityAuthenticatorView({
   source?: AuthenticatorTransport;
 }) {
   const { accountId, sessionId } = target;
-  const [status, setStatus] = useState<AuthenticatorStatus | null>(null);
+  const [status, setStatus] = useState<AuthenticatorStatus | null>();
   const managed = status?.kind === 'managed' ? status : null;
   const [epoch, setEpoch] = useState(0);
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -128,9 +128,12 @@ export function SecurityAuthenticatorView({
 
   useEffect(() => {
     const abort = new AbortController();
-    void source.read({ accountId, sessionId }, abort.signal).then((next) => {
-      if (!abort.signal.aborted) setStatus(next);
-    });
+    void source
+      .read({ accountId, sessionId }, abort.signal)
+      .catch(() => null)
+      .then((next) => {
+        if (!abort.signal.aborted) setStatus(next);
+      });
     return () => abort.abort();
   }, [accountId, sessionId, epoch, source]);
   useLayoutEffect(() => {
@@ -157,7 +160,7 @@ export function SecurityAuthenticatorView({
     setMessage('');
     setScreen(null);
     if (recheck) {
-      setStatus(null);
+      setStatus(undefined);
       setEpoch((current) => current + 1);
     }
   }
@@ -222,7 +225,6 @@ export function SecurityAuthenticatorView({
     }
   }
 
-  if (!status && !screen) return null;
   const heading =
     screen?.kind === 'review'
       ? actionLabel[screen.operation]()
@@ -258,13 +260,19 @@ export function SecurityAuthenticatorView({
   }
 
   return (
-    <section aria-labelledby="security-authenticator-heading">
+    <section id="authenticator" tabIndex={-1} aria-labelledby="security-authenticator-heading">
       <h2 id="security-authenticator-heading" tabIndex={-1}>
         {m.auth_factor_heading()}
       </h2>
+      {status === undefined ? <p role="status">{m.auth_inventory_loading()}</p> : null}
+      {status === null ? <p role="status">{m.auth_factor_unavailable()}</p> : null}
       {managed ? <p>{managed.factorId ? m.auth_factor_enabled() : m.auth_factor_disabled()}</p> : null}
       <AuthActions>
-        {status?.kind === 'step-up' || managed?.stepUpRequired ? (
+        {status === null ? (
+          <Button type="button" variant="outline" disabled={disabled} onClick={() => dismiss(true)}>
+            {m.auth_login_retry()}
+          </Button>
+        ) : status?.kind === 'step-up' || managed?.stepUpRequired ? (
           <Button type="button" variant="outline" disabled={disabled} onClick={stepUp}>
             {m.auth_step_up_heading()}
           </Button>

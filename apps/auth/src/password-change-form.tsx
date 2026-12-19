@@ -188,7 +188,7 @@ export function PasswordChangeForm({
   if (operation) {
     const expired = operation.attempt.approval ? Date.parse(operation.attempt.approval.expiresAt) <= Date.now() : false;
     return (
-      <section aria-labelledby="security-password-heading">
+      <section id="password" tabIndex={-1} aria-labelledby="security-password-heading">
         <h2 id="security-password-heading">{m.auth_security_change_password()}</h2>
         <div className="auth-login-form" aria-busy={operation.status === 'sending'}>
           <div id="security-password-recovery" ref={recoveryStatus} tabIndex={-1} role="status">
@@ -221,7 +221,7 @@ export function PasswordChangeForm({
   }
 
   return (
-    <section aria-labelledby="security-password-heading">
+    <section id="password" tabIndex={-1} aria-labelledby="security-password-heading">
       <h2 id="security-password-heading">{m.auth_security_change_password()}</h2>
       <form
         className="auth-login-form"

@@ -3,7 +3,7 @@ export type RecoveryContinuation = 'website';
 const websiteRecoveryPath = '/recovery?continue=website';
 const oidcValue = /^[A-Za-z0-9_-]{43}$/u;
 
-function websiteOrigin(configured: string | undefined): string | null {
+export function websiteOrigin(configured: string | undefined): string | null {
   if (!configured) return null;
   try {
     const url = new URL(configured);
