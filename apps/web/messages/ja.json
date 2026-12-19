@@ -9760,6 +9760,7 @@
   "literary_authored_help": "独自の文章を作成し、その言語・根拠・ライセンスを指定してください。既存の文書は保持されます。",
   "literary_bibliography": "書誌情報と明示された数量",
   "literary_created_id": "作成した作品ID：",
+  "literary_edition_compare_change": "版を選び直す",
   "literary_edition_compare_format": "形式",
   "literary_edition_compare_select": "このページから比較する版を2つか3つ選択してください。",
   "literary_edition_compare_translator": "翻訳者",

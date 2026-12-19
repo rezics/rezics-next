@@ -9760,6 +9760,7 @@
   "literary_authored_help": "Write original text with its own language, evidence and licence. Existing documents remain intact.",
   "literary_bibliography": "Bibliography and stated quantities",
   "literary_created_id": "Created work ID:",
+  "literary_edition_compare_change": "Change editions",
   "literary_edition_compare_format": "Format",
   "literary_edition_compare_select": "Choose two or three editions from this page.",
   "literary_edition_compare_translator": "Translator",

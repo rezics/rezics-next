@@ -6,6 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { useEditionFilters } from '../edition-filters';
 import { Fragment, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
+import { qualifiedNotes } from '../../../subject/qualified-relations';
 import type { Reader } from '../../../subject/reader';
 import { useNativeContents } from '../../../books/reader/native-contents';
 import type { Related } from '../../../subject/types';
@@ -261,6 +262,11 @@ export function LiteraryNativeWindow({
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
             const gap = row.gap;
             const volume = compact && volumes && literaryGrain(row.type, definitions) === 'work';
+            const positions = volume
+              ? qualifiedNotes(row.statement, row.related, locale).filter(
+                  ({ property, quantity }) => !quantity && (property === 'schema:position' || property === 'wdt:P1545'),
+                )
+              : [];
             const edition = comparison && literaryGrain(row.type, definitions) === 'edition';
             const notes = edition ? filter.notes(row) : [];
             const evidence = !compact && (
@@ -298,6 +304,11 @@ export function LiteraryNativeWindow({
                   data-statement-id={row.statement.id}
                   className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 space-y-3 py-4 sm:py-5'}
                 >
+                  {positions.length > 0 && (
+                    <p className="ps-2 text-xs font-medium text-muted-foreground tabular-nums wrap-anywhere">
+                      {positions.map(({ text }) => text).join(' · ')}
+                    </p>
+                  )}
                   {edition ? (
                     <div className="flex min-w-0 items-start gap-4">
                       <Cover

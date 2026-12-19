@@ -9760,6 +9760,7 @@
   "literary_authored_help": "Escribe un texto original con su idioma, pruebas y licencia. Se conservan los documentos existentes.",
   "literary_bibliography": "Bibliografía y cantidades declaradas",
   "literary_created_id": "ID de la obra creada:",
+  "literary_edition_compare_change": "Cambiar ediciones",
   "literary_edition_compare_format": "Formato",
   "literary_edition_compare_select": "Elige dos o tres ediciones de esta página.",
   "literary_edition_compare_translator": "Traducción",

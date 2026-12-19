@@ -528,7 +528,9 @@ export const EditionsComparisonInteraction: Story = {
       await userEvent.click(picker.getByRole('checkbox', { name: edition.labels.en! }));
     }
     await userEvent.click(picker.getByRole('button', { name: m.literary_reader_editions() }));
-    const results = within(await picker.findByRole('region', { name: m.literary_reader_editions() }));
+    const region = await picker.findByRole('region', { name: m.literary_reader_editions() });
+    await expect(region).toHaveFocus();
+    const results = within(region);
 
     for (const index of [12, 13] as const) {
       const edition = bookEditions[index]!;
@@ -551,6 +553,10 @@ export const EditionsComparisonInteraction: Story = {
     await expect(await withheld.findByText(m.literary_edition_compare_unavailable())).toBeVisible();
     await expect(stale.querySelector('dl')).toBeNull();
     await expect(withheld.queryByRole('link', { name: staleTitle })).toBeNull();
+    await userEvent.click(picker.getByRole('button', { name: m.literary_edition_compare_change() }));
+    await expect(picker.getAllByRole('checkbox', { checked: true })).toHaveLength(3);
+    await userEvent.click(picker.getByRole('button', { name: m.collection_workbench_clear_selection() }));
+    await expect(picker.getByRole('button', { name: m.literary_reader_editions() })).toBeDisabled();
   },
 };
 export const NestedContentsReturnInteraction: Story = {

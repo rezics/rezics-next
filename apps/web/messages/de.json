@@ -9760,6 +9760,7 @@
   "literary_authored_help": "Verfasse eigenen Text mit eigener Sprache, eigenem Beleg und eigener Lizenz. Vorhandene Dokumente bleiben unverändert.",
   "literary_bibliography": "Bibliografie und angegebene Mengen",
   "literary_created_id": "Angelegte Werk-ID:",
+  "literary_edition_compare_change": "Ausgaben ändern",
   "literary_edition_compare_format": "Format",
   "literary_edition_compare_select": "Wähle zwei oder drei Ausgaben von dieser Seite.",
   "literary_edition_compare_translator": "Übersetzung",

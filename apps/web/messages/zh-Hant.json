@@ -9760,6 +9760,7 @@
   "literary_authored_help": "撰寫原創文本，並提供其語言、依據和授權。既有文件維持完整。",
   "literary_bibliography": "書目與已聲明數量",
   "literary_created_id": "已建立的作品 ID：",
+  "literary_edition_compare_change": "重新選擇版本",
   "literary_edition_compare_format": "格式",
   "literary_edition_compare_select": "從此頁選擇兩個或三個版本比較。",
   "literary_edition_compare_translator": "譯者",
