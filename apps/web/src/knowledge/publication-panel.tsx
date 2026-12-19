@@ -619,14 +619,12 @@ export function KnowledgePublicationPanel({
       ) : null}
       {publishedId !== null && publishedRevisionId !== null ? (
         <div className="min-w-0 space-y-3">
-          <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
-            <dl>
+          <KnowledgeDetails label={m.knowledge_publication_details({}, options)}>
+            <dl className="grid gap-3 sm:grid-cols-2">
               <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={publishedId} exact />
+              <KnowledgeValue label={m.knowledge_publication_revision({}, options)} value={publishedRevisionId} exact />
             </dl>
           </KnowledgeDetails>
-          <dl>
-            <KnowledgeValue label={m.knowledge_publication_revision({}, options)} value={publishedRevisionId} exact />
-          </dl>
           <p className="text-sm leading-relaxed text-muted-foreground">
             {m.knowledge_publication_public_admission({}, options)}
           </p>
@@ -652,18 +650,20 @@ export function KnowledgePublicationPanel({
       ) : null}
       {intent ? (
         <div className="min-w-0 space-y-3">
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <PublicationIdentity label={m.knowledge_private_document_id({}, options)} value={intent.documentId} />
-            <PublicationIdentity
-              label={m.knowledge_workspace_saved({}, options)}
-              value={intent.expectedHeadRevisionId}
-            />
-            <PublicationIdentity
-              label={m.knowledge_publication_identity({}, options)}
-              value={intent.expectedPublicationId ?? '—'}
-            />
-            <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={intent.revisionId ?? '—'} />
-          </div>
+          <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <PublicationIdentity label={m.knowledge_private_document_id({}, options)} value={intent.documentId} />
+              <PublicationIdentity
+                label={m.knowledge_workspace_saved({}, options)}
+                value={intent.expectedHeadRevisionId}
+              />
+              <PublicationIdentity
+                label={m.knowledge_publication_identity({}, options)}
+                value={intent.expectedPublicationId ?? '—'}
+              />
+              <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={intent.revisionId ?? '—'} />
+            </div>
+          </KnowledgeDetails>
           <p className="text-sm">
             {intent.revisionId === null
               ? m.knowledge_publication_withdraw_review({}, options)
@@ -693,7 +693,7 @@ export function KnowledgePublicationPanel({
       <div className="flex min-w-0 flex-wrap gap-3">
         <Button
           type="button"
-          variant="outline"
+          variant={currentReview ? 'outline' : 'default'}
           className={control}
           disabled={!canReview || previewAdmission !== 'available' || currentPreview === 'loading'}
           onClick={(event) => void begin('publish', event)}
@@ -758,51 +758,6 @@ export function KnowledgePublicationPanel({
               <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
             </>
           ) : null}
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <PublicationIdentity
-              label={m.knowledge_private_document_id({}, options)}
-              value={currentReview.intent.documentId}
-            />
-            {reviewDocument ? (
-              <>
-                <PublicationIdentity
-                  label={m.knowledge_private_language({}, options)}
-                  value={reviewDocument.language ?? '—'}
-                />
-                <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
-              </>
-            ) : null}
-            <PublicationIdentity
-              label={m.knowledge_workspace_saved({}, options)}
-              value={currentReview.intent.expectedHeadRevisionId}
-            />
-            <PublicationIdentity
-              label={m.knowledge_publication_identity({}, options)}
-              value={currentReview.intent.expectedPublicationId ?? '—'}
-            />
-            {reviewDocument ? (
-              <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={reviewDocument.revisionId} />
-            ) : (
-              <PublicationIdentity
-                label={m.knowledge_publication_revision({}, options)}
-                value={publishedRevisionId ?? m.knowledge_publication_revision_unverified({}, options)}
-              />
-            )}
-          </div>
-          {reviewDocument ? (
-            <div className="min-w-0 space-y-2">
-              <h4 className="font-medium">{m.knowledge_private_subject_ids({}, options)}</h4>
-              <ul className="min-w-0 space-y-1">
-                {reviewSubjects.map((id) => (
-                  <li key={id}>
-                    <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
-                      {id}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           {currentReview.kind === 'withdraw' ? (
             <div className="max-w-prose space-y-2">
               <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
@@ -827,9 +782,53 @@ export function KnowledgePublicationPanel({
               ) : null}
             </div>
           )}
+          {reviewDocument && (
+            <div className="min-w-0 space-y-3">
+              <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <KnowledgeValue label={m.knowledge_private_language({}, options)} value={reviewDocument.language ?? '—'} />
+                <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
+              </dl>
+              <KnowledgeDetails label={`${m.knowledge_private_subject({}, options)} (${reviewSubjects.length})`}>
+                <ul className="min-w-0 space-y-1">
+                  {reviewSubjects.map((id) => (
+                    <li key={id}>
+                      <a className={link} href={subjectHref({ id, label: '' }, locale).href} target="_blank" rel="noreferrer">
+                        {id}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </KnowledgeDetails>
+            </div>
+          )}
+          <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <PublicationIdentity
+                label={m.knowledge_private_document_id({}, options)}
+                value={currentReview.intent.documentId}
+              />
+              <PublicationIdentity
+                label={m.knowledge_workspace_saved({}, options)}
+                value={currentReview.intent.expectedHeadRevisionId}
+              />
+              <PublicationIdentity
+                label={m.knowledge_publication_identity({}, options)}
+                value={currentReview.intent.expectedPublicationId ?? '—'}
+              />
+              {reviewDocument ? (
+                <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={reviewDocument.revisionId} />
+              ) : (
+                <PublicationIdentity
+                  label={m.knowledge_publication_revision({}, options)}
+                  value={publishedRevisionId ?? m.knowledge_publication_revision_unverified({}, options)}
+                />
+              )}
+            </div>
+          </KnowledgeDetails>
           <div className="flex min-w-0 flex-wrap gap-3">
             <Button
               type="button"
+              variant={currentReview.kind === 'withdraw' ? 'destructive' : 'default'}
               className={control}
               disabled={!canReview}
               onClick={(event) => void submit(false, event)}

@@ -1,3 +1,4 @@
+import { KnowledgeDetails, KnowledgeValue } from './workspace';
 import { ResourceDetails } from '../resource-details';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -162,22 +163,17 @@ export function KnowledgeOrganizationPage({
           <h2 id="knowledge-organization-structure-heading" className="text-lg font-semibold">
             {history ? copy.history : copy.historical}
           </h2>
-          {historical && frontier.request.kind === 'historical' && (
-            <p className="text-sm text-muted-foreground">
-              {copy.revision}: <span className="break-all font-mono">{frontier.request.revisionId}</span>
-            </p>
-          )}
-          {historical && (
-            <dl className="grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-              <dt className="text-muted-foreground">{copy.parent}</dt>
-              <dd className="min-w-0 break-words">
-                {parentTitle}
-                {parentPlacementId && <span className="ml-2 break-all font-mono text-xs">{parentPlacementId}</span>}
-              </dd>
-            </dl>
-          )}
+          {historical && <p className="min-w-0 break-words">{parentTitle}</p>}
           <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
-            <p className="break-all font-mono text-xs">{notebookId}</p>
+            <dl className="space-y-3">
+              <KnowledgeValue label={m.knowledge_private_notebook_id({}, options)} value={notebookId} exact />
+              {frontier.request.kind === 'historical' && (
+                <KnowledgeValue label={copy.revision} value={frontier.request.revisionId} exact />
+              )}
+              {parentPlacementId && (
+                <KnowledgeValue label={m.knowledge_private_destination_parent({}, options)} value={parentPlacementId} exact />
+              )}
+            </dl>
           </ResourceDetails>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -211,17 +207,18 @@ export function KnowledgeOrganizationPage({
       ) : (
         <section aria-labelledby="knowledge-organization-current-heading" className="min-w-0 space-y-4">
           <h2 id="knowledge-organization-current-heading" className="text-lg font-semibold">
-            {copy.current}
+            {parentTitle}
           </h2>
-          <dl className="grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-            <dt className="text-muted-foreground">{copy.parent}</dt>
-            <dd className="min-w-0 break-words">
-              {parentTitle}
-              {parentPlacementId && <span className="ml-2 break-all font-mono text-xs">{parentPlacementId}</span>}
-            </dd>
-          </dl>
           <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
-            <p className="break-all font-mono text-xs">{notebookId}</p>
+            <dl className="space-y-3">
+              <KnowledgeValue label={m.knowledge_private_notebook_id({}, options)} value={notebookId} exact />
+              {parentPlacementId && (
+                <KnowledgeValue label={m.knowledge_private_destination_parent({}, options)} value={parentPlacementId} exact />
+              )}
+              {snapshot.source && (
+                <KnowledgeValue label={copy.source} value={snapshot.source.row.placementId} exact />
+              )}
+            </dl>
           </ResourceDetails>
           {snapshot.source && (command === 'idle' || command === 'preparing') && (
             <div className="min-w-0 space-y-3 border-t border-border pt-4">
@@ -229,20 +226,10 @@ export function KnowledgeOrganizationPage({
                 {copy.selected}: {snapshot.source.row.title}
               </h3>
               <dl className="grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-                <dt className="text-muted-foreground">{copy.source}</dt>
-                <dd className="break-all font-mono text-xs">{snapshot.source.row.placementId}</dd>
-                <dt className="text-muted-foreground">{copy.parent}</dt>
-                <dd className="min-w-0 break-words">
-                  {sourceParentPath(snapshot.source)}
-                  {sourceParentPlacementId(snapshot.source) && (
-                    <span className="ml-2 break-all font-mono text-xs">{sourceParentPlacementId(snapshot.source)}</span>
-                  )}
-                </dd>
+                <dt className="text-muted-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
+                <dd className="min-w-0 break-words">{sourceParentPath(snapshot.source)}</dd>
                 <dt className="text-muted-foreground">{copy.destination}</dt>
-                <dd className="min-w-0 break-words">
-                  {organizationParentPath(frontier, root)}
-                  {parentPlacementId && <span className="ml-2 break-all font-mono text-xs">{parentPlacementId}</span>}
-                </dd>
+                <dd className="min-w-0 break-words">{organizationParentPath(frontier, root)}</dd>
               </dl>
               {command === 'preparing' && <p role="status">{copy.preparing}</p>}
               {command === 'idle' && (
@@ -278,35 +265,27 @@ export function KnowledgeOrganizationPage({
           </h2>
           <dl className="grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
             <dt className="text-muted-foreground">{copy.source}</dt>
-            <dd className="min-w-0 break-words">
-              {review.source.row.title}
-              <span className="ml-2 break-all font-mono text-xs">{review.source.row.placementId}</span>
-            </dd>
-            <dt className="text-muted-foreground">{copy.parent}</dt>
-            <dd className="min-w-0 break-words">
-              {sourceParentPath(review.source)}
-              {sourceParentPlacementId(review.source) && (
-                <span className="ml-2 break-all font-mono text-xs">{sourceParentPlacementId(review.source)}</span>
-              )}
-            </dd>
+            <dd className="min-w-0 break-words">{review.source.row.title}</dd>
+            <dt className="text-muted-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
+            <dd className="min-w-0 break-words">{sourceParentPath(review.source)}</dd>
             <dt className="text-muted-foreground">{copy.destination}</dt>
-            <dd className="min-w-0 break-words">
-              {review.destination}
-              {reviewDestinationPlacementId && (
-                <span className="ml-2 break-all font-mono text-xs">{reviewDestinationPlacementId}</span>
-              )}
-            </dd>
+            <dd className="min-w-0 break-words">{review.destination}</dd>
             <dt className="text-muted-foreground">{copy.order}</dt>
-            <dd className="min-w-0 break-words">
-              {reviewOrder}
-              {review.intent.beforePlacementId && (
-                <span className="ml-2 break-all font-mono text-xs">{review.intent.beforePlacementId}</span>
-              )}
-            </dd>
+            <dd className="min-w-0 break-words">{reviewOrder}</dd>
           </dl>
-          <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
-            <p className="break-all font-mono text-xs">{review.intent.notebookId}</p>
-          </ResourceDetails>
+          <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+            <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <KnowledgeValue label={m.knowledge_private_notebook_id({}, options)} value={review.intent.notebookId} exact />
+              <KnowledgeValue label={copy.source} value={review.source.row.placementId} exact />
+              <KnowledgeValue
+                label={m.knowledge_private_destination_parent({}, options)}
+                value={sourceParentPlacementId(review.source) ?? root}
+                exact
+              />
+              <KnowledgeValue label={copy.destination} value={reviewDestinationPlacementId ?? root} exact />
+              <KnowledgeValue label={copy.order} value={review.intent.beforePlacementId ?? copy.end} exact />
+            </dl>
+          </KnowledgeDetails>
           {command === 'review' && (
             <div className="flex flex-wrap gap-2">
               <Button className={control} onClick={actions.confirm}>
@@ -354,12 +333,12 @@ export function KnowledgeOrganizationPage({
           <h2 id="knowledge-organization-moved-heading" className="text-lg font-semibold">
             {copy.moved}
           </h2>
-          <dl className="grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-            <dt className="text-muted-foreground">{copy.receipt}</dt>
-            <dd className="break-all font-mono text-xs">{snapshot.receipt.structureRevisionId}</dd>
-            <dt className="text-muted-foreground">{copy.source}</dt>
-            <dd className="break-all font-mono text-xs">{snapshot.receipt.placementId}</dd>
-          </dl>
+          <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+            <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <KnowledgeValue label={copy.receipt} value={snapshot.receipt.structureRevisionId} exact />
+              <KnowledgeValue label={copy.source} value={snapshot.receipt.placementId} exact />
+            </dl>
+          </KnowledgeDetails>
           <p className="max-w-prose text-sm text-muted-foreground">{copy.readback_note}</p>
           {command === 'acknowledged' && (
             <div className="flex flex-wrap gap-2">
@@ -452,7 +431,7 @@ export function KnowledgeOrganizationPage({
                         <dl className="grid min-w-0 gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
                           <dt className="text-muted-foreground">{copy.source}</dt>
                           <dd className="break-all font-mono text-xs">{change.placementId}</dd>
-                          <dt className="text-muted-foreground">{copy.parent}</dt>
+                          <dt className="text-muted-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
                           <dd className="break-all font-mono text-xs">{change.previousParentPlacementId ?? root}</dd>
                           <dt className="text-muted-foreground">{copy.destination}</dt>
                           <dd className="break-all font-mono text-xs">{change.parentPlacementId ?? root}</dd>
@@ -484,26 +463,6 @@ export function KnowledgeOrganizationPage({
                 <ListRow key={row.placementId} className="@container/content-item min-w-0 py-3 sm:py-4">
                   <div className="min-w-0 wrap-anywhere @min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4">
                     <div className="min-w-0">
-                      <div
-                        data-content-item-slot="context"
-                        className="mb-2 min-w-0 space-y-1 whitespace-normal text-sm leading-snug text-muted-foreground"
-                      >
-                        <p className="min-w-0 break-words">
-                          <span className="text-muted-foreground">
-                            {page.kind === 'outline' ? copy.destination : copy.parent}:
-                          </span>{' '}
-                          {parentTitle}
-                          {parentPlacementId && (
-                            <span className="ml-2 break-all font-mono text-xs">{parentPlacementId}</span>
-                          )}
-                        </p>
-                        {snapshot.source && page.kind === 'outline' && (
-                          <p className="min-w-0 break-words">
-                            <span className="text-muted-foreground">{copy.selected}:</span> {snapshot.source.row.title}
-                            <span className="ml-2 break-all font-mono text-xs">{snapshot.source.row.placementId}</span>
-                          </p>
-                        )}
-                      </div>
                       <ContentItemHeading
                         level={3}
                         className="whitespace-normal text-[17px] leading-snug font-semibold wrap-anywhere sm:text-lg md:text-xl"
@@ -524,9 +483,12 @@ export function KnowledgeOrganizationPage({
                           {row.title}
                         </Link>
                       </ContentItemHeading>
-                      <p data-content-item-slot="metadata" className="mt-2 break-all text-xs text-muted-foreground">
-                        <span>{copy.source}:</span> <span className="font-mono">{row.placementId}</span>
-                      </p>
+                      <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
+                        <dl className="space-y-2">
+                          <KnowledgeValue label={m.knowledge_private_document_id({}, options)} value={row.documentId} exact />
+                          <KnowledgeValue label={m.knowledge_private_placement_id({}, options)} value={row.placementId} exact />
+                        </dl>
+                      </ResourceDetails>
                     </div>
                     <ListRowControl
                       data-content-item-slot="actions"

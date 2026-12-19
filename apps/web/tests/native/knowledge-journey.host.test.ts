@@ -368,6 +368,7 @@ nativeTest(
         ),
       )
       .toBe(true);
+    await publicationReview.getByText(m.knowledge_workspace_details(), { exact: true }).click();
     const reviewedRevision = publicationReview.getByText(copy.revisionId, { exact: true }).locator('xpath=..');
     await expect(reviewedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
     await expectAbsent(page, text.parentBody, text.firstBody, text.laterBody);
@@ -567,6 +568,7 @@ nativeTest(
     await expect(page.getByText(copy.currentHead)).toBeVisible();
     await page.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
     const reopenedPublication = page.getByRole('region', { name: copy.publicationHeading, exact: true });
+    await reopenedPublication.getByText(m.knowledge_publication_details(), { exact: true }).click();
     const reopenedRevision = reopenedPublication.getByText(copy.publishedRevision, { exact: true }).locator('xpath=..');
     const exactLink = reopenedPublication.getByRole('link', { name: copy.exactPublic, exact: true });
     const exactSelectionHref = fixture.exactHref(firstHead.documentId, selectedHead.revisionId);

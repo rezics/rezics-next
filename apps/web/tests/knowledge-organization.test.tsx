@@ -220,7 +220,7 @@ for (const destination of ['nested', 'same-parent', 'root'] as const)
         beforePlacementId: destination === 'same-parent' ? parentId : null,
         binding,
       });
-      expect(view.host.textContent).toContain('Move acknowledged');
+      expect(view.host.textContent).toContain('Note moved');
       expect(view.host.querySelectorAll('li')).toHaveLength(0);
       const before = f.requests.length;
       await view.click('Read current root');
@@ -361,7 +361,7 @@ test('mounted replacement retires reviews and late reads/commands for session, C
     await act(async () => {
       finish({ state: 'acknowledged', receipt: { notebookId, placementId, structureRevisionId: id(5) } });
     });
-    expect(view.host.textContent).not.toContain('Move acknowledged');
+    expect(view.host.textContent).not.toContain('Note moved');
     for (const boundary of ['session', 'csrf', 'exposure', 'locale', 'source', 'address']) {
       let complete!: (result: OrganizationReadResult) => void;
       const pending = {
