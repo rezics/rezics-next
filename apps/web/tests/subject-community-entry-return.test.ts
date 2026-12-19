@@ -228,7 +228,8 @@ test('a Book review keeps its exact Thread and filtered Subject continuation', a
     },
   };
   const address = `/en/subjects/${subjectId}/book/reviews`;
-  const section = await mountedSection(review, `${address}?realm=${realmId}`, true, true);
+  const via = `/en/subjects/${subjectId}/book`;
+  const section = await mountedSection(review, `${address}?realm=${realmId}&via=${encodeURIComponent(via)}`, true, true);
   const thread = destination(section, conversation);
   expect(thread).toBeDefined();
   const returnTo = thread!.searchParams.get('subjectReturn');
@@ -243,6 +244,7 @@ test('a Book review keeps its exact Thread and filtered Subject continuation', a
     q: 'light & shade',
     stars: '4',
     ratingQuestionId: BOOK_REVIEW_QUESTION_ID,
+    via,
   });
   const urls = [...section.matchAll(/href="([^"]+)"/g)].map(([, href]) =>
     new URL(href!.replaceAll('&amp;', '&'), 'https://site.test'),
@@ -257,7 +259,8 @@ test('a Book review keeps its exact Thread and filtered Subject continuation', a
       !searchParams.has('cursor')
     )).toBe(true);
   }
-  expect(reviews.some(({ searchParams }) => searchParams.size === 1 && searchParams.get('realm') === realmId)).toBe(true);
+  expect(reviews.every(({ searchParams }) => searchParams.get('via') === via)).toBe(true);
+  expect(reviews.some(({ searchParams }) => searchParams.size === 2 && searchParams.get('realm') === realmId)).toBe(true);
 });
 
 test('independent community list mounts need no router when Overview context is missing', () => {
