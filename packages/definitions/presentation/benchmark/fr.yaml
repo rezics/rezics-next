@@ -1,0 +1,19 @@
+types:
+  rezics:Benchmark: Test de référence
+properties:
+  rezics:benchmarkScope: Champ d’application
+  rezics:benchmarkMethod: Méthode d’évaluation
+  rezics:benchmarkMetric: Indicateur
+  rezics:versionOfBenchmark: Version de
+  rezics:includesBenchmark: Tests de la suite
+inverseProperties:
+  rezics:versionOfBenchmark: Éditions du test
+  rezics:includesBenchmark: Suites incluant ce test
+typeDescriptions:
+  rezics:Benchmark: Méthode ou suite de tests portant un nom et permettant de répéter une évaluation. Consignez chaque exécution et ses résultats séparément.
+propertyDescriptions:
+  rezics:benchmarkScope: Que mesure ce test et dans quels contextes s’applique-t-il ?
+  rezics:benchmarkMethod: Décrivez la procédure publique et ses conditions. Omettez les données privées et les corrigés.
+  rezics:benchmarkMetric: Nommez un indicateur et expliquez son unité et son interprétation.
+  rezics:versionOfBenchmark: Sélectionnez le test dont cette édition est issue. Consignez le nom de version publié et sa source séparément.
+  rezics:includesBenchmark: Sélectionnez un test de cette suite. Si la source précise une édition, choisissez celle-ci.

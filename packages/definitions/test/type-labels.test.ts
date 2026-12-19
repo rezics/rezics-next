@@ -6,6 +6,7 @@ const labels = {
   'rezics:AIModelFamily': ['AI 模型家族', 'AI 模型家族', 'AI モデルファミリー'],
   'rezics:AIModel': ['AI 模型', 'AI 模型', 'AI モデル'],
   'rezics:AIModelRelease': ['AI 模型发行版', 'AI 模型發行版', 'AI モデルのリリース'],
+  'rezics:Benchmark': ['基准测试', '基準測試', 'ベンチマーク'],
   'rezics:CreativeAsset': ['创作素材', '創作素材', '制作素材'],
   'rezics:AssetVersion': ['素材版本', '素材版本', '素材バージョン'],
   'rezics:Package': ['软件包', '套件', 'パッケージ'],

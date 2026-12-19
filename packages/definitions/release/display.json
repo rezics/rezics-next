@@ -140,6 +140,16 @@
       "zh-Hans": "软件包的一个发行版，记录该版的内容和依赖。",
       "zh-Hant": "套件的一個發行版，可記錄該版的內容與依賴。"
     },
+    "rezics:Benchmark": {
+      "de": "Ein benanntes Verfahren oder eine Testsammlung für wiederholbare Messungen. Einzelne Durchläufe und Ergebnisse werden separat erfasst.",
+      "en": "A named method or suite for repeatable evaluation. Record individual runs and scores separately.",
+      "es": "Método o conjunto de pruebas con nombre propio que permite repetir una evaluación. Registra las ejecuciones y puntuaciones por separado.",
+      "fr": "Méthode ou suite de tests portant un nom et permettant de répéter une évaluation. Consignez chaque exécution et ses résultats séparément.",
+      "ja": "繰り返し使える、名前の付いた評価方法やテストスイートです。個別の実行やスコアは別に記録します。",
+      "ko": "이름이 있고 반복해서 사용할 수 있는 평가 방법이나 테스트 모음입니다. 개별 실행과 점수는 별도로 기록하세요.",
+      "zh-Hans": "有明确名称、可重复使用的评测方法或测试套件。每次运行和得分另行记录。",
+      "zh-Hant": "有明確名稱、可重複使用的評測方法或測試套件。每次執行和得分另行記錄。"
+    },
     "bf:Instance": {
       "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
       "en": "An identified published edition of a book work, such as a particular translation; separate from a personal copy.",
