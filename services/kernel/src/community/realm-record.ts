@@ -1,6 +1,7 @@
 import { REACTION_KINDS } from '../content/events.ts';
 import { realmContinuityView } from './realm-governance.ts';
 import { realmPresentation } from './presentation.ts';
+import { realmAppIds } from './realm-apps.ts';
 import type { RealmView } from './realm.ts';
 import type { RealmVotes } from './realm-votes.ts';
 import read from './realm-read.sql';
@@ -40,5 +41,6 @@ export function realmRecord(row: RealmRow): RealmView {
     author: row.author,
     votes: voteMap(row.votes, TypeError),
     presentation: realmPresentation(row.presentation),
+    ...(row.app_ids.length ? { appIds: realmAppIds(row.app_ids, TypeError) } : {}),
   };
 }

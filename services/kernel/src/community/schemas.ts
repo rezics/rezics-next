@@ -1,6 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { REACTION_KINDS } from '../content/events.ts';
 import { RealmPresentationSchema } from './presentation.ts';
+import { RealmAppIdsSchema } from './realm-apps.ts';
 import { t } from 'elysia';
 import {
   ContentIdSchema,
@@ -257,6 +258,7 @@ export function RealmSchema() {
         author: id,
         votes: RealmVotesSchema,
         presentation: RealmPresentationSchema,
+        appIds: t.Optional(RealmAppIdsSchema),
       },
       closed,
     ),

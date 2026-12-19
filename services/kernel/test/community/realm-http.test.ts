@@ -354,3 +354,58 @@ test.serial(
   },
   60_000,
 );
+
+test.serial(
+  'Realm app selections bind order to the head, survive edits and clear explicitly',
+  async () => {
+    const created = await createRealm('public', classificationContext.id, 'Readers meet');
+    expect(created.response.status).toBe(201);
+    const first = created.value.realm as Realm;
+    expect(first).not.toHaveProperty('appIds');
+    const path = `/v1/realms/${first.realmId}`;
+    const patch = (head: string, body: unknown, key = crypto.randomUUID()) =>
+      call('PATCH', path, { bearer: owner.bearer, key, body, headers: { 'if-match': JSON.stringify(head) } });
+    const id = 'b810651c-9bbb-4b5b-8ea1-4c1c9347f5ef';
+    const appIds = [id, '0386838a-d89f-49ed-a21c-70bcef893ef0', crypto.randomUUID(), crypto.randomUUID()];
+    for (const invalid of [
+      null,
+      [id, id],
+      [id.toUpperCase()],
+      [id.replace('-4b5b-', '-7b5b-')],
+      [id.replace('-8ea1-', '-cea1-')],
+      [...appIds, crypto.randomUUID()],
+      ['https://example.org'],
+      [{ id, name: 'App' }],
+    ]) {
+      expect((await patch(first.headRevisionId, { appIds: invalid })).response.status).toBe(400);
+    }
+    const presentation = { avatarMediaId: null, bannerMediaId: null, rules: null, appIds };
+    expect((await patch(first.headRevisionId, { presentation })).response.status).toBe(400);
+    const key = crypto.randomUUID();
+    const selected = await patch(first.headRevisionId, { appIds }, key);
+    expect(selected.response.status).toBe(200);
+    expect(selected.value.realm).toMatchObject({ appIds });
+    expect((await patch(first.headRevisionId, { appIds }, key)).value).toEqual(selected.value);
+    expect((await patch(first.headRevisionId, { appIds: [...appIds].reverse() }, key)).value.code).toBe(
+      'idempotency_conflict',
+    );
+
+    const edited = await patch((selected.value.realm as Realm).headRevisionId, { summary: 'New meeting' });
+    expect(edited.value.realm).toMatchObject({ appIds });
+    const renamed = await call('PUT', `${path}/address`, {
+      bearer: owner.bearer,
+      key: crypto.randomUUID(),
+      headers: { 'if-match': JSON.stringify((edited.value.realm as Realm).headRevisionId) },
+      body: { address: 'readers-meet' },
+    });
+    expect(renamed.value.realm).toMatchObject({ appIds });
+    expect((await call('GET', path)).value.realm).toEqual(renamed.value.realm);
+    expect((await call('GET', `${path}/home`)).value.realm).toEqual(renamed.value.realm);
+    expect((await patch(first.headRevisionId, { appIds: [] })).response.status).toBe(412);
+    const cleared = await patch((renamed.value.realm as Realm).headRevisionId, { appIds: [] });
+    expect(cleared.response.status).toBe(200);
+    expect(cleared.value.realm).not.toHaveProperty('appIds');
+    expect((await call('GET', path)).value.realm).toEqual(cleared.value.realm);
+  },
+  60_000,
+);

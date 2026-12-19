@@ -34,6 +34,7 @@ export type RealmUpdate = Readonly<{
     votes?: RealmVotes;
     presentation?: RealmPresentation;
     readingSchedule?: readonly RealmReadingScheduleEntry[];
+    appIds?: readonly string[];
 }>;
 export type Realm = Readonly<{
     realmId: string;
@@ -48,6 +49,7 @@ export type Realm = Readonly<{
     title: string;
     summary: string;
     presentation: RealmPresentation;
+    appIds?: readonly string[];
     revisionCreatedAt: string;
     author: string;
 }>;

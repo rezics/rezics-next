@@ -46,6 +46,7 @@ import { realmGovernanceAuthorization, type RealmContinuity } from './realm-gove
 import type { RealmVotes } from './realm-votes.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
+import { realmAppIds } from './realm-apps.ts';
 import {
   realmReadingSchedule,
   requireReadingScheduleEditions,
@@ -75,6 +76,7 @@ export type RealmUpdate = Readonly<{
   votes?: RealmVotes;
   presentation?: RealmPresentation;
   readingSchedule?: readonly RealmReadingScheduleEntry[];
+  appIds?: readonly string[];
 }>;
 export type Realm = Readonly<{
   realmId: string;
@@ -89,6 +91,7 @@ export type Realm = Readonly<{
   title: string;
   summary: string;
   presentation: RealmPresentation;
+  appIds?: readonly string[];
   revisionCreatedAt: string;
   author: string;
 }>;
@@ -285,6 +288,7 @@ export async function createRealm(
         votes: storedVotes,
         presentation: emptyRealmPresentation,
         reading_schedule: null,
+        app_ids: [],
       });
       inserted.add(tx);
       await initializeResourceGrants(tx, { resource, type: 'community.realm', creator });
@@ -319,6 +323,7 @@ export async function updateRealm(
   }
   const votes = input.votes === undefined ? undefined : voteMap(input.votes, RealmInputError);
   const readingSchedule = input.readingSchedule === undefined ? undefined : realmReadingSchedule(input.readingSchedule);
+  const appIds = input.appIds === undefined ? undefined : realmAppIds(input.appIds);
   const body = {
     realmId: input.realmId,
     expectedHead: input.expectedHead,
@@ -329,6 +334,7 @@ export async function updateRealm(
     ...(votes === undefined ? {} : { votes }),
     ...(presentation === undefined ? {} : { presentation }),
     ...(readingSchedule === undefined ? {} : { readingSchedule }),
+    ...(appIds === undefined ? {} : { appIds }),
   };
   const route = routeOf(body.realmId);
   if (route === null) throw new RealmInputError();
@@ -401,6 +407,7 @@ export async function updateRealm(
         votes: votes ?? inheritedVotes,
         presentation: selected,
         reading_schedule: readingSchedule === undefined ? null : JSON.stringify(readingSchedule),
+        app_ids: appIds ?? [...(previous.appIds ?? [])],
       });
       if (
         !(await moveHead.run(tx, {

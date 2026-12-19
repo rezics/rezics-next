@@ -441,6 +441,16 @@ There is no editorial read, Context discovery dependency or category to follow.
 Omitting `contextId` preserves the previous choice, including null. An organizer can change the title or
 address while the selected Context is unavailable. That Context keeps its identity.
 
+The optional `appIds` list replaces the Realm's ordered launcher with up to four distinct lowercase
+UUIDv4 app IDs. Send `[]` to clear it. An omitted list and an address change each retain the previous
+order. The receipt binds the supplied list and order. Realm responses including `home.realm` omit an
+empty selection. The revision stores only these IDs, separately from appearance and reading meetings.
+The existing head seek reads them with no additional checkout or cross-service dependency.
+
+A selection grants no permissions, access to Realm data or sign-in consent. An unresolved ID can stay
+selected. Web and Auth must verify public listing availability before offering a launch. The launcher
+stores no URLs, display metadata, membership or app credentials.
+
 On either command, a supplied `contextId` must be a routed UUID for a live, readable Context. This includes
 an explicit selection of Global. The command checks the anchor and `context:read` on the same trusted
 attempt as its primary authorization, before Realm checkout and on every retry. The earlier evidence
@@ -1639,9 +1649,9 @@ continue to use the existing concealed or unavailable variants.
 `operations.update` names PATCH `/v1/realms/:realmId`, `changeAddress` names PUT
 `/v1/realms/:realmId/address`, and `reserveMedia` names POST `/v1/realms/:realmId/media`.
 Their headers, preconditions and selection requirements are advisory. PATCH preserves omitted
-presentation, Context and votes. A supplied presentation must include the complete strict object. Rules
-preparation and media claim remain internal to the existing update command. There is no settings
-writer, asset picker or upload/lifecycle engine here.
+presentation, Context, votes, reading schedule and app IDs. A supplied presentation must include the
+complete strict object. Rules preparation and media claim remain internal to the existing update
+command. There is no settings writer, asset picker or upload/lifecycle engine here.
 
 #### Settings read cost
 

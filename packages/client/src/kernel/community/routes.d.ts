@@ -8481,6 +8481,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                             revisionId: string;
                                         } | null;
                                     };
+                                    appIds?: string[];
                                 };
                             };
                             400: Response | {
@@ -8718,6 +8719,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                 response: {
                     200: {
                         realm: {
+                            appIds?: string[];
                             realmId: string;
                             address: string | null;
                             state: 'active';
@@ -8782,6 +8784,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     revisionId: string;
                                 } | null;
                             };
+                            appIds?: string[];
                         };
                     };
                     400: Response | {
@@ -8936,6 +8939,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         revisionId: string;
                                     } | null;
                                 };
+                                appIds?: string[];
                             };
                         };
                         400: Response | {
@@ -9065,6 +9069,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                             revisionId: string;
                                         } | null;
                                     };
+                                    appIds?: string[];
                                 };
                                 presentation: {
                                     realmId: string;
@@ -11015,6 +11020,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             editionId: string;
                             reading: string;
                         }[];
+                        appIds?: string[];
                         title?: string;
                         summary?: string;
                         visibility?: "protected" | "public";
@@ -11074,6 +11080,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         revisionId: string;
                                     } | null;
                                 };
+                                appIds?: string[];
                             };
                         };
                         400: Response | {

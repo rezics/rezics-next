@@ -299,6 +299,7 @@ export function realmHomeResponse(page: RealmHomePage): Static<ReturnType<typeof
 export function publishedRealm(value: RealmView) {
   if (value.state !== 'active') throw new ProblemError('not_found');
   return {
+    ...(value.appIds?.length ? { appIds: [...value.appIds] } : {}),
     realmId: value.realmId,
     address: value.address,
     state: 'active' as const,

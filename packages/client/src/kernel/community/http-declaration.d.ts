@@ -8491,6 +8491,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                                 revisionId: string;
                                             } | null;
                                         };
+                                        appIds?: string[];
                                     };
                                 };
                                 400: Response | {
@@ -8728,6 +8729,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                     response: {
                         200: {
                             realm: {
+                                appIds?: string[];
                                 realmId: string;
                                 address: string | null;
                                 state: 'active';
@@ -8792,6 +8794,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         revisionId: string;
                                     } | null;
                                 };
+                                appIds?: string[];
                             };
                         };
                         400: Response | {
@@ -8946,6 +8949,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                             revisionId: string;
                                         } | null;
                                     };
+                                    appIds?: string[];
                                 };
                             };
                             400: Response | {
@@ -9075,6 +9079,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                                 revisionId: string;
                                             } | null;
                                         };
+                                        appIds?: string[];
                                     };
                                     presentation: {
                                         realmId: string;
@@ -11025,6 +11030,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                 editionId: string;
                                 reading: string;
                             }[];
+                            appIds?: string[];
                             title?: string;
                             summary?: string;
                             visibility?: "protected" | "public";
@@ -11084,6 +11090,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                             revisionId: string;
                                         } | null;
                                     };
+                                    appIds?: string[];
                                 };
                             };
                             400: Response | {

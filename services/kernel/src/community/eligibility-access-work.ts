@@ -37,6 +37,7 @@ const realmProjection = {
   summary: text(4096),
   votes: { upvote: -1, downvote: -1, like: -1, love: -1, laugh: -1, insightful: -1, sad: -1 },
   presentation: { avatarMediaId: uuid, bannerMediaId: uuid, rules: { postId: uuid, revisionId: uuid } },
+  app_ids: [uuid, uuid, uuid, uuid],
   revision_created_at: timestamp,
   author: uuid,
   inserted_here: false,
@@ -55,7 +56,8 @@ type Plan = Readonly<{ keys: number; rows: number; projection: unknown }>;
  *
  * Each dispatch also charges its query point; prepare includes the pool wait.
  * These projections follow schema.sql's UUIDs, enums, bigint, title/summary,
- * realm_votes_allowed, address grammar and realm_presentation_allowed constraints.
+ * address grammar and realm_votes_allowed, realm_presentation_allowed and
+ * realm_app_ids_allowed constraints.
  */
 const realmPlan: Plan = { keys: 2, rows: 7, projection: realmProjection };
 const bindingPlan: Plan = { keys: 1, rows: 2, projection: bindingProjection };

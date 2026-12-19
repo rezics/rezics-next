@@ -558,6 +558,22 @@ $$;
 
 
 --
+-- Name: realm_app_ids_allowed(uuid[]); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.realm_app_ids_allowed(ids uuid[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  SELECT CASE
+    WHEN cardinality(ids) = 0 THEN true
+    WHEN cardinality(ids) > 4 OR array_ndims(ids) <> 1 OR array_lower(ids, 1) <> 1 THEN false
+    ELSE (SELECT count(DISTINCT id) FILTER (WHERE uuid_extract_version(id) = 4) = cardinality(ids)
+          FROM unnest(ids) AS app(id))
+  END;
+$$;
+
+
+--
 -- Name: realm_presentation_allowed(jsonb); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -1868,7 +1884,9 @@ CREATE TABLE community.realm_revision (
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     presentation jsonb DEFAULT '{"rules": null, "avatarMediaId": null, "bannerMediaId": null}'::jsonb NOT NULL,
     reading_schedule jsonb,
+    app_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     CONSTRAINT realm_revision_address_check CHECK ((address ~ '^[a-z0-9][a-z0-9_-]{0,63}$'::text)),
+    CONSTRAINT realm_revision_app_ids_check CHECK (community.realm_app_ids_allowed(app_ids)),
     CONSTRAINT realm_revision_check CHECK ((predecessor <> revision_id)),
     CONSTRAINT realm_revision_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
     CONSTRAINT realm_revision_check2 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),

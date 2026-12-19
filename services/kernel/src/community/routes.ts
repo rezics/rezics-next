@@ -102,6 +102,7 @@ import {
 import { listOwnRealms } from './own-realms.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import { RealmPresentationSchema } from './presentation.ts';
+import { RealmAppIdsSchema } from './realm-apps.ts';
 import { RealmReadingScheduleSchema } from './reading-schedule.ts';
 import { CommunityPresentationSchema, communityPresentationResponse } from '../content/community-presentation-model.ts';
 import { readRealmHomePresentation } from './realm-home-presentation.ts';
@@ -407,6 +408,7 @@ function updateRealmInput() {
       {
         presentation: t.Optional(RealmPresentationSchema),
         readingSchedule: t.Optional(RealmReadingScheduleSchema),
+        appIds: t.Optional(RealmAppIdsSchema),
         title: t.Optional(title),
         summary: t.Optional(summary),
         visibility: t.Optional(t.Union([t.Literal('public'), t.Literal('protected')])),
@@ -1840,6 +1842,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
                 ...(body.votes === undefined ? {} : { votes: body.votes }),
                 ...(body.presentation === undefined ? {} : { presentation: body.presentation }),
                 ...(body.readingSchedule === undefined ? {} : { readingSchedule: body.readingSchedule }),
+                ...(body.appIds === undefined ? {} : { appIds: body.appIds }),
               },
               { idempotencyKey: key, deadline: job.deadline },
             );

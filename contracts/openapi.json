@@ -656819,6 +656819,16 @@
                             "null"
                           ]
                         },
+                        "appIds": {
+                          "items": {
+                            "format": "uuid",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 4,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
                         "author": {
                           "format": "uuid",
                           "type": "string"
@@ -658784,6 +658794,16 @@
                             "null"
                           ]
                         },
+                        "appIds": {
+                          "items": {
+                            "format": "uuid",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 4,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
                         "author": {
                           "format": "uuid",
                           "type": "string"
@@ -659528,6 +659548,16 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "appIds": {
+                    "items": {
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 4,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
                   "contextId": {
                     "format": "uuid",
                     "type": "string"
@@ -659710,6 +659740,16 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "appIds": {
+                          "items": {
+                            "format": "uuid",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 4,
+                          "type": "array",
+                          "uniqueItems": true
                         },
                         "author": {
                           "format": "uuid",
@@ -660953,6 +660993,16 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "appIds": {
+                          "items": {
+                            "format": "uuid",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 4,
+                          "type": "array",
+                          "uniqueItems": true
                         },
                         "author": {
                           "format": "uuid",
@@ -673636,6 +673686,16 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "appIds": {
+                          "items": {
+                            "format": "uuid",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 4,
+                          "type": "array",
+                          "uniqueItems": true
                         },
                         "author": {
                           "format": "uuid",

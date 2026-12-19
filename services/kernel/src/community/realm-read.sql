@@ -11,7 +11,7 @@ WITH input AS NOT MATERIALIZED (
   WHERE h.route = i.route AND realm_id = i.id AND state = 'active'
 )
 SELECT s.realm_id, r.address, s.visibility, s.context_id, s.state, s.head_revision_id,
-       s.created_at::text, s.creator, s.ownership_state, s.orphaned_at::text, s.claim_eligible_at::text, r.predecessor, r.title, r.summary, r.votes, r.presentation,
+       s.created_at::text, s.creator, s.ownership_state, s.orphaned_at::text, s.claim_eligible_at::text, r.predecessor, r.title, r.summary, r.votes, r.presentation, r.app_ids,
        r.created_at::text AS revision_created_at, r.author,
        s.inserted_here AND r.xmin::text = pg_current_xact_id_if_assigned()::text AS inserted_here
 FROM identity s
