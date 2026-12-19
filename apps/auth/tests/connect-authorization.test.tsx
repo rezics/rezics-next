@@ -4,6 +4,7 @@ import { ConnectApproval } from '../src/connect-approval';
 import { connectClaimMessages } from '../src/connect-claim-messages';
 import { ConnectRequest } from '../src/connect-request';
 import { parseConnectReview, type ConnectReview } from '../src/connect-review';
+import { sharingMessages } from '../src/sharing-messages';
 
 mountedSuite();
 const original = globalThis.fetch;
@@ -14,6 +15,9 @@ afterEach(() => {
 const t = connectClaimMessages('en');
 const email = 'reader@example.test';
 const profile = { name: 'ليلى <reader>', preferred_username: 'leila-reads' };
+const subject_id = '6abc226c-994e-4ff0-896c-3f5dc895ecd2';
+const edition = { subject_id, title: 'كتاب <reader>', subject_type: 'bf:Instance', state: 'in-progress' } as const;
+const readingLabel = sharingMessages('en').reading_status;
 const review = {
   client_id: 'app-224d88ef-8a7c-4582-bfe7-66a0771bc511',
   account_id: 'sample-account',
@@ -57,12 +61,16 @@ function checkbox(label: string) {
   return field.querySelector<HTMLElement>('[role=checkbox]')!;
 }
 
-async function open(scope: string, claims: ConnectReview['claims'], wait?: Promise<Response>) {
-  const search = query(scope);
+async function open(
+  scope: string,
+  claims: ConnectReview['claims'],
+  { reading, wait }: { reading?: ConnectReview['reading']; wait?: Promise<Response> } = {},
+) {
+  const search = query(scope) + (reading ? '&subject_id=' + reading.subject_id : '');
   const decisions: unknown[] = [];
   globalThis.fetch = (async (path, init) => {
     const input = JSON.parse(String(init?.body));
-    if (path === '/connect/review' && input.query === search) return Response.json({ ...review, claims });
+    if (path === '/connect/review' && input.query === search) return Response.json({ ...review, claims, reading });
     if (path !== '/connect/decision') throw new Error('Unexpected request');
     decisions.push(input);
     return wait ?? new Response(null, { status: 409 });
@@ -105,6 +113,85 @@ test('plain sign-in discloses that earlier access continues and offers no option
   expect(decisions).toEqual([{ ...expected, allow: true, claims: [] }]);
 });
 
+test('an edition preview separates the local title from the shared snapshot and submits only the selected scope', async () => {
+  const { decisions, expected } = await open(
+    'reading_status openid email',
+    { reading_status: edition, email: review.claims.email },
+    { reading: { subject_id, step_up: false } },
+  );
+  for (const value of [
+    t.localTitle,
+    edition.title,
+    t.edition,
+    edition.subject_type,
+    subject_id,
+    edition.state,
+    t.snapshot,
+  ])
+    expect(text()).toContain(value);
+  expect(text()).not.toContain(t.verifyPreview);
+  expect(checkbox(readingLabel).getAttribute('aria-checked')).toBe('false');
+  await tick(() => checkbox(readingLabel).click());
+  await click(t.share);
+  expect(decisions).toEqual([{ ...expected, allow: true, claims: ['reading_status'] }]);
+});
+
+test('private preview verification is optional and returns to the original authorization request', async () => {
+  const { decisions, expected } = await open(
+    'openid reading_status',
+    { reading_status: null },
+    { reading: { subject_id, step_up: true } },
+  );
+  expect(text()).toContain(subject_id);
+  const link = host.querySelector('a[href^="/step-up?"]')!;
+  expect(link.textContent).toBe(t.verifyPreview);
+  expect(link.getAttribute('href')).toBe(
+    '/step-up?reading=1&return_to=' + encodeURIComponent('/connect/authorize' + expected.query),
+  );
+  expect(link.getAttribute('referrerpolicy')).toBe('no-referrer');
+  await tick(() => checkbox(readingLabel).click());
+  expect(checkbox(readingLabel).getAttribute('aria-checked')).toBe('false');
+  await click(t.only);
+  await click(m.auth_login_retry());
+  await click(m.auth_consent_decline());
+  expect(decisions).toEqual([
+    { ...expected, allow: true, claims: [] },
+    { ...expected, allow: false, claims: [] },
+  ]);
+});
+
+test('the review binds a single requested book even when no status is available', () => {
+  const other = 'ce46fc79-f191-4310-ac80-08dd75800692';
+  const reading = { subject_id, step_up: false };
+  const book = { ...edition, subject_type: 'schema:Book' };
+  const value = { ...review, reading, claims: { reading_status: book } };
+  const unavailable = { ...value, claims: { reading_status: null } };
+  const scope = query('openid reading_status');
+  const search = scope + '&subject_id=' + subject_id;
+  expect(parseConnectReview(value, search).claims.reading_status).toEqual(book);
+  expect(parseConnectReview(unavailable, search).claims.reading_status).toBeNull();
+  for (const rejected of [
+    { ...review, claims: value.claims },
+    { ...value, claims: {} },
+    { ...unavailable, reading: { ...reading, subject_id: other } },
+    { ...value, reading: { ...reading, title: book.title } },
+    { ...value, reading: { ...reading, step_up: true } },
+    { ...value, claims: { reading_status: { ...book, subject_id: other } } },
+    { ...value, claims: { reading_status: { ...book, notes: 'private' } } },
+  ])
+    expect(() => parseConnectReview(rejected, search)).toThrow();
+  for (const invalid of [scope, search + '&subject_id=' + subject_id, search + '&extra=1'])
+    expect(() => parseConnectReview(value, invalid)).toThrow();
+  const uppercase = subject_id.toUpperCase();
+  expect(() =>
+    parseConnectReview(
+      { ...unavailable, reading: { ...reading, subject_id: uppercase } },
+      scope + '&subject_id=' + uppercase,
+    ),
+  ).toThrow();
+  expect(() => parseConnectReview(review, query('openid profile email') + '&subject_id=' + subject_id)).toThrow();
+});
+
 test('an organization test client identifies its publisher separately from the member signing in', async () => {
   const organization = { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' };
   const search = query('openid');
@@ -136,7 +223,7 @@ test('an unavailable claim cannot be selected and a cached return cannot disclos
   const { decisions, expected } = await open(
     'openid profile email',
     { ...review.claims, profile: null },
-    delayed.promise,
+    { wait: delayed.promise },
   );
   expect(text()).toContain(m.auth_consent_not_available());
   await tick(() => checkbox(t.profile).click());
