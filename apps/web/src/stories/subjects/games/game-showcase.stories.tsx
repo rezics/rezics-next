@@ -30,8 +30,6 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT, type View } from '@rezics/composition';
 import { GamePackagesProvider, type GameContentOption } from '../../../features/catalogue/game-reader/reading/contents';
-import { AboutPostProvider } from '../../../about-post';
-import { gameAbout } from '../../../kernel/fake/game-about';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -151,25 +149,23 @@ function GameShowcase({
     [state, signedIn, artwork],
   );
   const page = (
-    <AboutPostProvider value={state === 'rich' ? gameAbout(locale) : undefined}>
-      <GamePackagesProvider value={state === 'rich' ? harbourPackages : undefined}>
-        <PageStory
-          key={`${state}:${entry}:${view}:${locale}`}
-          visitor={signedIn ? 'Signed In' : 'Signed Out'}
-          {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
-          credentialMode={signedIn ? 'session' : 'anonymous'}
-          previewNewTabs
-          path={
-            entry === 'release' && view === 'overview'
-              ? subjectUrlForView(address, 'release')
-              : subjectUrlForView(address, view)
-          }
-          audienceFixture={state === 'rich' ? 'game' : undefined}
-          ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-          prepareFixture={configure}
-        />
-      </GamePackagesProvider>
-    </AboutPostProvider>
+    <GamePackagesProvider value={state === 'rich' ? harbourPackages : undefined}>
+      <PageStory
+        key={`${state}:${entry}:${view}:${locale}`}
+        visitor={signedIn ? 'Signed In' : 'Signed Out'}
+        {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
+        credentialMode={signedIn ? 'session' : 'anonymous'}
+        previewNewTabs
+        path={
+          entry === 'release' && view === 'overview'
+            ? subjectUrlForView(address, 'release')
+            : subjectUrlForView(address, view)
+        }
+        audienceFixture={state === 'rich' ? 'game' : undefined}
+        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+        prepareFixture={configure}
+      />
+    </GamePackagesProvider>
   );
   return state === 'rich' && entry === 'work' ? (
     <SubjectReviewProfileStory

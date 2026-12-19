@@ -1,8 +1,11 @@
 import { createContext, lazy, Suspense, useContext, type ReactNode } from 'react';
+import type { subjectIntroduction } from './subject/about-selection';
 import type { ExactRevisionIdentity } from './threads/exact-revision';
 
 type Owner = { kind: 'subject'; id: string; context: string } | { kind: 'realm'; id: string };
-export type AboutPlacement = ExactRevisionIdentity & { owner: Owner; language: string };
+export type AboutPlacement =
+  | NonNullable<ReturnType<typeof subjectIntroduction>>
+  | (ExactRevisionIdentity & { owner: { kind: 'realm'; id: string }; language: string });
 
 /** The host supplies its selected placement. A mention or a recent discussion cannot select a post. */
 const Selection = createContext<AboutPlacement | undefined>(undefined);
@@ -19,7 +22,7 @@ export function AboutPost({ owner, title, children }: { owner: Owner; title?: st
   )
     return children ?? null;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={children ?? null}>
       <Article key={JSON.stringify(selection)} selection={selection} title={title}>
         {children}
       </Article>

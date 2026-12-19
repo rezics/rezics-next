@@ -8,7 +8,7 @@ export function aboutPostTarget(content: unknown) {
   const { text, language } = content;
   if (typeof text !== 'string' || typeof language !== 'string' || canonicalLanguageKey(language) !== language) return;
   const [, posts, postId, revisions, revisionId] = text.split('/');
-  const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   if (
     posts !== 'posts' ||
     revisions !== 'revisions' ||
