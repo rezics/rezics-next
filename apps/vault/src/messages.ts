@@ -17,6 +17,7 @@ export const text = {
   create: 'Create a local profile',
   welcome: 'Keep your credentials on this device',
   welcomeDetail: 'Start offline with a master password. Connect a REZICS account later to sync across devices.',
+  privateWindow: 'In a private window, export an encrypted backup before closing. The browser can erase this copy.',
   unlock: 'Unlock',
   locked: 'Vault locked',
   lock: 'Lock',

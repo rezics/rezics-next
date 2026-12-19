@@ -51,7 +51,12 @@ async function supported() {
     await navigator.storage.getDirectory();
     return true;
   } catch (error) {
-    if (error instanceof DOMException && ['SecurityError', 'NotAllowedError', 'NotSupportedError'].includes(error.name))
+    // An ephemeral WebKit profile exposes OPFS but rejects its root with UnknownError.
+    // Only an unbound profile probes here. A bound SQLite read or write must still fail.
+    if (
+      error instanceof DOMException &&
+      ['SecurityError', 'NotAllowedError', 'NotSupportedError', 'UnknownError'].includes(error.name)
+    )
       return false;
     throw error;
   }

@@ -29,8 +29,11 @@ development server or use a packaged build. Signing and installation are platfor
 Serve the web distribution from a dedicated HTTPS origin, including the worker scripts and WASM assets.
 Use `application/wasm` for WASM. Allow same-origin workers and WebAssembly in the script policy.
 After an online first load, the production service worker caches the static interface for offline use.
-Web clients use browser-local SQLite when available and IndexedDB on hosts without the required storage APIs.
-Clearing site data or removing the extension can delete local data. Keep an encrypted backup elsewhere.
+On first use Vault selects browser-local SQLite when it can open the browser file system.
+Otherwise it can use IndexedDB. It keeps that choice on restart. If a database becomes
+unavailable, reopen the same browser profile and check storage permissions and free space.
+Private windows can discard their data when closed. Clearing site data or removing the extension
+can also delete local data. Keep an encrypted backup outside the browser.
 
 ## Run on a phone
 

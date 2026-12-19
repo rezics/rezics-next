@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ArrowLeft, Cloud, FileUp, LockKeyhole } from 'lucide-react';
+import { isTauri } from '@tauri-apps/api/core';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -64,6 +65,9 @@ export function Gate({
       <div className="grid gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{title[mode]}</h1>
         {mode === 'create' && <p className="text-muted-foreground">{text.welcomeDetail}</p>}
+        {!existing && !isTauri() && import.meta.env.MODE !== 'extension' && (
+          <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
+        )}
       </div>
       <form
         key={mode}

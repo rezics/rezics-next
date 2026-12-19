@@ -13,6 +13,9 @@ ends at a whole commit. A locked client can receive ciphertext. Unlocking never 
 
 Native and browser SQLite and the IndexedDB fallback store one encrypted record per batch. Each
 transaction checks the prior manifest before updating the changed records and cursor together.
+On a new browser installation, missing file system APIs or an inaccessible origin directory
+can select IndexedDB. Persist the first choice across tabs. A subsequent storage failure
+must surface an error and leave the original database selected.
 A download saves encrypted pages with a separate cursor. Previously synchronized data stays available
 while the transfer is incomplete. The incoming history stays out of all views and portable backups until
 the final transaction installs the complete result. On restart, recheck the profile, server, owner and
