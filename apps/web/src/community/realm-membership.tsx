@@ -331,7 +331,7 @@ function NativeMembership({
     if (source.viewer.state === 'denied') return m.realm_native_access_denied();
     if (source.viewer.state === 'unavailable') return m.realm_membership_unavailable();
     if (source.actions.participate === 'denied') return m.realm_native_access_denied();
-    if (source.actions.participate === 'unavailable') return m.realm_membership_unavailable();
+    if (source.actions.participate === 'unavailable') return m.realm_participation_unconfirmed();
     if (source.actions.participate === 'sign-in') return null;
     if (joinCandidate && !attempt) {
       if (visibility === 'protected') return m.realm_protected_admission();
