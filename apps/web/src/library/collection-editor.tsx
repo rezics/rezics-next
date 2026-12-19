@@ -452,7 +452,7 @@ export function CollectionMemberList({
                 className="col-span-full min-w-0 sm:col-span-2 sm:col-start-2"
               >
                 <details
-                  className="min-w-0"
+                  className="peer min-w-0"
                   data-collection-note-editor
                   open={textSubmitted && !!collectionTextIssue('note', member.note) ? true : undefined}
                 >
@@ -463,7 +463,6 @@ export function CollectionMemberList({
                     {m.library_member_note()}
                   </LibraryDisclosureSummary>
                   <Field className="min-w-0 gap-1">
-                    <FieldLabel htmlFor={noteId}>{m.library_member_note()}</FieldLabel>
                     <Textarea
                       id={noteId}
                       aria-label={`${m.library_member_note()}: ${title}`}
@@ -482,7 +481,7 @@ export function CollectionMemberList({
                   </Field>
                 </details>
                 {member.note ? (
-                  <p className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{member.note}</p>
+                  <p className="line-clamp-2 text-sm text-muted-foreground wrap-anywhere peer-open:hidden">{member.note}</p>
                 ) : null}
                 {savedNoteIds.has(member.id) ? <CollectionMemberNoteSaved memberId={member.id} /> : null}
               </ListRowControl>

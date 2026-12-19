@@ -210,7 +210,7 @@ test(
             await hero.getByRole('button', { name: own.library_collection_actions!, exact: true }).click();
             const menu = opened.page.getByRole('menu');
             await menu.waitFor();
-            expect(await menu.getByText(own.library_collection_edit!, { exact: true }).count()).toBe(0);
+            expect(await hero.getByText(own.library_collection_edit!, { exact: true }).count()).toBe(0);
             await opened.page.keyboard.press('Escape');
             await menu.waitFor({ state: 'hidden' });
           }

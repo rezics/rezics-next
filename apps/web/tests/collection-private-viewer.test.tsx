@@ -372,16 +372,7 @@ async function beginEditing(
   viewer = 'alice',
   change: Partial<CollectionPageResult> = {},
 ) {
-  await settle(() =>
-    ui.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.library_collection_actions()}"]`)!.click(),
-  );
-  await settle(() => {
-    const edit = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
-      (node) => node.textContent?.trim() === m.library_collection_edit(),
-    );
-    expect(edit).toBeDefined();
-    edit!.click();
-  });
+  await settle(() => ui.host.querySelector<HTMLButtonElement>('[data-collection-edit]')!.click());
   const call = calls.at(-1)!;
   expect(call.input.editor).toBe(true);
   await ui.answer(call, ready(call, viewer, change));

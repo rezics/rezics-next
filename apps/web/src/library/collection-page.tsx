@@ -128,7 +128,7 @@ import {
 } from './collection-member-edit-plan';
 import { CollectionMetadataHistory } from './collection-metadata-history-view';
 import { collectionPublicOrigin } from './collection-page-head';
-import { VisibilityField } from './collection-visibility-field';
+import { VisibilityField, visibilityLabel } from './collection-visibility-field';
 
 export { VisibilityField } from './collection-visibility-field';
 
@@ -1667,6 +1667,18 @@ function CollectionPageLifetime({
                       {m.library_collection_add_items()}
                     </Button>
                   ) : null}
+                  {ownerCurrent ? (
+                    <Button
+                      className="ui-control"
+                      data-collection-edit
+                      variant="outline"
+                      type="button"
+                      disabled={!hydrated || pending || adding}
+                      onClick={() => void beginEditing()}
+                    >
+                      {m.library_collection_edit()}
+                    </Button>
+                  ) : null}
                   {page.visibility === null ? (
                     <FollowTargetControl targetId={page.id} following={page.following} />
                   ) : null}
@@ -1678,16 +1690,6 @@ function CollectionPageLifetime({
                     shareTitle={visibleVisibility === 'public' || visibleVisibility === 'unlisted' ? page.title : undefined}
                     sourceIsCurrent={() => mounted.current && admission.observed()}
                     extraEntries={[
-                      ...(ownerCurrent
-                        ? [
-                            {
-                              type: 'item' as const,
-                              label: m.library_collection_edit(),
-                              onSelect: beginEditing,
-                              disabled: !hydrated || pending || adding,
-                            },
-                          ]
-                        : []),
                       ...(followCountsHref
                         ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
                         : []),
@@ -1982,8 +1984,9 @@ function CollectionPageLifetime({
                 <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2" data-collection-page-selection>
                   {members.length > 1 ? (
                     <CollectionMemberFinder
-                      items={members.map(({ subject }, index) => ({
+                      items={members.map(({ subject, note }, index) => ({
                         position: index + 1,
+                        note: subject ? note : null,
                         title: subject
                           ? pageText(libraryTitleValue(subject.label), getLocale()).text || m.subject_value_unlabelled()
                           : m.library_subject_unavailable(),
@@ -2516,6 +2519,12 @@ function CollectionPageLifetime({
                 <h3 id="collection-save-heading" className="sr-only">
                   {m.library_collection_save()}
                 </h3>
+                <span className="me-auto text-sm text-muted-foreground">
+                  {draftPage.visibility && draftPage.visibility !== visibility && (
+                    <>{visibilityLabel(draftPage.visibility)} → </>
+                  )}
+                  {visibilityLabel(visibility)}
+                </span>
                 <Button
                   id="collection-primary-save"
                   className="ui-control min-w-0 flex-1 scroll-mt-4 sm:flex-none"

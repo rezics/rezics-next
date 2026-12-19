@@ -48,16 +48,9 @@ const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const locale = getLocale();
 setLocale('en', { reload: false });
-const menus = await import('@rezics/ui/menu');
 const editors = await import('../src/library/collection-editor');
-let actions: ComponentProps<typeof menus.Menu>;
 let members: ComponentProps<typeof editors.CollectionMemberList>;
-const OriginalMenu = menus.Menu,
-  OriginalMembers = editors.CollectionMemberList;
-spyOn(menus, 'Menu').mockImplementation((props) => {
-  if (props.entries?.some((entry) => 'label' in entry && entry.label === m.library_collection_edit())) actions = props;
-  return <OriginalMenu {...props} />;
-});
+const OriginalMembers = editors.CollectionMemberList;
 spyOn(editors, 'CollectionMemberList').mockImplementation((props) => {
   members = props;
   return <OriginalMembers {...props} />;
@@ -112,8 +105,7 @@ test('Cancel isolates metadata/notes; uncertain retry keeps identity; failed con
   }
   const begin = () =>
     settle(() => {
-      const entry = actions.entries!.find((e) => 'label' in e && e.label === m.library_collection_edit());
-      if (entry && 'onSelect' in entry) void entry.onSelect!();
+      host.querySelector<HTMLButtonElement>('[data-collection-edit]')!.click();
     });
   const button = (text: string) => [...host.querySelectorAll('button')].find((e) => e.textContent === text)!;
   const title = () => host.querySelector<HTMLInputElement>('#collection-edit-form input')!;

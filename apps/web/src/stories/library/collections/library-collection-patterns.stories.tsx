@@ -62,8 +62,8 @@ export const EditFormOpen: Story = {
   name: 'Owner, collection edit form open',
   play: async ({ canvasElement }) => {
     const view = await collectionReady(canvasElement);
-    await userEvent.click(view.getAllByRole('button', { name: m.library_collection_actions() })[0]!);
-    await userEvent.click(await within(document.body).findByText(m.library_collection_edit(), { exact: true }));
+    await userEvent.click(await view.findByRole('button', { name: m.library_collection_edit() }));
+    await userEvent.click(await view.findByText(m.library_collection_details(), { selector: 'summary' }));
     await view.findByRole('textbox', { name: m.library_collection_title() });
   },
   render: () => renderCollection('private'),
@@ -73,14 +73,13 @@ export const MembersReordered: Story = {
   name: 'Owner, members reordered',
   play: async ({ canvasElement }) => {
     const view = await collectionReady(canvasElement);
-    await userEvent.click(view.getAllByRole('button', { name: m.library_collection_actions() })[0]!);
-    await userEvent.click(await within(document.body).findByText(m.library_collection_edit(), { exact: true }));
+    await userEvent.click(await view.findByRole('button', { name: m.library_collection_edit() }));
     const first = await view.findByRole('link', { name: 'Snow Country' });
     const firstItem = first.closest('li');
     if (!firstItem) throw new Error('The first member is not in the ordered list.');
     await userEvent.click(
       within(firstItem).getByRole('button', {
-        name: m.library_member_move_down(),
+        name: (name) => name.startsWith(m.library_member_move_down()),
       }),
     );
     const items = view.getAllByRole('listitem');

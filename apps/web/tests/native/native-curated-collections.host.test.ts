@@ -742,10 +742,7 @@ async function editAndPublishCollections() {
 }
 
 async function openCollectionEditor(page: Page) {
-  // The public shell's menu can render before the owner's edit actions are admitted.
-  await browserExpect(page.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await browserExpect(page.getByRole('button', { name: 'Save collection', exact: true })).toBeEnabled();
 }
 
