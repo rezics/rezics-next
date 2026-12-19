@@ -113,7 +113,8 @@ function SearchLoading() {
 
 function VisitResults(props: ResultsProps) {
   const { request, locale, hrefForState, searchHref, isCurrent, onEditQuery } = props;
-  const reader = searchSessionOwner(useSession());
+  const session = useSession();
+  const reader = searchSessionOwner(session);
   const requiresReader = searchRequiresCurrentReader(request);
   return (
     <div data-search-page>
@@ -134,6 +135,7 @@ function VisitResults(props: ResultsProps) {
           {...props}
           reader={requiresReader ? (reader ?? undefined) : undefined}
           session={reader}
+          signedOut={session.state === 'signed-out'}
           key={searchSessionLifetime(locale, { ...request, cursor: undefined }, reader ?? undefined)}
         />
       )}
@@ -151,6 +153,7 @@ function LoadedVisitResults({
 }: ResultsProps & {
   reader: string | undefined;
   session: string | null;
+  signedOut: boolean;
 }) {
   const { data, readerOwner, retry } = useSearchQuery(locale, request, reader, { pathname, standalone: true });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });

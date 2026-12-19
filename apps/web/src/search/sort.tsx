@@ -25,7 +25,7 @@ export function searchSortHref(
   return discoverySearchHref(locale, { ...state, ...next, ratingPopulation: next.ratingPopulation });
 }
 
-export function RatingOrderHelp({
+function RatingOrderHelp({
   id,
   locale,
   ratingPopulation,
@@ -61,7 +61,6 @@ export function SearchSort({
   ratingPopulations,
   ratingPopulation,
   ratingReadiness,
-  coverageHelpId,
   disabled = false,
   formAction,
   hrefForState,
@@ -79,7 +78,6 @@ export function SearchSort({
   ratingPopulation?: string | undefined;
   /** The authentic native Search outcome for the committed Realm rating basis. */
   ratingReadiness?: RealmRatingReadiness | undefined;
-  coverageHelpId?: string | undefined;
   disabled?: boolean;
   formAction?: string | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
@@ -159,7 +157,7 @@ export function SearchSort({
       {!state?.geo && (
         <RatingPopulationControl
           locale={locale}
-          helpId={coverageHelpId ?? populationHelpId}
+          helpId={populationHelpId}
           populations={ratingPopulations}
           selectedPopulationId={ratingPopulation}
           readiness={ratingReadiness}
@@ -198,7 +196,7 @@ export function SearchSort({
       >
         {m.search_sort_submit_button({}, messageLocale)}
       </Button>
-      {!state?.geo && !coverageHelpId && (
+      {!state?.geo && (
         <details className="min-w-0 self-center text-sm text-muted-foreground open:col-span-2 sm:col-span-3">
           <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             {m.search_reader_rating_help_title({}, messageLocale)}

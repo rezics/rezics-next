@@ -59,7 +59,8 @@ column. Reserve places for committed selections, then Book, Account and Person w
 page order. **Other result types** reveals the remaining links in place, including before hydration. Labels
 wrap in their own column. A single current destination has a check and `aria-current`. Multiple selections
 stay visible together with no single current link.
-If the metadata page lacks a selected type, retain its exact ID. Omit the group when only **All** would remain.
+If the metadata page lacks a selected type, keep its exact destination and show a numbered unavailable label.
+The applied filter details retain the ID. Omit the group when only **All** would remain.
 
 Each link replaces only the committed kinds and clears the hit cursor. Preserve all other Search fields, modified
 clicks and the existing history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
@@ -425,8 +426,12 @@ entry, search, reader, locale and cursor. After a fresh read, focus returns once
 primary link and restores its previous viewport position. A missing or ambiguous match falls back to
 Results. Another interaction retires the handoff.
 
-Search keeps refresh and any catch-up warning in view. About these results holds the executed criteria,
-other index status and rating help on the Search page. Window navigation appears for continuation, history
+Keep the first two applied filters beside the edit controls. Expand the remainder in place. Number duplicate
+labels to match the exact operands in filter details. Show the current order above the rows. Expanding it
+reveals the order and rating selectors, help and Apply. A selected Realm rating basis opens this group
+so readiness and recovery remain visible. Search options holds the executed criteria, refresh, index status,
+sharing and an admitted dynamic collection action. Signed-out readers can sign in and return to that search.
+Keep any catch-up warning visible even while options are closed. Window navigation appears for continuation, history
 or recovery. A failed refresh can keep admitted rows beside a single recovery action. It never presents
 a failed read as an empty result.
 

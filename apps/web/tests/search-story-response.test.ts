@@ -49,7 +49,10 @@ test('the public header query admits both recorded titles in native order across
   for (const locale of ['en', 'zh-Hans', 'zh-Hant', 'ja', 'de', 'es', 'fr', 'ko'] as const) {
     const { client, calls } = storyClient();
     const languages = requestLanguages(locale);
-    const request = discoveryRequest(searchLoaderDeps({ q: generalSearch.query }), languages);
+    const request = discoveryRequest(
+      searchLoaderDeps({ q: generalSearch.query, ...(locale === 'en' ? { syntax: 'advanced' } : {}) }),
+      languages,
+    );
     const outcome = await readSearchOutcome(request, (body) => client.subjects.$search.post(body));
     expect(outcome.recovery.status).toBe('ready');
     if (outcome.discovery?.status !== 'ready') throw new Error('Missing recorded discovery page.');

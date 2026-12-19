@@ -100,7 +100,7 @@ export function RetainedKindSelections({
                   {copy.removeKind}
                 </Button>
               </div>
-              <code className="block break-all text-xs text-muted-foreground">{id}</code>
+              {!label.text.trim() && <code className="block break-all text-xs text-muted-foreground">{id}</code>}
             </li>
           );
         })}
@@ -389,9 +389,8 @@ export function DiscoveryKinds({
                     }}
                   />
                   <span lang={label.lang}>{label.text || kind.id}</span>
-                  <span className="text-muted-foreground">{evidence}</span>
+                  {count && <span className="text-muted-foreground">{evidence}</span>}
                 </Label>
-                <code className="ms-6 block break-all text-xs text-muted-foreground">{kind.id}</code>
                 {description.text && (
                   <p className="ms-6 max-w-prose text-xs text-muted-foreground">
                     <DefinitionMeaning
