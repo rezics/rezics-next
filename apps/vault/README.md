@@ -60,7 +60,9 @@ the app and import it on an empty installation. Check the saved item and its his
 
 For pairing, use a trusted HTTPS sync endpoint reachable from the phone. Include the app’s exact origin
 in the server’s `VAULT_ORIGINS` list (`http://tauri.localhost` on Android and `tauri://localhost` on iOS).
-Compare the code in the system browser, approve the device, then switch back to Vault to finish pairing.
+Copy the code from Vault, check the approval site in the system browser, enter the code and approve the
+device. Switch back to Vault to finish pairing. The app checks again when it becomes visible or gets
+back online. **Start again** keeps the chosen server if the code expires or you cancel at the provider.
 
 ## Use and recover a vault
 
@@ -75,9 +77,10 @@ Compare the code in the system browser, approve the device, then switch back to 
 3. Open **Settings** to export an encrypted backup containing history. On an empty installation choose
    **Import backup** with the password used at export or the recovery code. Use **Reset master password**
    on a locked profile to recover access. **Remove local copy** deletes unsynced work on this installation.
-4. For optional sync, enter the trusted API origin under **Settings**. Compare the sign-in code in the browser
-   before approving the device. To pair another empty installation, choose **Connect to a server** on the
-   opening screen, then unlock locally. Interrupted uploads retry automatically. Downloads resume from
+4. For optional sync, enter the trusted API origin under **Settings**. Open the approval site and
+   enter the 12 characters shown on your device before the displayed expiry time. Check the server
+   and account before approving. Never approve someone else's code. To pair another empty installation,
+   choose **Connect to a server** on the opening screen, then unlock locally. Interrupted uploads retry automatically. Downloads resume from
    the last saved page after you reopen and unlock. Choose **Resume sync** to retry a failed first sync
    immediately. Changes in access can restart a download. The header shows pending changes, transfer
    progress for the current vault and manual sync. The API must admit the client origin.

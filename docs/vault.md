@@ -50,11 +50,13 @@ decrypt an item can also copy it. This release does not offer non-exportable del
 
 The first device creates a local profile, saves the recovery code and separately stores a destruction
 code for each vault. Connecting publishes that profile's vaults to the chosen server. Another device
-pairs through the browser and unlocks the profile locally. The client seals the device session to that
-profile and omits it from portable backups. While running, listen for change hints, poll every minute,
+pairs through the browser and unlocks the profile locally. The device can resume profile setup after
+an interrupted connection using the session from that approval. The client seals the device session
+to the profile and omits it from portable backups. While running, listen for change hints, poll every minute,
 and catch up on unlock, foreground, reconnect, local edits or Sync now. The displayed timestamp is the
-last successful round trip. A suspended app catches up on resume. Retrying an interrupted batch keeps
-its identity. A locked session may pull ciphertext. New writes require unlock.
+last successful round trip. A silent event connection expires after 25 seconds without a heartbeat
+or change, so the client can reconnect before the next scheduled poll. A suspended app catches up
+on resume. Retrying an interrupted batch keeps its identity. A locked session may pull ciphertext. New writes require unlock.
 
 A new grant starts at the current heads and includes future edits. Trash markers carry no prior
 secret. Resolving a conflict names all heads being replaced. A stale restore preview must be reviewed
