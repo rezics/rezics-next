@@ -57,7 +57,8 @@ On either Realm Home route, **Getting started** opens in place after an acknowle
 observation confirm membership and participation. Returning members can open it beside **Joined**. The guide
 leaves focus with the membership or shelf controls. Pending decisions and unresolved commands keep it hidden.
 
-The guide previews the current introduction and links to the full text and any available rules in About.
+The guide leads with the discussion or start action. Keep the introduction preview on pages where
+the reader cannot already see it. Link to the full text and any available rules in About.
 It distinguishes missing rules from unavailable rules. The catalogue link follows the Realm's configured
 Context. The first titled discussion with a readable opening revision in Home links back to that Realm.
 When Home supplies no such discussion, **Start a new thread** opens the existing destination check.
@@ -65,4 +66,4 @@ The editor still requires its own permission. Opening the guide performs no addi
 
 The current session, Home observation and membership caller own the disclosure and its links. A replacement
 read, account change, leave or retired Realm clears the previous guide. If participation becomes unavailable
-or denied while membership still stands, **Check membership** on Home rereads that page without resending Join.
+or denied while membership still stands, describe only the participation problem. **Check membership** on Home rereads that page without resending Join.

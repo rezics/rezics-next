@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
+import { ChevronDown } from 'lucide-react';
 import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -139,6 +140,7 @@ export function RealmJoinedAction({ disabled, onLeave }: { disabled: boolean; on
       trigger={
         <Button type="button" variant="outline" disabled={disabled} className="ui-control">
           {m.realm_joined()}
+          <ChevronDown aria-hidden className="size-4 shrink-0" />
         </Button>
       }
     />

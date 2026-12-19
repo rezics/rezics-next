@@ -1142,6 +1142,12 @@ test('member actions use current native advice while denied participation and or
   expect(host.textContent).toContain(m.rw_realm_manage());
   expect(controls()).not.toContain(m.realm_join());
 
+  native = fixture(0, 'member', { participation: 'denied' });
+  await paint(await readNativeRealmHome(operations, input));
+  expect(host.textContent).toContain(m.realm_joined());
+  expect(host.textContent).toContain(m.realm_native_access_denied());
+  expect(controls()).not.toContain(m.realm_join());
+
   native = fixture(0, 'none', { participation: 'denied' });
   await paint(await readNativeRealmHome(operations, input));
   expect(host.textContent).toContain(m.realm_native_access_denied());
