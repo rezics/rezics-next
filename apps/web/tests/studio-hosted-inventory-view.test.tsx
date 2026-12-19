@@ -104,7 +104,7 @@ test('localized title fallbacks and native titles preserve the exact owner and b
       for (const locale of ['en', 'zh-Hant'] as const) {
         const page = screen.render('works', locale);
         const href = `/${locale}/studio?catalogueId=${catalogueId}&ownerAccount=${accountId}&ownerEpoch=1`;
-        const name = title || m.studio_books_open({ id: catalogueId }, { locale });
+        const name = title || m.studio_books_open({ id: new Date('2026-11-12T12:34:56.123456Z').toLocaleString(locale) }, { locale });
         expect(page.getByRole('link', { name }).getAttribute('href')).toBe(href);
         const destinations = page.getAllByRole('link').map((link) => link.getAttribute('href'));
         expect(destinations).toContain(href + '&append=1');

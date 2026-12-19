@@ -991,7 +991,7 @@ dev verifier; implementation verification is changed-file formatting and the aff
 
 Decision: the shared owner list/exact-get decoder accepts the generated optional `title` as a string bounded to
 512 UTF-16 units. The existing Book link displays that admitted title verbatim, wrapping long unbroken labels;
-an absent or blank title uses the localized catalogue-ID label. Destination catalogue/account/epoch, opaque cursors,
+an absent or blank title uses the localized creation time. Destination catalogue/account/epoch, opaque cursors,
 session and coverage binding, creation date and visibility retain their existing behavior. Both native methods
 already use the shared decoder, so no adapter change or enrichment request is needed.
 

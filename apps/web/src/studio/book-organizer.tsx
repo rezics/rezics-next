@@ -20,12 +20,14 @@ export function BookOrganizer({
   controller,
   state,
   onOpen,
+  manuscriptHref,
   onOrganize,
   history,
 }: {
   history?: HostedHistoryBinding;
   controller: StudioController;
   state: StudioState;
+  manuscriptHref?: string | undefined;
   onOpen: (postId: string) => void;
   onOrganize: (request: BookOrganizationRequest) => void;
 }) {
@@ -59,6 +61,7 @@ export function BookOrganizer({
           controller={controller}
           editable={editable}
           onOpen={onOpen}
+          manuscriptHref={manuscriptHref}
           onOrganize={onOrganize}
         />
       ) : (
@@ -130,6 +133,7 @@ function TocBranch({
   state: StudioState;
   controller: StudioController;
   editable: boolean;
+  manuscriptHref?: string | undefined;
   onOpen: (postId: string) => void;
   onOrganize: (request: BookOrganizationRequest) => void;
 }) {
@@ -149,6 +153,7 @@ function TocEntry({
   controller,
   editable,
   onOpen,
+  manuscriptHref,
   onOrganize,
 }: {
   row: BookTocRow;
@@ -156,6 +161,7 @@ function TocEntry({
   state: StudioState;
   controller: StudioController;
   editable: boolean;
+  manuscriptHref?: string | undefined;
   onOpen: (postId: string) => void;
   onOrganize: (request: BookOrganizationRequest) => void;
 }) {
@@ -265,6 +271,18 @@ function TocEntry({
             <FileText aria-hidden="true" />
             <span>{placement.title}</span>
           </Button>
+        ) : target.kind === 'chapter' && manuscriptHref && state.structure && !state.busy && !controller.hasUnresolvedCommand() ? (
+          <a
+            className="ui-control-lg studio-navigation-row px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+            href={manuscriptHref + '&' + new URLSearchParams({
+              chapter: placement.occurrenceId,
+              outlineRevision: state.structure.revision,
+            })}
+            aria-label={m.studio_book_edit_chapter({ title: placement.title }, { locale })}
+          >
+            <FileText className="size-4" aria-hidden="true" />
+            <span>{placement.title}</span>
+          </a>
         ) : target.kind === 'chapter' ? (
           <span className="studio-navigation-row">
             <FileText aria-hidden="true" />
@@ -311,6 +329,7 @@ function TocEntry({
             controller={controller}
             editable={editable}
             onOpen={onOpen}
+            manuscriptHref={manuscriptHref}
             onOrganize={onOrganize}
           />
         </CollapsibleContent>

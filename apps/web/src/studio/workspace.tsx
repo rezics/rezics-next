@@ -27,7 +27,6 @@ import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from 
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
 import type { HostedOwnedBook } from './hosted-contract';
-import { bookDocumentCopy } from './book-document-copy';
 import { BookOutlineImport } from './book-outline-import-view';
 import { BookCatalogueSubjects } from './book-catalogue-subjects';
 import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
@@ -82,6 +81,7 @@ type CanvasDestination =
 
 export type StudioWorkspaceProps = {
   startCreating?: boolean;
+  manuscriptHref?: string;
   input: StudioInput;
   port: StudioPort;
   bookPort?: BookOrganizerPort;
@@ -120,6 +120,8 @@ function studioNavigationContext({ pathname, search }: AuthoringLocation) {
     search.postId,
     search.books,
     search.section,
+    search.chapter,
+    search.outlineRevision,
     search.append,
     search.points,
     search.prepare,
@@ -146,6 +148,7 @@ export function StudioWorkbench(props: WorkbenchProps) {
 function StudioWorkbenchVisit({
   controller,
   startCreating = false,
+  manuscriptHref,
   input,
   port,
   bookHistory,
@@ -703,9 +706,9 @@ function StudioWorkbenchVisit({
   return (
     <section className="studio-workspace" aria-label={m.studio_workspace_region({ title: workTitle }, options)}>
       <header
-        className={creatingDiscussion ? 'mb-3 flex flex-wrap items-center justify-between gap-2' : 'studio-header'}
+        className={creatingDiscussion || manuscriptHref ? 'flex flex-wrap items-center justify-between gap-2' : 'studio-header'}
       >
-        <div className={creatingDiscussion ? 'sr-only' : 'studio-work-heading'}>
+        <div className={manuscriptHref ? 'hidden' : creatingDiscussion ? 'sr-only' : 'studio-work-heading'}>
           <p className="studio-eyebrow">
             {input.profile.kind === 'book'
               ? m.studio_workspace_book_profile({}, options)
@@ -755,7 +758,7 @@ function StudioWorkbenchVisit({
             </Button>
           ) : null}
           <a
-            className={creatingDiscussion ? 'sr-only focus:not-sr-only focus:underline' : 'studio-skip'}
+            className="sr-only focus:not-sr-only focus:underline"
             href={`#${id}-${canvas === 'create' ? 'creation' : canvas === 'organize' ? 'organization' : 'document'}`}
           >
             {m.studio_workspace_skip({}, options)}
@@ -889,6 +892,7 @@ function StudioWorkbenchVisit({
               controller={controller}
               state={state}
               onOpen={open}
+              manuscriptHref={manuscriptHref}
               onOrganize={openOrganization}
               {...(bookHistory ? { history: bookHistory } : {})}
             />
@@ -896,7 +900,7 @@ function StudioWorkbenchVisit({
           {!chapterOnly ? (
             <section aria-label={draftHeading} className="studio-stack">
               <h2>{draftHeading}</h2>
-              {input.profile.kind === 'book' ? (
+              {input.profile.kind === 'book' && !manuscriptHref ? (
                 <p className="studio-help">{m.studio_workspace_book_drafts_help({}, options)}</p>
               ) : null}
               {input.nativeDrafts ? (
@@ -924,7 +928,7 @@ function StudioWorkbenchVisit({
                 disabled={blocked}
                 onOpen={open}
               />
-              {!visibleDrafts.length &&
+              {!manuscriptHref && !visibleDrafts.length &&
                 (draftQuery ? (
                   <p role="status">{copy.noMatchingDrafts}</p>
                 ) : (
@@ -1377,15 +1381,13 @@ function StudioWorkbenchVisit({
                 ) : null}
               </section>
             </>
-          ) : (
+          ) : manuscriptHref ? null : (
             <section className="studio-empty">
-              <h2>{m.studio_workspace_empty_heading({}, options)}</h2>
+              <h2>{draftHeading}</h2>
               <p>
-                {input.profile.kind === 'book' && input.profile.manuscript
-                  ? bookDocumentCopy[locale].edit
-                  : input.canCreateDraft
-                    ? m.studio_workspace_empty_create({}, options)
-                    : m.studio_workspace_empty_open({}, options)}
+                {input.canCreateDraft
+                  ? m.studio_workspace_empty_create({}, options)
+                  : m.studio_workspace_empty_open({}, options)}
               </p>
             </section>
           )}
