@@ -19,7 +19,9 @@ export type Disk = {
   account?: string;
   ticket?: { ciphertext: string; box: string };
   lastSync?: string;
-  previousKey?: string;
+  // Fingerprints only. Keeping a previous password wrapper here would also keep
+  // the old password usable against a new export made before the next sync.
+  passwordChange?: { base: string; review?: string };
 };
 export const fresh = (): Disk => ({ version: 1, device: crypto.randomUUID(), replicas: [] });
 

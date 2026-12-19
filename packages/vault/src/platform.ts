@@ -20,6 +20,7 @@ function custody(execute: Execute): Custody {
   return {
     create: (id, password) => call('create', { id, password }),
     unlock: (profile, password, recovery) => call('unlock', { profile, password, recovery }),
+    confirm: (profile, password, recovery) => call('confirm', { profile, password, recovery }),
     rewrap: (password) => call('rewrap', { password }),
     lock: () => call('lock'),
     seal: (context, plaintext, recipients) => call('seal', { context, plaintext, recipients }),

@@ -67,6 +67,9 @@ export type View = {
 };
 export type KnownDevice = Omit<Device, 'label'> & { name?: string };
 export type Transfer = { phase: 'download' | 'upload'; completed: number; total: number };
+export type PasswordChoice =
+  | { use: 'synced'; password: string }
+  | { use: 'device'; password: string; recovery: boolean; devicePassword: string };
 export type State = {
   ready: boolean;
   unsent: number;
@@ -81,6 +84,8 @@ export type State = {
   status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in';
   error?: string;
   lastSync?: string;
+  passwordChange?: 'pending' | { review: string };
+  refreshServer?: string;
   transfer?: Transfer;
   pending: number;
   devices: KnownDevice[];
@@ -92,14 +97,16 @@ export interface Client {
   // returns independent recovery code, auto-unlocks. create a vault separately.
   create(password: string): Promise<string>;
   unlock(password: string): Promise<void>;
+  unlockSynced(password: string): Promise<void>;
   recover(code: string, newPassword: string): Promise<void>;
   setPassword(currentPassword: string, newPassword: string): Promise<void>;
+  resolvePassword(review: string, choice: PasswordChoice): Promise<void>;
   forget(password: string): Promise<void>;
   lock(): Promise<void>;
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
-  startLogin(server: string): Promise<{ url: string; code: string }>;
+  startLogin(server: string, purpose?: 'refresh'): Promise<{ url: string; code: string }>;
   cancelLogin(): void;
-  finishLogin(): Promise<'pending' | 'unlock' | 'connected'>;
+  finishLogin(): Promise<'pending' | 'unlock' | 'connected' | 'password'>;
   disconnect(): Promise<void>;
   sync(): Promise<void>;
   audit(vault: string, after: number): Promise<AuditPage>;

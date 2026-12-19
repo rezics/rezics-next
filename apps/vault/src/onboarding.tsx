@@ -33,7 +33,15 @@ export function SaveCode({ code, recovery, done }: { code: string; recovery: boo
   );
 }
 
-export function Gate({ existing, onCode }: { existing: boolean; onCode: (code: string) => void }) {
+export function Gate({
+  existing,
+  refreshServer,
+  onCode,
+}: {
+  existing: boolean;
+  refreshServer?: string;
+  onCode: (code: string) => void;
+}) {
   const client = useClient();
   const [mode, setMode] = useState<'create' | 'unlock' | 'recover' | 'import' | 'connect'>(
     existing ? 'unlock' : 'create',
@@ -44,7 +52,7 @@ export function Gate({ existing, onCode }: { existing: boolean; onCode: (code: s
   if (mode === 'connect')
     return (
       <Center>
-        <SignIn done={back} />
+        <SignIn done={back} server={refreshServer} refresh={existing} />
       </Center>
     );
   const creating = mode === 'create' || mode === 'recover';
@@ -117,9 +125,21 @@ export function Gate({ existing, onCode }: { existing: boolean; onCode: (code: s
             </Button>
           </>
         ) : mode === 'unlock' ? (
-          <Button variant="ghost" disabled={pending} onClick={() => setMode('recover')}>
-            {text.useRecovery}
-          </Button>
+          <>
+            {refreshServer && (
+              <Button
+                variant="outline"
+                className="ui-control whitespace-normal"
+                disabled={pending}
+                onClick={() => setMode('connect')}
+              >
+                {text.refreshPassword}
+              </Button>
+            )}
+            <Button variant="ghost" disabled={pending} onClick={() => setMode('recover')}>
+              {text.useRecovery}
+            </Button>
+          </>
         ) : (
           <Button variant="ghost" disabled={pending} onClick={back}>
             <ArrowLeft />

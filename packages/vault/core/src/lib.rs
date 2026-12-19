@@ -28,6 +28,11 @@ enum Request {
         password: Sensitive,
         recovery: bool,
     },
+    Confirm {
+        profile: Profile,
+        password: Sensitive,
+        recovery: bool,
+    },
     Rewrap {
         password: Sensitive,
     },
@@ -135,6 +140,15 @@ impl Vault {
             } => {
                 self.lock();
                 self.session = Some(Session::unlock(profile, &password, recovery)?);
+                json!(null)
+            }
+            Request::Confirm {
+                profile,
+                password,
+                recovery,
+            } => {
+                // A mistyped confirmation must leave the open vault and its drafts intact.
+                self.active()?.confirm(profile, &password, recovery)?;
                 json!(null)
             }
             Request::Lock => {

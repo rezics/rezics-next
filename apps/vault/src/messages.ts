@@ -47,6 +47,10 @@ export const text = {
   invalidUrl: 'Use HTTPS or a local development server.',
   code: 'Verification code',
   signIn: 'Continue in browser',
+  refreshPassword: 'Changed your password on another device?',
+  refreshTitle: 'Unlock with the synced password',
+  refreshHelp: 'Approve this device again with your original account. Your local edits stay here.',
+  refreshApproved: 'Enter the new master password. Vault checks it on this device before updating your local copy.',
   waiting: 'Waiting for approval…',
   pairingInstructions: 'Enter this code only on the approval page at',
   pairingReturn: 'Return to Vault after approving this device.',
@@ -259,6 +263,22 @@ export const security = {
   key: 'Public signing key',
   change: 'Change master password',
   changed: 'Master password changed.',
+  waiting: 'Master password changed on this device. Waiting to sync.',
+  itemsSynced: 'Items synced',
+  conflict: 'Another device also changed the master password.',
+  review: 'Review master password',
+  reviewHelp: 'Your items still sync. Until you choose, keep using this device’s password here.',
+  reconnect: 'Connect to the original account in Settings to review the change.',
+  use: 'Master password to keep',
+  choose: 'Choose a password',
+  synced: 'Use the synced password',
+  device: 'Use this device’s password',
+  useSynced: 'This device will switch to the password already in use on your other devices.',
+  useDevice:
+    'Other devices will switch to this device’s password when they sync. Confirm the synced password or recovery code, then this device’s password.',
+  syncedPassword: 'Synced master password',
+  devicePassword: 'Master password on this device',
+  confirm: 'Confirm choice',
   detail: 'Older backups still require your previous master password or recovery code.',
   forget: 'Remove local copy',
   risk: 'This removes the profile and every vault on this device. Unsynced changes and local-only vaults will be lost unless you have a current encrypted backup. Server data and other devices are unaffected.',
@@ -288,7 +308,7 @@ export const kinds = {
   attachment: 'Attachment',
 } satisfies Record<Kind, string>;
 
-export const statuses = {
+const statuses = {
   local: 'Local only',
   syncing: 'Syncing…',
   synced: 'Synced',
@@ -297,6 +317,10 @@ export const statuses = {
   error: 'Sync failed',
   'sign-in': 'Sign in to sync',
 } satisfies Record<State['status'], string>;
+
+export function syncLabel(state: State) {
+  return state.passwordChange && state.status === 'synced' ? security.itemsSynced : statuses[state.status];
+}
 
 export const setup = {
   open: 'Import setup link',

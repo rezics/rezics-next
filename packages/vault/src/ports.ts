@@ -6,6 +6,7 @@ export interface Platform {
   swap(expected: string | null, next: Snapshot, remove: string[]): Promise<boolean>;
   create(id: string, password: string): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
+  confirm(profile: Profile, password: string, recovery: boolean): Promise<void>;
   rewrap(password: string): Promise<string>;
   lock(): Promise<void>;
   seal(context: string, plaintext: string, recipients: Recipient[]): Promise<{ ciphertext: string; keys: Envelope[] }>;

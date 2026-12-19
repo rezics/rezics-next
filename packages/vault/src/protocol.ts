@@ -61,16 +61,19 @@ export function grantMessage(vault: string, owner: Pick<Profile, 'id' | 'publicK
   ]);
 }
 
+export async function checksum(payload: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
 // Authorize writes separately from retrieval of ciphertext by a locked device.
 export async function mutationMessage(device: string, method: string, path: string, body: unknown) {
-  const bytes = new TextEncoder().encode(JSON.stringify(body ?? null));
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
   return JSON.stringify([
     'rezics-vault-commit-v1',
     'request',
     device,
     method,
     path,
-    btoa(String.fromCharCode(...new Uint8Array(hash))),
+    await checksum(JSON.stringify(body ?? null)),
   ]);
 }

@@ -23,7 +23,7 @@ export function useClient() {
   return client;
 }
 
-export { kinds, statuses } from './messages';
+export { kinds } from './messages';
 
 export function observeLifecycle(signal: AbortSignal, suspend: () => void, resume?: () => void) {
   const visible = () => (document.hidden ? suspend() : resume?.());

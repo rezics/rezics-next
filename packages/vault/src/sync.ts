@@ -1,5 +1,6 @@
 import { mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
+import { syncPassword } from './password';
 import type { Batch, Directory, Page, Revision, SyncOverview, Profile } from './protocol';
 import type { Transfer } from './client';
 import type { Checkpoints, Disk, Replica } from './storage';
@@ -362,18 +363,7 @@ export async function synchronize(
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
   const { profile: identity, devices, directories: known } = await api.request<SyncOverview>('/sync');
-  if (
-    identity.id !== profile.id ||
-    identity.publicKey !== profile.publicKey ||
-    identity.signingKey !== profile.signingKey
-  )
-    throw Error('This account belongs to another profile.');
-  if (next.previousKey && unlocked) {
-    await api.request('/profile/key', 'PUT', { previous: next.previousKey, wrappedKey: profile.wrappedKey });
-    delete next.previousKey;
-  } else if (!next.previousKey && profile.wrappedKey !== identity.wrappedKey) {
-    profile.wrappedKey = identity.wrappedKey;
-  }
+  await syncPassword(next, identity, api, unlocked);
   const publish = unlocked ? next.replicas.filter((r) => !r.published) : [];
   for (const r of publish) {
     await api.request(path(r.directory.id), 'PUT', { destroyKey: r.directory.destroyKey });
@@ -438,7 +428,7 @@ export async function synchronize(
   next.replicas = replicas;
   if (!failures.length) next.lastSync = new Date().toISOString();
   const dirty =
-    source.previousKey !== next.previousKey ||
+    source.passwordChange !== next.passwordChange ||
     source.profile?.wrappedKey !== profile.wrappedKey ||
     next.replicas.length !== source.replicas.length ||
     next.replicas.some((r) => {

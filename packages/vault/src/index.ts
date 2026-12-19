@@ -1,6 +1,7 @@
 import { labelDevice, readDevices } from './devices';
 import { verifyDirectory } from './attestation';
-import { authorization, type Destruction, type Directory, type Identity, type Revision } from './protocol';
+import { authorization, checksum, type Destruction, type Directory, type Identity, type Revision } from './protocol';
+import { choosePassword, sameProfile } from './password';
 import type { Client, Entry, State, View, Recipient, KnownDevice } from './client';
 import type { Platform } from './ports';
 import { platform } from './platform';
@@ -39,6 +40,7 @@ export async function connect(host: Platform): Promise<Client> {
   type Pairing = {
     api: Remote;
     ticket: string;
+    refresh?: Disk;
     approved?: { account: string; server: Remote };
     checking?: ReturnType<Client['finishLogin']>;
   };
@@ -55,8 +57,12 @@ export async function connect(host: Platform): Promise<Client> {
   let status: State['status'] = store.state.server ? 'sign-in' : 'local';
   let error: string | undefined;
   let state: State;
+  function refreshServer() {
+    const d = store.state;
+    return !unlocked && !api && d.account && d.profile && !d.passwordChange ? d.server : undefined;
+  }
   function emit() {
-    const { device, profile, server, lastSync, replicas } = store.state;
+    const { device, profile, server, lastSync, replicas, passwordChange } = store.state;
     const pending = replicas.reduce((n, r) => n + r.pending.length, 0);
     state = {
       ready: true,
@@ -69,6 +75,13 @@ export async function connect(host: Platform): Promise<Client> {
       vaults: views,
       server,
       lastSync: observedSync ?? lastSync,
+      refreshServer: refreshServer(),
+      passwordChange:
+        unlocked && passwordChange
+          ? passwordChange.review
+            ? { review: passwordChange.review }
+            : 'pending'
+          : undefined,
       transfer: status === 'syncing' ? transfer : undefined,
       signedIn: !!api || !!store.state.ticket,
       devices: unlocked ? devices : [],
@@ -323,29 +336,51 @@ export async function connect(host: Platform): Promise<Client> {
     await persist(source, next);
     schedule(0);
   }
-  async function open(password: string, recovery: boolean, newPassword?: string) {
+  async function changePassword(source: Disk, password: string): Promise<Disk> {
+    const profile = source.profile!;
+    const passwordChange =
+      source.passwordChange || source.account || source.replicas.some((r) => r.published)
+        ? { base: source.passwordChange?.base ?? (await checksum(profile.wrappedKey)) }
+        : undefined;
+    return { ...source, profile: { ...profile, wrappedKey: await host.rewrap(password) }, passwordChange };
+  }
+  async function open(password: string, recovery: boolean, newPassword?: string, refresh?: Pairing) {
     const source = store.state;
     if (!source.profile) throw Error('Create or connect a profile first.');
     if (newPassword !== undefined) checkPassword(newPassword);
+    const approved = refresh?.approved?.server;
+    let profile = source.profile;
+    if (refresh) {
+      if (!approved || refresh.refresh !== source || !refreshServer()) throw Error('Start sign-in again.');
+      const identity = await approved.request<Identity>('/profile');
+      if (refresh !== pairing || source !== store.state || !refreshServer()) throw Error('Start sign-in again.');
+      if (identity.account !== source.account || !sameProfile(profile, identity))
+        throw Error('This account belongs to another profile.');
+      profile = { ...profile, wrappedKey: identity.wrappedKey };
+    }
     const entered = ++generation;
     try {
-      await host.unlock(source.profile, password, recovery);
+      await host.unlock(profile, password, recovery);
       for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
       if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
-      const next = { ...source, profile: { ...source.profile } };
-      if (newPassword !== undefined) {
-        if (source.account || source.replicas.some((r) => r.published)) next.previousKey ??= source.profile.wrappedKey;
-        next.profile!.wrappedKey = await host.rewrap(newPassword);
-      }
-      if (api && !next.ticket) await saveTicket(api, next);
+      const next = newPassword !== undefined ? await changePassword(source, newPassword) : { ...source, profile };
+      if (approved) await saveTicket(approved, next);
+      else if (api && !next.ticket) await saveTicket(api, next);
       let resumed: Remote | undefined;
       if (!api && source.server && source.ticket) {
         const token = await host.open(binding(source), source.ticket.ciphertext, source.ticket.box);
         resumed = new Remote(endpoint(source.server), source.device, token, host);
       }
-      if (entered !== generation) throw Error('Vault locked.');
-      if (newPassword !== undefined || (next.ticket && !source.ticket)) {
+      if (entered !== generation || (refresh && refresh !== pairing)) throw Error('Vault locked.');
+      if (approved || newPassword !== undefined || (next.ticket && !source.ticket)) {
         await write(source, next);
+      }
+      if (approved) {
+        // Transfer the approved connection only after the local password check and
+        // the atomic replacement. Canceling or mistyping leaves the old session intact.
+        pairing = undefined;
+        if (resumed) releaseApproval(resumed);
+        resumed = approved;
       }
       if (entered !== generation) throw Error('Vault locked.');
       if (store.state !== source && store.state !== next) throw Error('Vault changed. Unlock again.');
@@ -356,7 +391,8 @@ export async function connect(host: Platform): Promise<Client> {
       else if (api && !connection) reconnect();
       schedule(0);
     } catch (e) {
-      await client.lock();
+      if (refresh && pairing === refresh && !unlocked && entered === generation) await host.lock();
+      else await client.lock();
       throw e;
     }
   }
@@ -391,6 +427,10 @@ export async function connect(host: Platform): Promise<Client> {
     const source = store.state;
     const { server, account: approvedAccount } = attempt.approved;
     if (source.account && source.account !== approvedAccount) throw Error('Sign in with the original account.');
+    if (attempt.refresh) {
+      if (source !== attempt.refresh || !refreshServer()) throw Error('Start sign-in again.');
+      return 'password';
+    }
     let identity: Identity;
     try {
       identity = await server.request<Identity>('/profile');
@@ -408,10 +448,7 @@ export async function connect(host: Platform): Promise<Client> {
       identity = await server.request<Identity>('/profile');
     }
     const { account, ...profile } = identity;
-    if (
-      account !== approvedAccount ||
-      (source.profile && (profile.id !== source.profile.id || profile.publicKey !== source.profile.publicKey))
-    )
+    if (account !== approvedAccount || (source.profile && !sameProfile(source.profile, profile)))
       throw Error('This account has a different Vault profile. Back up the local profile before switching.');
 
     const next: Disk = {
@@ -460,8 +497,35 @@ export async function connect(host: Platform): Promise<Client> {
       }
     },
     unlock: (password) => open(password, false),
+    async unlockSynced(password) {
+      if (!pairing?.refresh || !pairing.approved || pairing.approved.account !== store.state.account)
+        throw Error('Approve this device first.');
+      await open(password, false, undefined, pairing);
+    },
     recover: (code, password) => open(code, true, password),
-    setPassword: (old, password) => open(old, false, password),
+    async setPassword(old, password) {
+      checkPassword(password);
+      const source = store.state;
+      const entered = generation;
+      await host.confirm(active(), old, false);
+      const next = await changePassword(source, password);
+      if (generation !== entered) throw Error('Vault locked.');
+      await persist(source, next);
+      schedule(0);
+    },
+    async resolvePassword(review, choice) {
+      active();
+      const source = store.state;
+      const entered = generation;
+      try {
+        const next = await choosePassword(host, remote(), source, review, choice);
+        if (generation !== entered) throw Error('Vault locked.');
+        await persist(source, next);
+      } finally {
+        // Re-read on a stale review as well as on success.
+        schedule(0);
+      }
+    },
     async lock() {
       generation++;
       client.cancelLogin();
@@ -488,20 +552,23 @@ export async function connect(host: Platform): Promise<Client> {
       emit();
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
-    async startLogin(address) {
+    async startLogin(address, purpose) {
       client.cancelLogin();
       const url = endpoint(address);
       if (store.state.server && store.state.server !== url) throw Error('Disconnect the current server first.');
-      if (store.state.profile) active();
+      const refresh = purpose === 'refresh' ? store.state : undefined;
+      if (refresh) {
+        if (url !== refreshServer()) throw Error('Use the original server to refresh this device.');
+      } else if (store.state.profile) active();
       const starter = new Remote(url, store.state.device);
-      pairing = { api: starter, ticket: '' };
+      pairing = { api: starter, ticket: '', refresh };
       const {
         url: approval,
         code,
         ticket,
       } = await starter.request<{ url: string; code: string; ticket: string }>('/login/start', 'POST', {});
       if (pairing?.api !== starter) throw Error('Start sign-in again.');
-      pairing = { api: starter, ticket };
+      pairing.ticket = ticket;
       return { url: approval, code };
     },
     cancelLogin() {

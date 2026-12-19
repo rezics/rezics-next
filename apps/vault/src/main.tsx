@@ -20,15 +20,15 @@ import { createClient, type Client, type State } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { Brand, ClientContext, Failure, Field, observeLifecycle, Prompt, statuses, useClient, useTask } from './ui';
+import { Brand, ClientContext, Failure, Field, observeLifecycle, Prompt, useClient, useTask } from './ui';
 import { Center, Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { History } from './history';
-import { Settings } from './settings';
+import { PasswordNotice, Settings } from './settings';
 import { group } from './model';
-import { access, items, security, text, timeline } from './messages';
+import { access, items, security, syncLabel, text, timeline } from './messages';
 import './styles.css';
 
 type Page = Filter | 'history' | 'access' | 'settings';
@@ -110,7 +110,7 @@ function Manager({ state }: { state: State }) {
                   (state.transfer.completed + 1).toLocaleString() +
                   ' / ' +
                   state.transfer.total.toLocaleString()
-                : statuses[state.status]}
+                : syncLabel(state)}
               {!state.transfer && state.pending > 0 && ' · ' + state.pending.toLocaleString()}
             </span>
             {state.signedIn && (
@@ -144,6 +144,7 @@ function Manager({ state }: { state: State }) {
           </div>
         </div>
         <Failure message={state.error || error} />
+        {state.passwordChange && <PasswordNotice state={state} />}
         <Autofill state={state} />
       </header>
       <div className="grid min-h-0 min-w-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
@@ -329,7 +330,14 @@ function Session() {
     if (state.locked) setRecovery('');
   }, [state.locked]);
   if (state.locked || !state.profileId)
-    return <Gate key={state.profileId ?? 'empty'} existing={!!state.profileId} onCode={setRecovery} />;
+    return (
+      <Gate
+        key={state.profileId ?? 'empty'}
+        existing={!!state.profileId}
+        refreshServer={state.refreshServer}
+        onCode={setRecovery}
+      />
+    );
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;
   return <Manager key={state.profileId} state={state} />;
 }

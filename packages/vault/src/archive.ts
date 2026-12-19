@@ -2,14 +2,11 @@ import type { Disk } from './storage';
 import type { Platform } from './ports';
 import { verifyDirectory } from './attestation';
 import { project } from './history';
+import { checksum } from './protocol';
 
-async function checksum(payload: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
-  return btoa(String.fromCharCode(...new Uint8Array(digest)));
-}
 export async function backup(host: Platform, disk: Disk) {
-  const { profile, replicas, unsent, previousKey } = disk;
-  const payload = JSON.stringify({ version: 1, profile, replicas, unsent, previousKey });
+  const { profile, replicas, unsent, passwordChange } = disk;
+  const payload = JSON.stringify({ version: 1, profile, replicas, unsent, passwordChange });
   return JSON.stringify({
     format: 'rezics-vault-v1',
     payload,
@@ -20,7 +17,7 @@ export async function recoverCopy(host: Platform, json: string, password: string
   const { format, payload, mac } = JSON.parse(json);
   if (format !== 'rezics-vault-v1' || typeof payload !== 'string' || typeof mac !== 'string')
     throw Error('Choose a Vault encrypted backup.');
-  const { version, profile, replicas, unsent, previousKey } = JSON.parse(payload);
+  const { version, profile, replicas, unsent, passwordChange } = JSON.parse(payload);
   if (version !== 1 || !profile || !Array.isArray(replicas)) throw Error('Unsupported backup.');
   await host.unlock(profile, password, recovery);
   await host.verifyArchive(await checksum(payload), mac);
@@ -39,5 +36,5 @@ export async function recoverCopy(host: Platform, json: string, password: string
       true,
     );
 
-  return { version, profile, replicas, unsent, previousKey, device: crypto.randomUUID() };
+  return { version, profile, replicas, unsent, passwordChange, device: crypto.randomUUID() };
 }

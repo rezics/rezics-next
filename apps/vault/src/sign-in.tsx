@@ -31,7 +31,15 @@ function retryable(error: unknown) {
   );
 }
 
-function Approval({ request, done, restart }: { request: Challenge; done: () => void; restart: () => void }) {
+function Approval({
+  request,
+  done,
+  restart,
+}: {
+  request: Challenge;
+  done: (confirm: boolean) => void;
+  restart: () => void;
+}) {
   const client = useClient();
   const complete = useEffectEvent(done);
   const [status, setStatus] = useState(text.waiting);
@@ -81,7 +89,7 @@ function Approval({ request, done, restart }: { request: Challenge; done: () => 
         if (stopped) return;
         if (result !== 'pending') {
           stopped = true;
-          complete();
+          complete(result === 'password');
           return;
         }
         delay = pollInterval;
@@ -174,24 +182,48 @@ function Approval({ request, done, restart }: { request: Challenge; done: () => 
   );
 }
 
-export function SignIn({ server, done }: { server?: string; done: () => void }) {
+export function SignIn({ server, refresh = false, done }: { server?: string; refresh?: boolean; done: () => void }) {
   const client = useClient();
   const [address, setAddress] = useState(server ?? '');
   const [request, setRequest] = useState<Challenge>();
+  const [confirm, setConfirm] = useState(false);
   const { pending, error, run } = useTask();
 
   useEffect(() => () => client.cancelLogin(), [client]);
   return (
-    <FormSection title={text.connect} description={request ? undefined : text.serverHelp}>
-      {request ? (
-        <Approval request={request} done={done} restart={() => setRequest(undefined)} />
+    <FormSection
+      title={refresh ? text.refreshTitle : text.connect}
+      description={confirm ? text.refreshApproved : request ? undefined : refresh ? text.refreshHelp : text.serverHelp}
+    >
+      {confirm ? (
+        <form
+          autoComplete="off"
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const password = String(new FormData(event.currentTarget).get('password'));
+            run(() => client.unlockSynced(password));
+          }}
+        >
+          <Field name="password" type="password" label={text.password} required />
+          <Failure message={error} />
+          <Button type="submit" disabled={pending}>
+            {text.unlock}
+          </Button>
+        </form>
+      ) : request ? (
+        <Approval
+          request={request}
+          done={(password) => (password ? setConfirm(true) : done())}
+          restart={() => setRequest(undefined)}
+        />
       ) : (
         <form
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             run(async () => {
-              const challenge = await client.startLogin(trustedUrl(address));
+              const challenge = await client.startLogin(trustedUrl(address), refresh ? 'refresh' : undefined);
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))
                   throw Error(text.pairingUnavailable);
@@ -208,6 +240,7 @@ export function SignIn({ server, done }: { server?: string; done: () => void }) 
             name="server"
             type="url"
             value={address}
+            readOnly={refresh}
             onChange={(event) => setAddress(event.currentTarget.value)}
             disabled={pending}
             placeholder="https://vault.example.org"
@@ -220,7 +253,7 @@ export function SignIn({ server, done }: { server?: string; done: () => void }) 
         </form>
       )}
       <FormActions>
-        <Button variant="ghost" onClick={done}>
+        <Button variant="ghost" disabled={pending} onClick={done}>
           {text.cancel}
         </Button>
       </FormActions>

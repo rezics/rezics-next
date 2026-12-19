@@ -5,10 +5,11 @@ import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { Failure, Field, Prompt, Value, date, statuses, useClient, useTask } from './ui';
+import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { SignIn } from './sign-in';
 import { download } from './files';
-import { security, text } from './messages';
+import { security, syncLabel, text } from './messages';
 
 export function Revoke({ label, action }: { label: string; action: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
@@ -118,7 +119,7 @@ export function Settings({ state }: { state: State }) {
         ) : (
           <>
             <div className="grid gap-1 rounded-xl bg-muted p-4">
-              <strong role="status">{statuses[state.status]}</strong>
+              <strong role="status">{syncLabel(state)}</strong>
               <p>{state.server}</p>
               {state.lastSync && (
                 <p>
@@ -172,19 +173,123 @@ export function Settings({ state }: { state: State }) {
           {text.export}
         </Button>
       </FormSection>
-      <Security />
+      <Security state={state} />
     </article>
   );
 }
 
-function Security() {
+export function PasswordNotice({ state }: { state: State }) {
+  const [open, setOpen] = useState(false);
+  const change = state.passwordChange;
+  if (!change) return null;
+  if (change === 'pending')
+    return (
+      <p className="pt-2 text-sm" role="status">
+        {security.waiting}
+      </p>
+    );
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
+      <p role="status">{security.conflict}</p>
+      {state.signedIn ? (
+        <Button variant="outline" className="ui-touch-target" onClick={() => setOpen(true)}>
+          {security.review}
+        </Button>
+      ) : (
+        <p>{security.reconnect}</p>
+      )}
+      {open && state.signedIn && (
+        <Prompt title={security.review} description={security.reviewHelp} close={() => setOpen(false)}>
+          <PasswordDecision key={change.review} review={change.review} />
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
+function PasswordDecision({ review }: { review: string }) {
+  const client = useClient();
+  const [choice, setChoice] = useState('');
+  const [recovery, setRecovery] = useState(false);
+  const { error, pending, run } = useTask();
+  return (
+    <form
+      autoComplete="off"
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!choice) return;
+        const data = new FormData(event.currentTarget);
+        const password = String(data.get('password'));
+        run(() =>
+          client.resolvePassword(
+            review,
+            choice === 'synced'
+              ? { use: 'synced', password }
+              : {
+                  use: 'device',
+                  password: recovery ? password.trim() : password,
+                  recovery,
+                  devicePassword: String(data.get('device')),
+                },
+          ),
+        );
+      }}
+    >
+      <Label className="grid gap-2">
+        {security.use}
+        <NativeSelect
+          className="w-full"
+          required
+          value={choice}
+          disabled={pending}
+          onChange={(event) => {
+            setChoice(event.target.value);
+            setRecovery(false);
+          }}
+        >
+          <option value="" disabled>
+            {security.choose}
+          </option>
+          <option value="synced">{security.synced}</option>
+          <option value="device">{security.device}</option>
+        </NativeSelect>
+      </Label>
+      {choice && (
+        <>
+          <p className="text-sm">{choice === 'device' ? security.useDevice : security.useSynced}</p>
+          {choice === 'device' && (
+            <Label className="ui-touch-target">
+              <Checkbox checked={recovery} disabled={pending} onCheckedChange={setRecovery} />
+              {text.useRecovery}
+            </Label>
+          )}
+          <Field
+            key={choice + recovery}
+            type="password"
+            label={recovery ? text.recovery : security.syncedPassword}
+            name="password"
+            required
+          />
+          {choice === 'device' && <Field type="password" label={security.devicePassword} name="device" required />}
+        </>
+      )}
+      <Failure message={error} />
+      <Button type="submit" disabled={pending || !choice}>
+        {security.confirm}
+      </Button>
+    </form>
+  );
+}
+
+function Security({ state }: { state: State }) {
   const client = useClient();
   const [mode, setMode] = useState<'change' | 'forget'>();
   const [changed, setChanged] = useState(false);
   const { pending, error, run } = useTask();
   return (
     <FormSection title={security.change} description={security.detail}>
-      {changed && <p role="status">{security.changed}</p>}
+      {changed && !state.passwordChange && <p role="status">{security.changed}</p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => setMode('change')}>
           {security.change}

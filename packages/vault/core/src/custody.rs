@@ -200,6 +200,17 @@ impl Session {
         Ok(Self { owner, key })
     }
 
+    pub fn confirm(&self, profile: Profile, password: &str, recovery: bool) -> Result<()> {
+        if self.owner.id != profile.owner.id || self.owner.public_key != profile.owner.public_key {
+            return Err(UNLOCK);
+        }
+        let candidate = Self::unlock(profile, password, recovery)?;
+        if candidate.public_signing_key()? != self.public_signing_key()? {
+            return Err(UNLOCK);
+        }
+        Ok(())
+    }
+
     pub fn rewrap(&self, password: &str) -> Result<String> {
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
