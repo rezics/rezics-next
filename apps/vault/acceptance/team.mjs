@@ -44,23 +44,21 @@ await fixture(async (ctx) => {
   const id = sql("SELECT id FROM vault_profiles WHERE account='writer@example.invalid'");
   assert.ok(id);
   await click(a, 'Access and activity');
-  async function share(scope, writeHistory) {
+  async function share(scope, { write, history } = {}) {
     await field(a, 'Recipient profile ID').fill(id);
     await a
       .locator('select')
       .filter({ has: a.locator('option', { hasText: 'Entire vault' }) })
       .selectOption({ label: scope });
-    if (writeHistory) {
-      await a.getByRole('checkbox', { name: 'Allow editing' }).click();
-      await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();
-    }
+    if (write) await a.getByRole('checkbox', { name: 'Allow editing' }).click();
+    if (history) await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();
     await click(a, 'Review access');
     await dialog(a).getByRole('checkbox').click();
     await click(dialog(a), 'Grant access');
     await dialog(a).waitFor({ state: 'hidden' });
   }
 
-  await share('Entire vault', true);
+  await share('Entire vault', { write: true, history: true });
   await row(b, 'Changed login').waitFor();
   await click(b, 'History');
   const commits = b.locator('select').filter({ has: b.locator('option', { hasText: '#3 ·' }) });
@@ -87,7 +85,7 @@ await fixture(async (ctx) => {
   );
 
   await click(a, 'Access and activity');
-  await share('Shared login', false);
+  await share('Shared login');
   await click(b, 'All items');
   await row(b, 'Shared login').click();
   await button(b, 'Edit').waitFor();
@@ -102,6 +100,14 @@ await fixture(async (ctx) => {
   await dialog(a).waitFor({ state: 'hidden' });
   await b.context().setOffline(false);
   const recover = 'Recover unpublished edits';
+  async function recoverPrivately(...titles) {
+    await click(b, recover);
+    await click(dialog(b), recover);
+    await click(b, 'I saved the code');
+    for (const title of titles) await row(b, title).waitFor();
+    await shown(b, 'Synced');
+    assert.equal(sql("SELECT count(*) FROM vault_grants WHERE vault<>'" + source + "' AND recipient<>'" + id + "'"), '0');
+  }
   await button(b, recover).waitFor();
   await row(b, 'Shared login').click();
   assert.equal(await button(b, 'Edit').count(), 0);
@@ -109,15 +115,49 @@ await fixture(async (ctx) => {
   const remaining = b.locator('select').filter({ has: b.locator('option', { hasText: '#6 ·' }) });
   await remaining.waitFor();
   assert.equal(await remaining.locator('option').count(), 1);
-  await click(b, recover);
-  await click(dialog(b), recover);
-  await click(b, 'I saved the code');
-  await row(b, 'Private draft').waitFor();
-  await shown(b, 'Synced');
+  await recoverPrivately('Private draft');
   assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '6');
   assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '1');
-  assert.equal(sql("SELECT count(*) FROM vault_grants WHERE vault<>'" + source + "' AND recipient<>'" + id + "'"), '0');
   console.info(
     'Passed · withdrawing whole-vault access preserves a read grant and recovers the offline edit privately',
   );
+
+  // A new item is outside the surviving item grant. Its previous version will become
+  // inaccessible when the owner replaces the whole-vault grant without history.
+  await share('Entire vault', { write: true, history: true });
+  await click(a, 'All items');
+  await save(a, 'Second account');
+  await field(b, 'Vault').selectOption(source);
+  await row(b, 'Second account').click();
+  await b.context().setOffline(true);
+  await save(b, 'Offline draft', 'Edit');
+  await save(b, 'Dependent draft', 'Edit');
+  await row(b, 'Shared login').click();
+  await save(b, 'Independent update', 'Edit');
+
+  await save(a, 'Owner update', 'Edit');
+  await shown(a, 'Synced');
+  await click(a, 'Access and activity');
+  await share('Entire vault', { write: true });
+  await click(a, 'All items');
+
+  // The first edit is denied once. The dependent edit stays local while a later,
+  // unrelated edit in the same vault reaches the owner without manual sync.
+  const uploads = [];
+  function recordUpload(response) {
+    if (response.request().method() === 'POST' && response.url() === ctx.sync + '/v1/vaults/' + source + '/commits')
+      uploads.push(response.status());
+  }
+  b.on('response', recordUpload);
+  await b.context().setOffline(false);
+  await row(b, 'Owner update').waitFor();
+  await button(b, recover).waitFor();
+  await row(a, 'Independent update').waitFor();
+  b.off('response', recordUpload);
+  assert.deepEqual(uploads, [403, 200]);
+  assert.equal(sql("SELECT actor FROM vault_commits WHERE vault='" + source + "' ORDER BY seq DESC LIMIT 1"), id);
+  await recoverPrivately('Offline draft', 'Dependent draft');
+  assert.equal(await row(b, 'Independent update').count(), 0);
+  assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '2');
+  console.info('Passed · a hidden parent isolates only dependent drafts and independent edits still sync');
 });
