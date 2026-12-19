@@ -1,11 +1,13 @@
 import { activityMessages } from './activity-messages';
 import { appDirectoryMessages } from './app-directory-messages';
+import { accountDataMessages } from './account-data-messages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   AtSign,
   Bot,
   Building2,
   CodeXml,
+  FileDown,
   FileText,
   Fingerprint,
   History,
@@ -73,6 +75,7 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
           </>
         ) : null}
         <AccountTaskLink href="/account/rename" icon={AtSign} title={m.auth_home_rename()} />
+        <AccountTaskLink href="/data" icon={FileDown} title={accountDataMessages(locale).heading} />
         <AccountTaskLink href="/privacy-contact" icon={FileText} title={m.auth_privacy_contact_heading()} />
         <AccountTaskLink
           href="/account/delete"

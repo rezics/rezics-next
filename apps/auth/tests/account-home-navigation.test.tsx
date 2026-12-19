@@ -40,6 +40,7 @@ test('the account shell and signed-out guide disclose only fixed destinations wi
         '/activity',
         '/apps',
         '/automated/new',
+        '/data',
         '/developers',
         '/device',
         '/login',

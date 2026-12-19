@@ -70,7 +70,7 @@ function client(value: unknown): value is Client {
   );
 }
 
-function inventory(value: unknown): value is Inventory {
+export function isDeveloperInventory(value: unknown): value is Inventory {
   if (!record(value) || !identifier(value.account_id) || !Array.isArray(value.apps) || value.apps.length > clientLimit)
     return false;
   const names = new Map<string, string>();
@@ -86,7 +86,7 @@ function inventory(value: unknown): value is Inventory {
 
 export async function developerRequest(command: Command, signal: AbortSignal): Promise<Result> {
   const result = await authPostBounded('/developer/apps', command, 96 * 1024, signal);
-  if (result.ok && inventory(result.body)) return { kind: 'ready', inventory: result.body };
+  if (result.ok && isDeveloperInventory(result.body)) return { kind: 'ready', inventory: result.body };
   if (!result.ok && record(result.body) && typeof result.body.error === 'string') {
     if (result.status === 401) return { kind: 'signedOut' };
     if (result.status === 403) return { kind: 'denied' };
