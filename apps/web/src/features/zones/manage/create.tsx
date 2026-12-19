@@ -31,6 +31,19 @@ import { CreateNavigationGuard } from './create-navigation';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
 import { hasValidOwnerCsrfToken, type OwnerCapture, type OwnerLifetime } from '../editor/owner-lifetime';
 
+// Only describe the paths in the bundled starters. These labels never enter the saved configuration.
+const starterPageLabels = new Map<string, typeof m.zone_home>([
+  ['editions', m.subject_editions],
+  ['works', m.subject_works],
+  ['add-ons', m.zones_create_addons],
+  ['releases', m.subject_releases],
+  ['volumes', m.book_contents_manga_volumes],
+  ['films', m.discover_films],
+  ['series', m.discover_tv],
+  ['book-series', m.work_franchise_kind_book_series],
+  ['creative-works', m.zones_create_series],
+]);
+
 type NamedCommand = Pick<DuplicateCommand, 'labels' | 'primaryLanguage' | 'key'>;
 
 type DraftProps = {
@@ -384,13 +397,20 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   </Field>
                   <div aria-live="polite" aria-atomic="true">
                     {selectedStarter ? (
-                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2">
+                      <div className="min-w-0 space-y-2 rounded-lg bg-muted/50 p-3">
                         <h2 className="text-sm font-medium">{m.rw_curation_starter_pages({}, options)}</h2>
-                        <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-sm" dir="ltr">
+                        <ul className="grid min-w-0 gap-2 text-sm">
                           {selectedStarter.routes.map((route) => (
-                            <li key={route} className="flex min-w-0 items-start gap-1.5">
-                              <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                              {route ? <code className="select-text">/{route}</code> : m.zone_home({}, options)}
+                            <li key={route} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                              {route ? (
+                                <>
+                                  <span>{starterPageLabels.get(route)?.({}, options)}</span>
+                                  <code dir="ltr" className="ms-auto select-text text-xs text-muted-foreground">
+                                    /{route}
+                                  </code>
+                                </>
+                              ) : m.zone_home({}, options)}
                             </li>
                           ))}
                         </ul>

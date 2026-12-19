@@ -273,9 +273,11 @@ On narrow screens row actions follow the name. Trash omits reader and editor lin
 open My Zones from Account tools and Create Zone from the shell’s Create menu or the owner directory.
 Only Create Zone is current on the creation route. Creation and configuration both link back to My Zones
 through the existing departure guards. Staying keeps the draft and returns focus to the initiating control.
+When opening the editor from a later Active page, keep its opaque cursor in `listCursor`. My Zones returns
+to that page under fresh owner admission. Reader and saved preview links omit the private list position.
 
-Before the name fields, the starter picker announces Home and the selected starter’s exact page paths in order,
-using only the bundled definitions. These paths are an outline. Opening saved pages still requires a confirmed creation
+Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
+in order. Pair each bundled path with a localized description of the page. These labels are only for choosing a starter. These paths are an outline. Opening saved pages still requires a confirmed creation
 and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
 owned layout keeps its source revision and starts with empty names, without a starter choice.
 
@@ -626,6 +628,8 @@ return `400 invalid_cursor`; incompatible ordering versions return `409 stale_cu
 
 Web groups each name with its disclosed primary language, introduction and section links. A stale or
 invalid listing cursor offers the first page in the same language and directory, without stale entries.
+On a configured directory, changing the language or paging the directory keeps the current composition cursor
+separate from the listing cursor. An already restarted composition drops its obsolete cursor.
 Opening a Zone or one of its sections records the exact browser history entry and the Zone identity for focus
 return. Back re-reads that directory window before restoring focus to its current Open Zone link. If the row
 is absent, focus goes to the directory heading when the directory remains available. Focus movement during
@@ -652,6 +656,10 @@ The adapter reads only the requested current Zone keys and their native account 
 read snapshot. Active private heads retain a false public floor for explicit read grants; deleted, purged,
 root-withheld, missing and inactive-owner heads are absent. Owner identity never grants an action, and no
 source reads or source permissions are inferred from this metadata.
+
+Show the saved name and visibility above the draft. Provide direct keyboard jumps to the page selector,
+sources, save and visibility controls, and saved preview. Images and header settings open together under Pages.
+Keep deletion and its consequences at the end, with Restore directly available after deletion.
 
 The page edits one primary name with optional translations, up to 16 sorted relative routes including the required empty
 home route, and each document through the common registry-derived Puck composition editor. Page appearance

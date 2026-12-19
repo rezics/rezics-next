@@ -53,11 +53,17 @@ export function savedReaderJourney(
       const view = within(canvasElement);
       const preview = await view.findByRole('button', { name: m.zone_editor_preview() });
       await expect(preview).toBeEnabled();
+      const shortcuts = within(view.getByRole('navigation', { name: m.rwzonespot_on_this_page() }));
+      await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_pages() }));
+      await expect(view.getByRole('heading', { name: m.zone_editor_pages() })).toHaveFocus();
+      await userEvent.click(view.getByText(m.zone_editor_appearance(), { selector: 'summary' }));
       const mode = view.getByRole('combobox', { name: m.zone_editor_header_mode() });
       const nextMode =
         mode.querySelector('option:checked')?.getAttribute('value') === 'replace' ? 'auto-hide' : 'replace';
       await userEvent.selectOptions(mode, nextMode);
       await expect(preview).toBeDisabled();
+      await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_changes() }));
+      await expect(view.getByRole('heading', { name: m.zone_editor_changes() })).toHaveFocus();
       await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
       await view.findByText(m.zone_editor_saved());
 

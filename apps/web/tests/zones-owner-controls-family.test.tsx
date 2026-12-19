@@ -163,7 +163,9 @@ test('complete active/trash family retains full names, exact UTC deadlines, fall
           }
         } else {
           const primary = rows[0]!.querySelector('a[data-slot="list-row-link"]')!;
-          expect(primary.getAttribute('href')).toBe(zonePaths(locale, fixtureZoneId).edit);
+          const editor = new URL(primary.getAttribute('href')!, 'https://site.test');
+          expect(editor.pathname).toBe(zonePaths(locale, fixtureZoneId).edit);
+          expect(editor.searchParams.get('listCursor')).toBe(cursor);
           expect(primary.getAttribute('aria-label')).toBe(m.zones_owner_configure_named({ title: longName }, local));
           expect(link(rows[0]!, m.zones_owner_open({}, local)).getAttribute('href')).toBe(
             zonePaths(locale, fixtureZoneId).reader,
@@ -737,6 +739,11 @@ test('editor lifecycle controls keep complete delete and restore labels after an
   try {
     await view.show(<ZoneConfigurationEditor session={session} locale="en" />);
     const remove = button(view.host, m.zone_lifecycle_delete({}, options));
+    const disclosure = remove.closest('details')!;
+    expect(disclosure.open).toBe(false);
+    await settle(() => disclosure.querySelector('summary')!.click());
+    expect(disclosure.open).toBe(true);
+    expect(disclosure.textContent).toContain(m.zones_owner_confirm_description({}, options));
     expect(remove.disabled).toBe(false);
     await settle(() => remove.click());
     expect(button(view.host, m.zone_lifecycle_restore({}, options)).disabled).toBe(false);

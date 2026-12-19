@@ -51,6 +51,16 @@
   overflow: visible;
 }
 
+[data-zone-directory-entry] [data-discovery-card='tile'] > ul {
+  gap: 0.25rem 0.75rem;
+
+  & a {
+    padding-inline: 0;
+    text-align: start;
+    text-underline-offset: 0.25rem;
+  }
+}
+
 @container (max-width: 25rem) {
   [data-zone-directory-entry] [data-discovery-card='tile'] > div:first-child {
     grid-template-columns: minmax(0, 1fr) auto auto;

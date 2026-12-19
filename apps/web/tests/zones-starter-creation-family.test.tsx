@@ -241,8 +241,8 @@ test('independent visits associate only their own localized starter label/help a
     await choose(first.host);
     expect([...preview.querySelectorAll('li')].map((page) => page.textContent)).toEqual([
       m.zone_home(),
-      '/editions',
-      '/works',
+      `${m.subject_editions()}/editions`,
+      `${m.subject_works()}/works`,
     ]);
     expect(preview.querySelector('a')).toBeNull();
     expect(first.host.textContent!.indexOf('/editions')).toBeLessThan(

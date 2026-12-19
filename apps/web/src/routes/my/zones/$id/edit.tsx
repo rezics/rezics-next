@@ -24,12 +24,13 @@ function ZoneConfigurationRoute() {
   const { id } = Route.useParams();
   const locale = getLocale();
   const location = useLocation();
+  const listCursor = new URLSearchParams(location.searchStr).get('listCursor');
   const { initial, requestedOwner, loadedFor } = Route.useLoaderData();
   const readMatchesRoute =
     loadedFor.id === id && loadedFor.locale === locale && loadedFor.search === JSON.stringify(location.search ?? {});
   return (
     <div className="min-w-0 space-y-3">
-      <MyZonesLink locale={locale} />
+      <MyZonesLink locale={locale} {...(listCursor ? { listCursor } : {})} />
       <ZoneEditorRoute
         key={`${id}:${locale}`}
         id={id}
