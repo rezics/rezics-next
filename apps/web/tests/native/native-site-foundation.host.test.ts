@@ -87,7 +87,7 @@ nativeTest(
 
     await page.goto(localizedUrl('fr', '?source=localized-shell&view=overview'), { waitUntil: 'domcontentloaded' });
     await ready(page);
-    await page.locator('[data-shell-guest-menu]').press('Enter');
+    await page.locator('#phone-account-menu-button').press('Enter');
     const switcher = page.getByRole('button', { name: /langue/i });
     await switcher.focus();
     await page.keyboard.press('Enter');
@@ -106,7 +106,7 @@ nativeTest(
     const returnTo = `${subject.paths.fr}?next=exact%20destination&view=overview`;
     await page.goto(`${stack.web}${returnTo}`, { waitUntil: 'domcontentloaded' });
     await ready(page);
-    const account = page.locator('[data-shell-guest-menu]');
+    const account = page.locator('#phone-account-menu-button');
     await account.focus();
     await page.keyboard.press('Enter');
     const signIn = page.getByRole('dialog').getByRole('link', { name: /se connecter/i });
@@ -162,7 +162,7 @@ nativeTest(
           expect(await page.getByRole('button', { name: 'Navigation einklappen', exact: true }).isVisible()).toBe(true);
         }
 
-        const account = page.locator('#account-menu-button');
+        const account = page.locator(width < 768 ? '#phone-account-menu-button' : '#account-menu-button');
         await account.press('Enter');
         const language = page.getByRole('button', { name: /sprache/i });
         await language.focus();
