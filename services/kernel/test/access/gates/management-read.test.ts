@@ -148,6 +148,64 @@ afterAll(async () => {
   await pool.end();
 });
 
+test('staff activity keeps tied receipts distinct, excludes private grants and discloses only authorized review text', async () => {
+  const audit = 'staff:read_audit';
+  const verify = 'account:verify_agent';
+  const reader = newId(0x1234);
+  await fixture.account(reader);
+  const targetId = fixture.actorId;
+  const read = async (filters: Record<string, string> = {}, scopes = [audit]) =>
+    kernel.handle(
+      new Request(
+        `http://kernel.test/v1/platform/staff/audit?${new URLSearchParams({ actorId: reader, limit: '1', ...filters })}`,
+        { headers: { authorization: `Bearer ${await bearer(reader, scopes)}` } },
+      ),
+    );
+  await grant(reader, action);
+  expect((await read()).status).toBe(403);
+  await grant(reader, audit);
+  expect((await read({}, [action])).status).toBe(403);
+
+  const subject = { kind: 'account', id: targetId };
+  const reject = 'access.agent-verification.reject';
+  const create = 'access.grant.create';
+  const insert = async (kind: string, value: unknown) =>
+    pool.query(
+      `INSERT INTO core.receipt
+        (partition_no,principal_kind,principal_id,command_kind,idempotency_key,request_digest,
+         epoch,position,transaction_id,response,created_at)
+       VALUES (0,'account',$1,$2,$3,decode(repeat('00',32),'hex'),1,1,$4,$5,'2026-12-10T13:42:00.000123Z')`,
+      [reader, kind, crypto.randomUUID(), newId(0), JSON.stringify(value)],
+    );
+  await insert(create, { subject, resource: fixture.resource, actions: ['private:action'] });
+  await insert(create, { subject, resource: GLOBAL_CONTEXT, actions: [action] });
+  await insert(reject, { accountId: targetId, reason: 'Insufficient proof', statement: 'Private evidence' });
+
+  const response = await read();
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  const first = await response.json();
+  expect(first.next).toBeString();
+  expect((await read({ cursor: first.next, targetId })).status).toBe(400);
+  const second = await (await read({ cursor: first.next })).json();
+  expect(second.next).toBeNull();
+  const items = [...first.items, ...second.items];
+  expect(items.map((item) => item.action).sort()).toEqual([reject, create]);
+  for (const item of items) {
+    expect(item).toMatchObject({ actorId: reader, targetId, reason: null, at: '2026-12-10T13:42:00.000123Z' });
+    expect(item.permissions).toEqual(item.action === create ? [action] : []);
+    expect(item).not.toHaveProperty('statement');
+  }
+  await grant(reader, verify);
+  await grant(reader, 'gate:any');
+  const filters = { targetId, action: reject };
+  expect((await (await read(filters)).json()).items[0].reason).toBeNull();
+  const review = await (await read(filters, [audit, verify])).json();
+  expect(review.items).toHaveLength(1);
+  expect(review.items[0]).toMatchObject({ reason: 'Insufficient proof', action: reject });
+  expect(JSON.stringify(review)).not.toContain('Private evidence');
+});
+
 describe('Exact current direct Global exposure management authority reads bounded installed groups and genuine temporal opening state without conflating viewer admission with public configuration', () => {
   test('requires the exact nonanonymous scope and direct Global grant for actor and current principal', async () => {
     const mounted = kernel.routes.find((route) => route.path === '/v1/platform/exposure/management');

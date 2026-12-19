@@ -51,7 +51,8 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
 
   return pg`
     WITH candidates AS MATERIALIZED (
-      SELECT created_at, transaction_id, partition_no, principal_id, command_kind, response
+      SELECT created_at, transaction_id, partition_no, principal_id, command_kind, response,
+             CASE WHEN command_kind LIKE 'access.grant.%' THEN response->'actions' END AS granted
       FROM core.receipt WHERE ${and(where)}
       ORDER BY created_at DESC, transaction_id DESC, partition_no DESC LIMIT ${window + 1}
     )
@@ -71,13 +72,18 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
            CASE WHEN ${showReasons}::boolean AND command_kind IN
                 ('access.agent-verification.approve', 'access.agent-verification.reject', 'access.agent-verification.revoked')
                 THEN left(response->>'reason', 500) END AS reason,
-           nullif(coalesce(response#>>'{subject,role}', response->>'subjectRole'), '') AS "subjectRole",
-           left(response->>'role', 128) AS role,
-           ARRAY(SELECT left(response->'actions'->>i, 128)
-                 FROM generate_series(0, least(8, coalesce(jsonb_array_length(response->'actions'), 0)) - 1) i
+           CASE WHEN command_kind LIKE 'access.grant.%' OR command_kind LIKE 'access.role-grant.%'
+                THEN nullif(coalesce(response#>>'{subject,role}', response->>'subjectRole'), '') END AS "subjectRole",
+           CASE WHEN command_kind LIKE 'access.role-grant.%' THEN left(response->>'role', 128) END AS role,
+           ARRAY(SELECT left(granted->>i, 128)
+                 FROM generate_series(0, least(8, coalesce(jsonb_array_length(granted), 0)) - 1) i
                  ORDER BY i) AS permissions,
-           greatest(0, jsonb_array_length(response->'actions') - 8) AS omitted,
-           response->>'tier' AS tier, coalesce(response->>'securityRevision',response->>'revision',response->>'head') AS revision
+           greatest(0, jsonb_array_length(granted) - 8) AS omitted,
+           CASE WHEN command_kind = 'access.account.set_rate_tier' THEN response->>'tier' END AS tier,
+           CASE WHEN command_kind LIKE 'content.%' THEN coalesce(response->>'securityRevision', response->>'revision')
+                WHEN command_kind = 'subject.decide' THEN response->>'revision'
+                WHEN command_kind IN ('definitions.activate', 'definition_catalogues.activate')
+                THEN response->>'head' END AS revision
     FROM candidates ORDER BY created_at DESC, transaction_id DESC, partition_no DESC`.compile();
 }
 
@@ -103,14 +109,10 @@ export async function staffAuditPage(
   }
   const last = rows[inspected - 1];
   const continuation = last && rows.length > inspected ? [last.at, last.transaction, last.partition] : null;
+  const accountTarget = ({ action, targetId }: Pick<Candidate, 'action' | 'targetId'>) =>
+    action.startsWith('access.') && !action.startsWith('access.exposure.') && routeOf(targetId) !== null;
   const ids = [
-    ...new Set(
-      selected.flatMap(({ action, actorId, targetId }) =>
-        action.startsWith('access.') && !action.startsWith('access.exposure.') && routeOf(targetId) !== null
-          ? [actorId, targetId]
-          : [actorId],
-      ),
-    ),
+    ...new Set(selected.flatMap((item) => (accountTarget(item) ? [item.actorId, item.targetId] : [item.actorId]))),
   ];
   const identities = await readPublicIdentities(
     client,
@@ -125,7 +127,7 @@ export async function staffAuditPage(
   const items = selected.map(({ transaction: _transaction, partition: _partition, ...item }) => ({
     ...item,
     actorHandle: handles.get(item.actorId) ?? null,
-    targetHandle: handles.get(item.targetId) ?? null,
+    targetHandle: accountTarget(item) ? (handles.get(item.targetId) ?? null) : null,
   }));
   return { items, continuation };
 }
