@@ -16,7 +16,9 @@ Changing either filter restarts without a cursor. Previous and browser return re
 The page returns the current viewer, applied filters and owner-admitted page actions. Mention pages allow explicit
 individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
-whole page. Empty pages may still offer continuation. A sparse page can still have visible notices on later pages.
+whole page. Next replaces the displayed page, including when it is sparse. Only an empty first page of All without
+Mention or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
+when an older page fails. Retry stays in the same keyboard position as Next.
 
 In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
 Keep the definition, contribution references and exact times on the proof page. The link to all achievements

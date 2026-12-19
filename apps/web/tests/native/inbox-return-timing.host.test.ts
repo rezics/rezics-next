@@ -199,7 +199,7 @@ async function visit(f: Fixture, seed: Seed, ordinal: number, [device, overlap]:
     const inbox = inboxAddress(page, f);
     await sameWindow(page, seed.first);
     await badge(page, total);
-    const more = page.getByRole('button', { name: 'Load more', exact: true });
+    const more = page.getByRole('button', { name: 'Next', exact: true });
     await view(more).toBeEnabled();
     await frame(page);
     mark('first');

@@ -174,7 +174,7 @@ nativeTest(
     await openInbox(alicePage);
     const firstRows = inboxRows(alicePage);
     await browserExpect(firstRows).toHaveCount(20);
-    await browserExpect(alicePage.getByRole('button', { name: 'Load more', exact: true })).toBeVisible();
+    await browserExpect(alicePage.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
     const firstPageIds = await firstRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-notice-id')));
     const nativeFirstPage = initialPages[0]!.items;
     expect([...firstPageIds].sort()).toEqual(nativeFirstPage.map(({ id }) => id).sort());
@@ -202,7 +202,7 @@ nativeTest(
     const initialMentionRow = alicePage.locator(`[data-notice-id="${initialMentionNotice.id}"]`);
     const mentionOnFirstPage = nativeFirstPage.some(({ id }) => id === initialMentionNotice.id);
     if (mentionOnFirstPage) await browserExpect(initialMentionRow).toHaveAttribute('data-kind', 'mention');
-    await alicePage.getByRole('button', { name: 'Load more', exact: true }).click();
+    await alicePage.getByRole('button', { name: 'Next', exact: true }).click();
     await browserExpect(firstRows).toHaveCount(1);
     expect(await firstRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-notice-id')))).toEqual(
       initialPages[1]!.items.map(({ id }) => id),

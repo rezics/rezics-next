@@ -181,7 +181,7 @@ export const confirmedLoadedReconciliation: Story = {
     ];
     await expect(rowState(await list())).toEqual([[newest, 'true']]);
     await expect(journey.reads).toEqual([undefined]);
-    await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
+    await userEvent.click(main.getByRole('button', { name: m.inbox_next_page() }));
     await waitFor(async () => expect(rowState(await list())).toEqual(unread));
     await expect(journey.reads).toEqual([undefined, continuation]);
     await expect(journey.writes).toHaveLength(0);
@@ -227,13 +227,13 @@ export const confirmedLoadedReconciliation: Story = {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual([href, href]);
-    await expect(main.getByRole('button', { name: m.inbox_load_more() })).toBeEnabled();
+    await expect(main.getByRole('button', { name: m.inbox_next_page() })).toBeEnabled();
     // A filter starts a fresh first page. The newer notification was outside the original range.
     await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_unread() }));
     await main.findByText(m.rwnoticeseen_remaining());
     await expect(rowState(await list())).toEqual([[newest, 'true']]);
     await expect(within(await list()).getByRole('link')).toHaveAttribute('href', href);
-    await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
+    await userEvent.click(main.getByRole('button', { name: m.inbox_next_page() }));
     await main.findByText(m.rwnoticeseen_accepted());
     await main.findByText(m.inbox_triage_no_unread_loaded());
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
@@ -288,7 +288,7 @@ export const confirmedLoadedReconciliation: Story = {
     await expect(journey.reads).toEqual(readsBeforeRetiredCompletion);
     await expect(main.queryByText(m.inbox_triage_marked())).toBeNull();
 
-    await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
+    await userEvent.click(main.getByRole('button', { name: m.inbox_next_page() }));
     await waitFor(async () => expect(rowState(await list())).toEqual(unread));
     await userEvent.click(main.getByRole('button', { name: m.inbox_triage_mark_older() }));
     await waitFor(() => expect(journey.writes).toHaveLength(5));

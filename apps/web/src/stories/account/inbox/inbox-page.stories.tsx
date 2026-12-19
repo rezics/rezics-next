@@ -149,12 +149,13 @@ export const Preparing: Story = {
   name: 'Service unavailable (503)',
   render: () => <InboxStory fixture="preparing" />,
   play: async ({ canvasElement }) => {
-    const status = await within(canvasElement).findByRole('status');
+    const status = (await within(canvasElement).findByText(m.inbox_unavailable())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-status', '503');
-    await within(status).findByRole('button', { name: m.inbox_retry() });
     await expect(within(canvasElement).queryByText(m.inbox_empty())).toBeNull();
-    await within(status).findByText(m.inbox_unavailable());
-    await expect(within(status).getByRole('button', { name: m.inbox_retry() })).toBeEnabled();
+    await expect(within(canvasElement).getByRole('button', { name: m.inbox_retry() })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await expect(within(status).queryByText(m.inbox_preparing())).toBeNull();
     await expect(within(status).queryByText(m.settings_retry_wait())).toBeNull();
   },
@@ -172,14 +173,13 @@ export const RetryAfterRecovery: Story = {
   render: () => <WaitingInboxStory />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const status = await view.findByRole('status');
+    const status = (await view.findByText(m.inbox_unavailable())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-code', 'deadline_exceeded');
     await expect(status).toHaveAttribute('data-retry-after', '2');
-    await within(status).findByText(m.inbox_unavailable());
     await within(status).findByText(m.settings_retry_wait());
-    const retry = within(status).getByRole('button', { name: m.inbox_retry() });
-    await expect(retry).toBeDisabled();
-    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 5000 });
+    const retry = within(canvasElement).getByRole('button', { name: m.inbox_retry() });
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
     await expect(inboxReadRecoveryStory.reads).toBe(1);
     await expect(view.queryByText(m.inbox_empty())).toBeNull();
     await userEvent.click(retry);
@@ -192,19 +192,19 @@ export const Closed: Story = {
   name: 'Inbox closed',
   render: () => <InboxStory fixture="closed" />,
   play: async ({ canvasElement }) => {
-    const status = await within(canvasElement).findByRole('status');
+    const status = (await within(canvasElement).findByText(m.inbox_closed())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-status', '403');
     await expect(status).toHaveAttribute('data-response-code', 'platform_closed');
-    await within(status).findByRole('button', { name: m.inbox_retry() });
+    await within(canvasElement).findByRole('button', { name: m.inbox_retry() });
   },
 };
 export const UnavailableOperation: Story = {
   name: 'Inbox unavailable',
   render: () => <InboxStory fixture="unavailable-operation" />,
   play: async ({ canvasElement }) => {
-    const status = await within(canvasElement).findByRole('status');
+    const status = (await within(canvasElement).findByText(m.inbox_unavailable())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-status', '500');
-    await within(status).findByRole('button', { name: m.inbox_retry() });
+    await within(canvasElement).findByRole('button', { name: m.inbox_retry() });
     await expect(within(canvasElement).queryByText(m.inbox_empty())).toBeNull();
   },
 };
@@ -294,7 +294,7 @@ export const LargeInboxPagination: Story = {
       );
     const first = await readRows();
     await expect(first).toHaveLength(INBOX_PAGE_SIZE);
-    await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
+    await userEvent.click(main.getByRole('button', { name: m.inbox_next_page() }));
     await waitFor(async () => {
       const rows = await readRows();
       await expect(rows).toHaveLength(INBOX_PAGE_SIZE);
@@ -422,18 +422,18 @@ async function rejectedContinuation({ canvasElement }: { canvasElement: HTMLElem
   const main = within(await inboxMain(canvasElement));
   await main.findByRole('list', { name: m.inbox_heading() });
   await expect(main.queryByRole('button', { name: m.inbox_start_first_page() })).toBeNull();
-  const loadMore = await main.findByRole('button', { name: m.inbox_load_more() });
+  const loadMore = await main.findByRole('button', { name: m.inbox_next_page() });
   await waitFor(() => expect(loadMore).toBeEnabled());
   await userEvent.click(loadMore);
-  const status = await main.findByRole('status');
+  const status = (await main.findByText(m.inbox_unavailable())).closest('section')!;
   await expect(status).toHaveAttribute('data-response-status', '409');
   await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
   await expect(main.queryByText(m.inbox_empty())).toBeNull();
-  const retry = within(status).getByRole('button', { name: m.inbox_retry() });
-  const restart = within(status).getByRole('button', { name: m.inbox_start_first_page() });
-  await expect(retry).toBeDisabled();
+  const retry = main.getByRole('button', { name: m.inbox_retry() });
+  const restart = main.getByRole('button', { name: m.inbox_start_first_page() });
+  await expect(retry).toHaveAttribute('aria-disabled', 'true');
   await expect(restart).toBeDisabled();
-  await waitFor(() => expect(retry).toBeEnabled(), { timeout: 5000 });
+  await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
   await expect(restart).toBeEnabled();
   await expect(restartRequests).toEqual([undefined, rejectedCursor]);
 }
@@ -447,7 +447,7 @@ export const RejectedContinuation: Story = {
     const main = within(await inboxMain(context.canvasElement));
     await userEvent.click(main.getByRole('button', { name: m.inbox_retry() }));
     await waitFor(() => expect(restartRequests).toEqual([undefined, rejectedCursor, rejectedCursor]));
-    await expect(main.getByRole('status')).toHaveAttribute('data-response-status', '409');
+    await expect(main.getByText(m.inbox_unavailable()).closest('section')).toHaveAttribute('data-response-status', '409');
     await waitFor(() => expect(main.getByRole('button', { name: m.inbox_start_first_page() })).toBeEnabled(), {
       timeout: 5000,
     });
@@ -468,7 +468,7 @@ export const RestartAfterRejectedContinuation: Story = {
       '01a17a3b-0884-721b-91ef-d7ffd7bb5802',
     ]);
     await expect(restartRequests).toEqual([undefined, rejectedCursor, undefined]);
-    await expect(main.queryByRole('button', { name: m.inbox_load_more() })).toBeNull();
+    await expect(main.queryByRole('button', { name: m.inbox_next_page() })).toBeNull();
     await expect(main.queryByRole('button', { name: m.inbox_start_first_page() })).toBeNull();
     await expect(main.queryByText(m.inbox_unavailable())).toBeNull();
   },
@@ -482,14 +482,14 @@ export const FirstPageRestartUnavailable: Story = {
     await rejectedContinuation(context);
     const main = within(await inboxMain(context.canvasElement));
     await userEvent.click(main.getByRole('button', { name: m.inbox_start_first_page() }));
-    const status = await main.findByRole('status');
+    const status = (await main.findByText(m.inbox_unavailable())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-status', '503');
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
     await expect(main.queryByText(m.inbox_empty())).toBeNull();
     await expect(main.queryByRole('button', { name: m.inbox_start_first_page() })).toBeNull();
-    const retry = within(status).getByRole('button', { name: m.inbox_retry() });
-    await expect(retry).toBeDisabled();
-    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 5000 });
+    const retry = main.getByRole('button', { name: m.inbox_retry() });
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
     await expect(restartRequests).toEqual([undefined, rejectedCursor, undefined]);
     await userEvent.click(retry);
     const list = within(await main.findByRole('list', { name: m.inbox_heading() }));
@@ -531,8 +531,8 @@ export const SeenRetryAfterRecovery: Story = {
     retry.click();
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);
     const original = inboxSeenRecoveryStory.commands[0];
-    await userEvent.click(view.getByRole('button', { name: m.inbox_load_more() }));
-    await waitFor(() => expect(view.queryByRole('button', { name: m.inbox_load_more() })).toBeNull());
+    await userEvent.click(view.getByRole('button', { name: m.inbox_next_page() }));
+    await waitFor(() => expect(view.queryByRole('button', { name: m.inbox_next_page() })).toBeNull());
     await waitFor(() => expect(retry).toBeEnabled(), { timeout: 5000 });
     // Expiry and page reads must not replay an uncertain write.
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);

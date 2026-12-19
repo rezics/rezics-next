@@ -337,7 +337,8 @@ test('keyboard continuation keeps sparse pages and exact retries usable, focuses
     expect(pageCalls.slice(-2).map(({ cursor }) => cursor)).toEqual([third, third]);
     await settle(ready([], null));
     expect(document.activeElement).toBe(heading);
-    expect(host.textContent).toContain(m.inbox_empty());
+    expect(host.textContent).not.toContain(m.inbox_empty());
+    expect(host.textContent).toContain(m.inbox_triage_no_loaded());
     expect(host.textContent).toContain(m.inbox_page_end());
     expect(host.contains(retry)).toBe(false);
     filter.focus();
@@ -347,7 +348,7 @@ test('keyboard continuation keeps sparse pages and exact retries usable, focuses
     await tick();
     expect(document.activeElement).toBe(filter);
     expect(view.rows()).toEqual([['fresh', 'true']]);
-    button(m.inbox_load_more()).focus();
+    button(m.inbox_next_page()).focus();
     await enter();
     outside.focus();
     await act(async () => {
@@ -376,7 +377,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
       const oldPageKey = activePageKey(client, alice);
       const oldCountKey = unreadCountQueryFor(alice, inboxAmbient.now).queryKey;
       const mark = view.retain(m.inbox_triage_mark());
-      const more = view.retain(m.inbox_load_more());
+      const more = view.retain(m.inbox_next_page());
       await view.click(m.inbox_triage_mark());
       expect(commands).toHaveLength(1);
       const original = { ...commands[0]!.data };
@@ -481,7 +482,7 @@ test('same-stack errors, query removal and invalid sessions permanently retire p
     const view = await screen();
     try {
       const old = currentInboxViewer(view.client)!;
-      const more = view.retain(m.inbox_load_more());
+      const more = view.retain(m.inbox_next_page());
       const mark = view.retain(m.inbox_triage_mark());
       const readsBefore = view.pageCalls.length;
       await act(async () => {
@@ -577,7 +578,7 @@ test('same-subject CSRF refresh retires marker custody and fences a retained ret
       );
     };
     view.respond(pageFor);
-    await view.click(m.inbox_load_more());
+    await view.click(m.inbox_next_page());
     await tick();
     expect(view.rows()).toEqual([
       ['older', 'true'],
@@ -592,10 +593,10 @@ test('same-subject CSRF refresh retires marker custody and fences a retained ret
     expect(view.host.textContent).toContain(m.inbox_seen_unknown());
     expect(view.host.textContent).not.toContain(m.inbox_triage_marked());
     // Later pages replace the retained window and cannot join the original eligible set.
-    await view.click(m.inbox_load_more());
+    await view.click(m.inbox_next_page());
     await tick();
     expect(view.rows().map(([id]) => id)).toEqual(['later-loaded']);
-    await view.click(m.inbox_load_more());
+    await view.click(m.inbox_next_page());
     await tick();
     expect(view.rows().map(([id]) => id)).toEqual(['unloaded-fourth']);
     const exactRetry = view.retain(m.inbox_seen_retry());
@@ -773,7 +774,7 @@ test('continuation retry and restart callbacks retire before they can refetch or
       state: 'unavailable',
       failure: { status: 409, requestId: 'cursor-rejected' },
     }));
-    await view.click(m.inbox_load_more());
+    await view.click(m.inbox_next_page());
     await tick();
     expect(view.rows()).toEqual([]);
     expect(view.host.querySelector('[data-response-status="409"]')).not.toBeNull();
@@ -808,7 +809,7 @@ test('continuation retry and restart callbacks retire before they can refetch or
 test('refreshing a successful continuation retires older pages and preserves an uncertain seen command', async () => {
   const view = await screen();
   try {
-    await view.click(m.inbox_load_more());
+    await view.click(m.inbox_next_page());
     await tick();
     expect(view.rows()).toEqual([
       ['older', 'true'],
