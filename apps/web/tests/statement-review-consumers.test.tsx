@@ -298,11 +298,15 @@ test('specialist and publication reviews retain reference meaning, group order a
     const old = columns.filter((column) => column.getAttribute('aria-label') === m.facts_review_current({}, o));
     const proposed = columns.filter((column) => column.getAttribute('aria-label') === m.facts_review_proposed({}, o));
     expect(old).toHaveLength(2);
-    expect(proposed).toHaveLength(2);
+    expect(proposed).toHaveLength(1);
+    expect(columns.find((column) => column.getAttribute('aria-label') === m.facts_addition({}, o))?.textContent)
+      .toContain(m.candidate_rank_preferred({}, o));
     expect(old[0]!.textContent).toContain(m.changes_rank_deprecated({}, o));
     expect(old[0]!.textContent).not.toContain(m.candidate_rank_normal({}, o));
-    expect(old[1]!.textContent).toContain(m.facts_no_value({}, o));
-    expect(old[1]!.querySelector('dl')).toBeNull();
+    expect(old[1]!.textContent).not.toContain(m.facts_no_value({}, o));
+    expect(old[1]!.querySelectorAll('dl')).toHaveLength(2);
+    expect(old[1]!.textContent).toContain(m.candidate_rank_normal({}, o));
+    expect(old[1]!.textContent).toContain(m.changes_rank_deprecated({}, o));
     expect(proposed.every((column) => column.textContent?.includes(m.candidate_rank_preferred({}, o)))).toBe(true);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(m.facts_review_stale({}, o));
     await clickAll();

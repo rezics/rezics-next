@@ -95,7 +95,7 @@ test('a contributor reviews exact changed assertions, jump-back invalidates, and
   await ui(review.getByRole('heading', { name: 'publication date', exact: true })).toBeVisible();
   await ui(review.getByRole('heading', { name: 'language', exact: true })).toBeVisible();
   await ui(review.getByText('ja', { exact: true })).toBeVisible();
-  const submit = page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true });
+  const submit = page.getByRole('button', { name: 'Submit changes', exact: true });
   await ui(submit).toBeEnabled();
 
   await review

@@ -150,10 +150,10 @@ export function FactsChangedReview({
         {items.map((item) => {
           const definition = read.release.properties[item.property];
           const label = pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o);
-          const current = item.source
-            ? (read.public.subject.statements[item.property] ?? []).find((statement) => statement.id === item.source)
-            : undefined;
-          const baseline = current ? { ...statementInput(current), rank: current.rank } : undefined;
+          const selected = read.public.subject.statements[item.property] ?? [];
+          // A correction compares one exact statement. An addition leaves every current value in place.
+          const existing = item.source ? selected.filter((statement) => statement.id === item.source) : selected;
+          const proposed = !item.source && existing.length ? m.facts_addition({}, o) : m.facts_review_proposed({}, o);
           return (
             <li key={item.holder}>
               <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
@@ -169,9 +169,19 @@ export function FactsChangedReview({
                 <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-8">
                   <section className="min-w-0 space-y-2" aria-label={m.facts_review_current({}, o)}>
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
-                    {baseline ? (
-                      <StatementSummary statement={baseline} read={read} locale={locale} />
-                    ) : (
+                    {existing.map((value, index) => (
+                      <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere">
+                        {existing.length > 1 && (
+                          <p className="text-sm font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+                        )}
+                        <StatementSummary
+                          statement={{ ...statementInput(value), rank: value.rank }}
+                          read={read}
+                          locale={locale}
+                        />
+                      </div>
+                    ))}
+                    {!existing.length && (
                       <p className="text-sm text-muted-foreground">
                         {item.source ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
                       </p>
@@ -179,9 +189,9 @@ export function FactsChangedReview({
                   </section>
                   <section
                     className="min-w-0 space-y-2 border-s-2 border-primary ps-4"
-                    aria-label={m.facts_review_proposed({}, o)}
+                    aria-label={proposed}
                   >
-                    <h4 className="text-sm font-semibold">{m.facts_review_proposed({}, o)}</h4>
+                    <h4 className="text-sm font-semibold">{proposed}</h4>
                     <StatementSummary statement={item.statement} read={read} locale={locale} />
                   </section>
                 </div>
@@ -222,6 +232,7 @@ export function FactReviewPath({
   busy,
   onJump,
   onReturn,
+  comparing,
 }: {
   draft: FactDraft;
   drafts: FactDraft[];
@@ -230,6 +241,7 @@ export function FactReviewPath({
   busy: boolean;
   onJump: (draft: FactDraft) => void;
   onReturn: (draft: FactDraft) => void;
+  comparing: boolean;
 }) {
   const o = { locale: locale as never };
   const index = drafts.indexOf(draft);
@@ -246,7 +258,7 @@ export function FactReviewPath({
         disabled={busy}
         onClick={() => onReturn(draft)}
       >
-        {m.rwfactboard_return({}, o)}
+        {comparing ? m.facts_compare({}, o) : m.rwfactboard_return({}, o)}
       </Button>
       {next && (
         <Button
@@ -296,33 +308,31 @@ export function FactsResultBoard({
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_result_board({}, o)}
       </ContentItemHeading>
-      {(Object.keys(groups) as FactOutcomeKind[]).map((kind) => (
+      {(Object.keys(groups) as FactOutcomeKind[]).map((kind) => groups[kind].length > 0 && (
         <div key={kind} className="min-w-0 space-y-1">
           <h3 className="text-sm font-semibold">{outcomeMessage[kind](locale)}</h3>
-          {groups[kind].length ? (
-            <ul className="list-disc space-y-1 ps-5 text-sm">
-              {groups[kind].map((draft) => (
-                <li key={`${kind}:${factHolder(draft)}`} className="wrap-anywhere">
-                  {onJump && !draft.result?.ok && !(kind === 'editable' && draft.result) ? (
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
-                      disabled={busy}
-                      onClick={() => onJump(draft)}
-                    >
-                      {m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
-                    </Button>
-                  ) : (
-                    pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">—</p>
-          )}
+          <ul className="list-disc space-y-1 ps-5 text-sm">
+            {groups[kind].map((draft) => (
+              <li key={`${kind}:${factHolder(draft)}`} className="wrap-anywhere">
+                {onJump && !(kind === 'editable' && draft.result) ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
+                    disabled={busy}
+                    onClick={() => onJump(draft)}
+                  >
+                    {draft.result?.ok
+                      ? m.facts_open_result({ field: draftLabel(draft, read, locale) }, o)
+                      : m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
+                  </Button>
+                ) : (
+                  pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       ))}
     </section>

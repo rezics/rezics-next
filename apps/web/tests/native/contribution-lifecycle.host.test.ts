@@ -62,7 +62,7 @@ nativeTest(
       await field.getByRole('button', { name: 'Edit this field', exact: true }).click();
       await field.getByLabel('Value', { exact: true }).fill('ja');
       await fixture.stack.flushKernelRequests();
-      await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
+      await page.getByRole('button', { name: 'Submit changes', exact: true }).click();
       const result = field.getByRole('region', { name: 'Your contribution', exact: true });
       await ui(result.getByRole('button', { name: 'Withdraw contribution', exact: true })).toBeEnabled();
       await fixture.stack.syncKernelRequests();

@@ -159,7 +159,7 @@ test('a multi-field Edit facts submit uses the production BFF, keeps public valu
     }),
   });
   const firstBatch = waitForProposals(page, 2);
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit changes', exact: true }).click();
   const firstResponses = await firstBatch;
   expect(firstResponses.every((response) => response.status() < 400)).toBe(true);
   expect(new Set(firstResponses.map(proposalProperty))).toEqual(new Set(['schema:datePublished', 'schema:inLanguage']));
@@ -191,7 +191,7 @@ test('a multi-field Edit facts submit uses the production BFF, keeps public valu
   expect(publicAfterPartial.statements['schema:url']![0]!.value).toEqual({ type: 'value', content: fixture.url });
 
   const retryBatch = waitForProposals(page, 1);
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit changes', exact: true }).click();
   const retryResponses = await retryBatch;
   expect(retryResponses).toHaveLength(1);
   expect(retryResponses[0]!.status()).toBeLessThan(400);

@@ -82,7 +82,7 @@ export async function copyClassificationCitation(source: Locator, target: RegExp
 }
 
 export async function submitClassifications(scope: Locator, count: number) {
-  await scope.getByRole('button', { name: 'Submit included changes or retry unresolved', exact: true }).click();
+  await scope.getByRole('button', { name: 'Submit changes', exact: true }).click();
   const fields = scope.locator('[data-classification-property]');
   await ui(fields.getByRole('button', { name: 'Review this proposal', exact: true })).toHaveCount(count);
 }
