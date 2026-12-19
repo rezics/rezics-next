@@ -1,3 +1,4 @@
+import { benchmarkPrompt } from '@rezics/document/benchmarks';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { BenchmarkTarget } from '@rezics/document/benchmarks';
 import { runBenchmarkModel, judgeBenchmarkOutput } from '../../benchmarks/provider.ts';
@@ -8,7 +9,7 @@ import type { WorkContext } from '../../work/registry.ts';
 import { isActiveKnowledgeAccount } from '../access-port.ts';
 import { withWritableNoticeRoute } from '../notices.ts';
 import { verify, type Sources } from './disclosure.ts';
-import { compact, evaluate, pair, promptFor, query, type Info, type Task, type Result, type Run } from './model.ts';
+import { compact, evaluate, pair, query, type Info, type Task, type Result, type Run } from './model.ts';
 import waiting from './waiting.sql';
 import claim from './claim.sql';
 import settle from './settle.sql';
@@ -24,7 +25,7 @@ function measurement<T extends { inputTokens: number | null; outputTokens: numbe
   };
 }
 async function execute({ author_id: accountId, payload, info, task }: Job, signal: AbortSignal): Promise<Result> {
-  const prompt = promptFor(info, task);
+  const prompt = benchmarkPrompt(info, task);
   const run = async (model: BenchmarkTarget) => ({
     ...measurement(await runBenchmarkModel({ ...model, accountId, prompt, outputType: info.outputType, signal })),
     releaseId: model.releaseId,

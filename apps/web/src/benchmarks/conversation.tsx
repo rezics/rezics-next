@@ -1,6 +1,6 @@
 import { downloadConversation } from '../conversations/download';
 import { fromPlainText } from '@rezics/document';
-import { judgmentInstruction, type BenchmarkDetail, type BenchmarkEvidence } from '@rezics/document/benchmarks';
+import { benchmarkPrompt, type BenchmarkDetail, type BenchmarkEvidence } from '@rezics/document/benchmarks';
 import { parseConversation, type Conversation } from '@rezics/document/conversation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
@@ -11,8 +11,7 @@ import { href, link, row } from './shared';
 
 function exchange(detail: BenchmarkDetail, task: number, answers: BenchmarkEvidence[]): Conversation {
   const item = detail.tasks[task]!;
-  const instruction = detail.mode === 'judgment' ? judgmentInstruction : detail.instruction;
-  const body = instruction ? instruction + '\n\n' + item.input : item.input;
+  const body = benchmarkPrompt(detail, item);
   const source = new URL(href({ id: detail.id }), window.location.origin).href;
   return parseConversation({
     version: 'rezics-conversation-v1',

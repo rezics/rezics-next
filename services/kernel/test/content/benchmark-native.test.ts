@@ -1,6 +1,7 @@
+import { benchmarkPrompt } from '@rezics/document/benchmarks';
 import { expect, test } from 'bun:test';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
-import { evaluate, judgmentScore, promptFor, type Info } from '../../src/content/benchmarks/model.ts';
+import { evaluate, judgmentScore, type Info } from '../../src/content/benchmarks/model.ts';
 import { rankingTable } from '../../src/content/benchmarks/rankings.ts';
 
 test('delayed reader evidence affects scoring but cannot enter the prediction request', () => {
@@ -24,9 +25,9 @@ test('delayed reader evidence affects scoring but cannot enter the prediction re
   expect(judgmentScore(predicted, [0, 0, 0, 0, 4])).toBeUndefined();
   expect(judgmentScore(predicted, [0, 0, 0, 1, 4])).toBe(1);
   expect(judgmentScore([0, 0, 0, 0, 1], [5, 0, 0, 0, 0])).toBe(0);
-  expect(promptFor(info, work)).toEndWith('\n\nOnly this text');
+  expect(benchmarkPrompt(info, work)).toEndWith('\n\nOnly this text');
   for (const secret of [info.title, work.workId, work.revision, answer.output])
-    expect(promptFor(info, work)).not.toContain(secret);
+    expect(benchmarkPrompt(info, work)).not.toContain(secret);
   for (const output of ['null', '[0,0,0,0,0]', '[0,0,0,-1,2]', '[0.5,0.5]'])
     expect(() => evaluate(info, work, { ...answer, output })).toThrow();
   const ranks = rankingTable(false);

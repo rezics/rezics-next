@@ -1,4 +1,3 @@
-import { judgmentInstruction } from '@rezics/document/benchmarks';
 import { createHash, randomBytes } from 'node:crypto';
 import type {
   BenchmarkAnswer,
@@ -101,10 +100,6 @@ export function compact(result: Result): Compact {
   }
   const { left, right, judge, seed, ...fields } = result;
   return { ...fields, left: metrics(left), ...(right ? { right: metrics(right) } : {}) };
-}
-export function promptFor(info: Info, task: Task) {
-  const instruction = info.mode === 'judgment' ? judgmentInstruction : info.instruction;
-  return instruction ? instruction + '\n\n' + task.input : task.input;
 }
 export function evaluate(info: Info, task: Task, left: BenchmarkEvidence, score?: number): Result {
   if (info.mode === 'reported' && score !== undefined) return { left, score };

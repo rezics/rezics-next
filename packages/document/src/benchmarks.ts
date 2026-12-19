@@ -213,3 +213,9 @@ export function compareBenchmarks(selected: Array<{ detail: BenchmarkDetail; wei
 }
 export const judgmentInstruction =
   'Predict how readers will rate the following work on a 1 to 5 star scale. Respond only with a JSON array of five probabilities in ascending star order, summing to 1.';
+
+/** The sole projection into a model prompt. In particular no version metadata or observations. */
+export function benchmarkPrompt(info: Pick<BenchmarkDetail, 'mode' | 'instruction'>, task: { input: string }) {
+  const instruction = info.mode === 'judgment' ? judgmentInstruction : info.instruction;
+  return instruction ? instruction + '\n\n' + task.input : task.input;
+}
