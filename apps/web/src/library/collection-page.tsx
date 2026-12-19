@@ -38,7 +38,8 @@ import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
 import { CollectionSavedLinks } from '../favorites/collection-links';
 import type { CollectionPageOrder } from './collection-page-order';
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
+import { savedQueryReturnTo } from './saved-query-management/return-to';
+import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
@@ -1470,7 +1471,7 @@ function CollectionPageLifetime({
         setDeleteFailure(result.reason === 'conflict' ? m.library_collection_conflict() : writeMessage(result));
         return;
       }
-      window.location.assign(`/${getLocale()}/library/collections`);
+      window.location.assign(savedQueryReturnTo(returnTo, getLocale()));
     } catch {
       if (isCurrent()) setDeleteFailure(m.error_message());
     } finally {
@@ -1626,6 +1627,15 @@ function CollectionPageLifetime({
       >
         {!editing ? (
           <>
+            {returnTo ? (
+              <a
+                className="ui-control inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                href={savedQueryReturnTo(returnTo, getLocale())}
+              >
+                <ArrowLeftIcon className="size-4" aria-hidden="true" />
+                {m.library_collections_heading()}
+              </a>
+            ) : null}
             <CollectionHeader
               headingRef={readingHeading}
               collection={page}

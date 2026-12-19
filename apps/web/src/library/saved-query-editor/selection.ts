@@ -1,3 +1,5 @@
+import { admitSavedQuerySelection, type SavedQueryInput } from '../../search/saved-query-selection';
+
 export type {
   SavedQueryHandoff,
   SavedQueryInput,
@@ -6,7 +8,6 @@ export type {
   SavedQuerySource,
 } from '../../search/saved-query-selection';
 export {
-  admitSavedQuerySelection,
   createSavedQueryHandoffStore,
   hasSavedQueryInput,
   savedQueryCreateHref,
@@ -15,3 +16,12 @@ export {
   takeSavedQueryHandoff,
   writeSavedQueryHandoff,
 } from '../../search/saved-query-selection';
+
+export { admitSavedQuerySelection };
+
+/** A collection's directory return is navigation, never a search operand. */
+export function collectionQuerySelection({ search, ...selection }: SavedQueryInput) {
+  const params = new URLSearchParams(search);
+  params.delete('returnTo');
+  return admitSavedQuerySelection({ ...selection, search: params });
+}

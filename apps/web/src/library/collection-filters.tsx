@@ -14,7 +14,7 @@ import {
 import { requestLanguages } from '../kernel/languages';
 import { Exposure } from '../kernel/exposure';
 import { SaveQueryLink } from './save-query';
-import { admitSavedQuerySelection, hasSavedQueryInput } from './saved-query-editor/selection';
+import { collectionQuerySelection } from './saved-query-editor/selection';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -149,14 +149,12 @@ export function CollectionFilters({
 }) {
   const locale = getLocale();
   const search = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).searchStr });
-  const saveQueryInput = {
+  const saveQuerySelection = collectionQuerySelection({
     ...(params.document ? { document: params.document } : {}),
     ...(type ? { type } : {}),
     search,
     invalid: Boolean(params.issues?.length || params.ignored.length),
-  };
-  const showSaveQuery = hasSavedQueryInput(saveQueryInput);
-  const saveQuerySelection = admitSavedQuerySelection(saveQueryInput);
+  });
   const activeProperties =
     params.document && !params.ignored.length && !params.issues?.length
       ? properties.filter((property) => params.selected[property.id]?.length || params.ranges[property.id])
@@ -515,7 +513,7 @@ export function CollectionFilters({
             </a>
           );
         })}
-        {showSaveQuery ? (
+        {saveQuerySelection.state !== 'empty' ? (
           <Exposure operation="collection.create">
             <SaveQueryLink id={id} selection={saveQuerySelection} />
           </Exposure>

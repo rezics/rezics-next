@@ -63,7 +63,9 @@ displayed type transfer with `id` order through the one-use browser-memory hando
 Private predicates never enter the destination URL, browser storage or shared hydration. An admitted Geo catalogue
 visit transfers its exact geographic selection and `id` or radius `distance` order in the same handoff. Text,
 resource and other unsupported order selections remain on the source with an explanation. Reload discards the
-handoff and shows guidance.
+handoff and shows guidance. Exclude the Collection directory return address from the handoff without
+changing the source URL. Identify catalogue scope in the rule editor, including matches outside the
+Library. Geography and its results remain private.
 
 First save reviews the title and rule, then creates one private dynamic Collection with
 `POST /v1/collections` `{membershipKind:'dynamic', visibility:'private', rule:{filter,sort:'id'}}`. Confirmed creation

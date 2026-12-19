@@ -260,7 +260,7 @@ test('current native actions govern create/add/reorder; review precedes sending 
         (node) => node.getAttribute('value') === 'public' || node.getAttribute('id')?.endsWith('public'),
       ) ?? host.querySelector('[role=radio]'),
     );
-    expect(host.querySelector('[data-collection-create-review]')?.textContent).toContain('Reviewed title');
+    expect(host.querySelector('[data-collection-create-review]')?.textContent).toContain(m.library_visibility_public());
     await act(async () => {
       host
         .querySelector('form')!
