@@ -45,7 +45,10 @@ await fixture(
       assert.ok(device);
       const open = async () => {
         launch();
-        const view = await device.webView({ pkg, timeout: 24000 });
+        // A process closes before Android's WebView inventory drops its stale entry.
+        const pid = adb('shell', 'pidof', pkg);
+        assert.match(pid, /^\d+$/);
+        const view = await device.webView({ socketName: 'webview_devtools_remote_' + pid }, { timeout: 24000 });
         const page = await view.page();
         page.setDefaultTimeout(18000);
         return page;
@@ -63,8 +66,11 @@ await fixture(
       await click(dialog(phone), 'Show secret');
       await phone.evaluate(() => {
         window.hostEvents = [];
-        for (const event of ['vault:suspend', 'vault:resume'])
-          window.addEventListener(event, () => window.hostEvents.push(event));
+        window.addEventListener('vault:suspend', () => {
+          window.hostEvents.push('vault:suspend');
+          window.coveredOnPause = getComputedStyle(document.body).opacity === '0';
+        });
+        window.addEventListener('vault:resume', () => window.hostEvents.push('vault:resume'));
       });
       adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
       try {
@@ -76,6 +82,7 @@ await fixture(
       await phone.waitForFunction(() => window.hostEvents.includes('vault:resume'));
       const events = await phone.evaluate(() => window.hostEvents);
       assert.ok(events.includes('vault:suspend') && events.indexOf('vault:suspend') < events.indexOf('vault:resume'));
+      assert.ok(await phone.evaluate(() => window.coveredOnPause));
       await button(dialog(phone), 'Show secret').waitFor();
       assert.equal(await field(dialog(phone), 'Secret').getAttribute('type'), 'password');
       assert.equal(await field(dialog(phone), 'Title').inputValue(), 'Android draft');
@@ -98,13 +105,17 @@ await fixture(
       await shown(restarted, 'Offline');
       assert.equal(await row(restarted, 'While stopped').count(), 0);
       link();
+      const start = performance.now();
       await row(restarted, 'While stopped').waitFor();
+      const elapsed = Math.round(performance.now() - start);
       await shown(restarted, 'Synced');
       assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '2');
       assert.equal(ctx.sql('SELECT count(*),count(DISTINCT device) FROM vault_commits'), '5|2');
       await click(restarted, 'Lock');
       await field(restarted, 'Master password').waitFor();
-      console.info('Passed · Android restarted locked, opened offline and caught up without pairing again');
+      console.info(
+        'Passed · Android restarted locked, opened offline and caught up after reconnect in ' + elapsed + ' ms',
+      );
     } finally {
       unlink();
       await Promise.all(devices.map((d) => d.close()));
