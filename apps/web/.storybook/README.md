@@ -177,7 +177,11 @@ Use the same fixture for related destinations and link to the shared component f
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
 | Discover | `Discover/Browse by Type`, `Discover/Search/Header Results`, `Discover/Components/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
 | Realms   | `Realms/Realm - Readers Across Languages`, `Realms/Realm - Little Prince Readers`                                                        | Community visits, membership and reader destinations.                          |
+| Staff    | `Staff/Workspace/Overview`, `Staff/Moderation/My Tasks`, `Staff/Platform/Activity Log` | Authorized review, account intervention, catalogue operations, grants and platform changes. |
 | Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
+
+Keep operator journeys in [Staff](../src/stories/staff/README.md). The affected reader's report or
+appeal belongs in Moderation, the applicant's verification in Account and local Realm management in Realms.
 
 Organize a full page around its reader or editor task. A Zone catalogue may contain a Type List. Give the complete
 catalogue to the Zone and its reusable configured list to Lists. Give the public Collection directory to Discover, Collection reading to Lists and

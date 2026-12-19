@@ -71,7 +71,9 @@ nativeTest('each platform duty leads from Staff tools to its own native workflow
       const tools = page.getByRole('region', { name: 'Staff tools', exact: true });
       const link = tools.getByRole('link', { name: duty.title, exact: true });
       await link.waitFor({ state: 'visible' });
-      expect(await tools.getByRole('link').allTextContents()).toEqual([duty.title]);
+      expect(await tools.getByRole('link').allTextContents()).toEqual(
+        duty.persona === 'bob' ? [duty.title, 'User accounts'] : [duty.title],
+      );
       await link.click();
       await page.waitForURL((url) => url.pathname === duty.path);
       await page.getByRole('heading', { name: duty.title, exact: true }).waitFor({ state: 'visible' });

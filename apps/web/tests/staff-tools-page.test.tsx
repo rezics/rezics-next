@@ -2,7 +2,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import type { StaffRead } from '../src/platform/staff/actions';
+import type { StaffRead } from '../src/staff/directory/actions';
 import { m } from '../src/paraglide/messages.js';
 import { privateReaderFingerprint } from '../src/moderation/private-reader-origin';
 
@@ -17,7 +17,8 @@ test('staff links are removed on session replacement and a late reply cannot rev
     },
     { preserveWritability: true },
   );
-  const { StaffToolsPage } = await import('../src/platform/staff/page');
+  const { StaffWorkspace } = await import('../src/staff/workspace');
+  const { StaffToolsPage } = await import('../src/staff/page');
   const { createRoot } = await import('react-dom/client');
   const node = window.document.createElement('div');
   window.document.body.append(node);
@@ -31,6 +32,10 @@ test('staff links are removed on session replacement and a late reply cannot rev
   const result = {
     origin,
     duties: {
+      accounts: { state: 'denied' as const },
+      audit: { state: 'denied' as const },
+      claims: { state: 'denied' as const },
+      permissions: { state: 'denied' as const },
       moderation: { state: 'permitted' as const, validUntil: Date.now() + 60_000, destination: 'workbench' as const },
       catalogue: { state: 'denied' as const },
       verification: { state: 'denied' as const },
@@ -48,7 +53,9 @@ test('staff links are removed on session replacement and a late reply cannot rev
     await act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <StaffToolsPage read={read} />
+          <StaffWorkspace read={read}>
+            <StaffToolsPage address={{}} />
+          </StaffWorkspace>
         </QueryClientProvider>,
       );
     });
@@ -58,6 +65,8 @@ test('staff links are removed on session replacement and a late reply cannot rev
     const imports = () => node.querySelector('a[href$="/imports/review"]');
     const exposure = () => node.querySelector('a[href$="/platform/exposure"]');
     expect(node.querySelector('a[href$="/accounts"]')).not.toBeNull();
+    const tasks = () => node.querySelector('a[href$="staff?view=tasks"]');
+    expect(tasks()).not.toBeNull();
     expect(moderation()).not.toBeNull();
     expect(imports()).not.toBeNull();
     expect(node.textContent).toContain(m.rw_staff_workbench());
@@ -74,6 +83,7 @@ test('staff links are removed on session replacement and a late reply cannot rev
     });
     expect(moderation()).toBeNull();
     expect(imports()).toBeNull();
+    expect(tasks()).toBeNull();
     await settle(2);
     await act(async () => {
       client.setQueryData(['session'], { ...session, subject: 'reviewer-two' });
@@ -125,6 +135,10 @@ test('staff links are removed on session replacement and a late reply cannot rev
       calls[4]!.resolve({
         origin: { ...origin, subject: 'reviewer-two' },
         duties: {
+          accounts: denied,
+          audit: denied,
+          claims: denied,
+          permissions: denied,
           moderation: denied,
           catalogue: denied,
           imports: denied,

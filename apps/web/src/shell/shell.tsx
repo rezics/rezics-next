@@ -1,3 +1,5 @@
+import { StaffWorkspace } from '../staff/workspace';
+import { staffRoute } from '../staff/address';
 import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
@@ -24,11 +26,20 @@ import {
   SidebarProvider,
   useSidebar,
 } from '@rezics/ui/shadcn/sidebar';
-import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import { Link, useLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { PageHeading } from './page-heading';
 import { downloadLocalBlob } from './local-download';
 import { RouteState } from './route-state';
@@ -64,6 +75,7 @@ import { NavigationEntries, NavigationLink, NavigationProvider } from './navigat
 import { ShellPathLink } from './path-link';
 import {
   navigationPathMatches,
+  navigationPathname,
   type NavigationContribution,
   type NavigationSession,
   type NavigationVisit,
@@ -615,6 +627,8 @@ export function AppShell({
     </SettingsShellProvider>
   );
 }
+const StaffHeader = lazy(() => import('../staff/header'));
+
 function ShellContent({
   children,
   search,
@@ -668,7 +682,10 @@ function ShellContent({
     else delete document.documentElement.dataset.nav;
     document.cookie = `rezics_nav=${value ? 'collapsed' : 'expanded'}; Max-Age=31536000; Path=/; SameSite=Lax`;
   };
-  return (
+  // The previous outlet can stay mounted while the next location loads.
+  const matchedPath = useRouterState({ select: (state) => state.matches.at(-1)?.pathname });
+  const staff = staffRoute(navigationPathname({ locale: visit.locale, pathname: matchedPath ?? visit.pathname }));
+  const layout = (
     <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
       <PhoneNavigationClearance>
         <HeaderSearchFilterProvider>
@@ -693,7 +710,14 @@ function ShellContent({
               }
               navigation={<NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />}
               logo={<Logo />}
-              search={search}
+              search={
+                search ??
+                (staff ? (
+                  <Suspense fallback={<div className="h-10" />}>
+                    <StaffHeader route={staff} />
+                  </Suspense>
+                ) : undefined)
+              }
               actions={
                 <ShellTopActions
                   notifications={notifications}
@@ -716,7 +740,7 @@ function ShellContent({
                   data-shell-page
                   className={cn(
                     'mx-auto w-full min-w-0',
-                    navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/studio', 'prefix')
+                    staff || navigationPathMatches(visit, '/studio', 'prefix')
                       ? 'max-w-[92rem]'
                       : navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/search', 'exact')
                         ? 'max-w-7xl'
@@ -737,6 +761,13 @@ function ShellContent({
         </HeaderSearchFilterProvider>
       </PhoneNavigationClearance>
     </ShellStyleNonceProvider>
+  );
+  return staff ? (
+    <StaffWorkspace key={visit.locale} landing={staff === 'staff'}>
+      {layout}
+    </StaffWorkspace>
+  ) : (
+    layout
   );
 }
 export function StatusPage({

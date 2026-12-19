@@ -13,10 +13,10 @@ import {
   revisionText,
   reason,
   queueViewports,
-} from '../stories/moderation/queues/fixtures';
+} from '../stories/staff/moderation/fixtures';
 
 const meta = {
-  title: 'Moderation/Queues/Moderation Queue',
+  title: 'Staff/Moderation/Moderation Queue',
   id: 'patterns-moderation-queue',
   component: BoardReportQueue,
   parameters: {

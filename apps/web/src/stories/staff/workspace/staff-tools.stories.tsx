@@ -1,0 +1,122 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
+import { PageStory } from '../../page';
+
+import { type Access, longGroup, prepareStaffFixture, staffViewer } from './fixture';
+
+const meta = {
+  title: 'Staff/Workspace/Overview',
+  id: 'account-account-access-staff-tools',
+  parameters: { layout: 'fullscreen' },
+  args: { access: 'operator' },
+  render: ({ access }) => (
+    <PageStory
+      visitor="Signed In"
+      accountId={staffViewer}
+      credentialMode="session"
+      path={access === 'revoked' ? '/platform/exposure' : '/platform/staff'}
+      prepareFixture={() => prepareStaffFixture(access)}
+    />
+  ),
+} satisfies Meta<{ access: Access }>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+async function main(canvasElement: HTMLElement) {
+  return within(await within(canvasElement).findByRole('main'));
+}
+
+export const Responsibilities: Story = { name: 'Operator overview' };
+
+export const FindAccount: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('option', { name: m.staff_nav_accounts() });
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.staff_nav_scope() }), 'accounts');
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const input = canvas.getByRole('searchbox', { name: m.staff_nav_search() });
+    await expect(input).toHaveFocus();
+    await userEvent.keyboard('@mira_atlas{Enter}');
+    const view = await main(canvasElement);
+    await view.findByRole('region', { name: 'Mira Alvarez' });
+    await userEvent.click(view.getByRole('link', { name: m.staff_tools_title() }));
+    await view.findByRole('region', { name: m.staff_tools_title() });
+  },
+};
+
+export const NoDuties: Story = {
+  args: { access: 'denied' },
+  play: async ({ canvasElement }) => {
+    const view = await main(canvasElement);
+    await view.findByText(m.staff_tools_empty());
+    await expect(view.queryByText(m.staff_tools_unavailable())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.editorial_retry() })).toBeNull();
+    await expect(view.queryByText(m.rw_staff_platform())).toBeNull();
+  },
+};
+
+export const PartialAccess: Story = {
+  args: { access: 'limited' },
+  play: async ({ canvasElement }) => {
+    const view = await main(canvasElement);
+    await view.findByText(m.staff_tools_unavailable());
+    await expect(view.getByRole('link', { name: m.av_review_title() })).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.exposure_title() })).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.editorial_retry() }));
+    await userEvent.click(await view.findByRole('link', { name: m.exposure_title() }));
+    await view.findByText(m.exposure_actions_unavailable());
+    await expect(view.queryByRole('button', { name: closeLabel() })).toBeNull();
+    const grants = view.getByRole('link', { name: m.exposure_grants_link() });
+    await expect(grants).toHaveAttribute('href', localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`));
+    await userEvent.click(grants);
+    await view.findByRole('heading', { name: m.access_heading() });
+    await expect(await view.findByText(m.access_denied())).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.access_add_grant() })).toBeNull();
+  },
+};
+
+function closeLabel() {
+  return m.exposure_action_group({ action: m.exposure_close(), group: longGroup });
+}
+
+export const ReviewAndReturn: Story = {
+  play: async ({ canvasElement }) => {
+    const view = await main(canvasElement);
+    await userEvent.click(await view.findByRole('link', { name: m.exposure_title() }));
+    const close = await view.findByRole('button', { name: closeLabel() });
+    await waitFor(() => expect(close).toBeEnabled());
+    await userEvent.click(close);
+    const review = await view.findByRole('region', { name: m.exposure_confirm_title() });
+    await expect(review).toHaveFocus();
+    await expect(within(review).getByText(m.exposure_close_effect({ group: longGroup }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(close).toHaveFocus();
+    await userEvent.click(close);
+    await userEvent.click(view.getByRole('button', { name: m.exposure_confirm() }));
+    await view.findByText(m.exposure_changed());
+    await expect(view.getByRole('region', { name: m.rw_staff_receipt() })).toHaveFocus();
+    await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
+    await userEvent.click(view.getByRole('link', { name: m.staff_tools_title() }));
+    await view.findByRole('link', { name: m.exposure_title() });
+  },
+};
+
+export const PermissionRemoved: Story = {
+  args: { access: 'revoked' },
+  play: async ({ canvasElement }) => {
+    const view = await main(canvasElement);
+    const close = await view.findByRole('button', { name: closeLabel() });
+    await waitFor(() => expect(close).toBeEnabled());
+    await userEvent.click(close);
+    await view.findByRole('button', { name: m.exposure_confirm() });
+    await userEvent.click(view.getByRole('button', { name: m.exposure_reload() }));
+    await view.findByText(m.exposure_denied());
+    await expect(view.queryByText(longGroup, { exact: false })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.exposure_grants_link() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
+    await expect(view.getByText(m.exposure_unknown())).toBeVisible();
+  },
+};

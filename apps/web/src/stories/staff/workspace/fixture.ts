@@ -1,0 +1,113 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { selectVerificationStory } from '../../account/verification/fixtures';
+import { createAccountResponses } from '../accounts/responses';
+import { auditFixture } from '../platform/audit-fixture';
+import { staffModerationResponse } from '../moderation/fixture';
+
+export const staffViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000411';
+const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
+export type Access = 'operator' | 'limited' | 'denied' | 'revoked';
+export const longGroup = 'catalogue_contribution_review_and_publication_notifications';
+const groups = [longGroup, 'collections', 'personal_library', 'reading_progress', 'search'];
+
+// Exercise the installed route, session and eligibility owners with synthetic kernel replies.
+export function prepareStaffFixture(access: Access = 'operator') {
+  const release = prepareStoryServerRequests();
+  const fallback = globalThis.fetch;
+  let managementReads = 0;
+  let open = true;
+  const accountResponses = createAccountResponses(staffViewer);
+  const operator = access === 'operator';
+  const resetVerification = operator ? selectVerificationStory('pending') : undefined;
+  const denied = () => Response.json({ code: 'forbidden' }, { status: 403 });
+  const fetcher = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== storyKernelOrigin) return fallback(input, init);
+    if (operator) {
+      const result = accountResponses(url, input, init);
+      if (result) return result;
+      const reply = staffModerationResponse(url, staffViewer);
+      if (reply) return reply;
+    }
+    switch (url.pathname) {
+      case '/v1/platform/staff/audit':
+        return operator ? auditFixture(new Request(input, init)) : denied();
+      case '/v1/me/moderation-directory':
+        return operator
+          ? Response.json({
+              state: 'ready',
+              source: 'community-review',
+              validUntil: new Date(Date.now() + 60_000).toISOString(),
+              items: [
+                {
+                  scope: { kind: 'publication', id: realm },
+                  parent: { id: realm, label: 'River Atlas' },
+                  label: 'Reader discussions',
+                  viewer: { open: 'permitted' },
+                  queues: ['reports', 'appeals', 'resolved'],
+                },
+              ],
+              next: null,
+            })
+          : denied();
+      case '/v1/catalogue/reports':
+        return operator ? Response.json({ reports: [], next: null }) : denied();
+      case '/v1/verification-requests':
+        if (operator) return fallback(input, init);
+        return access === 'limited' ? Response.json({ verificationRequests: [], next: null }) : denied();
+      case '/v1/viewerActions':
+        return operator
+          ? Response.json({
+              resources: [
+                {
+                  type: 'semantic.context',
+                  id: PAGE_GLOBAL_CONTEXT,
+                  viewerActions: [
+                    { action: 'realm:approve_claim', operations: ['realm.approve_claim'] },
+                    { action: 'account:suspend', operations: ['account.suspend'] },
+                    { action: 'context:accept', operations: ['subject.accept_candidate'] },
+                    { action: 'definitions:publish', operations: ['definitions.import'] },
+                  ],
+                },
+              ],
+            })
+          : denied();
+      case '/v1/grants':
+        return denied();
+      case '/v1/openapi.json':
+        if (operator) return fallback(input, init);
+        return Response.json({ paths: { '/v1/collections': { get: { 'x-exposure': 'gate:collections' } } } });
+      case '/v1/platform/exposure/management': {
+        managementReads++;
+        if (access === 'denied' || (access === 'revoked' && managementReads > 1)) return denied();
+        if (access === 'limited' && managementReads === 1)
+          return Response.json({ code: 'unavailable' }, { status: 503 });
+        return Response.json({
+          viewer: { accountId: staffViewer, clientId: 'story-client' },
+          actions: { open: operator, close: operator || access === 'revoked' },
+          exposureGroups: groups.slice(0, Number(url.searchParams.get('limit') ?? '20')).map((group) => ({
+            group,
+            open: group === longGroup ? open : group !== 'personal_library',
+            at: '2026-12-11T07:12:44.123456Z',
+          })),
+          next: null,
+        });
+      }
+      case `/v1/platform/exposure/${longGroup}:close`: {
+        if (!operator) return denied();
+        const changed = open;
+        open = false;
+        return Response.json({ exposure: { group: longGroup, open, changed } });
+      }
+    }
+    return fallback(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fetcher;
+  return () => {
+    if (globalThis.fetch === fetcher) globalThis.fetch = fallback;
+    resetVerification?.();
+    release();
+  };
+}

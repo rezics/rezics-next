@@ -7,7 +7,7 @@ import { chooseSelect } from './select-interaction';
 import * as start from '../.storybook/react-start';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
-import { selectedQueueFixture, postReport } from '../src/stories/moderation/queues/fixtures';
+import { selectedQueueFixture, postReport } from '../src/stories/staff/moderation/fixtures';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);

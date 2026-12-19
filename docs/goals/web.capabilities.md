@@ -346,6 +346,16 @@ paths were unreached because Kernel never became ready. No reached product failu
 - **Acceptance command**: `bun test specs/web-personal-outcomes.test.ts` with `WEB_PERSONAL_DRIVER` configured
   to its native binding; pending parallel suite delivery.
 
+## Staff workspace
+
+The [workspace](../../apps/web/src/staff/README.md) opens each current duty independently. A reader with
+no duties sees an empty state. A partial failure preserves other authorized links and allows retry. Replacing
+the session clears the previous directory and any private results. An expired account selection cannot become
+a public content search. Reviewers can follow a scoped task into the existing case, hand it off for acceptance,
+review an exact account or examine an authorized activity page. A suggested grant remains editable until
+explicit confirmation. The [coverage map](../development/page-stories.md#staff-workspace) names the routed
+examples. The Web native staff tools and Board discovery journeys own entry and scope acceptance.
+
 ## Community and content surfaces
 
 - **User job**: Read boards/threads/posts/replies, publish and revise attributed content, rate/review with the proper

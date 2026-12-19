@@ -9,7 +9,7 @@ import { createReportsBulkAction, type BulkItemState } from '../src/moderation/r
 import type { ReportQueueAction } from '../src/moderation/reports-view-action';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
-import { moderationQueueFixture, postReport } from '../src/stories/moderation/queues/fixtures';
+import { moderationQueueFixture, postReport } from '../src/stories/staff/moderation/fixtures';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { readStaffDuties, type StaffDuty } from '../src/platform/staff/eligibility';
+import { readStaffDuties, type StaffDuty } from '../src/staff/directory/eligibility';
 
 const globalContext = { type: 'semantic.context', id: PAGE_GLOBAL_CONTEXT };
 const readOnlyExposure = {
@@ -82,8 +82,16 @@ test('staff eligibility uses bounded native reads and preserves independent perm
             { status: catalogue },
           );
         }
+        if (path.pathname === '/v1/grants') {
+          expect(path.searchParams.get('resourceId')).toBe(PAGE_GLOBAL_CONTEXT);
+          return Response.json({}, { status: 403 });
+        }
+        if (path.pathname === '/v1/platform/staff/audit') {
+          expect(path.searchParams.get('limit')).toBe('1');
+          return Response.json({}, { status: 403 });
+        }
         expect(path.pathname).toBe('/v1/verification-requests');
-        expect(Object.fromEntries(path.searchParams)).toEqual({ state: 'pending', limit: '1' });
+        expect(Object.fromEntries(path.searchParams)).toEqual({ state: 'pending', limit: '10' });
         return Response.json(
           verification === 200
             ? { verificationRequests: [{ reason: 'private-evidence' }], next: 'retained-request-cursor' }
@@ -102,7 +110,13 @@ test('staff eligibility uses bounded native reads and preserves independent perm
       expect(result.moderation).toMatchObject({ destination: 'workbench' });
     if (directory === 'sparse') expect(result.moderation).toMatchObject({ destination: 'directory' });
     expect(JSON.stringify(result)).not.toMatch(/private|cursor|native-observation/);
-    expect(calls.size).toBe(directory === 'both' ? 4 : 5);
+    if (verification === 200) {
+      expect(result.verification).toMatchObject({ pending: 1, more: true });
+      expect(result.accounts.state).toBe('permitted');
+    }
+    expect(result.permissions.state).toBe('denied');
+    expect(result.audit.state).toBe('denied');
+    expect(calls.size).toBe(directory === 'both' ? 6 : 7);
   }
 });
 
@@ -178,7 +192,12 @@ test('staff uses exact Global advice and the exposure management read without ca
         }
         if (path.pathname === '/v1/me/moderation-directory')
           return Response.json({ state: 'unavailable', items: [], next: null });
-        expect(['/v1/catalogue/reports', '/v1/verification-requests']).toContain(path.pathname);
+        expect([
+          '/v1/catalogue/reports',
+          '/v1/verification-requests',
+          '/v1/platform/staff/audit',
+          '/v1/grants',
+        ]).toContain(path.pathname);
         return Response.json({}, { status: 403 });
       }) as typeof fetch,
     });
@@ -202,8 +221,8 @@ test('staff uses exact Global advice and the exposure management read without ca
       expect(duty.validUntil).toBeLessThanOrEqual(Date.now() + 30_000);
     }
     expect(JSON.stringify({ imports, publication, exposure })).not.toMatch(/private|cursor|operations/);
-    expect(visited.length).toBe(5);
-    expect(new Set(visited).size).toBe(5);
+    expect(visited.length).toBe(7);
+    expect(new Set(visited).size).toBe(7);
   }
 });
 

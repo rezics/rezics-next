@@ -10,7 +10,7 @@ import type {
   RealmClaimReviewRead,
 } from '../src/community/realm-claim-review';
 import { createRealmClaimCallerLifetime } from '../src/community/realm-claim-caller-lifetime';
-import { pendingReview, reviewExample, reviewRequest } from '../src/stories/realms/claims/review-workflow/example';
+import { pendingReview, reviewExample, reviewRequest } from '../src/stories/staff/communities/review-workflow/example';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
