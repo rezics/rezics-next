@@ -1,3 +1,4 @@
+import { inspectStudioDetails } from './studio-details.ts';
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
@@ -130,7 +131,7 @@ async function publish(region: Locator) {
   await button(region, 'Publish reviewed chapters').click();
   await region
     .getByRole('status')
-    .filter({ hasText: /^Published snapshot / })
+    .filter({ hasText: /^The reviewed versions were published/ })
     .waitFor();
 }
 
@@ -237,8 +238,7 @@ nativeTest(
       const region = await review(page, title);
       const frozen = region.getByRole('navigation', { name: 'Frozen release table of contents', exact: true });
       expect(await frozen.getByRole('listitem').allTextContents()).toEqual([title]);
-      await region.getByText('Exact document version', { exact: true }).click();
-      for (const value of Object.values(pin)) await region.getByText(value, { exact: true }).waitFor();
+      await inspectStudioDetails(frozen, Object.values(pin));
       expect((await stack.kernel(catalogue(id))).status, 'Review cannot publish a chapter').toBe(404);
       await publish(region);
       const { revisionId: release, items } = await read<Outline>(`${catalogue(id)}/children`, 'anonymous');

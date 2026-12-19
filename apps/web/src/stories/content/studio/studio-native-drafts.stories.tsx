@@ -388,12 +388,14 @@ export const AcknowledgedPublication: Story = {
   args: { scenario: 'acknowledged-publication' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: workbenchCopy[getLocale()].publication }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.studio_release_region() }));
+    await expect(canvas.queryByRole('checkbox', { name: m.studio_account_confirm() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_review() }));
     const confirmation = await canvas.findByRole('checkbox');
     await userEvent.click(confirmation);
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_publish_article() }));
-    await expect(await canvas.findByText(m.studio_release_receipt({ revision: publishedRevisionId }))).toBeVisible();
+    const acknowledged = within(await canvas.findByRole('region', { name: m.studio_article_acknowledged() }));
+    await expect(acknowledged.getByRole('status')).toHaveTextContent(m.studio_workspace_published());
   },
 };
 

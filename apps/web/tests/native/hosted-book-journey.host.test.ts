@@ -1,3 +1,4 @@
+import { inspectStudioDetails } from './studio-details.ts';
 import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, fromPlainText, serializeDocument } from '@rezics/document';
@@ -865,11 +866,7 @@ async function associateChapterLanguage(
 }
 
 async function revealExactVersion(scope: Locator, version: Pick<JourneyPost, 'revisionId' | 'sha256'>) {
-  const details = scope.locator('details').filter({ hasText: 'Exact document version' });
-  if ((await details.getAttribute('open')) === null)
-    await details.getByText('Exact document version', { exact: true }).click();
-  await details.getByText(version.revisionId, { exact: true }).waitFor({ state: 'visible' });
-  await details.getByText(version.sha256, { exact: true }).waitFor({ state: 'visible' });
+  await inspectStudioDetails(scope, [version.revisionId, version.sha256]);
 }
 
 async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
@@ -888,7 +885,7 @@ async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
     })
     .check();
   await review.getByRole('button', { name: 'Publish reviewed article', exact: true }).click();
-  const acknowledged = publication.getByText(/^Published snapshot /u);
+  const acknowledged = publication.getByText(/^The reviewed versions were published/u);
   const retry = publication.getByRole('button', { name: 'Retry this publication', exact: true });
   await acknowledged.or(retry).first().waitFor({ state: 'visible' });
   if (await retry.isVisible()) await retry.click();
@@ -1110,11 +1107,8 @@ async function acknowledgeSelectedChapter(
   chapter: { title: string; occurrenceId: string; revisionId: string },
 ) {
   await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible' });
-  const row = selection.getByRole('listitem').filter({ hasText: chapter.occurrenceId });
-  await row.getByText(chapter.title, { exact: true }).waitFor({ state: 'visible' });
-  await row
-    .getByText(m.studio_book_pinned_version({ revision: chapter.revisionId }, { locale: 'en' }), { exact: true })
-    .waitFor({ state: 'visible' });
+  const row = selection.getByRole('listitem').filter({ has: selection.page().getByText(chapter.title, { exact: true }) });
+  await inspectStudioDetails(row, [chapter.occurrenceId, chapter.revisionId], 'Technical details');
   const checkbox = row.getByRole('checkbox');
   expect(await selection.getByRole('checkbox', { checked: true }).count()).toBe(0);
   await checkbox.click();
@@ -1719,7 +1713,8 @@ nativeTest(
             await page.getByRole('button', { name: 'Version history', exact: true }).click();
             const versions = page.getByRole('region', { name: 'Document versions', exact: true });
             await versions.waitFor({ state: 'visible' });
-            const original = versions.locator('li').filter({ hasText: seed!.chapterOne.revisionId });
+            const rows = versions.locator('.studio-version-list > li');
+            const original = rows.filter({ hasNotText: 'Current saved draft' });
             await original.getByRole('button', { name: /^Compare /u }).click();
             await versions.getByRole('heading', { name: 'Selected version', exact: true }).waitFor({
               state: 'visible',
@@ -1731,9 +1726,8 @@ nativeTest(
               state: 'visible',
             });
             await versions.getByText(oneText, { exact: true }).waitFor({ state: 'visible' });
-            for (const revision of [seed!.chapterOne, chapterOne!]) {
-              await revealExactVersion(versions.locator('li').filter({ hasText: revision.revisionId }), revision);
-            }
+            await revealExactVersion(original, seed!.chapterOne);
+            await revealExactVersion(rows.filter({ hasText: 'Current saved draft' }), chapterOne!);
             return {
               value: true,
               observation:

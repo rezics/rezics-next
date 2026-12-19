@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
 import type { BookStructure, PublicationReview, StudioPort, StudioRevision } from '../src/studio/contract';
@@ -125,23 +126,26 @@ test.each(['book', 'articles'] as const)(
       expect(host.textContent).toContain(m.studio_release_first({}, options));
       expect(host.textContent).toContain(title);
       expect(host.textContent).toContain('Supplied <notice> & Hinweis');
-      expect([...host.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(Object.values(exact));
+      const facts = await openResourceDetails(host, m.studio_revision_exact({}, options));
+      const values = [...facts.querySelectorAll('dd')].map((node) => node.textContent);
+      expect(values).toEqual(kind === 'book' ? Object.values(exact) : ['exact-board', ...Object.values(exact)]);
+      await closeResourceDetails(facts);
       if (kind === 'book') {
         const outline = getByRole(host, 'navigation', {
           name: 'Eingefrorenes Inhaltsverzeichnis der Veröffentlichung',
         });
         expect(outline.textContent).toContain('Part <一>');
         expect(outline.textContent).toContain(title);
-        expect(outline.textContent).toContain(exact.revisionId);
+        expect(outline.textContent).not.toContain(exact.revisionId);
         expect(host.textContent).not.toContain('Outside this release');
         expect(host.textContent).toContain('1 Kapitel ausgewählt');
         expect(host.textContent).toContain('Strukturrevision: exact-outline');
         expect(host.querySelector('time')?.getAttribute('datetime')).toBe(expiresAt);
-        expect(host.querySelector('time')?.textContent).toBe(`Die Prüfung läuft am ${expiresAt} ab.`);
+        expect(host.querySelector('time')?.textContent).toBe(m.studio_release_expires({ expiresAt: fullDateTime(expiresAt, 'de') }, options));
       } else {
         const details = getByRole(host, 'region', { name: 'Details zur bestätigten Artikelrevision' });
         const decision = getByRole(host, 'region', { name: m.studio_article_decision({}, options) });
-        expect(decision.textContent).toContain('exact-board');
+        expect(decision.textContent).not.toContain('exact-board');
         expect(decision.textContent).toContain('CC BY 4.0');
         expect(details.textContent).toContain('Private <body> & 本文');
         expect(details.textContent).not.toContain(m.studio_article_references({}, options));
@@ -170,9 +174,7 @@ test.each(['book', 'articles'] as const)(
         { projectId: 'private-project', review: reviewed, idempotencyKey: expect.any(String) },
         expect.any(AbortSignal),
       );
-      expect(getByRole(host, 'status').textContent).toBe(
-        'Stand exact-release veröffentlicht. Spätere Entwurfsänderungen ändern diese Veröffentlichung nicht.',
-      );
+      expect(getByRole(host, 'status').textContent).toBe(m.studio_workspace_published({}, options));
       expect(queryByRole(host, 'region', { name: m.studio_release_review_label({}, options) })).toBeNull();
       if (kind === 'book')
         expect(getByRole(host, 'group', { name: m.studio_book_release_all({}, options) })).toBeTruthy();

@@ -283,9 +283,9 @@ test.each(cases)(
       expect(preview.querySelector('[data-slot="post-reading-body"]')).not.toBeNull();
       expect(preview.querySelector('[data-slot="post-reading-controls"]')?.getAttribute('lang')).toBe(locale);
       expect(queryByRole(preview, 'button', { name: m.post_references_title(), exact: true })).toBeNull();
-      expect(getByRole(preview, 'group', { name: m.studio_revision_current() }).textContent).toContain(
-        f.first.revision.exact.revisionId,
-      );
+      const provenance = getByRole(preview, 'group', { name: m.studio_revision_current() });
+      expect(provenance.querySelector('time')?.dateTime).toBe(f.first.revision.savedAt);
+      expect(provenance.textContent).not.toContain(f.first.revision.exact.revisionId);
       await v.click(m.studio_workspace_write());
       expect(getByRole(v.host, 'textbox', { name: editor.getAttribute('aria-label')! })).toBe(editor);
       await v.change(v.title(), 'Captured <draft>');
@@ -432,7 +432,9 @@ test('German publication progress locks the default editor independently of its 
   const release = f.holdPublish();
   const v = await mount(f);
   try {
-    await v.click(workbenchCopy.de.publication);
+    await v.click(m.studio_release_region());
+    expect(getByRole(v.host, 'heading', { name: workbenchCopy.de.publication })).toBe(document.activeElement);
+    expect(queryByRole(v.host, 'checkbox', { name: m.studio_account_confirm() })).toBeNull();
     await v.click(m.studio_release_review());
     await waitFor(() => expect(getByRole(v.host, 'checkbox', { name: m.studio_account_confirm() })).toBeTruthy());
     await act(async () => getByRole(v.host, 'checkbox', { name: m.studio_account_confirm() }).click());

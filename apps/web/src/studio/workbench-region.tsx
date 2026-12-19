@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 
 /** Collapsing a region preserves its mounted command, confirmation and form owners. */
@@ -6,7 +6,9 @@ export function WorkbenchRegion({
   title,
   children,
   attention = false,
+  revealRef,
 }: {
+  revealRef?: RefObject<(() => void) | null>;
   title: string;
   children: ReactNode;
   /** An active review or unresolved command must remain visible until its owner settles it. */
@@ -15,13 +17,18 @@ export function WorkbenchRegion({
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const open = attention || expanded;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useImperativeHandle(revealRef, () => () => {
+    setExpanded(true);
+    heading.current?.focus();
+  }, []);
   // Once a review reveals the content, keep it available when the command settles.
   useEffect(() => {
     if (attention) setExpanded(true);
   }, [attention]);
   return (
     <section className="studio-workbench-region" aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`}>
+      <h2 id={`${id}-heading`} ref={heading} tabIndex={-1}>
         <Button
           type="button"
           variant="ghost"
