@@ -21,7 +21,7 @@ function CreateStory({
 }: {
   scenario?: CreateScenario;
   refreshUnavailable?: boolean;
-  guard?: 'gate' | 'outage' | 'long';
+  guard?: 'gate' | 'outage' | 'long' | 'matches';
   editor?: string;
 }) {
   const locale = getLocale();
@@ -216,6 +216,20 @@ export const LongDirectoryResult: Story = {
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
   },
 };
+export const PossibleMatch: Story = {
+  args: { guard: 'matches' },
+  play: async ({ canvasElement }) => {
+    const canvas = await chooseType(canvasElement);
+    await enterTerms(canvas);
+    canvas.getByRole('textbox', { name: m.catalogue_create_label() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const matches = await canvas.findByRole('region', { name: m.identity_intake_results() });
+    await expect(within(matches).getByRole('link')).toHaveAttribute('target', '_blank');
+    await expect(matches.scrollWidth).toBeLessThanOrEqual(matches.clientWidth + 1);
+    await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();
+  },
+};
+
 export const GateClosed: Story = {
   args: { guard: 'gate' },
   play: async ({ canvasElement }) => {

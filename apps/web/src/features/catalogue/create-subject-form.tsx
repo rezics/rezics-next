@@ -979,6 +979,22 @@ function CreateSubjectFormLive({
                 if (event.key !== 'Enter' || !(target instanceof HTMLInputElement)) return;
                 if (['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'hidden'].includes(target.type))
                   return;
+                if (
+                  directIdentityIntake &&
+                  (target.id === 'create-label-0' || target.id === 'create-language-0') &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  keyboardActivation.current = null;
+                  const matches = event.currentTarget.querySelector<HTMLButtonElement>('#create-label-0-matches button');
+                  if (matches && !matches.disabled) {
+                    matches.focus();
+                    matches.click();
+                  } else if (!rows[0]?.label.trim() || !rows[0]?.language.trim()) {
+                    document.getElementById(rows[0]?.label.trim() ? 'create-language-0' : 'create-label-0')?.focus();
+                  }
+                  return;
+                }
                 keyboardActivation.current = { owner: lifetime, opener: target };
               }}
               onClickCapture={(event: ReactMouseEvent<HTMLFormElement>) => {
@@ -1307,7 +1323,10 @@ function CreateSubjectFormLive({
                   confirmed={identityConfirmed}
                   confirmedUnverified={identityConfirmation?.unverified === true && identityConfirmed}
                   onContinue={(key, unverified) => setIdentityConfirmation({ key, unverified })}
-                  onClear={() => setIdentityConfirmation(null)}
+                  onClear={() => {
+                    setIdentityConfirmation(null);
+                    invalidateReview();
+                  }}
                   onRefreshType={() => {
                     retireIdentityConfirmation();
                     if (directoryMode) setDirectoryRefreshToken((token) => token + 1);
@@ -1458,7 +1477,11 @@ function CreateSubjectFormLive({
                 <CreateSubjectActions
                   name={itemReview && !itemReview.stale ? undefined : rows[0]?.label}
                   detail={
-                    needsReview && !uncertain ? (
+                    directIdentityIntake && !identityConfirmed ? (
+                      <a href="#create-label-0-matches" className="inline-flex min-h-11 items-center text-primary underline">
+                        {m.identity_intake_heading({}, options)}
+                      </a>
+                    ) : needsReview && !uncertain ? (
                       m.rw_catalogue_review_hint({}, options)
                     ) : hasTypeName ? (
                       <span lang={profile?.labelLanguage?.(type) ?? selectedType?.labelLanguage}>

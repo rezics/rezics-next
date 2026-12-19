@@ -156,6 +156,8 @@ export function IdentityIntakePanel({
 
   async function search() {
     if (!intent || !intentKey || !query || !validIntent || disabled || running.current) return;
+    // A new read may fail or surface different matches for the same name.
+    if (confirmed) onClear();
     controller.current?.abort();
     const requestGeneration = ++generation.current;
     const requestController = new AbortController();
@@ -210,7 +212,7 @@ export function IdentityIntakePanel({
     hit.labels[0] ?? { value: m.identity_intake_metadata_unavailable({}, options) };
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 space-y-4 border-t border-border pt-4">
+    <section aria-labelledby={headingId} className="min-w-0 scroll-mt-24 space-y-4 border-t border-border pt-4 wrap-anywhere">
       <div className="min-w-0 space-y-2">
         <h2 id={headingId} className="text-lg font-semibold">
           {m.identity_intake_heading({}, options)}
@@ -230,9 +232,9 @@ export function IdentityIntakePanel({
         <p role="alert">{m.identity_intake_invalid({}, options)}</p>
       ) : null}
 
-      <div className="flex min-w-0 flex-wrap gap-2">
+      <div id={inputId + '-matches'} className="flex min-w-0 scroll-mt-24 flex-wrap gap-2">
         {!retry ? (
-          <Button className="ui-control" type="button" disabled={!validIntent || disabled || loading} onClick={() => void search()}>
+          <Button className="ui-control" variant={page ? 'outline' : 'default'} type="button" disabled={!validIntent || disabled || loading} onClick={() => void search()}>
             {loading ? m.identity_intake_searching({}, options) : m.identity_intake_search({}, options)}
           </Button>
         ) : null}
@@ -273,7 +275,7 @@ export function IdentityIntakePanel({
 
       {page?.results.length ? (
         <div role="region" aria-label={m.identity_intake_results({}, options)} className="min-w-0 space-y-3">
-          <h3 className="text-base font-semibold">{m.identity_intake_results({}, options)}</h3>
+          <h3 aria-live="polite" className="text-base font-semibold">{m.identity_intake_results({}, options)}</h3>
           <ul className="min-w-0 divide-y divide-border">
             {page.results.map((hit) => {
               const label = primaryLabel(hit);
@@ -293,18 +295,27 @@ export function IdentityIntakePanel({
               const href = subjectHref({ id: hit.id, label: linkLabel }, locale).href;
               return (
                 <li key={hit.id} className="min-w-0 py-3 sm:py-4">
-                  <article aria-labelledby={candidateId} className="min-w-0 space-y-3">
+                  <article
+                    aria-labelledby={candidateId}
+                    className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)] sm:gap-4"
+                  >
                     <div className="min-w-0 space-y-1">
-                      <h4 id={candidateId} lang={label.language} className="break-words font-medium">
+                      <h4 id={candidateId} lang={label.language} dir="auto" className="font-semibold">
                         {label.value}
                       </h4>
                       <p className="break-words text-sm text-muted-foreground">
                         {m.catalogue_create_type({}, options)}: {typeLabel} · {grain}
                       </p>
+                      {hit.summary?.label &&
+                        (hit.summary.label.value !== label.value || hit.summary.label.language !== label.language) && (
+                          <p lang={hit.summary.label.language} dir="auto" className="text-sm">
+                            {hit.summary.label.value}
+                          </p>
+                        )}
                       {alternateLabels.length ? (
                         <div className="min-w-0 text-sm">
                           <p className="font-medium">{m.identity_intake_other_labels({}, options)}</p>
-                          <ul className="grid min-w-0 gap-1">
+                          <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
                             {alternateLabels.map((entry) => (
                               <li
                                 key={`${entry.language}-${entry.value}`}
@@ -318,22 +329,6 @@ export function IdentityIntakePanel({
                         </div>
                       ) : null}
                     </div>
-
-                    {hit.summary ? (
-                      <div className="min-w-0 text-sm">
-                        <p className="font-medium">{m.identity_intake_summary({}, options)}</p>
-                        {hit.summary?.label ? (
-                          <p lang={hit.summary.label.language} className="break-words">
-                            {hit.summary.label.value}
-                          </p>
-                        ) : null}
-                        {!hit.summary.label ? <p>{m.identity_intake_metadata_unavailable({}, options)}</p> : null}
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        {m.identity_intake_metadata_unavailable({}, options)}
-                      </p>
-                    )}
 
                     <a
                       className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
@@ -364,17 +359,17 @@ export function IdentityIntakePanel({
         {...(onRefreshAuthority ? { onRetry: onRefreshAuthority } : {})}
       />
       <div className="flex min-w-0 flex-wrap gap-2">
-        {continueWithResults && intentKey ? (
-          <Button className="ui-control" type="button" disabled={disabled || confirmed} onClick={() => onContinue(intentKey, false)}>
+        {!confirmed && continueWithResults && intentKey ? (
+          <Button className="ui-control" type="button" disabled={disabled} onClick={() => onContinue(intentKey, false)}>
             {m.identity_intake_continue({}, options)}
           </Button>
         ) : null}
-        {continueUnverified && intentKey ? (
+        {!confirmed && continueUnverified && intentKey ? (
           <Button
             className="ui-control"
             type="button"
             variant="outline"
-            disabled={disabled || confirmed}
+            disabled={disabled}
             onClick={() => onContinue(intentKey, true)}
           >
             {m.identity_intake_unverified({}, options)}
