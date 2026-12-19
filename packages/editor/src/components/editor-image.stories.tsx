@@ -274,7 +274,10 @@ export const UploadFailure: Story = {
     expect(failure.latest.current).toEqual(failure.initial);
     checked(failure.latest.current);
     expect(failure.states.at(-1)).toEqual({ state: 'failed', count: 0 });
-    await userEvent.click(canvas.getByRole('button', { name: 'Retry upload' }));
+    const row = within(canvas.getByRole('group', { name: 'landscape.png' }));
+    row.getByRole('button', { name: 'Retry upload' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(canvas.getByRole('textbox', { name: 'Post' })).toHaveFocus();
     await waitFor(() => expect(failure.calls).toHaveLength(2));
     expect(failure.calls[1]!.file).toBe(failure.calls[0]!.file);
     failure.calls[1]!.resolve({ src: 'media-retried' });
@@ -285,7 +288,10 @@ export const UploadFailure: Story = {
     const before = failure.latest.current;
     failure.calls[2]!.reject();
     await canvas.findByRole('alert', { name: 'Image upload failed' });
-    await userEvent.click(canvas.getByRole('button', { name: 'Dismiss upload' }));
+    const failed = within(canvas.getByRole('group', { name: 'fail-again.png' }));
+    failed.getByRole('button', { name: 'Dismiss upload' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(canvas.getByRole('textbox', { name: 'Post' })).toHaveFocus();
     expect(canvas.queryByRole('alert', { name: 'Image upload failed' })).toBeNull();
     expect(canvas.getByRole('button', { name: 'Send' })).toBeEnabled();
     expect(failure.latest.current).toEqual(before);
@@ -470,7 +476,19 @@ export const UploadImage: Story = {
 
     await lifetimeCaret(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Image' }));
-    await page.findByRole('dialog', { name: 'Insert image' });
+    const chooser = within(await page.findByRole('dialog', { name: 'Insert image' }));
+    const description = chooser.getByRole('textbox', { name: 'Alt text' });
+    await userEvent.type(description, 'A lighthouse');
+    const input = chooser.getByLabelText('Choose image file') as HTMLInputElement;
+    // A native file chooser can override the accept hint.
+    input.files = transfer([file('wrong.svg', 'image/svg+xml')]).files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(await chooser.findByRole('alert')).toHaveTextContent('Choose a PNG, JPEG, WebP, GIF or AVIF image.');
+    expect(chooser.getByRole('button', { name: 'Insert image' })).toBeDisabled();
+    await userEvent.upload(input, file());
+    expect(description).toHaveValue('A lighthouse');
+    expect(chooser.getByRole('button', { name: 'Insert image' })).toBeEnabled();
+    expect(uploadLifetime.calls).toHaveLength(0);
     // Invoke the host/controller, rather than querying an intentionally inert background while modal.
     disableEditor.click();
     await waitFor(() => expect(page.queryByRole('dialog', { name: 'Insert image' })).toBeNull());

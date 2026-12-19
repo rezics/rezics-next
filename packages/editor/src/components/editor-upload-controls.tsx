@@ -13,14 +13,17 @@ export function EditorUploadControls({
   editable,
   actions,
   onLocate,
+  onReturn,
 }: {
   entry: UploadAttachment;
   labels: RichTextEditorLabels;
   editable: boolean;
   actions: UploadAttachmentActions;
   onLocate: () => void;
+  onReturn: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const actionClass = 'h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11';
   const failed = entry.phase === 'failed';
   const status = failed
     ? labels.uploadFailed
@@ -28,7 +31,11 @@ export function EditorUploadControls({
       ? (labels.uploadInserting ?? productControlLabels.uploadInserting)
       : labels.uploading;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 not-first:border-t not-first:border-border">
+    <div
+      role="group"
+      aria-label={entry.file.name}
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t py-2"
+    >
       <p role={failed ? 'alert' : 'status'} aria-label={status} className="min-w-0 flex-1 wrap-break-word text-sm">
         {status} <bdi>{entry.file.name}</bdi>
       </p>
@@ -36,6 +43,8 @@ export function EditorUploadControls({
         type="button"
         variant="ghost"
         size="icon"
+        className="pointer-coarse:size-11"
+        title={labels.uploadLocation ?? productControlLabels.uploadLocation}
         aria-label={labels.uploadLocation ?? productControlLabels.uploadLocation}
         disabled={!editable}
         onClick={onLocate}
@@ -43,11 +52,26 @@ export function EditorUploadControls({
         <LocateFixed aria-hidden="true" />
       </Button>
       {failed ? (
-        <>
-          <Button type="button" variant="secondary" disabled={!editable} onClick={actions.retry}>
+        <div className="col-span-full flex min-w-0 flex-wrap gap-1">
+          <Button
+            type="button"
+            variant="secondary"
+            className={actionClass}
+            disabled={!editable}
+            onClick={(event) => {
+              if (event.detail === 0) onReturn();
+              actions.retry();
+            }}
+          >
             {labels.retryUpload}
           </Button>
-          <Button type="button" variant="outline" disabled={!editable} onClick={() => input.current?.click()}>
+          <Button
+            type="button"
+            variant="outline"
+            className={actionClass}
+            disabled={!editable}
+            onClick={() => input.current?.click()}
+          >
             {labels.uploadFile}
           </Button>
           <input
@@ -61,10 +85,19 @@ export function EditorUploadControls({
               if (editable && file) actions.replace(file);
             }}
           />
-          <Button type="button" variant="ghost" disabled={!editable} onClick={actions.dismiss}>
+          <Button
+            type="button"
+            variant="ghost"
+            className={actionClass}
+            disabled={!editable}
+            onClick={(event) => {
+              if (event.detail === 0) onReturn();
+              actions.dismiss();
+            }}
+          >
             {labels.dismissUpload}
           </Button>
-        </>
+        </div>
       ) : null}
     </div>
   );
