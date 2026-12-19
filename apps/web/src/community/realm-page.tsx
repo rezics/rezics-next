@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -111,30 +112,8 @@ function NextReadingMeeting({
   );
 }
 
-function RealmAboutPreview({ realm, navigation }: { realm: RealmHome; navigation: RealmPageNavigation }) {
-  if (realm.presentation?.state === 'hidden') return null;
-  const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
-  const introduction = (community ? community.description : realm.summary)?.trim();
-  const hasRules = community?.rules.state === 'available';
-  if (!introduction && !hasRules) return null;
-  return (
-    <div className="space-y-2 px-2 py-2">
-      <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
-      {introduction ? (
-        <p dir="auto" className="line-clamp-3 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
-          {introduction}
-        </p>
-      ) : null}
-      {hasRules ? (
-        <RealmPageLink navigation={navigation} to="about" rules className="inline-flex min-h-9 items-center text-sm">
-          {m.board_community_rules()}
-        </RealmPageLink>
-      ) : null}
-    </div>
-  );
-}
-
 function RealmReadingPreview({
+  heading,
   application,
   realm,
   navigation,
@@ -142,13 +121,14 @@ function RealmReadingPreview({
   application: CommunityVisitApplication;
   realm: RealmHome;
   navigation: RealmPageNavigation;
+  heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
   const { locale } = application;
   function guard(event: React.MouseEvent<HTMLAnchorElement>) {
     if (!navigation.current()) event.preventDefault();
   }
   return (
-    <RealmReadingLinks navigation={navigation}>
+    <RealmReadingLinks navigation={navigation} headingRef={heading}>
       {realm.published.length ? (
         <ul className="grid min-w-0 gap-3 px-2 pt-2">
           {realm.published.slice(0, 2).map((subject) => {
@@ -612,6 +592,7 @@ function RealmHome({
     visit?.sourceHref ?? application.href,
     application.locale,
   );
+  const readingHeading = useRef<HTMLHeadingElement>(null);
   const pageRoot = useRef<HTMLElement | null>(null);
   const lifetime = useRealmPageLifetime();
   const catalogueRevision = useRef(0);
@@ -862,13 +843,33 @@ function RealmHome({
             }
             about={
               navigation ? (
-                <RealmPageLink
-                  navigation={navigation}
-                  to="about"
-                  className="ui-touch-target inline-flex min-h-9 items-center text-sm font-medium"
-                >
-                  {m.realm_view_about()}
-                </RealmPageLink>
+                <>
+                  <RealmPageLink
+                    navigation={navigation}
+                    to="about"
+                    className="ui-touch-target inline-flex min-h-9 items-center text-sm font-medium"
+                  >
+                    {m.realm_view_about()}
+                  </RealmPageLink>
+                  {currentView === 'home' && page.realm.presentation?.state === 'available' &&
+                    page.realm.presentation.value.rules.state === 'available' ? (
+                    <RealmPageLink navigation={navigation} to="about" rules className="ui-control-sm text-sm font-medium">
+                      {m.board_community_rules()}
+                    </RealmPageLink>
+                  ) : null}
+                  {currentView === 'home' && hasCatalogue ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="ui-control-sm px-0 @min-[40rem]/realm:hidden"
+                      onClick={() => {
+                        if (navigation.current()) readingHeading.current?.focus();
+                      }}
+                    >
+                      {m.rw_realm_public_reading()}
+                    </Button>
+                  ) : null}
+                </>
               ) : null
             }
           />
@@ -924,9 +925,13 @@ function RealmHome({
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
               {hasCatalogue ? (
-                <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
+                <RealmReadingPreview
+                  heading={readingHeading}
+                  application={application}
+                  realm={page.realm}
+                  navigation={navigation}
+                />
               ) : null}
-              <RealmAboutPreview realm={page.realm} navigation={navigation} />
               {apps}
             </FeedInformationSidebar>
           </CommunityFeedLayout>

@@ -166,12 +166,25 @@ export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavig
   );
 }
 
-export function RealmReadingLinks({ navigation, children }: { navigation: RealmPageNavigation; children: ReactNode }) {
+export function RealmReadingLinks({
+  navigation,
+  headingRef,
+  children,
+}: {
+  navigation: RealmPageNavigation;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  children: ReactNode;
+}) {
   const heading = useId();
   if (!navigation.hasCatalogue) return null;
   return (
     <nav aria-labelledby={heading} className="min-w-0 border-b border-border pb-4">
-      <h2 id={heading} className="px-2 text-lg font-semibold leading-10">
+      <h2
+        id={heading}
+        ref={headingRef}
+        tabIndex={-1}
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-2 text-lg font-semibold leading-10 focus-visible:outline-2 focus-visible:outline-ring"
+      >
         {m.rw_realm_public_reading()}
       </h2>
       <div className="grid min-w-0 divide-y divide-border/60">

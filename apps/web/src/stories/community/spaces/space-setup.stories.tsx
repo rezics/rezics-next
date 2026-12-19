@@ -145,6 +145,7 @@ export const DiscussionOnly: Story = {
     await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_title() }), title);
     await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_summary() }), summary);
     await userEvent.click(view.getByRole('radio', { name: m.realm_setup_protected() }));
+    await expect(view.getByText(m.realm_setup_membership_hint())).toBeVisible();
     await expect(view.getByText(m.setup_context_optional())).toBeVisible();
     await expect(view.queryByRole('searchbox')).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.realm_setup_create_realm() }));

@@ -188,7 +188,8 @@ subscription stay in the header. Keep Report in the member's actions and authori
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
 End About with one Sources section for the current icon and banner. Label each disclosed credit by
 image, including credits without licence obligations. Omit the section if neither has a credit.
-Home shows a short introduction and a direct link to disclosed rules. Leave the full document, revision and
+Home keeps a two-line introduction and the link to disclosed rules with the identity. On a narrow
+screen, Reading jumps to the configured reading area below the feed and focuses its heading. Leave the full document, revision and
 licence together in About. Keep Home free of image credits at every width. A missing count, avatar
 or banner leaves no status message. Keep actionable retries for failed images. Show the actual rules,
 their revision and licence or their availability at the rules link target. Other public destinations
@@ -217,7 +218,7 @@ beside Recent discussions. On a complete, empty public Home, place these
 links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-categories).
 For a configured Realm, the reading area distinguishes the complete Catalogue from Publications.
 It may preview up to two published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
-Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
+Never infer catalogue membership, ordering or totals from that selection. Place reading and app links beside
 the list when space permits and after it on a phone.
 
 Interior pages mark the current destination among peer links, including after a filter change, a shelf
@@ -268,7 +269,8 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
   The `publication_place.reports` operation opens discussion moderation and Insights for that place. The
   workbench owns queue, appeal and case checks. Narrower operators can enter their task directly.
-- Overview links to permitted queues without estimating totals. It can show current membership, visibility,
+- Overview links directly to Appearance for managers and to Publishing for managers with a catalogue.
+  It links to permitted queues without estimating totals. It can show current membership, visibility,
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
   offers an add action. A missing observation supplies no work count. Managers can inspect
   [discussion openings](../insights/participation/README.md) independently of discussion-report access.

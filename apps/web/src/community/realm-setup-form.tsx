@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -276,13 +276,18 @@ function RealmSetupFormVisit({
       ) : null}
       {realm ? (
         <div className="flex flex-wrap gap-4">
-          <Link className="text-primary underline underline-offset-4" to="/realms/$id" params={{ id: realm.id }}>
+          <Link
+            className={buttonVariants({ variant: created ? 'default' : 'outline', className: 'ui-control' })}
+            to="/realms/$id"
+            params={{ id: realm.id }}
+            preload={false}
+          >
             {m.realm_setup_home()}
           </Link>
           {canReturn && !needsRefresh && !pending && !context.edited && isRealmContextId(realm.contextId) ? (
             <Link
               ref={catalogueLink}
-              className="text-primary underline underline-offset-4"
+              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
               to="/realms/$id"
               params={{ id: realm.id }}
               search={{ view: 'catalogue' }}
@@ -293,7 +298,7 @@ function RealmSetupFormVisit({
           ) : null}
           {canReturn ? (
             <Link
-              className="text-primary underline underline-offset-4"
+              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
               to="/realms/$id/manage"
               params={{ id: realm.id }}
               search={{ section: 'settings', ...(from ? { from } : {}) }}
@@ -333,11 +338,13 @@ function RealmSetupFormVisit({
             <FieldLabel htmlFor={`${controlsId}-summary`}>{m.realm_setup_summary()}</FieldLabel>
             <Textarea
               id={`${controlsId}-summary`}
+              aria-describedby={`${controlsId}-summary-help`}
               value={summary}
               onChange={(event) => setSummary(event.currentTarget.value)}
               maxLength={4096}
               disabled={locked}
             />
+            <FieldDescription id={`${controlsId}-summary-help`}>{m.realm_setup_summary_hint()}</FieldDescription>
           </Field>
           <fieldset disabled={locked}>
             <legend className="mb-2 font-medium">{m.realm_setup_visibility()}</legend>
@@ -364,6 +371,7 @@ function RealmSetupFormVisit({
                 </label>
               ))}
             </div>
+            {!realm && <FieldDescription className="mt-2">{m.realm_setup_membership_hint()}</FieldDescription>}
           </fieldset>
           <div className="min-w-0 space-y-2 border-y">
             <NativeDisclosure
