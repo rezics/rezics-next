@@ -19,7 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { ChevronDownIcon } from 'lucide-react';
+import { ChevronDownIcon, MessageSquarePlusIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { ThreadPageNavigation } from './thread-page-navigation';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
@@ -672,9 +672,23 @@ export function ThreadReading({
       ? receipt.postId
       : undefined;
   const createdRow = createdId ? replyParents.get(createdId) : undefined;
-  const replyLink =
+  // View retains the reader's way back, including when opened in a separate tab.
+  // Copy only shares the public locator, never a list cursor or other visit coordinates.
+  const sentReply =
     createdId && (!createdRow || createdRow.availability === 'available')
-      ? threadLocation(getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId)
+      ? {
+          view: threadLocation(
+            getLocale(),
+            { id: thread.id, title: displayTitle },
+            undefined,
+            createdId,
+            undefined,
+            placeReturn,
+            pollReturn,
+            subjectReturn,
+          ),
+          share: threadLocation(getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId),
+        }
       : undefined;
   // A locally appended row can precede replacement of the page and its personal controls.
   // Keep the next keyboard or touch selection out of that handoff without clearing the draft.
@@ -793,13 +807,17 @@ export function ThreadReading({
           type="button"
           size="sm"
           variant="outline"
-          className="ui-control w-full justify-start rounded-full px-4 font-normal text-muted-foreground shadow-none"
+          aria-controls="reply"
+          className="ui-control ms-auto w-full rounded-full px-4 shadow-none sm:w-auto"
           onClick={() => {
-            if (isPageCallbackCurrent()) selectReplyParent(replyTargetRef.current.parentId);
+            if (currentReplyAccess()) selectReplyParent(replyTargetRef.current.parentId);
           }}
         >
-          {m.conversation_write_reply()}
+          <MessageSquarePlusIcon aria-hidden="true" />
+          {replyTarget.parentId ? m.conversation_resume_reply() : m.conversation_write_reply()}
         </Button>
+      ) : pageCurrent && !guestReplyBlocked && session === 'signed-out' ? (
+        <div className="ms-auto min-w-0">{signedOut}</div>
       ) : null}
     </div>
   );
@@ -1026,7 +1044,7 @@ export function ThreadReading({
             )}
             {pageCurrent && posts.posts.length === 1 && posts.posts[0]?.id === thread.firstPost.id ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
-                {posts.next ? m.thread_reading_empty_page() : m.rw_discussion_no_replies()}
+                {m.rw_discussion_no_replies()}
               </p>
             ) : null}
             {pageCurrent && (posts.next || continuation) ? (
@@ -1058,10 +1076,10 @@ export function ThreadReading({
               />
             ) : null}
           </section>
-          {replyLink && createdId ? (
+          {sentReply ? (
             <div role="status" data-slot="thread-reply-receipt" className="flex flex-wrap items-center gap-2 text-sm">
               <a
-                href={replyLink}
+                href={sentReply.view}
                 className="inline-flex ui-control items-center text-primary underline underline-offset-4"
                 onClick={(event) => {
                   if (!isPageCallbackCurrent() || observation.snapshot() !== sessionRevision) {
@@ -1079,23 +1097,12 @@ export function ThreadReading({
                   )
                     return;
                   event.preventDefault();
-                  onNextPage(
-                    threadLocation(
-                      getLocale(),
-                      { id: thread.id, title: displayTitle },
-                      undefined,
-                      createdId,
-                      undefined,
-                      placeReturn,
-                      pollReturn,
-                      subjectReturn,
-                    ),
-                  );
+                  onNextPage(sentReply.view);
                 }}
               >
                 {m.thread_reply_view_sent()}
               </a>
-              <CopyDiscussionLink href={replyLink} copyOnly />
+              <CopyDiscussionLink href={sentReply.share} copyOnly />
             </div>
           ) : null}
           {composer.current ? (
@@ -1185,9 +1192,7 @@ export function ThreadReading({
               </SlowModePortProvider>
             </section>
           ) : null}
-          {currentPersonal || guestReplyBlocked ? null : session === 'signed-out' ? (
-            <div className="border-t py-4">{signedOut}</div>
-          ) : (
+          {currentPersonal || guestReplyBlocked || session === 'signed-out' ? null : (
             <p role="status" className="px-1 text-sm text-muted-foreground">
               {session === 'unavailable' ? m.thread_reading_participation_unavailable() : m.thread_reading_preparing()}
             </p>

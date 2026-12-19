@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -24,14 +25,15 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
   const clear = href({});
   const listing = new URL(clear, 'https://rezics.invalid');
   const sort = listing.searchParams.get('sort');
-  return (
+  const active = value.query || value.questionsOnly || value.questionStatus;
+  const form = (
     <form
       key={JSON.stringify([clear, value.query, value.questionsOnly, value.questionStatus])}
       role="search"
       aria-label={m.board_discussion_search_label({}, options)}
       method="get"
       action={listing.pathname}
-      className="flex min-w-0 flex-wrap items-end gap-2 py-3"
+      className="flex min-w-0 basis-full flex-wrap items-end gap-2 py-1"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -86,11 +88,18 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
         <SearchIcon aria-hidden="true" />
         {m.search_submit({}, options)}
       </Button>
-      {(value.query || value.questionsOnly === 'yes' || value.questionStatus) && (
+      {active && (
         <a href={clear} className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}>
           {m.board_discussion_reset({}, options)}
         </a>
       )}
     </form>
+  );
+  // A returned search always shows its scope and reset, even before hydration.
+  if (active) return form;
+  return (
+    <NativeDisclosure label={m.board_discussion_find({}, options)}>
+      {form}
+    </NativeDisclosure>
   );
 }

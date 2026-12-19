@@ -84,9 +84,9 @@ export function ThreadReviewContext({
                 className="inline-flex min-w-0 items-center gap-1.5 tabular-nums"
               >
                 {stars !== undefined ? (
-                  <span className="inline-flex" title={`${format(stars)} / ${format(5)}`}>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
                     <BookRatingMarks value={stars} />
-                    <span className="sr-only">
+                    <span className="font-medium tabular-nums">
                       {format(stars)} / {format(5)}
                     </span>
                   </span>

@@ -179,7 +179,7 @@ function GlobalWindow() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl py-3 text-foreground [overflow-wrap:anywhere]">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2">
         <div className="min-w-0 space-y-1">
           <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
             <GlobeIcon aria-hidden="true" className="size-4" />
@@ -188,7 +188,13 @@ function GlobalWindow() {
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
         {state !== 'closed' ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
+        ) : null}
+        {state !== 'closed' ? (
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
+            {state === 'ready' && !updating ? (
+              <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
+            ) : null}
             <SavedDiscussions
               returnFor={(id) =>
                 state === 'ready' &&
@@ -199,35 +205,13 @@ function GlobalWindow() {
               }
             />
             {state === 'ready' && !updating ? (
-              <>
-                <DiscussionWatchEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
-                <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
-              </>
+              <DiscussionWatchEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
             ) : null}
-            <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
           </div>
         ) : null}
       </header>
       {state !== 'closed' ? (
-        <DiscussionFilters
-          value={filters}
-          questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
-          href={(next) => discussionWindowHref(locale, { sort, ...next })}
-          locale={locale}
-        />
-      ) : null}
-      {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
-        <DiscussionReplySearch
-          key={rowOrigin.key}
-          threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
-          viewerId={viewer?.subject ?? null}
-          locale={locale}
-          placeReturn={returnHref}
-          isCurrent={rowOrigin.isCurrent}
-        />
-      ) : null}
-      {state !== 'closed' ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 border-b pb-1 [&>details[open]]:order-last [&>details[open]]:basis-full">
           <DiscussionSort order={sort}>
             {(option, label) => (
               <DiscussionSortLink
@@ -247,6 +231,22 @@ function GlobalWindow() {
             >
               {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
             </time>
+          ) : null}
+          <DiscussionFilters
+            value={filters}
+            questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
+            href={(next) => discussionWindowHref(locale, { sort, ...next })}
+            locale={locale}
+          />
+          {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
+            <DiscussionReplySearch
+              key={rowOrigin.key}
+              threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+              viewerId={viewer?.subject ?? null}
+              locale={locale}
+              placeReturn={returnHref}
+              isCurrent={rowOrigin.isCurrent}
+            />
           ) : null}
         </div>
       ) : null}

@@ -205,7 +205,7 @@ export const ResumeDraftInteraction: Story = {
     await userEvent.click(tools.getByLabelText(m.conversation_scope(), { selector: 'summary' }));
     await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
     await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: m.conversation_write_reply() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_resume_reply() }));
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(editor).toHaveTextContent('I missed that pause');
     const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
