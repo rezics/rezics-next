@@ -62,12 +62,10 @@ export async function readReportInspection(
         await moderationReadSnapshot(dependencies.pool, route, context.deadline, (client) =>
           notesPage.run(client, { route, report_id: reportId }),
         )
-      ).value.map((row) => ({
-        revision: row.revision,
-        actorId: row.actor_id,
-        writtenAt: row.written_at,
-        text: row.note!,
-      }))
+      ).value.map((row) => {
+        if (!row.written_at || row.note === null) throw new Error('Incomplete report note');
+        return { revision: row.revision, actorId: row.actor_id, writtenAt: row.written_at, text: row.note };
+      })
     : [];
   const final = await readModerationReportReference(dependencies, reportId, context);
   if (!final.value || !sameSource(selected.value, final.value)) return { ...final, value: null };
