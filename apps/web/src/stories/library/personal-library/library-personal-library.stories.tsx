@@ -419,6 +419,7 @@ function statusResponses(loseConfirmation = false) {
 
 async function reviewSelection(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
   const select = await canvas.findByRole('button', { name: m.library_selection_page() });
   await waitFor(() => expect(select).toBeEnabled());
   await userEvent.click(select);
@@ -523,6 +524,7 @@ function selectedLabelResponses() {
 
 async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
   const select = await canvas.findByRole('button', { name: m.library_selection_page() });
   await waitFor(() => expect(select).toBeEnabled());
   await userEvent.click(select);

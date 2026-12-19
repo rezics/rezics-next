@@ -285,6 +285,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     await settle();
     expect(reads.map((url) => url.pathname)).toEqual(['/v1/libraryEntries']);
     expect(calls).toHaveLength(0);
+    await click(button(m.library_selection_start()));
     await click(button(m.library_selection_page()));
     expect(host.textContent).toContain(m.library_selection_count({ count: 3 }));
     expect(button(m.library_selection_review()).disabled).toBe(false);
@@ -376,6 +377,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
       releaseWrite!();
     });
     expect(calls).toHaveLength(4);
+    if (button(m.library_selection_start())) await click(button(m.library_selection_start()));
     expect(button(m.library_selection_page()).disabled).toBe(false);
     expect(host.querySelectorAll('[data-label-outcome]')).toHaveLength(0);
     // A retained unknown command also cannot be carried into another owner's render.

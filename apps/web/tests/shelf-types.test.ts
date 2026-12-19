@@ -255,6 +255,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     ).toEqual(['schema:Movie', 'schema:Movie']);
     expect(latest().cursor).toBeUndefined();
     // Changing the exact state composes with Type and resets selection captured on the old predicate.
+    await click(m.library_selection_start());
     await click(m.library_selection_page());
     expect(host.textContent).toContain(m.library_selection_review());
     await go('/en/library?type=schema%3AMovie&state=paused&orderBy=finishedAt&direction=asc&layout=grid&size=s');

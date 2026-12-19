@@ -1,5 +1,8 @@
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
+import { ChevronDownIcon } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
@@ -37,6 +40,7 @@ import { ShelfTitlePreparation } from './shelf-title-preparation';
 import { ShelfScorePreparation } from './shelf-score-preparation';
 
 import {
+  ShelfImportLinks,
   ShelfSummaryCount,
   ShelfStateFilter,
   ShelfSummaryNotice,
@@ -309,6 +313,24 @@ export function PersonalLibraryPage({
       density="small"
     />
   );
+  const organization = (
+    <div className="ui-menu-list min-w-0">
+      <Exposure operation="library_label.list">
+        <a className="ui-menu-row" href={`/${locale}/library/labels`}>
+          {m.library_nav_labels()}
+        </a>
+      </Exposure>
+      <Exposure operation="copy.list">
+        <a className="ui-menu-row" href={`/${locale}/library/copies`}>
+          {m.library_copy_heading()}
+        </a>
+      </Exposure>
+      <a className="ui-menu-row" href={assetShelfHref(locale)}>
+        {m.library_asset_library()}
+      </a>
+      {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
+    </div>
+  );
   function destinations(read: LibraryNavigationRead, notice?: ReactNode) {
     return (
       <>
@@ -337,12 +359,21 @@ export function PersonalLibraryPage({
               {m.library_progress_index_list_heading()}
             </a>
           </Exposure>
-          <a
-            href={assetShelfHref(locale)}
-            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
-          >
-            {m.library_asset_library()}
-          </a>
+          {hydrated ? (
+            <Menu
+              closeOnNavigation
+              title={m.library_shelf_organize()}
+              trigger={
+                <Button className="ui-control-sm" variant="outline" size="sm">
+                  {m.library_shelf_organize()}
+                  <ChevronDownIcon aria-hidden />
+                </Button>
+              }
+              content={organization}
+            />
+          ) : (
+            <NativeDisclosure label={m.library_shelf_organize()}>{organization}</NativeDisclosure>
+          )}
           {hydrated && <WishList locale={locale} />}
           {offerDiscovery ? null : (
             <a href={`/${locale}/search`} className={buttonVariants({ className: 'ui-control' })}>
@@ -432,11 +463,6 @@ export function PersonalLibraryPage({
                   ) : null}
                 </div>
               ) : null}
-              <Exposure operation="library_label.list">
-                <a href={`/${locale}/library/labels`} className={buttonVariants({ variant: 'outline' })}>
-                  {m.library_nav_labels()}
-                </a>
-              </Exposure>
               {page.type || page.state ? (
                 <Exposure operation="collection.create">
                   <SaveQueryLink id="library" selection={saveQuerySelection} />

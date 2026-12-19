@@ -1,3 +1,4 @@
+import { ImportReturn } from '../../library/personal-list-import/presentation';
 import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -36,6 +37,7 @@ function MalImportRoute() {
       <main className="mx-auto w-full max-w-3xl px-4 py-6">
         <h1 className="text-4xl font-semibold tracking-tight">{m.library_mal_title()}</h1>
         <p role="status">{m.library_mal_unavailable()}</p>
+        <ImportReturn />
       </main>
     );
   }

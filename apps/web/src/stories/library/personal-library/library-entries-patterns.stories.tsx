@@ -83,6 +83,7 @@ function story(name: string, layout: ShelfLayout, size: ShelfSize = 'm', state?:
         'true',
       );
       if (layout === 'grid') {
+        await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-shelf-size] summary')!);
         const sizeGroup = within(await view.findByRole('group', { name: m.library_size() }));
         const sizeLabel =
           size === 's' ? m.library_size_small() : size === 'l' ? m.library_size_large() : m.library_size_medium();

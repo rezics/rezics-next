@@ -248,27 +248,32 @@ export function DisplayControls({
         </div>
       ) : null}
       {display.layout === 'grid' ? (
-        <ToggleGroup
-          className={choiceGroupClass}
-          aria-label={m.library_size()}
-          spacing={0}
-          value={[display.size]}
-          onValueChange={(values) => {
-            const size = values[0] as ShelfSize | undefined;
-            if (size && (isCurrent?.() ?? true))
-              void navigate({
-                to: '/library',
-                search: (previous) => replaceShelfAddress(previous, choice({ size, sizeExplicit: true })),
-              });
-          }}
-          variant="outline"
-        >
-          {shelfSizes.map((size) => (
-            <ToggleGroupItem key={size} value={size} className={choiceItemClass}>
-              {sizeLabel(size)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <details data-shelf-size className="min-w-0">
+          <LibraryDisclosureSummary className="text-sm font-medium">
+            {m.library_size()} · {sizeLabel(display.size)}
+          </LibraryDisclosureSummary>
+          <ToggleGroup
+            className={choiceGroupClass}
+            aria-label={m.library_size()}
+            spacing={0}
+            value={[display.size]}
+            onValueChange={(values) => {
+              const size = values[0] as ShelfSize | undefined;
+              if (size && (isCurrent?.() ?? true))
+                void navigate({
+                  to: '/library',
+                  search: (previous) => replaceShelfAddress(previous, choice({ size, sizeExplicit: true })),
+                });
+            }}
+            variant="outline"
+          >
+            {shelfSizes.map((size) => (
+              <ToggleGroupItem key={size} value={size} className={choiceItemClass}>
+                {sizeLabel(size)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </details>
       ) : null}
       {state && !compact ? (
         <a

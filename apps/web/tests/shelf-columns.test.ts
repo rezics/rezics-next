@@ -288,6 +288,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(host.querySelector('table')).toBeNull();
     expect(button(m.library_columns())).toBeUndefined();
     await click(button(m.library_layout_grid()));
+    await click(host.querySelector<HTMLElement>('[data-shelf-size] summary')!);
     await click(button(m.library_size_small()));
     await click(button(m.library_layout_table()));
     expect(search().get('columns')).toBe('title,status');
@@ -296,6 +297,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(reads()).toHaveLength(2);
     expect(requests).toHaveLength(reloadedRequests);
     // Column changes keep selection on these same loaded rows and send no mutation.
+    await click(button(m.library_selection_start()));
     await click(button(m.library_selection_page()));
     expect(host.textContent).toContain(m.library_selection_count({ count: 1 }));
     await toggle('status');

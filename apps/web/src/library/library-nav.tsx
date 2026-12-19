@@ -20,6 +20,7 @@ export type LibraryDestination =
   | 'collections'
   | 'follow-counts'
   | 'progress'
+  | 'history'
   | 'exploration'
   | 'logs'
   | 'goals'
@@ -192,12 +193,20 @@ function managementDestinations(
 ): LibraryNavigationEntry[] {
   const destinations: LibraryNavigationEntry[] = [];
   if (progressAvailable) {
-    destinations.push({
-      id: 'progress',
-      label: m.library_progress_heading(),
-      href: `/${locale}/library/progress`,
-      current: current === 'progress',
-    });
+    destinations.push(
+      {
+        id: 'progress',
+        label: m.library_progress_heading(),
+        href: `/${locale}/library/progress`,
+        current: current === 'progress',
+      },
+      {
+        id: 'history',
+        label: m.library_diary_nav(),
+        href: `/${locale}/library/history?returnTo=${encodeURIComponent(`/${locale}/library`)}`,
+        current: current === 'history',
+      },
+    );
   }
   destinations.push(
     {
@@ -333,7 +342,7 @@ export function LibraryNavigation({
     });
   const selectorOnly = mobile || typeof current === 'object';
   const limit = selectorOnly ? 3 : 8;
-  const more = [...pinned.slice(limit), ...overflow];
+  const remainingPins = pinned.slice(limit);
   const selectedTool = selectorOnly ? undefined : tools.find((entry) => entry.current);
   const pages = primary.map((entry) =>
     entry.current && typeof current === 'string' && currentHref ? { ...entry, href: currentHref } : entry,
@@ -351,12 +360,20 @@ export function LibraryNavigation({
       <div className="border-t first:border-0">
         <DestinationList entries={tools.filter((entry) => entry !== selectedTool)} />
       </div>
-      {more.length ? (
+      {remainingPins.length ? (
+        <div className="border-t pt-2">
+          <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
+            {m.library_pin_pinned_section()}
+          </h3>
+          <DestinationList entries={remainingPins} />
+        </div>
+      ) : null}
+      {overflow.length ? (
         <div className="border-t pt-2">
           <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
             {m.collection_discovery_more()}
           </h3>
-          <DestinationList entries={more} />
+          <DestinationList entries={overflow} />
         </div>
       ) : null}
     </>
@@ -390,9 +407,9 @@ export function LibraryNavigation({
     <ShellContextNavigation workspace label={m.library_nav_sidebar_label()}>
       <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
         {destinations}
+        {shortcuts}
         <DestinationMenu>{additional}</DestinationMenu>
         {notice}
-        {shortcuts}
       </div>
     </ShellContextNavigation>
   );
