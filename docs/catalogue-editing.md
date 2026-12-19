@@ -101,8 +101,9 @@ reload and authority changes in the mounted application. Each row below is an ac
 The direct `/{locale}/catalogue/new` visit asks for the current released Type and explicit data language, then
 searches the entered name before the ordinary initial-facts and review flow. Search suggestions show available
 language labels, Type/grain and bounded summaries; opening one uses its normal current reader. A result never
-establishes equality or copies terms, facts, aliases or relationships. Type and term edits retire the prior result
-and continue confirmation while preserving the private draft. The private read binds the current query, language,
+establishes equality or copies terms, facts, aliases or relationships. Enter in the first name or language field
+moves to the missing input or checks matches. Repeating a search, changing the Type or editing the search inputs
+retires confirmation while preserving the private draft. The private read binds the current query, language,
 Type release and viewer state; native Search has no suggestion cursor, so this visit offers its finite first page.
 
 Search failures remain distinct from an empty result. Retry stays available, and an explicit unverified-discovery
