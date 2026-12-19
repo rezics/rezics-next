@@ -139,9 +139,12 @@ await fixture(
         await shown(queued, 'Offline · 3');
         assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '6');
         const uploads = [];
+        const reads = [];
         queued.on('response', (response) => {
           if (response.ok() && response.request().method() === 'POST' && /\/(commits|push)$/.test(response.url()))
             uploads.push(response.request().postDataJSON().batches?.length ?? 1);
+          if (response.ok() && response.request().method() === 'GET' && response.url().includes('/changes?'))
+            reads.push(new URL(response.url()).searchParams.get('after'));
         });
         link();
         const start = performance.now();
@@ -150,6 +153,7 @@ await fixture(
         const elapsed = Math.round(performance.now() - start);
         await shown(queued, 'Items synced');
         assert.deepEqual(uploads, [3]);
+        assert.deepEqual(reads, ['5'], 'Only the missing web edit should require a history read');
         assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '2');
         assert.equal(
           ctx.sql('SELECT count(*),count(DISTINCT device),count(DISTINCT recorded) FROM vault_commits'),
@@ -169,6 +173,8 @@ await fixture(
         await shown(queued, 'Synced');
         await save(queued, 'After password review');
         await row(web, 'After password review').waitFor();
+        await shown(queued, 'Synced');
+        assert.deepEqual(reads, ['5']);
         await web.context().setOffline(true);
         await click(web, 'Lock');
         await unlock(web, local);
@@ -179,6 +185,18 @@ await fixture(
         console.info(
           'Passed · the native password review published the Android password and the web app unlocked offline',
         );
+
+        await stop(queued);
+        unlink();
+        const copy = await open();
+        await unlock(copy, local);
+        await shown(copy, 'Offline');
+        await row(copy, 'After password review').waitFor();
+        await copy.getByRole('combobox', { name: 'View' }).selectOption('history');
+        const commits = copy.locator('select').filter({ has: copy.locator('option', { hasText: '#10 ·' }) });
+        await commits.waitFor();
+        assert.equal(await commits.locator('option').count(), 10);
+        console.info('Passed · Android read only the missing web edit and reopened all ten commits offline');
       },
     );
   },

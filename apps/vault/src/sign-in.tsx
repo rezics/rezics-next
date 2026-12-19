@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { ExternalLink } from 'lucide-react';
-import { Refused } from '@rezics/vault';
+import { Refused } from '@rezics/vault/view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';

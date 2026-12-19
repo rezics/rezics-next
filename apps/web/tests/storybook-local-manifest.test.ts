@@ -46,7 +46,7 @@ async function unusedPort() {
   return address.port;
 }
 
-test('Standalone Web, UI and Launcher catalogues supply local MCP docs and story examples', async () => {
+test('Standalone Web, UI, Launcher and Vault catalogues supply local MCP docs and story examples', async () => {
   for (const { workspace, title, source, overviewHeading, prop, port } of [
     {
       workspace: 'packages/ui',
@@ -62,6 +62,14 @@ test('Standalone Web, UI and Launcher catalogues supply local MCP docs and story
       source: '/renderer/installed-games.stories.tsx',
       overviewHeading: 'Explore Launcher',
       prop: 'development',
+      port: await unusedPort(),
+    },
+    {
+      workspace: 'apps/vault',
+      title: 'Everyday',
+      source: '/stories/everyday.stories.tsx',
+      overviewHeading: 'Explore Vault',
+      prop: 'scenario',
       port: await unusedPort(),
     },
     {

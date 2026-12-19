@@ -1,13 +1,23 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import { ChevronLeft, ChevronRight, Maximize, Minimize, X } from 'lucide-react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
+} from 'react';
 import Lightbox, { type Slide, type SlideImage, type SlideVideo, type ZoomRef } from 'yet-another-react-lightbox';
 import Inline from 'yet-another-react-lightbox/plugins/inline';
 import Video from 'yet-another-react-lightbox/plugins/video';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 import 'yet-another-react-lightbox/styles.css';
-import { Button } from '../shadcn/button';
+import { cn } from '../utils';
 import { DialogClose, DialogContent, DialogTitle } from '../shadcn/dialog';
 
 declare module 'yet-another-react-lightbox' {
@@ -19,6 +29,56 @@ declare module 'yet-another-react-lightbox' {
 type MediaLabels = { label: string; previous: string; next: string };
 export type MediaPosition = { index: number; count: number; onSelect: (index: number) => void };
 export type MediaZoom = ZoomRef;
+
+/** A transparent hit target that stays legible over both light and dark artwork. */
+export function MediaButton({ className, title, ...props }: ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      title={title ?? props['aria-label']}
+      className={cn(
+        'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 leading-none text-current opacity-80 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current disabled:cursor-default disabled:opacity-35 aria-disabled:opacity-35 [&>svg]:size-6',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+type FullscreenLabels = { fullscreen: string; exitFullscreen: string };
+
+function FullscreenButton({ target, labels }: { target: RefObject<HTMLDivElement | null>; labels: FullscreenLabels }) {
+  const [state, setState] = useState<'enter' | 'exit' | null>(null);
+  useEffect(() => {
+    const node = target.current;
+    if (!node) return;
+    const doc = node.ownerDocument;
+    if (!doc.fullscreenEnabled || !node.requestFullscreen) return;
+    const update = () => setState(doc.fullscreenElement === node ? 'exit' : 'enter');
+    update();
+    doc.addEventListener('fullscreenchange', update);
+    return () => doc.removeEventListener('fullscreenchange', update);
+  }, [target]);
+  if (!state) return null;
+  return (
+    <MediaButton
+      aria-label={state === 'exit' ? labels.exitFullscreen : labels.fullscreen}
+      onClick={async () => {
+        const node = target.current;
+        if (!node) return;
+        try {
+          if (node.ownerDocument.fullscreenElement === node) await node.ownerDocument.exitFullscreen();
+          else await node.requestFullscreen();
+        } catch {
+          // An embedding document can decline fullscreen. The viewport viewer remains usable.
+          setState(null);
+        }
+      }}
+    >
+      {state === 'exit' ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+    </MediaButton>
+  );
+}
 
 const maxZoomPixelRatio = 3;
 export function actualPixelZoom(zoom: MediaZoom) {
@@ -50,7 +110,13 @@ export function MediaStage({
   labels: MediaLabels;
   children?: ReactNode;
   media?: SlideImage | SlideVideo;
-  zoom?: { ref: RefObject<ZoomRef | null>; in: string; out: string; onChange: (value: number) => void };
+  zoom?: {
+    ref: RefObject<ZoomRef | null>;
+    in: string;
+    out: string;
+    tools?: ReactNode;
+    onChange: (value: number) => void;
+  };
   onError?: () => void;
 }) {
   const slides = useMemo(
@@ -64,7 +130,7 @@ export function MediaStage({
   return (
     <div
       data-slot="media-stage"
-      className="size-full min-h-0 min-w-0 overflow-hidden rounded-lg"
+      className="size-full min-h-0 min-w-0 overflow-hidden"
       onErrorCapture={(event) => {
         const target = event.target as HTMLElement;
         if (target.tagName === 'IMG' && media && media.type !== 'video' && target.getAttribute('src') === media.src)
@@ -96,7 +162,11 @@ export function MediaStage({
           '{index} of {total}': '{index} / {total}',
           ...(zoom && { 'Zoom in': zoom.in, 'Zoom out': zoom.out }),
         }}
-        styles={{ container: { backgroundColor: media ? '#0b0b0c' : 'transparent' } }}
+        toolbar={{ buttons: zoom ? [zoom.tools, 'zoom'] : [] }}
+        styles={{
+          container: { backgroundColor: media ? '#000' : 'transparent' },
+          toolbar: { insetInlineEnd: '5.75rem', padding: '0.375rem 0', alignItems: 'center' },
+        }}
         controller={{
           closeOnEscape: false,
           disableSwipeNavigation: count < 2,
@@ -139,8 +209,12 @@ export function MediaViewerDialog({
   onSelect,
   returnFocus,
   children,
+  video = false,
+  showTitle = true,
 }: MediaPosition & {
-  labels: MediaLabels & { close: string };
+  labels: MediaLabels & FullscreenLabels & { close: string };
+  video?: boolean;
+  showTitle?: boolean;
   title: string;
   lang?: string | undefined;
   returnFocus: () => HTMLElement | false;
@@ -162,7 +236,7 @@ export function MediaViewerDialog({
       ref={popup}
       showCloseButton={false}
       finalFocus={returnFocus}
-      className="h-dvh w-screen max-w-none motion-reduce:animate-none motion-reduce:transition-none grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden rounded-none bg-background px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] text-foreground sm:max-w-none sm:px-5"
+      className="dark h-dvh w-screen max-w-none grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden rounded-none bg-black p-0 text-white ring-0 motion-reduce:animate-none motion-reduce:transition-none sm:max-w-none [&:fullscreen]:inset-0 [&:fullscreen]:translate-none"
       onKeyDown={(event) => {
         if (
           count < 2 ||
@@ -182,33 +256,60 @@ export function MediaViewerDialog({
         event.preventDefault();
       }}
     >
-      <div className="flex min-w-0 items-center gap-1">
-        <DialogTitle
-          lang={lang}
-          title={title}
-          className="min-w-0 flex-1 truncate text-sm font-medium"
-          aria-live="polite"
-        >
-          {title}
-        </DialogTitle>
-        {count > 1 && (
-          <>
-            <Button type="button" variant="ghost" size="icon" aria-label={labels.previous} onClick={() => move(-1)}>
-              <ChevronLeft aria-hidden className="rtl:rotate-180" />
-            </Button>
-            <span className="text-xs tabular-nums" dir="ltr">
+      <div className="relative min-h-0 min-w-0 overflow-hidden [margin-block:env(safe-area-inset-top)_env(safe-area-inset-bottom)] [margin-inline:env(safe-area-inset-left)_env(safe-area-inset-right)]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-3 pe-1 ps-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+          {count > 1 && (
+            <span className={cn('shrink-0 text-xs tabular-nums', video && 'max-sm:ms-20')} dir="ltr">
               {index + 1} / {count}
             </span>
-            <Button type="button" variant="ghost" size="icon" aria-label={labels.next} onClick={() => move(1)}>
-              <ChevronRight aria-hidden className="rtl:rotate-180" />
-            </Button>
-          </>
-        )}
-        <DialogClose render={<Button type="button" variant="ghost" size="icon" aria-label={labels.close} />}>
-          <X aria-hidden />
-        </DialogClose>
+          )}
+          <DialogTitle
+            lang={lang}
+            title={title}
+            className={cn(
+              'min-w-0 truncate text-sm font-medium sm:text-base',
+              !video && 'max-sm:sr-only sm:me-44',
+              !showTitle && 'sr-only',
+            )}
+            aria-live="polite"
+          >
+            {title}
+          </DialogTitle>
+          <div className="pointer-events-auto ms-auto flex shrink-0">
+            <FullscreenButton target={popup} labels={labels} />
+            <DialogClose render={<MediaButton aria-label={labels.close} />}>
+              <X aria-hidden />
+            </DialogClose>
+          </div>
+        </div>
+        {count > 1 &&
+          ([-1, 1] as const).map((delta) => {
+            const Icon = delta === -1 ? ChevronLeft : ChevronRight;
+            return (
+              <MediaButton
+                key={delta}
+                aria-label={delta === -1 ? labels.previous : labels.next}
+                className={cn(
+                  'absolute top-1/2 z-10 -translate-y-1/2 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] sm:size-16 [&>svg]:size-8',
+                  delta === -1 ? 'start-0' : 'end-0',
+                  video && 'max-sm:top-1.5 max-sm:translate-y-0',
+                  video && delta === 1 && 'max-sm:start-11 max-sm:end-auto',
+                )}
+                onClick={() => move(delta)}
+              >
+                <Icon aria-hidden className="rtl:rotate-180" />
+              </MediaButton>
+            );
+          })}
+        <div
+          className={cn(
+            'grid size-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)]',
+            video && 'mt-14 h-[calc(100%-3.5rem)] grid-rows-[minmax(18rem,1fr)] overflow-auto sm:px-16',
+          )}
+        >
+          {children}
+        </div>
       </div>
-      {children}
     </DialogContent>
   );
 }

@@ -197,6 +197,7 @@ export async function readStorybookArtifactIdentity(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<string> {
   const files = new Map<string, Uint8Array>();
+  const childApps = mode === 'full' ? childCatalogues.filter(({ workspace }) => workspace.startsWith('apps/')) : [];
   for (const path of [
     'package.json',
     'bun.lock',
@@ -206,7 +207,8 @@ export async function readStorybookArtifactIdentity(
     'apps/web/public',
     'fixtures/literature',
     'apps/auth/src',
-    ...(mode === 'full' ? ['apps/launcher/src', 'apps/launcher/.storybook', 'apps/launcher/assets'] : []),
+    ...childApps.flatMap(({ workspace }) => [`${workspace}/src`, `${workspace}/.storybook`]),
+    ...(mode === 'full' ? ['apps/launcher/assets'] : []),
   ]) {
     const absolute = join(root, path);
     if (path.includes('/')) await collectTree(root, absolute, files);
@@ -222,9 +224,9 @@ export async function readStorybookArtifactIdentity(
   await collectRootConfig(root, join(root, 'apps/web'), files);
   await collectRootConfig(root, join(root, 'apps/auth'), files);
   const manifests = ['apps/web/package.json', 'apps/auth/package.json'];
-  if (mode === 'full') {
-    await collectRootConfig(root, join(root, 'apps/launcher'), files);
-    manifests.push('apps/launcher/package.json');
+  for (const { workspace } of childApps) {
+    await collectRootConfig(root, join(root, workspace), files);
+    manifests.push(`${workspace}/package.json`);
   }
   const seen = new Set<string>();
   while (manifests.length) {

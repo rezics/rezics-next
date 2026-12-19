@@ -1,12 +1,14 @@
 'use client';
 
 import { ExternalLink, Play } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button } from '../shadcn/button';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { MediaButton } from './media-viewer';
+import { MediaPlaybackControls, type PlaybackLabels } from './media-playback-controls';
+import { mountYouTube, type VideoStatus, type YouTubePlayback } from './gallery-youtube';
 import { cn } from '../utils';
-import { galleryVideoAddresses, parseGalleryVideo, youtubeEmbedOrigin, type GalleryVideoSource } from './gallery-video';
+import { galleryVideoAddresses, parseGalleryVideo, type GalleryVideoSource } from './gallery-video';
 
-export type GalleryVideoMessages = {
+export type GalleryVideoMessages = PlaybackLabels & {
   loadingVideo: string;
   videoUnavailable: string;
   retry: string;
@@ -14,17 +16,13 @@ export type GalleryVideoMessages = {
   watchOnSource: (host: string) => string;
 };
 
-type PlayerState = 'loading' | 'ready' | 'failed';
-const noSubscription = () => () => {};
-const startupDeadline = 12_000;
-
 function WatchLink({ url, label }: { url: string; label: string }) {
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="ui-control-sm inline-flex items-center gap-1.5 rounded-md px-2 text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="ui-control-sm inline-flex items-center gap-1.5 rounded-md px-2 text-sm text-current underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       {label}
       <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
@@ -42,6 +40,7 @@ function externalAddress(href: string) {
 }
 
 type VideoLayout = {
+  cue?: { seconds: number };
   stage?: boolean;
   credit?: ReactNode;
 };
@@ -52,8 +51,10 @@ function VideoFrame({
   state,
   children,
   watch,
+  controls,
 }: VideoLayout & {
-  state: PlayerState | 'external';
+  state: VideoStatus | 'external';
+  controls?: ReactNode;
   children: ReactNode;
   watch?: ReactNode;
 }) {
@@ -65,12 +66,14 @@ function VideoFrame({
     >
       <div
         className={cn(
-          'relative grid min-w-0 place-items-center overflow-auto rounded-lg bg-muted',
-          stage ? 'min-h-0 flex-1' : 'aspect-video min-h-[200px]',
+          'relative grid min-h-[200px] min-w-0 place-items-center overflow-auto',
+          state === 'external' || state === 'failed' ? 'bg-muted' : 'bg-black text-white',
+          stage ? 'flex-1' : 'aspect-video',
         )}
       >
         {children}
       </div>
+      {controls ?? (state === 'loading' && <div aria-hidden className="h-11 shrink-0 bg-black" />)}
       {(watch || credit) && (
         <div className={stage ? 'flex min-w-0 shrink-0 items-center gap-2' : 'mt-2 space-y-2'}>
           {watch}
@@ -101,7 +104,7 @@ export function GalleryVideoPlayer({
   messages: GalleryVideoMessages;
 }) {
   if (source.provider === 'youtube')
-    return <YouTubePlayer source={source} title={title} messages={messages} {...layout} />;
+    return <YouTubePlayer key={source.id} source={source} title={title} messages={messages} {...layout} />;
 
   const external = externalAddress(source.href);
   return (
@@ -120,6 +123,7 @@ export function GalleryVideoPlayer({
 
 function YouTubePlayer({
   source,
+  cue,
   title,
   messages,
   ...layout
@@ -128,79 +132,42 @@ function YouTubePlayer({
   title: string;
   messages: GalleryVideoMessages;
 }) {
-  const [state, setState] = useState<PlayerState>('loading');
-  // Wait for the embedding origin so hydration never requests a second, unbound player.
-  const origin = useSyncExternalStore<string | undefined>(
-    noSubscription,
-    () => window.location.origin,
-    () => undefined,
-  );
-  const frame = useRef<HTMLIFrameElement>(null);
+  const [state, setState] = useState<VideoStatus>('loading');
+  const [player, setPlayer] = useState<YouTubePlayback>();
+  const [revision, setRevision] = useState(0);
+  const container = useRef<HTMLDivElement>(null);
   const action = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
-  const fail = useCallback(() => {
-    restoreFocus.current = document.activeElement === frame.current;
-    setState('failed');
-  }, []);
+  const addresses = galleryVideoAddresses(source, typeof window === 'undefined' ? undefined : window.location.origin);
+  const src = addresses?.embed;
+  const failed = state === 'failed';
+
+  useLayoutEffect(() => {
+    const host = container.current;
+    if (failed || !src || !host) return;
+    setState('loading');
+    setPlayer(undefined);
+    return mountYouTube(
+      host,
+      src,
+      title,
+      cue,
+      (status, playback) => {
+        if (status === 'failed')
+          restoreFocus.current = !!host.closest('[data-slot="gallery-video"]')?.contains(document.activeElement);
+        setPlayer(playback);
+        setState(status);
+      },
+      () => setRevision((value) => value + 1),
+    );
+  }, [src, title, cue, failed]);
+
   useLayoutEffect(() => {
     if (!restoreFocus.current) return;
     restoreFocus.current = false;
-    const target = state === 'failed' ? action.current : frame.current;
+    const target = failed ? action.current : container.current?.querySelector('iframe');
     if (document.activeElement === document.body) target?.focus({ preventScroll: true });
-  }, [state]);
-
-  const addresses = galleryVideoAddresses(source, origin);
-  const active = !!origin && !!addresses && state !== 'failed';
-
-  useEffect(() => {
-    if (!active) return;
-    const player = frame.current?.contentWindow;
-    if (!player) return;
-    const send = (message: object) => player.postMessage(JSON.stringify(message), youtubeEmbedOrigin);
-    // Keep the provider script in its own frame. Listen only to the selected player's window.
-    const subscribe = () => {
-      send({ event: 'listening' });
-      send({ event: 'command', func: 'addEventListener', args: ['onError'] });
-    };
-    const stopProbing = () => {
-      window.clearInterval(probe);
-      window.clearTimeout(deadline);
-    };
-    const receive = (event: MessageEvent) => {
-      if (event.source !== player || event.origin !== youtubeEmbedOrigin) return;
-      if (typeof event.data !== 'string' || event.data.length > 65_536) return;
-      try {
-        const message: unknown = JSON.parse(event.data);
-        if (!message || typeof message !== 'object') return;
-        const name = Reflect.get(message, 'event');
-        if (name === 'onReady' || name === 'initialDelivery') {
-          stopProbing();
-          setState((previous) => (previous === 'loading' ? 'ready' : previous));
-        } else if (name === 'onError') {
-          stopProbing();
-          fail();
-        }
-      } catch {
-        // Ignore messages outside the player protocol.
-      }
-    };
-    const blocked = (event: SecurityPolicyViolationEvent) => {
-      if (
-        event.effectiveDirective === 'frame-src' &&
-        (event.blockedURI === youtubeEmbedOrigin || event.blockedURI.startsWith(`${youtubeEmbedOrigin}/`))
-      )
-        fail();
-    };
-    window.addEventListener('message', receive);
-    window.addEventListener('securitypolicyviolation', blocked);
-    const probe = window.setInterval(subscribe, 250);
-    const deadline = window.setTimeout(fail, startupDeadline);
-    return () => {
-      stopProbing();
-      window.removeEventListener('message', receive);
-      window.removeEventListener('securitypolicyviolation', blocked);
-    };
-  }, [active, fail]);
+  }, [failed]);
 
   if (!addresses) {
     return (
@@ -211,44 +178,40 @@ function YouTubePlayer({
   }
 
   return (
-    <VideoFrame {...layout} state={state} watch={<WatchLink url={addresses.watch} label={messages.watchOnYouTube} />}>
-      {state === 'failed' ? (
+    <VideoFrame
+      {...layout}
+      state={state}
+      controls={
+        state === 'ready' && player ? (
+          <MediaPlaybackControls player={player} labels={messages} revision={revision} />
+        ) : null
+      }
+      watch={<WatchLink url={addresses.watch} label={messages.watchOnYouTube} />}
+    >
+      {failed ? (
         <div className="flex flex-col items-center gap-2 p-2 text-center">
           <p role="status" className="text-sm text-muted-foreground">
             {messages.videoUnavailable}
           </p>
-          <Button
+          <MediaButton
             ref={action}
-            type="button"
-            className="ui-control"
+            className="w-auto px-3 text-sm underline underline-offset-4"
             onClick={() => {
               restoreFocus.current = document.activeElement === action.current;
               setState('loading');
             }}
           >
             {messages.retry}
-          </Button>
+          </MediaButton>
         </div>
       ) : (
         <>
           {state === 'loading' && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="text-sm text-white/80">
               {messages.loadingVideo}
             </p>
           )}
-          {active && (
-            <iframe
-              ref={frame}
-              src={addresses.embed}
-              title={title}
-              referrerPolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              allow="encrypted-media; fullscreen; picture-in-picture"
-              allowFullScreen
-              onError={fail}
-              className="absolute inset-0 size-full border-0"
-            />
-          )}
+          <div ref={container} className="absolute inset-0" />
         </>
       )}
     </VideoFrame>

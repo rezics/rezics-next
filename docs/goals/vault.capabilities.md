@@ -6,6 +6,10 @@ deployed REZICS account, a hosted storage provider or a production database.
 
 ## Reproduce the candidate
 
+The independent [Vault Storybook](../../apps/vault/README.md#explore-vault-in-storybook)
+shows the manager with synthetic device, conflict, sharing and history states. It exercises
+UI choices in memory. Device sync and persistence evidence comes from the client walks below.
+
 Use [the client build instructions](../../apps/vault/README.md) and the root lockfile. The browser
 walks use Node 24+, Bun and Playwright Chromium. Install Playwright's Chromium or point
 `VAULT_CHROMIUM` at a compatible full Chromium executable. Use a non-root Linux account with
@@ -45,6 +49,8 @@ bun run --cwd apps/vault acceptance:desktop-sync
 The Linux walk uses the Tauri debug executable with embedded frontend assets. It requires
 WebKitGTK, a private D-Bus session, Xvfb with xauth, the AT-SPI registry, Python with PyGObject,
 X11 and XTest. It creates a private desktop and home directory and removes them on exit.
+The desktop sync walk stops and starts only the fixture's HTTP service. PostgreSQL keeps
+the same disposable database throughout the outage.
 
 To check native backup, create a vault and edit both the title and secret of one login.
 Use **Export backup** and the GTK Save File dialog. Open another installation with an empty home
@@ -164,8 +170,27 @@ history bodies only. The schema stayed the same. Upgrade the service before upda
 
 Web and extension source `03d7877f40aa5` added the upload timeout adjustment. The service
 inputs were unchanged. Attachment delivery and extension sync passed again. The slow transfer
-walk at `8b7fa8ca31ee6` used those builds. The native binaries in the private bundle still use
-the earlier sync client. They do not include these two optimizations.
+walk at `8b7fa8ca31ee6` used those builds.
+
+The [source archive](../../apps/vault/scripts/source.sh) at `c9cab774870bf` rebuilt both
+distributions byte for byte from a clean extraction with Bun 1.5.0, Rust 1.98.1 and the
+matching wasm-bindgen CLI. An earlier extraction included styles from dependencies and prior
+output. Vault now excludes those directories explicitly. The Compose service from the archive
+at `8e269248abe42` started on loopback and passed the backup and inventory checks below.
+The service and protocol sources were identical in both archives.
+
+The native candidate used the verified web files above. All 24 compressed assets appeared
+in both the Linux and Windows x64 debug executables. After Brotli decompression all 23 assets
+other than HTML matched byte for byte. HTML matched after normalizing doctype case, whitespace
+between tags, empty crossorigin attributes and self-closing tags. The Windows loader matched
+the x64 build output and exported both imported WebView2 functions. Windows did not run here.
+
+The same web assets matched both Android native libraries using the same comparison.
+The APK used OpenJDK 25, SDK platforms 36 and 37, Build Tools 36 and 37, the NDK and the
+emulator configuration above. Its v2 debug signature verified and both packaged libraries
+matched the build outputs. Use an empty installation. Its ephemeral signing certificate
+differs from preview `03d7877f`. Preserve unsynced work in a verified encrypted backup
+before removing an older installation. The emulator ran x86-64 only.
 
 To check a cold offline start, serve the web distribution on a dedicated loopback origin.
 In a new persistent profile wait for the service worker to activate, create a vault and a login,
@@ -251,11 +276,11 @@ pair of disconnected recovery copies and a separate recipient.
 | Sync the extension | The [extension sync walk](../../apps/vault/acceptance/extension-sync.mjs) reopens the installed web app offline, then exchanges a credential with the extension. Quit Chromium, change the credential on the web, reopen the extension offline and reconnect. Verify catch-up and another live edit, with one current item across two devices. |
 | Open the Linux client | The [desktop walk](../../apps/vault/acceptance/desktop.sh) creates a local profile, exits, launches the executable again, unlocks and locks the profile. |
 | Move a local vault between Linux installations | On `b6af25da95e2d`, GTK saved and reopened the same 4,487-byte encrypted archive. None of the fixture password, vault name, login titles or secrets appeared in plaintext. The second installation recovered three local commits and both versions. With the export removed, it restarted locked, unlocked and retained the history. Both file dialogs worked despite a document portal mount warning. |
-| Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) at `7c3ebcc34c7fa` passed twice on `d0e8a94ea1f4a`. Tauri paired, received the original web item, saved a new item, received a reply and restarted. It changed the password through native custody, published another item and restarted with that password. Chromium unlocked offline with the new password and read the original secret. Two devices shared five commits. |
+| Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) at `51e9d10b345bb` paired Tauri, exchanged edits with Chromium and changed the password on Linux. With the service stopped, the desktop restarted, unlocked with the new password and saved two more items. Both were still pending after another restart. PostgreSQL held five commits during the outage and seven after both arrived in Chromium. Chromium then unlocked offline with the new password and displayed the original secret. |
 | Return to the Android editor | The [Android walk](../../apps/vault/acceptance/android.mjs) at `23e146dd8fd64` paired a phone with a web profile. Direct Overview covered a revealed field, remasked it on return and retained the draft. After Home, Android reported `mIsRealSnapshot=false`. While the phone was away the web client changed that same item and added another. The phone retained the draft, showed the incoming revision with secrets masked and required a choice before merging. The web client received the merge and its parent was the reviewed web revision. |
-| Restart Android twice offline | With the phone stopped, disconnect its route and save a web item. Reopen the phone offline, change its master password and edit the same login three times. Stop it and change the web password independently. Unlock offline with the phone's password. The phone showed the latest title and three pending changes. Restoring the route delivered both sides' edits in 2,466 ms in one loopback run. A single upload carried all three edits. The two devices shared nine commits with distinct recorded times while password review was pending. |
+| Restart Android offline | The [Android walk](../../apps/vault/acceptance/android.mjs) at `d9fa4dc92e53b` disconnected the stopped phone and saved a web item. After two offline starts and separate password changes, Android had three pending edits. Restoring the route delivered both sides' edits in 2,499 ms on loopback. The phone requested only the page after commit 5 and uploaded the three edits together. It kept syncing through password review. After another offline start the phone showed all ten commits. |
 | Choose the phone's password | Confirm the synced password and phone password in the Android review. A tenth commit reached the web profile. With the web profile offline, lock and reopen it using the chosen Android password and read the third phone edit. |
-| Move between Android installations | The [transfer walk](../../apps/vault/acceptance/android-transfer.mjs) at `23e146dd8fd64` exported through DocumentsUI, restored three commits on a second emulator offline and reopened them after restart. Fresh approval brought in a later edit without duplicating the archive. Across six alternating saves the other device showed the new item in 1,540, 1,461, 1,600, 1,467, 1,810 and 1,419 ms on loopback, measured from Save. |
+| Move between Android installations | The [transfer walk](../../apps/vault/acceptance/android-transfer.mjs) using the receipt client exported through DocumentsUI, restored three commits on a second emulator offline and reopened them after restart. Fresh approval brought in a later edit without duplicating the archive. Across six alternating saves the other device showed the new item in 1,617, 2,244, 1,358, 1,506, 1,457 and 1,953 ms on loopback, measured from Save. |
 | Keep the old phone's last edit | The first Android installation saved an offline change and stopped. The replacement changed the master password. After a cold start the first phone requested approval on its original server. The fixture approved its code while the app was behind the launcher. Unlocking with the new password delivered the queued edit once. The service retained the two original devices. The replacement revoked the first and published commit 12. |
 
 ## Remaining qualification

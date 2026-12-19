@@ -1,0 +1,321 @@
+import type { Client, Content, Edit, Entry, Member, Moment, State, View } from '@rezics/vault';
+import { at, heads, restorePlan, safeContent } from '@rezics/vault/view';
+
+export type Scenario =
+  | 'studio'
+  | 'offline'
+  | 'downloading'
+  | 'interrupted'
+  | 'password'
+  | 'revoked'
+  | 'conflict'
+  | 'reader'
+  | 'locked'
+  | 'empty'
+  | 'new';
+const id = (n: number) => n.toString(16).padStart(8, '0') + '-15ce-4000-8000-000000000000';
+const desktop = id(1);
+const phone = id(2);
+const profile = id(3);
+const reader = id(4);
+const vault = id(5);
+const server = 'https://vault.example.invalid';
+const identity = (id: string) => ({ id, publicKey: 'preview-public-' + id, signingKey: 'preview-signing-' + id });
+const owner: Member = { ...identity(profile), item: null, write: true, history: true };
+const folder = id(10),
+  tag = id(11),
+  mail = id(12),
+  otp = id(13),
+  old = id(14);
+const stamp = (hour: number) => new Date(Date.UTC(2026, 10, 12, hour)).toISOString();
+
+function revision(n: number, item: string, value: Content, previous?: number): Entry {
+  return { item, id: id(100 + n), value, parents: previous ? [id(100 + previous)] : [], deleted: false };
+}
+
+function studio(scenario: Scenario): View {
+  const mailbox: Content = {
+    kind: 'login',
+    title: 'Studio mail',
+    username: 'mina@example.invalid',
+    url: 'https://mail.example.invalid',
+    secret: 'fictional-mailbox',
+    folder,
+    tags: [tag],
+    notes: 'Use the studio address for client deliveries.',
+  };
+  const retired = { kind: 'note', title: 'Old printer setup', notes: 'Retired when the studio moved.' } as const;
+  const edits = [
+    revision(1, folder, { kind: 'folder', title: 'North Quay Studio' }),
+    revision(2, tag, { kind: 'tag', title: 'Work' }),
+    revision(3, mail, mailbox),
+    revision(4, otp, {
+      kind: 'totp',
+      title: 'Studio verification',
+      secret: 'DEMO',
+      links: [mail],
+      otp: { algorithm: 'SHA1', digits: 6, period: 30 },
+    }),
+    revision(5, old, retired),
+    revision(6, id(15), {
+      kind: 'login',
+      title: 'Design archive',
+      username: 'Mina Chen',
+      url: 'https://archive.example.invalid',
+      secret: 'synthetic-archive',
+      folder,
+    }),
+    revision(7, id(16), {
+      kind: 'recovery',
+      title: 'Mail recovery codes',
+      secret: 'sample-one\nsample-two\nsample-three',
+      spent: ['sample-one'],
+      links: [mail],
+    }),
+    revision(8, id(17), {
+      kind: 'api',
+      title: 'Staging deployment',
+      fields: [{ name: 'Environment', value: 'Studio preview' }],
+      secret: 'sample-build-token',
+      tags: [tag],
+    }),
+    revision(9, mail, { ...mailbox, secret: 'fictional-new-password', links: [otp] }, 3),
+    { ...revision(10, old, retired, 5), deleted: true },
+  ];
+  if (scenario === 'conflict')
+    edits.push(revision(11, mail, { ...mailbox, title: 'Studio mail on phone', secret: 'fictional-mobile-edit' }, 3));
+  const restricted = scenario === 'reader';
+  // Commit 9 on the laptop and commit 11 on the phone both descend from commit 3.
+  const phoneCommits = new Set([3, 4, 7, 11]);
+  const history: Moment[] = edits.flatMap((entry, i) => {
+    if (restricted && i !== 5) return [];
+    const pending = scenario === 'offline' && i >= 8;
+    return [
+      {
+        id: id(200 + i),
+        seq: pending ? null : i + 1,
+        recorded: stamp(i + 8),
+        created: stamp(i + 8),
+        actor: profile,
+        device: pending ? '' : phoneCommits.has(i + 1) ? phone : desktop,
+        entries: [entry],
+      },
+    ];
+  });
+  return {
+    name: restricted ? 'Shared vault' : 'Studio',
+    directory: {
+      id: vault,
+      owner: profile,
+      epoch: 2,
+      head: scenario === 'offline' ? 8 : edits.length,
+      destroyKey: 'preview-only',
+      members: [owner, { ...identity(reader), item: id(15), write: false, history: false }],
+    },
+    history,
+    heads: heads(history.flatMap((m) => m.entries)),
+  };
+}
+
+function initial(scenario: Scenario): State {
+  const local = scenario === 'new' || scenario === 'empty';
+  const loading = scenario === 'downloading' || scenario === 'interrupted';
+  const member = scenario === 'reader' ? reader : profile;
+  return {
+    ready: true,
+    locked: scenario === 'locked' || scenario === 'new',
+    device: desktop,
+    unsent: 0,
+    profileId: scenario === 'new' ? undefined : member,
+    publicKey: identity(member).publicKey,
+    signingKey: identity(member).signingKey,
+    vaults: local || loading ? [] : [studio(scenario)],
+    signedIn: !local && scenario !== 'revoked',
+    server: local ? undefined : server,
+    refreshServer: scenario === 'locked' ? server : undefined,
+    lastSync: loading || local ? undefined : stamp(scenario === 'offline' ? 15 : 19),
+    pending: scenario === 'offline' ? 2 : 0,
+    passwordChange: scenario === 'password' ? { review: 'preview' } : undefined,
+    transfer: scenario === 'downloading' ? { phase: 'download', completed: 64, total: 103 } : undefined,
+    status: local
+      ? 'local'
+      : scenario === 'downloading'
+        ? 'syncing'
+        : scenario === 'revoked'
+          ? 'sign-in'
+          : scenario === 'offline' || scenario === 'interrupted'
+            ? 'offline'
+            : 'synced',
+    error: scenario === 'revoked' ? 'This device was revoked. Approve a new pairing to reconnect.' : undefined,
+    devices: local
+      ? []
+      : [
+          { id: desktop, name: 'Studio laptop', lastSeen: stamp(19), revoked: scenario === 'revoked' },
+          { id: phone, name: 'Mina’s phone', lastSeen: stamp(scenario === 'conflict' ? 18 : 17), revoked: false },
+          { id: id(9), name: 'Previous laptop', lastSeen: stamp(-72), revoked: true },
+        ],
+  };
+}
+
+// One projected client per mounted story. No worker, persistence, credential handling or remote calls.
+export function previewClient(scenario: Scenario): Client {
+  let state = initial(scenario);
+  const listeners = new Set<() => void>();
+  function publish(changes: Partial<State>) {
+    state = { ...state, ...changes };
+    for (const listener of listeners) listener();
+  }
+  const view = (key: string) => state.vaults.find((v) => v.directory.id === key)!;
+  const replace = (next: View) =>
+    publish({ vaults: state.vaults.map((v) => (v.directory.id === next.directory.id ? next : v)) });
+  function append(key: string, edits: (Edit & { restoredFrom?: string })[]) {
+    const current = view(key);
+    const pending = state.status === 'offline';
+    const recorded = new Date().toISOString();
+    const prior = current.history.flatMap((m) => m.entries);
+    const entries = edits.map((e) => ({
+      ...e,
+      id: crypto.randomUUID(),
+      deleted: !!e.deleted,
+      value: safeContent(
+        e.value,
+        prior.filter((v) => v.item === e.item),
+      ),
+    }));
+    const head = current.directory.head + Number(!pending);
+    const history = [
+      ...current.history,
+      {
+        id: crypto.randomUUID(),
+        created: recorded,
+        recorded,
+        seq: pending ? null : head,
+        device: pending ? '' : desktop,
+        actor: state.profileId!,
+        entries,
+      },
+    ];
+    replace({
+      ...current,
+      history,
+      heads: heads([...current.heads, ...entries]),
+      directory: { ...current.directory, head },
+    });
+    if (pending) publish({ pending: state.pending + 1 });
+  }
+  function members(key: string, change: (list: Member[]) => Member[]) {
+    const v = view(key);
+    replace({ ...v, directory: { ...v.directory, members: change(v.directory.members) } });
+  }
+  async function unavailable(): Promise<never> {
+    throw Error('This action needs a real Vault installation. Use only sample data in Storybook.');
+  }
+  return {
+    snapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async create() {
+      publish(initial('empty'));
+      return 'RV1-PREVIEW-ONLY';
+    },
+    async createVault(name) {
+      const key = crypto.randomUUID();
+      publish({
+        vaults: [
+          ...state.vaults,
+          {
+            name,
+            history: [],
+            heads: [],
+            directory: { id: key, owner: profile, epoch: 1, head: 0, destroyKey: 'preview-only', members: [owner] },
+          },
+        ],
+      });
+      return { id: key, code: 'PREVIEW-ONLY' };
+    },
+    async lock() {
+      publish({ locked: true });
+    },
+    async unlock() {
+      publish({ locked: false });
+    },
+    async forget() {
+      publish(initial('new'));
+    },
+    async save(key, edits) {
+      append(key, edits);
+    },
+    at: (key, moment) => at(view(key), moment),
+    async restore(key, moment, expected, items) {
+      append(key, restorePlan(view(key), state.profileId!, moment, expected, items));
+    },
+    async sync() {
+      const vaults = state.vaults.length ? state.vaults : [studio('studio')];
+      publish({
+        status: 'synced',
+        lastSync: new Date().toISOString(),
+        pending: 0,
+        transfer: undefined,
+        error: undefined,
+        vaults: vaults.map((v) => {
+          let head = v.directory.head;
+          const history = v.history.map((m) => (m.seq === null ? { ...m, seq: ++head, device: desktop } : m));
+          return { ...v, history, directory: { ...v.directory, head } };
+        }),
+      });
+    },
+    async nameDevice(key, name) {
+      publish({ devices: state.devices.map((d) => (d.id === key ? { ...d, name } : d)) });
+    },
+    async revokeDevice(key) {
+      publish({ devices: state.devices.map((d) => (d.id === key ? { ...d, revoked: true } : d)) });
+    },
+    async disconnect() {
+      publish({ devices: [], server: undefined, signedIn: false, status: 'local', passwordChange: undefined });
+    },
+    async resolvePassword() {
+      publish({ passwordChange: undefined });
+    },
+    async otp() {
+      return '482610';
+    },
+    async audit(key, after) {
+      const events = view(key)
+        .history.filter((m) => m.seq !== null && m.seq > after)
+        .reverse()
+        .map((m) => ({
+          seq: m.seq!,
+          recorded: m.recorded,
+          actor: m.actor,
+          device: m.device,
+          action: 'commit',
+          target: m.id,
+          item: null,
+        }));
+      return { events, next: view(key).directory.head };
+    },
+    async person(key) {
+      return identity(key.toLowerCase());
+    },
+    async grant(key, member) {
+      members(key, (list) => [...list.filter((m) => m.item !== member.item || m.id !== member.id), member]);
+    },
+    async revoke(key, recipient, item) {
+      members(key, (list) => list.filter((m) => m.id !== recipient || m.item !== item));
+    },
+    startLogin: unavailable,
+    finishLogin: unavailable,
+    cancelLogin() {},
+    recover: unavailable,
+    unlockSynced: unavailable,
+    setPassword: unavailable,
+    recoverUnsent: unavailable,
+    destroy: unavailable,
+    backup: unavailable,
+    importBackup: unavailable,
+  };
+}

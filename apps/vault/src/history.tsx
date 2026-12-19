@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { restorable, type Entry, type KnownDevice, type Moment, type View } from '@rezics/vault';
+import type { Entry, KnownDevice, Moment, View } from '@rezics/vault';
+import { restorable } from '@rezics/vault/view';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';

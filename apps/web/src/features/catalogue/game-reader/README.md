@@ -190,13 +190,15 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
-The overview previews up to three content options and four add-ons. View all content opens `/contents`
-with every disclosed option, add-on and the original authored parts. Direct visits and local tabs share the
+The overview previews up to three content options when it links to Contents. The
+[add-on list](../../../../../../docs/subject-pages.md#read-a-game-work-and-its-editions) expands in place
+using the current reading without a new request. Direct visits and local tabs share the
 matching overview's release window. Each option has its own identity and explicit membership. Require the
 current work and Context, all included items and any linked release to be disclosed. An expansion relationship
-alone cannot imply inclusion. Keep the item count with the description. Linked covers use the shared resource
-preview and an accessible name. Missing artwork falls back to a text link. The routed fixture supplies example
-packages and prices. The catalogue read supplies neither bundle prices nor checkout authority.
+alone cannot imply inclusion. Keep the item count with the description. Linked covers and add-on titles use the
+shared resource preview. Give each linked cover the item's accessible name and use a text link when artwork
+is missing. The routed fixture supplies example packages and prices. The catalogue read supplies neither
+bundle prices nor checkout authority.
 
 The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.
 A narrow sidebar to the right of the preview repeats selected facts from Details and links to the full directories.

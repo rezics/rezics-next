@@ -28,6 +28,7 @@ task dev
 task storybook
 task storybook:ui
 task storybook:launcher
+task storybook:vault
 STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" task storybook:build
 task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
 task typecheck
@@ -43,7 +44,7 @@ task goal:cp-sync -- --dry-run
 
 Arguments after `--` pass through, including repeated screenshot selectors, locales, themes and widths.
 Screenshots default to `.temp/screenshots`. Set `--out` to a path relative to the repository root or an absolute
-path. Static builds include Web, UI and Launcher catalogues and default to `apps/web/storybook-static`. Storybook
+path. Static builds include Web, UI, Launcher and Vault catalogues and default to `apps/web/storybook-static`. Storybook
 binds to loopback.
 
 Storybook and screenshot tasks use local `--operator` mode, which rejects worker identities, test runtime and

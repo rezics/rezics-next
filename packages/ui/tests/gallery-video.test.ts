@@ -15,7 +15,7 @@ test('parses an external video into canonical playback and outbound addresses', 
     const addresses = galleryVideoAddresses(source, 'https://rezics.test');
     expect(addresses?.watch).toBe(`https://www.youtube.com/watch?v=${id}`);
     expect(addresses?.embed).toBe(
-      `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&origin=https%3A%2F%2Frezics.test`,
+      `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&origin=https%3A%2F%2Frezics.test&controls=0&playsinline=1`,
     );
   }
 });

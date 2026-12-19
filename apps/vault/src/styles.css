@@ -2,6 +2,15 @@
 @import '@fontsource-variable/geist-mono';
 @import '@rezics/ui/styles.css';
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
+/* An extracted source archive has no Git worktree to exclude dependencies and previous builds. */
+@source not "../node_modules";
+@source not "../dist";
+@source not "../dist-extension";
+@source not "../src-tauri/target";
+@source not "../src-tauri/gen";
+@source not "../.storybook";
+@source not "./stories";
+@source not "../.temp";
 
 body {
   font-family: var(--font-interface);

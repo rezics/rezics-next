@@ -706,7 +706,15 @@ Use `MediaStage` and `MediaViewerDialog` from `@rezics/ui/media-viewer` for inli
 [Yet Another React Lightbox](https://yet-another-react-lightbox.com/) supplies inline navigation, gestures,
 image zoom and HTML video playback. A caller can supply an admitted image or video slide, or render its own
 reader or provider frame as the current slide. Other positions carry no addresses. The host owns disclosure,
-attribution, failure recovery and selection. Keep provider frames separate from navigation controls.
+attribution, failure recovery and selection. Use transparent `MediaButton` targets for media actions. Expanded
+images use a black canvas, edge arrows and an upper toolbar. Keep image information and credits near the lower edge.
+
+The [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) binds to the selected
+privacy-enhanced frame. Its custom controls follow the separate control bar pattern in
+[Media Chrome](https://www.media-chrome.org/docs/en/get-started). Place playback, timeline, mute and volume
+below the iframe and keep gallery navigation outside its bounds. The browser can supply native controls if the
+API script is blocked. Switching between inline and expanded playback passes the last available whole second as
+a start cue. Choosing a different entry discards the cue. Playback always requires user action.
 
 ## Entity picker
 

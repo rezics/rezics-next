@@ -8,7 +8,12 @@ import { runWebStartupChild, webStartupSelection } from './web-startup.ts';
 import { ownBunProcess, processIdentity } from '../tests/support/server-custody.ts';
 import { scripts } from '../package.json';
 
-const roots = { web: '/work/apps/web', ui: '/work/packages/ui', launcher: '/work/apps/launcher' };
+const roots = {
+  web: '/work/apps/web',
+  ui: '/work/packages/ui',
+  launcher: '/work/apps/launcher',
+  vault: '/work/apps/vault',
+};
 
 test('interrupted Web preparation settles an ignored TERM and its descendant before returning', async () => {
   const temporary = resolve(import.meta.dir, '../../../.temp');
@@ -99,7 +104,7 @@ test('starts Web Storybook on the requested port and a loopback host', () => {
   });
 });
 
-test.each(['ui', 'launcher'] as const)('runs the %s catalogue from its own workspace', (name) => {
+test.each(['ui', 'launcher', 'vault'] as const)('runs the %s catalogue from its own workspace', (name) => {
   expect(storybookLaunchPlan([`--${name}`, '--host', '::1', '--port', '16498'], {}, roots)).toEqual({
     kind: 'storybook',
     command: 'storybook',

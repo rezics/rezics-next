@@ -24,9 +24,11 @@ await fixture(
     });
     const exited = once(native, 'exit');
     const next = randomBytes(18).toString('hex');
-    native.stdin.end(JSON.stringify({ sync, password: pass, next }) + '\n');
+    native.stdin.write(JSON.stringify({ sync, password: pass, next }) + '\n');
     let approved = false;
     let replied = false;
+    let offline = false;
+    let resumed = false;
     try {
       for await (const line of createInterface({ input: native.stdout })) {
         // Some xvfb-run versions combine stderr with stdout. Never print a pairing code.
@@ -44,23 +46,37 @@ await fixture(
           await page.getByRole('button', { name: /nativecopy/ }).waitFor({ timeout: 15000 });
           await save(page, 'webreply');
           replied = true;
+        } else if (line === 'Ready for offline restart') {
+          assert.ok(replied && !offline);
+          await page.getByRole('button', { name: /nativeupdate/ }).waitFor({ timeout: 15000 });
+          await ctx.stopService();
+          offline = true;
+          native.stdin.write('offline\n');
+        } else if (line === 'Queue reopened') {
+          assert.ok(offline && !resumed);
+          assert.equal(sql('SELECT count(*) FROM vault_commits'), '5');
+          await ctx.startService();
+          resumed = true;
+          native.stdin.write('online\n');
         }
       }
     } finally {
+      native.stdin.end();
       await exited;
     }
     assert.equal(native.exitCode, 0);
-    assert.ok(replied);
-    // The desktop wrote this item only after publishing its new master password.
-    await page.getByRole('button', { name: /nativeupdate/ }).waitFor({ timeout: 15000 });
+    assert.ok(resumed);
+    await click(page, 'Sync now');
+    for (const name of [/firstoffline/, /secondoffline/])
+      await page.getByRole('button', { name }).waitFor({ timeout: 15000 });
     await page.context().setOffline(true);
     await click(page, 'Lock');
     await unlock(page, next);
     await restored(page);
     assert.equal(sql('SELECT count(*) FROM vault_devices'), '2');
-    assert.equal(sql('SELECT count(*) FROM vault_commits'), '5');
+    assert.equal(sql('SELECT count(*) FROM vault_commits'), '7');
     console.info(
-      'Passed · bidirectional Linux and web edits, desktop password change, native restart and offline web unlock',
+      'Passed · Linux and web exchanged edits, the desktop queue survived an offline restart and web unlocked offline with the new password',
     );
   },
   undefined,

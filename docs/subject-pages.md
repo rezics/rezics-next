@@ -390,6 +390,11 @@ identified items. A software release identifies a particular distribution, such 
 Its version string describes that release. Preserve these distinct identities even when the names coincide.
 The Releases directory (`/editions`) and release comparison retain the distribution records.
 
+On the overview and in Contents, give edition and bundle covers a common height and let their widths vary.
+List add-ons by title in one column. Show the first five on the overview and start expanded in Contents.
+For longer lists, More and Less reveal and collapse the other disclosed rows in place. View all content
+still opens Contents with the full set of options and authored parts.
+
 Only the current disclosed, bounded inverse work-link window offers actual software-release destinations. Its exact
 holder, assertion, work target and summary must agree; no per-target hydration occurs. Qualifiers, references,
 accepting meaning and partial/TBA/unknown dates remain intact. Existing ordinary release reading and the `/release`
@@ -2436,7 +2441,10 @@ Gallery collects explicitly selected images and external videos. Screenshots use
 video role. Game, screen and software subjects share the same Gallery. The selector applies the reader's spoiler
 setting before showing entries. Selecting an image uses the existing native Artwork read, its suitability reveal and
 its image credit. Selecting a supported YouTube video, including the initial selection, connects to the
-privacy-enhanced player. Playback starts when the reader presses Play. A provider error or timeout leaves a retry
+privacy-enhanced player. The player loads the official YouTube IFrame API on selection. Playback starts when
+the reader presses Play. The separate controls below the video support seeking, mute and volume. When the
+reader opens or closes the viewer, the same video can resume near the last reported position on the next Play.
+A provider error or timeout leaves a retry
 and a labeled link to the source. Other admitted HTTPS sources open through their labeled outbound link.
 
 The game filmstrip keeps one ordered selection across the inline and expanded views. Readers can move between
