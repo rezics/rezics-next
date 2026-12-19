@@ -211,12 +211,21 @@ Manage retention and free space there. Periodically test an import on an empty i
 - Browsers and extension pages with a directory picker, IndexedDB and Web Locks can remember a
   directory handle. Vault closes the write and reads it back before reporting success. An
   interrupted browser write can leave an empty file. Choose a completed copy for recovery.
-- On Android and iOS apps and in browsers without folder access, use **Export backup** and select
-  an independent destination each time. The mobile apps have no persistent directory picker.
+- On Android, select a directory in the [system file picker](https://developer.android.com/training/data-storage/shared/documents-files)
+  and allow access. Vault retains a grant for this folder. The provider must let Vault create,
+  read back and rename a file. A private subfolder in Documents is a good starting point.
+- On iOS, select a folder outside Vault in Files. Vault saves a
+  [directory bookmark](https://developer.apple.com/documentation/uikit/providing-access-to-directories)
+  and opens it only while saving. Choose a provider that supports writing and moving files.
+
+Both phone apps use the same foreground schedule as desktop. Leave room for a temporary encrypted
+copy on the phone. On interruption, ignore unfinished `.part` files in the chosen folder.
+If the device, browser or provider cannot retain access or publish a completed copy, choose
+another destination or use **Export backup** each time.
 
 **Review automatic backups** opens the schedule after a failure. Check the last successful save,
 reconnect an unavailable drive or free space, then retry. Vault checks again after five minutes
-while active. If the browser asks for renewed access, use **Choose folder again**. Scheduled
+while active. If folder access expires, use **Choose folder again**. Scheduled
 work never opens a picker. A successful local save cannot confirm that a separate sync provider
 uploaded the file or that a network drive will retain it.
 

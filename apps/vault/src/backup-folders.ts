@@ -20,7 +20,7 @@ export type BackupFolders = {
   write(plan: Plan, archive: string, name: string): Promise<void>;
 };
 
-function desktop(device: string): BackupFolders {
+function native(device: string): BackupFolders {
   // Only Rust can resolve a folder ID. A path returned as a display label is never used for writes.
   return {
     async choose() {
@@ -98,7 +98,7 @@ async function writeBrowser(plan: Plan, archive: string, name: string) {
 }
 
 export async function backupFolders(device: string): Promise<BackupFolders | undefined> {
-  if (isTauri()) return (await invoke<boolean>('vault_supports_backup_folders')) ? desktop(device) : undefined;
+  if (isTauri()) return (await invoke<boolean>('vault_supports_backup_folders')) ? native(device) : undefined;
   const host = window as Window & { showDirectoryPicker?: (options: { mode: 'readwrite' }) => Promise<Directory> };
   if (
     !host.showDirectoryPicker ||

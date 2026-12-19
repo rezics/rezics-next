@@ -73,7 +73,8 @@ export const startBackups: StartBackups = (client, update) => {
       await folders!.write(chosen, archive, 'rezics-vault-' + stamp + '-' + crypto.randomUUID() + '.json');
     } catch (error) {
       if (!current()) return;
-      if (error instanceof DOMException && error.name === 'NotAllowedError') reason = 'permission';
+      if (error === 'backup-permission' || (error instanceof DOMException && error.name === 'NotAllowedError'))
+        reason = 'permission';
       await save({ ...chosen, failure: { at: Date.now(), reason } });
       return;
     }
@@ -127,7 +128,7 @@ export const startBackups: StartBackups = (client, update) => {
       });
     } catch (error) {
       if (picking && error instanceof DOMException && error.name === 'AbortError') return;
-      issue = picking ? 'picker' : 'settings';
+      issue = picking || error === 'backup-permission' ? 'picker' : 'settings';
     } finally {
       pending = false;
       if (current() && (folders || issue)) {

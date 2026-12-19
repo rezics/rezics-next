@@ -101,12 +101,46 @@ await fixture(
       const commits = target.locator('select').filter({ has: target.locator('option', { hasText: '#3 ·' }) });
       await commits.waitFor();
       assert.equal(await commits.locator('option').count(), 3);
+      // Select a fresh directory in the system process. A temporary Intent grant alone
+      // cannot save the next copy after the app is force-stopped.
+      const directory = 'Vault' + randomBytes(5).toString('hex');
+      await click(target, 'Settings');
+      await click(target, 'Choose folder and enable');
+      await choose(second, /content-desc="(?:New|Create|Create new) folder"/i);
+      second.adb('shell', 'input', 'text', directory);
+      await choose(second, /text="(?:OK|Create)"/i);
+      await choose(second, /text="Use this folder"/i);
+      await choose(second, /text="Allow"/i);
+      await target.getByText(/^Next backup/).waitFor();
+      const folder = ['/sdcard', '/sdcard/Download', '/sdcard/Documents']
+        .map((root) => root + '/' + directory)
+        .find((candidate) => second.adb('shell', 'if test -d ' + candidate + '; then echo yes; fi') === 'yes');
+      assert.ok(folder, 'Could not find the selected folder in the emulator.');
+      const versions = () => second.adb('shell', 'ls', folder).split('\n');
+      const [firstCopy] = versions();
+      assert.match(firstCopy, /^rezics-vault-[a-zA-Z0-9-]+\.json$/);
+      assert.equal(versions().length, 1);
       await second.stop(target);
       const phone = await second.open();
       await unlock(phone);
       await restored(phone);
       await click(phone, 'Settings');
       await button(phone, 'Connect to a server').waitFor();
+      await click(phone, 'Back up now');
+      await phone.getByText(/^Next backup/).waitFor();
+      const copies = versions();
+      assert.equal(copies.length, 2);
+      assert.ok(copies.includes(firstCopy), 'A later save replaced the previous backup.');
+      for (const version of copies) {
+        assert.match(version, /^rezics-vault-[a-zA-Z0-9-]+\.json$/);
+        const data = second.adb('exec-out', 'cat', folder + '/' + version);
+        assert.equal(JSON.parse(data).format, 'rezics-vault-v1');
+        assert.ok(![secret, title, pass].some((value) => data.includes(value)));
+      }
+      await click(phone, 'Turn off automatic backups');
+      await button(phone, 'Choose folder and enable').waitFor();
+      assert.deepEqual(versions(), copies);
+      console.info('Passed · a selected Android directory retained both encrypted copies across restart');
       console.info(
         'Passed · a fresh Android installation restored three commits offline and retained them after restart',
       );

@@ -1,4 +1,3 @@
-#[cfg(desktop)]
 mod backups;
 mod storage;
 
@@ -28,8 +27,15 @@ where
 }
 
 #[tauri::command]
-fn vault_supports_backup_folders() -> bool {
-    cfg!(desktop)
+fn vault_supports_backup_folders(_app: tauri::AppHandle) -> bool {
+    #[cfg(desktop)]
+    {
+        true
+    }
+    #[cfg(mobile)]
+    {
+        tauri_plugin_vault_folders::supported(&_app)
+    }
 }
 
 #[tauri::command]
@@ -47,6 +53,7 @@ async fn vault_read(state: State<'_, Shared<Storage>>) -> Response<Records> {
 
 #[tauri::command]
 async fn vault_swap(
+    _app: tauri::AppHandle,
     state: State<'_, Shared<Storage>>,
     expected: Option<String>,
     manifest: String,
@@ -62,8 +69,14 @@ async fn vault_swap(
         return Err("Invalid vault block identifier.");
     }
     blocking(state, move |db| {
-        db.swap(expected.as_deref(), &manifest, &records, &remove)
-            .map_err(|_| "Could not commit the change to local vault storage.")
+        let (applied, _removed) = db
+            .swap(expected.as_deref(), &manifest, &records, &remove)
+            .map_err(|_| "Could not commit the change to local vault storage.")?;
+        #[cfg(target_os = "android")]
+        if let Some(token) = _removed {
+            tauri_plugin_vault_folders::release(&_app, &token);
+        }
+        Ok(applied)
     })
     .await
 }
@@ -101,9 +114,9 @@ fn protect_overview(view: &tauri::WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
-    #[cfg(desktop)]
-    let builder = builder.manage(backups::Selection::default());
+    let builder = tauri::Builder::default().manage(backups::Selection::default());
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_vault_folders::init());
     #[cfg(mobile)]
     let builder = builder.on_window_event(|window, event| {
         // Android Overview can mirror the running activity while it is still resumed.
@@ -171,13 +184,9 @@ pub fn run() {
             vault_read,
             vault_swap,
             vault_supports_backup_folders,
-            #[cfg(desktop)]
             backups::vault_pick_backup_folder,
-            #[cfg(desktop)]
             backups::vault_backup_plan,
-            #[cfg(desktop)]
             backups::vault_set_backup_plan,
-            #[cfg(desktop)]
             backups::vault_write_backup
         ])
         .run(tauri::generate_context!())
