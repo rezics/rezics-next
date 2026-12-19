@@ -7,7 +7,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { starter } from './release';
-import { download } from './download';
+import { useManagerServices } from './services';
 
 export function Editor({
   draft,
@@ -134,13 +134,14 @@ const actions = {
 } as const;
 
 function RequestReview({ request, busy, dismiss }: { request: Request; busy: boolean; dismiss: (id: string) => void }) {
+  const { copy, open, download } = useManagerServices();
   const [error, setError] = useState('');
   const [title, action] = actions[request.action];
   const url = destination(request);
   async function accept() {
     try {
-      if (request.action === 'RZ.notes') await navigator.clipboard.writeText(request.text);
-      if (url) await chrome.tabs.create({ url });
+      if (request.action === 'RZ.notes') await copy(request.text);
+      if (url) await open(url);
       else download('reviewed-text.txt', request.text);
       dismiss(request.id);
     } catch {

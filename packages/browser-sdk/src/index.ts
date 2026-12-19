@@ -1,3 +1,5 @@
+export { createScriptPanel } from './panel';
+
 /** Names in the user script header and the review screen. */
 export const grants = {
   'GM.getValue': 'Read values saved by this release across its selected sites.',

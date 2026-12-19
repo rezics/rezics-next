@@ -1,3 +1,4 @@
+import { createScriptPanel } from '@rezics/browser-sdk';
 import world from '@rezics/browser-sdk/world.js?raw';
 import { authorize, type SiteMessage } from './authorization';
 import {
@@ -8,16 +9,9 @@ import {
   type ManagerCommand,
   type ManagerState,
 } from './catalogue';
-import { readRelease, sameRelease } from './release';
+import { examples } from './examples';
+import { sameRelease } from './release';
 import { discardOldData, invoke, requests, writeInbox } from './requests';
-
-const examples = Object.values(
-  import.meta.glob<string>('../examples/*.user.js', {
-    eager: true,
-    query: '?raw',
-    import: 'default',
-  }),
-).map(readRelease);
 
 // The worker is the only writer. Serialize grant changes, SDK requests and storage read/modify/write.
 let serial = Promise.resolve();
@@ -134,7 +128,11 @@ async function onSite(message: SiteMessage, sender: chrome.runtime.MessageSender
   if (!registrations.length) throw new Error('Script permission is paused.');
   if (!access.launch) return invoke(entry, release, origin, message.action!, message.input, message.value);
   const settings = { name: release.name, grants: release.grants, channel: entry.channel };
-  const sdk = `(() => { const settings = ${JSON.stringify(settings)};\n${world}\n})();`;
+  const sdk = `(() => {
+    const settings = ${JSON.stringify(settings)};
+    const controls = (${createScriptPanel.toString()})(settings.name);
+    ${world}
+  })();`;
   // Target the exact requesting document, even if the tab navigates before Chrome handles execute().
   await chrome.userScripts.execute({
     target,

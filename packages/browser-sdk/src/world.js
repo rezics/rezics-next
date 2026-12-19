@@ -1,52 +1,10 @@
-// Bundled as text. The manager supplies settings inside the script's isolated world.
+// Bundled as text. The manager supplies settings and controls inside the script's isolated world.
 const allowed = (grant) => settings.grants.includes(grant);
 
 async function call(action, input, value) {
   const result = await chrome.runtime.sendMessage({ channel: settings.channel, action, input, value });
   if (!result?.ok) throw new Error(result?.error || 'Reload this page to reconnect the script.');
   return result.value;
-}
-
-let panel;
-let menu;
-function append(element) {
-  if (!panel) {
-    const host = document.createElement('div');
-    const root = host.attachShadow({ mode: 'closed' });
-    const style = document.createElement('style');
-    style.textContent = `
-      :host { all: initial; position: fixed; z-index: 2147483646; bottom: 16px; right: 16px; }
-      section { display: grid; justify-items: end; gap: 6px; font: 500 14px/1.4 system-ui, sans-serif; }
-      span, button, summary { display: block; max-width: min(320px, 75vw); overflow-wrap: anywhere;
-        border-radius: 12px; border: 1px solid #c7dbd7; padding: 8px 12px; background: white; color: #103630;
-        box-shadow: 0 2px 8px #102b3020; font: inherit; }
-      button, summary { cursor: pointer; }
-      button:hover, summary:hover { background: #e5f7f2; }
-      summary { color: white; background: #125f57; }
-      summary:hover { background: #0b4942; }
-      details > button { margin-top: 4px; width: 100%; }
-      @media (prefers-color-scheme: dark) {
-        span, button { color: #e6faf7; border-color: #375452; background: #153132; }
-        button:hover { background: #245352; }
-      }
-    `;
-    panel = document.createElement('section');
-    panel.setAttribute('aria-label', settings.name);
-    root.append(style, panel);
-    document.documentElement.append(host);
-  }
-  panel.append(element);
-  return element;
-}
-
-function button(label, callback) {
-  const control = document.createElement('button');
-  control.type = 'button';
-  control.textContent = label;
-  control.addEventListener('click', (event) => {
-    if (event.isTrusted) callback();
-  });
-  return control;
 }
 
 const GM = {};
@@ -69,41 +27,9 @@ if (allowed('GM.addStyle')) {
     return style;
   };
 }
-if (allowed('GM.notification')) {
-  GM.notification = (message) => {
-    const notice = document.createElement('span');
-    notice.setAttribute('role', 'status');
-    notice.textContent = message;
-    append(notice);
-    setTimeout(() => notice.remove(), 5000);
-  };
-}
-if (allowed('GM.registerMenuCommand')) {
-  GM.registerMenuCommand = (label, callback) => {
-    if (!menu) {
-      menu = append(document.createElement('details'));
-      const title = document.createElement('summary');
-      title.textContent = settings.name + ' ▾';
-      menu.append(title);
-    }
-    const item = button(label, () => {
-      menu.open = false;
-      callback();
-    });
-    menu.append(item);
-    return () => item.remove();
-  };
-}
-if (allowed('RZ.ui')) {
-  RZ.ui = {
-    button: (label, callback) => append(button(label, callback)),
-    label(text) {
-      const label = document.createElement('span');
-      label.textContent = text;
-      return append(label);
-    },
-  };
-}
+if (allowed('GM.notification')) GM.notification = controls.notification;
+if (allowed('GM.registerMenuCommand')) GM.registerMenuCommand = controls.registerMenuCommand;
+if (allowed('RZ.ui')) RZ.ui = controls.ui;
 // Both Tampermonkey spellings refer to the same explicitly granted function.
 for (const [name, helper] of Object.entries(GM)) globalThis['GM_' + name] = helper;
 

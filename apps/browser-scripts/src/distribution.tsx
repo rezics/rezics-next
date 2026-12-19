@@ -2,19 +2,16 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, Copy } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { Release } from './release';
+import { fileDigest, type Release } from './release';
+import { useManagerServices } from './services';
 
 export function Distribution({ release }: { release: Release }) {
+  const { copy } = useManagerServices();
   const [digest, setDigest] = useState('');
   const [message, setMessage] = useState('');
   const bytes = new TextEncoder().encode(release.source);
   useEffect(() => {
-    void crypto.subtle.digest('SHA-256', bytes).then(
-      (hash) => {
-        setDigest(Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join(''));
-      },
-      () => setMessage('File digest unavailable.'),
-    );
+    void fileDigest(bytes).then(setDigest, () => setMessage('File digest unavailable.'));
   }, [release]);
   const facts = [
     release.name,
@@ -43,7 +40,7 @@ export function Distribution({ release }: { release: Release }) {
             variant="outline"
             disabled={!digest}
             onClick={() => {
-              void navigator.clipboard.writeText(facts).then(
+              void copy(facts).then(
                 () => setMessage('Release details copied.'),
                 () => setMessage('Select and copy the details above.'),
               );
