@@ -50,6 +50,8 @@ import {
 } from './provider-context-choice';
 import { providerAlwaysCurrent, useProviderVisit, type ProviderVisit } from './provider-visit';
 
+const providerChoices = ['bangumi', 'vndb', 'open-library', 'wikidata'];
+
 type QueueLoad = {
   visitId: string;
   id: string;
@@ -150,6 +152,13 @@ export function ProviderQueue({
   const invalidate = () => {
     if (visit.live()) replace(null);
   };
+  function chooseSource(next: string) {
+    if (!visit.live() || renderedForm !== formVersion.current || actionHeld || next === source) return;
+    replaceForm();
+    invalidate();
+    setSource(next);
+    setInvalidSource(false);
+  }
   const loadedCurrent = useMemo(() => () => visit.live() && active.current === load?.id, [visit, load?.id]);
   return (
     <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere">
@@ -206,21 +215,35 @@ export function ProviderQueue({
                 autoComplete="off"
                 aria-invalid={invalidSource}
                 aria-describedby={`${id}-source-help`}
-                onChange={(event) => {
-                  if (!visit.live() || renderedForm !== formVersion.current) return;
-                  replaceForm();
-                  invalidate();
-                  setSource(event.target.value);
-                  setInvalidSource(false);
-                }}
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(event) => chooseSource(event.target.value)}
               />
               <datalist id={`${id}-providers`}>
-                {['bangumi', 'vndb', 'open-library', 'wikidata'].map((key) => (
+                {providerChoices.map((key) => (
                   <option key={key} value={key}>
                     {providerSourceLabel(key)}
                   </option>
                 ))}
               </datalist>
+              {!source && (
+                <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+                  {providerChoices.map((key) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      variant="link"
+                      className="ui-control-sm px-0"
+                      onClick={(event) => {
+                        chooseSource(key);
+                        if (event.detail === 0) document.getElementById(id + '-source')?.focus();
+                      }}
+                    >
+                      {providerSourceLabel(key)}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <p
                 id={`${id}-source-help`}
                 role={invalidSource ? 'alert' : undefined}
@@ -282,7 +305,7 @@ export function ProviderQueue({
               }}
             />
             <div className="col-span-full flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-              <Button className="ui-control" type="submit" disabled={!choice || changingContext}>
+              <Button className="ui-control w-full sm:w-auto" type="submit" disabled={!choice || changingContext}>
                 {m.prq_load()}
               </Button>
             </div>

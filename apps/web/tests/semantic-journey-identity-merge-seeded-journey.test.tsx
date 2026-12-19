@@ -111,7 +111,15 @@ test('Person review admits merge through keyboard use and follows independent pu
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_compare() })));
     await waitFor(() => expect(canvas().getByText('bangumi_cross_media · person:1916')).toBeDefined());
     expect(seen).toEqual(['compare:bangumi_cross_media:vndb_cross_media']);
-    const citation = canvas().getByLabelText(m.person_review_citation());
+    await act(async () => user.type(canvas().getByLabelText(m.person_review_citation()), 'https://example.org/one'));
+    await act(async () => user.click(canvas().getByLabelText(m.person_review_consent())));
+    await act(async () => user.type(vndbKey, '1'));
+    expect(canvas().queryByLabelText(m.person_review_consent())).toBeNull();
+    await act(async () => user.keyboard('{Backspace}'));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_compare() })));
+    const citation = await canvas().findByLabelText(m.person_review_citation());
+    expect((citation as HTMLInputElement).value).toBe('');
+    expect(canvas().getByLabelText(m.person_review_consent()).getAttribute('aria-checked')).toBe('false');
     await act(async () => {
       citation.focus();
       await user.keyboard('https://www.aozora.gr.jp/');
@@ -123,7 +131,7 @@ test('Person review admits merge through keyboard use and follows independent pu
     });
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_confirm() })));
     await waitFor(() => expect(canvas().getByText(m.person_review_admitted())).toBeDefined());
-    expect(seen).toEqual(['compare:bangumi_cross_media:vndb_cross_media', 'merge']);
+    expect(seen).toEqual(['compare:bangumi_cross_media:vndb_cross_media', 'compare:bangumi_cross_media:vndb_cross_media', 'merge']);
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_check_publication() })));
     await waitFor(() => expect(canvas().getByText(m.person_review_publication_pending())).toBeDefined());
     published = true;

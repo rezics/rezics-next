@@ -521,7 +521,9 @@ export function ProviderReviewActions({
                 <ContentItem
                   key={key}
                   className={
-                    returned ? 'scroll-mt-24 py-5 ring-2 ring-primary ring-offset-2 ring-offset-background' : 'py-5'
+                    returned
+                      ? 'scroll-mt-24 py-5 ring-2 ring-primary ring-offset-2 ring-offset-background'
+                      : checked ? 'bg-muted/50 py-5' : 'py-5'
                   }
                   aria-current={returned ? 'location' : undefined}
                   title={row.label}
@@ -559,7 +561,7 @@ export function ProviderReviewActions({
                           }}
                         />
                         <span className="sr-only">
-                          {m.provider_select_row({ number: index + 1, label: row.label }, o)}
+                          {m.provider_select_row({ number: index + 1, label: row.label }, o)} · {row.propertyLabel}
                         </span>
                       </FieldLabel>
                     </Field>
@@ -599,7 +601,9 @@ export function ProviderReviewActions({
         >
           <AlertDialogHeader>
             <AlertDialogTitle render={<ContentItemHeading level={2} />} className="text-lg font-medium">
-              {m.provider_confirm_title({}, o)}
+              {confirmation?.attempts[0]?.command.operation === 'reject'
+                ? m.provider_confirm_reject({}, o)
+                : m.provider_confirm_accept({}, o)}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {m.provider_confirm_description({ count: confirmation?.attempts.length ?? 0 }, o)}
@@ -616,10 +620,7 @@ export function ProviderReviewActions({
                 <p className="text-sm text-muted-foreground">
                   {m.rwdecisionretry_number({ number: index + 1 }, o)} · {row.propertyLabel}
                 </p>
-                <ContentItemHeading level={4} className="text-sm font-medium">
-                  {m.candidate_proposed({}, o)}
-                </ContentItemHeading>
-                <ProviderProposal row={row} locale={locale} />
+                <ProviderComparison row={row} locale={locale} />
               </ImportBatchItem>
             ))}
           </ImportBatchList>
@@ -639,6 +640,7 @@ export function ProviderReviewActions({
             </Button>
             <Button
               className="ui-control"
+              variant={confirmation?.attempts[0]?.command.operation === 'reject' ? 'destructive' : 'default'}
               disabled={disabled || busy || !confirmation || providerScopeKey(confirmation.scope) !== scope}
               onClick={() => {
                 if (visit.live() && confirmation) void execute(confirmation);

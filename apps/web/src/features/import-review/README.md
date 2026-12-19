@@ -22,6 +22,7 @@ row by ID. Cancel or Escape retires the lookup and returns focus to Change Conte
 suggestions. Selecting a replacement, including Global, retires the queue before the lifecycle read. A refused
 current Context or a new reader discards the selection, lookup and previous results.
 
+The empty provider field offers one-click choices and accepts a configured code directly.
 The form offers Bangumi (`bangumi`), VNDB (`vndb`), Open Library (`open-library`) and Wikidata (`wikidata`), from the
 [importer registration contract](../../../../../services/importer/README.md). The CLI's `openlibrary` provider option
 is distinct from the default registered `open-library` alias. Other syntactically valid configured keys remain
@@ -42,7 +43,8 @@ moves focus from the end of a long list to its decision controls without confirm
 is marked only on the exact matching occurrence. Person comparison and the queue link to each other within the visit.
 
 Each visible suggestion shows its actual decision state under that shared scope. Summarize only decisions available
-on selectable rows. An accepted, unselected suggestion can point to public selection review when the current
+on selectable rows. The final dialog names the decision and repeats the current and proposed values from the
+same prepared comparison for each selected row. An accepted, unselected suggestion can point to public selection review when the current
 Context allows adoption. The page jump list follows the same row numbers and field names as the comparisons, skips
 concealed subjects and closes when focus moves to the chosen subject link. Jumping preserves the checked rows
 without reading another page. Hide the index while a decision or refresh owns the list. Previous page and
@@ -86,6 +88,10 @@ only their place and allowed outcome. A successful read alone cannot resolve an 
 Decision: retain the routed default; exact provider identifiers select the two records, while an independently cited human source and explicit reviewer confirmation establish the cross-provider identity.
 
 The mounted journey compares exactly two original Person records, Bangumi `person:N`/`wdt:P6298` and VNDB `sN`/`wdt:P3180`, with current names, identifiers and independent statement citations. An explicit independent-evidence URL and reviewer consent precede confirmation. Neither names nor shared credits prove equivalence. Missing coherent native evidence or merge action availability keeps the comparison readable without enabling a write. The adopted Semantic producer remains responsible for atomic current authority, revision, claim and effective identifier checks; no application preread substitutes for it.
+
+The independent URL is a local review aid. It is never part of the merge request. Changing either original
+record, source or provider identifier clears the URL and consent. Editing the URL also clears consent.
+A failed comparison or publication read can be retried separately.
 
 An uncertain command retains its original body, ordered endpoints, idempotency key and reader-bound transport for exact retry. Definite refusal requires a fresh comparison before another decision. Admission is reported separately from publication, and acceptance/adoption remain separate editorial operations. Session replacement retires this surface through the existing mounted reader visit.
 
