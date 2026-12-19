@@ -77,6 +77,40 @@ key envelopes, retaining tombstones and audit metadata. PostgreSQL backups, WAL 
 can retain old bytes until retired under the operator's retention policy. A previously downloaded or
 exported copy remains outside the service's control.
 
+### Create a database backup
+
+Use the deployment's managed PostgreSQL backup system or run the [backup command](scripts/backup.sh)
+from a Linux host with an existing private directory on protected storage. Run it under the operator's
+scheduler at the chosen interval. For Compose, keep `VAULT_ENV` set as above. For direct PostgreSQL,
+set `PGDATABASE` to the database name and configure libpq with `PGHOST`, `PGUSER` and `PGPASSFILE`.
+Use PostgreSQL client tools compatible with the server.
+
+```sh
+services/vault/scripts/backup.sh compose "$BACKUP_DIRECTORY"
+# Direct PostgreSQL
+services/vault/scripts/backup.sh postgres "$BACKUP_DIRECTORY"
+```
+
+Each invocation creates a distinct private directory and prints its path on success. The command
+excludes session and pairing records, checks for the expected tables, decodes the dump without
+applying it, then publishes `SHA256SUMS`. Treat a missing checksum file as an incomplete backup.
+Protect the directory, including its inventory, from disclosure or substitution. Checksums detect
+accidental damage. Store the backup off the database host. Keep replicating the independent erasure
+journal after each database backup. It must still cover every subsequent destruction.
+
+For this archive format, restore only into a new empty database owned by the Vault role. Verify the
+trusted backup before reading it. For example, with an isolated replacement Compose project and the
+API stopped, run the following during the first recovery step. Reuse the latest independent journal
+before starting the recovery job.
+
+```sh
+(cd "$SNAPSHOT" && sha256sum --check SHA256SUMS) &&
+  vault_compose exec -T database pg_restore -U vault -d vault --no-owner --no-acl \
+    --single-transaction --exit-on-error < "$SNAPSHOT/vault.dump"
+```
+
+### Recover the service
+
 For disaster recovery, keep the proxy closed throughout the following procedure.
 
 1. Stop the API with `vault_compose stop api`. Stop other writers. Restore PostgreSQL offline with the same
