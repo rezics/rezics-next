@@ -29,7 +29,7 @@ async function listen(listener) {
 
 export const browserOptions = { executablePath: process.env.VAULT_CHROMIUM, headless: true };
 
-export async function fixture(run) {
+export async function fixture(run, startAuthority) {
   const base = join(root, '.temp');
   mkdirSync(base, { recursive: true });
   const workspace = mkdtempSync(join(base, 'vault-'));
@@ -51,6 +51,7 @@ export async function fixture(run) {
   let api,
     site,
     browser,
+    authority,
     database = false;
   async function stop() {
     if (api && api.exitCode === null && api.signalCode === null) {
@@ -100,13 +101,13 @@ export async function fixture(run) {
     const port = String(reserved.address().port);
     await new Promise((resolve) => reserved.close(resolve));
     const sync = 'http://' + loopback + ':' + port;
+    if (startAuthority) authority = await startAuthority({ workspace, sync, key, env });
     const apiEnv = () => ({
       ...env,
       VAULT_HOST: loopback,
       PORT: port,
       VAULT_ORIGINS: url,
-      VAULT_WEBSITE: url,
-      VAULT_PAIRING_SECRET: key,
+      ...(authority?.env ?? { VAULT_WEBSITE: url, VAULT_PAIRING_SECRET: key }),
       VAULT_JOURNAL: journal,
       DATABASE_URL: 'postgresql://fixture@localhost/' + env.PGDATABASE + '?host=' + encodeURIComponent(workspace),
     });
@@ -125,7 +126,7 @@ export async function fixture(run) {
     }
     await start();
     console.info('Ready · private PostgreSQL and Vault HTTP service');
-    browser = await chromium.launch(browserOptions);
+    browser = await chromium.launch({ ...browserOptions, ...authority?.browserOptions });
     const approve = async (account, code) => {
       const result = await fetch(sync + '/v1/login/approve', {
         method: 'POST',
@@ -168,11 +169,22 @@ export async function fixture(run) {
       assert.ok(result.includes('Erasure replay complete'));
       await start();
     }
-    await run({ browser, workspace, url, sync, approve, sql, backup, recover });
+    await run({
+      browser,
+      workspace,
+      url,
+      sync,
+      approve: authority ? undefined : approve,
+      sql,
+      backup,
+      recover,
+      authority,
+    });
   } finally {
     await browser?.close();
     site?.close();
     await stop();
+    await authority?.close();
     if (database) exec('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop');
     rmSync(workspace, { recursive: true, force: true });
   }

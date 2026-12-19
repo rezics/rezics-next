@@ -10,6 +10,8 @@
     "build:extension": "bun run --cwd ../../packages/vault wasm && vite build --mode extension",
     "tauri": "tauri",
     "acceptance": "node acceptance/vault.mjs",
+    "acceptance:account": "node acceptance/account.mjs",
+    "acceptance:oidc": "node acceptance/oidc.mjs",
     "acceptance:history": "node acceptance/history.mjs",
     "acceptance:team": "node acceptance/team.mjs",
     "acceptance:certificate": "node acceptance/certificate.mjs",
@@ -33,12 +35,13 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.1",
     "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.1",
     "@types/bun": "1.5.0",
     "@types/chrome": "0.3.10",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "oidc-provider": "9.16.2",
     "playwright": "1.66.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
