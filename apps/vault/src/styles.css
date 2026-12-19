@@ -8,6 +8,9 @@
 @source not "../dist-extension";
 @source not "../src-tauri/target";
 @source not "../src-tauri/gen";
+@source not "../.storybook";
+@source not "./stories";
+@source not "../.temp";
 
 body {
   font-family: var(--font-interface);

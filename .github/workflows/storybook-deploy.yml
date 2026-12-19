@@ -65,7 +65,7 @@ jobs:
             exit 1
           fi
           bun run --cwd apps/web storybook:deploy --local --keep-routing
-          for index in index.json ui/index.json launcher/index.json; do
+          for index in index.json ui/index.json launcher/index.json vault/index.json; do
             curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$index" |
               jq --exit-status '.entries | type == "object" and length > 0' > /dev/null
             manifest="${index%index.json}manifests/components.json"

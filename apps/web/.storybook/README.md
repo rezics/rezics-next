@@ -1,6 +1,6 @@
 # Storybook review builds
 
-The published site combines three independent catalogues. Start each local server in its own terminal.
+The published site combines four independent catalogues. Start each local server in its own terminal.
 Web can run alone. Set the matching URL on Web when using a different loopback port for a child catalogue.
 
 | Catalogue | Local command | Default port | Published path | Web override |
@@ -8,6 +8,7 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 | Web and Auth | `task storybook` | 6006 | `/` | |
 | UI Library and Editor | `task storybook:ui` | 6007 | `/ui/` | `STORYBOOK_UI_URL` |
 | Launcher | `task storybook:launcher` | 6008 | `/launcher/` | `STORYBOOK_LAUNCHER_URL` |
+| Vault | `task storybook:vault` | 6009 | `/vault/` | `STORYBOOK_VAULT_URL` |
 
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component metadata and local story IDs.
@@ -77,7 +78,7 @@ For MCP, initialize the same dev server's `/mcp` endpoint and run `tools/list`. 
 `stories-find-by-component`, `review-create` and `test-run`. Tool discovery is separate from tool readiness.
 Start the target child first. Check its `/iframe.html`, `/index.json` and a local `docs-show` call before
 asking Web for composed docs. In a composed MCP response,
-use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_` or `launcher_` to composed browser URLs.
+use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_`, `launcher_` or `vault_` to composed browser URLs.
 Use the original story ID with the child CLI, MCP server and index.
 For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`. The development server generates
 docs on demand and returns 404 for the static JSON manifests.
@@ -129,6 +130,8 @@ installation. Its story can render the UI with fixtures for the host API. Use th
 actual filesystem, window and system integration.
 Find the Launcher installation review under `Launcher → Packages → Install Review`.
 Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
+[Vault](../../vault/README.md#explore-vault-in-storybook) owns the manager and simulated client in
+`apps/vault/src/stories/`. Use fictional input only.
 [Storybook toolbars and globals](https://storybook.js.org/docs/11/essentials/toolbars-and-globals),
 [Storybook page stories](https://storybook.js.org/docs/11/writing-stories/build-pages-with-storybook).
 
@@ -224,9 +227,10 @@ Give each component one location and use its recognizable name in the leaf label
 
 ### Sidebar changes
 
-Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts) and
-[UI config](../../../packages/ui/.storybook/main.ts) and [Launcher config](../../launcher/.storybook/main.ts).
-All three catalogues alphabetize titles within their ordered
+Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
+[UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts)
+and [Vault config](../../vault/.storybook/main.ts).
+All four catalogues alphabetize titles within their ordered
 sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
 story moves to a different title. [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
 [Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
@@ -256,6 +260,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Anime discovery | `apps/web/src/stories/zones/discovery/anime.stories.tsx` |
 | Work encyclopedia | `apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx` |
 | Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |
+| Vault device sync | `apps/vault/src/stories/sync.stories.tsx` |
 | Collection page   | `apps/web/src/stories/lists/collections/library-collection.stories.tsx`   |
 | Collection editor | `apps/web/src/stories/library/collections/collection-editor.stories.tsx` |
 | Sign-up return    | `apps/auth/src/stories/account/sign-up/sign-up-return.stories.tsx`       |
@@ -264,9 +269,9 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Button            | `packages/ui/src/shadcn/button.stories.tsx`                              |
 | Rich-text editor  | `packages/editor/src/components/rich-text-editor.stories.tsx`            |
 
-Find a story's `importPath` in `/index.json` (Web), `/ui/index.json` or `/launcher/index.json`. For a new or relocated file, check its `stories` glob in the
-[Web config](main.ts), [UI config](../../../packages/ui/.storybook/main.ts) or
-[Launcher config](../../launcher/.storybook/main.ts) and confirm it appears in the index.
+Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher/index.json` or `/vault/index.json`. For a new or relocated file, check its `stories` glob in the
+[Web config](main.ts), [UI config](../../../packages/ui/.storybook/main.ts),
+[Launcher config](../../launcher/.storybook/main.ts) or [Vault config](../../vault/.storybook/main.ts) and confirm it appears in the index.
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
@@ -285,7 +290,7 @@ From the repository root, run:
 bun run --cwd apps/web storybook:build
 ```
 
-The build generates web fixtures and route output, then builds all three catalogues with the real CSS and generated
+The build generates web fixtures and route output, then builds all four catalogues with the real CSS and generated
 Paraglide output. It uses recorded or fake responses only. The accessibility probe remains excluded. The output is
 `apps/web/storybook-static/`; `build.json` records the full commit SHA, Storybook version and UTC build time. The
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.

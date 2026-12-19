@@ -28,6 +28,28 @@ Use the native commands below from `apps/vault`. To host sync, start at the extr
 follow the [service guide](../../services/vault/README.md). The main website and hosted account
 service require the full REZICS checkout.
 
+## Explore Vault in Storybook
+
+Open the [Vault guide](https://storybook.rezics.com/vault/?path=/docs/overview--docs) or run
+`task storybook:vault` in a full checkout. Each publication of the shared Storybook includes
+the same catalogue at `/vault/`. Web links directly to Vault stories with the `vault_` prefix.
+
+From an extracted source archive or a checkout, start the independent catalogue at
+`http://127.0.0.1:6009/` with Bun alone.
+
+```sh
+bun install --frozen-lockfile --filter @rezics/vault-app
+bun run --cwd apps/vault storybook
+```
+
+Run `bun run --cwd apps/vault build-storybook` for static files under
+`apps/vault/.temp/storybook-static/`. Serve that directory over HTTP.
+
+Use fictional input only. Each story runs the actual manager against an in-memory client.
+Compare two offline edits, resolve competing versions or restore the login at commit 8.
+Switching stories or reloading resets changes. The copy buttons use your clipboard.
+The stories never open the Vault database, install its offline shell or contact a sync service.
+
 ## Run a client
 
 Install Bun workspace dependencies at the repository root with `bun install --frozen-lockfile`.

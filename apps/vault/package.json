@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --cwd ../../packages/vault wasm && vite",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6009",
+    "build-storybook": "storybook build --output-dir .temp/storybook-static",
     "build": "bun run --cwd ../../packages/vault wasm && vite build",
     "build:extension": "bun run --cwd ../../packages/vault wasm && vite build --mode extension",
     "tauri": "tauri",
@@ -47,6 +49,10 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/addon-mcp": "11.0.7",
+    "@storybook/react-vite": "11.0.7",
     "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.1",
     "@types/bun": "1.5.0",
@@ -55,6 +61,7 @@
     "@types/react-dom": "19.3.0",
     "oidc-provider": "9.16.2",
     "playwright": "1.66.1",
+    "storybook": "11.0.7",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.4"

@@ -6,6 +6,10 @@ deployed REZICS account, a hosted storage provider or a production database.
 
 ## Reproduce the candidate
 
+The independent [Vault Storybook](../../apps/vault/README.md#explore-vault-in-storybook)
+shows the manager with synthetic device, conflict, sharing and history states. It exercises
+UI choices in memory. Device sync and persistence evidence comes from the client walks below.
+
 Use [the client build instructions](../../apps/vault/README.md) and the root lockfile. The browser
 walks use Node 24+, Bun and Playwright Chromium. Install Playwright's Chromium or point
 `VAULT_CHROMIUM` at a compatible full Chromium executable. Use a non-root Linux account with

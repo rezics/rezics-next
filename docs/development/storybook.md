@@ -3,7 +3,7 @@
 ## Catalogue and ownership
 
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
-and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor and Launcher.
+and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor, Launcher and Vault.
 
 Lead with a populated, ordinary visit in the real shell. Reuse recordings and contract-shaped fakes across the
 journey. Vary records, images and relationships, including meaningful personal facts for signed-in readers.
@@ -31,7 +31,7 @@ Publish one URL per distinct outcome. Keep the recovered comparison at
 `patterns-shell-navigation`; product phone navigation and credential-device labels retain their semantic meaning.
 An explicit sheet presentation is a component behavior fixture, independent of preview width. Shared `PageStory`
 and `PatternStory` remain the production composition owners; story wrappers must inherit theme and available width.
-Source identity coverage is in `apps/web/tests/storybook-identities.test.ts`; publication coverage checks all three built
+Source identity coverage is in `apps/web/tests/storybook-identities.test.ts`; publication coverage checks all four built
 indexes in `apps/web/tests/storybook-catalogue.test.ts`. A source delivery does not establish built-index, browser,
 smoke-scenario or physical-image acceptance; the combined catalogue verifier owns those checks.
 
@@ -164,7 +164,7 @@ The focused boundary regression is `apps/web/tests/storybook-archive.test.ts`; s
 native product acceptance or visual review.
 
 The [Deploy Storybook workflow](../../.github/workflows/storybook-deploy.yml) publishes on pushes to `dev`. It checks
-out the triggering commit, runs publication on the GitHub runner and verifies the live commit and all three public
+out the triggering commit, runs publication on the GitHub runner and verifies the live commit and all four public
 catalogue indexes. Publication retries the live revision read while the new Worker version propagates. Runs publish
 one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
@@ -174,7 +174,7 @@ The full build retains the native Storybook output, including extraction diagnos
 [Publication](../../apps/web/scripts/storybook-metadata.ts) prepares a separate copy for Workers Static Assets.
 It drops the debuggers and diagnostic fields from component and story records, including unlisted stories.
 A short warning marks incomplete snippets. Authored examples, imports, story IDs, Docs and MDX remain available.
-Keep service references relative so the same catalogue works at the root, under `/ui/` or under `/launcher/`.
+Keep service references relative so the same catalogue works at the root, under `/ui/`, under `/launcher/` or under `/vault/`.
 
 ### Component API ownership
 
@@ -284,8 +284,8 @@ When changing a prebundle dependency, verify a cold preview alongside the index 
 dependency-triggered reloads.
 
 Start each catalogue from the worktree root on its own unused exact loopback port. The servers default to
-`127.0.0.1` without a tunnel. When composing custom ports, set Web's `STORYBOOK_UI_URL` and
-`STORYBOOK_LAUNCHER_URL` to the corresponding origins in the same worktree. Web also works on its own.
+`127.0.0.1` without a tunnel. When composing custom ports, set Web's `STORYBOOK_UI_URL`,
+`STORYBOOK_LAUNCHER_URL` and `STORYBOOK_VAULT_URL` to the corresponding origins in the same worktree. Web also works on its own.
 
 ```sh
 CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --host 127.0.0.1 --port 16497 --exact-port --ci
@@ -293,16 +293,18 @@ CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --ho
 CACHE_DIR="$PWD/.temp/storybook-cache/ui" bun run --cwd packages/ui storybook --host 127.0.0.1 --port 16498 --exact-port --ci
 # Or open the standalone Launcher renderer:
 CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/launcher storybook --host 127.0.0.1 --port 16499 --exact-port --ci
+# Or use the Vault manager with fictional device data.
+CACHE_DIR="$PWD/.temp/storybook-cache/vault" bun run --cwd apps/vault storybook --port 16500 --exact-port --ci
 ```
 
-Web, UI and Launcher configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
+Web, UI, Launcher and Vault configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
 `/mcp`, for example `http://127.0.0.1:16497/mcp`. Initialize, list tools and read their installed descriptions.
 Check each readiness boundary on that server. CLI startup establishes listening and `/index.json` lists
 the canonical stories. Call `docs-list` with `withStoryIds: true`, then pass the returned IDs to `docs-show`
 and `docs-show-story`. Check the component props and a story example. Use `storybookId: "local"` when the
 tool exposes it. The focused regression is `apps/web/tests/storybook-local-manifest.test.ts`.
 
-Web, UI and Launcher use Storybook's native React docgen server with TypeScript 7.1 or newer. Development
+Web, UI, Launcher and Vault use Storybook's native React docgen server with TypeScript 7.1 or newer. Development
 resolves metadata on demand. The JSON manifest endpoints return 404 during development. Inspect the local
 debugger at `/manifests/components.html` or follow the references in a static build's `manifests/components.json`
 and `manifests/docs.json`. The full manifest format is owned by Storybook. Keep one source of API documentation

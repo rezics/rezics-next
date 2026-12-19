@@ -15,6 +15,7 @@ type Index = Record<string, Entry>;
 let web: Index;
 let ui: Index;
 let launcher: Index;
+let vault: Index;
 let browser: Browser;
 let server: ReturnType<typeof Bun.serve>;
 
@@ -32,6 +33,7 @@ beforeAll(async () => {
   web = readIndex('index.json');
   ui = readIndex('ui/index.json');
   launcher = readIndex('launcher/index.json');
+  vault = readIndex('vault/index.json');
   browser = await chromium.launch({ headless: true });
   server = Bun.serve({
     hostname: '127.0.0.1',
@@ -90,12 +92,14 @@ function visibleStories(index: Index) {
 
 describe('Storybook catalogue', () => {
   test('publishes only the public trees with every authored outcome and its admission tags', () => {
-    for (const child of ['ui', 'launcher']) expect(existsSync(resolve(output, child, 'index.html')), child).toBe(true);
+    for (const child of ['ui', 'launcher', 'vault'])
+      expect(existsSync(resolve(output, child, 'index.html')), child).toBe(true);
     const files = new Bun.Glob('**/{*.stories.tsx,*.mdx}');
     for (const { index, directory, sources } of [
       { index: web, directory: 'apps/web', sources: ['apps/web/src', 'apps/auth/src'] },
       { index: ui, directory: 'packages/ui', sources: ['packages/ui/src', 'packages/editor/src'] },
       { index: launcher, directory: 'apps/launcher', sources: ['apps/launcher/src'] },
+      { index: vault, directory: 'apps/vault', sources: ['apps/vault/src'] },
     ]) {
       const authored = sources.flatMap((source) => [...files.scanSync({ cwd: resolve(root, source), absolute: true })]);
       const entries = Object.values(index);
@@ -162,7 +166,7 @@ describe('Storybook catalogue', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
     const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
-    for (const entry of [...Object.values(web), ...Object.values(ui), ...Object.values(launcher)]) {
+    for (const entry of [web, ui, launcher, vault].flatMap((index) => Object.values(index))) {
       const outcome = entry.id.split('--').at(-1)!;
       for (const label of [outcome, entry.name]) {
         expect(label, entry.id).not.toMatch(sizeAlias);
@@ -200,6 +204,7 @@ describe('Storybook catalogue', () => {
     expect(first.get('Discover/Browse by Type')?.name).toBe('Home');
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
     expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
+    expect(visibleStories(vault)[0]?.id).toBe('everyday--studio-accounts');
     for (const [title, entry] of first) {
       if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
@@ -241,7 +246,7 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('Overview shows the published build and links to visible Web, UI and Launcher destinations', async () => {
+  test('Overview shows the published build and links to visible destinations in every catalogue', async () => {
     const metadata = JSON.parse(readFileSync(resolve(output, 'build.json'), 'utf8'));
     expect(metadata.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(new Date(metadata.builtAt).toISOString()).toBe(metadata.builtAt);
@@ -262,7 +267,9 @@ describe('Storybook catalogue', () => {
           ? ui[id!.slice(3)]
           : id!.startsWith('launcher_')
             ? launcher[id!.slice('launcher_'.length)]
-            : web[id!];
+            : id!.startsWith('vault_')
+              ? vault[id!.slice('vault_'.length)]
+              : web[id!];
         expect(entry?.type, path).toBe(type);
         expect(entry?.tags, path).toContain('dev');
       }
@@ -279,6 +286,10 @@ describe('Storybook catalogue', () => {
         '/docs/launcher_overview--docs',
         '/story/launcher_library-installed-games--returning-player',
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
+        '/docs/vault_overview--docs',
+        '/story/vault_everyday--studio-accounts',
+        '/story/vault_sync--two-conflicting-edits',
+        '/story/vault_history--before-password-rotation',
         '/story/discover-browse-by-type--home',
         '/story/zones-realm-directory--home',
         '/story/zones-zone-directory--home',
