@@ -73,7 +73,11 @@ fresh read. A history page can take longer than 30 seconds if bytes keep arrivin
 interrupted batch keeps its identity. A locked session may pull ciphertext. New writes require unlock.
 
 An offline queue can send several edits in one request. Each edit retains its own sequence,
-recorded time and audit entry. If one edit is refused the server rolls back the group. The
+recorded time and audit entry. When a new write follows the last known sequence, the device
+keeps its ciphertext with the server's recorded time and only its own key envelope. It can
+reopen the history offline without downloading the same files again. If another writer took
+the next sequence, the device reads from the last complete point before saving the result.
+If one edit is refused the server rolls back the group. The
 client can then isolate the rejected work and publish the rest. A lost response is reconciled
 by operation ID on the next read. History downloads count only commits and bytes visible to
 the recipient. Overlapping grants deliver a revision once. A page can skip hidden intervals

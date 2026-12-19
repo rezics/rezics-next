@@ -66,17 +66,23 @@ Update the service before distributing new clients. A paired device uses `GET /v
 profile, visible vault directories and devices in one request. Pairing still reads `/v1/profile`
 and publishing a new vault refreshes `/v1/vaults`.
 
-A single edit uses `POST /v1/vaults/{id}/commits`. For 2 to 32 ordered batches in one vault,
+A single edit uses `POST /v1/vaults/{id}/commits` and returns `{ id, seq, recorded }`.
+For 2 to 32 ordered batches in one vault,
 `POST /v1/vaults/{id}/push` accepts `{ epoch, batches }` and returns `{ receipts }` with one
-`{ id, seq }` per batch in request order. Clients aim for 256 KiB per group and send larger
+such receipt per batch in request order. Clients aim for 256 KiB per group and send larger
 operations individually. One transaction holds the vault lock, checks each batch against
 the preceding edits and emits a change hint after commit. Every new batch has its own
 sequence, timestamp and audit entry. A rejected group leaves no partial writes. The client
 can then retry the affected group individually to identify a refused batch.
 
-The client retries a batch using its original identity, ciphertext, timestamp and parent links. Key envelopes
-can change with membership. A matching retry returns its original sequence even if a later grant hides
-the commit. Refresh the directory on an epoch conflict (409). With a current epoch, an unavailable parent
+For a fresh insert, `recorded` is the UTC timestamp from PostgreSQL. A client can append its own
+submission directly when the receipt matches its operation and follows the local cursor. Pull
+any gap before updating local storage. The client retries a batch using its original identity,
+ciphertext, timestamp and parent links. Key envelopes can change with membership. A matching
+retry returns its original sequence and `recorded: null`. Only a history read can establish the
+original device and current visibility. Never reconstruct a retried commit from the draft.
+
+Refresh the directory on an epoch conflict (409). With a current epoch, an unavailable parent
 or restore source is an access refusal (403). Keep those drafts private and continue independent uploads.
 Read pages through their returned cursor, including empty pages. Each page contains at most
 64 visible commits and targets 2 MiB of encoded data for this reader. The cursor skips gaps

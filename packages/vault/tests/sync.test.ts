@@ -60,11 +60,10 @@ function fixture() {
   return { disk, host, batch, server };
 }
 
-test('a locked pull reconciles a lost acknowledgement beyond an invisible page without mutating the stored queue', async () => {
+test('a locked pull reconciles a lost acknowledgement across a visibility gap without mutating the stored queue', async () => {
   const { disk, host, batch, server } = fixture();
   const api = server((path) => {
-    if (path.endsWith('/changes?after=0&epoch=1')) return { head: 65, epoch: 1, next: 64, commits: [] };
-    if (path.endsWith('/changes?after=64&epoch=1'))
+    if (path.endsWith('/changes?after=0&epoch=1'))
       return {
         head: 65,
         epoch: 1,

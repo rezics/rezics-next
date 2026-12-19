@@ -1,7 +1,7 @@
 import { mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
 import { syncPassword } from './password';
-import type { Batch, Directory, Page, Revision, SyncOverview, Profile } from './protocol';
+import type { Batch, Directory, Page, Receipt, Revision, SyncOverview, Profile } from './protocol';
 import type { Transfer } from './client';
 import type { Checkpoints, Disk, Replica } from './storage';
 import type { Platform } from './ports';
@@ -208,10 +208,9 @@ async function send(api: Remote, d: Directory, batches: Batch[]) {
   const epoch = d.epoch;
   if (batches.length === 1) {
     const batch = batches[0]!;
-    const { seq } = await api.request<{ seq: number }>(path(d.id) + '/commits', 'POST', { epoch, batch });
-    return [{ id: batch.id, seq }];
+    return [await api.request<Receipt>(path(d.id) + '/commits', 'POST', { epoch, batch })];
   }
-  const { receipts } = await api.request<{ receipts: { id: string; seq: number }[] }>(path(d.id) + '/push', 'POST', {
+  const { receipts } = await api.request<{ receipts: Receipt[] }>(path(d.id) + '/push', 'POST', {
     epoch,
     batches,
   });
@@ -280,6 +279,31 @@ function estimatedBytes(batch: Batch) {
   return bytes;
 }
 
+function confirm(replica: Replica, sent: Batch, receipt: Receipt, actor: string, device: string) {
+  if (!receipt || receipt.id !== sent.id || !Number.isSafeInteger(receipt.seq) || receipt.seq <= 0)
+    throw Error('Invalid commit acknowledgement.');
+  const { seq, recorded } = receipt;
+  // A retry may have a different device or a narrower grant. Only a changes
+  // page can tell us what information is still visible for the original write.
+  if (recorded === null) return;
+  if (
+    seq <= replica.cursor ||
+    typeof recorded !== 'string' ||
+    !Number.isFinite(Date.parse(recorded)) ||
+    new Date(recorded).toISOString() !== recorded
+  )
+    throw Error('Invalid commit acknowledgement.');
+  // Another device won the race. Pull from the last contiguous receipt.
+  if (seq !== replica.cursor + 1) return;
+  const revisions = sent.revisions.map((row) => ({
+    ...row,
+    keys: [{ recipient: actor, box: ownBox(row, actor) }],
+  }));
+  replica.commits.push({ ...sent, revisions, seq, recorded, actor, device });
+  replica.cursor = seq;
+  replica.directory.head = seq;
+}
+
 async function upload(host: Platform, api: Remote, profile: Profile, r: Replica, progress: Progress) {
   const { directory: d, pending } = r;
   let goal = r.cursor;
@@ -322,12 +346,10 @@ async function upload(host: Platform, api: Remote, profile: Profile, r: Replica,
       if (!Array.isArray(receipts) || receipts.length !== group.length)
         throw Error('Incomplete commit acknowledgement.');
       for (let i = 0; i < group.length; i++) {
-        const batch = pending[index + i]!;
-        const receipt = receipts[i];
-        if (!receipt || receipt.id !== batch.id || !Number.isSafeInteger(receipt.seq) || receipt.seq <= 0)
-          throw Error('Invalid commit acknowledgement.');
-        // A narrower grant can hide a commit whose original acknowledgement was lost.
-        if (receipt.seq <= r.cursor) retired.add(batch);
+        const receipt = receipts[i]!;
+        confirm(r, group[i]!, receipt, profile.id, api.device);
+        // The detached queue is only committed once any gap up to goal has been read.
+        retired.add(pending[index + i]!);
         goal = Math.max(goal, receipt.seq);
       }
       index += group.length;

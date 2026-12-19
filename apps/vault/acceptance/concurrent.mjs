@@ -138,4 +138,35 @@ await fixture(async (ctx) => {
   console.info(
     'Passed · partial merge kept the late version, reset the other review and converged after a fresh choice',
   );
+
+  // Pause a write after its directory read so a peer can take the next sequence.
+  const arrived = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await b.route(
+    '**/commits',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      arrived.resolve();
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await save(b, 'Queued second');
+    await Promise.race([
+      arrived.promise,
+      new Promise((_, reject) => setTimeout(() => reject(Error('No queued write.')), 10000).unref()),
+    ]);
+    await save(c, 'Intervening remote edit');
+    await shown(c, 'Synced');
+    assert.equal(sql('SELECT count(*) FROM vault_commits'), '8');
+  } finally {
+    release.resolve();
+  }
+  await b.getByRole('button', { name: /Intervening remote edit/ }).waitFor();
+  await c.getByRole('button', { name: /Queued second/ }).waitFor();
+  await shown(b, 'Synced');
+  assert.equal(sql('SELECT count(*) FROM vault_commits'), '9');
+  console.info('Passed · the receipt for commit 9 did not skip the other device’s commit 8');
 });

@@ -31,6 +31,9 @@ export type Revision = {
 export type Batch = { id: string; created: string; revisions: Revision[] };
 export const pushLimit = 32;
 export type Commit = Batch & { seq: number; recorded: string; actor: string; device: string };
+// Only a fresh insert binds this device's exact submission to a recorded time.
+// An idempotent retry may refer to another device or a now-hidden version.
+export type Receipt = Pick<Commit, 'id' | 'seq'> & { recorded: string | null };
 export type Page = { commits: Commit[]; next: number; head: number; epoch: number };
 export type Grant = { member: Member; head: number; epoch: number; boxes: { revision: string; box: string }[] };
 export type Destruction = {
