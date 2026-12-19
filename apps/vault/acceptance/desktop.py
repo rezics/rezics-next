@@ -35,11 +35,15 @@ def nodes(node):
 
 def control(label, role, prefix=False):
     deadline = time.monotonic() + 15
+    roles = (role,) if isinstance(role, str) else role
     while time.monotonic() < deadline:
         for item in nodes(Atspi.get_desktop(0)):
-            if item.get_role_name() != role:
+            if item.get_role_name() not in roles:
                 continue
             name = item.get_name() or ""
+            if not name and item.get_role_name() in ("paragraph", "static", "status bar"):
+                if item.get_text_iface():
+                    name = Atspi.Text.get_text(item, 0, -1)
             if name == label or (prefix and name.startswith(label)):
                 return item
         time.sleep(0.2)
@@ -65,7 +69,7 @@ def fill(label, value, role="password text"):
 
 
 def click(label):
-    if not control(label, "button").do_action(0):
+    if not control(label, ("button", "toggle button")).do_action(0):
         raise RuntimeError("Could not activate " + label)
     time.sleep(0.2)
 
@@ -111,13 +115,13 @@ def pair_with_web(vault):
         fill("New master password", request["next"])
         fill("Repeat master password", request["next"])
         click("Change master password")
-        control("Master password changed.", "static")
+        control("Master password changed.", ("static", "paragraph", "status bar"))
         click("Settings")
         click("New item")
         fill("Title", "nativeupdate", "entry")
         click("Save")
         control("nativeupdate", "heading")
-        control("Synced", "static")
+        control("Synced", ("static", "paragraph", "status bar"))
     with running(vault):
         fill("Master password", request["next"])
         click("Unlock")
