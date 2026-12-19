@@ -124,8 +124,6 @@ async function addSubjectFromSubjectPage(
     await pageReady(page);
     await page.getByRole('button', { name: 'Add to collection', exact: true }).click();
     await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
-    const load = page.getByRole('button', { name: 'Load collections', exact: true });
-    if (await load.isVisible()) await load.click();
     await page
       .locator('[data-collection-rows]')
       .getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true })

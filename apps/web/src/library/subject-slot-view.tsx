@@ -351,7 +351,8 @@ function SubjectLibrarySlotView({
   const [memberResult, setMemberResult] = useState<SubjectLibrarySlotData['result']>();
   const entryFlight = useRef(false);
   const memberFlight = useRef(false);
-  const pickerFlight = useRef(false);
+  const [memberPending, setMemberPending] = useState(false);
+  const pickerVisit = useRef(0);
   const labelFlight = useRef(false);
   // Explicit retry owns the original sender, credential and exact native command across read recovery.
   const uncertainEntry = useRef<{
@@ -626,7 +627,8 @@ function SubjectLibrarySlotView({
     setCollectionsProblem(null);
     setMemberResult(undefined);
     memberFlight.current = false;
-    pickerFlight.current = false;
+    setMemberPending(false);
+    pickerVisit.current++;
   }
   const stateOptions = data.stateOptions ?? [];
   const entryProvenance = data.provenance?.csrfToken ? data.provenance : null;
@@ -1219,6 +1221,7 @@ function SubjectLibrarySlotView({
       return;
     if (!uncertainMember.current && !data.csrfToken) return;
     memberFlight.current = true;
+    setMemberPending(true);
     const operation: NonNullable<typeof uncertainMember.current> = uncertainMember.current ?? {
       input,
       csrfToken: data.csrfToken!,
@@ -1243,8 +1246,15 @@ function SubjectLibrarySlotView({
       if (collectionLifetime.current()) setMemberResult('unavailable');
     } finally {
       operation.running = false;
-      if (collectionLifetime.current()) memberFlight.current = false;
+      if (collectionLifetime.current()) {
+        memberFlight.current = false;
+        setMemberPending(false);
+      }
     }
+  }
+
+  function retryMember() {
+    if (collectionLifetime.current() && uncertainMember.current) void mutate(uncertainMember.current.input);
   }
 
   function addToCollection(collectionId: string) {
@@ -1266,12 +1276,13 @@ function SubjectLibrarySlotView({
   async function readChooserPage(cursor?: string) {
     if (!hydrated || !collectionLifetime.current('collection.list'))
       return { state: 'unavailable' as const, collections: null, next: null };
-    pickerFlight.current = true;
+    const visit = ++pickerVisit.current;
     try {
       const response = await readSubjectLibraryCollections({
         data: { subjectId: subject.id, ...(cursor ? { cursor } : {}) },
       });
-      if (!collectionLifetime.current()) return { state: 'unavailable' as const, collections: null, next: null };
+      if (visit !== pickerVisit.current || !collectionLifetime.current())
+        return { state: 'unavailable' as const, collections: null, next: null };
       if (!response.provenance || response.provenance.viewer !== data.provenance?.viewer) {
         setCollections(null);
         setCollectionsLoaded(false);
@@ -1285,10 +1296,8 @@ function SubjectLibrarySlotView({
       setCollectionsProblem(response.state === 'loaded' ? null : response.state);
       return { collections: response.collections, next: response.next ?? null, state: response.state };
     } catch {
-      if (collectionLifetime.current()) setCollectionsProblem('unavailable');
+      if (visit === pickerVisit.current && collectionLifetime.current()) setCollectionsProblem('unavailable');
       return { state: 'unavailable' as const, collections: null, next: null };
-    } finally {
-      if (collectionLifetime.current()) pickerFlight.current = false;
     }
   }
 
@@ -2228,12 +2237,14 @@ function SubjectLibrarySlotView({
                       collections={collections}
                       next={collectionsNext}
                       problem={collectionsProblem}
-                      pending={memberFlight.current}
+                      pending={memberPending}
+                      retry={uncertainMember.current && !memberPending ? retryMember : undefined}
                       addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
                       current={() => collectionLifetime.current('collection.list')}
                       readPage={readChooserPage}
                       onSelect={(target) => {
                         if (uncertainMember.current) return;
+                        setMemberResult(undefined);
                         chooserTargetRef.current = target;
                         setChooserTarget(target);
                       }}
@@ -2257,14 +2268,12 @@ function SubjectLibrarySlotView({
           {feedback}
         </>
       )}
-      {hydrated && collectionLifetime.current() && uncertainMember.current ? (
+      {hydrated && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
         <Button
           className="ui-control"
           type="button"
           variant="outline"
-          onClick={() => {
-            if (collectionLifetime.current() && uncertainMember.current) void mutate(uncertainMember.current.input);
-          }}
+          onClick={retryMember}
         >
           {m.library_selection_retry()}
         </Button>

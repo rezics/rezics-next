@@ -9325,7 +9325,6 @@
   "library_subject_add": "ライブラリに追加",
   "library_subject_add_collection": "コレクションに追加",
   "library_subject_add_confirm": "このコレクションに追加",
-  "library_subject_add_review": "この項目を{title}に追加",
   "library_subject_add_subject": "この項目を追加：",
   "library_subject_chooser_empty_page": "このページにキュレーション済みコレクションはありません。続けるか、最初からやり直してください。",
   "library_subject_chooser_heading": "あなたのコレクション",

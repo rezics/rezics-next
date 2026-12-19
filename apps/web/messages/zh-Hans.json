@@ -9325,7 +9325,6 @@
   "library_subject_add": "加入书架",
   "library_subject_add_collection": "添加到收藏集",
   "library_subject_add_confirm": "加入此收藏集",
-  "library_subject_add_review": "将此条目加入 {title}",
   "library_subject_add_subject": "添加此条目：",
   "library_subject_chooser_empty_page": "本页没有策展收藏集。请继续或从头开始。",
   "library_subject_chooser_heading": "你的收藏集",
