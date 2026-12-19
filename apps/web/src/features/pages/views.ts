@@ -92,6 +92,17 @@ export function listView(property: unknown): View | undefined {
   return typeof property === 'string' && Object.hasOwn(LIST_VIEWS, property) ? LIST_VIEWS[property] : undefined;
 }
 
+// People overview nodes have short local names. Works uses one inverse credit stream per property.
+export function profileWorkStream(type: string | undefined, property: unknown) {
+  const roles =
+    type === 'schema:Person'
+      ? ['schema:author', 'schema:illustrator', 'schema:director', 'schema:musicBy', 'wdt:P725']
+      : type === 'schema:Organization'
+        ? ['schema:publisher', 'schema:productionCompany', 'wdt:P178']
+        : [];
+  return typeof property === 'string' && roles.includes(property) ? `credit-${property.replace(':', '-')}` : undefined;
+}
+
 /** Relation rows already disclosed by this composed read. No target hydration or follow-up read is implied. */
 export function profileRelationWindows(
   page: {
@@ -422,6 +433,7 @@ export function subjectTabs(page: {
     ...(page.continuation ? { continuation: page.continuation } : {}),
     ...(page.streams?.selected ? { stream: page.streams.selected } : {}),
   });
+  let subjectType: string | undefined;
   let literary = false;
   let manga = false;
   let game = false;
@@ -440,6 +452,7 @@ export function subjectTabs(page: {
       )
         continue;
       const { type } = response.body.subject;
+      subjectType = type;
       const summary = response.body.summary;
       const types =
         isRecord(summary) && Array.isArray(summary.types)
@@ -483,7 +496,10 @@ export function subjectTabs(page: {
   for (const node of walk(document.content)) {
     // The rating headline can lead to Reviews but supplies no review rows.
     if (node.type === 'RatingSummary') continue;
-    const view = previewedView(node);
+    const view =
+      node.type === 'SubjectList' && profileWorkStream(subjectType, node.props.property)
+        ? 'works'
+        : previewedView(node);
     if (!view || !defined.has(view)) continue;
     const sum = sums.get(view) ?? {
       items: 0,
