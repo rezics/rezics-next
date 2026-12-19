@@ -18,6 +18,7 @@ import { pickText } from '@rezics/composition';
 import { displayTypeLabel, type Release } from '../../../subject/definitions';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateLabel } from '../../../library/profiles';
+import { prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { largeShelfCount, shelfVolumeTitle } from '../../../kernel/fake/library-member-fixture';
@@ -46,9 +47,26 @@ function filteredEntriesPath(title: string): string {
 }
 export const SignedIn: Story = {
   name: 'Owner',
+  parameters: {
+    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+  },
   beforeEach: () => memberShelf('populated'),
-  play: libraryEntriesReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const canvas = within(context.canvasElement);
+    const saved = await canvas.findByRole('region', { name: m.library_hosted_title() });
+    await expect(await within(saved).findByRole('link')).toHaveAttribute('hreflang', 'fr');
+    await expect(canvas.getByRole('button', { name: m.library_selection_start() })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.library_selection_page() })).toBeNull();
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-entries']}
+      prepareFixture={prepareLibraryChapter}
+    />
+  ),
 };
 export const ExposureOpen: Story = exposureStory(pagePaths['library-entries']);
 export const ExposureClosed: Story = exposureStory(pagePaths['library-entries'], true);

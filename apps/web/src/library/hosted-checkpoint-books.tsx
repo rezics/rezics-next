@@ -1,7 +1,6 @@
-import { cn } from '@rezics/ui/utils';
 import { BookOpenIcon, ChevronRightIcon } from 'lucide-react';
 import { personalToolLink } from './personal-tool-return';
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -120,6 +119,7 @@ export function HostedCheckpointBooksView({
   const section = useRef<HTMLElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
+  const [requested, setRequested] = useState(false);
   const message =
     result.state === 'loading'
       ? m.library_hosted_loading({}, options)
@@ -173,12 +173,13 @@ export function HostedCheckpointBooksView({
         event.detail === 0 && origin === origin.ownerDocument.activeElement && captureFocusScope
           ? { action, from: snapshot, origin, scope: captureFocusScope, current: captureFocusScope() }
           : null;
+      if (preview) setRequested(true);
       actions?.[action]();
     },
   });
 
-  // Keep a focus target if retry settles empty, without showing an empty shelf preview.
-  const absent = preview && empty && !continuation;
+  // An explicit retry needs a visible result and a focus target even when the page is empty.
+  if (preview && empty && !continuation && !requested) return null;
   const items = result.state === 'loaded' ? result.items : [];
   return (
     <section
@@ -193,10 +194,7 @@ export function HostedCheckpointBooksView({
         )
           focusIntent.current = null;
       }}
-      className={cn(
-        'min-w-0 space-y-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
-        absent && 'sr-only focus:not-sr-only',
-      )}
+      className="min-w-0 space-y-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
@@ -231,6 +229,7 @@ export function HostedCheckpointBooksView({
               {item.availability === 'available' ? (
                 <a
                   href={hostedCheckpointHref(item, locale, bookHref)}
+                  hrefLang={item.bodyLanguage}
                   onClick={openChapter}
                   className="flex h-full min-w-0 items-center gap-3 rounded-lg border p-3 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >

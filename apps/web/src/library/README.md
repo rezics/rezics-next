@@ -150,7 +150,8 @@ extra reads, lookup, refill or enrichment authority.
 ## Saved hosted Book chapters
 
 The unfiltered first shelf page and Continue each mount one private chapter window. The shelf previews the
-newest window as a horizontally scrollable row. Continue owns full paging. Neither requires tracked entries or
+newest window as a horizontally scrollable row. Omit an exhausted preview unless a deliberate retry needs
+feedback. Keep the route to Continue on sparse previews. Continue owns full paging. Neither requires tracked entries or
 a progress session. Keep the saved language alongside the title and open the admitted chapter directly.
 Never join a chapter to a session based on work identity. An active session and a saved chapter can identify
 different versions, languages and positions. A session card opens its own record, and the Progress directory
@@ -271,14 +272,13 @@ only when there are entries. First use puts guidance beside Browse and imports. 
 the clear action beside the result.
 
 On the unfiltered first page put saved chapters and active works before the tracked shelf. Keep summary counts
-with tracked entries, and limit empty copy to its own source. Filtered and later pages lead with their requested
+with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered and later pages lead with their requested
 shelf and keep active works below it. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
 personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
 without a unit label keeps its exact amount, identifies unavailable unit meaning and omits the visual share.
-Main review stories mount the actual
-`/library` route with a coherent member population, first use and source-local recovery. Focused acceptance is authored for the deferred verifier;
-the source attempt runs only the final workspace typecheck under the closing verification instruction.
+Main review stories mount the actual `/library` route with a populated shelf, a saved chapter with no
+tracked entries, an independent active session, first use and separate recovery for each source.
 
 Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
