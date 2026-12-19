@@ -1,12 +1,14 @@
 # Write review preparation lifetime
 
-`WriteReviewAction` captures the current QueryClient session observation, Subject, locale and mounted return address.
+The review composer’s `ReviewPlaceChooser` captures the current QueryClient session observation, Subject, place,
+locale and mounted return address.
 A visit uses a successful signed-in record with a reader Subject. A missing CSRF token permits read-only preparation.
 
 My Realms reads one native membership page per deliberate request. The server supplies the reader Subject and a
 SHA-256 CSRF fingerprint from the same Request that prepared the native read. The browser compares those values
-against its visit before exposing choices. Navigation to the canonical place and Subject composer happens only
-after the reader selects Global or a Realm. The composer checks current publication advice before exposing the form.
+against its visit before exposing choices. The initial link opens the place admitted by the review list.
+Changing to Global or another Realm uses the router so the current draft can block departure.
+The composer checks current publication advice before exposing the form.
 The command checks publication authority again when it writes.
 
 Successful session replacements, errors, removal and changed route operands retire the visit synchronously.

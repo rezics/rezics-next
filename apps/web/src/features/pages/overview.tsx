@@ -7,7 +7,6 @@ import { SubjectResourceLinks } from '../catalogue/subject-resource-links';
 import { SynopsisFootnoteOutlet } from './synopsis-footnotes';
 import { SynopsisSources, SynopsisSourcesProvider, useSynopsisSources } from './synopsis-sources';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
-import { BookOverviewContext } from './book-overview';
 import { READING_REVIEW_PREVIEW_LIMIT } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
@@ -22,8 +21,8 @@ import { WorkRatings } from './work-ratings';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
 import { RatingControlContext, RatingsSection } from './subject-ratings-view';
-import { DetailRatingInvitation } from './book-ratings-authoring';
-import { BookReviewsContext, SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
+import { SubjectRatingContext } from './book-ratings-authoring';
+import { SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
 import type { PageRead } from '@rezics/composition';
 import { CoverCreditLine, type CoverRatio } from '@rezics/ui/cover';
@@ -1626,18 +1625,15 @@ export function Summary(props: Record<string, unknown>) {
 }
 
 export function RatingSummary(props: Record<string, unknown>) {
-  const invitation = useContext(DetailRatingInvitation);
+  const rating = useContext(SubjectRatingContext);
   const detail = useContext(SubjectDetailContext);
   const page = useContext(OverviewContext);
   const body = <RatingSummaryBody {...props} />;
-  if (!detail || !page) return body;
+  if ((!detail && !rating) || !page) return body;
   return (
-    <>
-      {invitation}
-      <NativeDisclosure label={m.work_rating_explore({}, { locale: page.locale as never })}>
-        {invitation ? <RatingControlContext value={null}>{body}</RatingControlContext> : body}
-      </NativeDisclosure>
-    </>
+    <NativeDisclosure label={m.work_rating_explore({}, { locale: page.locale as never })}>
+      {rating ? <RatingControlContext value={null}>{body}</RatingControlContext> : body}
+    </NativeDisclosure>
   );
 }
 
@@ -1677,9 +1673,7 @@ function RatingSummaryBody(props: Record<string, unknown>) {
 const emptyCommunityAuthors = {};
 
 function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 'review' | 'discussion' }) {
-  const readingOverview = useContext(BookOverviewContext);
   const literaryOverview = useContext(ReadingDomainContext) === 'book';
-  const literaryView = useContext(BookReviewsContext);
   const state = useOverview(props.id);
   const node = String(props.id);
   const data = useSubjectCommunity(kind, node);
@@ -1696,7 +1690,6 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   const { value } = state;
   const view = kind === 'review' ? 'reviews' : 'discussion';
   const paged = props.paged === true;
-  const bookReviews = kind === 'review' && (readingOverview || literaryView);
   const href = viewHref(value, view);
   if (!href) return null;
   // A continued document deliberately leaves unrelated groups unrequested.
@@ -1718,10 +1711,9 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
           : {})}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
         paged={paged}
-        {...(readingOverview && kind === 'review'
+        {...(!value.account && value.readingView === 'overview' && kind === 'review'
           ? { previewLimit: literaryOverview ? LITERARY_REVIEW_PREVIEW_LIMIT : READING_REVIEW_PREVIEW_LIMIT }
           : {})}
-        bookReviews={bookReviews}
       />
     </div>
   );

@@ -5,6 +5,7 @@ import {
   resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
+  type SubjectReviewQuery,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -33,9 +34,14 @@ import {
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
-import { communityAuthor, communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
+import { communityAuthor, communityThread, withShowcaseReviewReport } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
-import { bookReviewReaderAuthor, withBookReviewAuthor } from './book-review-fixtures';
+import {
+  bookFixtureReviewQuery,
+  bookReviewReaderAuthor,
+  showcaseThreadPage,
+  withBookReviewAuthor,
+} from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyAccountId, storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
@@ -254,15 +260,21 @@ function threadWindow(
   node: string,
   cursor: string | undefined,
   place: string,
+  reviewQuery?: SubjectReviewQuery,
+  includeTotal = true,
 ) {
-  const total = place === GLOBAL ? threadCount(kind, id) : 0;
-  const offset = cursor?.startsWith(`game:${node}:`) ? Number(cursor.split(':').at(-1)) : 0;
-  const size = Math.min(limit, Math.max(0, total - offset));
-  return {
-    rows: Array.from({ length: size }, (_, index) => threadAt(kind, id, member, offset + index)),
-    next: offset + size < total ? `game:${node}:${offset + size}` : null,
-    count: { value: total, exact: true },
-  };
+  return showcaseThreadPage({
+    subject: { id, label: gameSubjectMap.get(id)!.labels.en! },
+    kind,
+    place,
+    member,
+    limit,
+    cursor,
+    prefix: `game:${node}`,
+    population: { length: threadCount(kind, id), at: (index) => threadAt(kind, id, member, index) },
+    reviewQuery,
+    includeTotal,
+  });
 }
 
 export function gameRelationPage(
@@ -304,6 +316,7 @@ type Options = {
   stream?: string;
   failReleases?: boolean;
   failReviews?: boolean;
+  reviewQuery?: SubjectReviewQuery;
 };
 /** The released application template owns every tab and read; the showcase only supplies native-shaped results. */
 export function gameShowcasePage(id = game.id, view: View = 'overview', options: Options = {}): SubjectPageData {
@@ -318,6 +331,7 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
     {
       subject: id,
       context,
+      ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
       ...(options.continuation ? { continuation: options.continuation } : {}),
     },
     options.stream,
@@ -340,23 +354,18 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
         body: gameRelationPage(id, read.property, read.kind === 'links', locale, read.limit, read.cursor),
       };
     } else if (read.kind === 'subjectThreads') {
-      const page = threadWindow(
-        read.threadKind,
-        id,
-        options.member ?? false,
-        read.limit,
-        node,
-        read.cursor,
-        read.place,
-      );
       reads[key] = {
         status: 200,
-        body: {
-          ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
-          ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
-            ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
-            : {}),
-        },
+        body: threadWindow(
+          read.threadKind,
+          id,
+          options.member ?? false,
+          read.limit,
+          node,
+          read.cursor,
+          read.place,
+          read.reviewQuery,
+        ),
       };
     } else if (read.kind === 'reactions') {
       reads[key] = { status: 200, body: reactionSummary(id) };
@@ -380,7 +389,7 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
 }
 const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as {
-    target: { subject?: string; view?: View };
+    target: { subject?: string; view?: View; reviewQuery?: SubjectReviewQuery };
     languages?: string[];
     continuation?: PageContinuation;
     stream?: string;
@@ -393,6 +402,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     member: request.headers.has('authorization'),
     ...(input.continuation ? { continuation: input.continuation } : {}),
     ...(input.stream ? { stream: input.stream } : {}),
+    ...(input.target.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
     failReleases,
     failReviews,
   });
@@ -684,14 +694,10 @@ export const routes: FakeRoute[] = [
         kind,
         query.get('cursor') ?? undefined,
         place,
+        bookFixtureReviewQuery(kind, query),
+        query.get('reviewTotal') === '1',
       );
-      return {
-        status: 200,
-        ...communityThreadPage(kind, { id, label: gameSubjectMap.get(id)!.labels.en! }, page.rows, page.next, place),
-        ...(kind === 'review' && query.get('reviewTotal') === '1' && !query.get('cursor') && place === GLOBAL
-          ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
-          : {}),
-      };
+      return { status: 200, ...page };
     },
   },
   {

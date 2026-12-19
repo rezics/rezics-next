@@ -7,9 +7,9 @@ import {
 } from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
-import { communityAuthor, type communityThread } from './subject-community';
+import { communityAuthor, communityCurrentEntry, communityThreadPage, type communityThread } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
-import { standardRatingQuestion } from './ratings';
+import { GLOBAL, standardRatingQuestion } from './ratings';
 
 type Example = { title: string; text: string; units: number | null; spoiler?: true };
 type Thread = ReturnType<typeof communityThread>;
@@ -41,6 +41,50 @@ export function matchingBookReviews<T extends Thread>(rows: T[], query?: Subject
       documentTextOutsideSpoilers(firstPost.body).some((run) => normalizeReviewTitle(run).includes(text))
     );
   });
+}
+
+export function showcaseThreadPage({
+  subject,
+  kind,
+  place,
+  member,
+  limit,
+  cursor,
+  prefix,
+  population,
+  reviewQuery,
+  includeTotal = true,
+}: {
+  subject: { id: string; label: string };
+  kind: 'review' | 'discussion';
+  place: string;
+  member: boolean;
+  limit: number;
+  cursor: string | undefined;
+  prefix: string;
+  population: { length: number; at(index: number): Thread | undefined };
+  reviewQuery?: SubjectReviewQuery | undefined;
+  includeTotal?: boolean;
+}) {
+  const total = place === GLOBAL ? population.length : 0;
+  const row = (index: number) => population.at(index)!;
+  const matches = reviewQuery
+    ? matchingBookReviews(Array.from({ length: total }, (_, index) => row(index)), reviewQuery)
+    : undefined;
+  const count = matches?.length ?? total;
+  const scope = reviewQuery ? `${prefix}:${encodeURIComponent(JSON.stringify(reviewQuery))}` : prefix;
+  const start = cursor?.startsWith(scope + ':') ? Number(cursor.slice(scope.length + 1)) : 0;
+  const offset = Number.isSafeInteger(start) && start >= 0 ? start : 0;
+  const size = Math.min(limit, Math.max(0, count - offset));
+  const rows = matches?.slice(offset, offset + size) ?? Array.from({ length: size }, (_, index) => row(offset + index));
+  const next = offset + size < count ? `${scope}:${offset + size}` : null;
+  const review = kind === 'review' && place === GLOBAL;
+  const entry = review ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in') : undefined;
+  return {
+    ...communityThreadPage(kind, subject, rows, next, place, entry),
+    ...(reviewQuery ? { reviewQuery } : {}),
+    ...(includeTotal && review && !cursor ? { reviewTotal: { state: 'exact' as const, value: count } } : {}),
+  };
 }
 
 export const atlasReviewExamples: readonly Example[] = [

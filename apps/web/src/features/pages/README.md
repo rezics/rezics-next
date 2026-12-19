@@ -585,19 +585,18 @@ declare the same inverse property. The directory still links to every admitted r
 public figure to Reviews. `BookReviewCount` only presents an exact Global count for the same subject and
 unfiltered first window. The personal and imported scores never supply that figure or count.
 
-One `BookRatingProvider` owns the question, reader, pending vote and recovery for the personal
-star controls under the cover and in Ratings and Reviews. Both placements show the selected value and
-lock while a request is pending. A rejected write restores both controls. An uncertain write keeps the
-original request available for retry from either placement. A confirmed zero remains visible.
+`SubjectRatingsAndReviews` groups the rating, invitation and published review preview for every Subject
+overview with a ReviewList. One `BookRatingProvider` owns the personal vote, pending state and recovery.
+Where the cover also offers a rating, both controls share that state and can retry the original request.
+The Game overview keeps its personal rating in the review section.
 
-`BookRatingsAuthoring` uses current review entry advice for the mounted Subject and place. A public Global
-review list can carry anonymous sign-in advice for a signed-in visitor. Use the browser session for
-navigation and check the account's current publishing rights in the editor. The overview
-opens the dedicated composer with `subjectPublicationHref`, preserving `communityRegionReturnTo` through
-sign-in and the public Thread. A matching community identity can supply the reader’s portrait. The fallback
-requires no profile request. The review list retains denial and retry messages and omits a second invitation.
-The full literary Reviews view uses the same `BookWriteReviewLink` beside the list heading, preserving
-the mounted list query, cursor and region.
+`SubjectCommunityRegion` binds one `WriteReviewLink` to the same Subject, place and reading as the reviews.
+A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
+navigation and the composer checks current publishing rights. A matching community identity supplies the
+reader’s portrait without a profile request. Keep denial and retry guidance by the list.
+The full Reviews view places the link beside its heading. Both visits open the dedicated composer with
+`subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
+including the mounted list query, cursor and region. The composer owns changes of publication place.
 
 Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
 Changing the selection updates the figure and distribution together. The expanded comparison and personal

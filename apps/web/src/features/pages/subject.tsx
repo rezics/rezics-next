@@ -80,17 +80,14 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
-import { WorkRatings } from './work-ratings';
 import { typeExtends } from './type-inheritance';
-import { RatingControlContext } from './subject-ratings-view';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { WorkRatingSourcesProvider } from './work-rating-sources';
-import { BookFriendsFollowing } from './book-audience';
 import { WorkAudienceStatus } from './work-audience';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookOverviewSimilar } from './book-overview-similar';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
-import { BookRatingProvider, BookRatingsAuthoring, DetailRatingInvitation } from './book-ratings-authoring';
+import { BookRatingProvider } from './book-ratings-authoring';
+import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
 import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import {
@@ -1416,7 +1413,7 @@ export function SubjectPage({
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const workVisit =
-    (readingOverview || (detailTop && !peopleFamily && placesType(composition.remaining.content, 'RatingSummary'))) &&
+    (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) &&
     read
       ? {
           subjectId: read.subject.id,
@@ -1427,37 +1424,18 @@ export function SubjectPage({
             subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href,
         }
       : undefined;
-  const authoring =
-    workVisit && page.context?.population.kind !== 'realm' ? (
-      <BookRatingsAuthoring {...workVisit} reviewNode={typeof reviewNode === 'string' ? reviewNode : undefined} />
-    ) : null;
   const readingCommunity = (
     <>
-      {authoring}
-      {read && readingDomain && !bookOverview && (
-        <NativeDisclosure label={m.work_rating_explore({}, { locale: locale as never })}>
-          <WorkRatingSourcesProvider subjectId={read.subject.id} locale={locale} domain={readingDomain} realm={realm}>
-            <RatingControlContext value={null}>
-              <WorkRatings
-                anchor="work-rating-sources"
-                key={JSON.stringify([read.subject.id, realm, locale])}
-                subjectId={read.subject.id}
-                domain={readingDomain}
-                locale={locale}
-                realm={realm}
-                reviewsHref={viewHref('reviews')}
-              />
-            </RatingControlContext>
-          </WorkRatingSourcesProvider>
-        </NativeDisclosure>
+      {typeof reviewNode === 'string' ? (
+        <CompositionRender
+          document={readingParts.reviews}
+          definitions={pageDefinitions}
+          components={pageComponents(framed)}
+          root={CompositionRoot}
+        />
+      ) : (
+        workVisit && <SubjectRatingsAndReviews {...workVisit} />
       )}
-      {readingDomain === 'book' && read && <BookFriendsFollowing subjectId={read.subject.id} />}
-      <CompositionRender
-        document={readingParts.reviews}
-        definitions={pageDefinitions}
-        components={pageComponents(framed)}
-        root={CompositionRoot}
-      />
       {viewNavigation && (
         <ReadingCommunity
           {...viewNavigation}
@@ -2370,14 +2348,12 @@ export function SubjectPage({
                   {view === 'relations' && detailIdentity && !composition.remaining.content.length && (
                     <p role="status">{m.subject_relation_empty_page({}, { locale: locale as never })}</p>
                   )}
-                  <DetailRatingInvitation value={authoring}>
-                    <CompositionRender
-                      document={detailDocument}
-                      definitions={pageDefinitions}
-                      components={pageComponents(framed)}
-                      root={CompositionRoot}
-                    />
-                  </DetailRatingInvitation>
+                  <CompositionRender
+                    document={detailDocument}
+                    definitions={pageDefinitions}
+                    components={pageComponents(framed)}
+                    root={CompositionRoot}
+                  />
                 </OverviewSummaryContext.Provider>
               )}
             </SubjectCommunityVerificationContext.Provider>

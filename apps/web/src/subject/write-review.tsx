@@ -5,12 +5,10 @@ import { useRef, useState } from 'react';
 import { readMyRealmsPageForReview } from '../community/realm-actions';
 import type { RealmLink } from '../community/realm-page-model';
 import { m } from '../paraglide/messages.js';
-import { SignInPrompt } from '../threads/write-prompts';
 import { subjectPublicationHref } from '../features/pages/subject-community-navigation';
 import {
   beginReviewEntryRead,
   cancelReviewEntryRead,
-  claimReviewEntryNavigation,
   expectedReviewReader,
   finishReviewEntryRead,
   sameReviewReader,
@@ -29,12 +27,10 @@ type RealmReadState =
   | { state: 'ready'; realms: RealmLink[]; next: string | null };
 function WriteReviewVisitView({
   visit,
-  prominent,
-  change,
+  navigate,
 }: {
-  change?: { placeId: string; navigate: (href: string) => void };
+  navigate: (href: string) => void;
   visit: ReturnType<typeof useWriteReviewVisit>;
-  prominent: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [realms, setRealms] = useState<RealmReadState>({ state: 'idle' });
@@ -88,12 +84,8 @@ function WriteReviewVisitView({
       kind: 'review',
       ...(returnTo ? { returnTo } : {}),
     });
-    if (change) {
-      // Going through the router lets the current draft block the change, including a pending publication.
-      if (placeId !== change.placeId && reviewEntryVisitIsCurrent(visit)) change.navigate(href);
-      return;
-    }
-    if (claimReviewEntryNavigation(visit)) window.location.assign(href);
+    // Going through the router lets the current draft block the change, including a pending publication.
+    if (placeId !== visit.target.placeId && reviewEntryVisitIsCurrent(visit)) navigate(href);
   }
 
   const expiredRealmCursor = realms.state === 'failed' && realms.expired;
@@ -104,13 +96,13 @@ function WriteReviewVisitView({
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
       <Button
         type="button"
-        variant={change ? 'link' : prominent ? 'default' : 'outline'}
-        size={change ? 'sm' : prominent ? 'lg' : 'default'}
-        className={change ? 'ui-control-sm px-1' : prominent ? 'ui-control-lg mx-auto' : 'ui-control'}
+        variant="link"
+        size="sm"
+        className="ui-control-sm px-1"
         onClick={expanded ? () => setExpanded(false) : openChooser}
         aria-expanded={expanded}
       >
-        {change ? m.thread_review_change_place() : m.thread_review_write()}
+        {m.thread_review_change_place()}
       </Button>
       {expanded ? (
         <div className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
@@ -118,7 +110,7 @@ function WriteReviewVisitView({
             className="ui-control"
             type="button"
             variant="outline"
-            disabled={change?.placeId === PAGE_GLOBAL_CONTEXT}
+            disabled={visit.target.placeId === PAGE_GLOBAL_CONTEXT}
             onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT)}
           >
             {m.rating_population_source_global()}
@@ -160,7 +152,7 @@ function WriteReviewVisitView({
                         type="button"
                         variant="outline"
                         className="ui-control w-full justify-start text-left"
-                        disabled={change?.placeId === realm.realmId}
+                        disabled={visit.target.placeId === realm.realmId}
                         onClick={() => choosePlace(realm.realmId)}
                       >
                         <span dir="auto" className="block min-w-0 max-w-full">
@@ -184,77 +176,28 @@ function WriteReviewVisitView({
   );
 }
 
-export function ReviewDestination({
-  subjectId,
-  subjectTitle,
-  placeId,
-  locale,
-  returnTo,
-}: {
+type ReviewDestinationProps = {
   subjectId: string;
   subjectTitle: string;
   placeId: string;
   locale: string;
   returnTo?: string | undefined;
-}) {
+};
+
+export function ReviewDestination(props: ReviewDestinationProps) {
   const router = useRouter({ warn: false });
-  const visit = useWriteReviewVisit({
-    subjectId,
-    subjectTitle,
-    locale,
-    session: 'signed-in',
-    ...(returnTo ? { returnTo } : {}),
-  });
-  if (!router || !visit.ready) return null;
-  return (
-    <WriteReviewVisitView
-      key={visit.id}
-      visit={visit}
-      prominent={false}
-      change={{
-        placeId,
-        navigate: (href) => {
-          void router.navigate({ href });
-        },
-      }}
-    />
-  );
+  if (!router) return null;
+  return <ReviewPlaceChooser {...props} navigate={(href) => void router.navigate({ href })} />;
 }
 
-export function WriteReviewAction({
+export function ReviewPlaceChooser({
   subjectId,
   subjectTitle,
-  session,
+  placeId,
   locale,
   returnTo,
-  prominent = false,
-}: {
-  subjectId: string;
-  subjectTitle: string;
-  session: 'signed-in' | 'signed-out' | 'unavailable';
-  locale: string;
-  returnTo?: string;
-  prominent?: boolean;
-}) {
-  const visit = useWriteReviewVisit({
-    subjectId,
-    subjectTitle,
-    locale,
-    ...(returnTo === undefined ? {} : { returnTo }),
-    session,
-  });
-  if (session !== 'signed-in' && session !== 'signed-out') return null;
-  return (
-    <div id="write-review" className="scroll-mt-24">
-      {session === 'signed-out' ? (
-        <SignInPrompt
-          compact
-          returnTo={returnTo ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/reviews`}
-          label={m.thread_review_sign_in()}
-        />
-      ) : (
-        <WriteReviewVisitView key={visit.id} visit={visit} prominent={prominent} />
-      )}
-    </div>
-  );
+  navigate,
+}: ReviewDestinationProps & { navigate: (href: string) => void }) {
+  const visit = useWriteReviewVisit({ subjectId, subjectTitle, placeId, locale, ...(returnTo ? { returnTo } : {}) });
+  return <WriteReviewVisitView key={visit.id} visit={visit} navigate={navigate} />;
 }

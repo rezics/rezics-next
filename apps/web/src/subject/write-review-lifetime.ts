@@ -28,7 +28,7 @@ export type ReviewEntryTarget = {
   subjectTitle: string;
   locale: string;
   returnTo?: string;
-  session: string;
+  placeId: string;
 };
 export type ReviewEntryVisit = {
   readonly id: number;
@@ -42,7 +42,6 @@ export type ReviewEntryVisit = {
   pending: ReviewEntryReadTicket | null;
   retired: boolean;
   readGeneration: number;
-  navigationClaimed: boolean;
 };
 
 export type ReviewEntryReadTicket = {
@@ -132,17 +131,12 @@ function sameTarget(left: ReviewEntryTarget, right: ReviewEntryTarget) {
     left.subjectTitle === right.subjectTitle &&
     left.locale === right.locale &&
     left.returnTo === right.returnTo &&
-    left.session === right.session
+    left.placeId === right.placeId
   );
 }
 
-function readySession(session: string, snapshot: SessionSnapshot) {
-  return (
-    session === 'signed-in' &&
-    snapshot.state === 'signed-in' &&
-    snapshot.queryStatus === 'success' &&
-    !!snapshot.subject
-  );
+function readySession(snapshot: SessionSnapshot) {
+  return snapshot.state === 'signed-in' && snapshot.queryStatus === 'success' && !!snapshot.subject;
 }
 
 function bindingIsCurrent(visit: ReviewEntryVisit) {
@@ -175,12 +169,11 @@ function createVisit(client: QueryClient, source: SessionSource, target: ReviewE
     sourceRevision: source.revision(),
     snapshot,
     target,
-    ready: readySession(target.session, snapshot),
+    ready: readySession(snapshot),
     connection: { owner: null, connected: false, sequence: 0 },
     pending: null,
     retired: false,
     readGeneration: 0,
-    navigationClaimed: false,
   };
 }
 
@@ -254,13 +247,6 @@ export function finishReviewEntryRead(ticket: ReviewEntryReadTicket) {
 export function cancelReviewEntryRead(ticket: ReviewEntryReadTicket) {
   ticket.controller.abort();
   finishReviewEntryRead(ticket);
-}
-
-export function claimReviewEntryNavigation(visit: ReviewEntryVisit) {
-  if (!reviewEntryVisitIsCurrent(visit) || visit.navigationClaimed) return false;
-  visit.navigationClaimed = true;
-  if (visit.pending) cancelReviewEntryRead(visit.pending);
-  return true;
 }
 
 export async function fingerprintReviewCsrf(token: string | null): Promise<string> {

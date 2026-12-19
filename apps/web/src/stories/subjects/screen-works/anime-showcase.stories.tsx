@@ -432,7 +432,7 @@ export const RatingSources: Story = {
       return summary!;
     });
     await toggleSubjectDisclosure(toggle, true);
-    const section = await within(canvasElement).findByRole('region', { name: m.work_ratings_title() });
+    const section = await within(canvasElement).findByRole('region', { name: m.subject_ratings() });
     const ratings = within(section);
     const press = ratings.getByRole('tab', { name: new RegExp(m.work_rating_media()) });
     await userEvent.click(press);
@@ -454,9 +454,9 @@ export const RatingSources: Story = {
     await expect(score).toBeVisible();
     const distribution = await panel.findByRole('figure');
     await expect(distribution.getBoundingClientRect().top).toBeGreaterThanOrEqual(score.getBoundingClientRect().bottom);
-    await expect(ratings.getByRole('link', { name: m.thread_review_write() })).toHaveAttribute(
+    await expect(ratings.getByRole('link', { name: m.subject_ratings_reviews() })).toHaveAttribute(
       'href',
-      expect.stringContaining('/reviews#write-review'),
+      expect.stringContaining('/reviews'),
     );
     const details = ratings.getByText(m.work_rating_explore());
     await userEvent.click(details);
