@@ -7,6 +7,27 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+## Build from a source archive
+
+From a REZICS checkout, run `apps/vault/scripts/source.sh HEAD > vault.tar`. Replace `HEAD`
+with a commit to reproduce an earlier revision. The archive includes the Vault clients, shared UI,
+Rust core, sync service, build inputs and license. Other workspaces contribute their manifests
+for Bun dependency resolution. Generated apps, local profiles and signing material stay outside
+the archive. Dependencies and platform toolchains are separate downloads.
+
+Extract into a new directory and run the following inside the extracted `vault/` directory.
+
+```sh
+bun install --frozen-lockfile --filter @rezics/vault-app --filter @rezics/vault-server
+rustup target add wasm32-unknown-unknown
+bun run --cwd apps/vault build
+bun run --cwd apps/vault build:extension
+```
+
+Use the native commands below from `apps/vault`. To host sync, start at the extracted root and
+follow the [service guide](../../services/vault/README.md). The main website and hosted account
+service require the full REZICS checkout.
+
 ## Run a client
 
 Install Bun workspace dependencies at the repository root with `bun install --frozen-lockfile`.
