@@ -102,17 +102,11 @@ function entryControl(page: Page) {
   return page.getByRole('region', { name: 'Library', exact: true }).locator('[data-entry-state-trigger]');
 }
 
-async function changeEntry(page: Page, book: Book, from: string, to: string) {
+async function changeEntry(page: Page, from: string, to: string) {
   const trigger = entryControl(page);
   await check(trigger).toContainText(from);
   await trigger.click();
   await page.getByRole('option', { name: to, exact: true }).click();
-  const review = page.getByRole('region', { name: 'Review library state', exact: true });
-  await check(review.getByText(book.id, { exact: true })).toBeVisible();
-  await check(review.locator('[data-entry-state-received-value]')).toHaveText(from);
-  await check(review.getByText(to, { exact: true })).toBeVisible();
-  await review.getByRole('button', { name: 'Save state', exact: true }).click();
-  await check(review).toHaveCount(0);
   await check(trigger).toContainText(to);
 }
 
@@ -198,10 +192,10 @@ nativeTest(
     await openHomeBook(page, aliceBook);
     const original = await readEntry(aliceBook, 'alice');
     expect(original).toMatchObject({ subjectId: aliceBook.id, state: 'in_progress' });
-    await changeEntry(page, aliceBook, 'In progress', 'Paused');
+    await changeEntry(page, 'In progress', 'Paused');
     const paused = await readEntry(aliceBook, 'alice');
     expect(paused).toMatchObject({ subjectId: aliceBook.id, state: 'paused', revision: original.revision + 1 });
-    await changeEntry(page, aliceBook, 'Paused', 'In progress');
+    await changeEntry(page, 'Paused', 'In progress');
     expect(await readEntry(aliceBook, 'alice')).toMatchObject({
       subjectId: aliceBook.id,
       state: 'in_progress',

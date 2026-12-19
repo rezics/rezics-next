@@ -182,9 +182,6 @@ async function manageAccountSecurity() {
   const library = alicePage.getByRole('region', { name: 'Library', exact: true });
   await library.getByRole('combobox', { name: 'Library state', exact: true }).click();
   await alicePage.getByRole('option', { name: fixture.book.planned.label, exact: true }).click();
-  const review = library.getByRole('region', { name: 'Review library state', exact: true });
-  await review.getByText('No personal entry', { exact: true }).waitFor({ state: 'visible' });
-  await review.getByRole('button', { name: 'Save state', exact: true }).click();
   const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
   await receipt.waitFor({ state: 'visible' });
   expect(await receipt.innerText()).toBe(`Saved as ${fixture.book.planned.label}.`);
