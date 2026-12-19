@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useSearchWindow } from './search-window';
 import { ReleaseWindowControls } from './release-window-controls';
 import type { ReaderOrigin } from '../session/reader';
@@ -38,6 +39,11 @@ export function ReleaseSearchPage({
   reader?: ReaderOrigin;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const subtype = types.find((type) => type.id === parsed?.search.subtype && type.label !== type.id);
+  const criteria = parsed?.search.criteria;
+  const filterCount = criteria
+    ? Object.values(criteria).filter((value) => value != null).length + Number(Boolean(parsed?.search.condition))
+    : 0;
   const current = () => !reader || reader.isCurrent();
   const page = current() && 'page' in state ? state.page : undefined;
   const next = page?.next ?? null;
@@ -66,16 +72,42 @@ export function ReleaseSearchPage({
   );
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+    <main className="mx-auto max-w-5xl space-y-3 px-4 py-4">
       <PageHeading>{m.release_search_heading({}, options)}</PageHeading>
       {parsed && (
-        <ReleaseSearchFormView
+        <NativeDisclosure
           key={JSON.stringify(parsed.form)}
-          parsed={parsed}
-          types={types}
-          locale={locale}
-          {...(selections ? { selections } : {})}
-        />
+          open={parsed.invalid.length > 0}
+          label={
+            <>
+              {m.search_edit_criteria({}, options)}
+              {!parsed.invalid.length && (
+                <span className="text-muted-foreground">
+                  {subtype && <> · <bdi>{subtype.label}</bdi></>}
+                  {parsed.search.text && <> · <bdi>{parsed.search.text}</bdi></>}
+                  {filterCount > 0 && (
+                    <> · {m.search_filters({}, options)} ({new Intl.NumberFormat(locale).format(filterCount)})</>
+                  )}
+                  {parsed.search.threshold > 0 && (
+                    <>
+                      {' · '}
+                      {parsed.search.threshold === 1
+                        ? m.release_search_spoilers_1({}, options)
+                        : m.release_search_spoilers_2({}, options)}
+                    </>
+                  )}
+                </span>
+              )}
+            </>
+          }
+        >
+          <ReleaseSearchFormView
+            parsed={parsed}
+            types={types}
+            locale={locale}
+            {...(selections ? { selections } : {})}
+          />
+        </NativeDisclosure>
       )}
       {parsed && (
         <ReleaseWindowControls
