@@ -52,7 +52,7 @@ export async function followAcknowledgedMention(
     await mark.focus();
     await page.keyboard.press('Enter');
     await browserExpect.poll(() => received).toBe(true);
-    const pending = page.getByRole('button', { name: 'Marking this notification as read…', exact: true });
+    const pending = page.getByRole('button', { name: 'Marking as read…', exact: true });
     await browserExpect(pending).toBeFocused();
     await browserExpect(pending).toBeDisabled();
     expect(await unread()).toBe(false);

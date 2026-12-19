@@ -475,7 +475,7 @@ test('bulk acknowledgement uses the owner-supplied through and retries that orig
     expect(view.host.textContent).toContain(m.inbox_seen_unknown());
     expect(view.host.textContent).toContain(m.rwnoticeseen_range());
     const original = seenCommands[0]!;
-    await view.click(m.inbox_retry());
+    await view.click(m.inbox_seen_retry());
     await tick();
     expect(seenCommands).toHaveLength(2);
     expect(seenCommands[1]).toEqual(original);

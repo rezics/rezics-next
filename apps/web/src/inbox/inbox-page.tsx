@@ -670,7 +670,10 @@ export function ViewerInboxPage({
     pageQuery.data.kind === kind
       ? pageQuery.data
       : null;
+  // The native cutoff includes the newest displayed notice and everything older.
+  // An opaque cursor leaves newer pages outside that range, even after a direct visit.
   const admittedMarkSeen = page?.actions?.markSeen ?? null;
+  const markLabel = cursor === undefined ? m.inbox_triage_mark() : m.inbox_triage_mark_older();
   const triagePage =
     page?.viewer.accountId === viewer.subject &&
     received.current !== null &&
@@ -1617,7 +1620,7 @@ export function ViewerInboxPage({
                   }
                   onClick={retryLoadedSeen}
                 >
-                  {seenNeedsAccess ? m.inbox_seen_retry() : m.inbox_retry()}
+                  {m.inbox_seen_retry()}
                 </Button>
               </fieldset>
             ) : null}
@@ -1689,9 +1692,9 @@ export function ViewerInboxPage({
       ) : (
         <>
           {readable || pageQuery.isPending ? (
-            <section aria-label={m.inbox_triage_scope()} className="mt-4 min-w-0">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <section aria-label={m.inbox_triage_scope()} className="mt-3 min-w-0 space-y-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:me-auto">
                   <ToggleGroup
                     aria-label={m.inbox_triage_filter_group()}
                     variant="outline"
@@ -1728,11 +1731,13 @@ export function ViewerInboxPage({
                   >
                     {m.inbox_kind_mention()}
                   </Toggle>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   {triagePage && hasUnread ? (
                     <Button
                       type="button"
                       variant="ghost"
-                      className="ui-control"
+                      className="ui-control px-2"
                       disabled={pageQuery.isFetching}
                       onClick={() => jumpUnread()}
                     >
@@ -1740,84 +1745,88 @@ export function ViewerInboxPage({
                       {m.rwtriage_first()}
                     </Button>
                   ) : null}
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-                  {admittedMarkSeen && !seenFailure && admittedMarkSeen.through !== markedThrough.current ? (
-                    <div role="group" aria-label={m.inbox_triage_mark_help()} className="min-w-0">
+                  {markingPending ? (
+                    <p role="status" className="px-2 text-sm text-muted-foreground wrap-anywhere">
+                      {m.inbox_notice_marking_seen()}
+                    </p>
+                  ) : admittedMarkSeen && !seenFailure && admittedMarkSeen.through !== markedThrough.current ? (
+                    <>
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
+                        aria-describedby={`${boundaryId}-cutoff`}
+                        className="h-auto min-h-11 min-w-11 max-w-full px-3 whitespace-normal wrap-anywhere"
                         disabled={
-                          markingPending ||
                           noticeAttempt.current !== null ||
                           checkingAccess ||
                           pageQueryFetching(pageIntent) ||
                           !csrfToken ||
                           !episodeOwnerCurrent() ||
-                          page === null ||
                           seenIntent.current !== null
                         }
                         onClick={markLoadedThroughLatest}
                       >
-                        {m.inbox_triage_mark()}
+                        {markLabel}
                       </Button>
-                    </div>
-                  ) : null}
-                  {rangeConfirmation ? (
-                    <p role="status" className="max-w-prose text-sm wrap-anywhere">
-                      {rangeConfirmation}
-                    </p>
-                  ) : null}
-                  {received.history.length > 0 || (cursor !== undefined && !failed && page) ? (
-                    <div
-                      role="group"
-                      aria-label={
-                        received.history.length > 0 && cursor !== undefined
-                          ? `${m.inbox_previous_page()}. ${m.inbox_start_first_page()}`
-                          : received.history.length > 0
-                            ? m.inbox_previous_page()
-                            : m.inbox_start_first_page()
-                      }
-                      className="flex min-w-0 flex-wrap gap-2 sm:justify-end"
-                    >
-                      {received.history.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="ui-control"
-                          aria-busy={continuing && received.direction === 'previous'}
-                          aria-disabled={
-                            continuing ||
-                            failed ||
-                            pageQueryFetching(pageIntent) ||
-                            checkingAccess ||
-                            pageWaitActive(pageIntent)
-                          }
-                          onClick={loadPrevious}
-                        >
-                          {m.inbox_previous_page()}
-                        </Button>
-                      ) : null}
-                      {cursor !== undefined && !failed && page ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="ui-control"
-                          onClick={() => startAtFirstPage()}
-                          disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
-                        >
-                          {m.inbox_start_first_page()}
-                        </Button>
-                      ) : null}
-                    </div>
+                      <span id={`${boundaryId}-cutoff`} className="sr-only">
+                        {m.inbox_triage_mark_help()}
+                      </span>
+                    </>
                   ) : null}
                 </div>
               </div>
+              {received.history.length > 0 || (cursor !== undefined && !failed && page) ? (
+                <div
+                  role="group"
+                  aria-label={
+                    received.history.length > 0 && cursor !== undefined
+                      ? `${m.inbox_previous_page()}. ${m.inbox_start_first_page()}`
+                      : received.history.length > 0
+                        ? m.inbox_previous_page()
+                        : m.inbox_start_first_page()
+                  }
+                  className="flex min-w-0 flex-wrap gap-2"
+                >
+                  {received.history.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      aria-busy={continuing && received.direction === 'previous'}
+                      aria-disabled={
+                        continuing ||
+                        failed ||
+                        pageQueryFetching(pageIntent) ||
+                        checkingAccess ||
+                        pageWaitActive(pageIntent)
+                      }
+                      onClick={loadPrevious}
+                    >
+                      {m.inbox_previous_page()}
+                    </Button>
+                  ) : null}
+                  {cursor !== undefined && !failed && page ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      onClick={() => startAtFirstPage()}
+                      disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
+                    >
+                      {m.inbox_start_first_page()}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              {rangeConfirmation ? (
+                <p role="status" className="max-w-prose text-sm wrap-anywhere">
+                  {rangeConfirmation}
+                </p>
+              ) : null}
             </section>
           ) : null}
           {acknowledgementRecovery}
-          {triagePage && !hasUnread && !pageQuery.isFetching ? (
+          {triagePage && !hasUnread && !rangeConfirmation && !pageQuery.isFetching ? (
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {m.inbox_triage_no_unread_loaded()}
             </p>

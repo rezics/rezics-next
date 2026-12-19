@@ -527,7 +527,7 @@ test('retained exact marker retry and access callbacks cannot read sessions or s
     await view.click(m.inbox_triage_mark());
     await act(async () => view.commands[0]!.work.reject(new Error('unknown marker outcome')));
     await tick();
-    const retry = view.retain(m.inbox_retry());
+    const retry = view.retain(m.inbox_seen_retry());
     const access = view.retain(m.inbox_check_access());
     const old = currentInboxViewer(view.client)!;
     const before = { pages: view.pageCalls.length, sessions: sessionRequests };
@@ -584,7 +584,8 @@ test('same-subject CSRF refresh retires marker custody and fences a retained ret
       ['oldest', 'true'],
     ]);
     const owner = currentInboxViewer(view.client)!;
-    await view.click(m.inbox_triage_mark());
+    expect(view.host.textContent).not.toContain(m.inbox_triage_mark());
+    await view.click(m.inbox_triage_mark_older());
     expect(view.commands[0]!.data.through).toBe('older');
     await act(async () => view.commands[0]!.work.reject(new Error('response lost')));
     await tick();
@@ -597,7 +598,7 @@ test('same-subject CSRF refresh retires marker custody and fences a retained ret
     await view.click(m.inbox_load_more());
     await tick();
     expect(view.rows().map(([id]) => id)).toEqual(['unloaded-fourth']);
-    const exactRetry = view.retain(m.inbox_retry());
+    const exactRetry = view.retain(m.inbox_seen_retry());
     const beforeRefresh = view.commands.length;
     await act(async () => {
       view.client.setQueryData(sessionQuery.queryKey, session('alice', 'refreshed-token'));
@@ -628,7 +629,7 @@ test('a delayed access page cannot complete an old marker recovery after session
       await view.click(m.inbox_triage_mark());
       await act(async () => view.commands[0]!.work.reject(new Error('unknown marker outcome')));
       await tick();
-      const retry = view.retain(m.inbox_retry());
+      const retry = view.retain(m.inbox_seen_retry());
       const access = view.retain(m.inbox_check_access());
       view.hold();
       await view.click(m.inbox_check_access());
@@ -754,7 +755,7 @@ test('current page timestamp corrections retain exact shared ContentItem announc
     expect(hidden.textContent).not.toContain('Private name');
     expect(hidden.getAttribute('data-actor-id')).toBeNull();
     expect(view.commands).toHaveLength(1);
-    await view.click(m.inbox_retry());
+    await view.click(m.inbox_seen_retry());
     expect(view.commands[1]!.data).toEqual(attempt);
   } finally {
     await view.close();
@@ -810,7 +811,7 @@ test('refreshing a successful continuation retires older pages and preserves an 
       ['older', 'true'],
       ['oldest', 'true'],
     ]);
-    await view.click(m.inbox_triage_mark());
+    await view.click(m.inbox_triage_mark_older());
     const original = { ...view.commands[0]!.data };
     await act(async () => view.commands[0]!.work.reject(new Error('response lost')));
     await tick();
@@ -830,7 +831,7 @@ test('refreshing a successful continuation retires older pages and preserves an 
     expect(view.client.getQueryData(retiredKey)).toBeUndefined();
     expect(view.client.getQueryData(inactiveKey)).toBeUndefined();
     expect(view.commands).toHaveLength(1);
-    await view.click(m.inbox_retry());
+    await view.click(m.inbox_seen_retry());
     expect(view.commands[1]!.data).toEqual(original);
     await act(async () => view.commands[1]!.work.reject(new Error('response lost again')));
     await tick();
@@ -851,7 +852,7 @@ test('unmount and StrictMode churn share one viewer, retire callbacks and ignore
     await act(async () => view.commands[0]!.work.reject(new Error('response lost')));
     await tick();
     const access = view.retain(m.inbox_check_access());
-    const retry = view.retain(m.inbox_retry());
+    const retry = view.retain(m.inbox_seen_retry());
     view.hold();
     await view.click(m.inbox_check_access());
     await tick();

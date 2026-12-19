@@ -520,7 +520,7 @@ export const SeenRetryAfterRecovery: Story = {
     await expect(status).toHaveAttribute('data-retry-after', '2');
     await within(status).findByText(m.inbox_seen_rate_limited());
     await within(status).findByText(m.settings_retry_wait());
-    const retry = within(status).getByRole('button', { name: m.inbox_retry() });
+    const retry = within(status).getByRole('button', { name: m.inbox_seen_retry() });
     await expect(retry).toBeDisabled();
     retry.click();
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);
@@ -547,7 +547,7 @@ export const SeenUnavailable: Story = {
     const status = (await view.findByText(m.inbox_seen_unavailable())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-status', '503');
     await expect(status).toHaveAttribute('data-response-code', 'deadline_exceeded');
-    await expect(within(status).getByRole('button', { name: m.inbox_retry() })).toBeEnabled();
+    await expect(within(status).getByRole('button', { name: m.inbox_seen_retry() })).toBeEnabled();
     await expect(within(status).queryByText(m.settings_retry_wait())).toBeNull();
     await expect(view.queryByText(m.inbox_preparing())).toBeNull();
     await expect(await inboxNoticeList(canvasElement)).toBeVisible();
@@ -594,7 +594,7 @@ export const SeenViewerBecomesUnknown: Story = {
     await main.findByText(m.inbox_loading());
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
     await expect(main.queryByText(m.inbox_seen_unavailable())).toBeNull();
-    await expect(main.queryByRole('button', { name: m.inbox_retry() })).toBeNull();
+    await expect(main.queryByRole('button', { name: m.inbox_seen_retry() })).toBeNull();
     await expect(inboxSeenRecoveryStory.commands).toHaveLength(1);
   },
 };
@@ -687,7 +687,7 @@ export const SeenDeniedAccessRecovery: Story = {
     await expect(inboxSeenRecoveryStory.commands).toEqual([original, original]);
     await expect(inboxSeenAccessStory.pageReads).toBe(3);
     await expect(access).toBeDisabled();
-    const retry = within(status).getByRole('button', { name: m.inbox_retry() });
+    const retry = within(status).getByRole('button', { name: m.inbox_seen_retry() });
     await expect(retry).toBeDisabled();
     access.click();
     retry.click();
@@ -706,7 +706,7 @@ export const SeenDeniedAccessRecovery: Story = {
     await expect(signIn).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(path)}`);
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
     await expect(main.queryByText(m.inbox_seen_unavailable())).toBeNull();
-    await expect(main.queryByRole('button', { name: m.inbox_retry() })).toBeNull();
+    await expect(main.queryByRole('button', { name: m.inbox_seen_retry() })).toBeNull();
     await expect(main.queryByText(m.inbox_empty())).toBeNull();
     await expect(inboxSeenAccessStory.pageReads).toBe(3);
     await expect(inboxSeenRecoveryStory.commands).toEqual([original, original]);

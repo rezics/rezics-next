@@ -187,7 +187,7 @@ export const confirmedLoadedReconciliation: Story = {
     await expect(journey.writes).toHaveLength(0);
     await expect(journey.incidentalWrites).toHaveLength(0);
 
-    const mark = main.getByRole('button', { name: m.inbox_triage_mark() });
+    const mark = main.getByRole('button', { name: m.inbox_triage_mark_older() });
     mark.click();
     mark.click();
     await waitFor(() => expect(journey.writes).toHaveLength(1));
@@ -210,14 +210,13 @@ export const confirmedLoadedReconciliation: Story = {
     await expect(journey.reads).toEqual([undefined, continuation, continuation]);
     await expect(journey.writes).toEqual([original]);
     await expect(rowState(await list())).toEqual(unread);
-    const retry = within(failure).getByRole('button', { name: m.inbox_retry() });
+    const retry = within(failure).getByRole('button', { name: m.inbox_seen_retry() });
     retry.click();
     retry.click();
     await waitFor(() => expect(journey.writes).toEqual([original, original]));
     await expect(rowState(await list())).toEqual(unread);
     journey.release(204);
     await main.findByText(m.inbox_triage_marked());
-    await main.findByText(m.inbox_triage_no_unread_loaded());
     await expect(journey.reads).toEqual([undefined, continuation, continuation, continuation]);
     await expect(rowState(await list())).toEqual([
       [older, 'false'],
@@ -291,7 +290,7 @@ export const confirmedLoadedReconciliation: Story = {
 
     await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
     await waitFor(async () => expect(rowState(await list())).toEqual(unread));
-    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_mark() }));
+    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_mark_older() }));
     await waitFor(() => expect(journey.writes).toHaveLength(5));
     journey.denied = true;
     await journey.refresh();

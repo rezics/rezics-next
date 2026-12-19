@@ -33,8 +33,12 @@ Unread-count returns are private, `no-store` and scoped to the immutable current
 for that viewer episode share one coalesced native count query, independently of page and acknowledgement custody.
 
 Reading the page or opening a destination does not acknowledge notices. A chosen unread notice has an explicit
-keyboard-reachable action which acknowledges only that notice. The existing bulk action still acknowledges through
-the owner-supplied displayed boundary when the page admits it. Each command uses its original account, identity and
+keyboard-reachable action which acknowledges only that notice. Use the native page action only when admitted.
+The cutoff is the newest displayed notice, including that notice and all older ones across pages. New arrivals
+stay unread. Offer Mark all as read only without a cursor. An older page, even on direct entry with no history,
+names the displayed notices and older ones. Mention never permits bulk acknowledgement. Unread with a next
+cursor permits individual actions only. Distinguish retrying the original range from retrying one notice or
+reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
 viewer-scoped native summary and a deliberate retry when that read fails. A valid Retry-After is stored once as an
