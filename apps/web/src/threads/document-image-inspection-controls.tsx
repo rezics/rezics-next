@@ -1,5 +1,5 @@
 import { MediaButton } from '@rezics/ui/media-viewer';
-import { Scan } from 'lucide-react';
+import { Scaling } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImageInspectionMode } from './document-image-inspection';
 
@@ -22,10 +22,13 @@ export function DocumentImageInspectionControls({
       <MediaButton
         aria-label={m.document_image_inspection_fit({}, options)}
         aria-pressed={mode === 'fit'}
-        className="aria-pressed:opacity-100"
-        onClick={() => onModeChange('fit')}
+        aria-disabled={mode === 'fit'}
+        className="aria-disabled:cursor-default"
+        onClick={() => {
+          if (mode !== 'fit') onModeChange('fit');
+        }}
       >
-        <Scan aria-hidden />
+        <Scaling aria-hidden />
       </MediaButton>
       <MediaButton
         aria-label={m.document_image_inspection_actual({}, options)}

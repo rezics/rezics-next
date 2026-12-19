@@ -136,12 +136,17 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
       'fit',
     );
 
+    const fit = button(dialog, m.document_image_inspection_fit())!;
+    expect(fit.getAttribute('aria-disabled')).toBe('true');
     await act(async () => user.click(button(dialog, m.document_image_inspection_actual())!));
     const stage = dialog.querySelector<HTMLElement>('[data-slot="document-image-inspection-stage"]')!;
     expect(stage.getAttribute('data-scale')).toBe('actual');
     expect(button(dialog, m.document_image_inspection_actual())?.getAttribute('aria-pressed')).toBe('true');
-    await act(async () => user.click(button(dialog, m.document_image_inspection_fit())!));
+    expect(fit.getAttribute('aria-disabled')).toBe('false');
+    await act(async () => user.click(fit));
     expect(stage.getAttribute('data-scale')).toBe('fit');
+    expect(fit.getAttribute('aria-disabled')).toBe('true');
+    expect(window.document.activeElement).toBe(fit);
 
     await act(async () => user.click(button(dialog, closeLabel)!));
     expect(window.document.activeElement).toBe(inspect);
