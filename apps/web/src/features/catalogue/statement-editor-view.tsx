@@ -1,3 +1,5 @@
+import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
@@ -1061,8 +1063,9 @@ export function StatementFields({
   }
   const definition = current.release.properties[draft.property.id];
   const urlProperty = current.release.properties['schema:url'];
-  const allowUrl = editableScalar(urlProperty) && urlProperty.datatype === 'url' &&
-    !!pageText(urlProperty.labels, locale).text;
+  const allowUrl =
+    editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
+  const introduction = draft.property.id === ABOUT_POST && definition?.datatype === 'monolingualtext';
   const duplicateNotice = useId();
   const duplicates = useMemo(() => duplicateReferenceGroups(draft, current.release), [draft, current.release]);
   const section = (name: string) => ({ id: feedback ? `${feedback.id}-${name}` : undefined, tabIndex: -1 });
@@ -1098,7 +1101,9 @@ export function StatementFields({
               <p className="text-sm text-muted-foreground">
                 <DefinitionMeaning values={definition?.descriptions} locale={locale} />
               </p>
-              {artworkSubject ? (
+              {introduction ? (
+                <AboutPostFields draft={draft} locale={locale} change={change} feedback={scalarFeedback('fact')} />
+              ) : artworkSubject ? (
                 <SubjectArtworkEditor
                   subject={artworkSubject}
                   current={current}
@@ -1140,16 +1145,18 @@ export function StatementFields({
                   }}
                 />
               )}
-              <p className="text-sm text-muted-foreground">
-                {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
-              </p>
+              {!introduction && (
+                <p className="text-sm text-muted-foreground">
+                  {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+                </p>
+              )}
             </ContentItemFrame>
           </section>
           <section
             {...section('qualifiers')}
             className={sectionClassName}
             hidden={
-              (!definition?.qualifiers.length && !draft.qualifiers?.length) ||
+              ((introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
               (!!imageSubject && !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
             }
           >

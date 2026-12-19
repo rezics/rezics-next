@@ -59,8 +59,9 @@ export function candidateFixture(
   scenario: CandidateScenario = 'ready',
   locale = 'en',
   field: keyof typeof definitions.release.properties = candidateProperty,
+  reading?: SubjectRead,
 ) {
-  const publicRead = structuredClone(recording) as unknown as SubjectRead;
+  const publicRead = structuredClone(reading ?? recording) as unknown as SubjectRead;
   const id = publicRead.subject.id;
   const multiple = scenario === 'multiple' || scenario === 'stale-selection';
   const property = multiple ? 'schema:inLanguage' : field;
@@ -127,7 +128,7 @@ export function candidateFixture(
       return structuredClone(selected.statement);
     });
   }
-  Object.assign(publicRead.subject, {
+  if (!reading) Object.assign(publicRead.subject, {
     sourceRecords: [
       {
         name: 'Wikidata',

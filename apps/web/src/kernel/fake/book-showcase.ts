@@ -689,6 +689,11 @@ export const routes: FakeRoute[] = [
       return { status: 200, post: article };
     },
   },
+  {
+    method: 'GET',
+    path: `/v1/posts/${article.id}/revisions/${articleThread.firstPost.revisionId}`,
+    story: () => ({ status: 200, post: articleThread.firstPost }),
+  },
   { method: 'GET', path: `/v1/threads/${articleThread.id}`, story: () => ({ status: 200, thread: articleThread }) },
   {
     method: 'GET',
