@@ -155,6 +155,18 @@ The previous build stopped at the storage error. On first use the new client sel
 With a persistent profile WebKit selected SQLite. On `d35e614effab9`, Firefox also chose IndexedDB on first use with
 `dom.fs.enabled` disabled. The extension sync walk passed with the updated web distribution.
 
+The receipt service and web client at `d87791e020554` completed the history, attachment,
+three-device, team, extension sync and browser recovery walks on Chromium 1252 with PostgreSQL
+18.3. The previous web distribution at `2946b1a3a0a36` completed the same attachment journey
+against both services. Its writer downloaded four history pages totaling 5,598,922 bytes on
+each service. The newer writer requested zero pages. The comparison counts uncompressed
+history bodies only. The schema stayed the same. Upgrade the service before updating clients.
+
+Web and extension source `03d7877f40aa5` added the upload timeout adjustment. The service
+inputs were unchanged. Attachment delivery and extension sync passed again. The slow transfer
+walk at `8b7fa8ca31ee6` used those builds. The native binaries in the private bundle still use
+the earlier sync client. They do not include these two optimizations.
+
 To check a cold offline start, serve the web distribution on a dedicated loopback origin.
 In a new persistent profile wait for the service worker to activate, create a vault and a login,
 lock and exit the entire browser. Stop the static server. Reopen the same profile offline, navigate
@@ -180,7 +192,7 @@ After disabling snapshots, Overview could still display a live activity. With fo
 `fa223341e93e0`, switching directly from onboarding to Overview left its card blank. The current
 editor walk separately checks the live cover and the stored snapshot.
 
-The isolated Compose check built service `166934ddbf288` from the private preview's self-host
+The isolated Compose check built service `d87791e020554` from the private preview's self-host
 directory, using its Dockerfile, Bun 1.5.0 and PostgreSQL 17. It used fresh volumes, synthetic
 configuration and an ephemeral loopback port. Both containers became healthy. The API answered
 `/health` and PostgreSQL reported the new `vault_delivery` index. The Compose backup command
@@ -217,9 +229,10 @@ pair of disconnected recovery copies and a separate recipient.
 | Keep syncing through a password conflict | The [password walk](../../apps/vault/acceptance/password.mjs) at `01efc1612d2b7` used three separate Chromium profiles. After an offline change, the export omitted the previous password wrapper. Dropping the response to a successful password change caused no duplicate write. While two passwords differed, the clients exchanged queued items. A subsequent password change reset an open review. The verified synced password reopened the mobile-sized client offline. |
 | Use an updated password after a cold start | A wrong account and an outdated password both failed. After canceling, the original password still opened the offline copy and its unpublished item. Fresh approval and the synced password delivered that item without creating a fourth device. |
 | Publish the device password instead | A correct recovery code and incorrect device password left the synced version intact. Confirming both let two peers restart offline with the chosen password and read the original secret. The three clients shared six commits with distinct recorded times. The fixture found none of the synthetic passwords or recovery code in the browser request bodies or URLs. |
-| Keep a slow download | The [transfer walk](../../apps/vault/acceptance/transfer.mjs) paces an actual changes response in three chunks across 32 seconds. A single request delivers the original secret. |
-| Publish a backlog | With 80 ms added before each upload, the [history walk](../../apps/vault/acceptance/history.mjs) took 676 ms from the first upload to Synced for 66 edits in groups of 32, 32 and 2. The earlier web build took 6,724 ms in 66 requests. All commits have distinct recorded times and separate audit events. Drop a later two-edit receipt and recover both edits from history without a second upload. |
-| Download large files | The [attachment walk](../../apps/vault/acceptance/files.mjs) recovers three files byte for byte on a mobile-sized page. The four pages used 1,400,625, 1,399,443, 2,797,543 and 1,311 bytes. The third page contains one oversized commit. An item-only reader gets the final login in one page smaller than 8 KiB. |
+| Keep a slow transfer | The [transfer walk](../../apps/vault/acceptance/transfer.mjs) paced a changes page and a 768 KiB attachment upload separately. The proxy forwarded each encrypted body in three parts over 32 seconds. One download recovered the secret and one upload delivered the attachment to the peer. With the same upload delay the previous web distribution sent two upload requests. |
+| Publish a backlog | With 80 ms added before each upload, the [history walk](../../apps/vault/acceptance/history.mjs) took 686 ms from the first upload to Synced for 66 edits in groups of 32, 32 and 2. The writer requested no changes pages. All commits had distinct recorded times and separate audit events. Dropping a later two-edit receipt recovered both edits from history without a second upload. |
+| Keep uploaded files offline | In the [attachment walk](../../apps/vault/acceptance/files.mjs) the writer reopened offline and exported five commits with an empty queue. The IDs, sequences, actors, devices and recorded times matched PostgreSQL. A mobile-sized peer recovered all three files byte for byte. Its four pages used 1,400,625, 1,399,443, 2,797,543 and 1,311 bytes. An item-only reader got the last login in one page smaller than 8 KiB. |
+| Preserve an intervening write | The [three-device walk](../../apps/vault/acceptance/concurrent.mjs) paused an upload after reading commit 7. A peer wrote commit 8 before the first writer resumed. The writer received the receipt for commit 9, fetched the intervening edit and both devices displayed the other device's item. |
 | Review incoming edits | The [three-device walk](../../apps/vault/acceptance/concurrent.mjs) holds a draft open while two other clients edit offline. One reloads offline. Check three distinct versions, keep a late version separate during a partial merge, reset a pending decision on another device and merge all remaining versions into one head. |
 | Resume a transfer | The [history walk](../../apps/vault/acceptance/history.mjs) cuts the second page of 66 commits. After reload the owner requests only the page after 64. For a member whose grant narrowed while disconnected, the client discards the partial transfer and retrieves only the vault name and latest item, commits 1 and 66, in a single request from zero. |
 | Skip hidden history | A separate PostgreSQL fixture at `166934ddbf288` populated 100,000 one-revision commits with placeholder payloads and called the service's page reader directly. A current-only reader received 1, 97,500 and 100,000 together. The query plan read three positions through `vault_delivery`. An item reader with 65 revisions spaced 1,500 apart received 64 then one. Reading from 97,500 returned an empty page that advanced to 100,000. Overlapping grants yielded 67 distinct revisions in two pages. This measures query behavior only. |
