@@ -40,6 +40,31 @@ export function endpoint(value: string) {
     throw Error('Enter an HTTPS server origin.');
   return url.origin;
 }
+// Older mobile webviews support AbortController before AbortSignal.any. Link each attempt
+// to the device session until the response body is consumed, including long-running streams.
+function timedRequest(session: AbortSignal, ms: number) {
+  const attempt = new AbortController();
+  const cancel = () => attempt.abort();
+  let timer: ReturnType<typeof setTimeout>;
+  function renew() {
+    clearTimeout(timer);
+    timer = setTimeout(cancel, ms);
+  }
+  if (session.aborted) cancel();
+  else {
+    session.addEventListener('abort', cancel, { once: true });
+    renew();
+  }
+  return {
+    signal: attempt.signal,
+    renew,
+    dispose() {
+      clearTimeout(timer);
+      session.removeEventListener('abort', cancel);
+    },
+  };
+}
+
 export class Remote {
   readonly controller = new AbortController();
   constructor(
@@ -60,14 +85,7 @@ export class Remote {
       const message = await mutationMessage(this.device, method, '/v1' + path, body);
       headers.set('X-Vault-Proof', await this.signer.attest(message));
     }
-    // Older mobile webviews support AbortController before AbortSignal.any. Keep the
-    // cancellation link alive while the response body is still being downloaded.
-    const signal = this.controller.signal;
-    const attempt = new AbortController();
-    const cancel = () => attempt.abort();
-    if (signal.aborted) cancel();
-    else signal.addEventListener('abort', cancel, { once: true });
-    const timeout = setTimeout(cancel, 30000);
+    const attempt = timedRequest(this.controller.signal, 30000);
     try {
       const res = await fetch(this.server + '/v1' + path, {
         method,
@@ -82,18 +100,19 @@ export class Remote {
       if (!res.ok) throw new Refused(res.status);
       return await res.json();
     } finally {
-      clearTimeout(timeout);
-      signal.removeEventListener('abort', cancel);
+      attempt.dispose();
     }
   }
   async listen(changed: () => void) {
     const signal = this.controller.signal;
     let delay = 1000;
     while (!signal.aborted) {
+      // Ten-second heartbeats let us recover even when a network change never closes the socket.
+      const stream = timedRequest(signal, 25000);
       try {
         const res = await fetch(this.server + '/v1/events', {
           headers: this.headers(),
-          signal,
+          signal: stream.signal,
           credentials: 'omit',
           cache: 'no-store',
           redirect: 'error',
@@ -109,6 +128,7 @@ export class Remote {
         while (!signal.aborted) {
           const { value, done } = await reader.read();
           if (done) break;
+          stream.renew();
           buffer += value;
           const lines = buffer.split('\n');
           buffer = lines.pop()!;
@@ -121,6 +141,8 @@ export class Remote {
         }
       } catch {
         /* Polling remains active on servers without a streaming connection. */
+      } finally {
+        stream.dispose();
       }
       if (!signal.aborted) await new Promise((resolve) => setTimeout(resolve, delay + Math.random() * 500));
       delay = Math.min(60000, delay * 2);

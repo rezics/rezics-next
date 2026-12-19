@@ -12,6 +12,7 @@
     "acceptance": "node acceptance/vault.mjs",
     "acceptance:account": "bun ../web/scripts/check.ts --auth-binding-host --test-name-pattern=Vault",
     "acceptance:oidc": "node acceptance/oidc.mjs",
+    "acceptance:events": "node acceptance/events.mjs",
     "acceptance:history": "node acceptance/history.mjs",
     "acceptance:team": "node acceptance/team.mjs",
     "acceptance:certificate": "node acceptance/certificate.mjs",
