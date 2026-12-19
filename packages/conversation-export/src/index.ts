@@ -1,3 +1,3 @@
-export { readConversations } from './read.ts';
+export { readConversations, type ReadOptions } from './read.ts';
 export { writeConversation, type ConversationFormat } from './write.ts';
 export type { ConversationImport, ConversationMedia } from './media.ts';
