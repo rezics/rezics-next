@@ -438,6 +438,7 @@ type ClientApp = Elysia<
           | 'hostedCatalogues'
           | 'knowledge'
           | 'accounts'
+          | 'platform'
           | 'paymentMethods'
           | 'realms'
         > & {
@@ -453,6 +454,7 @@ type ClientApp = Elysia<
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
           accounts: ConversationAccounts<KnowledgePortabilityAccounts<InstalledPreferenceRoutes>>;
+          platform: import('./staff-audit.ts').StaffAuditRoutes<Routes['platform']>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];
@@ -511,6 +513,9 @@ export type SourceClassificationClearInput = MethodBody<ClassificationMethod<'$c
 export type SourceClassificationClearResult = MethodResult<ClassificationMethod<'$clear'>>;
 
 export type KernelClient = GeneratedKernelClient;
+type StaffAuditGet = ClientApp['~Routes']['v1']['platform']['staff']['audit']['get'];
+export type StaffAuditPage = StaffAuditGet['response'][200];
+export type StaffAuditQuery = StaffAuditGet['query'];
 export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
 export type {
   CopyPlatformFields,

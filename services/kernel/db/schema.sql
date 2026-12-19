@@ -1915,6 +1915,31 @@ BEGIN RAISE EXCEPTION 'Subject subscription requires original retirement evidenc
 
 
 --
+-- Name: staff_audit_target(text, jsonb); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.staff_audit_target(command text, result jsonb) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+  SELECT CASE
+    WHEN command IN ('access.exposure.open', 'access.exposure.close') THEN result->>'group'
+    WHEN command IN ('access.account.suspend', 'access.account.reinstate', 'access.account.set_rate_tier',
+                     'access.agent-verification.approve', 'access.agent-verification.reject',
+                     'access.agent-verification.revoked') THEN result->>'accountId'
+    WHEN command IN ('access.grant.create', 'access.grant.change', 'access.grant.revoke',
+                     'access.role-grant.create', 'access.role-grant.change', 'access.role-grant.revoke')
+         AND result#>>'{resource,id}' = '00000000-0000-8000-8000-000000000000'
+      THEN coalesce(result#>>'{subject,id}', result->>'subjectId', result#>>'{subject,kind}')
+    WHEN command IN ('content.moderation:takedown', 'content.moderation.revision-restriction',
+                     'content.manuscript.takedown', 'content.manuscript.restrict-revision') THEN result->>'targetId'
+    WHEN command = 'content.media.takedown' THEN result->>'mediaId'
+    WHEN command = 'content.report.dismiss' THEN result->>'reportId'
+    WHEN command = 'content.resolve-appeal' THEN result->>'id'
+  END
+$$;
+
+
+--
 -- Name: stamp_agent_identity_inventory_restore(); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -4247,6 +4272,34 @@ CREATE INDEX semantic_link_history_work_due ON core.semantic_link_history_work U
 --
 
 CREATE INDEX semantic_link_input_pending_idx ON core.outbox USING btree (partition_no, epoch, "position") WHERE ((type = 'com.rezics.semantic.links.changed.v1'::text) AND (payload_state = 'present'::text));
+
+
+--
+-- Name: staff_audit_action; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX staff_audit_action ON core.receipt USING btree (command_kind, created_at DESC, transaction_id DESC, partition_no DESC) WHERE ((principal_kind = 'account'::text) AND (payload_state = 'present'::text) AND (core.staff_audit_target(command_kind, response) IS NOT NULL));
+
+
+--
+-- Name: staff_audit_actor; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX staff_audit_actor ON core.receipt USING btree (principal_id, created_at DESC, transaction_id DESC, partition_no DESC) WHERE ((principal_kind = 'account'::text) AND (payload_state = 'present'::text) AND (core.staff_audit_target(command_kind, response) IS NOT NULL));
+
+
+--
+-- Name: staff_audit_recent; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX staff_audit_recent ON core.receipt USING btree (created_at DESC, transaction_id DESC, partition_no DESC) WHERE ((principal_kind = 'account'::text) AND (payload_state = 'present'::text) AND (core.staff_audit_target(command_kind, response) IS NOT NULL));
+
+
+--
+-- Name: staff_audit_target; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX staff_audit_target ON core.receipt USING btree (core.staff_audit_target(command_kind, response), created_at DESC, transaction_id DESC, partition_no DESC) WHERE ((principal_kind = 'account'::text) AND (payload_state = 'present'::text) AND (core.staff_audit_target(command_kind, response) IS NOT NULL));
 
 
 --
