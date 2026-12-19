@@ -9,7 +9,10 @@ import {
   type Result,
 } from './developer-apps';
 
-export type Editor = { action: 'create'; app?: Client } | { action: 'submit' | 'retire'; client_id: string };
+export type Editor =
+  | { action: 'create'; app?: Client }
+  | { action: 'submit'; client_id: string }
+  | { action: 'unlist' | 'retire'; client_id: string };
 
 type Ready = {
   kind: 'ready';
@@ -52,7 +55,7 @@ export function useDeveloperSession(request: typeof developerRequest) {
       active.current = null;
 
       if (change && before.kind === 'ready') {
-        if (change.action === 'create' && result.kind === 'invalid') {
+        if ((change.action === 'create' || change.action === 'submit') && result.kind === 'invalid') {
           show({ ...before, invalid: true });
           return;
         }
@@ -108,7 +111,9 @@ export function useDeveloperSession(request: typeof developerRequest) {
 
   const guard =
     uncertainty !== 'none' ||
-    (page.kind === 'ready' && !!page.editor && (page.editor.action === 'create' || page.busy));
+    (page.kind === 'ready' &&
+      !!page.editor &&
+      (page.editor.action === 'create' || page.editor.action === 'submit' || page.busy));
   useLayoutEffect(() => {
     if (!guard) return;
     const warn = (event: BeforeUnloadEvent) => {

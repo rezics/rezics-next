@@ -4,7 +4,16 @@ import { DeveloperConsole } from '../../../developer-console';
 import { AuthShell } from '../../../frame';
 import { authLocale, reviewParameters } from '../../support/auth-story';
 
+const publication = {
+  homepage: 'https://reader.example.com/',
+  privacy: 'https://reader.example.com/privacy',
+  support: 'https://reader.example.com/support',
+  listed: true,
+};
+
 const first: Client = {
+  publication,
+  feedback: null,
   app_id: '224d88ef-8a7c-4582-bfe7-66a0771bc511',
   client_id: 'app-99f83def-1c42-4cde-b34e-c3f965feef35',
   name: 'Reading companion',
@@ -21,6 +30,7 @@ const clients: Client[] = [
     platform: 'desktop',
     redirect_uri: 'http://127.0.0.1:3100/callback',
     status: 'testing',
+    publication: null,
   },
   {
     ...first,
@@ -36,13 +46,26 @@ const clients: Client[] = [
     name: 'Night Train',
     redirect_uri: 'https://train.example.com/sign-in',
     status: 'testing',
+    publication: null,
   },
 ];
 
-type Scenario = 'ready' | 'empty' | 'signedOut' | 'lost';
+const reviewed: Client[] = [
+  { ...first, status: 'testing', publication: { ...publication, listed: false }, feedback: 'privacy' },
+  {
+    ...first,
+    client_id: 'app-49d2921a-1ca7-4b54-9954-fc796f29a28c',
+    redirect_uri: 'https://reader.example.com/prior',
+    status: 'retired',
+    publication: { ...publication, listed: false },
+    feedback: 'policy',
+  },
+];
+
+type Scenario = 'ready' | 'empty' | 'signedOut' | 'lost' | 'feedback';
 function Example({ scenario }: { scenario: Scenario }) {
   const request = useMemo<typeof developerRequest>(() => {
-    let apps = scenario === 'empty' ? [] : clients;
+    let apps = scenario === 'empty' ? [] : scenario === 'feedback' ? reviewed : clients;
     return async (command) => {
       if (scenario === 'signedOut') return { kind: 'signedOut' };
       if (command.action === 'create') {
@@ -55,6 +78,8 @@ function Example({ scenario }: { scenario: Scenario }) {
             redirect_uri: command.redirect_uri,
             platform: command.platform,
             status: 'testing',
+            publication: null,
+            feedback: null,
           },
         ];
       } else if (command.action !== 'list') {
@@ -63,7 +88,13 @@ function Example({ scenario }: { scenario: Scenario }) {
             ? row
             : {
                 ...row,
-                status: command.action === 'retire' ? 'retired' : 'submitted',
+                status:
+                  command.action === 'retire' ? 'retired' : command.action === 'unlist' ? 'published' : 'submitted',
+                publication:
+                  command.action === 'submit'
+                    ? command.publication
+                    : row.publication && { ...row.publication, listed: false },
+                feedback: null,
               },
         );
       }
@@ -90,3 +121,4 @@ export const MultiplePlatforms = { args: { scenario: 'ready' } };
 export const FirstApp = { args: { scenario: 'empty' } };
 export const SignedOut = { args: { scenario: 'signedOut' } };
 export const ChangeWithLostReply = { args: { scenario: 'lost' } };
+export const ReviewFeedback = { args: { scenario: 'feedback' } };

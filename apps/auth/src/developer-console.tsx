@@ -1,3 +1,4 @@
+import { developerPublicUrl } from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -19,11 +20,13 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { appDirectoryMessages } from './app-directory-messages';
 import { AuthActions, authFocusClass, AuthNotice } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
 import { clientLimit, developerRequest, type Client } from './developer-apps';
 import { DeveloperGuide } from './developer-guide';
 import { developerMessages } from './developer-messages';
+import { PublicationDetails, PublicationForm } from './developer-publication';
 import { RegistrationForm } from './developer-registration';
 import { useDeveloperSession } from './developer-session';
 import { AuthPage } from './frame';
@@ -35,7 +38,8 @@ type Session = ReturnType<typeof useDeveloperSession>;
 const login = '/login?return_to=%2Fdevelopers';
 
 export function DeveloperConsole({ request = developerRequest }: { request?: typeof developerRequest }) {
-  const t = developerMessages(useInterfaceLocale());
+  const locale = useInterfaceLocale();
+  const t = developerMessages(locale);
   const session = useDeveloperSession(request);
   const { page } = session;
   return (
@@ -45,6 +49,9 @@ export function DeveloperConsole({ request = developerRequest }: { request?: typ
           <a className={authFocusClass + ' inline-flex items-center gap-2 hover:underline'} href="/">
             <ArrowLeft aria-hidden="true" size={16} />
             {m.auth_security_rezics_account()}
+          </a>
+          <a href="/apps" className={authFocusClass + ' underline underline-offset-4'}>
+            {appDirectoryMessages(locale).heading}
           </a>
           <a className={authFocusClass + ' developer-guide-link underline underline-offset-4'} href="#guide">
             {t.guide}
@@ -224,7 +231,7 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
 
   const Platform = platformIcon[client.platform];
   const Status = statusIcon[client.status];
-  const local = client.redirect_uri.startsWith('http:');
+  const publishable = !!developerPublicUrl(new URL(client.redirect_uri).origin, client.redirect_uri);
   const disabled = !!editor || busy;
   return (
     <Item render={<li />} size="sm">
@@ -261,10 +268,11 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
             </dd>
           </div>
         </dl>
-        {local && client.status !== 'retired' ? <p className="text-muted-foreground">{t.local}</p> : null}
+        <PublicationDetails client={client} />
+        {!publishable && client.status !== 'retired' ? <p className="text-muted-foreground">{t.local}</p> : null}
         {client.status !== 'retired' ? (
           <div className="flex flex-wrap items-center gap-2">
-            {client.status === 'testing' && !local ? (
+            {client.status === 'testing' && publishable ? (
               <AuthButton
                 size="sm"
                 variant="outline"
@@ -272,7 +280,18 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
                 aria-describedby={id + '-client'}
                 onClick={(event) => edit({ action: 'submit', client_id: client.client_id }, event.currentTarget)}
               >
-                {t.submit}
+                {client.feedback ? t.resubmit : t.submit}
+              </AuthButton>
+            ) : null}
+            {client.status === 'published' && client.publication?.listed ? (
+              <AuthButton
+                size="sm"
+                variant="outline"
+                disabled={disabled}
+                aria-describedby={id + '-client'}
+                onClick={(event) => edit({ action: 'unlist', client_id: client.client_id }, event.currentTarget)}
+              >
+                {t.unlist}
               </AuthButton>
             ) : null}
             <AuthButton
@@ -286,7 +305,15 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
             </AuthButton>
           </div>
         ) : null}
-        {confirmation ? (
+        {confirmation?.action === 'submit' ? (
+          <PublicationForm
+            client={client}
+            busy={busy}
+            invalid={page.kind === 'ready' && !!page.invalid}
+            submit={submit}
+            cancel={cancel}
+          />
+        ) : confirmation ? (
           <AuthNotice className="gap-3 p-4">
             <p
               ref={warning}
@@ -295,7 +322,7 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
               className={authFocusClass}
               aria-describedby={id + '-client'}
             >
-              {confirmation.action === 'retire' ? t.retireNotice : t.publishNotice}
+              {confirmation.action === 'retire' ? t.retireNotice : t.unlistNotice}
             </p>
             <AuthActions>
               <AuthButton variant="outline" disabled={busy} onClick={cancel}>

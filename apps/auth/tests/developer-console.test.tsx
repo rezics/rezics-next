@@ -1,6 +1,6 @@
 import { button, click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
 import { expect, test } from 'bun:test';
-import { changedClient, type Client, type Command, type Result } from '../src/developer-apps';
+import { developerRequest, changedClient, type Client, type Command, type Result } from '../src/developer-apps';
 import { DeveloperConsole } from '../src/developer-console';
 import { developerMessages } from '../src/developer-messages';
 
@@ -14,7 +14,16 @@ const client: Client = {
   name: 'Reading companion',
   redirect_uri: 'https://reader.example.com/login',
   status: 'testing',
+  publication: null,
+  feedback: null,
 };
+const publication = {
+  homepage: 'https://reader.example.com/',
+  privacy: 'https://reader.example.com/privacy',
+  support: 'https://reader.example.com/help',
+  listed: false,
+};
+const field = (name: string) => host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 
 const first: Result = { kind: 'ready', inventory: { account_id: 'owner', apps: [client] } };
 const replacement: Result = { kind: 'ready', inventory: { account_id: 'replacement', apps: [] } };
@@ -64,6 +73,14 @@ test('return during review submission clears client details and ignores the late
     />,
   );
   await click(messages.submit);
+  const homepage = field('homepage');
+  homepage.value = 'https://reader.example.com';
+  field('privacy').value = publication.privacy;
+  field('support').value = 'https://elsewhere.example.com/help';
+  await click(messages.confirm);
+  expect(calls).toEqual([{ action: 'list' }]);
+  expect(field('support').getAttribute('aria-invalid')).toBe('true');
+  field('support').value = publication.support;
   const confirm = button(messages.confirm);
   await tick(() => {
     confirm.click();
@@ -72,6 +89,7 @@ test('return during review submission clears client details and ignores the late
   await tick(() => {
     window.dispatchEvent(new Event('pagehide'));
   });
+  expect(homepage.value).toBe('');
   expect(host.textContent).not.toContain(client.redirect_uri);
   expect(text()).toContain(messages.unknown);
   const restore = new Event('pageshow');
@@ -82,7 +100,7 @@ test('return during review submission clears client details and ignores the late
   await tick(() =>
     pending.resolve({
       kind: 'ready',
-      inventory: { account_id: 'owner', apps: [{ ...client, status: 'submitted' }] },
+      inventory: { account_id: 'owner', apps: [{ ...client, publication, status: 'submitted' }] },
     }),
   );
   expect(text()).toContain('replacement');
@@ -90,7 +108,7 @@ test('return during review submission clears client details and ignores the late
   expect(text()).not.toContain(client.client_id);
   expect(calls).toEqual([
     { action: 'list' },
-    { action: 'submit', account_id: 'owner', client_id: client.client_id },
+    { action: 'submit', account_id: 'owner', client_id: client.client_id, publication },
     { action: 'list' },
   ]);
 });
@@ -110,4 +128,104 @@ test('adding a client must match the exact app and a new testing client, even wh
   expect(changedClient(before, after({ ...created, app_id: 'another-app' }), registration)).toBeUndefined();
   expect(changedClient(before, after({ ...created, status: 'retired' }), registration)).toBeUndefined();
   expect(changedClient(before, after(created), registration)?.client_id).toBe(created.client_id);
+});
+
+test('a rejected client can correct public links and request a listing, and suspension cannot be resubmitted', async () => {
+  const rejected: Client = { ...client, publication, feedback: 'privacy' };
+  const suspended: Client = {
+    ...client,
+    publication,
+    feedback: 'policy',
+    client_id: 'app-05c9a585-681a-4b5a-a926-c93237c570f0',
+    status: 'retired',
+    redirect_uri: 'https://reader.example.com/old',
+  };
+  const corrected = { ...publication, privacy: 'https://reader.example.com/policy', listed: true };
+  const calls: Command[] = [];
+  await render(
+    <DeveloperConsole
+      request={async (command) => {
+        calls.push(command);
+        const row: Client =
+          command.action === 'submit' ? { ...client, status: 'submitted', publication: corrected } : rejected;
+        return { kind: 'ready', inventory: { account_id: 'owner', apps: [row, suspended] } };
+      }}
+    />,
+  );
+  expect(text()).toContain(messages.feedback.privacy);
+  const suspendedRow = [...host.querySelectorAll('li')].find((row) => row.textContent?.includes(suspended.client_id));
+  expect(suspendedRow?.textContent).toContain(messages.suspended);
+  expect(suspendedRow!.textContent).not.toContain(messages.resubmit);
+  await click(messages.resubmit);
+  expect(field('privacy').value).toBe(publication.privacy);
+  field('privacy').value = corrected.privacy;
+  await tick(() => host.querySelector<HTMLElement>('[role="checkbox"]')!.click());
+  await click(messages.confirm);
+  expect(calls).toEqual([
+    { action: 'list' },
+    { action: 'submit', client_id: client.client_id, account_id: 'owner', publication: corrected },
+  ]);
+  expect(text()).toContain(messages.requested);
+  expect(text()).not.toContain(messages.feedback.privacy);
+  expect(host.querySelector(`a[href="${corrected.privacy}"]`)).not.toBeNull();
+
+  const before = { account_id: 'owner', apps: [rejected] };
+  const submission = { action: 'submit', client_id: client.client_id, publication: corrected } as const;
+  const stale: Client = { ...client, publication, status: 'submitted' };
+  expect(changedClient(before, { ...before, apps: [stale] }, submission)).toBeUndefined();
+});
+
+test('withdrawing a directory entry confirms only the original published client with listing disabled', async () => {
+  const published: Client = { ...client, status: 'published', publication: { ...publication, listed: true } };
+  const calls: Command[] = [];
+  await render(
+    <DeveloperConsole
+      request={async (command) => {
+        calls.push(command);
+        const row = command.action === 'unlist' ? { ...published, publication } : published;
+        return { kind: 'ready', inventory: { account_id: 'owner', apps: [row] } };
+      }}
+    />,
+  );
+  await click(messages.unlist);
+  expect(calls).toEqual([{ action: 'list' }]);
+  expect(text()).toContain(messages.unlistNotice);
+  await click(messages.confirm);
+  expect(calls).toEqual([{ action: 'list' }, { action: 'unlist', client_id: client.client_id, account_id: 'owner' }]);
+  expect(text()).toContain(messages.published);
+  expect(text()).toContain(messages.notListed);
+  expect(text()).toContain(messages.saved);
+  expect(text()).not.toContain(messages.unlist);
+
+  const before = { account_id: 'owner', apps: [published] };
+  const change = { action: 'unlist', client_id: client.client_id } as const;
+  expect(changedClient(before, before, change)).toBeUndefined();
+  expect(
+    changedClient(before, { ...before, apps: [{ ...published, publication, status: 'retired' }] }, change),
+  ).toBeUndefined();
+  expect(
+    changedClient(
+      before,
+      { ...before, apps: [{ ...published, publication: { ...publication, privacy: publication.support } }] },
+      change,
+    ),
+  ).toBeUndefined();
+});
+
+test('the console rejects a client with an off-origin link before showing any private publication details', async () => {
+  const original = globalThis.fetch;
+  let support = publication.support;
+  globalThis.fetch = (async () =>
+    Response.json({
+      account_id: 'owner',
+      apps: [{ ...client, status: 'published', publication: { ...publication, support } }],
+    })) as typeof fetch;
+  const list = () => developerRequest({ action: 'list' }, new AbortController().signal);
+  try {
+    expect((await list()).kind).toBe('ready');
+    support = 'https://elsewhere.example.com/help';
+    expect((await list()).kind).toBe('unavailable');
+  } finally {
+    globalThis.fetch = original;
+  }
 });
