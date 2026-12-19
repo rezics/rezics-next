@@ -5271,6 +5271,7 @@ CREATE TABLE public."user" (
     traversal_ordinal bigint,
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
+    connect_subject_seed uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT inert_profile CHECK (((name = ''::text) AND (image IS NULL))),
     CONSTRAINT user_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1])))
 );

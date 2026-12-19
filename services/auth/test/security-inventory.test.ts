@@ -381,6 +381,63 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   const owner = await (await post('/security-activity', {})).json();
   expect(owner.events.some((event: { kind: string }) => event.kind === 'app_connected')).toBe(false);
   expect((await post('/connect/decision', decision, otherCookie)).status).toBe(409);
+  // One product can recognize an existing reader on another platform. A second
+  // product from the same publisher gets an unrelated subject, even on the same origin.
+  async function signInToClient(name: string, path: string, group?: string) {
+    const uri = 'https://reader.example.test/' + path;
+    const registered = await post('/developer/apps', {
+      ...registration,
+      name,
+      app_id: group,
+      platform: 'mobile',
+      redirect_uri: uri,
+    });
+    const client = (await registered.json()).apps.find((row: { redirect_uri: string }) => row.redirect_uri === uri);
+    expect(client).toBeTruthy();
+    await post('/developer/apps', { action: 'submit', account_id: person, client_id: client.client_id });
+    await service.internal.reviewDeveloperApp({ ...client, owner: person, decision: 'publish' });
+    const params = new URLSearchParams(query);
+    params.set('client_id', client.client_id);
+    params.set('redirect_uri', uri);
+    params.set('nonce', randomBytes(24).toString('base64url'));
+    params.set('state', randomBytes(24).toString('base64url'));
+    const review = await (await post('/connect/review', { query: params.toString() }, otherCookie)).json();
+    const approval = await post(
+      '/connect/decision',
+      {
+        query: params.toString(),
+        review: review.review,
+        until: review.until,
+        allow: true,
+      },
+      otherCookie,
+    );
+    const returned = new URL((await approval.json()).redirect);
+    const exchanged = await service.handler(
+      new Request(issuer + '/connect/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          code: returned.searchParams.get('code')!,
+          grant_type: 'authorization_code',
+          code_verifier,
+          client_id: client.client_id,
+          redirect_uri: uri,
+        }),
+      }),
+    );
+    const token = (await exchanged.json()).id_token;
+    return (
+      await jwtVerify(token, createLocalJWKSet(jwks), {
+        issuer: issuer + '/connect',
+        audience: client.client_id,
+        algorithms: ['ES256'],
+      })
+    ).payload.sub;
+  }
+  expect(await signInToClient(registration.name, 'mobile', app.app_id)).toBe(payload.sub);
+  const different = await signInToClient('Lumi Notes', 'notes');
+  expect(different).toBeTruthy();
+  expect(different).not.toBe(payload.sub);
   expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
 });

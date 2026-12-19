@@ -115,15 +115,17 @@ export function createConnect(ports: Ports) {
   }
   async function liveSession(db: PoolClient, grant: Grant) {
     await ports.current(grant.account, grant.epoch);
-    const result = await db.query<{ authTime: number }>(
-      `SELECT s."authTime" FROM session s JOIN auth_client c ON c.client_id=s."clientId"
+    const result = await db.query<{ authTime: number; seed: string }>(
+      `SELECT s."authTime",u.connect_subject_seed AS seed FROM session s
+        JOIN auth_client c ON c.client_id=s."clientId"
+        JOIN "user" u ON u.id=s."userId"
         WHERE s.id=$1 AND s."userId"=$2 AND s."authnEpoch"=$3 AND s."expiresAt">clock_timestamp()
           AND NOT c.disabled AND NOT c.erasure_fenced AND c.first_party
         FOR SHARE OF s`,
       [grant.session, grant.account, grant.epoch],
     );
     if (!result.rows[0]) refused(401);
-    return result.rows[0].authTime;
+    return result.rows[0];
   }
   async function change(grant: Grant, allow: boolean) {
     const { account, client, revision } = grant;
@@ -179,8 +181,12 @@ export function createConnect(ports: Ports) {
         const state = await consent(db, account, client);
         if (!state.granted || state.pending || state.revision !== grant.revision) refused(403);
         await ports.current(app.owner);
-        const authTime = await liveSession(db, grant);
-        return work(db, mac('subject', [app.app_id, account]), authTime, app.redirect_uri);
+        const { authTime, seed } = await liveSession(db, grant);
+        // The account seed survives key rotation and is erased with the native user.
+        const sub = createHmac('sha256', seed)
+          .update(JSON.stringify(['rezics-connect-v1:subject', issuer, app.app_id]))
+          .digest('base64url');
+        return work(db, sub, authTime, app.redirect_uri);
       }),
     );
   }

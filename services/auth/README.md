@@ -3916,8 +3916,10 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   `redirect_uri`, `grant_type=authorization_code` and `code_verifier`. Verify the signed ES256 ID token,
   issuer, audience, expiration and nonce. The access token works only for `GET /connect/userinfo`
   with a Bearer header. Check its subject against the ID token. Both lifetimes are five minutes. There is
-  no refresh token. Keep the persistent Auth secret stable. It derives isolated keys for review, opaque
-  code and UserInfo envelopes and pairwise subjects. Changing it changes those subject identifiers.
+  no refresh token. The Auth secret derives isolated keys for review, opaque codes and UserInfo envelopes.
+  Each native user has an independent random `connect_subject_seed`. It keys the issuer and app ID for
+  a stable pairwise subject across platforms, reconnects and signing or envelope key rotations. Keep
+  this private field with the native user through restoration. Erasing the user erases the seed.
 - Only the newest code for a user and client is outstanding. Its digest lives on the exact native consent
   row and is consumed once under the issuance and consent locks. The encrypted envelope carries the
   reviewed session and revision. Neither consent nor the code grants a Kernel action. Security sends the
