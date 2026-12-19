@@ -163,6 +163,18 @@ async function click(text: string) {
     button(text).click();
   });
 }
+async function openCollectionChooser() {
+  expect(host.querySelector('[data-library-subject-links], [data-slot="subject-library-options"]')).toBeNull();
+  await act(async () => {
+    host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
+    await tick();
+  });
+  const options = window.document.querySelector<HTMLElement>('[data-slot="subject-library-options"]')!;
+  expect(options.querySelector('[data-library-subject-links]')).not.toBeNull();
+  const panel = options.querySelector<HTMLDetailsElement>('[data-public-collections]')!;
+  panel.open = true;
+  return panel;
+}
 async function submit(selector: string) {
   await act(async () => {
     const form = window.document.querySelector(selector);
@@ -243,31 +255,31 @@ test('eight launch locales distinguish public total, page rows, empty and exhaus
 });
 
 test('a Subject reader continues three public pages, adds a later curated Collection, and returns', async () => {
+  props = { ...props, presentation: 'detail' };
   await paint();
-  expect(host.textContent).toContain(m.library_subject_public_collections({ count: 50 }));
-  expect(host.textContent).toContain(m.library_subject_page_rows({ count: 20 }));
-  expect(host.textContent).not.toContain(m.library_subject_public_collections({ count: 20 }));
-  expect(host.querySelector(`a[href="/ja/collections/pub-1-0"]`)).not.toBeNull();
+  const panel = await openCollectionChooser();
+  expect(panel.textContent).toContain(m.library_subject_public_collections({ count: 50 }));
+  expect(panel.textContent).toContain(m.library_subject_page_rows({ count: 20 }));
+  expect(panel.textContent).not.toContain(m.library_subject_public_collections({ count: 20 }));
+  expect(panel.querySelectorAll('a[href="/ja/collections/pub-1-0"]')).toHaveLength(1);
   await click(m.library_subject_continuation_next());
   expect(publics[0]!.data).toEqual({ subjectId: subject.id, cursor: 'cursor-2' });
   await act(async () => publics[0]!.resolve(publicPage(2, 'cursor-3')));
-  expect(host.textContent).toContain('Public 2-0');
-  expect(host.textContent).not.toContain('Public 1-0');
+  expect(panel.textContent).toContain('Public 2-0');
+  expect(panel.textContent).not.toContain('Public 1-0');
   await click(m.library_subject_continuation_next());
   await act(async () => publics[1]!.resolve(publicPage(3, null, 10)));
-  expect(host.textContent).toContain('Public 3-0');
-  expect(host.textContent).toContain(m.library_subject_page_rows({ count: 10 }));
-  expect(host.textContent).toContain(m.library_subject_continuation_exhausted());
-  const panel = host.querySelector<HTMLDetailsElement>('[data-public-collections]')!;
-  panel.open = true;
+  expect(panel.textContent).toContain('Public 3-0');
+  expect(panel.textContent).toContain(m.library_subject_page_rows({ count: 10 }));
+  expect(panel.textContent).toContain(m.library_subject_continuation_exhausted());
   await click(m.library_subject_continuation_previous());
   expect(publics[2]!.data).toEqual({ subjectId: subject.id, cursor: 'cursor-2' });
-  expect(host.textContent).not.toContain('Public 3-0');
+  expect(panel.textContent).not.toContain('Public 3-0');
   expect([...panel.querySelectorAll('button')].every((node) => node.disabled)).toBe(true);
   await act(async () => publics[2]!.resolve(publicPage(2, 'cursor-3', 1)));
-  expect(host.textContent).toContain('Public 2-0');
+  expect(panel.textContent).toContain('Public 2-0');
   expect(window.document.activeElement).toBe(panel.querySelector('h3'));
-  expect(host.textContent).toContain(m.library_subject_public_collections({ count: 50 }));
+  expect(panel.textContent).toContain(m.library_subject_public_collections({ count: 50 }));
   expect(
     [...panel.querySelectorAll('button')].some(
       (node) => node.textContent === m.library_subject_continuation_previous(),
@@ -277,9 +289,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(publics[3]!.data).toEqual({ subjectId: subject.id });
   await act(async () => publics[3]!.resolve(publicPage(1, null)));
   expect(publics).toHaveLength(4);
-  await act(async () => {
-    host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
-  });
+  panel.open = false;
   await submit('form:has(input[name="slot"])');
   expect(pickers[0]!.data).toEqual({ subjectId: subject.id });
   await act(async () =>
@@ -290,9 +300,9 @@ test('a Subject reader continues three public pages, adds a later curated Collec
       provenance: { viewer: 'A', csrfToken: 'csrf-A' },
     }),
   );
-  expect(host.textContent).toContain('Owned 1');
-  expect(host.textContent).not.toContain('Owned 2');
-  expect(host.textContent).not.toContain('Owned 3');
+  expect(window.document.body.textContent).toContain('Owned 1');
+  expect(window.document.body.textContent).not.toContain('Owned 2');
+  expect(window.document.body.textContent).not.toContain('Owned 3');
   await click(m.library_subject_continuation_next());
   expect(pickers[1]!.data).toEqual({ subjectId: subject.id, cursor: 'owned-2' });
   await act(async () =>
@@ -313,7 +323,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
     }),
   );
   await act(async () => window.document.querySelector<HTMLButtonElement>('button[data-collection-inspect]')!.click());
-  expect(host.textContent).toContain(m.library_destination_curator_unavailable());
+  expect(window.document.body.textContent).toContain(m.library_destination_curator_unavailable());
   expect(members).toHaveLength(0);
   await click(m.library_destination_choose());
   expect(members).toHaveLength(0);
@@ -326,9 +336,9 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   });
   const sealed = members[0]!.data;
   await act(async () => members[0]!.resolve({ result: 'added' }));
-  expect(host.textContent).toContain(m.library_subject_collection_added());
-  expect(host.querySelector(`a[href="/ja/collections/${id(141)}"]`)).not.toBeNull();
-  const returnLink = [...host.querySelectorAll('a')].find(
+  expect(window.document.body.textContent).toContain(m.library_subject_collection_added());
+  expect(window.document.querySelector(`a[href="/ja/collections/${id(141)}"]`)).not.toBeNull();
+  const returnLink = [...window.document.querySelectorAll('a')].find(
     (node) => node.textContent?.trim() === m.library_subject_return_reader(),
   );
   expect(returnLink?.getAttribute('href')).toBe(subjectSlotReturnTo(reader, subject, 'ja'));
@@ -395,28 +405,28 @@ test('public recovery uses the current origin, keeps sparse pages and retires la
 });
 
 test('empty continuing pages, expired cursors, denied add and original retry stay explicit', async () => {
+  props = { ...props, presentation: 'book' };
   await paint({
     ...baseline(),
     publicCollections: [],
     publicCollectionsNext: 'sparse',
     publicCollectionsCount: { kind: 'unknown' },
   });
-  expect(host.textContent).toContain(m.library_subject_public_collections_unknown());
-  expect(host.textContent).not.toContain(m.library_subject_public_collections({ count: 0 }));
-  expect(host.textContent).toContain(m.library_subject_public_empty_page());
+  const panel = await openCollectionChooser();
+  expect(panel.textContent).toContain(m.library_subject_public_collections_unknown());
+  expect(panel.textContent).not.toContain(m.library_subject_public_collections({ count: 0 }));
+  expect(panel.textContent).toContain(m.library_subject_public_empty_page());
   await click(m.library_subject_continuation_next());
   await act(async () =>
     publics[0]!.resolve({ state: 'expired', collections: null, next: null, count: { kind: 'unknown' } }),
   );
-  expect(host.textContent).toContain(m.library_subject_continuation_expired());
-  expect(host.textContent).not.toContain('Public 1-0');
+  expect(panel.textContent).toContain(m.library_subject_continuation_expired());
+  expect(panel.textContent).not.toContain('Public 1-0');
   await click(m.library_subject_continuation_restart());
   expect(publics[1]!.data).toEqual({ subjectId: subject.id });
   await act(async () => publics[1]!.resolve(publicPage(1, null, 0, { kind: 'exact', value: 0 })));
-  expect(host.textContent).toContain(m.library_subject_no_public_collections());
-  await act(async () => {
-    host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
-  });
+  expect(panel.textContent).toContain(m.library_subject_no_public_collections());
+  panel.open = false;
   await submit('form:has(input[name="slot"])');
   await act(async () =>
     pickers[0]!.resolve({
@@ -465,9 +475,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
 
 test('sign-out and Subject replacement retire private chooser work and keep a public list', async () => {
   await paint();
-  await act(async () => {
-    host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
-  });
+  await openCollectionChooser();
   await submit('form:has(input[name="slot"])');
   await act(async () =>
     pickers[0]!.resolve({
@@ -511,8 +519,9 @@ test('sign-out and Subject replacement retire private chooser work and keep a pu
     publicCollectionsNext: null,
     publicCollectionsCount: { kind: 'exact', value: 1 },
   });
-  expect(host.textContent).toContain('Public 9-0');
-  expect(host.textContent).not.toContain('Public 1-0');
+  const replacement = await openCollectionChooser();
+  expect(replacement.textContent).toContain('Public 9-0');
+  expect(replacement.textContent).not.toContain('Public 1-0');
 });
 
 test('subject collection pages stay O(page) at 32, 256 and 2048 Collections', async () => {

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { formatCount, type Count } from '../count';
 
@@ -64,7 +65,7 @@ function AudienceStatusItem({
   const label = count.relation === 'exact' && count.value === 1 ? one : many;
   const visible = portraits?.slice(0, count.relation === 'exact' ? Math.min(count.value, 3) : 3);
   return (
-    <li className="flex min-w-0 items-center gap-3">
+    <li className="flex min-w-0 items-center gap-3 @max-[32rem]/audience:flex-col @max-[32rem]/audience:gap-1.5 @max-[32rem]/audience:text-center">
       {!!visible?.length && (
         <AvatarGroup aria-hidden="true" className="shrink-0 -space-x-2.5">
           {visible.map((portrait) => (
@@ -79,7 +80,15 @@ function AudienceStatusItem({
   );
 }
 
-export function WorkAudienceStatus({ subjectId, locale }: { subjectId: string; locale: string }) {
+export function WorkAudienceStatus({
+  subjectId,
+  locale,
+  horizontal = false,
+}: {
+  subjectId: string;
+  locale: string;
+  horizontal?: boolean;
+}) {
   const audience = useContext(WorkAudienceContext)?.get(subjectId);
   if (!audience?.current && !audience?.intent) return null;
   const { current, intent, activity } = audience;
@@ -90,7 +99,13 @@ export function WorkAudienceStatus({ subjectId, locale }: { subjectId: string; l
       data-slot="work-audience-status"
       aria-label={labels.status({}, { locale: locale as never })}
       lang={locale}
-      className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4 border-y border-border py-4 text-sm sm:py-5"
+      className={cn(
+        'grid min-w-0 gap-4 border-y border-border text-sm',
+        horizontal
+          ? '@container/audience items-center py-3'
+          : 'grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] py-4 sm:py-5',
+        horizontal && current && intent && 'grid-cols-2',
+      )}
     >
       {current && <AudienceStatusItem group={current} labels={labels.current} locale={locale} />}
       {intent && <AudienceStatusItem group={intent} labels={labels.intent} locale={locale} />}

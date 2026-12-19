@@ -26,6 +26,7 @@ export type PublicCollectionsRead = {
 };
 
 export function PublicCollectionsPanel({
+  inline = false,
   locale,
   collections,
   next,
@@ -33,6 +34,7 @@ export function PublicCollectionsPanel({
   current,
   readPage,
 }: {
+  inline?: boolean;
   locale: string;
   collections: PublicCollectionRow[] | null;
   next: string | null;
@@ -102,14 +104,25 @@ export function PublicCollectionsPanel({
   return (
     <details data-public-collections className="relative">
       <summary
-        className={buttonVariants({ variant: 'outline', className: `${controlClass} cursor-pointer list-none` })}
+        className={buttonVariants({
+          variant: 'outline',
+          className: inline
+            ? 'ui-control-sm h-auto w-full cursor-pointer list-none py-2 whitespace-normal wrap-anywhere'
+            : `${controlClass} cursor-pointer list-none`,
+        })}
       >
         {total.kind === 'exact'
           ? m.library_subject_public_collections({ count: total.value })
           : m.library_subject_public_collections_unknown()}
       </summary>
-      <div className="absolute end-0 z-20 mt-2 w-80 max-w-[90vw] space-y-3 rounded-xl border border-border bg-background p-4 shadow-xl">
-        <h3 ref={heading} tabIndex={-1} className="text-sm font-medium">
+      <div
+        className={
+          inline
+            ? 'mt-3 min-w-0 space-y-3 wrap-anywhere'
+            : 'absolute end-0 z-20 mt-2 w-80 max-w-[90vw] space-y-3 rounded-xl border border-border bg-background p-4 shadow-xl'
+        }
+      >
+        <h3 ref={heading} tabIndex={-1} className={inline ? 'sr-only focus:not-sr-only' : 'text-sm font-medium'}>
           {total.kind === 'exact'
             ? m.library_subject_public_collections({ count: total.value })
             : m.library_subject_public_collections_unknown()}
@@ -213,17 +226,6 @@ export function PublicCollectionsPanel({
             {m.library_subject_continuation_exhausted()}
           </p>
         ) : null}
-        {rows.length
-          ? rows.map((collection) => (
-              <a
-                key={`return-${collection.id}`}
-                className={buttonVariants({ variant: 'link', className: 'sr-only' })}
-                href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(collection.id)}`}
-              >
-                {collection.title}
-              </a>
-            ))
-          : null}
       </div>
     </details>
   );

@@ -208,6 +208,7 @@ const fake = Bun.serve({
             curator: { id: 'bob', handle: 'grace', displayName: 'Grace Hopper' },
           },
         ],
+        count: { value: 1, exact: true },
         next: null,
       });
     return json(problem(404, 'not_found'), 404);
@@ -345,14 +346,6 @@ test(
       expect(put.key).toMatch(/^[0-9a-f-]{36}$/i);
       expect(put.body).toEqual({ state: 'in_progress' });
       expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
-      await page.getByRole('button', { name: /add to collection/i }).click();
-      const links = page.locator('[data-library-subject-links]');
-      expect(await links.getByRole('link', { name: /start progress/i }).getAttribute('href')).toBe(
-        `/library/progress?subjectId=${subjectId}`,
-      );
-      expect(await links.getByRole('link', { name: /your copies/i }).getAttribute('href')).toBe(
-        `/library/copies?subjectId=${subjectId}`,
-      );
     } finally {
       releaseWrite?.();
       await closeContext(page.context());
@@ -554,7 +547,7 @@ test(
     const { page } = await open(`/en/subjects/${subjectId}`);
     try {
       await page.getByRole('button', { name: /add to collection/i }).click();
-      const menu = page.getByRole('menu');
+      const menu = page.getByRole('dialog', { name: /add to collection/i });
       await menu.getByRole('button', { name: /load collections/i }).click();
       await menu.getByRole('button', { name: /^Inspect my shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
@@ -592,7 +585,7 @@ test(
         (call) => call.method === 'GET' && call.path === `/v1/subjects/${subjectId}/collections`,
       )!;
       expect(new URLSearchParams(read.query).get('view')).toBe('FULL');
-      expect(new URLSearchParams(read.query).get('limit')).toBe('100');
+      expect(new URLSearchParams(read.query).get('limit')).toBe('20');
     } finally {
       await closeContext(page.context());
     }
@@ -601,19 +594,24 @@ test(
 );
 
 test(
-  'a person starts progress or sees their copies of the subject from its page',
+  'the collection chooser holds progress, copies and the public list together',
   async () => {
     reset();
     const { page, origin } = await open(`/en/subjects/${subjectId}`);
     try {
+      expect(await page.locator('[data-library-subject-links], [data-slot="subject-library-options"]').count()).toBe(0);
       await page.getByRole('button', { name: /add to collection/i }).click();
-      const links = page.locator('[data-library-subject-links]');
+      const chooser = page.getByRole('dialog', { name: /add to collection/i });
+      const links = chooser.locator('[data-library-subject-links]');
       expect(await links.getByRole('link', { name: /start progress/i }).getAttribute('href')).toBe(
         `/library/progress?subjectId=${subjectId}`,
       );
       expect(await links.getByRole('link', { name: /your copies/i }).getAttribute('href')).toBe(
         `/library/copies?subjectId=${subjectId}`,
       );
+      const publicList = chooser.locator('[data-public-collections]');
+      await publicList.locator('summary').click();
+      expect(await publicList.innerText()).toContain('Shared shelf');
       expect(new URL(page.url()).origin).toBe(origin);
     } finally {
       await closeContext(page.context());

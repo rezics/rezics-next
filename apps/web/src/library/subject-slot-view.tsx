@@ -1,4 +1,3 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
@@ -108,8 +107,7 @@ const primaryClass = buttonVariants({ variant: 'default', className: 'ui-control
 const linkClass = 'text-sm text-primary underline-offset-4 hover:underline';
 const personalLinkClass = cn(
   buttonVariants({ variant: 'outline', size: 'sm' }),
-  'ui-control-sm min-w-0 py-1 text-center focus-visible:ring-2 focus-visible:ring-ring',
-  'max-sm:flex-1',
+  'ui-control-sm h-auto min-w-0 flex-1 py-1 text-center text-balance whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
 );
 const labelButtonClass = 'ui-control min-w-0';
 const labelChoiceClass = 'ui-control-sm w-full min-w-0 justify-start text-start';
@@ -1774,17 +1772,14 @@ function SubjectLibrarySlotView({
       {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
     </a>
   );
-  const libraryOptions = (!bookLayout || presentation === 'detail') && (
+  const showChooser = data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
+  const libraryOptions = (
     <>
       {data.session === 'signed-in' ? (
         <nav
           data-library-subject-links
           aria-label={m.library_subject_more_options()}
-          className={cn(
-            'flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full',
-            // The end-aligned collections popup needs a full row when it wraps below these links.
-            'max-sm:[&+[data-public-collections]]:w-full',
-          )}
+          className="flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full"
         >
           <Exposure operation="progress_session.create">
             <Link
@@ -1813,6 +1808,7 @@ function SubjectLibrarySlotView({
       {data.publicCollections !== null || data.publicCollectionsCount ? (
         <Exposure operation="subject_collection.list">
           <PublicCollectionsPanel
+            inline={showChooser}
             key={`${subject.id}:${locale}`}
             locale={locale}
             collections={data.publicCollections}
@@ -1867,42 +1863,113 @@ function SubjectLibrarySlotView({
           />
         </noscript>
       ) : null}
-      {canChooseState ? (
-        <Exposure operation="library_entry.put">
-          <form
-            method="get"
-            action={action}
-            onSubmit={(event) => event.preventDefault()}
-            className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
-          >
-            <input type="hidden" name="subjectId" value={subject.id} />
-            {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
-            {typeof entry?.incarnationId === 'string' ? (
-              <input type="hidden" name="incarnationId" value={entry.incarnationId} />
-            ) : null}
-            <SubjectEntryStateReview
-              subject={subject}
-              entry={entry}
-              receivedLabel={entryStateLabel}
-              bookLayout={bookLayout}
-              readAction={readAction}
-              stateOptions={stateOptions}
-              canRemove={entryDeleteAdmitted && removalConflictObservation.current === null}
-              originKey={entryReviewOrigin}
-              lifetime={entryLifetime}
-              disabled={!hydrated || !data.csrfToken || !entryPutAdmitted}
-              busy={pending}
-              uncertain={uncertainEntry.current !== null}
-              conflict={entryConflict}
-              onSave={saveReviewedEntry}
-              onRemove={openEntryRemovalReview}
-              onDismissConflict={() => setEntryConflict(null)}
+      <div
+        data-slot="library-primary-actions"
+        className={bookLayout ? 'grid min-w-0 auto-cols-fr items-start gap-3 empty:hidden' : 'contents'}
+      >
+        {canChooseState ? (
+          <Exposure operation="library_entry.put">
+            <form
+              method="get"
+              action={action}
+              onSubmit={(event) => event.preventDefault()}
+              className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
+            >
+              <input type="hidden" name="subjectId" value={subject.id} />
+              {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
+              {typeof entry?.incarnationId === 'string' ? (
+                <input type="hidden" name="incarnationId" value={entry.incarnationId} />
+              ) : null}
+              <SubjectEntryStateReview
+                subject={subject}
+                entry={entry}
+                receivedLabel={entryStateLabel}
+                bookLayout={bookLayout}
+                readAction={readAction}
+                stateOptions={stateOptions}
+                canRemove={entryDeleteAdmitted && removalConflictObservation.current === null}
+                originKey={entryReviewOrigin}
+                lifetime={entryLifetime}
+                disabled={!hydrated || !data.csrfToken || !entryPutAdmitted}
+                busy={pending}
+                uncertain={uncertainEntry.current !== null}
+                conflict={entryConflict}
+                onSave={saveReviewedEntry}
+                onRemove={openEntryRemovalReview}
+                onDismissConflict={() => setEntryConflict(null)}
+              />
+            </form>
+          </Exposure>
+        ) : (
+          readAction
+        )}
+
+        {showChooser ? (
+          <Exposure operation="collection.list">
+            <Menu
+              title={m.library_subject_add_collection()}
+              closeOnNavigation
+              trigger={
+                <Button
+                  data-add-to-collection
+                  data-book-action={bookLayout ? 'collection' : undefined}
+                  type="button"
+                  variant="outline"
+                  className={
+                    bookLayout
+                      ? 'h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5'
+                      : 'ui-control'
+                  }
+                >
+                  {bookLayout ? (
+                    <span className="min-w-0 truncate">{m.library_subject_add_collection()}</span>
+                  ) : (
+                    m.library_subject_add_collection()
+                  )}
+                </Button>
+              }
+              entries={[]}
+              content={
+                <CollectionChooserPanel
+                  key={collectionLifetime.seed}
+                  shelfOptions={libraryOptions}
+                  subject={subject}
+                  locale={locale}
+                  action={action}
+                  readerHref={returnTo}
+                  csrfToken={data.csrfToken}
+                  admitted={memberCreateAdmitted}
+                  hydrated={hydrated}
+                  loaded={collectionsLoaded}
+                  collections={collections}
+                  next={collectionsNext}
+                  problem={collectionsProblem}
+                  pending={memberFlight.current}
+                  addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
+                  current={() => collectionLifetime.current('collection.list')}
+                  readPage={readChooserPage}
+                  onSelect={(target) => {
+                    if (uncertainMember.current) return;
+                    chooserTargetRef.current = target;
+                    setChooserTarget(target);
+                  }}
+                  onConfirm={(collectionId) => void addToCollection(collectionId)}
+                />
+              }
             />
-          </form>
-        </Exposure>
-      ) : (
-        readAction
-      )}
+          </Exposure>
+        ) : data.session === 'signed-out' ? (
+          <Exposure operation="library_entry.put">
+            <a
+              data-library-sign-in
+              className={reading ? buttonClass : primaryClass}
+              href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
+            >
+              {m.library_sign_in()}
+            </a>
+          </Exposure>
+        ) : null}
+      </div>
 
       {savedState ? (
         <div data-slot="book-library-save-result" className="flex min-w-0 flex-wrap items-center gap-x-3">
@@ -2040,81 +2107,7 @@ function SubjectLibrarySlotView({
         </Button>
       ) : null}
 
-      {data.session === 'signed-in' && (!hydrated || collectionLifetime.current()) ? (
-        <Exposure operation="collection.list">
-          <Menu
-            title={m.library_subject_add_collection()}
-            closeOnNavigation
-            trigger={
-              <Button
-                data-add-to-collection
-                data-book-action={bookLayout ? 'collection' : undefined}
-                type="button"
-                variant="outline"
-                className={
-                  bookLayout
-                    ? 'h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5'
-                    : 'ui-control'
-                }
-              >
-                {bookLayout ? (
-                  <span className="min-w-0 truncate">{m.library_subject_add_collection()}</span>
-                ) : (
-                  m.library_subject_add_collection()
-                )}
-              </Button>
-            }
-            entries={[]}
-            content={
-              <CollectionChooserPanel
-                key={collectionLifetime.seed}
-                subject={subject}
-                locale={locale}
-                action={action}
-                readerHref={returnTo}
-                csrfToken={data.csrfToken}
-                admitted={memberCreateAdmitted}
-                hydrated={hydrated}
-                loaded={collectionsLoaded}
-                collections={collections}
-                next={collectionsNext}
-                problem={collectionsProblem}
-                pending={memberFlight.current}
-                addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
-                current={() => collectionLifetime.current('collection.list')}
-                readPage={readChooserPage}
-                onSelect={(target) => {
-                  if (uncertainMember.current) return;
-                  chooserTargetRef.current = target;
-                  setChooserTarget(target);
-                }}
-                onConfirm={(collectionId) => void addToCollection(collectionId)}
-              />
-            }
-          />
-        </Exposure>
-      ) : data.session === 'signed-out' ? (
-        <Exposure operation="library_entry.put">
-          <a
-            data-library-sign-in
-            className={reading ? buttonClass : primaryClass}
-            href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
-          >
-            {m.library_sign_in()}
-          </a>
-        </Exposure>
-      ) : null}
-
-      {presentation === 'detail'
-        ? (data.session === 'signed-in' || data.publicCollections !== null || !!data.publicCollectionsCount) && (
-            <details data-slot="subject-library-options" className="min-w-0 text-sm">
-              <NativeDisclosureSummary className="mx-auto flex w-fit cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
-                {m.library_subject_more_options()}
-              </NativeDisclosureSummary>
-              <div className="flex min-w-0 flex-wrap justify-center gap-2 pt-2">{libraryOptions}</div>
-            </details>
-          )
-        : libraryOptions}
+      {!showChooser && libraryOptions}
       {data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">

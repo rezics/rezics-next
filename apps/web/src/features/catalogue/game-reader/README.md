@@ -5,7 +5,10 @@ the current item. The artwork inspector supports zoom, image navigation, credits
 return. Video playback requires a deliberate choice. Put the cover in the narrower column beside the gallery,
 or in the artwork space when the work has no gallery. Keep the studio, public score, short description, tags,
 form, platforms and first release date together. On phones the title precedes the gallery and summary.
-Library actions and public audience figures stay above the tabs. The common review section owns personal
+Above the tabs, align a single strip of current players and wish-list counts with the wide gallery column.
+Place the two [Library actions](../../../library/subject-collection-journey.md#placement-on-subject-pages)
+side by side in the narrower right column. On phones the audience strip precedes the action pair.
+The common review section owns personal
 ratings and the invitation to write a review.
 
 The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.

@@ -70,14 +70,14 @@ export function GameLeadLayout({
           </div>
         </div>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-3 empty:hidden">
+      <div className={cn(gameColumns, 'items-center gap-y-3')}>
+        {audience && <div className="min-w-0 empty:hidden">{audience}</div>}
         <div
           data-slot="subject-primary-actions"
-          className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden [&_section:has([data-add-to-collection])]:grid-cols-2 [&_[data-slot=subject-library-options]]:col-span-full [&_[data-slot=book-library-save-result]]:col-span-full [&_[data-subject-labels]]:col-span-full"
+          className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-1 [&_[data-slot=library-primary-actions]:has([data-entry-state-trigger])]:grid-flow-col"
         >
           {actions}
         </div>
-        {audience && <div className="min-w-0 empty:hidden">{audience}</div>}
       </div>
     </header>
   );

@@ -206,18 +206,13 @@ type Story = StoryObj<typeof meta>;
 async function libraryLinks(canvasElement: HTMLElement, id: string) {
   const locale = getLocale();
   const title = gameSummary(id, locale).label.value;
-  const group = await waitFor(
-    () => {
-      const nav = [...canvasElement.querySelectorAll<HTMLElement>('nav')].find(
-        (item) => item.getAttribute('aria-label') === m.library_subject_more_options(),
-      );
-      if (!nav) throw new Error('Waiting for Library actions');
-      return nav;
-    },
-    { timeout: 15_000 },
-  );
-  const more = group.closest('details');
-  if (more && !more.open) await userEvent.click(more.querySelector('summary')!);
+  const label = m.library_subject_add_collection();
+  const trigger = await within(canvasElement).findByRole('button', { name: label }, { timeout: 15_000 });
+  const lead = trigger.closest<HTMLElement>('[data-game-lead]')!;
+  await expect(lead.querySelector('[data-slot="subject-library-options"], [data-library-subject-links]')).toBeNull();
+  await userEvent.click(trigger);
+  const chooser = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: label });
+  const group = await within(chooser).findByRole('navigation', { name: m.library_subject_more_options() });
   const actions = within(group);
   const progress = actions.getByRole('link', { name: m.library_subject_start_progress() });
   const copies = actions.getByRole('link', { name: m.library_subject_your_copies() });
@@ -250,9 +245,21 @@ export const Main: Story = {
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="game-cover"]')).toBeVisible();
     await expect(lead.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(lead.getByRole('list', { name: m.work_audience_playing_status() })).toHaveTextContent(
+    const audience = lead.getByRole('list', { name: m.work_audience_playing_status() });
+    await expect(audience).toHaveTextContent(
       m.work_audience_wishlist({ count: new Intl.NumberFormat(getLocale()).format(38210) }),
     );
+    const state = await lead.findByRole('combobox', { name: m.library_subject_entry() });
+    const collection = await lead.findByRole('button', { name: m.library_subject_add_collection() });
+    const [playing, wishlist] = within(audience).getAllByRole('listitem');
+    await expect(playing!.getBoundingClientRect().right).toBeLessThanOrEqual(wishlist!.getBoundingClientRect().left);
+    await expect(state.getBoundingClientRect().right).toBeLessThanOrEqual(collection.getBoundingClientRect().left);
+    if (canvasElement.ownerDocument.defaultView!.matchMedia('(min-width: 64rem)').matches) {
+      await expect(audience.getBoundingClientRect().right).toBeLessThanOrEqual(state.getBoundingClientRect().left);
+      await expect(Math.abs(state.getBoundingClientRect().top - collection.getBoundingClientRect().top)).toBeLessThan(
+        2,
+      );
+    }
     const packages = await within(canvasElement).findByRole('heading', { name: m.game_overview_editions() });
     const section = packages.closest('section')!;
     await expect(
