@@ -256,8 +256,15 @@ export const routes: FakeRoute[] = [
       if (body.text === 'Mira restart' && body.cursor) return { status: 409, code: 'search_restart_required' };
       if (body.text === 'Mira restart') return { status: 200, ...structuredClone(discoveryExample) };
       if (body.text === 'Mira closed') return { status: 403, code: 'platform_closed' };
-      if (body.text === 'Mira' || (isRecord(body.text) && body.text.kind === 'term' && body.text.value === 'Mira'))
-        return { status: 200, ...structuredClone(discoveryExample) };
+      if (body.text === 'Mira' || (isRecord(body.text) && body.text.kind === 'term' && body.text.value === 'Mira')) {
+        const page = structuredClone(discoveryExample);
+        const clauses = isRecord(body.filter) ? body.filter.and : undefined;
+        const leaf =
+          Array.isArray(clauses) && typeof body.kindCountLeaf === 'number' ? clauses[body.kindCountLeaf] : undefined;
+        const kinds = isRecord(leaf) && isRecord(leaf.kind) ? leaf.kind.in : undefined;
+        if (Array.isArray(kinds)) page.hits = page.hits.filter((hit) => kinds.includes(hit.key.kind));
+        return { status: 200, ...page };
+      }
       if (body.text === 'Mira empty') return { status: 200, ...structuredClone(discoveryExample), hits: [] };
       if (body.text === 'Mira unavailable') return { status: 503, code: 'unavailable' };
       if (body.text === 'Mira preparing') return { status: 503, code: 'index_not_ready' };

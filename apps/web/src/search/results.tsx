@@ -269,14 +269,6 @@ export function ResultRow({
       titleLabel={titleMatch ? title : undefined}
       titleLang={label.lang}
       href={subjectLink}
-      linkPreview={{
-        title,
-        lang: label.lang,
-        subtitle: typeName.text,
-        description: description.text,
-        descriptionLang: description.lang,
-        visual: cover && !cover.withheld && <div className="w-20">{artwork}</div>,
-      }}
       forceOverlay={hit.storyOverlay ?? false}
       visual={
         <div

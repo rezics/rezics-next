@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { languageDisplayName } from './language-display-name';
 import { SearchTextMeaning } from './search-text-meaning';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -168,8 +170,10 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
                 <>
                   <p className="whitespace-pre-wrap break-words">{share.document.text}</p>
                   {share.document.syntax && <SearchTextMeaning query={share.document.text} locale={locale} />}
-                  <p>{share.document.languages.join(' → ')}</p>
-                  {share.document.sort && <p>{share.document.sort}</p>}
+                  <p>{share.document.languages.map((tag) => languageDisplayName(tag, locale)).join(' → ')}</p>
+                  {share.document.sort === 'rating' && <p>{m.search_sort_rating({}, options)}</p>}
+                  {share.document.sort === 'name' && <p>{m.character_person_sort_name({}, options)}</p>}
+                  {share.document.sort === 'relevance' && <p>{m.search_sort_relevance({}, options)}</p>}
                   <ul>
                     {share.selections.map((label, index) => (
                       <li key={index} lang={label.language}>
@@ -178,7 +182,9 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
                     ))}
                   </ul>
                   {share.document.filter && (
-                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">{share.document.filter}</pre>
+                    <NativeDisclosure label={m.search_context_technical_details({}, options)}>
+                      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">{share.document.filter}</pre>
+                    </NativeDisclosure>
                   )}
                 </>
               )}

@@ -139,6 +139,8 @@ test('selected Search identities retain exact operands, local keyboard actions a
       const selected = page.locator('[data-search-constraints]');
       await selected.waitFor();
       const links = selected.getByRole('link');
+      expect(await links.count()).toBe(2);
+      await selected.locator('[data-search-more-constraints] > summary').press('Enter');
       expect(await links.count()).toBe(11);
       const labels = await page.evaluate(() => (window as any).identity.labels());
       for (const label of Object.values(labels)) expect(await selected.textContent()).toContain(label as string);

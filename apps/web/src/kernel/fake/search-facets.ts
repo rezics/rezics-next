@@ -39,10 +39,12 @@ async function storySearch(
 ): Promise<KernelRecording | undefined> {
   const body = await requestBody(request);
   if (!body) return;
+  // Header submissions can carry the same literal term through the operator parser.
+  const text = isRecord(body.text) && body.text.kind === 'term' ? body.text.value : body.text;
   const general = recordings.search;
   if (
     general?.query === generalSearch.query &&
-    body.text === generalSearch.query &&
+    text === generalSearch.query &&
     body.representation === 'discovery-v1'
   ) {
     // Only the recorded public query and its exact Book shortcut have this result set.
@@ -59,11 +61,11 @@ async function storySearch(
       return;
     const languages = languageList(body.languages);
     const recording =
-      languages.map((tag) => recordings[`search-${tag}`]).find((page) => page?.query === body.text) ?? general;
+      languages.map((tag) => recordings[`search-${tag}`]).find((page) => page?.query === text) ?? general;
     if (recording.status !== 200) return recording;
     return { status: 200, ...bookSearchDiscoveryExample(recording, languages) };
   }
-  if (body.text === typedSearch.query) {
+  if (text === typedSearch.query) {
     return body.representation === 'discovery-v1'
       ? {
           ...bookSearchDiscoveryExample(typedSearch, languageList(body.languages)),
@@ -72,7 +74,7 @@ async function storySearch(
         }
       : ({ ...typedSearch, status: 200 } as KernelRecording);
   }
-  if (body.text === emptySearch.query) {
+  if (text === emptySearch.query) {
     return body.representation === 'discovery-v1'
       ? { status: 200, hits: [], kinds: { values: [], next: null }, next: emptySearch.next, as_of: emptySearch.as_of }
       : (emptySearch as KernelRecording);
