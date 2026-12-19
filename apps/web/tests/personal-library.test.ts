@@ -82,6 +82,7 @@ test('Personal Library preserves session-only progress and rows with unavailable
   const before = structuredClone(entries);
   const html = await personalLibrary({ state: 'loaded', entries, next: null });
   expect(html).toMatch(continueHeading);
+  expect(html.indexOf('data-continue-state="loaded"')).toBeLessThan(html.indexOf('id="tracked-entries-heading"'));
   // SSR has no private operation proof, even with anonymous exposure cached.
   expect(html).not.toContain(`href="/en/library/progress/${encodeURIComponent(session.id)}"`);
   expect(html).toContain('Retained activity');

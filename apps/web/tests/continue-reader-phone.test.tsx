@@ -154,6 +154,32 @@ function retry(host: HTMLElement) {
   return button;
 }
 
+test('Continue accepts independent measures and labels only the active primary unit', () => {
+  const row = page.subjects[1]!;
+  const session = { ...row.activeProgressSession!, unit: 'page', amount: '42', total: '150' };
+  const measures = [
+    {
+      unit: 'page',
+      amount: '42',
+      total: '150',
+      presentation: {
+        meaning: 'known',
+        unitLabel: 'pages',
+        structure: 'unverified',
+        recording: { state: 'unsupported' },
+      },
+    },
+    { unit: 'chapter', amount: '3', total: '8' },
+  ];
+  const receive = (values: unknown[]) =>
+    presentContinuePage({ subjects: [{ ...row, activeProgressSession: { ...session, measures: values } }], next: null });
+  expect(receive(measures)).toMatchObject({
+    state: 'loaded',
+    entries: [{ progress: { sessionId: session.id, unitLabel: 'pages', amount: '42', total: '150' } }],
+  });
+  expect(receive([...measures, { ...measures[1], privateNote: 'not disclosed' }])).toEqual({ state: 'unavailable' });
+});
+
 test('real Continue retains FULL order, historical decimals, literal zero, original session links and opaque navigation without render/focus reads', async () => {
   const calls: Request[] = [];
   const kernel = createKernelClient('https://kernel.example.test', {

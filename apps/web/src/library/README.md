@@ -149,7 +149,15 @@ extra reads, lookup, refill or enrichment authority.
 
 ## Saved hosted Book chapters
 
-Decision: Continue mounts one compact Books window alongside independent Entry progress, replacing at most 20 native
+The unfiltered first shelf page and Continue each mount one private chapter window. The shelf previews the
+newest window as a horizontally scrollable row. Continue owns full paging. Neither requires tracked entries or
+a progress session. Keep the saved language alongside the title and open the admitted chapter directly.
+Never join a chapter to a session based on work identity. An active session and a saved chapter can identify
+different versions, languages and positions. A session card opens its own record, and the Progress directory
+remains reachable even when Continue has no active works. For a multi-measure session the card uses the primary
+unit's supplied meaning and leaves the other measures in the record.
+
+Continue keeps chapter paging independent of active works, replacing at most 20 native
 checkpoint rows with at most eight accepted predecessor cursors. Books paging is local to the mounted visit and
 never changes the Entry cursor, URL, persistent storage or QueryClient page cache. Retry repeats the failed cursor;
 Refresh rereads the accepted page; opening the newest page deliberately starts without a cursor. A sparse or empty
@@ -257,7 +265,9 @@ Subject page owns the cover credit. A label shelf names the selection in its hea
 only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
 the clear action beside the result.
 
-Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
+On the unfiltered first page put saved chapters and active works before the tracked shelf. Keep summary counts
+with tracked entries, and limit empty copy to its own source. Filtered and later pages lead with their requested
+shelf and keep active works below it. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
 personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
 without a unit label keeps its exact amount, identifies unavailable unit meaning and omits the visual share.

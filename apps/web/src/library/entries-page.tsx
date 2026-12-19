@@ -189,6 +189,7 @@ export function PersonalLibraryPage({
   locale,
   display,
   cursor,
+  savedChapters,
   continueEntries,
   continueState,
   undo,
@@ -213,6 +214,7 @@ export function PersonalLibraryPage({
   locale: string;
   display: Display;
   cursor?: string;
+  savedChapters?: ReactNode;
   continueEntries?: ContinueEntry[];
   continueState?: ContinueView;
   undo?: LibraryRestoreReceipt;
@@ -295,6 +297,18 @@ export function PersonalLibraryPage({
   const heading = page.state
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
     : m.library_tracked_entries();
+  const landing = !effectiveCursor && !page.type && !page.state;
+  const activity = continueAbsent || !continueAdmitted ? null : (
+    <ContinueSection
+      {...(currentContinue ? { state: currentContinue } : continueEntries ? { entries: continueEntries } : {})}
+      onRetry={() => {
+        if (continueCurrent?.() ?? true) void resume.refresh();
+      }}
+      busy={resume.busy}
+      locale={locale}
+      density="small"
+    />
+  );
   function destinations(read: LibraryNavigationRead, notice?: ReactNode) {
     return (
       <>
@@ -315,6 +329,14 @@ export function PersonalLibraryPage({
               ) : null
             }
           />
+          <Exposure operation="progress_session.list">
+            <a
+              href={`/${locale}/library/progress`}
+              className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+            >
+              {m.library_progress_index_list_heading()}
+            </a>
+          </Exposure>
           <a
             href={assetShelfHref(locale)}
             className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
@@ -337,10 +359,7 @@ export function PersonalLibraryPage({
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div className="min-w-0">
           <PageHeading tabIndex={-1}>{m.library_heading()}</PageHeading>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {m.library_shelf_private()}
-            {summary ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{m.library_shelf_private()}</p>
         </div>
         {currentNavigation.collectionsState === 'unavailable' ||
         (acceptedNavigation && currentNavigation.collectionsState === 'preparing') ? (
@@ -351,10 +370,32 @@ export function PersonalLibraryPage({
           destinations(currentNavigation)
         )}
       </header>
-      {summary ? <ShelfSummaryNotice summary={summary} /> : null}
       {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
+      {landing ? savedChapters : null}
+      {landing ? activity : null}
+      {summary ? <ShelfSummaryNotice summary={summary} /> : null}
       <section hidden={!entriesAdmitted} aria-labelledby="tracked-entries-heading" className="min-w-0 space-y-4">
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-baseline">
+            <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
+              {heading}
+            </h2>
+            {summary && !page.state ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
+          </div>
+          {!emptyPage ? (
+            <SortControls
+              compact
+              locale={locale}
+              {...(page.state ? { state: page.state } : {})}
+              display={display}
+              sort={sort}
+              {...(presentation ? { presentation } : {})}
+              {...(isCurrent ? { isCurrent } : {})}
+              {...typeSearch}
+            />
+          ) : null}
+        </div>
         <div className="min-w-0" data-shelf-filters>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div
@@ -419,23 +460,6 @@ export function PersonalLibraryPage({
               </Exposure>
             ) : null}
           </div>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-          <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
-            {heading}
-          </h2>
-          {!emptyPage ? (
-            <SortControls
-              compact
-              locale={locale}
-              {...(page.state ? { state: page.state } : {})}
-              display={display}
-              sort={sort}
-              {...(presentation ? { presentation } : {})}
-              {...(isCurrent ? { isCurrent } : {})}
-              {...typeSearch}
-            />
-          ) : null}
         </div>
         {page.cursorReset ? <p role="status">{m.library_sort_restarted()}</p> : null}
         {page.readState ? (
@@ -594,19 +618,7 @@ export function PersonalLibraryPage({
           ) : null}
         </nav>
       </section>
-      {continueAbsent ? null : (
-        <div hidden={!continueAdmitted}>
-          <ContinueSection
-            {...(currentContinue ? { state: currentContinue } : continueEntries ? { entries: continueEntries } : {})}
-            onRetry={() => {
-              if (continueCurrent?.() ?? true) void resume.refresh();
-            }}
-            busy={resume.busy}
-            locale={locale}
-            density={display.size === 's' ? 'small' : display.size === 'l' ? 'large' : 'medium'}
-          />
-        </div>
-      )}
+      {landing ? null : activity}
     </div>
   );
 }
