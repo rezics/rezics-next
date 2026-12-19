@@ -229,7 +229,11 @@ export function presentNativeRealmHome(
       viewer: null,
       nativeObservation: observation,
       nativeSource: {
-        realm: { headRevisionId: page.realm.headRevisionId, presentation: selected },
+        realm: {
+          headRevisionId: page.realm.headRevisionId,
+          presentation: selected,
+          ...(page.realm.appIds ? { appIds: page.realm.appIds } : {}),
+        },
       },
     },
   };

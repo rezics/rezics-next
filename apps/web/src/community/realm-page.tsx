@@ -13,6 +13,7 @@ import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/co
 import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
+import { RealmApps } from './realm-apps';
 import { RealmManagementEntry } from './realm-management/entry';
 import {
   RealmPageLink,
@@ -691,6 +692,14 @@ function RealmHome({
   const hasCatalogue = hasRealmCatalogue(page.realm);
   const unconfiguredView = currentView !== undefined && isCatalogueView(currentView) && pageSource?.contextId === null;
   const pollAdmission = usePollDirectoryAdmission(showViews);
+  const selection = page.realm?.nativeSource?.realm;
+  const apps =
+    showCommunity && currentReader && !frozen && !orphaned && selection?.appIds?.length ? (
+      <RealmApps
+        key={JSON.stringify([lifetime?.scopeKey, page.realm.id, selection.headRevisionId, selection.appIds])}
+        appIds={selection.appIds}
+      />
+    ) : null;
   const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
   const sourceIsCurrent = lifetime ? () => lifetime.current() : undefined;
@@ -872,6 +881,7 @@ function RealmHome({
         {navigation?.view === 'home' && page.realm.credentialMode === 'session' && readingSchedule?.length ? (
           <NextReadingMeeting schedule={readingSchedule} navigation={navigation} locale={locale} />
         ) : null}
+        {!visit ? apps : null}
         {!showViews && readingSchedule !== undefined ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
@@ -917,6 +927,7 @@ function RealmHome({
                 <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
               ) : null}
               <RealmAboutPreview realm={page.realm} navigation={navigation} />
+              {apps}
             </FeedInformationSidebar>
           </CommunityFeedLayout>
         ) : null}
@@ -926,13 +937,17 @@ function RealmHome({
               {m.realm_view_about()}
             </h2>
             <RealmHomeDetails realm={page.realm} about />
+            {apps}
             {readingSchedule !== undefined ? (
               <ReadingScheduleView
                 schedule={readingSchedule}
                 locale={locale}
                 currentHref={localizedHref}
                 discussion={
-                  nativeReader && !waitingForReader && !orphaned && nativeObservation?.actions.participate === 'admitted'
+                  nativeReader &&
+                  !waitingForReader &&
+                  !orphaned &&
+                  nativeObservation?.actions.participate === 'admitted'
                     ? { realmId: page.realm.id, current: discussionControls.isCurrent }
                     : null
                 }

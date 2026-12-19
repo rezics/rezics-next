@@ -82,7 +82,7 @@ export type RealmHome = {
   nativeObservation?: NativeRealmHomeObservation;
   /** Original native heads and selected presentation, retained through route serialization. */
   nativeSource?: {
-    realm: Pick<NativeRealmHomePage['realm'], 'headRevisionId' | 'presentation'>;
+    realm: Pick<NativeRealmHomePage['realm'], 'headRevisionId' | 'presentation' | 'appIds'>;
   };
 };
 

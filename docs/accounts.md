@@ -487,6 +487,16 @@ The public [app directory](../apps/auth/README.md#app-directory) is opt-in for e
 Opening a service homepage grants no permissions. Unlisting one client leaves sign-in and existing connections
 intact. The app remains visible if another eligible client is still listed.
 
+A [Realm manager](../apps/web/src/community/realm-management/README.md) can select up to four listed
+apps for readers. Open **Settings** to add, reorder or remove them. Home and About resolve the current
+public listings. A reader opens the [app detail](../apps/auth/README.md#app-directory) to check the
+publisher, destination and policies before visiting. Withdrawing the last eligible listing hides the
+shortcut on the next read. The manager can remove its ID even while it is unavailable.
+
+This selection grants no member, publishing or automation rights. It sends no Realm membership,
+reading history or account identity to the app. Removing a shortcut leaves individual connections
+unchanged. Each person controls their own sign-in and sharing.
+
 A person can use REZICS to sign in to a service that uses no other REZICS product. A separate review shows
 the account, app, callback, test status and existing access. On approval the service receives a pairwise
 subject shared across clients of that app. Sign-in alone discloses no native account ID, membership,
@@ -511,7 +521,7 @@ Stopping access cannot recall a service’s saved copies. Removing the connectio
 its outstanding code and UserInfo capability. Connect never gives apps a Kernel bearer or changes the
 authentication floor. Other account-wide reductions keep the barrier rules below. [Protocol and review](../services/auth/README.md#developer-clients-and-sign-in-with-rezics)
 
-Public identity, personal data access, installation into an organization or Realm and autonomous operation
+Public identity, personal data access, Realm recommendations, installation with resource permissions and autonomous operation
 are independent decisions. The developer client does not create an automated account. Future data products
 must admit explicit actions, exact resources, duration and revocation before their permissions appear in
 a review. No automatic conversion of a sign-in into a data grant is permitted. A reader can also choose

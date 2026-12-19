@@ -1012,6 +1012,14 @@ The home route uses the public `homePageQuery` for anonymous mixed discovery. It
 
 Realm pages start with an anonymous read and use an admitted session for personal reads. The named route resolves its address and reads the Realm home. The UUID route resolves a current claimed address before redirecting. Protected reads use the Realm’s native authorization.
 
+[Realm app selection](src/community/realm-management/README.md) uses the current Realm revision.
+Home and About show shortcuts only during a current, readable visit. Each mounted selection makes one
+bounded, credential-free directory request for at most four app IDs. No selection means no request.
+The five-second lookup accepts up to 48 KiB, preserves order and rejects foreign or malformed listings.
+A directory outage leaves the Realm readable. Reopening a restored page rechecks the listings. Auth
+rechecks a single app again when a reader opens its details. Neither lookup sends Realm or reader data
+to a third-party service. [Directory transport cases](tests/realm-app-directory.test.ts)
+
 **Search params**: Every route that reads search params declares a Valibot schema in `validateSearch`, with defaults for missing or invalid values. A loader that depends on them declares `loaderDeps`.
 
 The search route keeps its schema in `search/search-params.ts`; its query key includes the locale and every validated read param, and its results page is `noindex, follow` without JSON-LD.

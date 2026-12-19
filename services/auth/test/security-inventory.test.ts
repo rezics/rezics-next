@@ -552,7 +552,18 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   const different = await signInToClient('Lumi Notes', 'notes');
   expect(different).toBeTruthy();
   expect(different).not.toBe(payload.sub);
-  expect((await directory()).apps).toHaveLength(2);
+  const published = (await directory()).apps;
+  expect(published).toHaveLength(2);
+  const selected = async (ids: string[]) => request('/connect/apps?' + ids.map((id) => 'app_id=' + id).join('&'), '');
+  const reversed = [published[1].app_id, published[0].app_id];
+  expect(await (await selected([reversed[0], randomUUID(), reversed[1]])).json()).toEqual({
+    apps: [published[1], published[0]],
+    next: null,
+  });
+  expect((await selected([app.app_id, app.app_id])).status).toBe(400);
+  expect((await selected(Array.from({ length: 5 }, () => randomUUID()))).status).toBe(400);
+  expect((await request('/connect/apps?after=' + reversed[1] + '&app_id=' + reversed[0], '')).status).toBe(400);
+  expect((await selected([client_id])).status).toBe(400);
   // A suspended client cannot remain a directory representative or sign in.
   const listing = await (await post('/developer/apps', { action: 'list' })).json();
   const mobile = listing.apps.find(
@@ -562,6 +573,7 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   const inspected = await reviewCandidate(database, mobile.client_id);
   await service.internal.reviewDeveloperApp({ ...inspected, decision: 'suspend', reason: 'policy' });
   expect((await directory()).apps).toHaveLength(1);
+  expect(await (await selected([app.app_id])).json()).toEqual({ apps: [], next: null });
   expect((await post('/developer/apps', { ...submit, client_id: mobile.client_id })).status).toBe(409);
   expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);

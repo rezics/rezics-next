@@ -15,6 +15,8 @@ exercise only the permissions they hold. Operators can open product capabilities
 - An organization keeps its app registrations through ownership changes. Members can test private clients.
   Current owners with management authority can work together and must revisit stale decisions. People can
   identify the publishing organization before signing in.
+- A Realm manager can feature listed apps. Readers can inspect a current listing before opening an
+  external service. Featuring an app grants it no access to a Realm or its members.
 - Registration, sign-in, sessions, recovery, step-up and account lifecycle work through real Auth and kernel Access.
 - The shared permission formula is exercised with each operand independently denying; anonymous, ordinary,
   automated, organization, suspended and revoked callers have the outcomes specified by the owner contracts.

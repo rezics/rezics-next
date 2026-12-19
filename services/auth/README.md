@@ -3959,7 +3959,11 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   client to testing. Suspension retires a published client permanently. Both require a fixed feedback category
   and clear listing consent. Resubmission, retirement or a listing change invalidates earlier snapshots.
   Public requests cannot approve clients or write operator feedback.
-- Public `GET /connect/apps` accepts only the optional UUID `after`. The partial directory index orders opted-in
+- Public `GET /connect/apps` takes either the optional UUID cursor `after` or one to four distinct
+  `app_id` values. The latter selects only those UUIDv4 keys through the same listing predicate and
+  publisher admission. Return the eligible subset in input order with `next:null`. Omit unavailable IDs
+  without distinguishing missing, suspended, unlisted and withdrawn apps. Reject mixed and duplicate
+  parameters. The partial directory index orders opted-in
   published clients by app and client. Read the first eligible client per app in UUID order with one extra app
   for lookahead. Bound each page to 20 apps, recheck each distinct publisher through Access and skip inactive
   owners. The cursor follows the last scanned app, so even an empty page may allow continuation. Return only

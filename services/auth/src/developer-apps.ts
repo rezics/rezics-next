@@ -1,6 +1,8 @@
 import {
   developerClientLimit as maxClients,
   developerPlatforms,
+  isDirectoryAppId,
+  directorySelectionLimit,
   developerClaims,
   validDeveloperClaims,
   developerPublication,
@@ -340,17 +342,29 @@ export async function appDirectory(
   pool: Pool,
   after: string | null,
   eligible: (owner: string, team: boolean) => Promise<DeveloperOrganization | null | false>,
+  selection?: string[],
 ) {
-  if (after !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(after)) refused();
+  if (after !== null && !isDirectoryAppId(after)) refused();
+  if (
+    selection &&
+    (after !== null ||
+      !selection.length ||
+      selection.length > directorySelectionLimit ||
+      !selection.every(isDirectoryAppId) ||
+      new Set(selection).size !== selection.length)
+  )
+    refused();
+  // The selected path uses at most four exact app keys on the listed-client index.
+  const filter = selection ? 'c.developer_app=ANY($1::uuid[])' : 'c.developer_app > $1::uuid';
   const { rows } = await pool.query<Registration>(
     `SELECT DISTINCT ON (c.developer_app) ${columns},${publisherColumns} FROM auth_client c
        JOIN auth_client_coverage v USING(client_id)
        WHERE c.developer_status='published' AND c.developer_publication->>'listed'='true'
          AND NOT c.disabled AND ${managed} AND v.ready
-         AND c.developer_app > $1::uuid
+         AND ${filter}
          AND NOT EXISTS (SELECT 1 FROM auth_client_reduction r WHERE r.client_id=c.client_id)
        ORDER BY c.developer_app,c.client_id LIMIT 21`,
-    [after ?? '00000000-0000-0000-0000-000000000000'],
+    [selection ?? after ?? '00000000-0000-0000-0000-000000000000'],
   );
   const apps: DirectoryApp[] = [];
   const owners = new Map<string, DeveloperOrganization | null | false>();
@@ -377,6 +391,10 @@ export async function appDirectory(
     if (organization === false || organization === undefined || app.team !== (organization !== null)) continue;
     const { homepage, privacy, support } = publication;
     apps.push({ organization, app_id: app.app_id, name: app.name, platform: app.platform, homepage, privacy, support });
+  }
+  if (selection) {
+    apps.sort((a, b) => selection.indexOf(a.app_id) - selection.indexOf(b.app_id));
+    return { apps, next: null };
   }
   return { apps, next: rows.length > 20 ? scanned[19]!.app_id : null };
 }

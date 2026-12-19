@@ -3070,17 +3070,23 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           }
           if (directory) {
             const after = url.searchParams.get('after');
-            if (url.searchParams.size !== (after === null ? 0 : 1)) throw new Denied(400);
+            const keys = url.searchParams.getAll('app_id');
+            if (url.searchParams.size !== keys.length + (after === null ? 0 : 1)) throw new Denied(400);
             return json(
-              await appDirectory(database, after, async (owner, team) => {
-                if (Date.now() >= deadline || request.signal.aborted) throw new Denied(503);
-                try {
-                  return await publisher(owner, team, undefined, deadline);
-                } catch (error) {
-                  if (error instanceof Denied && (error.status === 401 || error.status === 403)) return false;
-                  throw error;
-                }
-              }),
+              await appDirectory(
+                database,
+                after,
+                async (owner, team) => {
+                  if (Date.now() >= deadline || request.signal.aborted) throw new Denied(503);
+                  try {
+                    return await publisher(owner, team, undefined, deadline);
+                  } catch (error) {
+                    if (error instanceof Denied && (error.status === 401 || error.status === 403)) return false;
+                    throw error;
+                  }
+                },
+                keys.length ? keys : undefined,
+              ),
             );
           }
           if (path === '/connect/token') {

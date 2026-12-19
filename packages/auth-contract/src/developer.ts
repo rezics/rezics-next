@@ -106,6 +106,42 @@ export type DirectoryApp = { organization: DeveloperOrganization | null } & Pick
 > &
   Omit<DeveloperPublication, 'listed'>;
 
+export const directorySelectionLimit = 4;
+
+export function isDirectoryAppId(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(value)
+  );
+}
+
+export function directoryAppTarget(id: string): string {
+  if (!isDirectoryAppId(id)) throw new TypeError('Invalid directory application');
+  return '/apps?app_id=' + id;
+}
+
+export function validDirectoryApp(value: unknown): value is DirectoryApp {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).sort().join(',') !== 'app_id,homepage,name,organization,platform,privacy,support'
+  )
+    return false;
+  const { app_id, name, platform, organization, homepage, privacy, support } = value as Record<string, unknown>;
+  const links = developerPublication({ homepage, privacy, support, listed: true });
+  return (
+    isDirectoryAppId(app_id) &&
+    typeof name === 'string' &&
+    validDeveloperName(name) &&
+    developerPlatforms.some((key) => key === platform) &&
+    (organization === null || validDeveloperOrganization(organization)) &&
+    !!links &&
+    links.homepage === homepage &&
+    links.privacy === privacy &&
+    links.support === support
+  );
+}
+
 /** Only the operator can establish publisher control. These are syntax and same-origin checks. */
 export function developerPublicUrl(value: unknown, redirectUri?: string): string | null {
   if (typeof value !== 'string' || value.length > 256) return null;

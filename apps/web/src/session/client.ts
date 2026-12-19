@@ -44,7 +44,7 @@ function loopback(url: URL): boolean {
   return ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
 }
 
-function nativeTestTransport(env: SessionEnv, issuer: URL): URL | undefined {
+export function nativeTestTransport(env: Pick<SessionEnv, 'AUTH_TEST_LOOPBACK_ORIGIN'>, issuer: URL): URL | undefined {
   if (!env.AUTH_TEST_LOOPBACK_ORIGIN) return undefined;
   try {
     const transport = new URL(env.AUTH_TEST_LOOPBACK_ORIGIN);

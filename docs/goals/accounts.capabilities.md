@@ -33,6 +33,10 @@ development source changes. No integrated browser, native database or release ev
   returns only approved fields. Narrow access in [Manage sharing](../../apps/auth/README.md#manage-sharing),
   try an older revision and verify the five-minute limit from approval. Check the activity alert and ensure
   a grant for another client of the same app is unchanged.
+- In a writable Realm, choose two reviewed apps and change their order. Verify the original head cannot
+  replace a concurrent edit. On Home and About, confirm the exact listing opens without transmitting a
+  Realm or viewer ID. Unlist the last client of one app, refresh, verify the other shortcut remains,
+  and remove the unavailable selection. No connection or member privilege changes through this journey.
 - Run the [review command](../../services/auth/review-apps.md) against a disposable Auth deployment.
   Reject a publication, resubmit the same links, refuse the earlier approval and publish only the new
   submission. Check the exact links from the public directory and authorization page. Confirm unlisting
