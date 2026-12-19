@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { childCatalogues } from '../.storybook/catalogues.ts';
 import { publishStorybookMetadata } from '../scripts/storybook-metadata.ts';
 import { checkStorybookSite, stageStorybookSite } from '../scripts/storybook-publication.ts';
 import {
@@ -21,6 +22,7 @@ import {
 } from '../scripts/storybook-artifact.ts';
 
 const root = resolve(import.meta.dir, '../..');
+const catalogues = ['', ...childCatalogues.map(({ id }) => id)];
 
 function temporaryStore(): { directory: string; store: ReturnType<typeof createStorybookArtifactStore> } {
   mkdirSync(join(root, '.temp'), { recursive: true });
@@ -44,7 +46,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
   await writeFile(join(site, 'index.json'), '{"entries":{}}');
   await writeFile(join(site, 'iframe.html'), 'storybook');
   if (mode === 'full') {
-    for (const id of ['ui', 'launcher']) {
+    for (const { id } of childCatalogues) {
       await mkdir(join(site, id), { recursive: true });
       await writeFile(join(site, id, 'index.json'), '{"entries":{}}');
     }
@@ -55,6 +57,8 @@ test.each([
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
   'apps/launcher/src/renderer/installed-games.stories.tsx',
+  'apps/vault/src/stories/sync.stories.tsx',
+  'apps/vault/.storybook/main.ts',
   'apps/web/scripts/storybook-publication.ts',
   'apps/web/scripts/storybook-metadata.ts',
 ])('%s invalidates only the Storybook artifacts that use it', async (input) => {
@@ -83,6 +87,7 @@ test.each([
     expect(changed[0]).not.toBe(initial[0]);
     if (
       input.startsWith('apps/launcher/') ||
+      input.startsWith('apps/vault/') ||
       input.endsWith('storybook-publication.ts') ||
       input.endsWith('storybook-metadata.ts')
     )
@@ -251,7 +256,7 @@ test('shared APIs keep per-story Controls and examples, while extraction failure
   const source = join(directory, 'raw'),
     output = join(directory, 'public');
   try {
-    for (const id of ['', 'ui', 'launcher']) writeCatalogue(join(source, id));
+    for (const id of catalogues) writeCatalogue(join(source, id));
     stageStorybookSite(source, output);
     checkStorybookSite(output);
     const read = (path: string) => JSON.parse(readFileSync(join(output, path), 'utf8'));
@@ -300,9 +305,9 @@ test('publication keeps local debuggers private and rechecks oversized assets an
   const source = join(directory, 'raw');
   const output = join(directory, 'public');
   try {
-    for (const id of ['', 'ui', 'launcher']) writeCatalogue(join(source, id));
+    for (const id of catalogues) writeCatalogue(join(source, id));
     stageStorybookSite(source, output);
-    for (const id of ['', 'ui', 'launcher']) {
+    for (const id of catalogues) {
       expect(existsSync(join(source, id, 'manifests/components.html'))).toBe(true);
       expect(existsSync(join(output, id, 'manifests/components.html'))).toBe(false);
     }

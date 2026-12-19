@@ -7,6 +7,49 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+## Build from a source archive
+
+From a REZICS checkout, create `.temp/` and run `apps/vault/scripts/source.sh HEAD > .temp/vault.tar`. Replace `HEAD`
+with a commit to reproduce an earlier revision. The archive includes the Vault clients, shared UI,
+Rust core, sync service, build inputs and license. Other workspaces contribute their manifests
+for Bun dependency resolution. Generated apps, local profiles and signing material stay outside
+the archive. Dependencies and platform toolchains are separate downloads.
+
+Extract into a new directory and run the following inside the extracted `vault/` directory.
+
+```sh
+bun install --frozen-lockfile --filter @rezics/vault-app --filter @rezics/vault-server
+rustup target add wasm32-unknown-unknown
+bun run --cwd apps/vault build
+bun run --cwd apps/vault build:extension
+```
+
+Use the native commands below from `apps/vault`. To host sync, start at the extracted root and
+follow the [service guide](../../services/vault/README.md). The main website and hosted account
+service require the full REZICS checkout.
+
+## Explore Vault in Storybook
+
+Open the [Vault guide](https://storybook.rezics.com/vault/?path=/docs/overview--docs) or run
+`task storybook:vault` in a full checkout. Each publication of the shared Storybook includes
+the same catalogue at `/vault/`. Web links directly to Vault stories with the `vault_` prefix.
+
+From an extracted source archive or a checkout, start the independent catalogue at
+`http://127.0.0.1:6009/` with Bun alone.
+
+```sh
+bun install --frozen-lockfile --filter @rezics/vault-app
+bun run --cwd apps/vault storybook
+```
+
+Run `bun run --cwd apps/vault build-storybook` for static files under
+`apps/vault/.temp/storybook-static/`. Serve that directory over HTTP.
+
+Use fictional input only. Each story runs the actual manager against an in-memory client.
+Compare two offline edits, resolve competing versions or restore the login at commit 8.
+Switching stories or reloading resets changes. The copy buttons use your clipboard.
+The stories never open the Vault database, install its offline shell or contact a sync service.
+
 ## Run a client
 
 Install Bun workspace dependencies at the repository root with `bun install --frozen-lockfile`.
@@ -45,7 +88,7 @@ frontend, runs custody locally and stores encrypted records in `vault.sqlite3` u
 data directory.
 
 - **Android** needs a JDK, Android SDK tools, a side-by-side NDK, `JAVA_HOME`, `ANDROID_HOME` and
-  `NDK_HOME`. Install Android SDK platforms 36 and 37 and build tools 37. The app compiles against
+  `NDK_HOME`. Install Android SDK platforms 36 and 37 and build tools 36 and 37. The app compiles against
   37 and its current Tauri plugins compile against 36. Install the Android Rust targets with
   `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
   Use a current Android System WebView. Package with `bun run tauri android build` and configure

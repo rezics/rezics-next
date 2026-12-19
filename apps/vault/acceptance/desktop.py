@@ -132,10 +132,30 @@ def pair_with_web(vault):
         click("Save")
         control("nativeupdate", "heading")
         control("Synced", ("static", "paragraph", "status bar"))
+    print("Ready for offline restart", flush=True)
+    if sys.stdin.readline().strip() != "offline":
+        raise RuntimeError("The fixture did not stop the sync service")
     with running(vault):
         fill("Master password", request["next"])
         click("Unlock")
         control("nativeupdate", "button", prefix=True)
+        for name in ("firstoffline", "secondoffline"):
+            click("New item")
+            fill("Title", name, "entry")
+            click("Save")
+            control(name, "heading")
+        control("Offline · 2", ("static", "paragraph", "status bar"))
+    with running(vault):
+        fill("Master password", request["next"])
+        click("Unlock")
+        control("firstoffline", "button", prefix=True)
+        control("secondoffline", "button", prefix=True)
+        control("Offline · 2", ("static", "paragraph", "status bar"))
+        print("Queue reopened", flush=True)
+        if sys.stdin.readline().strip() != "online":
+            raise RuntimeError("The fixture did not start the sync service")
+        click("Sync now")
+        control("Synced", ("static", "paragraph", "status bar"))
 
 
 if __name__ == "__main__":

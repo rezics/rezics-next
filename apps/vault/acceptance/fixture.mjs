@@ -178,6 +178,8 @@ export async function fixture(run, startAuthority, origins = []) {
       sql,
       backup,
       recover,
+      stopService: stop,
+      startService: start,
       authority,
     });
   } finally {

@@ -270,7 +270,7 @@ afterAll(async () => {
 });
 
 describe('storybook review build', () => {
-  test('builds Web, UI and Launcher into one site with complete indexes and build metadata', () => {
+  test('builds Web, UI, Launcher and Vault into one site with complete indexes and build metadata', () => {
     const index = JSON.parse(readFileSync(resolve(output, 'index.json'), 'utf8')) as {
       entries: Record<string, { title: string; type: string }>;
     };
@@ -281,6 +281,7 @@ describe('storybook review build', () => {
     for (const [id, source] of [
       ['ui', 'packages/ui/src'],
       ['launcher', 'apps/launcher/src'],
+      ['vault', 'apps/vault/src'],
     ] as const) {
       const child = JSON.parse(readFileSync(resolve(output, id, 'index.json'), 'utf8')) as typeof index;
       const entries = Object.values(child.entries);
