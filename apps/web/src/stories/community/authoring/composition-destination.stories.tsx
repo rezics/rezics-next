@@ -77,7 +77,12 @@ export const Review = {
       view.getByText(m.thread_review_details_selected_subject({ title: communitySubject.label })),
     ).toBeVisible();
     await expect(view.queryByRole('button', { name: m.thread_poll_add() })).not.toBeInTheDocument();
-    await expect(view.getByRole('button', { name: m.thread_review_change_place() })).toBeEnabled();
+    const change = view.getByRole('button', { name: m.thread_review_change_place() });
+    await userEvent.click(change);
+    await expect(view.getByRole('heading', { name: m.thread_review_choose_realm() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(change).toHaveFocus();
+    await expect(change).toHaveAttribute('aria-expanded', 'false');
     await expect(view.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
   },
 };

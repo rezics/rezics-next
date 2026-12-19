@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "Reviewing: {title}",
   "thread_review_duplicate": "You already have a published review for this subject in this publication place.",
   "thread_review_existing": "Open your existing review",
-  "thread_review_no_realms": "No joined Realms are available for writing a review.",
+  "thread_review_no_realms": "No joined Realms on this page.",
   "thread_review_publish": "Publish review",
   "thread_review_realms_loading": "Loading your Realms…",
   "thread_review_restart": "Start over",

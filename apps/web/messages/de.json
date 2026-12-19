@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "Rezension zu: {title}",
   "thread_review_duplicate": "Du hast an diesem Veröffentlichungsort bereits eine Rezension zu diesem Thema veröffentlicht.",
   "thread_review_existing": "Vorhandene Rezension öffnen",
-  "thread_review_no_realms": "Zum Schreiben einer Rezension sind keine beigetretenen Realms verfügbar.",
+  "thread_review_no_realms": "Auf dieser Seite sind keine beigetretenen Realms.",
   "thread_review_publish": "Rezension veröffentlichen",
   "thread_review_realms_loading": "Deine Realms werden geladen…",
   "thread_review_restart": "Neu beginnen",

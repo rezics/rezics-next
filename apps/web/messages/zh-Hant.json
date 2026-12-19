@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "評價對象：{title}",
   "thread_review_duplicate": "你已在此發布位置發表過這個項目的評論。",
   "thread_review_existing": "開啟既有評價",
-  "thread_review_no_realms": "沒有已加入、可撰寫評價的 Realm。",
+  "thread_review_no_realms": "本頁沒有已加入的領域。",
   "thread_review_publish": "發布評論",
   "thread_review_realms_loading": "正在載入你加入的 Realm…",
   "thread_review_restart": "從頭開始",

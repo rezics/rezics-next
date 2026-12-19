@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "Avis sur : {title}",
   "thread_review_duplicate": "Vous avez déjà publié une critique de ce sujet dans cet espace.",
   "thread_review_existing": "Ouvrir votre avis existant",
-  "thread_review_no_realms": "Aucun Realm rejoint n’est disponible pour écrire un avis.",
+  "thread_review_no_realms": "Vous n’avez rejoint aucun Realm sur cette page.",
   "thread_review_publish": "Publier la critique",
   "thread_review_realms_loading": "Chargement de vos Realms…",
   "thread_review_restart": "Recommencer",

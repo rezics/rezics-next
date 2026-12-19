@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "评价对象：{title}",
   "thread_review_duplicate": "你已在此发布位置发表过对此条目的评论。",
   "thread_review_existing": "打开已有评价",
-  "thread_review_no_realms": "没有可用于撰写评价的已加入 Realm。",
+  "thread_review_no_realms": "本页没有已加入的领域。",
   "thread_review_publish": "发布评论",
   "thread_review_realms_loading": "正在加载你加入的 Realm…",
   "thread_review_restart": "从头开始",

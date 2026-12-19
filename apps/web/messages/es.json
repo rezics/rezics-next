@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "Reseña de: {title}",
   "thread_review_duplicate": "Ya tienes una reseña publicada sobre este tema en este espacio.",
   "thread_review_existing": "Abrir tu reseña existente",
-  "thread_review_no_realms": "No hay Realms a los que te hayas unido disponibles para escribir reseñas.",
+  "thread_review_no_realms": "No te has unido a ningún Realm de esta página.",
   "thread_review_publish": "Publicar reseña",
   "thread_review_realms_loading": "Cargando tus Realms…",
   "thread_review_restart": "Empezar de nuevo",

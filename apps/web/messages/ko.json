@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "리뷰 대상: {title}",
   "thread_review_duplicate": "이 게시 위치에 이 주제에 관해 게시한 리뷰가 이미 있습니다.",
   "thread_review_existing": "기존 리뷰 열기",
-  "thread_review_no_realms": "리뷰를 작성할 수 있는 참여 중인 Realm이 없습니다.",
+  "thread_review_no_realms": "이 페이지에는 가입한 렐름이 없습니다.",
   "thread_review_publish": "리뷰 게시",
   "thread_review_realms_loading": "참여 중인 Realm을 불러오는 중…",
   "thread_review_restart": "처음부터 다시 시작",

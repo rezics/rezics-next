@@ -15809,7 +15809,7 @@
   "thread_review_details_selected_subject": "レビュー対象：{title}",
   "thread_review_duplicate": "この公開先には、この主題について公開済みのレビューがあります。",
   "thread_review_existing": "既存のレビューを開く",
-  "thread_review_no_realms": "レビューを書ける参加中のRealmはありません。",
+  "thread_review_no_realms": "このページに参加中のレルムはありません。",
   "thread_review_publish": "レビューを公開",
   "thread_review_realms_loading": "参加中のRealmを読み込んでいます…",
   "thread_review_restart": "最初からやり直す",
