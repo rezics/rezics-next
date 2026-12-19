@@ -5,6 +5,8 @@ profile/native episode window; `visit/owner.ts` owns bounded navigation and keyb
 `actions.ts` / `read.ts` operands are Subject, Type, locale, Context and opaque cursor. Display preferences
 do not authorize or parameterize a native read. An admitted membership can render the cover supplied on its exact
 native summary. The reader's suitability setting applies to the cover and adds no native read.
+Episodes and seasons lead into the cast. Cast links open the corresponding actor or voice
+credits for visible roles. Principal production rows also open their own Credits stream.
 A window containing only seasons uses a poster grid. An episode window uses compact rows. The overview
 previews the first six entries. More expands the rest of that page in place before showing continuation.
 Later windows and direct returns start expanded so the requested entry can receive keyboard focus.

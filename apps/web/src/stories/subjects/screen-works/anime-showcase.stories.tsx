@@ -326,7 +326,7 @@ export const FilmInteractions: Story = {
     )!;
     await expect(company.querySelector('[data-slot="fact-row-link"]')).toHaveAttribute(
       'href',
-      subjectViewHref(animeSpecial, getLocale(), 'credits'),
+      `${subjectViewHref(animeSpecial, getLocale(), 'credits')}?node=credit-schema-productionCompany#credit-schema-productionCompany`,
     );
     await expect(company.querySelector('[data-slot="fact-row-chevron"]')).toBeVisible();
     await expect(within(company.querySelector('dd')!).getByRole('link', { name: 'Studio Blue Hour' })).toHaveAttribute(
@@ -334,6 +334,8 @@ export const FilmInteractions: Story = {
       expect.stringContaining('/studio-blue-hour'),
     );
     const cast = canvasElement.querySelector('[data-slot="profile-group-cast"]')!;
+    for (const property of ['P161', 'P725'])
+      await expect(cast.querySelector(`a[href*="node=credit-wdt-${property}"]`)).toBeVisible();
     await expect(cast.querySelector('[data-slot="count"]')).toHaveTextContent(String(filmCastSize));
     await expect(cast.querySelectorAll('[data-slot="screen-cast-facts"] > li')).toHaveLength(6);
     const official = within(facts as HTMLElement).getByRole('link', {

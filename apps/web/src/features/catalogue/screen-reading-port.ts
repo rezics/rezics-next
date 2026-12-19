@@ -30,4 +30,5 @@ export type ScreenReadingPort = {
   SpoilerBlur: ComponentType<ScreenSpoilerBlurProps>;
   visitReturn: ScreenVisitReturn;
   subjectHref: ScreenSubjectHref;
+  creditHref?: (base: string, property: string) => string;
 };
