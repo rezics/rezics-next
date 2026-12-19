@@ -182,7 +182,16 @@ export function LiteraryReader({
                 {grainLabel}
               </div>
             )}
-            <LiteraryDescription identity={identity} locale={locale} />
+            {composed && view === 'editions' ? (
+              identity.descriptions.length > 0 && (
+                <details className="space-y-2">
+                  <NativeDisclosureSummary className={style.disclosure}>{m.subject_about({}, o)}</NativeDisclosureSummary>
+                  <LiteraryDescription identity={identity} locale={locale} />
+                </details>
+              )
+            ) : (
+              <LiteraryDescription identity={identity} locale={locale} />
+            )}
             {view === 'overview' && !composed && <LiteraryNames identity={identity} locale={locale} />}
             {view !== 'overview' && <p className={style.muted}>{m.literary_reader_detail_hint({}, o)}</p>}
           </>
