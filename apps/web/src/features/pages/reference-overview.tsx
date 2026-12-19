@@ -8,6 +8,16 @@ import { publicPublicationStatements, type PublicationDefinitions } from './subj
 import { SubjectListPreview } from './subject-list-preview';
 
 const properties: Record<string, string[]> = {
+  'rezics:Benchmark': [
+    'rezics:benchmarkScope',
+    'rezics:benchmarkMethod',
+    'rezics:benchmarkMetric',
+    'rezics:versionOfBenchmark',
+    'rezics:versionLabel',
+    'rezics:includesBenchmark',
+    'wdt:P178',
+  ],
+  'rezics:AIModelRelease': ['rezics:releaseOfAIModel', 'rezics:versionLabel', 'wdt:P178'],
   'schema:Event': ['schema:endDate', 'schema:location'],
   'schema:Place': ['schema:containedInPlace'],
   'schema:AdministrativeArea': ['schema:containedInPlace'],

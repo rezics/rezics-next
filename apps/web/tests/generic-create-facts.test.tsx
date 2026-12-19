@@ -6,7 +6,7 @@ import type { CreateType } from '../src/features/catalogue/create-subject';
 
 const { window, contributor } = installCatalogueCreationDom();
 
-test('the Type directory offers model release and asset fields, preserves terms through handoff and retries a Food submission', async () => {
+test('the Type directory opens current shortcuts, preserves terms through handoff and retries a Food submission', async () => {
   mock.module('cloudflare:workers', () => ({ env: {} }));
 
   const { act, createElement: h } = await import('react');
@@ -44,6 +44,7 @@ test('the Type directory offers model release and asset fields, preserves terms 
     };
   };
   const modelRelease = makeType('rezics:AIModelRelease');
+  const benchmark = makeType('rezics:Benchmark');
   const food = makeType('wd:Q2095');
   const asset = makeType('rezics:CreativeAsset');
   const { genericCreateDescriptor, genericCreateFact, genericCreateStatementEntered } =
@@ -67,7 +68,7 @@ test('the Type directory offers model release and asset fields, preserves terms 
         return { ok: true as const, types: summary ? [summary] : [], next: null };
       },
       descriptor: async (id: string) => {
-        const selected = [food, book, asset, modelRelease].find((target) => target.id === id);
+        const selected = [food, book, asset, modelRelease, benchmark].find((target) => target.id === id);
         return selected ? { ok: true as const, type: selected } : { ok: false as const, reason: 'missing' as const };
       },
     },
@@ -102,11 +103,20 @@ test('the Type directory offers model release and asset fields, preserves terms 
 
   try {
     await render();
-    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_ai_release() }));
-    const model = release.properties['rezics:releaseOfAIModel']!.labels.en!;
-    await user.choose(await canvas().findByRole('combobox', { name: m.correction_add() }), model);
-    expect(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: model }) })).toBeDefined();
-    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_change() }));
+    for (const [shortcut, property] of [
+      [m.rw_catalogue_ai_release(), 'rezics:releaseOfAIModel'],
+      [m.rw_catalogue_benchmark(), 'rezics:benchmarkMethod'],
+    ] as const) {
+      await user.click(canvas().getByRole('button', { name: shortcut }));
+      const field = release.properties[property]!.labels.en!;
+      await user.choose(await canvas().findByRole('combobox', { name: m.correction_add() }), field);
+      expect(
+        canvas()
+          .getByRole('button', { name: m.people_profile_add_fact({ field }) })
+          .hasAttribute('disabled'),
+      ).toBe(false);
+      await user.click(canvas().getByRole('button', { name: m.rw_catalogue_change() }));
+    }
     await user.click(canvas().getByRole('button', { name: m.rw_catalogue_asset() }));
     const kind = release.properties['rezics:assetKind']!.labels.en!;
     await user.choose(await canvas().findByRole('combobox', { name: m.correction_add() }), kind);
