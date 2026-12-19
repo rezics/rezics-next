@@ -286,7 +286,6 @@
   "auth_inventory_retained": "Permisos que se conservarán",
   "auth_inventory_review_named": "Revisar permisos de {name}",
   "auth_inventory_review_removal": "Revisar eliminación",
-  "auth_inventory_signin_only": "Esta aplicación solo puede identificarte cuando inicias sesión. No puede actuar en tu nombre.",
   "auth_inventory_unavailable": "Esta lista no está disponible. Tus responsabilidades y permisos son desconocidos.",
   "auth_inventory_unknown": "Se desconoce el resultado. Inicia sesión de nuevo y vuelve a cargar la lista antes de hacer otro cambio.",
   "auth_inventory_unnamed": "Aplicación sin nombre",

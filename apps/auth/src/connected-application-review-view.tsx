@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, type Ref } from 'react';
 import { isDeveloperClientId } from '@rezics/auth-contract';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@rezics/ui/shadcn/item';
 import { AuthButton as Button } from './button';
+import { authFocusClass } from './auth-task-view';
+import { sharingMessages } from './sharing-messages';
 import { ErrorAlert } from './alert';
 import { m } from './paraglide/messages.js';
 import {
@@ -221,6 +223,11 @@ export function ConnectedApplicationReviewView({
       <h2 id="inventory-consents-heading" ref={headingRef} tabIndex={-1} className="font-semibold">
         {m.auth_inventory_consents_heading()}
       </h2>
+      {!preflight && !selection ? (
+        <a href="/sharing" className={authFocusClass + ' w-fit text-sm underline underline-offset-4'}>
+          {sharingMessages().heading}
+        </a>
+      ) : null}
       {page?.kind === 'ready' && page.rows.length > 0 ? (
         <>
           <p className="text-muted-foreground">{m.auth_inventory_consents_description()}</p>
@@ -298,7 +305,7 @@ export function ConnectedApplicationReviewView({
                             : m.auth_inventory_consent_current()}
                     </ItemDescription>
                     {isDeveloperClientId(row.client_id) ? (
-                      <ItemDescription className="line-clamp-none">{m.auth_inventory_signin_only()}</ItemDescription>
+                      <ItemDescription className="line-clamp-none">{sharingMessages().connection}</ItemDescription>
                     ) : null}
                     {selection?.consent.client_id !== row.client_id && row.granted.length > 0 ? (
                       <ul

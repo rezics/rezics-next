@@ -19,6 +19,7 @@ const submitted = {
     listed: false,
   },
   feedback: null,
+  claims: ['profile'],
 } satisfies ReviewClient;
 
 async function* stdin(text: string) {
@@ -58,6 +59,8 @@ test('operator input cannot smuggle a second value, an extra decision or an over
   const text = JSON.stringify(submitted);
   for (const file of [
     text.replace('"status":', '"status":"published","status":'),
+    JSON.stringify({ ...submitted, claims: ['email', 'email'] }),
+    JSON.stringify({ ...submitted, claims: ['library'] }),
     JSON.stringify({ ...submitted, decision: 'publish' }),
     text.replace('books.example.test/privacy', 'other.example.test/privacy'),
     text.padEnd(8192, ' '), // Fits in UTF-16 units but exceeds the byte budget.

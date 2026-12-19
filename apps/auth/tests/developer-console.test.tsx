@@ -11,6 +11,7 @@ const client: Client = {
   app_id: 'e937168a-bb0f-4024-ba77-f64e901bd443',
   client_id: 'app-e1c3d68e-a602-44c0-a7a3-7e5b5240c613',
   platform: 'web',
+  claims: [],
   name: 'Reading companion',
   redirect_uri: 'https://reader.example.com/login',
   status: 'testing',
@@ -113,6 +114,45 @@ test('return during review submission clears client details and ignores the late
   ]);
 });
 
+test('each new registration starts with sign-in alone and sends only its own optional scopes in canonical order', async () => {
+  const calls: Command[] = [];
+  const firstClient: Client = { ...client, claims: ['profile', 'email'] };
+  const secondClient: Client = {
+    ...client,
+    client_id: 'app-d26277e0-d93e-4574-b510-3a2b878cd02a',
+    redirect_uri: 'https://reader.example.com/alternate',
+  };
+  await render(
+    <DeveloperConsole
+      request={async (command) => {
+        calls.push(command);
+        const apps = command.action === 'create' ? (command.app_id ? [firstClient, secondClient] : [firstClient]) : [];
+        return { kind: 'ready', inventory: { account_id: 'owner', apps } };
+      }}
+    />,
+  );
+  await click(messages.newApp);
+  field('name').value = client.name;
+  field('redirect_uri').value = client.redirect_uri;
+  await tick(() => field('email').click());
+  await tick(() => field('profile').click());
+  await click(messages.create);
+  expect(text()).toContain('openid profile email');
+  await click(messages.add);
+  field('redirect_uri').value = secondClient.redirect_uri;
+  await click(messages.register);
+  const base = { action: 'create', name: client.name, platform: client.platform, account_id: 'owner' };
+  expect(calls).toEqual([
+    { action: 'list' },
+    { ...base, redirect_uri: client.redirect_uri, claims: ['profile', 'email'] },
+    { ...base, app_id: client.app_id, redirect_uri: secondClient.redirect_uri, claims: [] },
+  ]);
+  const secondRow = [...host.querySelectorAll('li')].find((row) => row.textContent?.includes(secondClient.client_id));
+  expect(secondRow?.textContent).toContain('openid');
+  expect(secondRow?.textContent).not.toContain('profile');
+  expect(secondRow?.textContent).not.toContain('email');
+});
+
 test('adding a client must match the exact app and a new testing client, even when names and redirects coincide', () => {
   const redirect_uri = 'https://reader.example.com/alternate';
   const registration = {
@@ -120,6 +160,7 @@ test('adding a client must match the exact app and a new testing client, even wh
     app_id: client.app_id,
     name: client.name,
     platform: client.platform,
+    claims: client.claims,
     redirect_uri,
   };
   const before = { account_id: 'owner', apps: [client] };
@@ -127,6 +168,7 @@ test('adding a client must match the exact app and a new testing client, even wh
   const after = (entry: Client) => ({ ...before, apps: [client, entry] });
   expect(changedClient(before, after({ ...created, app_id: 'another-app' }), registration)).toBeUndefined();
   expect(changedClient(before, after({ ...created, status: 'retired' }), registration)).toBeUndefined();
+  expect(changedClient(before, after({ ...created, claims: ['email'] }), registration)).toBeUndefined();
   expect(changedClient(before, after(created), registration)?.client_id).toBe(created.client_id);
 });
 
@@ -173,6 +215,8 @@ test('a rejected client can correct public links and request a listing, and susp
   const submission = { action: 'submit', client_id: client.client_id, publication: corrected } as const;
   const stale: Client = { ...client, publication, status: 'submitted' };
   expect(changedClient(before, { ...before, apps: [stale] }, submission)).toBeUndefined();
+  const expanded: Client = { ...stale, publication: corrected, claims: ['profile'] };
+  expect(changedClient(before, { ...before, apps: [expanded] }, submission)).toBeUndefined();
 });
 
 test('withdrawing a directory entry confirms only the original published client with listing disabled', async () => {

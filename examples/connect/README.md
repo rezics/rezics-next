@@ -17,6 +17,12 @@ bun install
 REZICS_CLIENT_ID='app-…' bun server.ts
 ```
 
+To try optional data, create a separate test client with the profile and email options selected.
+Set `REZICS_SCOPE='openid profile email'` alongside its client ID. Approve only the profile and confirm
+the callback shows only the profile category. Repeat with neither selected. Both choices allow sign-in.
+The example checks the UserInfo subject and prints only category names. No optional data is required
+or stored. In Auth, visit `/sharing` to review or narrow a five-minute approval.
+
 The callback requires the same browser and expires after five minutes. Only the latest attempt in that browser
 can complete. This local demo binds to IPv4 loopback, holds attempts in memory and creates no persistent user
 records. For deployment, use a separate reviewed HTTPS callback, secure cookies and a shared one-use attempt

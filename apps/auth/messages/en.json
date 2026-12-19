@@ -286,7 +286,6 @@
   "auth_inventory_retained": "Permissions to keep",
   "auth_inventory_review_named": "Review permissions for {name}",
   "auth_inventory_review_removal": "Review removal",
-  "auth_inventory_signin_only": "This app can only identify you when you sign in. It cannot act on your behalf.",
   "auth_inventory_unavailable": "This list is unavailable. Your responsibilities and permissions are unknown.",
   "auth_inventory_unknown": "The result is unknown. Sign in again and reload before making another change.",
   "auth_inventory_unnamed": "Unnamed application",

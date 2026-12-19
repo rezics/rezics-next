@@ -11,7 +11,16 @@ const en = {
   publicClient: 'Use the authorization code flow with PKCE (S256). Public clients have no client secret.',
   parameters: 'Generate a fresh state and nonce for each request. Each must be 22–128 base64url characters.',
   subject:
-    'The ID token and UserInfo identify the person only by the app-specific sub value. No refresh token is issued.',
+    'Use the app-specific sub to identify the account. The ID token omits optional fields. No refresh token is issued.',
+  optionalScopes: 'Optional scopes',
+  claimHint:
+    'Select only what this client needs beyond openid. Changing these choices requires a new client. People decide what to share at each sign-in.',
+  profile: 'Display name, public handle or both',
+  email: 'Email address and verification status',
+  scopeRule:
+    'Always request openid. Add profile or email only if declared for this client. People approve each separately at every sign-in.',
+  userInfo:
+    'Read approved fields from UserInfo for up to five minutes after approval. People can revoke access sooner.',
   testingOnly: 'Only you can sign in until REZICS approves each client.',
   issuer: 'Issuer',
   appId: 'App ID',
@@ -92,7 +101,16 @@ const messages: Record<Locale, DeveloperMessages> = {
     parameters:
       'Erzeuge state und nonce für jede Anfrage neu. Beide Werte müssen jeweils 22–128 Base64url-Zeichen enthalten.',
     subject:
-      'ID-Token und UserInfo identifizieren die Person nur über den app-spezifischen Wert sub. Es gibt kein Refresh-Token.',
+      'Nutze den App-spezifischen Wert sub als Kontokennung. Das ID-Token enthält keine optionalen Felder. Es gibt kein Refresh-Token.',
+    optionalScopes: 'Optionale Scopes',
+    claimHint:
+      'Wähle nur, was der Client zusätzlich zu openid benötigt. Änderungen erfordern einen neuen Client. Bei jeder Anmeldung entscheidet die Person, was sie freigibt.',
+    profile: 'Anzeigename, öffentlicher Benutzername oder beides',
+    email: 'E-Mail-Adresse und Bestätigungsstatus',
+    scopeRule:
+      'Fordere immer openid an. Ergänze profile oder email nur, wenn der Client dafür registriert ist. Bei jeder Anmeldung ist für jeden Scope eine eigene Zustimmung nötig.',
+    userInfo:
+      'UserInfo liefert freigegebene Felder bis zu fünf Minuten nach der Zustimmung. Die Freigabe lässt sich vorher widerrufen.',
     testingOnly: 'Bis REZICS den jeweiligen Client freigibt, kannst nur du dich damit anmelden.',
     issuer: 'Aussteller',
     appId: 'App-ID',
@@ -171,7 +189,16 @@ const messages: Record<Locale, DeveloperMessages> = {
     parameters:
       'Genera valores nuevos de state y nonce en cada solicitud. Cada valor debe tener entre 22 y 128 caracteres base64url.',
     subject:
-      'El token de ID y UserInfo solo identifican a la persona por el valor sub de la aplicación. No se emite ningún token de actualización.',
+      'Identifica la cuenta con el valor sub de la aplicación. El token de ID omite los campos opcionales. No se emite ningún token de actualización.',
+    optionalScopes: 'Ámbitos opcionales',
+    claimHint:
+      'Elige solo lo que necesita este cliente además de openid. Para cambiar la selección tendrás que registrar otro cliente. Cada persona decide qué compartir al iniciar sesión.',
+    profile: 'Nombre visible, identificador público o ambos',
+    email: 'Correo electrónico y estado de verificación',
+    scopeRule:
+      'Solicita siempre openid. Añade profile o email solo si los declaraste para este cliente. En cada inicio de sesión, la persona autoriza cada ámbito por separado.',
+    userInfo:
+      'UserInfo devuelve los campos autorizados hasta cinco minutos después de la aprobación. La persona puede revocar el acceso antes.',
     testingOnly: 'Solo tú puedes iniciar sesión con cada cliente hasta que REZICS lo apruebe.',
     issuer: 'Emisor',
     appId: 'ID de la aplicación',
@@ -249,7 +276,16 @@ const messages: Record<Locale, DeveloperMessages> = {
     parameters:
       'Générez de nouvelles valeurs state et nonce pour chaque requête. Chacune doit contenir de 22 à 128 caractères base64url.',
     subject:
-      'Le jeton d’identité et UserInfo identifient la personne uniquement par la valeur sub propre à l’application. Aucun jeton d’actualisation n’est émis.',
+      'Identifiez le compte avec la valeur sub propre à l’application. Le jeton d’identité ne contient aucun champ facultatif. Aucun jeton d’actualisation n’est émis.',
+    optionalScopes: 'Portées facultatives',
+    claimHint:
+      'Choisissez uniquement ce dont le client a besoin en plus de openid. Toute modification nécessite un nouveau client. À chaque connexion, la personne décide quoi partager.',
+    profile: 'Nom affiché, identifiant public ou les deux',
+    email: 'Adresse e-mail et état de vérification',
+    scopeRule:
+      'Demandez toujours openid. Ajoutez profile ou email uniquement si vous les avez déclarés pour ce client. À chaque connexion, la personne autorise chaque portée séparément.',
+    userInfo:
+      'UserInfo fournit les champs autorisés pendant cinq minutes au maximum après accord. La personne peut révoquer l’accès plus tôt.',
     testingOnly: 'Vous seul pouvez vous connecter avec chaque client jusqu’à son approbation par REZICS.',
     issuer: 'Émetteur',
     appId: 'ID de l’application',
@@ -329,7 +365,15 @@ const messages: Record<Locale, DeveloperMessages> = {
     parameters:
       'リクエストごとに新しい state と nonce を生成します。それぞれ base64url 形式で 22～128 文字にしてください。',
     subject:
-      'ID トークンと UserInfo では、アプリ固有の sub の値だけでユーザーを識別します。リフレッシュトークンは発行されません。',
+      'アカウントの識別にはアプリ固有の sub を使います。ID トークンに任意項目は含まれません。リフレッシュトークンは発行されません。',
+    optionalScopes: '任意のスコープ',
+    claimHint:
+      'openid に加えて必要なものだけを選んでください。変更には新しいクライアントの登録が必要です。ユーザーはログインのたびに共有する情報を選びます。',
+    profile: '表示名、公開ハンドル、またはその両方',
+    email: 'メールアドレスと確認状況',
+    scopeRule:
+      'openid は必須です。profile や email はこのクライアントの登録時に指定した場合のみ追加できます。ユーザーはログインのたびにそれぞれ個別に許可します。',
+    userInfo: '許可された項目は許可後最大 5 分間、UserInfo から取得できます。ユーザーは期限前でも許可を取り消せます。',
     testingOnly: '各クライアントは、REZICS が承認するまで自分だけがログインに使用できます。',
     issuer: '発行者',
     appId: 'アプリ ID',
@@ -404,7 +448,17 @@ const messages: Record<Locale, DeveloperMessages> = {
     publicClient:
       'PKCE(S256)를 사용하는 인증 코드 흐름을 선택하세요. 공개 클라이언트에는 클라이언트 시크릿이 없습니다.',
     parameters: '요청할 때마다 state와 nonce를 새로 생성하세요. 각 값은 base64url 형식으로 22~128자여야 합니다.',
-    subject: 'ID 토큰과 UserInfo는 앱별 sub 값으로만 사용자를 식별합니다. 갱신 토큰은 발급되지 않습니다.',
+    subject:
+      '앱별 sub 값으로 계정을 식별하세요. ID 토큰에 선택 항목은 포함되지 않습니다. 갱신 토큰은 발급되지 않습니다.',
+    optionalScopes: '선택 범위',
+    claimHint:
+      'openid 외에 이 클라이언트에 필요한 범위만 선택하세요. 변경하려면 새 클라이언트를 등록해야 합니다. 사용자는 로그인할 때마다 공유할 정보를 선택합니다.',
+    profile: '표시 이름, 공개 핸들 또는 둘 다',
+    email: '이메일 주소 및 인증 상태',
+    scopeRule:
+      '항상 openid를 요청하세요. profile과 email은 이 클라이언트에 등록한 경우에만 추가하세요. 사용자는 로그인할 때마다 각 범위에 따로 동의합니다.',
+    userInfo:
+      '승인 후 최대 5분 동안 UserInfo에서 승인된 항목을 가져올 수 있습니다. 사용자는 그 전에 공유를 취소할 수 있습니다.',
     testingOnly: 'REZICS가 각 클라이언트를 승인하기 전까지는 본인만 해당 클라이언트로 로그인할 수 있습니다.',
     issuer: '발급자',
     appId: '앱 ID',
@@ -478,7 +532,15 @@ const messages: Record<Locale, DeveloperMessages> = {
     guide: '配置登录',
     publicClient: '使用带 PKCE（S256）的授权码流程。公共客户端没有客户端密钥。',
     parameters: '每次请求都应生成新的 state 和 nonce。每个值均须使用 base64url 编码，长度为 22 至 128 个字符。',
-    subject: 'ID 令牌和 UserInfo 仅通过各应用独有的 sub 值标识用户。系统不签发刷新令牌。',
+    subject: '使用每个应用独有的 sub 值识别账号。ID 令牌不含可选字段。系统不签发刷新令牌。',
+    optionalScopes: '可选权限范围',
+    claimHint:
+      '除了 openid，仅选择此客户端需要的权限范围。如需更改，请注册新客户端。用户每次登录时都可以选择共享哪些信息。',
+    profile: '显示名称、公开用户名或两者',
+    email: '电子邮箱地址及验证状态',
+    scopeRule:
+      '必须请求 openid。只有注册此客户端时声明过的 profile 或 email 才能加入请求。用户每次登录时都要逐项授权。',
+    userInfo: '获得授权后，最多可在 5 分钟内通过 UserInfo 读取获准共享的字段。用户可以提前撤销授权。',
     testingOnly: '每个客户端在通过 REZICS 审核前，仅限你本人登录。',
     issuer: '签发方',
     appId: '应用 ID',
@@ -548,7 +610,15 @@ const messages: Record<Locale, DeveloperMessages> = {
     guide: '設定登入',
     publicClient: '使用搭配 PKCE（S256）的授權碼流程。公開用戶端沒有用戶端密碼。',
     parameters: '每次要求都應產生新的 state 和 nonce。每個值都必須使用 base64url 編碼，長度為 22 至 128 個字元。',
-    subject: 'ID 權杖和 UserInfo 僅透過各應用程式專屬的 sub 值識別使用者。系統不會核發重新整理權杖。',
+    subject: '使用每個應用程式專屬的 sub 值識別帳號。ID 權杖不含選用欄位。系統不會核發重新整理權杖。',
+    optionalScopes: '選用權限範圍',
+    claimHint:
+      '除了 openid，只選擇此用戶端需要的權限範圍。如要變更，請註冊新的用戶端。使用者每次登入時都能選擇要分享哪些資訊。',
+    profile: '顯示名稱、公開使用者名稱或兩者',
+    email: '電子郵件地址及驗證狀態',
+    scopeRule:
+      '必須要求 openid。只有註冊此用戶端時宣告過的 profile 或 email 才能加入要求。使用者每次登入時都要逐項授權。',
+    userInfo: '獲得授權後，最多可在 5 分鐘內透過 UserInfo 讀取獲准分享的欄位。使用者可以提前撤銷授權。',
     testingOnly: '每個用戶端在通過 REZICS 審核前，僅限你本人登入。',
     issuer: '簽發者',
     appId: '應用程式 ID',

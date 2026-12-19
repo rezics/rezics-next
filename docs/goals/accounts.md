@@ -10,6 +10,7 @@ exercise only the permissions they hold. Operators can open product capabilities
 - A person can check their security, manage connections and download selected private data. An app owner
   can register a test client, request publication and retire it. An independent user can approve, decline
   or disconnect [Sign in with REZICS](../accounts.md#sign-in-with-rezics) without granting private API access.
+  They can inspect and withhold optional fields and stop sharing them without ending sign-in.
 - Registration, sign-in, sessions, recovery, step-up and account lifecycle work through real Auth and kernel Access.
 - The shared permission formula is exercised with each operand independently denying; anonymous, ordinary,
   automated, organization, suspended and revoked callers have the outcomes specified by the owner contracts.

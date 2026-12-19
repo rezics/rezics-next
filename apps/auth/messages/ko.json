@@ -286,7 +286,6 @@
   "auth_inventory_retained": "유지할 권한",
   "auth_inventory_review_named": "{name}의 권한 검토",
   "auth_inventory_review_removal": "제거 내용 검토",
-  "auth_inventory_signin_only": "이 앱은 로그인할 때 본인 확인만 할 수 있습니다. 회원님을 대신해 작업할 수 없습니다.",
   "auth_inventory_unavailable": "목록을 불러올 수 없습니다. 책임과 권한은 확인되지 않았습니다.",
   "auth_inventory_unknown": "결과를 알 수 없습니다. 다시 로그인하고 목록을 불러온 후 변경하세요.",
   "auth_inventory_unnamed": "이름 없는 앱",

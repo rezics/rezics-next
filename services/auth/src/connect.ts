@@ -1,7 +1,23 @@
 import { createHash, createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import { EncryptJWT, jwtDecrypt, errors } from 'jose';
 import type { Pool, PoolClient } from 'pg';
-import { isDeveloperClientId } from '@rezics/auth-contract';
+import {
+  isDeveloperClientId,
+  developerClaims,
+  validDeveloperClaims,
+  type DeveloperClaim,
+  type ConnectClaimPreview,
+} from '@rezics/auth-contract';
+import {
+  approveSharing,
+  claimPreview,
+  listSharing,
+  narrowSharing,
+  requestedClaims,
+  type ClaimBinding,
+  type ConnectProfileReader,
+  type SharingState,
+} from './connect-claims.ts';
 import type { SessionProof } from './index.ts';
 import type { KindConsentWriter } from './kind-consent.ts';
 import type { createSigner } from './signing.ts';
@@ -15,6 +31,7 @@ type Ports = {
   issuer: string;
   secret: string;
   writer: KindConsentWriter;
+  readProfile: ConnectProfileReader;
   signer: Pick<Awaited<ReturnType<typeof createSigner>>, 'signProtocol'>;
   current(accountId: string, epoch?: number): Promise<void>;
   withIssuance<T>(clientId: string, action: () => Promise<T>): Promise<T>;
@@ -43,7 +60,6 @@ function authorization(query: unknown) {
   const get = parameters(new URLSearchParams(query), authKeys);
   if (
     get('response_type') !== 'code' ||
-    get('scope') !== 'openid' ||
     get('code_challenge_method') !== 'S256' ||
     !challenge.test(get('code_challenge')) ||
     !randomParameter.test(get('state')) ||
@@ -52,6 +68,7 @@ function authorization(query: unknown) {
   )
     refused();
   return {
+    claims: requestedClaims(get('scope')),
     client: get('client_id'),
     redirect: get('redirect_uri'),
     nonce: get('nonce'),
@@ -60,14 +77,16 @@ function authorization(query: unknown) {
   };
 }
 
-type Consent = { revision: string; granted: boolean; pending: boolean };
+type Consent = SharingState & { revision: string; granted: boolean; pending: boolean };
 async function consent(db: Pool | PoolClient, account: string, client: string): Promise<Consent> {
   const { rows } = await db.query<Consent>(
-    `SELECT revision::text,scopes=ARRAY['openid']::text[] AS granted,pending_reference IS NOT NULL AS pending
+    `SELECT revision::text,scopes=ARRAY['openid']::text[] AS granted,pending_reference IS NOT NULL AS pending,
+         connect_revision AS version,connect_shared AS shared,
+         CASE WHEN connect_until>clock_timestamp() THEN connect_approval END AS approval
        FROM auth_consent WHERE account_id=$1 AND client_id=$2`,
     [account, client],
   );
-  return rows[0] ?? { revision: '0', granted: false, pending: false };
+  return rows[0] ?? { revision: '0', granted: false, pending: false, approval: null, version: null, shared: [] };
 }
 
 // These credentials never confer API access. Every exchange and UserInfo read
@@ -78,7 +97,14 @@ export function createConnect(ports: Ports) {
     new Uint8Array(hkdfSync('sha256', ports.secret, issuer, `rezics-connect-v1:${purpose}`, 32));
   const mac = (purpose: string, values: unknown[]) =>
     createHmac('sha256', key(purpose)).update(JSON.stringify(values)).digest('base64url');
-  type Grant = { account: string; client: string; session: string; epoch: number; revision: string };
+  type Grant = {
+    account: string;
+    client: string;
+    session: string;
+    epoch: number;
+    revision: string;
+    binding?: ClaimBinding;
+  };
   async function seal(purpose: 'code' | 'userinfo', grant: Grant, extra: Record<string, string> = {}) {
     return new EncryptJWT({ ...grant, ...extra })
       .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
@@ -101,7 +127,7 @@ export function createConnect(ports: Ports) {
       if (error instanceof errors.JOSEError) refused();
       throw error;
     });
-    const { account, client, session, epoch, revision } = payload;
+    const { account, client, session, epoch, revision, binding } = payload;
     if (
       typeof account !== 'string' ||
       typeof client !== 'string' ||
@@ -111,7 +137,28 @@ export function createConnect(ports: Ports) {
       typeof revision !== 'string'
     )
       refused();
-    return { grant: { account, client, session, epoch, revision }, payload };
+    const grant: Grant = { account, client, session, epoch, revision };
+    if (binding !== undefined) {
+      if (
+        !binding ||
+        typeof binding !== 'object' ||
+        !('approval' in binding) ||
+        typeof binding.approval !== 'string' ||
+        !('values' in binding) ||
+        !binding.values ||
+        typeof binding.values !== 'object' ||
+        !validDeveloperClaims(Object.keys(binding.values)) ||
+        Object.values(binding.values).some((value) => typeof value !== 'string')
+      )
+        refused();
+      const values: ClaimBinding['values'] = {};
+      for (const name of developerClaims) {
+        const value = Reflect.get(binding.values, name);
+        if (typeof value === 'string') values[name] = value;
+      }
+      grant.binding = { approval: binding.approval, values };
+    }
+    return { grant, payload };
   }
   async function liveSession(db: PoolClient, grant: Grant) {
     await ports.current(grant.account, grant.epoch);
@@ -161,6 +208,7 @@ export function createConnect(ports: Ports) {
         await db.query(
           `INSERT INTO auth_consent(account_id,client_id,scopes) VALUES ($1,$2,$3)
            ON CONFLICT (account_id,client_id) DO UPDATE SET scopes=EXCLUDED.scopes,connect_code_hash=NULL,
+             connect_shared='{}',connect_approval=NULL,connect_until=NULL,
              "updatedAt"=CURRENT_TIMESTAMP`,
           [account, client, scopes],
         );
@@ -172,7 +220,13 @@ export function createConnect(ports: Ports) {
 
   async function admitted<T>(
     grant: Grant,
-    work: (db: PoolClient, sub: string, authTime: number, uri: string) => Promise<T>,
+    work: (
+      db: PoolClient,
+      sub: string,
+      authTime: number,
+      app: Awaited<ReturnType<typeof connectClient>>,
+      state: Consent,
+    ) => Promise<T>,
   ) {
     const { client, account } = grant;
     return ports.withIssuance(client, () =>
@@ -186,14 +240,46 @@ export function createConnect(ports: Ports) {
         const sub = createHmac('sha256', seed)
           .update(JSON.stringify(['rezics-connect-v1:subject', issuer, app.app_id]))
           .digest('base64url');
-        return work(db, sub, authTime, app.redirect_uri);
+        return work(db, sub, authTime, app, state);
       }),
     );
+  }
+  function claimTag(approval: string, name: DeveloperClaim, preview: ConnectClaimPreview) {
+    return mac('claim', [approval, name, preview[name]]);
+  }
+  async function disclosed(db: PoolClient, grant: Grant, ceiling: DeveloperClaim[], state: Consent) {
+    const binding = grant.binding;
+    const result: ConnectClaimPreview = {};
+    if (!binding || binding.approval !== state.approval || !validDeveloperClaims(state.shared)) return result;
+    const names = developerClaims.filter(
+      (name) => binding.values[name] && state.shared.includes(name) && ceiling.includes(name),
+    );
+    const current = await claimPreview(db, ports.readProfile, grant.account, names);
+    // A profile read may have waited on Access across the end of the window.
+    if ((await consent(db, grant.account, grant.client)).approval !== binding.approval) return result;
+    for (const name of names) {
+      if (current[name] && binding.values[name] === claimTag(binding.approval, name, current))
+        Object.assign(result, { [name]: current[name] });
+    }
+    return result;
   }
   function selected(viewer: Viewer, client: string, revision: string): Grant {
     return { account: viewer.proof.account_id, session: viewer.id, epoch: viewer.proof.authn_epoch, client, revision };
   }
   return {
+    async sharing(viewer: Viewer, body: Record<string, unknown>) {
+      const account = viewer.proof.account_id;
+      if (body.action === 'list') return listSharing(database, account, body.after);
+      const client = body.client_id;
+      if (body.action !== 'revoke' || typeof client !== 'string' || !isDeveloperClientId(client)) refused();
+      if (body.account_id !== account) refused(409);
+      return ports.withIssuance(client, () =>
+        ports.withConsent(account, client, async (db) => {
+          await liveSession(db, selected(viewer, client, '0'));
+          return narrowSharing(db, account, client, body.revision, body.retain);
+        }),
+      );
+    },
     async disconnect(viewer: Viewer, client: string) {
       const account = viewer.proof.account_id;
       await connectClient(database, client, account);
@@ -208,22 +294,38 @@ export function createConnect(ports: Ports) {
       const { client, redirect, nonce, state } = request;
       const account = viewer.proof.account_id;
       const app = await connectClient(database, client, account);
-      if (app.redirect_uri !== redirect) refused();
+      if (app.redirect_uri !== redirect || request.claims.some((name) => !app.claims.includes(name))) refused();
       await ports.current(app.owner);
       const before = await consent(database, account, client);
       if (before.pending) refused(409);
       const reviewed = selected(viewer, client, before.revision);
       const publication = app.status === 'published' ? app.publication : null;
-      const review = (until: number) => mac('review', [reviewed, request, app.name, app.status, publication, until]);
+      const claims = await claimPreview(database, ports.readProfile, account, request.claims);
+      const review = (until: number) =>
+        mac('review', [
+          reviewed,
+          request,
+          app.name,
+          app.status,
+          publication,
+          app.claims,
+          claims,
+          request.claims.length ? before.version : null,
+          until,
+        ]);
       const now = Math.floor(Date.now() / 1000);
       if (!decision) {
         const until = now + 300;
-        const identity = await readNativeAccountIdentity(database, account);
+        const email =
+          claims.email === undefined
+            ? (await readNativeAccountIdentity(database, account)).email
+            : (claims.email?.email ?? null);
         return {
           client_id: client,
           name: app.name,
           redirect_uri: redirect,
-          email: identity.email,
+          email,
+          claims,
           account_id: account,
           testing: app.status !== 'published',
           publication,
@@ -232,7 +334,7 @@ export function createConnect(ports: Ports) {
           review: review(until),
         };
       }
-      const { until, allow } = body;
+      const { until, allow, claims: choice = [] } = body;
       if (
         typeof allow !== 'boolean' ||
         typeof until !== 'number' ||
@@ -241,6 +343,7 @@ export function createConnect(ports: Ports) {
         body.review !== review(until)
       )
         refused(409);
+      if (!validDeveloperClaims(choice) || choice.some((key) => !allow || !claims[key])) refused();
       const target = new URL(redirect);
       target.searchParams.set('state', state);
       target.searchParams.set('iss', issuer);
@@ -249,9 +352,27 @@ export function createConnect(ports: Ports) {
         return { redirect: target.href };
       }
       if (!before.granted) await change(reviewed, true);
-      const grant = { ...reviewed, revision: before.granted ? before.revision : String(BigInt(before.revision) + 1n) };
-      const code = await admitted(grant, async (db, _sub, _time, uri) => {
-        if (uri !== redirect) refused(409);
+      const grant: Grant = {
+        ...reviewed,
+        revision: before.granted ? before.revision : String(BigInt(before.revision) + 1n),
+      };
+      const code = await admitted(grant, async (db, _sub, _time, latest, current) => {
+        if (
+          latest.redirect_uri !== redirect ||
+          latest.status !== app.status ||
+          JSON.stringify(latest.publication) !== JSON.stringify(app.publication) ||
+          JSON.stringify(latest.claims) !== JSON.stringify(app.claims)
+        )
+          refused(409);
+        if (request.claims.length) {
+          if (before.version !== current.version) refused(409);
+          const approved = developerClaims.filter((key) => choice.includes(key));
+          const approval = await approveSharing(db, account, client, approved, current);
+          if (approved.length) {
+            const values = Object.fromEntries(approved.map((name) => [name, claimTag(approval, name, claims)]));
+            grant.binding = { approval, values };
+          }
+        }
         const code = await seal('code', grant, { nonce, challenge: request.challenge, redirect });
         await db.query('UPDATE auth_consent SET connect_code_hash=$3 WHERE account_id=$1 AND client_id=$2', [
           account,
@@ -281,8 +402,10 @@ export function createConnect(ports: Ports) {
         typeof payload.nonce !== 'string'
       )
         refused();
-      return admitted(grant, async (db, sub, auth_time, uri) => {
-        if (uri !== payload.redirect) refused();
+      return admitted(grant, async (db, sub, auth_time, app, current) => {
+        if (app.redirect_uri !== payload.redirect) refused();
+        const claims = await disclosed(db, grant, app.claims, current);
+        if (grant.binding && Object.keys(claims).length !== Object.keys(grant.binding.values).length) refused();
         const used = await db.query(
           `UPDATE auth_consent SET connect_code_hash=NULL
           WHERE account_id=$1 AND client_id=$2 AND connect_code_hash=$3`,
@@ -304,14 +427,22 @@ export function createConnect(ports: Ports) {
           access_token: await seal('userinfo', grant),
           token_type: 'Bearer',
           expires_in: 300,
-          scope: 'openid',
+          scope: ['openid', ...Object.keys(claims)].join(' '),
         };
       });
     },
     async userInfo(header: string) {
       if (!header.startsWith('Bearer ')) refused(401);
       const { grant } = await open('userinfo', header.slice(7));
-      return admitted(grant, async (_db, sub) => ({ sub }));
+      return admitted(grant, async (db, sub, _time, app, current) => {
+        const { profile, email } = await disclosed(db, grant, app.claims, current);
+        return {
+          sub,
+          ...(profile?.name ? { name: profile.name } : {}),
+          ...(profile?.preferred_username ? { preferred_username: profile.preferred_username } : {}),
+          ...email,
+        };
+      });
     },
   };
 }

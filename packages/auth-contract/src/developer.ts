@@ -5,7 +5,46 @@ export const developerFeedbackKinds = ['identity', 'callback', 'privacy', 'suppo
 export type DeveloperFeedback = (typeof developerFeedbackKinds)[number];
 export type DeveloperPublication = { homepage: string; privacy: string; support: string; listed: boolean };
 
+export const developerClaims = ['profile', 'email'] as const;
+export type DeveloperClaim = (typeof developerClaims)[number];
+export type ConnectProfile = { name: string | null; preferred_username: string | null };
+export type ConnectClaimPreview = {
+  profile?: ConnectProfile | null;
+  email?: { email: string; email_verified: boolean } | null;
+};
+
+export function validDeveloperClaims(value: unknown): value is DeveloperClaim[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= developerClaims.length &&
+    value.every((item) => developerClaims.includes(item)) &&
+    new Set(value).size === value.length
+  );
+}
+
+export function validConnectProfile(value: unknown): value is ConnectProfile {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).sort().join(',') !== 'name,preferred_username'
+  )
+    return false;
+  const { name, preferred_username } = value as Record<string, unknown>;
+  return (
+    (name !== null || preferred_username !== null) &&
+    (name === null ||
+      (typeof name === 'string' &&
+        name.length <= 1024 &&
+        !!name.trim() &&
+        !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name))) &&
+    (preferred_username === null ||
+      (typeof preferred_username === 'string' && /^[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]$/u.test(preferred_username)))
+  );
+}
+
 export type DeveloperClient = {
+  claims: DeveloperClaim[];
   publication: DeveloperPublication | null;
   feedback: DeveloperFeedback | null;
   app_id: string;

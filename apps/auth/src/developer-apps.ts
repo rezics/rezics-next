@@ -1,4 +1,6 @@
 import {
+  developerClaims,
+  validDeveloperClaims,
   isDeveloperClientId,
   developerFeedbackKinds,
   developerPublication,
@@ -14,7 +16,7 @@ import { authPostBounded } from './api';
 export { clientLimit, platforms, validName, redirectUri, type Client, type Platform };
 
 export type Inventory = { account_id: string; apps: Client[] };
-export type Registration = Pick<Client, 'name' | 'platform' | 'redirect_uri'> & { app_id?: string };
+export type Registration = Pick<Client, 'name' | 'platform' | 'redirect_uri' | 'claims'> & { app_id?: string };
 export type Change =
   | ({ action: 'create' } & Registration)
   | { action: 'submit'; client_id: string; publication: DeveloperPublication }
@@ -54,9 +56,13 @@ function publicationState(row: Record<string, unknown>, redirect: string) {
   return !reviewed.listed && (status === 'retired' || (status === 'testing' && feedback !== null));
 }
 
+function sameClaims(actual: Client['claims'], expected: Client['claims']): boolean {
+  return actual.length === expected.length && actual.every((claim, index) => claim === expected[index]);
+}
+
 function client(value: unknown): value is Client {
   if (!record(value)) return false;
-  const { app_id, client_id, name, platform, redirect_uri } = value;
+  const { app_id, client_id, name, platform, redirect_uri, claims } = value;
   return (
     identifier(app_id) &&
     typeof client_id === 'string' &&
@@ -66,6 +72,11 @@ function client(value: unknown): value is Client {
     platforms.some((option) => option === platform) &&
     typeof redirect_uri === 'string' &&
     redirectUri(redirect_uri) === redirect_uri &&
+    validDeveloperClaims(claims) &&
+    sameClaims(
+      claims,
+      developerClaims.filter((claim) => claims.includes(claim)),
+    ) &&
     publicationState(value, redirect_uri)
   );
 }
@@ -109,6 +120,7 @@ export function changedClient(before: Inventory, after: Inventory, change: Chang
         row.name === change.name &&
         row.platform === change.platform &&
         row.redirect_uri === change.redirect_uri &&
+        sameClaims(row.claims, change.claims) &&
         (change.app_id ? row.app_id === change.app_id : !before.apps.some((old) => old.app_id === row.app_id)) &&
         !before.apps.some((old) => old.client_id === row.client_id),
     );
@@ -129,6 +141,7 @@ export function changedClient(before: Inventory, after: Inventory, change: Chang
       row.client_id === change.client_id &&
       row.app_id === previous.app_id &&
       row.redirect_uri === previous.redirect_uri &&
+      sameClaims(row.claims, previous.claims) &&
       row.platform === previous.platform &&
       row.name === previous.name &&
       row.status === status &&

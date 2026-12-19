@@ -1,5 +1,6 @@
 import { activityMessages } from './activity-messages';
 import { appDirectoryMessages } from './app-directory-messages';
+import { sharingMessages } from './sharing-messages';
 import { accountDataMessages } from './account-data-messages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
@@ -20,6 +21,7 @@ import {
   PanelsTopLeft,
   ScanLine,
   Settings2,
+  Share2,
   ShieldCheck,
   Trash2,
   UserRound,
@@ -57,6 +59,7 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
         <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
         <AccountTaskLink href="/device" icon={MonitorSmartphone} title={m.auth_device_heading()} />
         <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />
+        <AccountTaskLink href="/sharing" icon={Share2} title={sharingMessages(locale).heading} />
         <AccountTaskLink href="/apps" icon={LayoutGrid} title={appDirectoryMessages(locale).heading} />
         <AccountTaskLink
           href="/security#applications"

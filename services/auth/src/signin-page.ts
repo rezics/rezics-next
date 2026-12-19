@@ -19,6 +19,7 @@ const stepUpReturnPaths = [
   '/device',
   '/activity',
   '/data',
+  '/sharing',
 ] as const;
 const defaultReturnPath = '/security';
 const encoder = new TextEncoder();

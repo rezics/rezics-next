@@ -18,6 +18,11 @@ development source changes. No integrated browser, native database or release ev
   that another account cannot use a test client. Publish one reviewed HTTPS client only. Approve, decline,
   switch accounts, disconnect, reconnect and retire. Exercise the [reader](../../examples/connect/README.md)
   with the real issuer and verify discovery, callback and proof with an independent library.
+- Register with and without optional scopes. Check unavailable fields, switched accounts, changed values,
+  sign-in alone and independent choices. Confirm the ID token omits optional data and UserInfo
+  returns only approved fields. Narrow access in [Manage sharing](../../apps/auth/README.md#manage-sharing),
+  try an older revision and verify the five-minute limit from approval. Check the activity alert and ensure
+  a grant for another client of the same app is unchanged.
 - Run the [review command](../../services/auth/review-apps.md) against a disposable Auth deployment.
   Reject a publication, resubmit the same links, refuse the earlier approval and publish only the new
   submission. Check the exact links from the public directory and authorization page. Confirm unlisting

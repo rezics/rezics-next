@@ -35,7 +35,9 @@ for any external checks. The command only checks syntax and consistency.
 - **Callback** — Verify publisher control of the exact HTTPS origin, port and callback path. Reject borrowed
   endpoints, arbitrary forwarding and personal data in the address. Check each platform separately.
 - **Privacy** — Confirm the privacy notice identifies the same service and explains what happens to the
-  REZICS sign-in identifier, including use, sharing, retention and deletion.
+  REZICS sign-in identifier, including use, sharing, retention and deletion. Check the fixed `claims`
+  list. Require a clear purpose and handling terms for each optional field. Confirm the service works
+  when people decline to share their profile or email.
 - **Support** — Confirm the support destination offers a working way to contact the publisher about this service.
 - **Policy** — Check the service’s stated use against applicable publication requirements. Withhold approval
   if evidence is missing or inconsistent.

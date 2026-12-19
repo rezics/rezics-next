@@ -2,6 +2,7 @@ import { CodeXml, Download } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { authFocusClass } from './auth-task-view';
 import { useHydrated } from './button';
+import { connectClaimMessages } from './connect-claim-messages';
 import { developerMessages } from './developer-messages';
 import { useInterfaceLocale } from './locale-observation';
 import { websiteOrigin } from './recovery-navigation';
@@ -81,7 +82,34 @@ export function DeveloperGuide() {
         <span>grant_type=authorization_code</span>
       </code>
       <p>{t.parameters}</p>
-      <p className="text-muted-foreground">{t.subject}</p>
+      <p>{t.subject}</p>
+      <NativeDisclosure label={t.optionalScopes}>
+        <div className="grid min-w-0 gap-3 py-2">
+          <p>{t.scopeRule}</p>
+          <dl className="grid gap-2">
+            <div>
+              <dt className="font-medium">
+                <code dir="ltr">profile</code> · {t.profile}
+              </dt>
+              <dd dir="ltr" className="text-muted-foreground">
+                <code>name</code>, <code>preferred_username</code>
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">
+                <code dir="ltr">email</code> · {t.email}
+              </dt>
+              <dd dir="ltr" className="text-muted-foreground">
+                <code>email</code>, <code>email_verified</code>
+              </dd>
+            </div>
+          </dl>
+          <p>{t.userInfo}</p>
+          <a href="/sharing" className={'w-fit underline underline-offset-4 ' + authFocusClass}>
+            {connectClaimMessages(locale).sharing}
+          </a>
+        </div>
+      </NativeDisclosure>
       {origin ? (
         <a
           href={`${origin}/${locale}/save`}

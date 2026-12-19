@@ -1,0 +1,3 @@
+.auth-card:has(.auth-sharing) {
+  width: min(100%, 48rem);
+}

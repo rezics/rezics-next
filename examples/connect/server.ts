@@ -4,6 +4,9 @@ const origin = 'http://127.0.0.1:4317';
 const redirect_uri = origin + '/return';
 const id = process.env.REZICS_CLIENT_ID;
 if (!id) throw new Error('Set REZICS_CLIENT_ID to the test client shown in the developer console.');
+const scope = process.env.REZICS_SCOPE ?? 'openid';
+if (!['openid', 'openid profile', 'openid email', 'openid profile email'].includes(scope))
+  throw new Error('Use openid with only the optional scopes declared for this client.');
 const issuer = new URL(process.env.REZICS_ISSUER ?? 'https://auth.rezics.com/connect');
 const loopback = issuer.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(issuer.hostname);
 const config = await oidc.discovery(
@@ -54,7 +57,7 @@ Bun.serve({
       const authorization = oidc.buildAuthorizationUrl(config, {
         redirect_uri,
         response_type: 'code',
-        scope: 'openid',
+        scope,
         state,
         nonce,
         code_challenge_method: 'S256',
@@ -82,9 +85,18 @@ Bun.serve({
       });
       const subject = result.claims()?.sub;
       if (!subject) throw new Error();
-      await oidc.fetchUserInfo(config, result.access_token, subject);
+      const info = await oidc.fetchUserInfo(config, result.access_token, subject);
+      // Display availability only. Missing optional fields must never block sign-in.
+      const available = [
+        ...(info.name || info.preferred_username ? ['profile'] : []),
+        ...(info.email && typeof info.email_verified === 'boolean' ? ['email'] : []),
+      ];
       // A real app can now open a local session keyed by [issuer.href, subject].
-      return reply('Signed in to Reader with REZICS. You can close this tab.', 200, clear);
+      return reply(
+        `Signed in to Reader with REZICS. Optional data received: ${available.join(', ') || 'none'}. You can close this tab.`,
+        200,
+        clear,
+      );
     } catch {
       return reply('Sign-in was declined or could not be verified. Return to Reader to try again.', 400, clear);
     }

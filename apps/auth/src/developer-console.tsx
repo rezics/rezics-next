@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Clock,
   Copy,
+  FileDown,
   FlaskConical,
   Globe,
   LockKeyhole,
@@ -20,6 +21,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { accountDataMessages } from './account-data-messages';
 import { appDirectoryMessages } from './app-directory-messages';
 import { AuthActions, authFocusClass, AuthNotice } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
@@ -207,6 +209,17 @@ function AppList({ session }: { session: Session }) {
           </section>
         );
       })}
+      {apps.length > 0 && !disabled ? (
+        <a
+          href="/data"
+          className={
+            authFocusClass + ' inline-flex min-h-11 w-fit items-center gap-2 text-sm underline underline-offset-4'
+          }
+        >
+          <FileDown size={16} className="shrink-0" aria-hidden="true" />
+          {accountDataMessages().heading}
+        </a>
+      ) : null}
     </section>
   );
 }
@@ -265,6 +278,12 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
             <dt className="text-xs text-muted-foreground">{t.redirect}</dt>
             <dd dir="ltr">
               <code className="select-all">{client.redirect_uri}</code>
+            </dd>
+          </div>
+          <div className="grid gap-0.5">
+            <dt className="text-xs text-muted-foreground">{m.auth_owned_scopes()}</dt>
+            <dd dir="ltr">
+              <code className="select-all">{['openid', ...client.claims].join(' ')}</code>
             </dd>
           </div>
         </dl>

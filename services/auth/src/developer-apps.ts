@@ -1,6 +1,8 @@
 import {
   developerClientLimit as maxClients,
   developerPlatforms,
+  developerClaims,
+  validDeveloperClaims,
   developerPublication,
   developerFeedbackKinds,
   type DeveloperPublication,
@@ -35,7 +37,7 @@ function exact(input: Record<string, unknown>, keys: string[]) {
 
 const columns = `c.developer_app::text AS app_id,c.client_id,c.display_name AS name,
   c."applicationType" AS platform,c."redirectUris"->>0 AS redirect_uri,c.developer_status AS status,
-  c.developer_publication AS publication,c.developer_feedback AS feedback`;
+  c.developer_publication AS publication,c.developer_feedback AS feedback,c.developer_claims AS claims`;
 const managed = `c.developer_app IS NOT NULL AND NOT c.first_party AND NOT c.erasure_fenced
   AND c.display_name_writer=1 AND c.scopes=ARRAY['openid']::text[]`;
 
@@ -51,7 +53,14 @@ export async function connectClient(db: Pool | PoolClient, id: string, viewer: s
       [id, viewer],
     )
   ).rows[0];
-  if (!app || !app.owner || !app.name || developerRedirectUri(app.redirect_uri) !== app.redirect_uri) refused(403);
+  if (
+    !app ||
+    !validDeveloperClaims(app.claims) ||
+    !app.owner ||
+    !app.name ||
+    developerRedirectUri(app.redirect_uri) !== app.redirect_uri
+  )
+    refused(403);
   if (app.status === 'published') {
     const publication = developerPublication(app.publication, app.redirect_uri);
     if (!publication) refused(403);
@@ -101,7 +110,8 @@ export async function manageApps(
   const action = input.action;
   if (action === 'list') exact(input, ['action']);
   else if (input.account_id !== owner) refused(409);
-  if (action === 'create') exact(input, ['action', 'account_id', 'name', 'platform', 'redirect_uri', 'app_id']);
+  if (action === 'create')
+    exact(input, ['action', 'account_id', 'name', 'platform', 'redirect_uri', 'app_id', 'claims']);
   else if (action === 'submit') exact(input, ['action', 'account_id', 'client_id', 'publication']);
   else if (action === 'retire' || action === 'unlist') exact(input, ['action', 'account_id', 'client_id']);
   else if (action !== 'list') refused();
@@ -111,7 +121,8 @@ export async function manageApps(
     const rows = await developerInventory(db, owner);
     if (action === 'list') return { account_id: owner, apps: rows };
     if (action === 'create') {
-      const { name, platform } = input;
+      const { name, platform, claims = [] } = input;
+      if (!validDeveloperClaims(claims)) refused();
       if (
         typeof name !== 'string' ||
         !validDeveloperName(name) ||
@@ -140,10 +151,10 @@ export async function manageApps(
       await db.query(
         `INSERT INTO auth_client(client_id,"userId",first_party,scopes,display_name,"applicationType",
           "redirectUris","tokenEndpointAuthMethod","requirePKCE","grantTypes","responseTypes",developer_app,
-          developer_status,"createdAt","updatedAt")
+          developer_status,developer_claims,"createdAt","updatedAt")
          VALUES ($1,$2,false,ARRAY['openid'],$3,$4,jsonb_build_array($5::text),'none',true,
-          '["authorization_code"]','["code"]',$6,'testing',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
-        [id, owner, name, platform, uri, group],
+          '["authorization_code"]','["code"]',$6,'testing',$7,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
+        [id, owner, name, platform, uri, group, developerClaims.filter((item) => claims.includes(item))],
       );
       await db.query(
         'INSERT INTO auth_client_coverage(client_id,ready,ready_after) VALUES ($1,true,CURRENT_TIMESTAMP)',
@@ -197,6 +208,7 @@ function validated(row: ReviewClient | undefined): ReviewClient {
   if (
     !row ||
     !row.owner ||
+    !validDeveloperClaims(row.claims) ||
     !row.submission_id ||
     row.feedback !== null ||
     !validDeveloperName(row.name) ||
@@ -247,6 +259,8 @@ export async function reviewApp(pool: Pool, review: AppReview) {
       app.owner !== review.owner ||
       app.submission_id !== review.submission_id ||
       app.name !== review.name ||
+      !validDeveloperClaims(review.claims) ||
+      JSON.stringify(app.claims) !== JSON.stringify(review.claims) ||
       app.app_id !== review.app_id ||
       app.platform !== review.platform ||
       app.redirect_uri !== review.redirect_uri ||
