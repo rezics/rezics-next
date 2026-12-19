@@ -1,5 +1,6 @@
 import { type MouseEvent, useState } from 'react';
 import { proposal, type Request, type ReviewAction } from '@rezics/browser-sdk';
+import mark from '../../../launcher/assets/rezics.png';
 import classics from '../../../../fixtures/literature/classics.json';
 import { useRecord } from '../../../browser-extension/src/stories/record';
 import { editCatalogue, type Catalogue } from '../catalogue';
@@ -180,7 +181,7 @@ function Session({ visit }: { visit: Visit }) {
   }
   return (
     <div onClick={route} onAuxClick={route}>
-      <ScriptsManager services={services} />
+      <ScriptsManager services={services} mark={mark} />
     </div>
   );
 }

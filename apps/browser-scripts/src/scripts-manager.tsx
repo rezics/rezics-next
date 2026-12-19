@@ -5,7 +5,6 @@ import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import mark from '../../launcher/assets/rezics.png';
 import { Community } from './community';
 import type { ManagerState, Edit } from './catalogue';
 import { bundledNamespace, fileLimit, latest, readRelease, sameRelease, starter, type Release } from './release';
@@ -39,19 +38,19 @@ function catalogue(state: ManagerState, page: string, filter: string) {
     .sort((a, b) => a.release.name.localeCompare(b.release.name));
 }
 
-export function ScriptsManager({ services }: { services: ManagerServices }) {
+export function ScriptsManager({ services, mark = './mark.png' }: { services: ManagerServices; mark?: string }) {
   return (
     <div className="scripts-app">
       <Services value={services}>
         <LoadingFeedbackProvider label="Updating scripts">
-          <App />
+          <App mark={mark} />
         </LoadingFeedbackProvider>
       </Services>
     </div>
   );
 }
 
-function App() {
+function App({ mark }: { mark: string }) {
   const services = useManagerServices();
   const { command, navigate } = services;
   const [state, setState] = useState<ManagerState>();

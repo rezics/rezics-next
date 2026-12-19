@@ -329,6 +329,23 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
+  test('related clips open a saved conversation within the composed preview and retain the side panel search', async () => {
+    await withPage(async (page) => {
+      const path = '/story/browser_connect-web-clipper--related-on-this-device';
+      await page.goto(`${server.url}index.html?path=${path}&globals=theme:dark`);
+      const preview = page.frameLocator('#storybook-ref-browser').locator('html.dark');
+      const title = 'Tides and the missing ferry bell';
+      const result = preview.getByRole('link', { name: new RegExp('^' + title) });
+      await result.click();
+      await preview.getByRole('heading', { name: title, exact: true }).waitFor();
+      await preview.getByRole('button', { name: 'Back to side panel' }).click();
+      await result.waitFor();
+      expect(await preview.getByRole('searchbox', { name: 'Subject search' }).inputValue()).toBe('Tides');
+      expect(new URL(page.url()).searchParams.get('path')).toBe(path);
+      expect(page.context().pages()).toHaveLength(1);
+    });
+  }, 120_000);
+
   test('opens Launcher from Overview and follows the original installation bookmark', async () => {
     await withPage(async (page) => {
       const docs = await overview(page);

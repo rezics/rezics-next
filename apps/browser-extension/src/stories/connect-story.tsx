@@ -18,14 +18,17 @@ type Props = Pick<ConnectProps, 'workspace' | 'section' | 'library' | 'capture'>
 function idle() {}
 
 function Workspace({ device, id, close }: { device: ConversationServices; id?: string; close: () => void }) {
-  const [services] = useState(() => ({
-    ...device,
-    takeSavedId() {
-      const requested = id;
-      id = undefined;
-      return requested;
-    },
-  }));
+  const [services] = useState<ConversationServices>(() => {
+    let pending = id;
+    return {
+      ...device,
+      takeSavedId() {
+        const requested = pending;
+        pending = undefined;
+        return requested;
+      },
+    };
+  });
   useLayoutEffect(() => {
     const position = window.scrollY;
     window.scrollTo(0, 0);

@@ -16,7 +16,6 @@ export default defineConfig({
   ],
   build: {
     target: 'chrome138',
-    assetsInlineLimit: 0,
     modulePreload: false,
     rolldownOptions: {
       input: { manager: resolve('index.html'), worker: resolve('src/worker.ts') },
