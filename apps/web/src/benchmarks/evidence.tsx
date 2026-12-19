@@ -1,3 +1,4 @@
+import { ExportAnswers } from './conversation';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import type {
   BenchmarkBattle,
@@ -168,8 +169,32 @@ export function Answer({ detail, labels, run, send, locked }: EntryProps & { run
               {run.prediction.map((share, index) => (
                 <TableRow key={index}>
                   <TableCell>{index + 1}</TableCell>
-                  <TableCell>{number(share * 100, 2)}%</TableCell>
-                  <TableCell>{ratings && samples ? number((ratings[index]! / samples) * 100, 2) + '%' : '—'}</TableCell>
+                  <TableCell>
+                    {number(share * 100, 2)}%
+                    <meter
+                      aria-label={m.benchmark_prediction()}
+                      className="block h-2 w-full"
+                      value={share}
+                      min={0}
+                      max={1}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    {ratings && samples ? (
+                      <>
+                        {number((ratings[index]! / samples) * 100, 2)}%
+                        <meter
+                          aria-label={m.benchmark_readers()}
+                          className="block h-2 w-full"
+                          value={ratings[index]}
+                          min={0}
+                          max={samples}
+                        />
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -230,6 +255,7 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
       </div>
       {reveal ? (
         <>
+          <ExportAnswers detail={detail} task={battle.task} answers={[reveal.left, reveal.right]} />
           {reveal.choice && (
             <p className="font-semibold" role="status">
               {m.benchmark_vote_recorded()} · {choices[reveal.choice]}

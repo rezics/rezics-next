@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "평가 모델이 공개 기준에 따라 각 답변을 0~1점으로 평가합니다.",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "해당 버전의 본문만 입력하세요. 저자명, 평점, 인기도를 제외합니다. 모든 모델에 같은 지시문을 보냅니다.",
+  "benchmark_judgment_intro": "작품에 별점을 매기거나 특정 판본에 대한 예측을 제출하세요. 별점 1~5점의 예측 확률과 실제 독자 평가 분포를 비교할 수 있습니다.",
+  "benchmark_judgment_question": "본문만 읽고도 AI가 독자의 취향을 예측할 수 있을까요?",
   "benchmark_judgment_score": "1~4점 각 구간에서 예측과 실제 누적 비율의 평균 제곱 오차를 1에서 뺍니다.",
   "benchmark_lower": "낮을수록 좋음",
   "benchmark_match": "블라인드 대결 시작",

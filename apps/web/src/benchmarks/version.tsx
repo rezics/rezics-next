@@ -1,3 +1,4 @@
+import { ExportAnswers } from './conversation';
 import { cohortKey, judgmentInstruction, type BenchmarkDetail, type BenchmarkRun } from '@rezics/document/benchmarks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -23,6 +24,7 @@ import {
   prose,
   row,
   Select,
+  Text,
   type Providers,
   type Send,
 } from './shared';
@@ -33,8 +35,25 @@ const taskName = (index: number) => m.benchmark_task({ n: String(index + 1) });
 
 function Rankings({ detail }: { detail: BenchmarkDetail }) {
   const [page, setPage] = useState(0);
-  const offset = Math.min(page, Math.max(0, Math.ceil(detail.rankings.length / 12) - 1)) * 12;
-  const rankings = detail.rankings.slice(offset, offset + 12);
+  const [sort, order] = useState<'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks'>('score');
+  const [source, filter] = useState('');
+  const [cost, capCost] = useState('');
+  const [time, capTime] = useState('');
+  const filtered = detail.rankings.filter(
+    (item) =>
+      (!source || item.origin === source) &&
+      (!cost || (item.costUsd !== null && item.costUsd <= Number(cost))) &&
+      (!time || (item.durationMs !== null && item.durationMs <= Number(time))),
+  );
+  const ascending = sort === 'durationMs' || sort === 'costUsd' || (sort === 'score' && detail.lowerIsBetter);
+  filtered.sort((a, b) => {
+    const x = a[sort],
+      y = b[sort];
+    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    return ascending ? x - y : y - x;
+  });
+  const offset = Math.min(page, Math.max(0, Math.ceil(filtered.length / 12) - 1)) * 12;
+  const rankings = filtered.slice(offset, offset + 12);
   const labels = useSubjectLabels([...new Set(rankings.map((item) => item.releaseId))]);
   const arena = detail.mode === 'arena';
   return (
@@ -51,8 +70,51 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
       )}
       {detail.mode === 'exact' && <p className={help}>{m.benchmark_exact_score()}</p>}
       {detail.mode === 'rubric' && <p className={help}>{m.benchmark_judge_score()}</p>}
+      {detail.rankings.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onChange={() => setPage(0)}>
+          <Select
+            label={m.library_sort_by()}
+            value={sort}
+            onChange={(e) => order(e.currentTarget.value as typeof sort)}
+            options={{
+              score: detail.metric ?? m.benchmark_score(),
+              costUsd: m.benchmark_cost(),
+              durationMs: m.benchmark_duration(),
+              tokensPerSecond: m.benchmark_speed(),
+              tasks: m.benchmark_coverage(),
+            }}
+          />
+          <Select
+            label={m.candidate_source()}
+            value={source}
+            onChange={(e) => filter(e.currentTarget.value)}
+            options={{
+              '': m.favorites_filter_all(),
+              platform: m.benchmark_platform(),
+              external: m.benchmark_external(),
+              declared: m.benchmark_declared(),
+            }}
+          />
+          <Text
+            type="number"
+            min={0}
+            step="any"
+            label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
+            value={cost}
+            onChange={(e) => capCost(e.currentTarget.value)}
+          />
+          <Text
+            type="number"
+            min={0}
+            step="any"
+            label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
+            value={time}
+            onChange={(e) => capTime(e.currentTarget.value)}
+          />
+        </div>
+      )}
       {!rankings.length ? (
-        <p>{arena ? m.benchmark_blind() : m.benchmark_empty()}</p>
+        <p>{arena && !detail.rankings.length ? m.benchmark_blind() : m.benchmark_empty()}</p>
       ) : (
         <>
           <Table aria-label={m.benchmark_rankings()} className="tabular-nums">
@@ -78,7 +140,18 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
                       </a>
                     )}
                   </TableCell>
-                  <TableCell className="font-semibold">{number(item.score, 6)}</TableCell>
+                  <TableCell className="font-semibold">
+                    {number(item.score, 6)}
+                    {detail.mode !== 'reported' && item.score !== null && (
+                      <meter
+                        className="block h-2 w-20"
+                        aria-label={m.benchmark_score()}
+                        value={item.score}
+                        min={0}
+                        max={1}
+                      />
+                    )}
+                  </TableCell>
                   <TableCell>
                     {item.tasks} / {detail.taskCount}
                   </TableCell>
@@ -96,7 +169,7 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
                 {m.geography_previous()}
               </Button>
             )}
-            {offset + 12 < detail.rankings.length && (
+            {offset + 12 < filtered.length && (
               <Button variant="outline" onClick={() => setPage(offset / 12 + 1)}>
                 {m.geography_next()}
               </Button>
@@ -130,12 +203,28 @@ function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { in
 }
 
 function Rating({ detail, index, send, locked }: Actions & { index: number }) {
-  const mine = detail.tasks[index]!.myRating;
+  const { myRating: mine, ratings } = detail.tasks[index]!;
+  const n = ratings?.reduce((sum, value) => sum + value, 0) ?? 0;
   if (detail.mode !== 'judgment' || detail.visibility === 'private') return null;
   return (
     <section className="grid gap-2">
       <h3 className="font-semibold">{m.benchmark_rate()}</h3>
       <p className={help}>{m.benchmark_delayed()}</p>
+      {ratings && n > 0 && (
+        <NativeDisclosure label={m.benchmark_readers() + ' · n = ' + n}>
+          <ol className="grid gap-1 max-w-lg text-sm tabular-nums">
+            {ratings.map((count, i) => (
+              <li key={i} className="flex items-center gap-3">
+                <span>{i + 1} ★</span>
+                <meter aria-label={String(i + 1) + ' ★'} className="h-3 flex-1" min={0} max={n} value={count} />
+                <span>
+                  {number((100 * count) / n, 1)}% ({count})
+                </span>
+              </li>
+            ))}
+          </ol>
+        </NativeDisclosure>
+      )}
       {mine ? (
         <p>
           {m.benchmark_vote_recorded()} · {mine} ★
@@ -221,6 +310,7 @@ function Compare({ runs, ...props }: Props & { runs: BenchmarkRun[] }) {
             ),
         )}
       </div>
+      <ExportAnswers detail={props.detail} task={first.task} answers={second ? [first, second] : [first]} />
     </div>
   );
 }

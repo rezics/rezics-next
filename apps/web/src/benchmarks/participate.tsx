@@ -95,39 +95,47 @@ function Model({
           />
         </>
       )}
-      <NativeDisclosure label={m.benchmark_settings()}>
-        <div className={columns}>
-          <Text
-            name={prefix + 'temperature'}
-            label={m.benchmark_temperature()}
-            type="number"
-            min={0}
-            max={2}
-            step="any"
-          />
-          <Text name={prefix + 'maxTokens'} label={m.benchmark_max_tokens()} type="number" min={1} max={4096} />
-          {!options && (
-            <>
-              <Text name={prefix + 'duration'} label={m.benchmark_duration()} type="number" min={0} max={2147483647} />
-              <Text name={prefix + 'cost'} label={m.benchmark_cost()} type="number" min={0} max={1e9} step="any" />
-              <Text
-                name={prefix + 'inputTokens'}
-                label={m.benchmark_input_tokens()}
-                type="number"
-                min={0}
-                max={2147483647}
-              />
-              <Text
-                name={prefix + 'outputTokens'}
-                label={m.benchmark_output_tokens()}
-                type="number"
-                min={0}
-                max={2147483647}
-              />
-            </>
-          )}
-        </div>
-      </NativeDisclosure>
+      {(!media || !options) && (
+        <NativeDisclosure label={m.benchmark_settings()}>
+          <div className={columns}>
+            <Text
+              name={prefix + 'temperature'}
+              label={m.benchmark_temperature()}
+              type="number"
+              min={0}
+              max={2}
+              step="any"
+            />
+            <Text name={prefix + 'maxTokens'} label={m.benchmark_max_tokens()} type="number" min={1} max={4096} />
+            {!options && (
+              <>
+                <Text
+                  name={prefix + 'duration'}
+                  label={m.benchmark_duration()}
+                  type="number"
+                  min={0}
+                  max={2147483647}
+                />
+                <Text name={prefix + 'cost'} label={m.benchmark_cost()} type="number" min={0} max={1e9} step="any" />
+                <Text
+                  name={prefix + 'inputTokens'}
+                  label={m.benchmark_input_tokens()}
+                  type="number"
+                  min={0}
+                  max={2147483647}
+                />
+                <Text
+                  name={prefix + 'outputTokens'}
+                  label={m.benchmark_output_tokens()}
+                  type="number"
+                  min={0}
+                  max={2147483647}
+                />
+              </>
+            )}
+          </div>
+        </NativeDisclosure>
+      )}
     </div>
   );
 }

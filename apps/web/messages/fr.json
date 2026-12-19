@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "Le modèle évalue chaque réponse de 0 à 1 selon les critères publiés.",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "Utilisez seulement le contenu de chaque révision. Omettez les noms, les notes et la popularité. Chaque modèle reçoit la même consigne.",
+  "benchmark_judgment_intro": "Notez une œuvre ou proposez une prédiction pour une version. Comparez les probabilités pour chaque note de une à cinq étoiles aux avis des lecteurs.",
+  "benchmark_judgment_question": "Un modèle peut-il prédire les goûts du lectorat à partir du seul texte ?",
   "benchmark_judgment_score": "Le score vaut 1 moins la moyenne des écarts au carré entre fréquences cumulées prévues et observées de 1 à 4 étoiles.",
   "benchmark_lower": "Le plus bas gagne",
   "benchmark_match": "Lancer un duel à l’aveugle",

@@ -203,6 +203,13 @@ export function Directory({
   const [comparison, update] = useState<Selection[]>([]);
   return (
     <>
+      {!selected && (
+        <section className="grid gap-3 border-s-4 border-primary ps-5 py-2">
+          <h2 className={heading}>{m.benchmark_judgment()}</h2>
+          <p className="max-w-2xl text-base leading-relaxed">{m.benchmark_judgment_question()}</p>
+          <p className={help}>{m.benchmark_judgment_intro()}</p>
+        </section>
+      )}
       {selected && (
         <div>
           <PageHeading>{query.subjectId ? m.benchmark_versions() : m.search_results()}</PageHeading>

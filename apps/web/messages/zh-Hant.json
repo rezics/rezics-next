@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "評審模型依據已發佈的標準為每個回答評分，範圍為 0 至 1。",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "每個修訂版僅填寫作品正文。請勿加入作者、評分或人氣資訊。所有模型使用相同指令。",
+  "benchmark_judgment_intro": "為作品評分，或提交模型對某一版正文的預測。比較一至五星的預測機率和讀者實際給出的評分分布。",
+  "benchmark_judgment_question": "只讀作品正文，AI 能預測讀者會喜歡什麼嗎？",
   "benchmark_judgment_score": "分數為 1 減去預測與實際評分在 1 至 4 星各級累計比例的均方差。",
   "benchmark_lower": "越低越好",
   "benchmark_match": "發起盲測",

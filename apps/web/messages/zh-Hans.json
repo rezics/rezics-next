@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "评审模型依据已发布的标准为每个回答打分，范围为 0 至 1。",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "每个修订版仅填写作品正文。请勿加入作者、评分或热度信息。所有模型使用相同指令。",
+  "benchmark_judgment_intro": "为作品评分，或提交模型对某一版正文的预测。比较一至五星的预测概率和读者实际给出的评分分布。",
+  "benchmark_judgment_question": "只读作品正文，AI 能预测读者会喜欢什么吗？",
   "benchmark_judgment_score": "分数为 1 减去预测与实际评分在 1 至 4 星各档累计占比的均方差。",
   "benchmark_lower": "越低越好",
   "benchmark_match": "发起盲测",

@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "Das Bewertungsmodell vergibt für jede Antwort nach den veröffentlichten Kriterien 0 bis 1 Punkt.",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "Nur den Inhalt der jeweiligen Fassung eingeben. Namen, Bewertungen und Beliebtheit weglassen. Jedes Modell erhält dieselbe Anweisung.",
+  "benchmark_judgment_intro": "Bewerte ein Werk oder gib eine Prognose für eine Fassung ab. Vergleiche die Wahrscheinlichkeiten für einen bis fünf Sterne mit der tatsächlichen Verteilung.",
+  "benchmark_judgment_question": "Kann ein Modell allein am Text erkennen, was die Leserschaft begeistern wird?",
   "benchmark_judgment_score": "Von 1 wird die mittlere quadratische Abweichung der vorhergesagten und beobachteten kumulierten Anteile bei 1–4 Sternen abgezogen.",
   "benchmark_lower": "Niedriger ist besser",
   "benchmark_match": "Blindvergleich starten",

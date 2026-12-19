@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "The judge model scores each answer from 0 to 1 using the published criteria.",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "Use only the work content for each revision. Omit names, ratings and popularity. Every model receives the same instruction.",
+  "benchmark_judgment_intro": "Rate a work or submit a prediction for one revision. Compare the five star probabilities with the ratings readers actually gave.",
+  "benchmark_judgment_question": "Can a model predict what readers will love from the text alone?",
   "benchmark_judgment_score": "The score is one minus the mean squared difference between cumulative predicted and observed ratings at 1–4 stars.",
   "benchmark_lower": "Lower is better",
   "benchmark_match": "Start a blind match",

@@ -1013,6 +1013,8 @@
   "benchmark_judge_score": "評価モデルが公開基準で各回答を0から1で採点します。",
   "benchmark_judgment": "REZICS Judgment",
   "benchmark_judgment_help": "各版の本文のみを入力してください。著者名、評価、人気情報を除きます。全モデルに同じ指示を送ります。",
+  "benchmark_judgment_intro": "作品を評価するか、特定の版に対する予測を投稿できます。星 1〜5 の予測確率と実際の読者評価の分布を比べてみましょう。",
+  "benchmark_judgment_question": "本文だけを読んで、AI は読者の好みを予測できるでしょうか？",
   "benchmark_judgment_score": "1～4星の各段階で予測と実測の累積割合の差を二乗し、その平均を1から引きます。",
   "benchmark_lower": "低いほど良い",
   "benchmark_match": "ブラインド対戦を開始",
