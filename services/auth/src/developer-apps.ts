@@ -60,7 +60,7 @@ export async function connectClient(db: Pool | PoolClient, id: string, viewer: s
   return app;
 }
 
-async function inventory(connection: PoolClient, owner: string) {
+export async function developerInventory(connection: Pool | PoolClient, owner: string) {
   const { rows } = await connection.query<DeveloperApp>(
     `SELECT ${columns} FROM auth_client c WHERE c."userId"=$1 AND ${managed}
       ORDER BY c.client_id LIMIT 33`,
@@ -108,7 +108,7 @@ export async function manageApps(
   const id = action === 'create' ? `app-${randomUUID()}` : action === 'list' ? '' : input.client_id;
   if (typeof id !== 'string' || (action !== 'list' && !isDeveloperClientId(id))) refused();
   return locked(pool, owner, id, async (db) => {
-    const rows = await inventory(db, owner);
+    const rows = await developerInventory(db, owner);
     if (action === 'list') return { account_id: owner, apps: rows };
     if (action === 'create') {
       const { name, platform } = input;
@@ -169,7 +169,7 @@ export async function manageApps(
       }
     }
     await recheck();
-    return { account_id: owner, apps: await inventory(db, owner) };
+    return { account_id: owner, apps: await developerInventory(db, owner) };
   });
 }
 

@@ -23,8 +23,10 @@ development source changes. No integrated browser, native database or release ev
   submission. Check the exact links from the public directory and authorization page. Confirm unlisting
   leaves sign-in working, a suspended owner disappears and suspension of a client retires it permanently.
 - Under [Download my data](../../apps/web/src/settings/README.md#download-my-data), select private categories,
-  confirm actual file contents and truncation, try a session replacement mid-read, and independently verify
-  the Library archive against its manifest.
+  confirm file contents across multiple watch parts, try a session replacement mid-read and independently
+  verify the Library archive against its manifest. Follow the [Auth export](../../apps/auth/README.md#sign-in-and-app-data)
+  link and download all three categories. Check paging, cursor expiry, cross-account refusal, the unchanged
+  security alert and the absence of secrets and continuation state from every file.
 
 ## Launcher device authorization
 

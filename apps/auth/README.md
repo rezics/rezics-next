@@ -4,7 +4,7 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /,
-/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /connect/authorize and
+/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /data, /connect/authorize and
 /step-up. Each page contains the REZICS
 brand header and a localized heading.
 Paraglide supplies the eight launch locales.
@@ -151,7 +151,7 @@ Task groups stay available in every read state. Links open [Security](#security)
 organization or automated-account creation. Account deletion has a separate review link with a permanence
 warning. The destination checks current sign-in and permission requirements before any change.
 
-The website owns profile editing, account settings, data downloads and the account directory. Home builds links
+The website owns profile editing, account settings, personal and Library downloads and the account directory. Home builds links
 to `/{locale}/settings#profile`, `/{locale}/settings#account` and `/{locale}/accounts` using the interface locale
 and the deployment's validated `PUBLIC_ORIGIN` (default `https://rezics.com`). Invalid origin configuration omits
 these links. The website resolves its own session. No account identifier or email travels in the link.
@@ -606,6 +606,15 @@ Together, `/clients`, `/consents`, `/session`, `/security-page`, both `/passkeys
 use native C-independent budgets, while inventory and session retain the same trusted C composition. Sign-in keeps
 its native 16,384-byte allowance, five-second full-call bound and request count: zero extra requests. Browser
 parsing/migration and native journey qualification remain separate work.
+
+## Sign-in and app data
+
+Visit `/data` from Account home or the [website download section](../web/src/settings/README.md#download-my-data).
+Check the current account. Each explicit download requests a single [private JSON file](../../services/auth/README.md#private-data-downloads).
+Choose recent security events, application permissions or registrations in the developer console. Exporting
+events leaves the alert unchanged. A permission file can have another part. Use the next download to continue
+with the same session. If the cursor expires or the session changes, start again. File contents stay private
+even when they refer to an application in the public directory. No local download can be recalled by REZICS.
 
 ## App directory
 
@@ -1585,7 +1594,7 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`, `/data`,
 `/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset
