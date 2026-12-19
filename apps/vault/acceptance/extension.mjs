@@ -16,7 +16,7 @@ try {
     ...browserOptions,
     headless: false,
     channel: 'chromium',
-    args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
+    args: ['--ozone-platform=x11', '--disable-extensions-except=' + extension, '--load-extension=' + extension],
   });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 10000 }));
   assert.equal(new URL(worker.url()).pathname, '/open.js');
@@ -48,7 +48,7 @@ try {
   await login.route('https://*.example.invalid/**', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<form method="post" action="/session"><input type="email" autocomplete="username"><input type="password" autocomplete="current-password"><button>Submit</button></form>',
+      body: '<title>Vault fixture</title><form method="post" action="/session"><input type="email" autocomplete="username"><input type="password" autocomplete="current-password"><button>Submit</button></form>',
     }),
   );
   const username = login.locator('input[type=email]');
@@ -69,6 +69,13 @@ try {
   await button(dialog(reopened), 'Fill login').waitFor();
   assert.equal(await username.inputValue(), '');
   assert.equal(await password.inputValue(), '');
+  // Navigation cancels the pending confirmation even when the URL is unchanged.
+  await login.reload();
+  await reopened.getByText(/The page changed or the request expired/).waitFor();
+  assert.equal(await password.inputValue(), '');
+  await click(reopened, 'Dismiss');
+  await open(site);
+  await options.selectOption({ index: 1 });
   await click(dialog(reopened), 'Fill login');
   await login.waitForFunction(() => document.querySelector('input[type=password]').value.length > 0);
   assert.equal(await username.inputValue(), 'member@example.invalid');
