@@ -7,8 +7,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { verificationPageTimeout, withVerificationDeadline } from '../../account-verification/deadline';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../../moderation/private-reader-origin';
+import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
 import { readStaffAudit } from './actions';
 import { type AuditResult } from './data';
 import { AuditFilters } from './filters';
@@ -194,12 +194,12 @@ export function RecentStaffActivity() {
         <h2 id="staff-recent-heading" className="text-base font-semibold">
           {m.staff_audit_recent()}
         </h2>
-        <a
-          href={localizeHref('/platform/staff?view=audit')}
+        <StaffLink
+          href={'/platform/staff?view=audit'}
           className="ui-control inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
         >
           {m.staff_audit_title()} <ArrowRight className="size-4" aria-hidden />
-        </a>
+        </StaffLink>
       </div>
       <BoundActivity compact targetId="" />
     </section>

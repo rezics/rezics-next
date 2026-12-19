@@ -24,6 +24,7 @@ type Story = StoryObj<typeof meta>;
 export const Activity: Story = {};
 
 export const NarrowHistory: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('button', { name: m.av_next_page() }));

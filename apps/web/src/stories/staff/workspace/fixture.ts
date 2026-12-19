@@ -4,11 +4,11 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { selectVerificationStory } from '../../account/verification/fixtures';
 import { createAccountResponses } from '../accounts/responses';
 import { auditFixture } from '../platform/audit-fixture';
-import { staffModerationResponse } from '../moderation/fixture';
+import { createModerationResponses } from '../moderation/fixture';
 
 export const staffViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000411';
 const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
-export type Access = 'operator' | 'limited' | 'denied' | 'revoked';
+export type Access = 'operator' | 'moderator' | 'limited' | 'denied' | 'revoked';
 export const longGroup = 'catalogue_contribution_review_and_publication_notifications';
 const groups = [longGroup, 'collections', 'personal_library', 'reading_progress', 'search'];
 
@@ -19,7 +19,9 @@ export function prepareStaffFixture(access: Access = 'operator') {
   let managementReads = 0;
   let open = true;
   const accountResponses = createAccountResponses(staffViewer);
+  const moderationResponses = createModerationResponses(staffViewer);
   const operator = access === 'operator';
+  const moderator = operator || access === 'moderator';
   const resetVerification = operator ? selectVerificationStory('pending') : undefined;
   const denied = () => Response.json({ code: 'forbidden' }, { status: 403 });
   const fetcher = (async (input, init) => {
@@ -28,14 +30,16 @@ export function prepareStaffFixture(access: Access = 'operator') {
     if (operator) {
       const result = accountResponses(url, input, init);
       if (result) return result;
-      const reply = staffModerationResponse(url, staffViewer);
+    }
+    if (moderator) {
+      const reply = moderationResponses(url, input, init);
       if (reply) return reply;
     }
     switch (url.pathname) {
       case '/v1/platform/staff/audit':
-        return operator ? auditFixture(new Request(input, init)) : denied();
+        return operator ? auditFixture(url) : denied();
       case '/v1/me/moderation-directory':
-        return operator
+        return moderator
           ? Response.json({
               state: 'ready',
               source: 'community-review',
@@ -81,7 +85,8 @@ export function prepareStaffFixture(access: Access = 'operator') {
         return Response.json({ paths: { '/v1/collections': { get: { 'x-exposure': 'gate:collections' } } } });
       case '/v1/platform/exposure/management': {
         managementReads++;
-        if (access === 'denied' || (access === 'revoked' && managementReads > 1)) return denied();
+        if (access === 'moderator' || access === 'denied' || (access === 'revoked' && managementReads > 1))
+          return denied();
         if (access === 'limited' && managementReads === 1)
           return Response.json({ code: 'unavailable' }, { status: 503 });
         return Response.json({

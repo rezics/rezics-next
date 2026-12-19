@@ -18,7 +18,7 @@ import {
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { useRouter } from '@tanstack/react-router';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
@@ -113,8 +113,8 @@ export function useStaffGroups() {
 function useVisit() {
   const { valid } = useStaffWorkspace();
   const router = useRouter({ warn: false });
-  return (event: MouseEvent<HTMLAnchorElement>, entry: Admitted, href: string) => {
-    if (!valid(entry)) return event.preventDefault();
+  return (event: MouseEvent<HTMLAnchorElement>, entry?: Admitted) => {
+    if (entry && !valid(entry)) return event.preventDefault();
     if (
       !router ||
       event.defaultPrevented ||
@@ -125,9 +125,21 @@ function useVisit() {
       event.altKey
     )
       return;
+    const href = event.currentTarget.getAttribute('href');
+    if (!href) return;
     event.preventDefault();
-    void router.navigate({ href: localizeHref(href) });
+    void router.navigate({ href });
   };
+}
+
+/** Keep the shell mounted on internal visits. Modified clicks still open a separate, scoped visit. */
+export function StaffLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  const visit = useVisit();
+  return (
+    <a href={localizeHref(href)} className={className} onClick={(event) => visit(event)}>
+      {children}
+    </a>
+  );
 }
 
 const railLink = (current: boolean) =>
@@ -162,7 +174,7 @@ export function StaffNavigation({ active }: { active: string }) {
                 href={localizeHref(href)}
                 className={railLink(active === key)}
                 aria-current={active === key ? 'page' : undefined}
-                onClick={(event) => visit(event, admission, href)}
+                onClick={(event) => visit(event, admission)}
               >
                 <Icon aria-hidden />
                 {label()}
@@ -214,7 +226,7 @@ export function StaffDirectory() {
                 <ListRowLink
                   href={localizeHref(href)}
                   aria-describedby={`staff-${key}`}
-                  onClick={(event) => visit(event, admission, href)}
+                  onClick={(event) => visit(event, admission)}
                 >
                   {label()}
                 </ListRowLink>

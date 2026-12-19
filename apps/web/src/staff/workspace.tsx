@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { privateReaderSessionSource } from '../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
 import type { StaffRead } from './directory/actions';
@@ -32,9 +32,14 @@ function useDirectory(read: Read, landing: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [entered, setEntered] = useState<number>();
   const activeVisit = landing || entered === revision;
+  const wasLanding = useRef(landing);
   useEffect(() => {
-    if (landing) setEntered(revision);
-  }, [landing, revision]);
+    if (landing) {
+      setEntered(revision);
+      if (!wasLanding.current && entered === revision) setAttempt((n) => n + 1);
+    }
+    wasLanding.current = landing;
+  }, [landing, revision, entered]);
   const [now, setNow] = useState(Date.now);
   const current = observation?.source === source && observation.revision === revision ? observation : null;
   const duties = current?.duties;
@@ -59,7 +64,7 @@ function useDirectory(read: Read, landing: boolean) {
       }
     })();
     return () => controller.abort();
-  }, [attempt, csrf, read, revision, source, subject, activeVisit, landing]);
+  }, [attempt, csrf, read, revision, source, subject, activeVisit]);
 
   // Refresh only a live, visible workspace. Short native horizons still expire at the exact deadline.
   useEffect(() => {
@@ -74,6 +79,17 @@ function useDirectory(read: Read, landing: boolean) {
       setNow(time);
       if (activeVisit && !refreshing && !document.hidden && earliest <= time + 4100) setAttempt((n) => n + 1);
     };
+    // A suspended tab may have fired its expiry timer while hidden, leaving no live deadlines.
+    const resume = () => {
+      if (
+        !document.hidden &&
+        !refreshing &&
+        Object.values(duties).some((entry) => entry.state === 'permitted' && entry.validUntil <= Date.now())
+      ) {
+        setNow(Date.now());
+        setAttempt((n) => n + 1);
+      } else check();
+    };
     const remaining = earliest - Date.now();
     const timer = Number.isFinite(earliest)
       ? setTimeout(
@@ -81,12 +97,12 @@ function useDirectory(read: Read, landing: boolean) {
           Math.max(1, remaining - (activeVisit && !refreshing && !document.hidden && remaining > 5000 ? 4000 : 0)),
         )
       : undefined;
-    window.addEventListener('pageshow', check);
-    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', resume);
+    document.addEventListener('visibilitychange', resume);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('pageshow', check);
-      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', resume);
+      document.removeEventListener('visibilitychange', resume);
     };
   }, [duties, now, refreshing, activeVisit]);
 

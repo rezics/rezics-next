@@ -1,5 +1,6 @@
 import type { KernelClient, StaffAuditPage, StaffAuditQuery } from '@rezics/client';
 import * as v from 'valibot';
+import { auditTarget } from '../address';
 import { withVerificationDeadline } from '../../account-verification/deadline';
 import { routedId } from '../../accounts/resource-access/data';
 
@@ -13,7 +14,7 @@ const instant = v.pipe(
   v.maxLength(40),
   v.check((value) => Number.isFinite(Date.parse(value))),
 );
-const target = v.pipe(v.string(), v.regex(/^(?:[a-z0-9_-]{1,64}|sha256:[0-9a-f]{64})$/));
+const target = v.pipe(v.string(), v.regex(auditTarget));
 const action = v.pipe(v.string(), v.regex(/^[a-z][a-z_.:-]{1,80}$/));
 const handle = v.nullable(v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,63}$/i)));
 const querySchema = v.strictObject({

@@ -31,9 +31,22 @@ async function main(canvasElement: HTMLElement) {
 
 export const Responsibilities: Story = { name: 'Operator overview' };
 
+export const CommunityModerator: Story = { args: { access: 'moderator' } };
+
 export const FindAccount: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const overview = await main(canvasElement);
+    const directory = within(await overview.findByRole('region', { name: m.staff_tools_title() }));
+    await expect(directory.getByRole('link', { name: m.moderation_workbench_heading() })).toBeVisible();
+    await expect(directory.getByRole('link', { name: m.staff_nav_permissions() })).toBeVisible();
+    await expect(directory.getByRole('link', { name: m.staff_nav_audit() })).toBeVisible();
+    await expect(overview.getByRole('link', { name: m.managed_title() })).toHaveAttribute(
+      'href',
+      localizeHref('/accounts'),
+    );
+    await expect(overview.queryByText(longGroup)).toBeNull();
     await canvas.findByRole('option', { name: m.staff_nav_accounts() });
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.staff_nav_scope() }), 'accounts');
     await userEvent.keyboard('{Control>}k{/Control}');
@@ -49,6 +62,7 @@ export const FindAccount: Story = {
 
 export const NoDuties: Story = {
   args: { access: 'denied' },
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const view = await main(canvasElement);
     await view.findByText(m.staff_tools_empty());
@@ -60,6 +74,7 @@ export const NoDuties: Story = {
 
 export const PartialAccess: Story = {
   args: { access: 'limited' },
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const view = await main(canvasElement);
     await view.findByText(m.staff_tools_unavailable());
@@ -83,6 +98,7 @@ function closeLabel() {
 }
 
 export const ReviewAndReturn: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const view = await main(canvasElement);
     await userEvent.click(await view.findByRole('link', { name: m.exposure_title() }));
@@ -106,6 +122,7 @@ export const ReviewAndReturn: Story = {
 
 export const PermissionRemoved: Story = {
   args: { access: 'revoked' },
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const view = await main(canvasElement);
     const close = await view.findByRole('button', { name: closeLabel() });

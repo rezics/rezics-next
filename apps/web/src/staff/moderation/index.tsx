@@ -9,8 +9,9 @@ import { Assignment } from '../../moderation/triage-panel';
 import type { ModerationTasksPage } from '../../moderation/triage-model';
 import { workbenchCaseHref, workbenchQueueHref, workbenchSearch } from '../../moderation/workbench-queue/scope';
 import { workbenchTriageTargetKind } from '../../moderation/workbench-triage/labels';
+import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
-import { getLocale, localizeHref } from '../../paraglide/runtime.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { ReportTime, submittedReason } from '../../report/submission';
 import { loadStaffModeration, type ModerationOverview } from './read';
 
@@ -84,9 +85,9 @@ function Metrics({
               {label} · {m.moderation_queue_read_denied()}
             </p>
           ) : (
-            <a
+            <StaffLink
               key={label}
-              href={localizeHref(workbenchQueueHref(workbenchSearch({ ...scope, ...search })))}
+              href={workbenchQueueHref(workbenchSearch({ ...scope, ...search }))}
               className="group min-w-0 flex-1 basis-28 space-y-1 rounded-sm py-1 hover:text-primary"
             >
               <span className="flex items-center gap-1 text-sm text-muted-foreground group-hover:underline">
@@ -94,7 +95,7 @@ function Metrics({
                 <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
               </span>
               <span className="text-2xl font-semibold tabular-nums">{count}</span>
-            </a>
+            </StaffLink>
           ),
         )}
       </div>
@@ -146,7 +147,6 @@ function TaskPage({
   useEffect(() => {
     const controller = new AbortController();
     const current = () => !controller.signal.aborted && source.snapshot() === revision;
-    let expiry: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       try {
         const csrfFingerprint = await privateReaderFingerprint(csrf);
@@ -166,34 +166,35 @@ function TaskPage({
           return;
         }
         setObservation(page);
-        expiry = setTimeout(
-          () => {
-            if (current()) setObservation(null);
-          },
-          Math.max(1, page.validUntil - Date.now()),
-        );
       } catch {
         if (current()) setObservation(null);
       }
     })();
-    return () => {
-      controller.abort();
-      clearTimeout(expiry);
-    };
+    return () => controller.abort();
   }, [attempt, csrf, cursor, expanded, reportId, revision, scope, source, subject]);
   const loading = observation === undefined;
   useEffect(() => {
     if (!observation) return;
+    const remaining = observation.validUntil - Date.now();
     const checkExpiry = () => {
-      if (observation.validUntil <= Date.now()) setObservation(null);
+      if (document.hidden || observation.validUntil > Date.now() || source.snapshot() !== revision) return;
+      // A near-expired reply must not turn into a tight retry loop.
+      if (remaining < 1000) {
+        setObservation(null);
+        return;
+      }
+      setObservation(undefined);
+      setAttempt((value) => value + 1);
     };
+    const expiry = setTimeout(checkExpiry, Math.max(1, remaining));
     document.addEventListener('visibilitychange', checkExpiry);
     window.addEventListener('pageshow', checkExpiry);
     return () => {
+      clearTimeout(expiry);
       document.removeEventListener('visibilitychange', checkExpiry);
       window.removeEventListener('pageshow', checkExpiry);
     };
-  }, [observation]);
+  }, [observation, revision, source]);
   const tasks = observation?.tasks;
   const queues = observation?.queues;
   return (
@@ -221,9 +222,9 @@ function TaskPage({
         <h2 className="font-semibold">{reportId ? m.moderation_queue_details_report_id() : m.staff_triage_mine()}</h2>
         <div className="flex flex-wrap items-center gap-3">
           {(!expanded || reportId) && (
-            <a className="text-sm text-primary hover:underline" href={localizeHref(tasksHref)}>
+            <StaffLink className="text-sm text-primary hover:underline" href={tasksHref}>
               {m.staff_triage_view()}
-            </a>
+            </StaffLink>
           )}
           <Button size="sm" variant="ghost" className="ui-control-sm" disabled={loading} onClick={reload}>
             <RefreshCw aria-hidden className="size-4" />
@@ -254,7 +255,7 @@ function TaskPage({
         <ul className="min-w-0 divide-y">
           {tasks.entries.map((entry) => (
             <li key={entry.reportId}>
-              <a className="group flex min-w-0 items-center gap-3 py-3" href={localizeHref(taskHref(entry))}>
+              <StaffLink className="group flex min-w-0 items-center gap-3 py-3" href={taskHref(entry)}>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="font-medium group-hover:underline">
                     {submittedReason(entry.reason)} ·{' '}
@@ -274,7 +275,7 @@ function TaskPage({
                   </p>
                 </div>
                 <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-              </a>
+              </StaffLink>
             </li>
           ))}
         </ul>

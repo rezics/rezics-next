@@ -2,7 +2,7 @@ import type { StaffAuditPage } from '@rezics/client';
 
 const viewerId = '0192f3a0-6c1e-7b2a-9d4e-000000000411';
 const mira = '0192f3a0-6c1e-7b2a-9d4e-000000000412';
-const report = '0192f3a0-6c1e-7b2a-9d4e-000000000501';
+const report = '0192f3a0-6c1e-7b2a-9d4e-000000000801';
 type Entry = StaffAuditPage['items'][number];
 
 const decisions: (Partial<Entry> & Pick<Entry, 'action' | 'targetId'>)[] = [
@@ -31,7 +31,7 @@ export function auditFixture(request: Request | URL): Response {
   const entries = decisions
     .map((entry, index): Entry => ({
       actorId: viewerId,
-      actorHandle: 'river_editor',
+      actorHandle: 'rina',
       targetHandle: entry.targetId === mira ? 'mira_atlas' : null,
       at: new Date(Date.UTC(2026, 11, 18, 15 - index, 23 - index)).toISOString(),
       reason: null,

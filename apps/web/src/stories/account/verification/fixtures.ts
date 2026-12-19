@@ -97,7 +97,10 @@ export const routes: FakeRoute[] = [
             openapi: '3.1.0',
             info: { title: 'Story', version: '1' },
             paths: Object.fromEntries(
-              operations.map((operationId, index) => [`/story/${index}`, { get: { operationId } }]),
+              operations.map((operationId, index) => [
+                `/story/${index}`,
+                { get: { operationId, 'x-exposure': 'gate:agent_verification' } },
+              ]),
             ),
             components: { schemas: {}, securitySchemes: {} },
           }

@@ -24,6 +24,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ByHandle: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const account = within(await within(canvasElement).findByRole('region', { name: employee.displayName }));
     // The public attribution is live while private sign-in is suspended.
@@ -44,6 +45,7 @@ export const ByHandle: Story = {
 
 export const DeletedById: Story = {
   args: { query: deletedId },
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const account = within(await within(canvasElement).findByRole('region', { name: m.access_deleted_account() }));
     await expect(account.getByRole('link', { name: m.erasure_title() })).toHaveAttribute(

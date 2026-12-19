@@ -2,22 +2,24 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { routedId } from '../../accounts/resource-access/data';
 import { rolePresentation } from '../../accounts/resource-access/permission-presentation';
+import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
-import { getLocale, localizeHref } from '../../paraglide/runtime.js';
-import { useStaffDuty } from '../workspace';
+import { getLocale } from '../../paraglide/runtime.js';
+import { staffHref } from '../address';
+import { useStaffDuty, useStaffWorkspace } from '../workspace';
 import type { Activity } from './data';
 import { actions, icons, results } from './labels';
 
 const linkClass = 'rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-ring';
-const account = (id: string) => `/platform/staff?view=accounts&q=${encodeURIComponent(id)}`;
+const account = (id: string) => staffHref({ view: 'accounts', q: id });
 
 function Reference({ id, handle, href }: { id: string; handle: string | null; href: string | null }) {
   const label = handle ? `@${handle}` : id === 'active_accounts' ? m.access_active_accounts() : id;
   const text = <bdi className={routedId(label) ? 'font-mono text-xs' : 'font-medium'}>{label}</bdi>;
   return href ? (
-    <a className={linkClass} href={localizeHref(href)}>
+    <StaffLink className={linkClass} href={href}>
       {text}
-    </a>
+    </StaffLink>
   ) : (
     text
   );
@@ -91,15 +93,16 @@ function ChangeDetails({ item, review }: { item: Activity; review: boolean }) {
         </div>
       </dl>
       {review && (
-        <a className={linkClass} href={localizeHref('/review/account-verifications')}>
+        <StaffLink className={linkClass} href={'/review/account-verifications'}>
           {m.av_review_title()}
-        </a>
+        </StaffLink>
       )}
     </details>
   );
 }
 
 export function ActivityRows({ items, compact }: { items: Activity[]; compact: boolean }) {
+  const { tasks } = useStaffWorkspace();
   const accounts = useStaffDuty('accounts');
   const verification = useStaffDuty('verification');
   const exposure = useStaffDuty('exposure');
@@ -115,17 +118,19 @@ export function ActivityRows({ items, compact }: { items: Activity[]; compact: b
           : (['moderation' as const, () => item.action] as const);
         const Icon = icons[category];
         const targetHref =
-          category === 'exposure'
-            ? exposure
-              ? '/platform/exposure'
-              : null
-            : category !== 'moderation' &&
-                category !== 'catalogue' &&
-                !item.subjectRole &&
-                accounts &&
-                routedId(item.targetId)
-              ? account(item.targetId)
-              : null;
+          item.action === 'content.report.triage' && tasks && routedId(item.targetId)
+            ? staffHref({ view: 'tasks', reportId: item.targetId })
+            : category === 'exposure'
+              ? exposure
+                ? '/platform/exposure'
+                : null
+              : category !== 'moderation' &&
+                  category !== 'catalogue' &&
+                  !item.subjectRole &&
+                  accounts &&
+                  routedId(item.targetId)
+                ? account(item.targetId)
+                : null;
         return (
           <li
             key={JSON.stringify([item.at, item.action, item.targetId, index])}

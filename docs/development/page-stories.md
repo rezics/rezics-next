@@ -155,7 +155,8 @@ Use [Staff in Storybook](../../apps/web/src/stories/staff/README.md) for the ope
 | apps/web/src/routes/platform/staff.tsx | Partial access and retry | Reviewer | apps/web/src/stories/staff/workspace/staff-tools.stories.tsx#PartialAccess |
 | apps/web/src/routes/platform/staff.tsx | Find an account and return | Operator | apps/web/src/stories/staff/workspace/staff-tools.stories.tsx#FindAccount |
 | apps/web/src/routes/platform/staff.tsx | Assignments and handoffs | Moderator | apps/web/src/stories/staff/moderation/tasks.stories.tsx#AssignmentsAndTransfers |
-| apps/web/src/routes/platform/staff.tsx | Review a permission template | Grant manager | apps/web/src/stories/staff/platform/staff-permissions.stories.tsx#ReviewAccountDuty |
+| apps/web/src/routes/moderation/cases.$id.tsx | Accept a handoff and add a note | Moderator | apps/web/src/stories/staff/moderation/tasks.stories.tsx#AcceptHandoff |
+| apps/web/src/routes/platform/staff.tsx | Review a permission template | Grant manager | apps/web/src/stories/staff/platform/staff-permissions.stories.tsx#AssignAccountDuty |
 | apps/web/src/routes/platform/staff.tsx | Filter activity | Auditor | apps/web/src/stories/staff/platform/audit.stories.tsx#NarrowHistory |
 | apps/web/src/routes/review/account-verifications.tsx | Pending evidence | Reviewer | apps/web/src/stories/staff/accounts/verification-review.stories.tsx#Pending |
 | apps/web/src/routes/platform/exposure.tsx | Review, confirm and return | Operator | apps/web/src/stories/staff/workspace/staff-tools.stories.tsx#ReviewAndReturn |

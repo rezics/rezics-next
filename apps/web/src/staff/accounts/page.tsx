@@ -12,8 +12,9 @@ import { reviewHref, verificationHref } from '../../account-verification/links';
 import { accountStatus } from '../../accounts/lifecycle-controls/status';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../../moderation/private-reader-origin';
+import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
-import { getLocale, localizeHref } from '../../paraglide/runtime.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { accountHref } from '../../subject/subject-href';
 import { staffHref } from '../address';
 import { useStaffDuty } from '../workspace';
@@ -71,18 +72,18 @@ function AccountSummary({ account }: { account: AccountDetail }) {
         )}
       </dl>
       <nav className={links} aria-label={m.staff_accounts_actions()}>
-        {account.currentState && <a href={localizeHref(path)}>{m.lifecycle_title()}</a>}
-        {account.erasure && <a href={localizeHref(`${path}/erasure`)}>{m.erasure_title()}</a>}
+        {account.currentState && <StaffLink href={path}>{m.lifecycle_title()}</StaffLink>}
+        {account.erasure && <StaffLink href={`${path}/erasure`}>{m.erasure_title()}</StaffLink>}
         {account.verification ? (
           <a href={verificationHref(id)}>{m.av_status_title()}</a>
         ) : (
           verification && <a href={reviewHref()}>{m.av_review_title()}</a>
         )}
         {permissions && (
-          <a href={localizeHref(staffHref({ view: 'permissions', q: id }))}>{m.staff_permissions_manage()}</a>
+          <StaffLink href={staffHref({ view: 'permissions', q: id })}>{m.staff_permissions_manage()}</StaffLink>
         )}
         {audit && (
-          <a href={localizeHref(staffHref({ view: 'audit', targetId: id }))}>{m.staff_accounts_view_audit()}</a>
+          <StaffLink href={staffHref({ view: 'audit', targetId: id })}>{m.staff_accounts_view_audit()}</StaffLink>
         )}
       </nav>
       {handle && (

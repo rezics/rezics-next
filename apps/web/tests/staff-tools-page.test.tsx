@@ -18,7 +18,8 @@ test('staff links are removed on session replacement and a late reply cannot rev
     { preserveWritability: true },
   );
   const { StaffWorkspace } = await import('../src/staff/workspace');
-  const { StaffToolsPage } = await import('../src/staff/page');
+  const { StaffDirectory } = await import('../src/staff/navigation');
+  const { StaffToolsFrame } = await import('../src/staff/page');
   const { createRoot } = await import('react-dom/client');
   const node = window.document.createElement('div');
   window.document.body.append(node);
@@ -54,7 +55,9 @@ test('staff links are removed on session replacement and a late reply cannot rev
       root.render(
         <QueryClientProvider client={client}>
           <StaffWorkspace read={read}>
-            <StaffToolsPage address={{}} />
+            <StaffToolsFrame address={{}}>
+              <StaffDirectory />
+            </StaffToolsFrame>
           </StaffWorkspace>
         </QueryClientProvider>,
       );

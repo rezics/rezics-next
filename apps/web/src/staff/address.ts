@@ -1,5 +1,6 @@
 export type StaffView = 'overview' | 'claims' | 'accounts' | 'permissions' | 'audit' | 'tasks';
 export type StaffAddress = { view?: StaffView; q?: string; targetId?: string; reportId?: string };
+export const auditTarget = /^(?:[a-z0-9_-]{1,64}|sha256:[0-9a-f]{64})$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function staffAddress(search: Record<string, unknown>): StaffAddress {
@@ -10,7 +11,8 @@ export function staffAddress(search: Record<string, unknown>): StaffAddress {
   }
   if (view === 'claims') return { view };
   if (view === 'tasks') return typeof reportId === 'string' && uuid.test(reportId) ? { view, reportId } : { view };
-  if (view === 'audit') return typeof targetId === 'string' && uuid.test(targetId) ? { view, targetId } : { view };
+  if (view === 'audit')
+    return typeof targetId === 'string' && auditTarget.test(targetId) ? { view, targetId } : { view };
   return {};
 }
 
