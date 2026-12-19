@@ -192,6 +192,8 @@ export const Submitted: Story = {
     await userEvent.click(links[0]!);
     await expect(canvas.findByRole('heading', { name: m.candidate_proposed() })).resolves.toBeVisible();
     await expect(canvas.findByRole('heading', { name: m.candidate_title() })).resolves.toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 1, name: m.candidate_review() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 2, name: m.facts_title() })).toBeVisible();
   },
 };
 export const PartialResults: Story = {
