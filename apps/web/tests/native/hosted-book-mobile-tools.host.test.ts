@@ -42,8 +42,11 @@ async function expectToolbar(page: Page, expected: 'visible' | 'hidden') {
   await page.waitForFunction((state) => {
     const reader = document.querySelector('[data-slot="hosted-book-reader"]');
     const tools = reader?.querySelector('nav[data-book-reader-tools]');
+    const top = reader?.querySelector('[data-slot="reading-position"]');
     return (
       reader?.getAttribute('data-mobile-tools') === state &&
+      !!top &&
+      getComputedStyle(top).opacity === (state === 'visible' ? '1' : '0') &&
       !!tools &&
       getComputedStyle(tools).opacity === (state === 'visible' ? '1' : '0')
     );
@@ -98,6 +101,13 @@ nativeTest(
         ),
       ).toBe(true);
       await expectToolbar(page, 'visible');
+      const first = article.getByText(prose[0]!, { exact: true });
+      expect(await first.evaluate((node) => {
+        const top = document.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect();
+        const bottom = document.querySelector('[data-slot="chapter-footer"]')!.getBoundingClientRect();
+        const text = node.getBoundingClientRect();
+        return text.top >= top.bottom && text.bottom <= bottom.top;
+      })).toBe(true);
 
       let point = await middle(passage);
       const baseline = await page.evaluate(() => scrollY);

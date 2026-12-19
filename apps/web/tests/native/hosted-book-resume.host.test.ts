@@ -443,10 +443,10 @@ nativeTest(
     if (!blockId) throw new Error('The mid-chapter paragraph did not expose a stable block ID');
     expect(await article.locator('[data-block-id]').first().getAttribute('data-block-id')).not.toBe(blockId);
 
-    const save = page.getByRole('button', { name: 'Save visible block', exact: true });
+    const save = page.getByRole('button', { name: 'Save position', exact: true });
     try {
       const checkpoint = page.locator('[data-slot="reading-position"]');
-      const retry = checkpoint.getByRole('button', { name: 'Retry', exact: true });
+      const retry = checkpoint.getByRole('button', { name: 'Retry reading checkpoint', exact: true });
       await save.or(retry).first().waitFor();
       await save.and(page.locator(':enabled')).waitFor({ timeout: 5_000 });
     } catch (cause) {
@@ -493,6 +493,13 @@ nativeTest(
     await save.click();
     await page.getByText('Reading position saved.', { exact: true }).waitFor();
     const acknowledged = performance.now();
+    const resumeHref = await page.locator('[data-slot="reading-position"]').getByRole('link', {
+      name: 'Continue reading', exact: true,
+    }).getAttribute('href');
+    const publicResume = new URL(resumeHref!, stack.web);
+    expect(publicResume.searchParams.get('workReturn')).toBe(chapterAddress.searchParams.get('workReturn'));
+    expect(publicResume.searchParams.get('catalogueReturn')).toBe('1');
+    expect(publicResume.href).not.toContain(blockId);
     timing('save to acknowledgement', acknowledged - started);
     const saved = await fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } });
     expect(saved.status).toBe(200);

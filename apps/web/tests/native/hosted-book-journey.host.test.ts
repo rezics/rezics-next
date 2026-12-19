@@ -656,6 +656,7 @@ async function findCurrentCatalogue(client: KernelClient, subjectId: string, cat
 }
 
 async function selectReaderLanguage(page: Page, title: string, language: string) {
+  await page.locator('[data-slot="chapter-tools"] > summary').click();
   const languageControls = page.locator('[data-slot="book-language-controls"]');
   await languageControls.locator('summary').click();
   await languageControls.getByRole('button').filter({ hasText: title }).click();
@@ -2543,6 +2544,7 @@ nativeTest(
                   .waitFor({ state: 'visible' });
                 await reader.goForward({ waitUntil: 'domcontentloaded' });
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
+                await reader.locator('[data-slot="chapter-tools"] > summary').click();
                 await reader.locator('[data-slot="book-language-controls"] summary').click();
                 await reader
                   .locator('[data-slot="book-language-controls"]')
@@ -2605,7 +2607,7 @@ nativeTest(
                 const anchor = reader.locator('article.book-reading-display [data-block-id]').first();
                 const blockId = await anchor.getAttribute('data-block-id');
                 if (!blockId) throw new Error('French body did not expose its authored block identity');
-                await reader.getByRole('button', { name: 'Save visible block', exact: true }).click();
+                await reader.getByRole('button', { name: 'Save position', exact: true }).click();
                 await reader.getByText('Reading position saved.', { exact: true }).waitFor({ state: 'visible' });
                 const current = await seed!.member.libraryHostedReading.metadata.get({
                   query: { subjectId: seed!.subjectId },
@@ -2634,6 +2636,7 @@ nativeTest(
                     return Reflect.apply(original, window, args);
                   }) as typeof window.scrollBy;
                 });
+                await reader.locator('[data-slot="chapter-tools"] > summary').click();
                 await reader.locator('[data-slot="book-language-controls"] summary').click();
                 await reader
                   .locator('[data-slot="book-language-controls"]')
@@ -3049,7 +3052,7 @@ nativeTest(
           const visibleBlock = memberPage.locator('[data-block-id]').filter({ visible: true }).first();
           const visibleBlockId = await visibleBlock.getAttribute('data-block-id');
           if (!visibleBlockId) throw new Error('The mounted chapter has no visible stable document block');
-          await memberPage.getByRole('button', { name: 'Save visible block', exact: true }).click();
+          await memberPage.getByRole('button', { name: 'Save position', exact: true }).click();
           await memberPage.getByText('Reading position saved.', { exact: true }).waitFor({ state: 'visible' });
           const checkpoint = await control!.member.libraryHostedReading.metadata.get({
             query: { subjectId: control!.subjectId },
