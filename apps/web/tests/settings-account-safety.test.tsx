@@ -450,6 +450,8 @@ test('keyboard retry explains a wait without moving focus away from another acco
     )!;
     expect([...host.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
       'https://auth.test/security',
+      'https://auth.test/',
+      'https://auth.test/developers',
       '/accounts',
       'https://auth.test/account/delete',
     ]);

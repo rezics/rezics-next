@@ -185,6 +185,8 @@
   "account_profile_signed_out": "无法确认你的登录状态。请重新登录后再编辑此账户。",
   "account_profile_title": "编辑账户个人资料",
   "account_profile_unavailable": "可编辑的个人资料不可用。请重新加载后再继续。",
+  "account_home_rezics": "REZICS 账号",
+  "account_developer_console": "开发者控制台",
   "account_security_settings": "安全设置",
   "account_security_unavailable": "安全设置不可用",
   "account_sign_in": "登录",

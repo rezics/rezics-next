@@ -540,7 +540,7 @@ stays open, normal navigation still reviews unresolved drafts and never resubmit
 
 ### Cost: Auth-owned safety navigation
 
-- Touches: Settings builds `/security`, `/account/rename` and `/account/delete` only from the trusted issuer origin. It does not read `GET /security-page`, passkeys, sessions or consent, and supplies no account, scope, approval or return target.
+- Touches: Settings builds `/`, `/developers`, `/security`, `/account/rename` and `/account/delete` only from the trusted issuer origin. It does not read `GET /security-page`, passkeys, sessions or consent, and supplies no account, scope, approval or return target.
 - Bound: constant URL construction. Rename availability still requires the current native `account:update` observation plus the configured issuer route.
 - Growth check: Auth `test/growth-pages-reads.test.ts` measures consent and sessions GETs, not these Settings handoff URLs. Native Auth page examined work is not consumed and is unavailable as Settings nested evidence.
 

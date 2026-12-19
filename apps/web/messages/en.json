@@ -185,6 +185,8 @@
   "account_profile_signed_out": "Your sign-in could not be confirmed. Sign in again before editing this account.",
   "account_profile_title": "Edit account profile",
   "account_profile_unavailable": "The editable profile is unavailable. Reload before continuing.",
+  "account_home_rezics": "REZICS Account",
+  "account_developer_console": "Developer console",
   "account_security_settings": "Security settings",
   "account_security_unavailable": "Security settings unavailable",
   "account_sign_in": "Sign in",

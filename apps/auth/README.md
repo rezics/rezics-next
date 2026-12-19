@@ -4,7 +4,7 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /,
-/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /connect/authorize and
+/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /activity, /connect/authorize and
 /step-up. Each page contains the REZICS
 brand header and a localized heading.
 Paraglide supplies the eight launch locales.
@@ -1569,7 +1569,7 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/activity`,
 `/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset

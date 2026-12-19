@@ -185,6 +185,8 @@
   "account_profile_signed_out": "No se pudo confirmar tu inicio de sesión. Vuelve a iniciar sesión antes de editar esta cuenta.",
   "account_profile_title": "Editar el perfil de la cuenta",
   "account_profile_unavailable": "El perfil editable no está disponible. Recarga antes de continuar.",
+  "account_home_rezics": "Cuenta de REZICS",
+  "account_developer_console": "Consola de desarrollo",
   "account_security_settings": "Configuración de seguridad",
   "account_security_unavailable": "Configuración de seguridad no disponible",
   "account_sign_in": "Iniciar sesión",

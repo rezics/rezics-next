@@ -1,6 +1,7 @@
 import { getLocale, type Locale } from './paraglide/runtime.js';
 
 const en = {
+  saveLink: 'Create a Save to REZICS link',
   guide: 'Sign-in setup',
   publicClient: 'Use the authorization code flow with PKCE (S256). Public clients have no client secret.',
   parameters: 'Generate a fresh state and nonce for each request. Each must be 22–128 base64url characters.',
@@ -54,6 +55,7 @@ export type DeveloperMessages = typeof en;
 const messages: Record<Locale, DeveloperMessages> = {
   en,
   de: {
+    saveLink: 'Link für „In REZICS speichern“ erstellen',
     guide: 'Anmeldung einrichten',
     publicClient: 'Verwende den Autorisierungscode mit PKCE (S256). Öffentliche Clients haben kein Client-Secret.',
     parameters:
@@ -104,6 +106,7 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Eine frühere Änderung wurde möglicherweise übernommen. Das Neuladen der Liste kann sie weder bestätigen noch abbrechen.',
   },
   es: {
+    saveLink: 'Crear un enlace «Guardar en REZICS»',
     guide: 'Configurar el inicio de sesión',
     publicClient:
       'Usa el flujo de código de autorización con PKCE (S256). Los clientes públicos no tienen secreto de cliente.',
@@ -155,6 +158,7 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: 'Es posible que se haya aplicado un cambio anterior. Recargar la lista no lo confirma ni lo cancela.',
   },
   fr: {
+    saveLink: 'Créer un lien « Enregistrer dans REZICS »',
     guide: 'Configurer la connexion',
     publicClient:
       'Utilisez le flux de code d’autorisation avec PKCE (S256). Les clients publics n’ont pas de secret client.',
@@ -208,6 +212,7 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Une modification précédente a peut-être pris effet. Recharger la liste ne peut ni la confirmer ni l’annuler.',
   },
   ja: {
+    saveLink: '「REZICS に保存」リンクを作成',
     guide: 'ログインの設定',
     publicClient:
       'PKCE（S256）を使った認可コードフローを利用します。パブリッククライアントにクライアントシークレットはありません。',
@@ -258,6 +263,7 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: '以前の変更が反映された可能性があります。一覧を再読み込みしても、その結果の確定や取り消しはできません。',
   },
   ko: {
+    saveLink: '‘REZICS에 저장’ 링크 만들기',
     guide: '로그인 설정',
     publicClient:
       'PKCE(S256)를 사용하는 인증 코드 흐름을 선택하세요. 공개 클라이언트에는 클라이언트 시크릿이 없습니다.',
@@ -306,6 +312,7 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: '이전 변경이 적용되었을 수 있습니다. 목록을 새로 고쳐도 해당 변경을 확정하거나 취소할 수 없습니다.',
   },
   'zh-Hans': {
+    saveLink: '创建“保存到 REZICS”链接',
     guide: '配置登录',
     publicClient: '使用带 PKCE（S256）的授权码流程。公共客户端没有客户端密钥。',
     parameters: '每次请求都应生成新的 state 和 nonce。每个值均须使用 base64url 编码，长度为 22 至 128 个字符。',
@@ -352,6 +359,7 @@ const messages: Record<Locale, DeveloperMessages> = {
     unknown: '之前的修改可能已生效。重新加载列表无法确认或取消该操作。',
   },
   'zh-Hant': {
+    saveLink: '建立「儲存至 REZICS」連結',
     guide: '設定登入',
     publicClient: '使用搭配 PKCE（S256）的授權碼流程。公開用戶端沒有用戶端密碼。',
     parameters: '每次要求都應產生新的 state 和 nonce。每個值都必須使用 base64url 編碼，長度為 22 至 128 個字元。',

@@ -24,7 +24,7 @@ export function securityHrefFromIssuer(issuer: string | undefined): string | nul
   return trusted ? new URL('/security', trusted.origin).href : null;
 }
 
-/** Both account actions stay on the origin of the configured, validated security page. */
+/** Account actions stay on the origin of the configured, validated security page. */
 export function accountSafetyLinks(securityHref: string | null): { security: string; deletion: string } | null {
   const security = trustedAuthUrl(securityHref);
   if (!security || security.pathname !== '/security') return null;

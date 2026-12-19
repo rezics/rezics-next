@@ -185,6 +185,8 @@
   "account_profile_signed_out": "로그인 상태를 확인하지 못했습니다. 이 계정을 수정하려면 다시 로그인하세요.",
   "account_profile_title": "계정 프로필 수정",
   "account_profile_unavailable": "수정 가능한 프로필을 사용할 수 없습니다. 계속하기 전에 새로고침하세요.",
+  "account_home_rezics": "REZICS 계정",
+  "account_developer_console": "개발자 콘솔",
   "account_security_settings": "보안 설정",
   "account_security_unavailable": "보안 설정을 사용할 수 없습니다",
   "account_sign_in": "로그인",

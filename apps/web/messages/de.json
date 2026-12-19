@@ -185,6 +185,8 @@
   "account_profile_signed_out": "Deine Anmeldung konnte nicht bestätigt werden. Melde dich erneut an, bevor du dieses Konto bearbeitest.",
   "account_profile_title": "Kontoprofil bearbeiten",
   "account_profile_unavailable": "Das bearbeitbare Profil ist nicht verfügbar. Lade neu, bevor du fortfährst.",
+  "account_home_rezics": "REZICS-Konto",
+  "account_developer_console": "Entwicklerkonsole",
   "account_security_settings": "Sicherheitseinstellungen",
   "account_security_unavailable": "Sicherheitseinstellungen nicht verfügbar",
   "account_sign_in": "Anmelden",

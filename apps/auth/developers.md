@@ -12,7 +12,11 @@ platforms are allowed. Each active app needs its own name. Only apps with active
 The redirect URI must be unique among active clients within its app. Use canonical HTTPS or loopback HTTP,
 at most 512 characters, without credentials, a query or a fragment. A bare origin receives its trailing slash.
 Use the exact registered URI at sign-in. The issuer is the current origin followed by `/connect`. Discovery is at
-`/connect/.well-known/openid-configuration`.
+`/connect/.well-known/openid-configuration`. Follow the [working sign-in example](../../examples/connect/README.md)
+to set up a local callback and validate the returned identity.
+
+For a catalogue or book page, use [Save to REZICS](../web/save-to-rezics.md). It opens a private review for the
+reader. The publisher needs no app registration or sign-in client.
 
 Only the owner can test a new client. For HTTPS clients, **Submit for review** asks REZICS to review that
 client. Other people can sign in after operator approval. **Retire client** requires explicit confirmation and

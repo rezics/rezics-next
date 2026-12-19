@@ -185,6 +185,8 @@
   "account_profile_signed_out": "Votre connexion n’a pas pu être confirmée. Reconnectez-vous avant de modifier ce compte.",
   "account_profile_title": "Modifier le profil du compte",
   "account_profile_unavailable": "Le profil modifiable est indisponible. Rechargez avant de continuer.",
+  "account_home_rezics": "Compte REZICS",
+  "account_developer_console": "Console de développement",
   "account_security_settings": "Paramètres de sécurité",
   "account_security_unavailable": "Paramètres de sécurité indisponibles",
   "account_sign_in": "Se connecter",

@@ -1,4 +1,5 @@
 const pageRoutes = [
+  '/',
   '/login',
   '/signup',
   '/consent',

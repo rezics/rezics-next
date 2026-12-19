@@ -2,6 +2,8 @@ import { CodeXml } from 'lucide-react';
 import { authFocusClass } from './auth-task-view';
 import { useHydrated } from './button';
 import { developerMessages } from './developer-messages';
+import { useInterfaceLocale } from './locale-observation';
+import { websiteOrigin } from './recovery-navigation';
 
 const endpoints = [
   ['GET', '/connect/authorize'],
@@ -12,7 +14,9 @@ const endpoints = [
 ];
 
 export function DeveloperGuide() {
-  const t = developerMessages();
+  const locale = useInterfaceLocale();
+  const t = developerMessages(locale);
+  const origin = websiteOrigin(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com');
   const hydrated = useHydrated();
   return (
     <aside
@@ -52,6 +56,15 @@ export function DeveloperGuide() {
       </code>
       <p>{t.parameters}</p>
       <p className="text-muted-foreground">{t.subject}</p>
+      {origin ? (
+        <a
+          href={`${origin}/${locale}/save`}
+          referrerPolicy="no-referrer"
+          className={'w-fit underline underline-offset-4 ' + authFocusClass}
+        >
+          {t.saveLink}
+        </a>
+      ) : null}
     </aside>
   );
 }
