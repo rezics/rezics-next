@@ -1,0 +1,33 @@
+import { createContext, useContext } from 'react';
+import type { ClipTemplate } from '@rezics/web-clipper';
+import { locate, pickField, readPage } from './browser';
+import { listDiscussions, search } from './lookup';
+import { getClip, listClips, updateClip } from './saved';
+
+const browser = {
+  readPage,
+  locate,
+  pickField,
+  getClip,
+  listClips,
+  updateClip,
+  search,
+  listDiscussions,
+  selectTemplate: (file?: File) => file,
+  listTemplates: (): Promise<Record<string, unknown>> => chrome.storage.local.get(null),
+  saveTemplate: (key: string, template: ClipTemplate) => chrome.storage.local.set({ [key]: template }),
+  removeTemplate: (key: string) => chrome.storage.local.remove(key),
+  get share() {
+    return typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+      ? (data: ShareData) => navigator.share(data)
+      : undefined;
+  },
+};
+
+export type CaptureServices = typeof browser;
+const CaptureContext = createContext<CaptureServices>(browser);
+export const CaptureProvider = CaptureContext.Provider;
+
+export function useCapture() {
+  return useContext(CaptureContext);
+}

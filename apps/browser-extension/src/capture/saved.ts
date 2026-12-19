@@ -85,6 +85,17 @@ export function updateClip(clip: SavedClip, remove = false) {
   });
 }
 
+export function matchingEntry(item: SavedClip, term: string): Entry | undefined {
+  const { id, title, site, captured, tags } = item;
+  if (
+    !term ||
+    [title, site, tags, item.url, item.note, item.quote?.exact ?? '', item.markdown, item.author].some((value) =>
+      value.toLowerCase().includes(term),
+    )
+  )
+    return { id, title, site, captured, tags, passage: item.quote?.exact.slice(0, 126) ?? '' };
+}
+
 export function listClips(query: string, start: number) {
   const term = query.trim().toLowerCase();
   return transaction<{ entries: Entry[]; more: boolean }>('readonly', (store, done) => {
@@ -95,17 +106,10 @@ export function listClips(query: string, start: number) {
       const row = cursor.result;
       if (!row) return done({ entries, more: false });
       const item = row.value as SavedClip;
-      const { id, title, site, captured, tags } = item;
-      if (
-        !term ||
-        [title, site, tags, item.url, item.note, item.quote?.exact ?? '', item.markdown, item.author].some((value) =>
-          value.toLowerCase().includes(term),
-        )
-      ) {
-        if (offset++ >= start) {
-          if (entries.length === 20) return done({ entries, more: true });
-          entries.push({ id, title, site, captured, tags, passage: item.quote?.exact.slice(0, 126) ?? '' });
-        }
+      const entry = matchingEntry(item, term);
+      if (entry && offset++ >= start) {
+        if (entries.length === 20) return done({ entries, more: true });
+        entries.push(entry);
       }
       row.continue();
     };

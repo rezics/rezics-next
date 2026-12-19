@@ -4,14 +4,16 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { MousePointer2, Trash2 } from 'lucide-react';
-import { download } from '../files';
-import { pickField } from './browser';
+import { useConversations } from '../conversation-services';
+import { useCapture } from './services';
 
 const blank: ClipTemplate = { version: 1, name: '', host: '', title: '', author: '', body: '' };
 const prefix = 'clip-template:';
 const examples = Object.fromEntries(builtins.map((template, index) => ['builtin-' + index, template]));
 
 export function Templates({ tabId, preview }: { tabId?: number; preview: (value: ClipTemplate) => Promise<void> }) {
+  const { download } = useConversations();
+  const { pickField, listTemplates, saveTemplate, removeTemplate, selectTemplate } = useCapture();
   const [saved, setSaved] = useState<Record<string, ClipTemplate>>({});
   const [selected, select] = useState('');
   const [value, set] = useState<ClipTemplate>(blank);
@@ -23,8 +25,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
 
   useEffect(() => {
     let active = true;
-    void chrome.storage.local
-      .get(null)
+    void listTemplates()
       .then((items) => {
         const templates: Record<string, ClipTemplate> = {};
         for (const [key, value] of Object.entries(items))
@@ -43,7 +44,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
     return () => {
       active = false;
     };
-  }, []);
+  }, [listTemplates]);
 
   async function run(action: () => Promise<void>) {
     report('');
@@ -61,7 +62,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
   async function save() {
     const template = readTemplate(value);
     const key = editable ? selected : prefix + crypto.randomUUID();
-    await chrome.storage.local.set({ [key]: template });
+    await saveTemplate(key, template);
     setSaved({ ...saved, [key]: template });
     select(key);
     set(template);
@@ -69,7 +70,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
   }
 
   async function remove() {
-    await chrome.storage.local.remove(selected);
+    await removeTemplate(selected);
     const next = { ...saved };
     delete next[selected];
     setSaved(next);
@@ -183,8 +184,14 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
               <Input
                 type="file"
                 accept=".json,application/json"
+                onClick={(e) => {
+                  const file = selectTemplate();
+                  if (!file) return;
+                  e.preventDefault();
+                  void run(() => importFile(file));
+                }}
                 onChange={(e) => {
-                  const file = e.currentTarget.files?.[0];
+                  const file = selectTemplate(e.currentTarget.files?.[0]);
                   e.currentTarget.value = '';
                   if (file) void run(() => importFile(file));
                 }}
