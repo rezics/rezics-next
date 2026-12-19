@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { AuthPage, AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { StepUpReturnView } from '../../../step-up-return-view';
+import { StepUpReadingNotice, StepUpReturnView } from '../../../step-up-return-view';
 import type { StepUpHistory, StepUpReturnState } from '../../../step-up-return';
 import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
 import '../../../styles.css';
@@ -19,12 +19,14 @@ function ReturnStory({
   canAuthenticate = true,
   recover = false,
   continuing = false,
+  readingPreview = false,
 }: {
   history: StepUpHistory;
   review: StepUpReturnState;
   canAuthenticate?: boolean;
   recover?: boolean;
   continuing?: boolean;
+  readingPreview?: boolean;
 }) {
   const [currentReview, setCurrentReview] = useState(review);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -32,6 +34,7 @@ function ReturnStory({
   return (
     <AuthShell>
       <AuthPage heading={m.auth_step_up_heading()}>
+        {readingPreview ? <StepUpReadingNotice /> : null}
         <StepUpReturnView
           history={history}
           review={currentReview}
@@ -49,6 +52,10 @@ function ReturnStory({
     </AuthShell>
   );
 }
+
+export const PrivateReadingPreview = {
+  render: () => <ReturnStory readingPreview history="unknown" review={{ kind: 'account-changed' }} />,
+};
 
 export const DispatchUnknown = {
   render: () => <ReturnStory history="unknown" review={{ kind: 'continue', target: '/security' }} />,

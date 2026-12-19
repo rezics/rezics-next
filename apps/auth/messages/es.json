@@ -830,6 +830,8 @@
   "auth_step_up_heading": "Verificar tu identidad",
   "auth_step_up_passkey": "Verificar con una llave de acceso",
   "auth_step_up_organization_apps": "Verifica tu identidad para gestionar las aplicaciones de la siguiente organización. REZICS comprobará si tu cuenta es propietaria de la organización.",
+  "auth_step_up_reading_invalid": "Este enlace de vista previa no es válido. Vuelve a la aplicación para solicitar otra vista previa.",
+  "auth_step_up_reading_preview": "Verifica tu identidad para ver tu estado de lectura de un solo libro. La vista previa es privada. La aplicación solo recibirá tu estado si decides compartirlo en la página siguiente.",
   "auth_step_up_return_acknowledged": "Se aceptó el inicio de sesión. Revisa las indicaciones actuales antes de continuar.",
   "auth_step_up_return_continue": "Continuar con la solicitud guardada",
   "auth_step_up_return_exit": "Abrir la configuración de seguridad",

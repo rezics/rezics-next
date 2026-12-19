@@ -12,6 +12,7 @@ import { initializeDocumentLocale } from '../src/locale-observation';
 import * as passkeys from '../src/passkeys';
 import * as stepUp from '../src/step-up';
 import { nativeSignInProof } from './sign-in-fixture';
+import { readingQuery, readingReview } from './step-up-reading-fixture';
 creationFixture();
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -290,4 +291,26 @@ test('the password response waits for a second factor and only sends the selecte
   });
   await flush(() => p.calls[1]!.resolve(Response.json({ ...nativeSignInProof(profile), amr: ['pwd', 'otp', 'mfa'] })));
   expect(p.assign).toHaveBeenCalledWith('https://auth.test/security');
+});
+
+test('ordinary login can resume a reading review but never requests the private preview profile', async () => {
+  const p = await setup(advice(null, false, readingReview), readingQuery);
+  await p.enter();
+  await flush(() => send(p.host));
+  expect(p.calls[0]?.body).toEqual({
+    email: 'b@example.test',
+    password: 'private password',
+    client_id: 'login',
+    scope: [],
+  });
+  await flush(() => p.calls[0]!.resolve(Response.json(nativeSignInProof(p.calls[0]!.body))));
+  expect(p.assign).toHaveBeenCalledWith('https://auth.test' + readingReview);
+});
+
+test('login advice cannot substitute a different book in a reading preview return', async () => {
+  const other = readingReview.slice(0, -1) + '3';
+  const p = await setup(advice('a', false, other), readingQuery);
+  expect(button(p.host, 'Continue')).toBeUndefined();
+  expect(p.host.textContent).not.toContain('a@example.test');
+  expect(p.assign).not.toHaveBeenCalled();
 });

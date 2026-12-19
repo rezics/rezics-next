@@ -830,6 +830,8 @@
   "auth_step_up_heading": "本人確認",
   "auth_step_up_passkey": "パスキーで確認",
   "auth_step_up_organization_apps": "以下の組織のアプリを管理するには、本人確認を行ってください。REZICS が組織の所有者であることを確認します。",
+  "auth_step_up_reading_invalid": "読書状況のプレビュー用リンクが無効です。アプリに戻り、もう一度プレビューをリクエストしてください。",
+  "auth_step_up_reading_preview": "本人確認を行うと、1 冊の本の読書状況をプレビューできます。プレビューはあなただけが見られます。次のページで共有を許可した場合にのみ、読書状況がアプリに送信されます。",
   "auth_step_up_return_acknowledged": "サインインは受け付けられました。続行する前に、現在の案内を確認してください。",
   "auth_step_up_return_continue": "保存された要求を続行",
   "auth_step_up_return_exit": "セキュリティ設定を開く",

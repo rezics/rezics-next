@@ -1,4 +1,12 @@
-import { developerOrganizationTarget, developerReturn, isDeveloperOrganizationId } from '@rezics/auth-contract';
+import {
+  AUTH_READING_PREVIEW_CLIENT_ID,
+  AUTH_READING_PREVIEW_SCOPES,
+  developerOrganizationTarget,
+  developerReturn,
+  isDeveloperOrganizationId,
+  readingStepUpReturn,
+  type SignInProfile,
+} from '@rezics/auth-contract';
 import { observeLogin, loginResultPhase, type LoginPhaseObserver } from './login-return';
 import type { AuthPostResult } from './api';
 import {
@@ -12,6 +20,10 @@ import type { AuthenticatorMethod } from './authenticator-code-field';
 // Keep the provisional Auth contract together until the issuer contract is confirmed.
 export const SIGN_IN_CLIENT_ID = 'login';
 export const SIGN_IN_SCOPE: string[] = [];
+export const READING_PREVIEW_PROFILE: SignInProfile = {
+  client_id: AUTH_READING_PREVIEW_CLIENT_ID,
+  scope: AUTH_READING_PREVIEW_SCOPES,
+};
 export const AUTHORIZATION_DROPPED_PARAMETERS = ['sig', 'exp', 'prompt', 'return_to'] as const;
 // Auth pages that step-up may return to when there is no authorization request.
 export const STEP_UP_RETURN_PATHS = ['/security', '/account/delete', '/organizations/new'] as const;
@@ -92,6 +104,11 @@ export function organizationAppsStepUp(query: string): string | null {
 
 export function signInTarget(query: string, origin?: string): string {
   const parameters = new URLSearchParams(query);
+  // This marker is local. Never forward it to OAuth or reserialize the original app request.
+  if (parameters.has('reading')) {
+    const target = readingStepUpReturn(query) ?? DEFAULT_RETURN_PATH;
+    return origin ? new URL(origin).origin + target : target;
+  }
   const returns = parameters.getAll('return_to');
   const returnTo = returns.length === 1 ? returns[0]! : null;
   for (const name of AUTHORIZATION_DROPPED_PARAMETERS) parameters.delete(name);

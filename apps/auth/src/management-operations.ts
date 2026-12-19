@@ -5,6 +5,7 @@ import {
   parseAccountOperationApprovalResponse,
   parseAccountOperationRefusal,
   securityResponseLimits,
+  type SignInProfile,
 } from '@rezics/auth-contract';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
@@ -95,13 +96,22 @@ export function managementProfileSessionMatches(
   kind: Parameters<typeof managementOperationProfile>[0],
   accountId: string,
 ): boolean {
-  const profile = managementOperationProfile(kind);
+  return freshProfileSessionMatches(session, managementOperationProfile(kind), accountId);
+}
+
+export function freshProfileSessionMatches(
+  session: ManagementSession,
+  profile: SignInProfile,
+  accountId: string,
+): boolean {
+  const age = Date.now() / 1000 - session.authTime;
   return (
     session.accountId === accountId &&
     session.clientId === profile.client_id &&
     session.scopes.length === profile.scope.length &&
     session.scopes.every((scope, index) => scope === profile.scope[index]) &&
-    Date.now() / 1000 - session.authTime <= 600
+    age >= 0 &&
+    age <= 600
   );
 }
 export function managementSessionMatches(session: ManagementSession, input: ManagementOperationInput): boolean {

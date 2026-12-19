@@ -830,6 +830,8 @@
   "auth_step_up_heading": "Verify your identity",
   "auth_step_up_passkey": "Verify with a passkey",
   "auth_step_up_organization_apps": "Verify your identity to manage apps for the organization below. REZICS will check that you own this organization.",
+  "auth_step_up_reading_invalid": "This reading preview link is invalid. Return to the app to request a new preview.",
+  "auth_step_up_reading_preview": "Verify your identity to preview your reading status for one book. The preview is private. The app receives your status only if you choose to share it on the next page.",
   "auth_step_up_return_acknowledged": "Sign-in was accepted. Review the current guidance before you continue.",
   "auth_step_up_return_continue": "Continue to the saved request",
   "auth_step_up_return_exit": "Open security settings",

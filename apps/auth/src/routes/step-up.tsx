@@ -1,6 +1,7 @@
 import { createFileRoute, useBlocker, useLocation, useRouter } from '@tanstack/react-router';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
-import { AuthButton as Button } from '../button';
+import { readingStepUpReturn } from '@rezics/auth-contract';
+import { AuthButton as Button, authLinkClass } from '../button';
 import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { PasswordSignInFields } from '../password-sign-in-fields';
@@ -14,7 +15,7 @@ import type { AuthenticatorMethod } from '../authenticator-code-field';
 import type { SignInChallenge } from '../sign-in-transport';
 import { AuthenticatorChallengeView } from '../authenticator-challenge-view';
 import { useStepUpAdvice, useStepUpReturnReview, type StepUpHistory } from '../step-up-return';
-import { StepUpReturnView, StepUpHistoryNotice } from '../step-up-return-view';
+import { StepUpReturnView, StepUpHistoryNotice, StepUpReadingNotice } from '../step-up-return-view';
 import { ErrorAlert } from '../alert';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 
@@ -192,6 +193,7 @@ function StepUpForm({
   const query = browserRequest?.query ?? '';
   const origin = browserRequest?.origin ?? '';
   const organizationId = organizationAppsStepUp(query);
+  const preview = readingStepUpReturn(query);
   const returning = history !== null && !fresh;
   const returnReview = useStepUpReturnReview(
     query,
@@ -459,9 +461,21 @@ function StepUpForm({
     finishAuthentication(completion, outcome);
   }
 
+  if (new URLSearchParams(query).has('reading') && !preview) {
+    return (
+      <AuthPage heading={m.auth_step_up_heading()}>
+        <ErrorAlert>{m.auth_step_up_reading_invalid()}</ErrorAlert>
+        <a href="/security" className={authLinkClass('outline')}>
+          {m.auth_step_up_return_exit()}
+        </a>
+      </AuthPage>
+    );
+  }
+
   return (
     <AuthPage heading={m.auth_step_up_heading()}>
       <>
+        {preview ? <StepUpReadingNotice /> : null}
         {organizationId ? (
           <AuthNotice className="mt-4">
             <p>{m.auth_step_up_organization_apps()}</p>
@@ -515,8 +529,10 @@ function StepUpForm({
               <p>{m.auth_login_current_account({ account: page.viewer.email ?? page.viewer.account_id })}</p>
             ) : null}
             <form className="auth-login-form" method="post" action="/signin" noValidate onSubmit={submit}>
-              {!organizationId ? <p>{m.auth_step_up_explanation()}</p> : null}
-              {page?.continuation === 'authenticate-before-review' ? <p>{m.auth_step_up_review_required()}</p> : null}
+              {!organizationId && !preview ? <p>{m.auth_step_up_explanation()}</p> : null}
+              {!preview && page?.continuation === 'authenticate-before-review' ? (
+                <p>{m.auth_step_up_review_required()}</p>
+              ) : null}
               <PasswordSignInFields
                 email={{
                   ref: emailInput,

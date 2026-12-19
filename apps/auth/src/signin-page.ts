@@ -58,7 +58,13 @@ export async function loadSignInPage(query: string, origin: string, caller?: Abo
       if (!page) return null;
       const expected = signInTarget(query);
       const actual = page.continuation.href;
-      if ((expected.startsWith('/developers?') || actual.startsWith('/developers?')) && actual !== expected) return null;
+      if (
+        actual !== expected &&
+        (new URLSearchParams(query).has('reading') ||
+          expected.startsWith('/developers?') ||
+          actual.startsWith('/developers?'))
+      )
+        return null;
       return page;
     }, caller);
     return page ? { kind: 'ready', page } : { kind: 'unavailable' };

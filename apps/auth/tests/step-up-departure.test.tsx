@@ -3,7 +3,8 @@ import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { creationFixture, button, dom, fill, flush, open as mount, send } from './creation-page-fixture';
 import type { PasskeySignInResult } from '../src/passkeys';
-import { nativeSignInProof } from './sign-in-fixture';
+import { nativeSignInOptions, nativeSignInProof } from './sign-in-fixture';
+import { readingProfile, readingQuery, readingReview } from './step-up-reading-fixture';
 import { m } from '../src/paraglide/messages.js';
 
 creationFixture();
@@ -343,6 +344,87 @@ test('extra or malformed organization selectors cannot request the management pr
       await confirmStepUpWithPasskey(query, issuer);
       expect(ceremony.mock.calls.at(-1)?.[0]).not.toHaveProperty('management');
     }
+  } finally {
+    request.mockRestore();
+    ceremony.mockRestore();
+  }
+});
+
+test('reading preview explains privacy and resumes the original review only after the matching second factor', async () => {
+  const page = await setup(readingQuery);
+  expect(page.host.textContent).toContain(m.auth_step_up_reading_preview());
+  expect(page.host.textContent).not.toContain('subject_id');
+  await flush(() => {
+    fill(page.host.querySelector('[name=email]')!, 'reader@example.test');
+    fill(page.host.querySelector('[name=password]')!, 'private password');
+    send(page.host);
+  });
+  expect(page.calls[0]?.body).toEqual({
+    email: 'reader@example.test',
+    password: 'private password',
+    ...readingProfile,
+  });
+  const id = 'C'.repeat(43);
+  await flush(() =>
+    page.calls[0]!.resolve(Response.json({ status: 'second_factor_required', challenge_id: id }, { status: 202 })),
+  );
+  expect(page.assign).not.toHaveBeenCalled();
+  expect(page.host.textContent).toContain(m.auth_step_up_reading_preview());
+  await flush(() => fill(page.host.querySelector<HTMLInputElement>('[data-auth-factor-challenge] input')!, '123456'));
+  await flush(() => send(page.host));
+  expect(page.calls[1]).toMatchObject({
+    path: '/signin/authenticator',
+    body: { challenge_id: id, method: 'totp', code: '123456' },
+  });
+  const proof = {
+    ...nativeSignInProof(readingProfile),
+    auth_time: Math.floor(Date.now() / 1000),
+    amr: ['pwd', 'otp', 'mfa'],
+  };
+  await flush(() => page.calls[1]!.resolve(Response.json(proof)));
+  expect(page.assign).toHaveBeenCalledWith(issuer + readingReview);
+  expect(page.calls).toHaveLength(2);
+});
+
+test('a deliberate reading passkey sends the preview profile and returns locally without sharing a book', async () => {
+  const browser = await import('@simplewebauthn/browser');
+  const prompt = spyOn(browser, 'startAuthentication').mockResolvedValue({ id: 'assertion' } as never);
+  const request = spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(nativeSignInOptions()))
+    .mockResolvedValueOnce(
+      Response.json({ ...nativeSignInProof(readingProfile, 'pop'), auth_time: Math.floor(Date.now() / 1000) }),
+    );
+  try {
+    expect(await confirmStepUpWithPasskey(readingQuery, issuer)).toEqual({ ok: true, target: issuer + readingReview });
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/signin/passkey/options', '/signin/passkey']);
+    expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body))).toEqual({
+      response: { id: 'assertion' },
+      ...readingProfile,
+    });
+  } finally {
+    request.mockRestore();
+    prompt.mockRestore();
+  }
+});
+
+test('a malformed reading marker cannot submit a credential or become an OAuth authorization request', async () => {
+  const { signInTarget } = await import('../src/sign-in');
+  const request = spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 403 }));
+  const ceremony = spyOn(passkeys, 'signInWithPasskey').mockResolvedValue({ ok: true });
+  try {
+    for (const query of [
+      readingQuery + '&reading=1',
+      readingQuery + '&return_to=%2Fsecurity',
+      readingQuery + '&prompt=login',
+      readingQuery.replace('reading_status', 'profile'),
+      '?reading=1&return_to=%2Fsecurity',
+    ]) {
+      expect(signInTarget(query)).toBe('/security');
+      expect((await confirmStepUp('reader@example.test', 'password', query, issuer)).ok).toBe(false);
+      expect((await confirmStepUpWithPasskey(query, issuer)).ok).toBe(false);
+    }
+    expect(request).not.toHaveBeenCalled();
+    expect(ceremony).not.toHaveBeenCalled();
   } finally {
     request.mockRestore();
     ceremony.mockRestore();
