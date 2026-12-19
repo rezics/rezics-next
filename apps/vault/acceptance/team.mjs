@@ -106,7 +106,10 @@ await fixture(async (ctx) => {
     await click(b, 'I saved the code');
     for (const title of titles) await row(b, title).waitFor();
     await shown(b, 'Synced');
-    assert.equal(sql("SELECT count(*) FROM vault_grants WHERE vault<>'" + source + "' AND recipient<>'" + id + "'"), '0');
+    assert.equal(
+      sql("SELECT count(*) FROM vault_grants WHERE vault<>'" + source + "' AND recipient<>'" + id + "'"),
+      '0',
+    );
   }
   await button(b, recover).waitFor();
   await row(b, 'Shared login').click();
@@ -129,7 +132,23 @@ await fixture(async (ctx) => {
   await save(a, 'Second account');
   await field(b, 'Vault').selectOption(source);
   await row(b, 'Second account').click();
-  await b.context().setOffline(true);
+  // The server accepted the last write before the network dropped. Its receipt never
+  // reached the writer and the new grant will hide it from the next history download.
+  const disconnected = Promise.withResolvers();
+  await b.route(
+    ctx.sync + '/v1/vaults/' + source + '/commits',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      await b.context().setOffline(true);
+      await route.abort().catch(() => {});
+      disconnected.resolve(response.status());
+    },
+    { times: 1 },
+  );
+  await save(b, 'Accepted before disconnect', 'Edit');
+  await row(a, 'Accepted before disconnect').waitFor();
+  assert.equal(await disconnected.promise, 200);
   await save(b, 'Offline draft', 'Edit');
   await save(b, 'Dependent draft', 'Edit');
   await row(b, 'Shared login').click();
@@ -141,7 +160,7 @@ await fixture(async (ctx) => {
   await share('Entire vault', { write: true });
   await click(a, 'All items');
 
-  // The first edit is denied once. The dependent edit stays local while a later,
+  // The first retry is acknowledged. The next edit is denied once. Its child stays local while a later,
   // unrelated edit in the same vault reaches the owner without manual sync.
   const uploads = [];
   function recordUpload(response) {
@@ -154,10 +173,13 @@ await fixture(async (ctx) => {
   await button(b, recover).waitFor();
   await row(a, 'Independent update').waitFor();
   b.off('response', recordUpload);
-  assert.deepEqual(uploads, [403, 200]);
+  assert.deepEqual(uploads, [200, 403, 200]);
+  assert.equal(await row(b, 'Accepted before disconnect').count(), 0);
+  assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '10');
   assert.equal(sql("SELECT actor FROM vault_commits WHERE vault='" + source + "' ORDER BY seq DESC LIMIT 1"), id);
   await recoverPrivately('Offline draft', 'Dependent draft');
   assert.equal(await row(b, 'Independent update').count(), 0);
+  assert.equal(await row(b, 'Accepted before disconnect').count(), 0);
   assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '2');
   console.info('Passed · a hidden parent isolates only dependent drafts and independent edits still sync');
 });

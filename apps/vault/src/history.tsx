@@ -284,7 +284,14 @@ export function History({ view, profile, devices }: { view: View; profile: strin
         .reverse(),
     [view, filters],
   );
-  const moment = id === undefined ? moments[0] : moments.find((m) => m.id === id);
+  // Pending commits acquire their server timestamp on sync. Re-evaluate a time selection
+  // against every new timeline, keeping an explicit commit selection pinned by identity.
+  const cutoff = Date.parse(time);
+  const moment = time
+    ? moments.find((m) => Date.parse(m.recorded) <= cutoff)
+    : id === undefined
+      ? moments[0]
+      : moments.find((m) => m.id === id);
   return (
     <article className="mx-auto grid max-w-4xl gap-5 px-5 py-6 sm:p-8">
       <header className="grid gap-2">
@@ -347,10 +354,8 @@ export function History({ view, profile, devices }: { view: View; profile: strin
               step="0.001"
               value={time}
               onChange={(event) => {
-                const raw = event.target.value;
-                setTime(raw);
-                const limit = Date.parse(raw);
-                setId(raw ? (moments.find((m) => Date.parse(m.recorded) <= limit)?.id ?? '') : undefined);
+                setTime(event.target.value);
+                setId(undefined);
               }}
             />
           </FormFields>
