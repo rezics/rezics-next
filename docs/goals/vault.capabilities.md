@@ -21,11 +21,14 @@ bun run --cwd apps/vault build
 bun run --cwd apps/vault acceptance
 bun run --cwd apps/vault acceptance:oidc
 bun run --cwd apps/vault acceptance:events
+bun run --cwd apps/vault acceptance:resume
+bun run --cwd apps/vault acceptance:transfer
 bun run --cwd apps/vault acceptance:history
 bun run --cwd apps/vault acceptance:team
 bun run --cwd apps/vault acceptance:certificate
 bun run --cwd apps/vault build:extension
 bun run --cwd apps/vault acceptance:extension
+bun run --cwd apps/vault acceptance:extension-sync
 cargo build --manifest-path apps/vault/src-tauri/Cargo.toml --locked --features custom-protocol
 bun run --cwd apps/vault acceptance:linux
 bun run --cwd apps/vault acceptance:desktop-sync
@@ -34,6 +37,47 @@ bun run --cwd apps/vault acceptance:desktop-sync
 The Linux walk uses the Tauri debug executable with embedded frontend assets. It requires
 WebKitGTK, a private D-Bus session, Xvfb with xauth, the AT-SPI registry, Python with PyGObject,
 X11 and XTest. It creates a private desktop and home directory and removes them on exit.
+
+For the Windows x64 cross-build on Linux, use the MinGW-w64 GCC, binutils, headers, CRT,
+libgcc and winpthreads packages. Add the Rust target with `rustup target add x86_64-pc-windows-gnu`.
+After the web build, run the following from the root.
+
+```sh
+CARGO_PROFILE_DEV_DEBUG=0 cargo build --manifest-path apps/vault/src-tauri/Cargo.toml \
+  --locked --features custom-protocol --target x86_64-pc-windows-gnu --bin rezics-vault
+```
+
+The target's `debug` directory contains `rezics-vault.exe`. Place the matching
+`build/webview2-com-sys-*/out/x64/WebView2Loader.dll` beside it and use a Windows system
+with the WebView2 runtime installed.
+
+### Android emulator
+
+Use a disposable x86-64 emulator with an up-to-date Android System WebView and a fresh Vault
+installation. The [Android walk](../../apps/vault/acceptance/android.mjs) checks the emulator
+serial and the Android emulator property before starting the app. It uses a temporary reverse
+port to the private fixture and a debuggable WebView. It leaves the synthetic profile in the
+emulator. Delete the disposable emulator after the walk.
+
+With the [mobile prerequisites](../../apps/vault/README.md#run-on-a-phone) and the emulator
+running, set `VAULT_ANDROID_SERIAL` to its exact `emulator-N` serial. Use the port of its
+ADB server for `ANDROID_ADB_SERVER_PORT` (default 5037). Run the following from the root.
+
+```sh
+rustup target add x86_64-linux-android aarch64-linux-android
+bun run --cwd apps/vault tauri android init --ci --skip-targets-install
+bun run --cwd apps/vault mobile:icons
+bun run --cwd apps/vault tauri android build --ci --apk --debug --target x86_64 aarch64
+apk=apps/vault/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+adb -P "${ANDROID_ADB_SERVER_PORT:-5037}" -s "$VAULT_ANDROID_SERIAL" install "$apk"
+bun run --cwd apps/vault acceptance:android
+```
+
+The private fixture uses loopback HTTP. Keep the debug APK and the synthetic data separate from
+live accounts. The isolated build used Temurin 25, Android platform and build tools 37, NDK
+27.3.13750724, Gradle 9.9.2 and the Android 15 default x86-64 image with WebView 124.
+
+### Website approval
 
 The Website and Auth integration uses the placed Auth database lane. Run
 `bun apps/web/scripts/check.ts --auth-binding-host --test-name-pattern=Vault` from the root with a
@@ -46,6 +90,28 @@ Linux x86-64 with PostgreSQL 18.3 and Playwright 1.66.1 using Chromium revision 
 cross-client desktop walk used the same embedded executable and browser assets with the acceptance
 driver at `338e923c9f5d9`. The isolated desktop reported accessibility socket path and desktop portal
 warnings. File dialogs and external browser launch are outside these desktop walks.
+
+The next private candidate at `8f862c527793e` used the same isolated environment. Browser sync and
+recovery, OIDC, events, slow transfers, resumable history, team editing, Chromium autofill, Linux
+restart and bidirectional desktop sync passed. The resume and extension sync drivers at
+`641f16cd68b2b` ran against those same client and service builds. The mobile-sized page uses
+injected document and WebView events. Playwright kept the tab active during an attempted browser
+freeze, so the walk checks cancellation and replacement of the actual HTTP stream directly.
+
+Windows source `641811094fc14` cross-built with MinGW-w64 GCC 16.2.1 and binutils 2.46.
+Before the change, the linker exceeded the PE ordinal limit while building the mobile library.
+The output inspection confirmed x64 PE headers and the executable's WebView2 loader import.
+This evidence covers compilation and dependency inspection only.
+
+The Android debug build used source `5391a37875de1` with the same generated icon command as
+`3ece9946b6fa4`. Android's package tools verified the debug signature and both arm64-v8a and
+x86_64 native libraries. The emulator ran x86_64. The walk at `953d44f10a1c4` selects the new
+WebView by process ID after a cold restart. Gradle reported plugin deprecations for Gradle 10.
+
+The isolated Compose check built the same Vault service from its Dockerfile with Bun 1.5.0 and
+PostgreSQL 17, fresh volumes, synthetic configuration and an ephemeral loopback port. Both containers
+became healthy. The API answered `/health`. The Compose backup command decoded the dump and both files
+matched the inventory. The separate browser recovery walk below exercises an actual restore.
 
 The [account journey](../../apps/web/tests/support/vault-account.ts) at `a1fef31619635` passed in
 the remote Website host environment. It uses the Website Worker, Auth issuer, session store, Vault
@@ -69,11 +135,16 @@ pair of disconnected recovery copies and a separate recipient.
 | Authorize with REZICS Account | Return from Auth to the Website approval page, check account and server, reject a missing CSRF token and a mistyped code, accept the formatted code, deliver the signed-in subject to the correct device and reject reuse. |
 | Authorize with self-hosted OIDC | The [OIDC walk](../../apps/vault/acceptance/oidc.mjs) uses a loopback HTTPS issuer with a development login and in-memory adapter. Decline consent, restart, approve and publish. Interrupt the second device's first profile read. Recover the original secret with one approval and no repeated ticket exchange. |
 | Notice a silent connection | The [event walk](../../apps/vault/acceptance/events.mjs) stalls the second browser's first event request while ordinary requests still work. It missed the update for 40 seconds before the change. With the heartbeat deadline it caught up after 26.568 seconds. Six further saves took 420–461 ms from clicking Save until the peer showed the item and the sender showed Synced. These are single-run loopback observations. |
+| Switch networks | The [resume walk](../../apps/vault/acceptance/resume.mjs) withholds the last device response until an event arrives. The previous build missed the update for ten seconds. The candidate reads it automatically. With a separate profile request stalled, reconnecting replaced the stream and displayed the remote edit in 100 ms in one loopback run. Six further live saves in the event walk took 422–467 ms. |
+| Return to an open editor | At 390 CSS pixels, signal suspension and verify the body and dialog are covered. A brief switch retains an edited title, remasks both secret controls and catches up. Advance the clock past five minutes and verify the locked screen before unlocking again. |
+| Hold a time selection | Select the instant after an offline save, reconnect and verify that the same draft acquires a later server timestamp. The original time selection now shows the preceding commit. |
+| Keep a slow download | The [transfer walk](../../apps/vault/acceptance/transfer.mjs) paces an actual changes response in three chunks across 32 seconds. A single request delivers the original secret. |
 | Resume a transfer | The [history walk](../../apps/vault/acceptance/history.mjs) cuts the second page of 66 commits. After reload the owner requests only the page after 64. For a member whose grant narrowed while disconnected, the client reads from zero and shows only the vault name and latest item. |
 | Reconcile devices | Pair a second client, edit offline, reload, then race a deletion. Both clients report the conflict. A merge leaves one head referencing both parents. Dropping a successful upload response still adds only one commit. |
 | Review and restore | Select the exact millisecond of the second commit, inspect its historical title and restore the vault. A new commit records its source. The second client receives it. |
 | Restore a selection | The [team walk](../../apps/vault/acceptance/team.mjs) grants editing with full history. The recipient compares a related item before and after deletion, restores just the linked login and leaves the related item in trash. |
 | Keep an offline edit private | The owner revokes a whole-vault grant while the recipient edits offline. An overlapping item grant retains one read-only version. Recover the edit to the recipient’s own vault and check the original vault head and recipient list. |
+| Keep independent work moving | Drop a successful write response. Replace the writer's history grant with a current-only grant after an owner edit. Verify the retry receipt, one denied upload, no attempt to publish its child and a successful unrelated update. Recover the two blocked drafts privately. |
 | Share privately | Withhold the recipient's event stream and fetch the grant manually. The recipient sees only the current item and one historical point, has no edit control, then receives a future revision. Revocation removes that replica and leaves sync active. |
 | Keep a locked client current | Observe a successful changes response while locked. Disconnect networking before unlocking and read the newly delivered item. |
 | Identify and revoke a device | Name the second device, see its name on the first client and inspect the database for an encrypted label. Revoke it, approve a fresh pairing and confirm the prior ID stays revoked. |
@@ -81,14 +152,17 @@ pair of disconnected recovery copies and a separate recipient.
 | Recover without reviving secrets | Restore a pre-erasure dump into a new database. Verify the item and grant exist before journal replay. Run recovery, restart and verify the erased payload, extra envelopes, sessions and non-owner grants are absent. |
 | Check disclosure | Inspect outgoing request bodies, the portable archive and stored profile and revision rows for specific fixture plaintext markers. This check covers only those markers and surfaces. |
 | Open the Chromium extension | The [extension walk](../../apps/vault/acceptance/extension.mjs) loads the unpacked extension and its worker, creates a profile offline and reopens it. With synthetic HTTPS forms served in memory, the keyboard shortcut excludes another origin. Reloading cancels confirmation. A fresh confirmation fills the chosen login without submitting. |
+| Sync the extension | The [extension sync walk](../../apps/vault/acceptance/extension-sync.mjs) reopens the installed web app offline, then exchanges a credential with the extension. Quit Chromium, change the credential on the web, reopen the extension offline and reconnect. Verify catch-up and another live edit, with one current item across two devices. |
 | Open the Linux client | The [desktop walk](../../apps/vault/acceptance/desktop.sh) creates a local profile, exits, launches the executable again, unlocks and locks the profile. |
 | Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) pairs Tauri with a web-created profile, reads the original item title and saves a new item. Chromium receives it and sends a reply. Tauri receives the reply, restarts and reopens the saved item list. Two devices share four commits. |
+| Return to Android and restart offline | Pair the installed APK and reveal the secret in an open editor. Press Android Home, edit on the web and resume. Observe the native pause and resume signals, the page cover, the retained draft and the remasked field. The saved draft reaches the web. Stop the process, remove the API route and save another web item. Reopen Android locked, unlock offline and verify the earlier edits. Restoring the route delivered the new item in 1.792 seconds in one emulator run. Two devices shared five commits. |
 
 ## Remaining qualification
 
 Independent browser contexts do not establish timing or reliability on different physical devices.
 Measure update latency and interrupted catch-up on actual networks, including long histories and
-suspended mobile apps. Exercise Android and iOS builds, macOS and Windows, platform file dialogs,
+suspended mobile apps. Check the app-switcher snapshot and ARM64 build on an Android phone.
+Exercise iOS, macOS and native Windows, platform file dialogs,
 accessibility and browser-specific fallback selection. Check end-to-end approval with the target
 deployment's browser, proxy, account provider and callbacks. Check production backup custody and
 complete an independent security review before use with live credentials. No public release or hosted deployment is implied.
