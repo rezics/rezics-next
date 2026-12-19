@@ -30,6 +30,10 @@ await fixture(
     try {
       for await (const line of createInterface({ input: native.stdout })) {
         // Some xvfb-run versions combine stderr with stdout. Never print a pairing code.
+        const frame = line.match(/File ".*desktop\.py", line (\d+), in (\w+)/);
+        const type = line.match(/^([A-Za-z.]+Error):/);
+        if (frame) console.warn('Desktop driver', frame[2], frame[1]);
+        if (type) console.warn('Desktop driver', type[1]);
         if (/^RuntimeError: (?:Missing control|Could not activate|Could not focus)/.test(line)) throw Error(line);
         if (/^[A-F0-9]{12}$/.test(line)) {
           assert.ok(!approved);
