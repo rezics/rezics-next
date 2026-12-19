@@ -146,6 +146,7 @@ await fixture(async (ctx) => {
     'Passed · a narrower grant invalidates interrupted history and reveals only the vault name and current item',
   );
 
+  await click(c, 'All items');
   await click(a, 'All items');
   await a.getByRole('button', { name: /Entry 66/ }).click();
   await a.context().setOffline(true);

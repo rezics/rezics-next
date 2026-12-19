@@ -46,9 +46,9 @@ function timedRequest(session: AbortSignal, ms: number) {
   const attempt = new AbortController();
   const cancel = () => attempt.abort();
   let timer: ReturnType<typeof setTimeout>;
-  function renew() {
+  function renew(timeout = ms) {
     clearTimeout(timer);
-    timer = setTimeout(cancel, ms);
+    timer = setTimeout(cancel, timeout);
   }
   if (session.aborted) cancel();
   else {
@@ -121,8 +121,9 @@ export class Remote {
     const signal = this.controller.signal;
     let delay = 1000;
     while (!signal.aborted) {
-      // Ten-second heartbeats let us recover even when a network change never closes the socket.
-      const stream = timedRequest(signal, 25000);
+      // The server sends an immediate hint. Give later attempts more time on a slow
+      // connection and allow two missed ten-second heartbeats once data starts flowing.
+      const stream = timedRequest(signal, Math.min(delay * 5, 25000));
       try {
         const res = await fetch(this.server + '/v1/events', {
           headers: this.headers(),
@@ -142,7 +143,7 @@ export class Remote {
         while (!signal.aborted) {
           const { value, done } = await reader.read();
           if (done) break;
-          stream.renew();
+          stream.renew(25000);
           buffer += value;
           const lines = buffer.split('\n');
           buffer = lines.pop()!;
@@ -157,6 +158,8 @@ export class Remote {
         /* Polling remains active on servers without a streaming connection. */
       } finally {
         stream.dispose();
+        // The ordinary API may be reachable even when the events connection has stalled.
+        if (stream.signal.aborted && !signal.aborted) changed();
       }
       if (!signal.aborted) {
         await new Promise<void>((resolve) => {

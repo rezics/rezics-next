@@ -44,9 +44,11 @@ await fixture(async (ctx) => {
       return Math.round(performance.now() - start);
     };
     console.info('Ready · stalled event stream, second device loaded');
-    const first = await received('First update', 40000);
-    assert.ok(requests >= 2, 'Reconnect the silent stream before the minute poll.');
-    console.info('Reconnected · missing event recovered in ' + first + ' ms');
+    const resumed = b.waitForResponse(ctx.sync + '/v1/events', { timeout: 12000 });
+    const first = await received('First update', 10000);
+    console.info('Recovered · missing event delivered in ' + first + ' ms');
+    assert.ok((await resumed).ok());
+    assert.ok(requests >= 2);
     const samples = [];
     for (let i = 1; i <= 6; i++) samples.push(await received('Live update ' + i, 10000));
     console.info('Passed · automatic delivery after reconnect in ms', samples);
