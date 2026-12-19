@@ -1,5 +1,5 @@
 import { pushLimit, type Batch } from '@rezics/vault/protocol';
-import T from 'typebox';
+import T, { type TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
 import { requireThat } from './store.ts';
 
@@ -84,7 +84,8 @@ const destruction = T.Object(
   closed,
 );
 
-function validate<V>(check: { Check(value: unknown): value is V }) {
+function validate<S extends TSchema>(schema: S) {
+  const check = Compile(schema);
   return (input: unknown) => {
     requireThat(check.Check(input));
     return input;
@@ -101,39 +102,33 @@ function validateBatch({ created, revisions }: Batch) {
   }
 }
 
-const commit = validate(Compile(T.Object({ epoch: counter, batch }, closed)));
+const commit = validate(T.Object({ epoch: counter, batch }, closed));
 const push = validate(
-  Compile(T.Object({ epoch: counter, batches: T.Array(batch, { minItems: 2, maxItems: pushLimit }) }, closed)),
+  T.Object({ epoch: counter, batches: T.Array(batch, { minItems: 2, maxItems: pushLimit }) }, closed),
 );
 export const input = {
-  id: validate(Compile(uuid)),
+  id: validate(uuid),
   count(value: unknown) {
     requireThat(typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)));
     return Number(value);
   },
-  profile: validate(
-    Compile(T.Object({ id: uuid, publicKey: key, signingKey: key, wrappedKey, recovery: bytes(72) }, closed)),
-  ),
-  key: validate(Compile(T.Object({ previous: wrappedKey, wrappedKey }, closed))),
-  trust: validate(
-    Compile(T.Object({ id: uuid, device: uuid, verifier: key, unlock: bytes(72), proof: bytes(64) }, closed)),
-  ),
-  requestKey: validate(Compile(T.Object({ id: uuid, publicKey: key }, closed))),
-  deviceApproval: validate(Compile(T.Object({ authority: uuid, box, proof: bytes(64) }, closed))),
-  delegation: validate(Compile(T.Object({ box, proof: bytes(64) }, closed))),
-  replacement: validate(Compile(T.Object({ previous: wrappedKey, wrappedKey, proof: bytes(64) }, closed))),
+  profile: validate(T.Object({ id: uuid, publicKey: key, signingKey: key, wrappedKey, recovery: bytes(72) }, closed)),
+  key: validate(T.Object({ previous: wrappedKey, wrappedKey }, closed)),
+  trust: validate(T.Object({ id: uuid, device: uuid, verifier: key, unlock: bytes(72), proof: bytes(64) }, closed)),
+  requestKey: validate(T.Object({ id: uuid, publicKey: key }, closed)),
+  deviceApproval: validate(T.Object({ authority: uuid, box, proof: bytes(64) }, closed)),
+  delegation: validate(T.Object({ box, proof: bytes(64) }, closed)),
+  replacement: validate(T.Object({ previous: wrappedKey, wrappedKey, proof: bytes(64) }, closed)),
   label: validate(
-    Compile(
-      T.Object(
-        {
-          ciphertext: T.String({ minLength: 56, maxLength: 4096, pattern: '^[A-Za-z0-9+/]+=*$' }),
-          box,
-        },
-        closed,
-      ),
+    T.Object(
+      {
+        ciphertext: T.String({ minLength: 56, maxLength: 4096, pattern: '^[A-Za-z0-9+/]+=*$' }),
+        box,
+      },
+      closed,
     ),
   ),
-  vault: validate(Compile(T.Object({ destroyKey: key }, closed))),
+  vault: validate(T.Object({ destroyKey: key }, closed)),
   commit(value: unknown) {
     const result = commit(value);
     validateBatch(result.batch);
@@ -145,49 +140,47 @@ export const input = {
     for (const batch of result.batches) validateBatch(batch);
     return result;
   },
-  grant: validate(Compile(T.Object({ member, ...envelopes }, closed))),
+  grant: validate(T.Object({ member, ...envelopes }, closed)),
   emergency: validate(
-    Compile(
-      T.Union([
-        T.Object(
-          {
-            id: uuid,
-            action: T.Literal('invite'),
-            role: T.Union([T.Literal('read'), T.Literal('takeover')]),
-            contact: T.Object(person, closed),
-            vault: T.Union([uuid, T.Null()]),
-            delay: T.Union([T.Literal(7), T.Literal(14), T.Literal(30)]),
-          },
-          closed,
-        ),
-        T.Object(
-          {
-            id: uuid,
-            version: counter,
-            action: T.Literal('confirm'),
-            grant: T.Optional(emergencyGrant),
-            transfer: T.Optional(T.Object({ box, proof: bytes(64) }, closed)),
-          },
-          closed,
-        ),
-        T.Object(
-          {
-            id: uuid,
-            version: counter,
-            action: T.Union([
-              T.Literal('accept'),
-              T.Literal('decline'),
-              T.Literal('revoke'),
-              T.Literal('request'),
-              T.Literal('cancel'),
-              T.Literal('deny'),
-              T.Literal('claim'),
-            ]),
-          },
-          closed,
-        ),
-      ]),
-    ),
+    T.Union([
+      T.Object(
+        {
+          id: uuid,
+          action: T.Literal('invite'),
+          role: T.Union([T.Literal('read'), T.Literal('takeover')]),
+          contact: T.Object(person, closed),
+          vault: T.Union([uuid, T.Null()]),
+          delay: T.Union([T.Literal(7), T.Literal(14), T.Literal(30)]),
+        },
+        closed,
+      ),
+      T.Object(
+        {
+          id: uuid,
+          version: counter,
+          action: T.Literal('confirm'),
+          grant: T.Optional(emergencyGrant),
+          transfer: T.Optional(T.Object({ box, proof: bytes(64) }, closed)),
+        },
+        closed,
+      ),
+      T.Object(
+        {
+          id: uuid,
+          version: counter,
+          action: T.Union([
+            T.Literal('accept'),
+            T.Literal('decline'),
+            T.Literal('revoke'),
+            T.Literal('request'),
+            T.Literal('cancel'),
+            T.Literal('deny'),
+            T.Literal('claim'),
+          ]),
+        },
+        closed,
+      ),
+    ]),
   ),
-  destroy: validate(Compile(T.Object({ request: destruction, signature: bytes(64) }, closed))),
+  destroy: validate(T.Object({ request: destruction, signature: bytes(64) }, closed)),
 };

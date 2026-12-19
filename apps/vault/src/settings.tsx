@@ -115,6 +115,7 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
         {automatic.interval}
         <NativeSelect
           className="w-full"
+          aria-label={automatic.interval}
           value={plan?.hours ?? hours}
           disabled={pending}
           onChange={(event) => {
