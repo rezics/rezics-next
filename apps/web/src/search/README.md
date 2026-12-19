@@ -395,7 +395,7 @@ Recent history reads at most two 20-row pages for its 32-row view; each nontermi
 malformed continuations keep accepted local history and pending changes until a fresh traversal succeeds. A native
 page is admitted only when every row matches the kernel entry, revision, date, identity and display contract.
 A query destination must match the exact query text, ordered languages, syntax and scope filter. History opens
-that query in the header on localized Home. A scope-only visit opens its own resource.
+that query on the localized Search page. A scope-only visit opens its own resource.
 Failed local writes remain in the memory fallback until a write succeeds. Observed durable removals and
 `localStorage.clear()` invalidate cached durable buckets, including inactive ones, while account labels remain
 native-hydrated. Keyboard removal focuses the next available row action, including one newly shown at the 5/32-row

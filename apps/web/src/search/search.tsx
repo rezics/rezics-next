@@ -497,6 +497,7 @@ export function SearchPage({
   const router = useRouter({ warn: false });
   const typeControlId = useId();
   const applyDescriptionId = useId();
+  const constraintId = useId();
   const filterCopy = filterApplicationCopy(locale);
   const filterPanelId = 'search-filters';
   const personal = useDiscoveryPersonalResults({
@@ -1186,13 +1187,14 @@ export function SearchPage({
   };
   const labelCounts = new Map<string, number>();
   for (const { text } of constraints) labelCounts.set(text, (labelCounts.get(text) ?? 0) + 1);
-  const filterChips = constraints.map(({ key, text, state, lang }, index) => (
+  const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
         className={cn(
           buttonVariants({ variant: 'outline', size: 'sm' }),
           'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
         )}
+        aria-describedby={description ? `${constraintId}-${index}` : undefined}
         aria-label={m.refinement_remove(
           {
             value: m.search_constraint_identity_filter(
@@ -1211,6 +1213,11 @@ export function SearchPage({
         </span>
         <XIcon aria-hidden="true" />
       </a>
+      {description && (
+        <span hidden id={`${constraintId}-${index}`} lang={descriptionLang}>
+          {description}
+        </span>
+      )}
     </li>
   ));
   const filterEntrance = (
