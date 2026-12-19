@@ -102,7 +102,7 @@ export interface Client {
   // returns independent recovery code, auto-unlocks. create a vault separately.
   create(password: string): Promise<string>;
   unlock(password: string): Promise<void>;
-  unlockSynced(password: string): Promise<void>;
+  unlockSynced(password: string, useDevice?: boolean): Promise<void>;
   recover(code: string, newPassword: string): Promise<void>;
   setPassword(currentPassword: string, newPassword: string): Promise<void>;
   resolvePassword(review: string, choice: PasswordChoice): Promise<void>;

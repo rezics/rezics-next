@@ -8,7 +8,19 @@ export interface Platform {
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
   confirm(profile: Profile, password: string, recovery: boolean): Promise<void>;
   rewrap(password: string): Promise<string>;
-  enroll(device: string, id: string, password: string): Promise<{ verifier: string; protected: string }>;
+  enroll(
+    device: string,
+    id: string,
+    password: string,
+  ): Promise<{ verifier: string; protected: string; unlock: string }>;
+  unlockDevice(
+    owner: Recipient,
+    device: string,
+    id: string,
+    password: string,
+    protectedKey: string,
+    unlock: string,
+  ): Promise<void>;
   approve(
     device: string,
     id: string,

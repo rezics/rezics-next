@@ -9,7 +9,7 @@ type Arrangement = Omit<Emergency, 'peer' | 'ready' | 'requested' | 'deadline'>;
 
 export function emergencyList({ tx, actor }: Session) {
   return tx.rows<Emergency>(
-    `SELECT e.*, e.status='requested' AND clock_timestamp()>=e.deadline AS ready,
+    `SELECT e.*, EXISTS (SELECT 1 FROM vault_takeovers t WHERE t.emergency=e.id AND t.completed IS NOT NULL) AS completed, e.status='requested' AND clock_timestamp()>=e.deadline AS ready,
        jsonb_build_object('id', p.id, 'publicKey', p.public_key, 'signingKey', p.signing_key) AS peer
      FROM vault_emergency e
      JOIN vault_profiles p ON p.id=CASE WHEN e.owner=$1 THEN e.contact ELSE e.owner END

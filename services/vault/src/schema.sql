@@ -154,6 +154,8 @@ CREATE TABLE IF NOT EXISTS vault_trust (
     profile uuid NOT NULL,
     device uuid NOT NULL,
     verifier text NOT NULL,
+    device_wrap text,
+    CHECK (disabled = (device_wrap IS NULL)),
     proof text NOT NULL,
     disabled boolean NOT NULL DEFAULT false,
     FOREIGN KEY (profile, device) REFERENCES vault_devices,

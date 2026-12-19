@@ -23,6 +23,8 @@ function custody(execute: Execute): Custody {
     confirm: (profile, password, recovery) => call('confirm', { profile, password, recovery }),
     rewrap: (password) => call('rewrap', { password }),
     enroll: (device, id, password) => call('enroll', { device, id, password }),
+    unlockDevice: (owner, device, id, password, protectedKey, unlock) =>
+      call('unlockDevice', { owner, device, id, password, protected: protectedKey, unlock }),
     approve: (device, id, password, protectedKey, context, recipient) =>
       call('approve', { device, id, password, protected: protectedKey, context, recipient }),
     beginTransfer: (id) => call('beginTransfer', { id }),

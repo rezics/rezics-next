@@ -7,7 +7,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Brand, Failure, Field, useClient, useTask, Value } from './ui';
 import { SignIn } from './sign-in';
-import { text } from './messages';
+import { text, recovery as words } from './messages';
 
 export function Center({ children }: { children: ReactNode }) {
   return (
@@ -68,21 +68,33 @@ export function SaveCode({ code, recovery, done }: { code: string; recovery: boo
   );
 }
 
-type Route = 'connect' | 'restore' | 'refresh' | 'recover' | 'import';
+type Route = 'assist' | 'trusted' | 'takeover' | 'connect' | 'restore' | 'refresh' | 'recover' | 'import';
 type GateProps = {
   profileId?: string;
   refreshServer?: string;
+  assistServer?: string;
+  trusted?: boolean;
   approved: boolean;
   onCode: (code: string) => void;
 };
 
-export function Gate({ profileId, refreshServer, approved, onCode }: GateProps) {
+export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode }: GateProps) {
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
   const [route, go] = useState<Route>();
-  if ((!profileId && (route === 'connect' || route === 'restore')) || (refreshServer && route === 'refresh'))
+  if (
+    (!profileId && (route === 'connect' || route === 'restore' || route === 'takeover')) ||
+    route === 'assist' ||
+    (refreshServer && (route === 'refresh' || route === 'trusted'))
+  )
     return (
       <Center>
-        <SignIn key={profileId} headingLevel={1} done={() => go(undefined)} server={refreshServer} mode={route} />
+        <SignIn
+          key={profileId}
+          headingLevel={1}
+          done={() => go(undefined)}
+          server={route === 'assist' ? assistServer : refreshServer}
+          mode={route}
+        />
       </Center>
     );
   const mode = profileId
@@ -98,6 +110,8 @@ export function Gate({ profileId, refreshServer, approved, onCode }: GateProps) 
       mode={mode}
       approved={approved}
       refreshServer={refreshServer}
+      assistServer={assistServer}
+      trusted={trusted}
       onCode={onCode}
       go={go}
     />
@@ -108,6 +122,8 @@ function Credentials({
   mode,
   approved,
   refreshServer,
+  assistServer,
+  trusted,
   onCode,
   go,
 }: Omit<GateProps, 'profileId'> & {
@@ -205,6 +221,12 @@ function Credentials({
             <KeyRound />
             {text.recoverSynced}
           </Button>
+          <Button variant="outline" disabled={pending} onClick={() => go('assist')}>
+            {words.ask}
+          </Button>
+          <Button variant="ghost" disabled={pending} onClick={() => go('takeover')}>
+            {words.enter}
+          </Button>
           <Button variant="ghost" disabled={pending} onClick={() => go('import')}>
             <FileUp />
             {text.import}
@@ -212,6 +234,16 @@ function Credentials({
         </div>
       ) : mode === 'unlock' ? (
         <div className="flex flex-wrap justify-center gap-2">
+          {trusted && refreshServer && (
+            <Button variant="outline" disabled={pending} onClick={() => go('trusted')}>
+              {words.own}
+            </Button>
+          )}
+          {assistServer && (
+            <Button variant="outline" disabled={pending} onClick={() => go('assist')}>
+              {words.ask}
+            </Button>
+          )}
           {refreshServer && (
             <Button
               variant="outline"

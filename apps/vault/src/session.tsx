@@ -25,6 +25,8 @@ import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
+import { WaitingForDevice } from './trusted';
+import { recovery as words } from './messages';
 import { EmergencyNotice } from './emergency';
 import { group } from './model';
 import { access, automatic, items, syncLabel, text, timeline } from './messages';
@@ -158,6 +160,23 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
           </Button>
         )}
         {state.passwordChange && <PasswordNotice state={state} />}
+        {!!state.recovery?.requests.length && state.enrolled && (
+          <Button
+            variant="outline"
+            className="mt-2"
+            onClick={() => {
+              flushSync(() => setPage('settings'));
+              document.getElementById('trusted-devices')?.focus();
+            }}
+          >
+            {words.request}
+          </Button>
+        )}
+        {state.delegation && (
+          <p className="mt-2 text-sm">
+            {words.delegated} · {words.signed}
+          </p>
+        )}
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
         <Autofill state={state} />
       </header>
@@ -343,10 +362,13 @@ export function Session({ initialPage = 'all', backups }: { initialPage?: Page; 
   useEffect(() => {
     if (state.locked) setRecovery('');
   }, [state.locked]);
+  if (state.assistance) return <WaitingForDevice request={state.assistance} />;
   if (state.locked || !state.profileId)
     return (
       <Gate
         profileId={state.profileId}
+        trusted={!!state.enrolled && !state.delegation}
+        assistServer={!state.delegation ? state.server : undefined}
         approved={state.signedIn && !state.lastSync}
         refreshServer={state.refreshServer}
         onCode={setRecovery}

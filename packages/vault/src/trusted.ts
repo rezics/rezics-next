@@ -26,10 +26,10 @@ export async function trustDevice(host: Platform, api: Remote, disk: Disk, maste
   const profile = disk.profile!;
   await host.confirm(profile, master, false);
   const id = crypto.randomUUID();
-  const { verifier, protected: protectedKey } = await host.enroll(disk.device, id, passphrase);
+  const { verifier, unlock, protected: protectedKey } = await host.enroll(disk.device, id, passphrase);
   const authority = { id, device: disk.device, verifier };
   const proof = await host.attest(trustProof(profile, authority));
-  await api.request('/recovery/trust', 'PUT', { ...authority, proof });
+  await api.request('/recovery/trust', 'PUT', { ...authority, proof, unlock });
   return { id, protected: protectedKey, server: api.server };
 }
 

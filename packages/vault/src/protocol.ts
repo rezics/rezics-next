@@ -85,6 +85,7 @@ export type Emergency = EmergencyTerms & {
   requested: string | null;
   deadline: string | null;
   ready: boolean;
+  completed?: boolean;
 };
 export type EmergencyAction = 'accept' | 'confirm' | 'request' | 'cancel' | 'deny' | 'claim' | 'revoke' | 'decline';
 export type EmergencyEvent = Pick<Emergency, 'owner' | 'contact' | 'delay' | 'vault'> & {
@@ -95,7 +96,13 @@ export type EmergencyEvent = Pick<Emergency, 'owner' | 'contact' | 'delay' | 'va
   device: string | null;
   recorded: string;
 };
-export type SyncOverview = { profile: Identity; directories: Directory[]; devices: Device[]; recovery:RecoveryInbox; emergency: Emergency[] };
+export type SyncOverview = {
+  profile: Identity;
+  directories: Directory[];
+  devices: Device[];
+  recovery: RecoveryInbox;
+  emergency: Emergency[];
+};
 export function grantMessage(vault: string, owner: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>, member: Member) {
   return JSON.stringify([
     ...(member.emergency ? ['rezics-vault-emergency-grant-v1', member.emergency] : ['rezics-vault-grant-v1']),

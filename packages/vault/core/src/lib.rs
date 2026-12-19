@@ -41,6 +41,14 @@ enum Request {
         id: String,
         password: Sensitive,
     },
+    UnlockDevice {
+        owner: Recipient,
+        device: String,
+        id: String,
+        password: Sensitive,
+        protected: String,
+        unlock: String,
+    },
     Approve {
         device: String,
         id: String,
@@ -195,8 +203,23 @@ impl Vault {
                 id,
                 password,
             } => {
-                let (verifier, protected) = self.active()?.enroll(&device, &id, &password)?;
-                json!({ "verifier":verifier, "protected":protected })
+                let (verifier, protected, unlock) =
+                    self.active()?.enroll(&device, &id, &password)?;
+                json!({ "verifier":verifier, "protected":protected,"unlock":unlock })
+            }
+            Request::UnlockDevice {
+                owner,
+                device,
+                id,
+                password,
+                protected,
+                unlock,
+            } => {
+                self.lock();
+                self.session = Some(Session::unlock_device(
+                    owner, &device, &id, &password, &protected, &unlock,
+                )?);
+                json!(null)
             }
             Request::Approve {
                 device,

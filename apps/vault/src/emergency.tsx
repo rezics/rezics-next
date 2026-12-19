@@ -6,6 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { recovery as help } from './messages';
 import { Takeover } from './takeover';
 import { date, Failure, Field, Prompt, useClient, useTask, Value } from './ui';
 import { access, emergency as words, security, text } from './messages';
@@ -183,7 +184,9 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
               {label(name)}
             </Button>
           ))}
-          {contactAccess && row.role === 'takeover' && <Takeover id={row.id} owner={row.owner} />}
+          {contactAccess && row.role === 'takeover' && (
+            <Takeover id={row.id} owner={row.owner} completed={row.completed} />
+          )}
           {contactAccess && row.vault && state.vaults.some((v) => v.directory.id === row.vault) && (
             <Button onClick={() => openVault(row.vault!)}>{words.open}</Button>
           )}
@@ -318,6 +321,7 @@ export function EmergencyNotice({ state, settings }: { state: State; settings: (
     if (row.owner === state.profileId) {
       if (row.status === 'requested')
         return [words.pending + ' · ' + words[row.role] + ' · ' + words.available + ' ' + date(row.deadline!)];
+      if (row.completed) return [help.completed];
       if (row.status === 'granted') return [row.role === 'takeover' ? words.takeoverGranted : words.granted];
       if (row.status === 'accepted') return [words.accepted];
     } else {

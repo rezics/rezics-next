@@ -1,5 +1,5 @@
 import { labelDevice, readDevices } from './devices';
-import { prepareTakeover } from './takeover';
+import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
 import { authorization, checksum, type Destruction, type Directory, type Identity, type Revision } from './protocol';
 import { choosePassword, sameProfile } from './password';
@@ -12,7 +12,6 @@ import { endpoint, path, Refused, Remote, synchronize } from './sync';
 import { project, at } from './history';
 import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
 import { identifier } from './content';
-import { takeOver } from './takeover';
 import {
   askDevice,
   approveDevice,
@@ -76,7 +75,9 @@ export async function connect(host: Platform): Promise<Client> {
   let state: State;
   function refreshServer() {
     const d = store.state;
-    return !unlocked && !api && d.account && d.profile && !d.passwordChange ? d.server : undefined;
+    return !unlocked && (!api || d.trust?.server === d.server) && d.account && d.profile && !d.passwordChange
+      ? d.server
+      : undefined;
   }
   function emit() {
     const { device, profile, server, lastSync, replicas, passwordChange } = store.state;
@@ -104,7 +105,7 @@ export async function connect(host: Platform): Promise<Client> {
       devices: unlocked ? devices : [],
       recovery: unlocked ? recovery : undefined,
       delegation: store.state.delegation,
-      enrolled: unlocked && store.state.trust?.server === server ? store.state.trust?.id : undefined,
+      enrolled: store.state.trust?.server === server ? store.state.trust?.id : undefined,
       assistance: assistance
         ? { code: assistance.code, expires: assistance.request.expires, device, server: assistance.server.server }
         : undefined,
@@ -319,7 +320,12 @@ export async function connect(host: Platform): Promise<Client> {
         status = 'sign-in';
         const d = store.state;
         // A fresh identity still requires an explicit browser approval. Never reuse a revoked ID.
-        await persist(d, { ...d, ticket: undefined, device: e.status === 423 ? crypto.randomUUID() : d.device });
+        await persist(d, {
+          ...d,
+          ticket: undefined,
+          trust: e.status === 423 ? undefined : d.trust,
+          device: e.status === 423 ? crypto.randomUUID() : d.device,
+        });
       } else if (e instanceof Refused && e.status === 409 && failures === 1) {
         requested = true;
         return;
@@ -381,7 +387,7 @@ export async function connect(host: Platform): Promise<Client> {
         : undefined;
     return { ...source, profile: { ...profile, wrappedKey: await host.rewrap(password) }, passwordChange };
   }
-  async function open(password: string, recovery: boolean, newPassword?: string, refresh?: Pairing) {
+  async function open(password: string, recovery: boolean, newPassword?: string, refresh?: Pairing, useDevice = false) {
     const source = store.state;
     if (!source.profile) throw Error('Create or connect a profile first.');
     if (newPassword !== undefined) checkPassword(newPassword);
@@ -397,7 +403,15 @@ export async function connect(host: Platform): Promise<Client> {
     }
     const entered = ++generation;
     try {
-      await host.unlock(profile, password, recovery);
+      if (useDevice) {
+        const trust = source.trust;
+        if (!trust || !approved || trust.server !== approved.server || source.delegation)
+          throw Error('Sign in on your enrolled device.');
+        const { unlock } = await approved.request<{ unlock: string }>('/recovery/trust/' + trust.id);
+        if (entered !== generation || refresh !== pairing || source !== store.state)
+          throw Error('Approve this device again.');
+        await host.unlockDevice(profile, source.device, trust.id, password, trust.protected, unlock);
+      } else await host.unlock(profile, password, recovery);
       for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
       if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
       const next = newPassword !== undefined ? await changePassword(source, newPassword) : { ...source, profile };
@@ -474,7 +488,7 @@ export async function connect(host: Platform): Promise<Client> {
     } catch (e) {
       if (e instanceof Refused && e.status === 423 && attempt === pairing) {
         client.cancelLogin();
-        await persist(source, { ...source, device: crypto.randomUUID(), ticket: undefined });
+        await persist(source, { ...source, trust: undefined, device: crypto.randomUUID(), ticket: undefined });
       }
       if (!(e instanceof Refused && e.status === 404)) throw e;
       if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
@@ -550,10 +564,10 @@ export async function connect(host: Platform): Promise<Client> {
       }
     },
     unlock: (password) => open(password, false),
-    async unlockSynced(password) {
+    async unlockSynced(password, useDevice) {
       if (!pairing?.refresh || !pairing.approved || pairing.approved.account !== store.state.account)
         throw Error('Approve this device first.');
-      await open(password, false, undefined, pairing);
+      await open(password, false, undefined, pairing, useDevice);
     },
     recover: (code, password) => open(code, true, password),
     async setPassword(old, password) {
@@ -620,6 +634,7 @@ export async function connect(host: Platform): Promise<Client> {
       if (refresh) {
         if (url !== refreshServer()) throw Error('Use the original server to refresh this device.');
       } else if (store.state.profile && purpose !== 'assist') active();
+      if (refresh || purpose === 'assist') detach();
       const starter = new Remote(url, store.state.device);
       pairing = {
         api: starter,
@@ -642,6 +657,7 @@ export async function connect(host: Platform): Promise<Client> {
       pairing = undefined;
       attempt?.api.controller.abort();
       if (attempt?.approved) releaseApproval(attempt.approved.server);
+      if (attempt && !connection && !assistance) reconnect();
     },
     async finishLogin() {
       if (!pairing?.ticket) throw Error('Start sign-in again.');
@@ -697,6 +713,7 @@ export async function connect(host: Platform): Promise<Client> {
       const a = assistance;
       if (!a) return;
       assistance = undefined;
+      error = undefined;
       void host.endTransfer().catch(() => {});
       void cancelRequest(a)
         .catch(() => {})
@@ -728,7 +745,16 @@ export async function connect(host: Platform): Promise<Client> {
         await render();
         if (generation === started) watch(a.server);
       } catch (e) {
-        if (started === generation) await client.lock();
+        if (started === generation && unlocked) await client.lock();
+        else if (started === generation) {
+          await host.lock();
+          if (assistance === a) {
+            // The response can disappear after committing the new password. Keep
+            // the recovery screen mounted so the caller can explain what to do.
+            error = 'Recovery stopped. Try the new password after reconnecting.';
+            emit();
+          }
+        }
         throw e;
       } finally {
         completing = false;

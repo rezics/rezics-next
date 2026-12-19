@@ -187,6 +187,9 @@ const app = new Elysia()
     authorized(request, (s) => emergencyAudit(s, query.before === undefined ? null : input.count(query.before))),
   )
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
+  .get('/v1/recovery/trust/:id', ({ request, params }) =>
+    authorized(request, (s, _, digest) => trusted.deviceWrap(s, input.id(params.id), digest)),
+  )
   .put('/v1/recovery/trust', ({ request, body }) => authorized(request, (s, i) => trusted.enroll(s, i, body), body))
   .delete('/v1/recovery/trust/:id', ({ request, params }) =>
     authorized(request, (s) => trusted.disable(s, input.id(params.id))),
@@ -329,7 +332,7 @@ async function start() {
     // A snapshot may predate both a device revocation and a change of sharing scope.
     await lease.query(`
       TRUNCATE vault_sessions,vault_pairing,vault_recovery_requests;
-      UPDATE vault_trust SET disabled=true;
+      UPDATE vault_trust SET disabled=true,device_wrap=NULL;
       DELETE FROM vault_grants g USING vaults v WHERE g.vault=v.id AND g.recipient<>v.owner;
       UPDATE vaults SET epoch=epoch+1 WHERE NOT destroyed;
     `);

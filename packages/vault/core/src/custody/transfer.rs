@@ -26,17 +26,70 @@ impl Session {
         &self.owner
     }
 
-    pub fn enroll(&self, device: &str, id: &str, password: &str) -> Result<(String, String)> {
+    pub fn enroll(
+        &self,
+        device: &str,
+        id: &str,
+        password: &str,
+    ) -> Result<(String, String, String)> {
         let seed = random_key();
         let signer = SigningKey::from_bytes(&seed);
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
         let binding = self.owner.binding(&format!("approval:{device}:{id}"));
-        let protected = encrypt(&password_key(password, &salt)?, &binding, seed.as_slice())?;
+        // The enrolled installation keeps the passphrase-protected signing and wrapping
+        // keys. The sync service holds only the separately wrapped profile key.
+        let wrapping = random_key();
+        let mut keys = Zeroizing::new([0_u8; 64]);
+        keys[..32].copy_from_slice(seed.as_slice());
+        keys[32..].copy_from_slice(wrapping.as_slice());
+        let protected = encrypt(&password_key(password, &salt)?, &binding, keys.as_slice())?;
+        let unlock = encrypt(&wrapping, &binding, self.key.as_slice())?;
         Ok((
             STANDARD.encode(signer.verifying_key().as_bytes()),
             STANDARD.encode([salt.as_slice(), &protected].concat()),
+            STANDARD.encode(unlock),
         ))
+    }
+
+    fn approval_keys(
+        owner: &Recipient,
+        device: &str,
+        id: &str,
+        password: &str,
+        protected: &str,
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        let record = STANDARD.decode(protected).map_err(|_| REFUSED)?;
+        let (salt, data) = record.split_at_checked(16).ok_or(REFUSED)?;
+        let binding = owner.binding(&format!("approval:{device}:{id}"));
+        let keys = Zeroizing::new(
+            decrypt(&password_key(password, salt)?, &binding, data)
+                .map_err(|_| "Check this device’s approval passphrase.")?,
+        );
+        if keys.len() != 64 {
+            return Err(REFUSED);
+        }
+        Ok(keys)
+    }
+
+    pub fn unlock_device(
+        owner: Recipient,
+        device: &str,
+        id: &str,
+        password: &str,
+        protected: &str,
+        unlock: &str,
+    ) -> Result<Self> {
+        let keys = Self::approval_keys(&owner, device, id, password, protected)?;
+        let wrapping: Key = Zeroizing::new(keys[32..].try_into().map_err(|_| REFUSED)?);
+        let binding = owner.binding(&format!("approval:{device}:{id}"));
+        let record = STANDARD.decode(unlock).map_err(|_| REFUSED)?;
+        let bytes = Zeroizing::new(decrypt(&wrapping, &binding, &record)?);
+        let key: Key = Zeroizing::new(bytes.as_slice().try_into().map_err(|_| REFUSED)?);
+        if public_key(&key) != owner.public_key {
+            return Err(REFUSED);
+        }
+        Ok(Self { owner, key })
     }
 
     pub fn approve(
@@ -51,14 +104,8 @@ impl Session {
         if !context.starts_with("[\"rezics-vault-device-v1\",") {
             return Err(REFUSED);
         }
-        let record = STANDARD.decode(protected).map_err(|_| REFUSED)?;
-        let (salt, data) = record.split_at_checked(16).ok_or(REFUSED)?;
-        let binding = self.owner.binding(&format!("approval:{device}:{id}"));
-        let seed = Zeroizing::new(
-            decrypt(&password_key(password, salt)?, &binding, data)
-                .map_err(|_| "Check this device’s approval passphrase.")?,
-        );
-        let signing = SigningKey::from_bytes(seed.as_slice().try_into().map_err(|_| REFUSED)?);
+        let keys = Self::approval_keys(&self.owner, device, id, password, protected)?;
+        let signing = SigningKey::from_bytes(keys[..32].try_into().map_err(|_| REFUSED)?);
         let sealed = recipient.envelope(context, &self.key)?.sealed;
         let message = serde_json::to_string(&("rezics-vault-approval-v1", context, &sealed))
             .map_err(|_| REFUSED)?;

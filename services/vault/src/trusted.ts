@@ -38,12 +38,13 @@ export async function enroll(s: Session, identity: Identity, body: unknown) {
   requireThat(trust.device === s.device, 403);
   await verifySignature(identity.signingKey, trust.proof, trustProof(identity, trust));
   await s.tx.rows(
-    'INSERT INTO vault_trust (id,profile,device,verifier,proof) VALUES ($1,$2,$3,$4,$5)',
+    'INSERT INTO vault_trust (id,profile,device,verifier,proof,device_wrap) VALUES ($1,$2,$3,$4,$5,$6)',
     trust.id,
     s.actor,
     s.device,
     trust.verifier,
     trust.proof,
+    trust.unlock,
   );
   s.changed.add(s.actor);
   return { ok: true };
@@ -51,7 +52,11 @@ export async function enroll(s: Session, identity: Identity, body: unknown) {
 
 export async function disable(s: Session, id: string) {
   requireThat(
-    await s.tx.first('UPDATE vault_trust SET disabled=true WHERE profile=$1 AND id=$2 RETURNING id', s.actor, id),
+    await s.tx.first(
+      'UPDATE vault_trust SET disabled=true,device_wrap=NULL WHERE profile=$1 AND id=$2 RETURNING id',
+      s.actor,
+      id,
+    ),
     404,
   );
   await s.tx.rows('DELETE FROM vault_recovery_requests WHERE profile=$1 AND authority=$2', s.actor, id);
@@ -163,4 +168,20 @@ export async function complete(s: Session, id: string, digest: string, body: unk
     410,
   );
   return rewrap(s, previous, wrappedKey);
+}
+
+// A locked enrolled installation needs a fresh account approval, its private
+// enrollment record and the separate passphrase. Never cache this wrap on disk.
+export async function deviceWrap(s: Session, id: string, digest: string) {
+  const row = await s.tx.first<{ unlock: string }>(
+    `SELECT a.device_wrap AS unlock FROM vault_trust a JOIN vault_sessions t ON t.device=a.device
+     WHERE a.profile=$1 AND a.id=$2 AND a.device=$3 AND NOT a.disabled AND t.digest=$4
+       AND t.delegation IS NULL AND t.issued>clock_timestamp()-interval '10 minutes' FOR SHARE OF a`,
+    s.actor,
+    id,
+    s.device,
+    digest,
+  );
+  requireThat(row, 403);
+  return row;
 }

@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { fixture } from './fixture.mjs';
-import { account, button, click, dialog, field, onboard, pair, pass, save, secret, shown, unlock } from './actors.mjs';
+import {
+  createProfile,
+  account,
+  button,
+  click,
+  dialog,
+  field,
+  onboard,
+  pair,
+  pass,
+  save,
+  secret,
+  shown,
+  unlock,
+} from './actors.mjs';
 
 const contact = 'contact@example.invalid';
 const item = (page, name) => page.getByRole('button', { name: new RegExp('^' + name) });
@@ -29,10 +43,7 @@ await fixture(async (ctx) => {
 
   const reader = await browser.newPage();
   await reader.goto(url);
-  await field(reader, 'New master password').fill(pass);
-  await field(reader, 'Repeat master password').fill(pass);
-  await click(reader, 'Create a local profile');
-  await click(reader, 'I saved the code');
+  await createProfile(reader);
   await click(reader, 'Settings');
   await pair(reader, ctx, contact);
   await shown(reader, 'Synced');

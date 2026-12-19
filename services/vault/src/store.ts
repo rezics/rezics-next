@@ -104,7 +104,7 @@ export async function revokeDevice(s: Session, target: string) {
     await tx.first('UPDATE vault_devices SET revoked=true WHERE profile=$1 AND id=$2 RETURNING id', actor, target),
     404,
   );
-  await tx.rows('UPDATE vault_trust SET disabled=true WHERE profile=$1 AND device=$2', actor, target);
+  await tx.rows('UPDATE vault_trust SET disabled=true,device_wrap=NULL WHERE profile=$1 AND device=$2', actor, target);
   await tx.rows(
     `DELETE FROM vault_recovery_requests WHERE profile=$1 AND (device=$2 OR authority IN
     (SELECT id FROM vault_trust WHERE profile=$1 AND device=$2))`,

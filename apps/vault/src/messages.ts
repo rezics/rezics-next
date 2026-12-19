@@ -465,3 +465,52 @@ export const setup = {
   digits: 'Choose a link using 6 or 8 digits.',
   period: 'The period must be a positive whole number of seconds.',
 };
+
+export const recovery = {
+  ask: 'Ask a trusted device',
+  askHelp:
+    'Approve this installation with your original REZICS account. Then use a different device you enrolled earlier to authorize a new master password.',
+  waiting: 'Waiting for your trusted device',
+  waitHelp:
+    'On the other device, open Settings and review the recovery request. Enter the comparison code shown here only if both devices are yours.',
+  compare: 'Comparison code',
+  expires: 'Expires',
+  unavailable: 'This request expired or was declined. Cancel to start again.',
+  offline: 'Could not check the request. Retrying…',
+  resetHelp:
+    'Your trusted device approved this installation. Choose a new master password for the synced profile. Your recovery code still works.',
+  devices: 'Trusted recovery devices',
+  details:
+    'Enroll a device you control. Anyone with this installation, its approval passphrase and a fresh account approval can open your synced Vault.',
+  enroll: 'Trust this device',
+  enrollHelp:
+    'Use a separate passphrase with at least 12 characters. Keep it outside Vault. A backup cannot reproduce this enrollment.',
+  passphrase: 'Approval passphrase',
+  confirm: 'Repeat approval passphrase',
+  revoke: 'Remove trust',
+  revokeHelp:
+    'This stops future approvals and device unlocks. Existing local data and completed recoveries are unaffected.',
+  own: 'Unlock with this trusted device',
+  ownHelp:
+    'Approve this device again with your original account. Then enter the approval passphrase saved for this installation.',
+  ownApproved: 'Use this device’s independent approval passphrase to open your synced Vault.',
+  request: 'Review recovery request',
+  approve: 'Approve recovery',
+  approveHelp:
+    'Only approve your own device. Read the code directly from its Vault screen. This lets it reset your master password and read every synced vault.',
+  deny: 'Deny recovery',
+  failed:
+    'Recovery stopped. If the connection dropped while saving, try your new master password before starting again.',
+  delegation: 'Delegation ID',
+  delegated: 'Delegated Vault access',
+  enter: 'Open a delegated profile',
+  enterHelp:
+    'Use the delegation ID from Emergency contacts. Sign in with your own REZICS account and unlock with the new master password you set for the owner.',
+  take: 'Set owner’s master password',
+  caution:
+    'This changes the password for the owner’s entire synced Vault. Their recovery code remains valid. Their REZICS account stays separate.',
+  current: 'Your own master password',
+  done: 'The owner’s master password has been set. On a separate, empty installation choose “Open a delegated profile”. Use this ID, your own account and the new master password.',
+  completed: 'Your emergency contact reset the synced Vault master password.',
+  signed: 'Use your own REZICS account to reconnect. This Vault belongs to the person who granted you access.',
+};

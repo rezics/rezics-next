@@ -2,6 +2,10 @@ import type { Client, Content, Edit, Entry, Member, Moment, State, View } from '
 import { at, heads, restorePlan, safeContent } from '@rezics/vault/view';
 
 export type Scenario =
+  | 'recovery'
+  | 'assist'
+  | 'assisted'
+  | 'takeover'
   | 'emergency'
   | 'studio'
   | 'offline'
@@ -129,6 +133,29 @@ function initial(scenario: Scenario): State {
       devices: [],
       status: 'local',
     };
+  const expires = new Date(Date.now() + 600000).toISOString();
+  if (scenario === 'assist' || scenario === 'assisted')
+    return { ...initial('new'), assistance: { server, device: desktop, expires, code: '145EC2AA814C' } };
+  if (scenario === 'takeover')
+    return {
+      ...initial('studio'),
+      emergency: [
+        {
+          id: id(40),
+          owner: reader,
+          contact: profile,
+          peer: identity(reader),
+          role: 'takeover',
+          vault: null,
+          status: 'granted',
+          version: 5,
+          delay: 30,
+          requested: stamp(-800),
+          deadline: stamp(-80),
+          ready: false,
+        },
+      ],
+    };
   const local = scenario === 'new' || scenario === 'empty';
   const loading = scenario === 'downloading' || scenario === 'interrupted';
   const member = scenario === 'reader' ? reader : profile;
@@ -146,6 +173,14 @@ function initial(scenario: Scenario): State {
     refreshServer: scenario === 'locked' ? server : undefined,
     lastSync: loading || local ? undefined : stamp(scenario === 'offline' ? 15 : 19),
     pending: scenario === 'offline' ? 2 : 0,
+    recovery:
+      scenario === 'recovery'
+        ? {
+            trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }],
+            requests: [{ id: id(38), device: phone, expires, publicKey: 'preview' }],
+          }
+        : { trusted: [], requests: [] },
+    enrolled: scenario === 'recovery' ? id(37) : undefined,
     emergency:
       scenario === 'emergency'
         ? [
@@ -344,6 +379,33 @@ export function previewClient(scenario: Scenario): Client {
     },
     async person(key) {
       return identity(key.toLowerCase());
+    },
+    async enroll() {
+      publish({
+        enrolled: id(37),
+        recovery: { requests: [], trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }] },
+      });
+    },
+    async disableTrust() {
+      publish({ enrolled: undefined, recovery: { trusted: [], requests: [] } });
+    },
+    async approveRequest() {
+      publish({ recovery: { trusted: state.recovery!.trusted, requests: [] } });
+    },
+    async denyRequest() {
+      publish({ recovery: { trusted: state.recovery!.trusted, requests: [] } });
+    },
+    async checkAssistance() {
+      return scenario === 'assisted';
+    },
+    async finishAssistance() {
+      publish({ ...initial('studio'), assistance: undefined });
+    },
+    cancelAssistance() {
+      publish({ assistance: undefined });
+    },
+    async takeOver() {
+      return 'reset';
     },
     inviteEmergency: unavailable,
     emergencyAudit: unavailable,
