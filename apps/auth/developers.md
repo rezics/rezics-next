@@ -24,6 +24,13 @@ permanently stops new sign-ins. The console shows retired clients because they s
 of 32. Client registration grants no access to another account. Review personal grants in
 [Security](README.md#security). Team management and key management are outside this console.
 
+## Returning to a sign-in review
+
+A fresh review shows the registered callback and the account that would sign in. Switching accounts restarts
+review. Returning from the browser cache while a decision is in flight never resubmits it. If an approval was
+sent and its response is missing, visit Security to review current connections. Restart the sign-in at the
+requesting service when needed.
+
 ## Interaction and disclosure
 
 - One same-origin JSON `POST /developer/apps` with `action: "list"` loads the account and clients on mount,

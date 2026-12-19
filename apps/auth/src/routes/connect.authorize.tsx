@@ -111,12 +111,21 @@ function ConnectRequest({ query }: { query: string }) {
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
   const operation = useRef<AbortController | null>(null);
+  const submitting = useRef(false);
+  const approvalSent = useRef(false);
   const login = `/login?${new URLSearchParams({ return_to: '/connect/authorize' + query })}`;
   useLayoutEffect(() => {
     const enter = () => {
+      submitting.current = false;
+      setBusy(false);
+      // Leaving after sending approval cannot undo it. Never present a second
+      // decision on a cached return while the earlier outcome is unknown.
+      if (approvalSent.current) {
+        setState('unknown');
+        return;
+      }
       const controller = new AbortController();
       operation.current = controller;
-      setBusy(false);
       setState('loading');
       void privateAuthRead(async (signal) => {
         const { status, value } = await send('/connect/review', { query }, signal);
@@ -128,7 +137,7 @@ function ConnectRequest({ query }: { query: string }) {
               ? 'login'
               : status === 409
                 ? 'stale'
-                : status >= 500
+                : status === 429 || status >= 500
                   ? 'unavailable'
                   : 'invalid',
         );
@@ -155,17 +164,19 @@ function ConnectRequest({ query }: { query: string }) {
   }, [query, attempt]);
 
   const decide = async (app: Review, allow: boolean) => {
-    if (!operation.current || busy) return;
+    if (!operation.current || submitting.current) return;
+    submitting.current = true;
     const controller = new AbortController();
     operation.current = controller;
     setBusy(true);
     try {
-      const { status, value } = await privateAuthRead(
-        (signal) => send('/connect/decision', { query, allow, until: app.until, review: app.review }, signal),
-        controller.signal,
-      );
+      const { status, value } = await privateAuthRead((signal) => {
+        approvalSent.current = allow;
+        return send('/connect/decision', { query, allow, until: app.until, review: app.review }, signal);
+      }, controller.signal);
       if (controller !== operation.current) return;
       if (status === 409) {
+        approvalSent.current = false;
         setState('stale');
         return;
       }
@@ -189,6 +200,7 @@ function ConnectRequest({ query }: { query: string }) {
       target.search = '';
       if (target.href !== app.redirect_uri) throw new Error();
       window.location.replace(value.redirect);
+      approvalSent.current = false;
     } catch {
       if (controller === operation.current) setState(allow ? 'unknown' : 'unavailable');
     }
@@ -216,7 +228,11 @@ function ConnectRequest({ query }: { query: string }) {
           </a>
         ) : state === 'unknown' ? (
           <a href="/security#connections">{m.auth_consent_review_current()}</a>
-        ) : state !== 'loading' && state !== 'invalid' ? (
+        ) : state === 'invalid' ? (
+          <a href={login + '&prompt=select_account'} className={authLinkClass('link')}>
+            {m.auth_login_switch_account()}
+          </a>
+        ) : state !== 'loading' ? (
           <AuthButton onClick={() => retry(attempt + 1)}>{m.auth_login_retry()}</AuthButton>
         ) : null}
       </AuthTask>
@@ -227,9 +243,9 @@ function ConnectRequest({ query }: { query: string }) {
       <AuthTaskSection>
         <span className="text-sm text-muted-foreground">{m.auth_consent_request()}</span>
         <h2>
-          <bdi>{state.name}</bdi>
+          <bdi className="wrap-anywhere">{state.name}</bdi>
         </h2>
-        <p dir="ltr" className="font-mono text-sm">
+        <p dir="ltr" className="wrap-anywhere font-mono text-sm">
           {state.redirect_uri}
         </p>
         {state.testing ? <p className="text-sm font-medium">{test}</p> : null}
