@@ -6,29 +6,34 @@ import { mergePages, type FeedDefinition, type FeedPage, type Frontier } from '.
 
 const operations = ['follow.list', 'collection_member.list', 'collection.get'] as const;
 
-export function useFeed(feed: FeedDefinition, preview = false) {
+export type FeedReturn = { key: string; scope: string; cursor: Frontier };
+
+export function useFeed(feed: FeedDefinition, preview = false, resume?: FeedReturn) {
   const locale = getLocale();
   const origin = useReaderCurrentOrigin('feeds:' + feed.id + ':' + locale, operations);
   const { subject } = origin;
   const indexes = [0, ...(feed.collectionId ? [1] : []), ...(feed.sources.includes('collections') ? [2] : [])];
   const active = () => indexes.every((i) => origin.current(i));
   const enabled = origin.hydrated && !!subject && indexes.every((i) => origin.allowed[i]) && !!origin.session.csrfToken;
+  const scope = JSON.stringify([
+    indexes.map((i) => origin.admissionKey(i)),
+    locale,
+    feed.id,
+    feed.sources,
+    feed.events,
+    feed.collectionId,
+    feed.collectionSources,
+  ]);
+  const first = resume?.scope === scope && Object.keys(resume.cursor).length ? resume.cursor : undefined;
   const query = useInfiniteQuery(
     {
-      queryKey: [
-        ...shellFollowingQueryKey(subject),
-        'feeds',
-        indexes.map((i) => origin.admissionKey(i)),
-        locale,
-        [feed.id, feed.sources, feed.events, feed.collectionId, feed.collectionSources],
-        preview,
-      ],
+      queryKey: [...shellFollowingQueryKey(subject), 'feeds', scope, preview, first],
       enabled,
       gcTime: 0,
       retry: false,
       staleTime: 30_000,
       refetchOnWindowFocus: false,
-      initialPageParam: {} as Frontier,
+      initialPageParam: first ?? ({} as Frontier),
       queryFn: async ({ signal, pageParam }) => {
         const { loadFeed } = await import('./actions');
         const token = origin.credential(0);
@@ -47,7 +52,7 @@ export function useFeed(feed: FeedDefinition, preview = false) {
           examined.push(page);
           const populated = preview ? page.sources.length : page.entries.length;
           if (populated || !page.next || page.partial || attempt === 2)
-            return { ...mergePages(examined), next: page.next };
+            return { ...mergePages(examined), next: page.next, request: pageParam };
           cursor = page.next;
         }
       },
@@ -57,7 +62,7 @@ export function useFeed(feed: FeedDefinition, preview = false) {
   );
   const current = enabled && indexes.every((i) => origin.current(i, false));
   const pages = current && (!query.isError || query.isFetchNextPageError) ? query.data?.pages : undefined;
-  return { query, enabled, data: pages ? mergePages(pages) : null };
+  return { query, enabled, scope, active, resumed: !!first, data: pages ? mergePages(pages) : null };
 }
 
 const collectionOperations = ['collection.list'] as const;
@@ -95,7 +100,7 @@ export function useCollectionOptions() {
     query,
     enabled,
     items:
-      enabled && origin.current(0, false) && !query.isError
+      enabled && origin.current(0, false) && (!query.isError || query.isFetchNextPageError)
         ? (query.data?.pages.flatMap((page) => page.items) ?? [])
         : [],
   };

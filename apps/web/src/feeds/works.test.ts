@@ -301,5 +301,6 @@ test('studio credits combine with book authorship independently of the same orga
   ]);
   expect(reads.filter((target) => target === id(2))).toHaveLength(1);
   const both = await readWorkEntries(client, studio, { ...feed, sources: ['authors', 'studios'] }, 'en', signal);
+  expect(both.map((row) => row.credits)).toEqual([['developer'], ['publisher'], ['publisher', 'developer'], ['author']]);
   expect(both.map((row) => row.title)).toEqual(['New crossing', 'Switch edition', 'North quay', 'Field notes']);
 });
