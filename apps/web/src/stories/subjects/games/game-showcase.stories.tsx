@@ -272,6 +272,9 @@ export const Main: Story = {
     const sidebar = page.getByRole('complementary', { name: m.subject_details() });
     await expect(sidebar).toBeVisible();
     const rem = Number.parseFloat(viewport.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
+    const column = header.closest<HTMLElement>('[data-shell-page]')!;
+    await expect(Number.parseFloat(viewport.getComputedStyle(column).maxWidth)).toBeCloseTo(64 * rem);
+    await expect(header.getBoundingClientRect().width).toBeCloseTo(column.getBoundingClientRect().width);
     if (header.getBoundingClientRect().width >= 42 * rem) {
       const artwork = cover.getBoundingClientRect();
       await expect(artwork.right).toBeLessThanOrEqual(gallery.left);

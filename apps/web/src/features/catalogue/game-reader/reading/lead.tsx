@@ -40,7 +40,7 @@ export function GameLeadLayout({
       id="subject-identity"
       data-slot="subject-header"
       data-game-lead=""
-      className="@container/game min-w-0 space-y-4 pt-3 wrap-anywhere sm:pt-5"
+      className="@container/game min-w-0 space-y-4 wrap-anywhere"
     >
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">{title}</div>
