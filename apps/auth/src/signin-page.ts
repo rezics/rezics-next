@@ -27,6 +27,7 @@ const continuationPaths = new Set([
   '/developers',
   '/activity',
   '/data',
+  '/sharing',
   '/connect/authorize',
   '/security',
   '/account/delete',

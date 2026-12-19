@@ -611,7 +611,9 @@ parsing/migration and native journey qualification remain separate work.
 
 Visit `/data` from Account home or the [website download section](../web/src/settings/README.md#download-my-data).
 Check the current account. Each explicit download requests a single [private JSON file](../../services/auth/README.md#private-data-downloads).
-Choose recent security events, application permissions or registrations in the developer console. Exporting
+Choose recent security events, application permissions or developer registrations. Permission files
+describe standing connections. Registration files include optional scope declarations. Neither file
+contains personal values shared with an app. Exporting
 events leaves the alert unchanged. A permission file can have another part. Use the next download to continue
 with the same session. If the cursor expires or the session changes, start again. File contents stay private
 even when they refer to an application in the public directory. No local download can be recalled by REZICS.
@@ -624,6 +626,18 @@ one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the 
 if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
 with a representative platform, the service origin, homepage, privacy policy and support. External links
 send no referrer. A visit leaves account permissions unchanged. Personal connections remain in Security.
+
+## Manage sharing
+
+On `/connect/authorize`, inspect the requesting client and the exact account. Each requested optional scope
+gets a separate unchecked control. A missing value is unavailable. You can still choose sign-in alone.
+The [Connect policy](../../docs/accounts.md#sign-in-with-rezics) explains when an earlier approval ends.
+
+Open `/sharing` from Account, Connected apps or a recent sharing event. Each page shows up to 20 current
+approvals, the client, selected categories and local expiry. Actual reads may stop earlier. An approval
+does not show whether a copy was fetched. Confirm the account and client before reducing the selection
+or stopping all sharing. A confirmed change reloads the first page. If the operation is uncertain or the
+review changed, read the current list before deciding again. Disconnect in Security to end sign-in access.
 
 ## Recent security activity
 
@@ -799,8 +813,8 @@ The selected application's permission list becomes the review. Each exact scope 
 or removed permissions. Keep the application identity and status in place, then return focus to the review
 action after cancellation. Announce the page count and keep the visible empty state and paging controls.
 
-For a sign-in-only app in the reserved developer client namespace, explain that the application can identify the
-person at sign-in and cannot act on their behalf. Removal leaves the current sessions intact. An acknowledged
+For a client in the reserved developer namespace, explain the sign-in identifier and link to
+[Manage sharing](#manage-sharing) for optional access. The app cannot act on the person's behalf. Removal leaves the current sessions intact. An acknowledged
 removal reloads exactly one `/consents` page at the accepted cursor and keeps its navigation history. The existing
 acknowledgement remains separate from the new observation. A signed-out read still clears private presentation.
 Other clients retain their session-ending removal confirmation, including ordinary clients with only `openid`.

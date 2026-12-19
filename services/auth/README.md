@@ -3905,7 +3905,9 @@ same acknowledgement preserves the history and has no effect on newer events.
 
 Database triggers append successful password and email changes, interactive session establishments,
 passkey additions and removals, authenticator setup, replacement or removal, and changes to Connect
-grants in the original transaction. A sign-in entry can include step-up establishing a fresh session.
+sign-in grants in the original transaction. The Connect writer adds a sharing approval or reduction in
+the same transaction as the choice. These entries record consent only. A sign-in entry can include
+step-up establishing a fresh session.
 Device renewals and code issuance do not append events. Each change locks one activity row and prepends
 a fixed projection, retaining at most 19 previous entries. No IP, user agent, credential, contact, app
 name, session identifier or third-party identifier enters the history. Actor erasure fences the read
@@ -3926,7 +3928,9 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 - A human signed in interactively through a first-party client uses the same-origin JSON
   `POST /developer/apps`. Send `{action:"list"}`, or bind a mutation to the returned `account_id`.
   Creation takes `action:"create"`, `name`, `platform`, `redirect_uri` and optionally the owner's existing
-  `app_id`. Submission, unlisting and retirement take `action:"submit"`, `action:"unlist"` or
+  `app_id`. Declare a fixed `claims` array at creation, defaulting to empty. Each of `profile` and `email`
+  may appear once. Auth stores them in that order and compares them in operator review. The underlying
+  consent and client API scope sets stay limited to `openid`. Submission, unlisting and retirement take `action:"submit"`, `action:"unlist"` or
   `action:"retire"` and `client_id`. Submit also takes `publication:{homepage,privacy,support,listed}`.
   All three URLs must be public HTTPS URLs on the callback origin, each at most 256 characters, with no
   credentials, query or fragment. An IP address or local development host cannot be a publisher origin.
@@ -3951,8 +3955,15 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 - Start `GET /connect/authorize` with `client_id`, the exact registered `redirect_uri`, `scope=openid`,
   `response_type=code`, fresh random base64url `state` and `nonce` (22–128 characters each),
   `code_challenge_method=S256` and the base64url SHA-256 challenge. Auth Pages owns this document.
-  Browser review and decision POSTs require the issuer origin, cookie and JSON. Review binds the exact
-  account, session, epoch, request, application status, approved links and consent revision for five minutes. The browser
+  Add declared optional scopes to `openid` as space-separated names. Duplicates or undeclared scopes fail
+  without redirect. Browser review and decision POSTs require the issuer origin, cookie and JSON. Review binds the exact
+  account, session, epoch, request, application status, approved links, consent revision and preview for
+  five minutes. `POST /connect/review` returns a `claims` object keyed only by requested optional scopes.
+  A null entry is unavailable. Profile uses a current, active, unfenced human's display name and handle via
+  the trusted Access port. Hosts without this port omit profile data. Email and its verification flag come
+  from the native user. Send the chosen subset as `claims` on `POST /connect/decision`, defaulting to
+  empty. Decline accepts only the empty set. A review requesting optional data also binds the previous
+  sharing revision. The browser
   verifies the callback against that review. Decline returns `error=access_denied`. Both returns bind
   the original state and issuer. Invalid requests have no external return.
 - Exchange the code within 60 seconds via form POST to `/connect/token` with `client_id`, `code`,
@@ -3963,6 +3974,21 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
   Each native user has an independent random `connect_subject_seed`. It keys the issuer and app ID for
   a stable pairwise subject across platforms, reconnects and signing or envelope key rotations. Keep
   this private field with the native user through restoration. Erasing the user erases the seed.
+- The token response reports only granted scopes. Optional fields appear exclusively in UserInfo.
+  Match its `sub` before using `name`, `preferred_username`, `email` or `email_verified`. Never join accounts
+  on these fields. Optional access expires five minutes from approval, even if token exchange occurred
+  later. The encrypted code and access token bind the approval and keyed digests of the reviewed values.
+  A changed selection or value prevents exchange of a code that depends on it. Each UserInfo read
+  withholds unavailable, changed, expired, superseded or revoked fields. Unchanged retained fields
+  remain available. A new decision on optional scopes replaces the previous selection for this client.
+  A plain `openid` request neither uses nor renews it.
+- Interactive, same-origin JSON `POST /connect/sharing` takes `{action:"list",after?:client_id}` and returns
+  up to 20 unexpired approvals in client ID order, with only their client IDs, labels, scope names,
+  deadlines and revisions. Use `next` for another page. The consent index bounds the time range.
+  `{action:"revoke",account_id,client_id,revision,retain}` accepts only a strict subset of the displayed
+  selection, including `[]`. Under the issuance and consent locks it rotates the sharing revision, preserves
+  the original deadline for any remaining fields and leaves sign-in intact. Reload after confirmation,
+  a stale review or a lost response. The list describes approvals even if source sessions ended early.
 - Only the newest code for a user and client is outstanding. Its digest lives on the exact native consent
   row and is consumed once under the issuance and consent locks. The encrypted envelope carries the
   reviewed session and revision. Neither consent nor the code grants a Kernel action. Security sends the

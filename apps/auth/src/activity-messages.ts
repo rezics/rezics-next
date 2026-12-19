@@ -42,6 +42,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: 'Authenticator disabled',
     app_connected: 'App connected',
     app_disconnected: 'App disconnected',
+    app_sharing_approved: 'Data sharing with an app approved',
+    app_sharing_reduced: 'Data sharing with an app reduced or stopped',
   },
   de: {
     heading: 'Letzte Sicherheitsaktivitäten',
@@ -49,7 +51,8 @@ const messages: Record<Locale, ActivityMessages> = {
     reviewActivity: 'Aktivitäten prüfen',
     markReviewed: 'Als geprüft markieren',
     reviewed: 'Diese Ereignisse wurden als geprüft markiert.',
-    changed: 'Das Konto oder die Aktivitäten haben sich geändert. Lade die Seite neu, um die neuesten Ereignisse zu prüfen.',
+    changed:
+      'Das Konto oder die Aktivitäten haben sich geändert. Lade die Seite neu, um die neuesten Ereignisse zu prüfen.',
     unconfirmed: 'Die Prüfung konnte nicht bestätigt werden. Lade die Seite neu, um den Status zu sehen.',
     description: 'Bis zu 20 Ereignisse, die neuesten zuerst. Zeiten werden in deiner lokalen Zeitzone angezeigt.',
     empty: 'Keine aktuellen Sicherheitsereignisse vorhanden',
@@ -67,6 +70,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: 'Authenticator-App deaktiviert',
     app_connected: 'App verbunden',
     app_disconnected: 'App-Verbindung getrennt',
+    app_sharing_approved: 'Datenfreigabe für eine App genehmigt',
+    app_sharing_reduced: 'Datenfreigabe für eine App eingeschränkt oder beendet',
   },
   es: {
     heading: 'Actividad de seguridad reciente',
@@ -92,6 +97,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: 'Aplicación de autenticación desactivada',
     app_connected: 'Aplicación conectada',
     app_disconnected: 'Aplicación desconectada',
+    app_sharing_approved: 'Se autorizó compartir datos con una aplicación',
+    app_sharing_reduced: 'Se limitó o detuvo el acceso de una aplicación a los datos',
   },
   fr: {
     heading: 'Activité de sécurité récente',
@@ -118,6 +125,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: 'Application d’authentification désactivée',
     app_connected: 'Application associée',
     app_disconnected: 'Application dissociée',
+    app_sharing_approved: 'Partage de données avec une application autorisé',
+    app_sharing_reduced: 'Partage de données avec une application limité ou arrêté',
   },
   ja: {
     heading: '最近のセキュリティ履歴',
@@ -143,6 +152,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: '認証アプリの無効化',
     app_connected: 'アプリの連携',
     app_disconnected: 'アプリの連携解除',
+    app_sharing_approved: 'アプリへのデータ共有を許可しました',
+    app_sharing_reduced: 'アプリへのデータ共有を制限または停止しました',
   },
   ko: {
     heading: '최근 보안 활동',
@@ -168,6 +179,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: '인증 앱 사용 중지',
     app_connected: '앱 연결',
     app_disconnected: '앱 연결 해제',
+    app_sharing_approved: '앱과의 데이터 공유를 승인함',
+    app_sharing_reduced: '앱과의 데이터 공유를 제한하거나 중지함',
   },
   'zh-Hans': {
     heading: '近期安全活动',
@@ -193,6 +206,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: '已停用身份验证器',
     app_connected: '已关联应用',
     app_disconnected: '已解除应用关联',
+    app_sharing_approved: '已同意与应用分享数据',
+    app_sharing_reduced: '已减少或停止与应用分享数据',
   },
   'zh-Hant': {
     heading: '近期安全性活動',
@@ -218,6 +233,8 @@ const messages: Record<Locale, ActivityMessages> = {
     authenticator_disabled: '已停用驗證器',
     app_connected: '已連結應用程式',
     app_disconnected: '已解除應用程式連結',
+    app_sharing_approved: '已同意與應用程式分享資料',
+    app_sharing_reduced: '已減少或停止與應用程式分享資料',
   },
 };
 

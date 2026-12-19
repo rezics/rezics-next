@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AccountTaskLink } from './account-task-link';
+import { connectClaimMessages } from './connect-claim-messages';
 import { activityMessages } from './activity-messages';
 import {
   useActivity,
@@ -46,6 +47,8 @@ const icons: Record<ActivityKind, LucideIcon> = {
   authenticator_disabled: ScanLine,
   app_connected: Link2,
   app_disconnected: Unlink,
+  app_sharing_approved: Link2,
+  app_sharing_reduced: Unlink,
 };
 const login = '/login?return_to=%2Factivity';
 
@@ -199,6 +202,7 @@ function EventList({ events, locale }: { events: SecurityEvent[]; locale: Locale
 }
 
 function SecurityActions({ events }: { events: SecurityEvent[] }) {
+  const locale = useInterfaceLocale();
   const kinds = new Set(events.map(({ kind }) => kind));
   return (
     <aside className="grid gap-3 rounded-2xl bg-muted/50 p-4 sm:p-5">
@@ -214,6 +218,9 @@ function SecurityActions({ events }: { events: SecurityEvent[] }) {
         <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
         <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />
         <AccountTaskLink href="/security#password" icon={KeyRound} title={m.auth_security_change_password()} />
+        {kinds.has('app_sharing_approved') || kinds.has('app_sharing_reduced') ? (
+          <AccountTaskLink href="/sharing" icon={Link2} title={connectClaimMessages(locale).sharing} />
+        ) : null}
         {kinds.has('email_changed') ? (
           <AccountTaskLink href="/security#email" icon={Mail} title={m.auth_security_email_change_heading()} />
         ) : null}

@@ -286,7 +286,6 @@
   "auth_inventory_retained": "要保留的权限",
   "auth_inventory_review_named": "检查 {name} 的权限",
   "auth_inventory_review_removal": "检查移除内容",
-  "auth_inventory_signin_only": "此应用只能在你登录时识别你的身份，无法代表你执行操作。",
   "auth_inventory_unavailable": "暂时无法加载此列表，你的责任和权限仍未知。",
   "auth_inventory_unknown": "结果未知。请重新登录并加载列表后再更改。",
   "auth_inventory_unnamed": "未命名应用",

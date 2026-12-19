@@ -478,11 +478,21 @@ intact. The app remains visible if another eligible client is still listed.
 
 A person can use REZICS to sign in to a service that uses no other REZICS product. A separate review shows
 the account, app, callback, test status and existing access. On approval the service receives a pairwise
-subject shared across clients of that app. It receives no REZICS account ID, email, public profile,
-membership, Library data or authority to speak as the person. Changing the selected account requires
-another review. Removing one Connect client invalidates its outstanding code and UserInfo capability.
-This identity-only consent never issues a Kernel bearer or changes the authentication floor. Other
-account-wide reductions keep the barrier rules below. [Protocol and review](../services/auth/README.md#developer-clients-and-sign-in-with-rezics)
+subject shared across clients of that app. It receives no native account ID, membership, Library data or
+authority to speak as the person. Changing the selected account requires another review.
+
+Each client can declare two optional requests at registration. **Profile** shares the current display name
+and public handle where present. **Email** shares the sign-in address and whether it is verified. Either
+can identify the person across services. Each starts unchecked on every request. Show the exact values,
+including unverified status, before asking. Anyone can continue with sign-in alone.
+
+An approval involving optional requests replaces the previous selection for that client. A sign-in
+requesting nothing extra leaves earlier approvals unchanged. Declining changes nothing. A service can
+read only unchanged approved values for up to five minutes from approval. At
+[Manage sharing](../apps/auth/README.md#manage-sharing), stop either or both without signing out.
+Stopping access cannot recall a service’s saved copies. Removing the connection in Security also invalidates
+its outstanding code and UserInfo capability. Connect never issues a Kernel bearer or changes the
+authentication floor. Other account-wide reductions keep the barrier rules below. [Protocol and review](../services/auth/README.md#developer-clients-and-sign-in-with-rezics)
 
 Public identity, personal data access, installation into an organization or Realm and autonomous operation
 are independent decisions. The developer client does not create an automated account. Future data products

@@ -286,7 +286,6 @@
   "auth_inventory_retained": "Autorisations à conserver",
   "auth_inventory_review_named": "Examiner les autorisations de {name}",
   "auth_inventory_review_removal": "Examiner le retrait",
-  "auth_inventory_signin_only": "Cette application peut uniquement vous identifier lors de la connexion. Elle ne peut pas agir en votre nom.",
   "auth_inventory_unavailable": "Cette liste est indisponible. Vos responsabilités et autorisations restent inconnues.",
   "auth_inventory_unknown": "Le résultat est inconnu. Reconnectez-vous et rechargez la liste avant toute autre modification.",
   "auth_inventory_unnamed": "Application sans nom",
