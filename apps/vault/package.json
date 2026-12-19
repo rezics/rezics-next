@@ -10,6 +10,8 @@
     "build:extension": "bun run --cwd ../../packages/vault wasm && vite build --mode extension",
     "tauri": "tauri",
     "acceptance": "node acceptance/vault.mjs",
+    "acceptance:history": "node acceptance/history.mjs",
+    "acceptance:certificate": "node acceptance/certificate.mjs",
     "acceptance:extension": "node acceptance/extension.mjs",
     "acceptance:linux": "sh acceptance/desktop.sh",
     "typecheck": "bun check --no-script -p tsconfig.json"

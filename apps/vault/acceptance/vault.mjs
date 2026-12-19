@@ -1,63 +1,24 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 
-const pass = randomBytes(24).toString('hex');
-const secret = randomBytes(24).toString('hex');
-const button = (page, name) => page.getByRole('button', { name, exact: true });
-const click = (page, name) => button(page, name).click();
-const field = (page, name) => page.getByLabel(name, { exact: true });
-const shown = (page, text) => page.getByText(text, { exact: true }).first().waitFor();
-const dialog = (page) => page.getByRole('dialog');
-const title = 'Synthetic login';
-const account = 'vault-fixture@example.invalid';
-
-async function onboard(page) {
-  await field(page, 'New master password').fill(pass);
-  await field(page, 'Repeat master password').fill(pass);
-  await click(page, 'Create a local profile');
-  await button(page, 'I saved the code').waitFor();
-  const recovery = await page.locator('.font-mono').first().innerText();
-  assert.ok(recovery.startsWith('RV1-'));
-  await click(page, 'I saved the code');
-  await click(page.locator('main'), 'Create vault');
-  await field(page, 'Vault name').fill('Synthetic vault');
-  await click(dialog(page), 'Create vault');
-  await button(page, 'I saved the code').waitFor();
-  const code = await page.locator('.font-mono').first().innerText();
-  assert.ok(code.length >= 43);
-  await click(page, 'I saved the code');
-  await button(page, 'New item').waitFor();
-  return { destroy: code, recovery };
-}
-async function unlock(page, password = pass) {
-  await field(page, 'Master password').fill(password);
-  await click(page, 'Unlock');
-  await button(page, 'Lock').waitFor();
-}
-async function save(page, newTitle, mode = 'New item') {
-  await click(page, mode);
-  await field(dialog(page), 'Title').fill(newTitle);
-  await field(dialog(page), 'Secret').fill(secret);
-  await click(dialog(page), 'Save');
-  await page.getByRole('heading', { name: newTitle, exact: true }).waitFor();
-}
-async function pair(page, ctx, owner) {
-  await click(page, 'Connect to a server');
-  await field(page, 'Vault server URL').fill(ctx.sync);
-  await click(page, 'Continue');
-  await button(page, 'Continue in browser').waitFor();
-  const code = await page.locator('.tracking-widest').innerText();
-  await ctx.approve(owner, code);
-}
-async function restored(page) {
-  await page.getByRole('button', { name: /Synthetic login/ }).click();
-  await click(page, 'Reveal Secret');
-  assert.ok(await page.getByText(secret, { exact: true }).isVisible());
-  await click(page, 'Hide Secret');
-}
+import {
+  pass,
+  secret,
+  button,
+  click,
+  field,
+  shown,
+  dialog,
+  title,
+  account,
+  onboard,
+  unlock,
+  save,
+  pair,
+  restored,
+} from './actors.mjs';
 await fixture(async (ctx) => {
   const { browser, url, workspace, sql } = ctx;
   const leaks = [];
@@ -108,12 +69,16 @@ await fixture(async (ctx) => {
   await copy.clock.setFixedTime(new Date(59000));
   await copy.getByRole('combobox', { name: 'View', exact: true }).selectOption('totp');
   await click(copy, 'New item');
-  await field(dialog(copy), 'Title').fill('Synthetic authenticator');
-  await field(dialog(copy), 'Base32 setup key').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
-  await dialog(copy)
-    .locator('select')
-    .filter({ has: copy.locator('option', { hasText: /^8$/ }) })
-    .selectOption('8');
+  await click(dialog(copy), 'Import setup link');
+  const link = field(dialog(copy), 'Authenticator setup link');
+  const setup = 'otpauth://totp/Synthetic:fixture%40example.invalid?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8';
+  await link.fill(setup + '&issuer=Different');
+  await dialog(copy).getByRole('alert').waitFor();
+  assert.ok(await button(dialog(copy), 'Use setup').isDisabled());
+  await link.fill(setup + '&issuer=Synthetic');
+  await click(dialog(copy), 'Use setup');
+  assert.equal(await field(dialog(copy), 'Title').inputValue(), 'Synthetic');
+  assert.equal(await field(dialog(copy), 'Username or email').inputValue(), 'fixture@example.invalid');
   await click(dialog(copy), 'Save');
   await shown(copy, '94287082');
   assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
