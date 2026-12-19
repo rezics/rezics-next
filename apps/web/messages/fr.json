@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "Revenir au choix du livre",
   "book_reader_changed": "Cette lecture a changé. Rouvrez-la depuis la source actuelle.",
   "book_reader_chapter": "Chapitre",
+  "book_reader_chapter_note": "Écrire une note privée",
   "book_reader_chapter_position": "Position dans le chapitre",
   "book_reader_checkpoint_clear": "Effacer le signet",
   "book_reader_checkpoint_clear_scope": "Seule cette position est effacée. La progression et les inscriptions dans la bibliothèque restent inchangées.",

@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "本の選択に戻る",
   "book_reader_changed": "閲覧情報が変わりました。現在のソースから開き直してください。",
   "book_reader_chapter": "章",
+  "book_reader_chapter_note": "非公開メモを書く",
   "book_reader_chapter_position": "章内の位置",
   "book_reader_checkpoint_clear": "しおりを削除",
   "book_reader_checkpoint_clear_scope": "削除されるのはこの読書位置だけです。ライブラリの進捗や登録状態は変わりません。",

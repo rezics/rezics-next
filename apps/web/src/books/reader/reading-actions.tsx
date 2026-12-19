@@ -1,5 +1,6 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useSyncExternalStore } from 'react';
+import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
@@ -58,6 +59,8 @@ export function OpeningActions(
 /** A chapter link preserves the served text, leaving the reader's preferences and return trail private. */
 export function ChapterActions(props: ReadingActions & { page: BookChapterPage }) {
   const owner = useActionOwner(props);
+  const createNotebook = useOperation('knowledge_notebook.create');
+  const createDocument = useOperation('knowledge_document.create');
   if (!owner) return null;
   const { page, locale, verification } = props;
   const { publication, selection } = page.address;
@@ -70,8 +73,20 @@ export function ChapterActions(props: ReadingActions & { page: BookChapterPage }
     return null;
   const pin = exactChapter(hostedBookSearch(page.address));
   if (!pin) return null;
+  const canonicalHref = hostedBookHref(publication.id, locale, pin.search);
+  // The subject in a reader URL is a navigation hint. Let the writer choose the topic of the note.
   const share = {
-    canonicalHref: hostedBookHref(publication.id, locale, pin.search),
+    canonicalHref,
+    extraEntries:
+      props.viewer.kind === 'session' && createNotebook && createDocument
+        ? [
+            {
+              type: 'link' as const,
+              label: m.book_reader_chapter_note({}, { locale }),
+              href: `/${locale}/knowledge/new?${new URLSearchParams({ chapter: canonicalHref })}`,
+            },
+          ]
+        : [],
     shareTitle: m.book_reader_chapter({}, { locale }),
     sourceIsCurrent: owner.sourceIsCurrent,
   };

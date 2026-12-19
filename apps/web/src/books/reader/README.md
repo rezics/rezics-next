@@ -266,6 +266,10 @@ the reader's language preferences, place in the contents, linked Subject and ret
 opening link follows the current published introduction. The recipient needs their own access on every
 visit. The share sheet uses a generic label so it carries no private title or excerpt.
 
+Signed-in readers who can create notebooks and documents can choose **Write a private note** in the same menu.
+The writer chooses a topic and can insert the exact chapter link into the draft. Only the canonical chapter
+destination travels to Knowledge. Neither a private bookmark nor the text of the chapter travels with it.
+
 ### Reporting an original chapter or opening
 
 A reader can choose **Report this chapter** from More actions after the online reader verifies the published

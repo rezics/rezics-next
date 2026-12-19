@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "返回書籍選擇",
   "book_reader_changed": "閱讀資訊已變更，請透過目前來源重新開啟。",
   "book_reader_chapter": "章節",
+  "book_reader_chapter_note": "寫私人筆記",
   "book_reader_chapter_position": "本章閱讀位置",
   "book_reader_checkpoint_clear": "清除閱讀位置",
   "book_reader_checkpoint_clear_scope": "清除只會移除此閱讀位置，書庫進度與收藏狀態維持不變。",

@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "Volver a la selección de libros",
   "book_reader_changed": "Esta lectura ha cambiado. Ábrela de nuevo desde la fuente actual.",
   "book_reader_chapter": "Capítulo",
+  "book_reader_chapter_note": "Escribir una nota privada",
   "book_reader_chapter_position": "Posición en el capítulo",
   "book_reader_checkpoint_clear": "Borrar marcador",
   "book_reader_checkpoint_clear_scope": "Solo se borra esta posición. El progreso y la pertenencia a la biblioteca no cambian.",

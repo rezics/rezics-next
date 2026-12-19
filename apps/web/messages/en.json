@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "Return to book selection",
   "book_reader_changed": "This reading changed. Open it again through the current source.",
   "book_reader_chapter": "Chapter",
+  "book_reader_chapter_note": "Write a private note",
   "book_reader_chapter_position": "Position in chapter",
   "book_reader_checkpoint_clear": "Clear checkpoint",
   "book_reader_checkpoint_clear_scope": "Clearing removes only this checkpoint. Library progress and membership stay unchanged.",

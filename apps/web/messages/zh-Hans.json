@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "返回书籍选择",
   "book_reader_changed": "阅读信息已变化，请通过当前来源重新打开。",
   "book_reader_chapter": "章节",
+  "book_reader_chapter_note": "写私人笔记",
   "book_reader_chapter_position": "本章阅读位置",
   "book_reader_checkpoint_clear": "清除阅读位置",
   "book_reader_checkpoint_clear_scope": "清除只会移除此阅读位置，书库进度与收藏状态保持不变。",

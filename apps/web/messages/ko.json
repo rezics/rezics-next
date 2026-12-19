@@ -1334,6 +1334,7 @@
   "book_reader_catalogues_return": "책 선택으로 돌아가기",
   "book_reader_changed": "읽기 정보가 변경되었습니다. 현재 소스에서 다시 여세요.",
   "book_reader_chapter": "장",
+  "book_reader_chapter_note": "비공개 메모 작성",
   "book_reader_chapter_position": "장 내 위치",
   "book_reader_checkpoint_clear": "책갈피 삭제",
   "book_reader_checkpoint_clear_scope": "이 읽기 위치만 삭제됩니다. 서재의 진행 상황과 등록 상태는 유지됩니다.",
