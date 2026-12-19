@@ -222,9 +222,7 @@ export function SubjectLibraryLeaf({
   return (
     <div className="min-h-9">
       <SubjectLibrarySlot
-        {...(frame.type === 'schema:Book' || frame.type === 'schema:BookSeries'
-          ? { presentation: 'book' as const }
-          : {})}
+        presentation={frame.type === 'schema:Book' || frame.type === 'schema:BookSeries' ? 'book' : 'detail'}
         subject={{ id: frame.id, type: frame.type, label: frame.title.text }}
         locale={locale}
         data={current}

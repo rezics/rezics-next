@@ -302,11 +302,13 @@ test('Knowledge collaboration distinguishes the platform grant from the exact re
   }
 });
 
-test('Library label controls receive exact mounted operations only for a scoped viewer of an admitted group', async () => {
+test('Library status and label controls receive exact mounted operations only for a scoped viewer of an admitted group', async () => {
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:read', 'library_entry:list']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:update']);
+  const deleteOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:delete']);
   await read(readOnly);
   await read(writeOnly);
+  await read(deleteOnly);
 
   const opens = new Date(instant.getTime() + 2);
   await pool.query(
@@ -318,8 +320,16 @@ test('Library label controls receive exact mounted operations only for a scoped 
   try {
     await read();
     await read(await bearer(ordinaryId, undefined, ['exposure:read']));
-    await read(readOnly, ['library_label.assignment_list', 'library_label.list']);
+    await read(readOnly, [
+      'library_label.assignment_list',
+      'library_label.list',
+      'library_entry_state_history.list',
+      'library_entry_state_history.review',
+    ]);
+    await read(deleteOnly, ['library_entry.delete']);
     await read(writeOnly, [
+      'library_entry.restore',
+      'library_entry_state_history.restore',
       'library_label.assign',
       'library_label.create',
       'library_label.delete',

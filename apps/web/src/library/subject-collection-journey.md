@@ -9,7 +9,12 @@ managers, discovery feeds and publication remain their own journeys.
 
 The shared Library slot groups the state control with Add to collection. On Subject overviews center the
 two stacked controls at the same width, up to 15rem. A Read or Resume link and its attached state dropdown
-share that width. Keep the surrounding column, inline review and collection chooser independently sized.
+share that width. The surrounding column and collection chooser size independently.
+
+Activating a different status saves once and shows a brief confirmation. Choosing the saved status sends
+nothing. The final option opens [status management](README.md#manage-one-subjects-status). Keep history,
+export and removal off the public page. The explicit external Save to REZICS visit retains its own review
+before saving.
 
 Inside the chooser, show the admitted progress and copies links together with the public Collections disclosure.
 Open it inline so paging works on the same scroll surface. The links keep the exact Subject and return context.

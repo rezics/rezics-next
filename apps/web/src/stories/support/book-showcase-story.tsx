@@ -6,6 +6,7 @@ import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
 import { openResourceDetails } from './resource-details';
+import { chooseSelectOptionByName } from './select-option';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
@@ -138,6 +139,15 @@ export async function openBookDetails({ canvasElement }: Context) {
   const menu = canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
   await openResourceDetails(menu, m.subject_details());
   return within(canvasElement.ownerDocument.body).getByRole('dialog', { name: m.subject_details() });
+}
+
+export async function openReadingStatus({ canvasElement }: Context) {
+  const canvas = within(canvasElement);
+  const state = await canvas.findByRole('combobox', { name: m.library_subject_entry() });
+  await waitFor(() => expect(state).toBeEnabled());
+  const name = m.library_entry_management_reading();
+  await chooseSelectOptionByName(state, name);
+  await expect(await canvas.findByRole('heading', { level: 1, name }, { timeout: 8_000 })).toBeVisible();
 }
 
 export async function visit(context: Context, view: View | 'classification') {

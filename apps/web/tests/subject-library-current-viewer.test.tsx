@@ -1,4 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -16,6 +17,9 @@ const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
+  HTMLDivElement: window.HTMLDivElement,
+  PointerEvent: window.PointerEvent,
+  KeyboardEvent: window.KeyboardEvent,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
 });
@@ -144,6 +148,13 @@ const baseline = (owner = 'A'): SubjectLibrarySlotData => ({
   ],
   publicCollectionsNext: null,
 });
+const editable = (owner = 'A'): SubjectLibrarySlotData => ({
+  ...baseline(owner),
+  stateOptions: [
+    { id: 'planned', label: { text: `${owner} private state`, lang: 'en' } },
+    { id: 'completed', label: { text: 'Finished reading', lang: 'en' } },
+  ],
+});
 const page = (owner: string, query = '', next: string | null = null, cursor?: string): SearchPage => ({
   state: 'loaded',
   labels: [{ id: id(21), name: `${owner} choice`, revision: 1 }],
@@ -209,10 +220,10 @@ async function click(text: string) {
   });
 }
 async function confirmRemoval() {
-  await click(m.library_subject_remove());
+  await click(m.library_entry_management_remove());
   const review = host.querySelector('[data-entry-removal-review]')!;
   const confirm = [...review.querySelectorAll('button')].find(
-    (button) => button.textContent?.trim() === m.library_subject_remove(),
+    (button) => button.textContent?.trim() === m.library_entry_management_remove(),
   );
   expect(confirm).toBeDefined();
   await act(async () => confirm!.click());
@@ -463,9 +474,10 @@ test('Actual same-read provenance, including empty results, is required by the m
   expect(entries).toHaveLength(0);
 });
 
-test('Current B can write before A entry, prefix, collection picker and unassign finish; late A results cannot change B, invalidate it or create Undo', async () => {
-  await paint();
-  await confirmRemoval();
+test('Quick status, prefix, collection and label results from A cannot replace B or create Undo', async () => {
+  props = { ...props, presentation: 'book' };
+  await paint(editable());
+  await chooseSelect(selectTrigger(host), 'Finished reading');
   await openLabels();
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
@@ -474,7 +486,10 @@ test('Current B can write before A entry, prefix, collection picker and unassign
   expect(entries[0]!.data).toEqual({
     subjectId: subject.id,
     intent: 'entry',
-    action: 'clear',
+    expectedReader: 'A',
+    expectedCredential: 'csrf-A',
+    action: 'save',
+    state: 'completed',
     revision: 7,
     incarnationId: id(10),
     idempotencyKey: expect.any(String),
@@ -489,18 +504,25 @@ test('Current B can write before A entry, prefix, collection picker and unassign
   });
   await observe('B');
   noPrivate('A');
-  await paint(baseline('B'));
-  await confirmRemoval();
+  await paint(editable('B'));
+  await chooseSelect(selectTrigger(host), 'Finished reading');
   expect(entries).toHaveLength(2);
   expect(entries[1]!.csrf).toBe('csrf-B');
+  expect(entries[1]!.data).toMatchObject({ expectedReader: 'B', expectedCredential: 'csrf-B' });
   await act(async () => {
-    entries[1]!.resolve({ result: 'cleared', entry: null });
+    entries[1]!.resolve({
+      result: 'saved',
+      entry: { subjectId: subject.id, state: 'completed', revision: 8, incarnationId: id(10) },
+    });
   });
-  expect(host.textContent).toContain(m.library_entry_removal_no_undo());
+  expect(selectTrigger(host).textContent).toContain('Finished reading');
   const invalidation = spyOn(client, 'invalidateQueries');
   const routerInvalidation = spyOn(router, 'invalidate');
   await act(async () => {
-    entries[0]!.resolve({ result: 'cleared', entry: null, undo: { deletionId: id(60), revision: 11 } });
+    entries[0]!.resolve({
+      result: 'conflict',
+      entry: { subjectId: subject.id, state: 'planned', revision: 9, incarnationId: id(61) },
+    });
     labels[0]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 });
     prefixes[0]!.resolve(page('A'));
     pickers[0]!.resolve({
@@ -512,19 +534,46 @@ test('Current B can write before A entry, prefix, collection picker and unassign
   });
   expect(window.document.body.textContent).not.toContain('A private');
   expect(host.textContent).toContain('B private label');
-  expect(host.textContent).toContain(m.library_entry_removal_no_undo());
+  expect(selectTrigger(host).textContent).toContain('Finished reading');
   expect(invalidation).not.toHaveBeenCalled();
   expect(routerInvalidation).not.toHaveBeenCalled();
   expect(undos).toHaveLength(0);
   expect(restores).toHaveLength(0);
-  expect(host.querySelector('a[href="/en/collections/' + id(50) + '"]')).not.toBeNull();
-  expect(host.querySelector('a[href="/en/@public-curator"]')?.textContent).toContain('Public curator');
+  expect(host.textContent).not.toContain(m.library_conflict());
+  expect(host.textContent).not.toContain('A choice');
+  await openCollections();
+  expect(window.document.querySelector('a[href="/en/collections/' + id(50) + '"]')).not.toBeNull();
+  expect(window.document.querySelector('a[href="/en/@public-curator"]')?.textContent).toContain('Public curator');
+  await observe('A', editable());
+  expect(host.querySelector('[data-subject-label-retry]')).toBeNull();
+  expect(host.querySelector('[data-subject-label-pending-origin]')?.textContent).toBe(
+    m.library_subject_label_pending_origin(),
+  );
+  expect(labels).toHaveLength(1);
 });
 
-test('The complete mounted Subject Library workflow accepts only its actual current viewer and address and retires old entry label picker member and Undo continuations', async () => {
-  await paint();
+test('Management retries the exact removal and Undo across credential rotation and retires both on viewer replacement', async () => {
+  props = { ...props, presentation: 'manage' };
+  await act(async () => {
+    client.setQueryData(['session'], { ...viewer(), csrfToken: null });
+    admit(admitted);
+  });
+  await paint({ ...baseline(), csrfToken: null, provenance: { ...baseline().provenance!, csrfToken: null } });
+  expect(button(m.library_entry_management_remove()).disabled).toBe(true);
+  await observe('A', baseline());
+  expect(entries).toHaveLength(0);
   await confirmRemoval();
   const original = entries[0]!.data;
+  expect(original).toEqual({
+    subjectId: subject.id,
+    intent: 'entry',
+    expectedReader: 'A',
+    expectedCredential: 'csrf-A',
+    action: 'clear',
+    revision: 7,
+    incarnationId: id(10),
+    idempotencyKey: expect.any(String),
+  });
   await act(async () => {
     entries[0]!.reject(new Error('Unknown outcome'));
   });
@@ -567,6 +616,18 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
   await submit('form:has(input[name="deletionId"])');
   expect(restores[1]!.data).toEqual(originalRestore);
   expect(restores[1]!.csrf).toBe('rotated');
+  await observe('B', baseline('B'));
+  await act(async () => {
+    undos[0]!();
+    restores[1]!.resolve({ ok: false, reason: 'stale' });
+  });
+  expect(restores).toHaveLength(2);
+  expect(host.querySelector('input[name="deletionId"]')).toBeNull();
+  expect(host.textContent).toContain('B private state');
+  expect(host.textContent).not.toContain(m.library_restore_stale());
+});
+
+test('Subject labels, picker and collection actions retire old continuations when a viewer returns', async () => {
   await act(async () => {
     client.setQueryData(['session'], viewer('A', 'rotated'));
     admit(admitted);
@@ -579,7 +640,7 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
     labels[0]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 });
     await tick();
   });
-  const restoreLabel = undos[1]!;
+  const restoreLabel = undos[0]!;
   await act(async () => {
     restoreLabel();
   });
@@ -636,14 +697,14 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
   });
   await click('A private Collection2');
   await click(m.library_subject_add_confirm());
-  expect(entries[2]!.data).toEqual({
+  expect(entries[0]!.data).toEqual({
     intent: 'member',
     subjectId: subject.id,
     collectionId: id(41),
     idempotencyKey: expect.any(String),
   });
   await act(async () => {
-    entries[2]!.resolve({ result: 'added' });
+    entries[0]!.resolve({ result: 'added' });
   });
   expect(host.textContent).toContain(m.library_subject_collection_added());
   await click('A private Collection2');
@@ -668,18 +729,14 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
   const routerInvalidation = spyOn(router, 'invalidate');
   const before = labels.length;
   await act(async () => {
-    undos[0]!();
     restoreLabel();
-    restores[1]!.resolve({ ok: false, reason: 'stale' });
-    entries[3]!.resolve({ result: 'added' });
+    entries[1]!.resolve({ result: 'added' });
     pages[0]!.resolve({
       ...page('A', '', null, 'signed-page'),
       labels: [{ id: id(22), name: 'Retired page choice', revision: 1 }],
     });
     await tick();
   });
-  expect(restores).toHaveLength(2);
-  expect(host.querySelector('input[name="deletionId"]')).toBeNull();
   expect(labels).toHaveLength(before);
   expect(host.textContent).not.toContain('Retired page choice');
   expect(host.textContent).not.toContain(m.library_subject_collection_added());
@@ -901,7 +958,7 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   await act(async () => reads.at(-1)!.reject(new Error('read unavailable')));
   await click(m.library_selection_retry());
   const data = {
-    ...baseline(),
+    ...editable(),
     csrfToken: null,
     provenance: { ...baseline().provenance!, csrfToken: null },
     result: 'conflict' as const,
@@ -912,7 +969,7 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   expect(host.textContent).toContain('A private state');
   expect(host.textContent).toContain('A private label');
   expect(host.textContent).toContain(m.library_conflict());
-  expect(button(m.library_subject_remove()).disabled).toBe(true);
+  expect(selectTrigger(host).disabled).toBe(true);
   await submit('[data-subject-label-remove]');
   await openCollections();
   expect(button('A private Collection2').disabled).toBe(true);
@@ -931,8 +988,9 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   );
   expect(entries).toHaveLength(0);
   expect(labels).toHaveLength(0);
-  await confirmRemoval();
+  await chooseSelect(selectTrigger(host), 'Finished reading');
   expect(entries[0]!.csrf).toBe('arrived');
+  expect(entries[0]!.data).toMatchObject({ expectedReader: 'A', expectedCredential: 'arrived' });
   await act(async () => entries[0]!.reject(new Error('write unknown')));
   await act(async () => {
     client.setQueryData(['session'], { ...viewer(), csrfToken: null });
@@ -941,8 +999,8 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   await act(async () =>
     reads.at(-1)!.resolve({ ...data, provenance: { ...data.provenance!, readId: crypto.randomUUID() } }),
   );
-  const stale = button(m.library_entry_removal_retry());
-  await click(m.library_entry_removal_retry());
+  const stale = button(m.library_entry_review_retry());
+  await click(m.library_entry_review_retry());
   expect(entries[1]!.csrf).toBe('arrived');
   expect(entries[1]!.data).toEqual(entries[0]!.data);
   await act(async () => client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null }));

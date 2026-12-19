@@ -164,8 +164,6 @@ describe('native private Following destination', () => {
     expect(subject.response?.status()).toBe(200);
     const library = subject.page.getByRole('region', { name: m.library_subject_heading({}, en), exact: true });
     const state = library.getByRole('combobox', { name: m.library_subject_entry({}, en), exact: true });
-    await chooseBrowserSelect(state, activeLabel);
-    const review = library.getByRole('region', { name: m.library_entry_review_heading({}, en), exact: true });
     const [mutationResponse] = await Promise.all([
       subject.page.waitForResponse(
         (response) =>
@@ -173,7 +171,7 @@ describe('native private Following destination', () => {
           new URL(response.url()).origin === new URL(stack.web).origin &&
           !!response.request().headers()['x-csrf-token'],
       ),
-      review.getByRole('button', { name: m.library_entry_review_save({}, en), exact: true }).click(),
+      chooseBrowserSelect(state, activeLabel),
     ]);
     expect(mutationResponse.ok()).toBe(true);
     const mutationHeaders = await mutationResponse.request().allHeaders();

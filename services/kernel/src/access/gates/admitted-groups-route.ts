@@ -23,7 +23,12 @@ const standaloneOperations = new Set([
   'content_favorite.remove',
 ]);
 
-const scopedLibraryLabelOperations = new Set([
+const scopedLibraryOperations = new Set([
+  'library_entry.delete',
+  'library_entry.restore',
+  'library_entry_state_history.list',
+  'library_entry_state_history.review',
+  'library_entry_state_history.restore',
   'library_label.assignment_list',
   'library_label.list',
   'library_label.create',
@@ -81,7 +86,7 @@ export function admittedGroupsRoutes(
         clock: dependencies.clock,
       });
       const admitted = new Set<string>();
-      // Knowledge controls use exact mounted Account operations. The target still requires native authorization.
+      // Personal controls use exact mounted Account operations. Each target still requires native authorization.
       for (const { operationId, action, exposure } of visible) {
         if (exposure.startsWith('gate:')) admitted.add(exposure.slice(5));
         const scopedKnowledgeOperation =
@@ -91,7 +96,7 @@ export function admittedGroupsRoutes(
           actor.kind === 'account' &&
           actor.scopes.includes(action) &&
           (scopedKnowledgeOperation ||
-            scopedLibraryLabelOperations.has(operationId) ||
+            scopedLibraryOperations.has(operationId) ||
             operationId.startsWith('payment_method.'));
         if (
           standaloneOperations.has(operationId) ||

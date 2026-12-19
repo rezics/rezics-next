@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useState } from 'react';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { openReadingStatus } from '../../support/book-showcase-story';
 import { m } from '../../../paraglide/messages.js';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { SubjectPage, subjectBody, type SubjectPageData } from '../../../features/pages/subject';
@@ -16,7 +17,7 @@ import { getLocale } from '../../../paraglide/runtime';
 import { subjectTabs } from '../../../features/pages/views';
 import { PageStory, PatternStory, exposureStory, pagePaths, pageReady } from '../../page';
 import { ratingsFixtures } from '../../../kernel/fake/ratings';
-import { selectEntryUndoOutcome } from '../../../kernel/fake/library-entry-undo';
+import { prepareSubjectEntryUndo } from '../../../kernel/fake/library-entry-undo';
 import { IMPORTED_VN_SUBJECT_ID } from '../../../kernel/fake/ratings';
 import { storySubjects } from '../../../kernel/story-subjects';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
@@ -440,35 +441,55 @@ export const CountUnavailable: Story = {
 export const ExposureOpen: Story = exposureStory(pagePaths.subject);
 export const ExposureClosed: Story = exposureStory(pagePaths.subject, true);
 
+const undoParameters = {
+  admitted: ['personal_library', 'library_entry.delete', 'library_entry.restore', 'reading_progress', 'collections'],
+};
+
 function SubjectUndoStory({ outcome = 'ok' }: { outcome?: 'ok' | 'occupied' | 'stale' | 'expired' }) {
-  selectEntryUndoOutcome(outcome);
-  useEffect(() => () => selectEntryUndoOutcome(), []);
-  return <PageStory visitor="Signed In" path={pagePaths.subject} />;
+  const prepareFixture = useCallback(() => {
+    const requests = prepareStoryServerRequests();
+    const release = prepareSubjectEntryUndo(outcome);
+    return () => {
+      release();
+      requests();
+    };
+  }, [outcome]);
+  return (
+    <PageStory visitor="Signed In" credentialMode="session" path={pagePaths.subject} prepareFixture={prepareFixture} />
+  );
 }
 
 async function removeSubjectEntry(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
+  await openReadingStatus(context);
   const view = within(context.canvasElement);
-  const state = await view.findByRole('combobox', { name: m.library_subject_entry() });
-  await waitFor(() => expect(state).toBeEnabled());
-  await userEvent.click(state);
-  await userEvent.click(await within(document.body).findByRole('option', { name: m.library_subject_remove() }));
-  await expect(await within(document.body).findByRole('button', { name: m.editor_undo() })).toBeVisible();
+  const remove = await view.findByRole('button', { name: m.library_entry_management_remove() });
+  await waitFor(() => expect(remove).toBeEnabled());
+  await userEvent.click(remove);
+  const review = await view.findByRole('region', { name: m.library_entry_removal_heading() });
+  await userEvent.click(within(review).getByRole('button', { name: m.library_entry_management_remove() }));
+  const library = view.getByRole('region', { name: m.library_subject_heading() });
+  const undo = await within(library).findByRole('button', { name: m.editor_undo() });
+  await expect(undo).toBeVisible();
+  return undo;
 }
 
 export const UndoAfterLibraryRemoval: Story = {
+  parameters: undoParameters,
   tags: ['!dev'],
   name: 'Member, entry removed',
-  play: removeSubjectEntry,
+  play: async (context) => {
+    await removeSubjectEntry(context);
+  },
   render: () => <SubjectUndoStory />,
 };
 
 export const UndoRestored: Story = {
+  parameters: undoParameters,
   tags: ['!dev'],
   name: 'Member, entry restored',
   play: async (context) => {
-    await removeSubjectEntry(context);
-    await userEvent.click(await within(document.body).findByRole('button', { name: m.editor_undo() }));
+    await userEvent.click(await removeSubjectEntry(context));
     await waitFor(() =>
       expect(
         within(context.canvasElement).getByRole('combobox', { name: m.library_subject_entry() }),
@@ -480,8 +501,7 @@ export const UndoRestored: Story = {
 
 function refusedSubjectRestore(reason: 'occupied' | 'stale' | 'expired') {
   return async (context: { canvasElement: HTMLElement }) => {
-    await removeSubjectEntry(context);
-    await userEvent.click(await within(document.body).findByRole('button', { name: m.editor_undo() }));
+    await userEvent.click(await removeSubjectEntry(context));
     const view = within(context.canvasElement);
     await expect(await view.findByText(m[`library_restore_${reason}`]())).toBeVisible();
     if (reason === 'occupied')
@@ -492,6 +512,7 @@ function refusedSubjectRestore(reason: 'occupied' | 'stale' | 'expired') {
 }
 
 export const RestoreOccupied: Story = {
+  parameters: undoParameters,
   tags: ['!dev'],
   name: 'Restore blocked by existing entry',
   play: refusedSubjectRestore('occupied'),
@@ -499,6 +520,7 @@ export const RestoreOccupied: Story = {
 };
 
 export const RestoreStale: Story = {
+  parameters: undoParameters,
   tags: ['!dev'],
   name: 'Restore blocked by changed entry',
   play: refusedSubjectRestore('stale'),
@@ -506,6 +528,7 @@ export const RestoreStale: Story = {
 };
 
 export const RestoreExpired: Story = {
+  parameters: undoParameters,
   tags: ['!dev'],
   name: 'Restore window expired',
   play: refusedSubjectRestore('expired'),

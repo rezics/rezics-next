@@ -2,9 +2,16 @@ import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
 // The display release is already cached by the Subject page. No remote reads in this slot budget.
-const readRelease = mock(async () => ({ types: {}, properties: {} }));
+const readRelease = mock(async () => ({
+  types: { book: { library: { profileId: 'reading' } } },
+  properties: {},
+  libraryProfiles: {
+    reading: { entryStateSet: { states: [{ id: 'planned', role: 'planned', labels: { en: 'Plan', fr: 'À lire' } }] } },
+  },
+}));
 mock.module('../src/subject/definitions', () => ({ readRelease }));
 const { loadSubjectLibraryCollections, loadSubjectLibrarySlot } = await import('../src/library/subject-slot.ts');
+const { loadLibraryEntryVisit } = await import('../src/library/entry-read.ts');
 import type { SessionEnv } from '../src/session/client.ts';
 import type { SessionStore } from '../src/session/store.ts';
 
@@ -12,6 +19,27 @@ const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const sessionId = 'a'.repeat(43);
 const sizes = [1, 10, 100];
 const stamp = '2026-04-02T15:04:05.000Z';
+
+function sessionEnv(observed: () => void) {
+  const stub = {
+    async credential() {
+      observed();
+      return { status: 'active', subject: 'owner', accessToken: 'access-token', csrfToken: 'csrf-token' };
+    },
+  };
+  const sessions = {
+    idFromName: (id: string) => id,
+    get: () => stub,
+  } as unknown as DurableObjectNamespace<SessionStore>;
+  return {
+    AUTH_ISSUER: 'https://auth.example.test',
+    API_RESOURCE: 'https://api.rezics.test',
+    WEBSITE_SCOPES: 'openid',
+    WEBSITE_CLIENT_ID: 'rezics-web-cost',
+    WEBSITE_CLIENT_KEY: 'unused-by-this-read',
+    SESSIONS: sessions,
+  } as Partial<SessionEnv>;
+}
 
 test('subject library slot stays within its bound as its collections grow', async () => {
   const counts = { D: 0, K: 0, R: 0, A: 0 };
@@ -120,26 +148,7 @@ test('subject library slot stays within its bound as its collections grow', asyn
       counts.K = 0;
       counts.R = 0;
       counts.A = 0;
-      const stub = {
-        async credential() {
-          counts.D += 1;
-          return scenario.signedIn
-            ? { status: 'active', subject: 'owner', accessToken: 'access-token', csrfToken: 'csrf-token' }
-            : { status: 'absent' };
-        },
-      };
-      const sessions = {
-        idFromName: (id: string) => id,
-        get: () => stub,
-      } as unknown as DurableObjectNamespace<SessionStore>;
-      const env = {
-        AUTH_ISSUER: 'https://auth.example.test',
-        API_RESOURCE: 'https://api.rezics.test',
-        WEBSITE_SCOPES: 'openid',
-        WEBSITE_CLIENT_ID: 'rezics-web-cost',
-        WEBSITE_CLIENT_KEY: 'unused-by-this-read',
-        SESSIONS: sessions,
-      } as Partial<SessionEnv>;
+      const env = sessionEnv(() => counts.D++);
       const request = new Request('https://site.example.test/en/subjects/subject', {
         headers: scenario.signedIn ? { cookie: `__Host-rezics_session=${sessionId}` } : {},
       });
@@ -181,4 +190,70 @@ test('subject library slot stays within its bound as its collections grow', asyn
       }
     }
   }
+});
+
+test('private Entry resolves first-save choices without loading labels or Collections and checks the addressed Subject', async () => {
+  let credentials = 0;
+  const env = sessionEnv(() => credentials++);
+  const request = new Request(`https://site.example.test/fr/library/entries/${subjectId}`, {
+    headers: { cookie: `__Host-rezics_session=${sessionId}` },
+  });
+  const paths: string[] = [];
+  let saved = false;
+  let embeddedId = subjectId;
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const { pathname, searchParams } = new URL(request.url);
+      paths.push(pathname);
+      expect(request.headers.get('authorization')).toBe('Bearer access-token');
+      if (pathname === '/v1/platform/exposure')
+        return Response.json({ admitted: ['personal_library', 'collections', 'library_label.assignment_list'] });
+      if (pathname === `/v1/subjects/${subjectId}`)
+        return Response.json({ subject: { id: subjectId, type: 'book', labels: { fr: 'Premier livre' } } });
+      if (pathname === `/v1/libraryEntries/${subjectId}`) {
+        expect(searchParams.get('view')).toBe('FULL');
+        if (!saved) return new Response(null, { status: 404 });
+        return Response.json({
+          libraryEntry: {
+            subjectId,
+            state: 'planned',
+            revision: 1,
+            createdAt: stamp,
+            updatedAt: stamp,
+            subject: { id: embeddedId, type: 'book', label: 'Saved book' },
+          },
+        });
+      }
+      throw new Error(`Unexpected private read ${pathname}`);
+    }) as typeof fetch,
+  });
+  const read = () => loadLibraryEntryVisit(client, request, env, subjectId, 'fr');
+  const point = ['/v1/platform/exposure', `/v1/libraryEntries/${subjectId}`];
+  expect(await read()).toMatchObject({
+    state: 'ready',
+    subject: { id: subjectId, type: 'book', label: { value: 'Premier livre', language: 'fr' } },
+    data: {
+      entryAvailable: true,
+      entry: null,
+      provenance: { subjectId, viewer: 'owner', csrfToken: 'csrf-token' },
+      stateOptions: [{ id: 'planned', role: 'planned', label: { lang: 'fr', text: 'À lire' } }],
+    },
+  });
+  expect(paths.splice(0)).toEqual([...point, `/v1/subjects/${subjectId}`]);
+  saved = true;
+  expect(await read()).toMatchObject({
+    state: 'ready',
+    subject: { id: subjectId, label: 'Saved book' },
+    data: { entry: { subjectId, updatedAt: stamp }, entryStateLabel: 'À lire' },
+  });
+  expect(paths.splice(0)).toEqual(point);
+  embeddedId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  expect(await read()).toEqual({ state: 'unavailable' });
+  expect(paths.splice(0)).toEqual(point);
+  expect(credentials).toBe(3);
+  expect(await loadLibraryEntryVisit(client, new Request(request.url), env, subjectId, 'fr')).toEqual({
+    state: 'signed-out',
+  });
+  expect(paths).toEqual([]);
 });

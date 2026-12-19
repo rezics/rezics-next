@@ -6,7 +6,7 @@ Open [reading-status.html](reading-status.html) in a browser, or download the lo
 `/developers#reading-status` in Auth. The file contains the whole example. It works offline without a server,
 dependencies, sign-in or app registration.
 
-1. In REZICS, open the Library controls for a saved book or edition. Choose
+1. In REZICS, open **Manage reading status** from a saved book or edition’s status menu. Choose
    [Export this book’s reading status](../../apps/web/src/library/README.md#export-one-books-reading-status).
    Review the contents and choose **Download JSON**.
 2. In the local HTML page, choose **Choose JSON file** and select `rezics-reading-status.json`.

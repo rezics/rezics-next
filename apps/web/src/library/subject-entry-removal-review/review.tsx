@@ -96,7 +96,7 @@ export function SubjectEntryRemovalReview({
         <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
           {review.subjectLabel || m.library_subject_unavailable()}
         </dd>
-        <dt className="font-medium text-muted-foreground">{m.library_entry_review_received()}</dt>
+        <dt className="font-medium text-muted-foreground">{m.library_entry_management_current()}</dt>
         <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
           {review.stateLabel}
         </dd>
@@ -109,19 +109,14 @@ export function SubjectEntryRemovalReview({
       <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="default"
+          variant="destructive"
           className="ui-control"
           disabled={!valid || busy}
           onClick={() => onConfirm(review)}
         >
-          {m.library_subject_remove()}
+          {m.library_entry_management_remove()}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          onClick={onKeep}
-        >
+        <Button type="button" variant="outline" className="ui-control" onClick={onKeep}>
           {m.library_entry_removal_keep()}
         </Button>
       </div>

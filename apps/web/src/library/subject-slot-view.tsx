@@ -93,6 +93,9 @@ import { useSubjectLibraryObservation, type SlotLifetime } from './subject-libra
 import { ReadingStatusTransfer } from './reading-status-transfer';
 import { EntryStateHistory } from './entry-state-history/view';
 import { WishList } from './wish-list';
+import { RelativeTime } from '@rezics/ui/relative-time';
+import { Settings2, Trash2 } from 'lucide-react';
+import { libraryEntryTitle } from './entry-title';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
 type SubjectSlotProps = {
@@ -100,13 +103,12 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
-  presentation?: 'book' | 'detail' | 'save';
+  presentation?: 'book' | 'detail' | 'save' | 'manage';
 };
 
 // The reading or state action takes the primary treatment.
 const buttonClass = buttonVariants({ variant: 'outline', className: 'ui-control' });
 const primaryClass = buttonVariants({ variant: 'default', className: 'ui-control' });
-const linkClass = 'text-sm text-primary underline-offset-4 hover:underline';
 const personalLinkClass = cn(
   buttonVariants({ variant: 'outline', size: 'sm' }),
   'ui-control-sm h-auto min-w-0 flex-1 py-1 text-center text-balance whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
@@ -213,11 +215,7 @@ export function SubjectLibrarySlot(props: SubjectSlotProps) {
           current.sessionReady &&
           current.scope === observedScope &&
           current[family] === revision &&
-          operations.every((operation) =>
-            operation.startsWith('library_entry_state_history.')
-              ? (current.admitted?.includes(operation) ?? false)
-              : operationIsAdmitted(operation as Parameters<typeof operationIsAdmitted>[0], current.admitted),
-          ))
+          operations.every((operation) => operationIsAdmitted(operation, current.admitted)))
       );
     };
     const signature = JSON.stringify([scope, browser ? families[family].seed : 0]);
@@ -300,9 +298,9 @@ export function SubjectLibrarySlot(props: SubjectSlotProps) {
       entryObservation={observation.value.entry}
       entryLifetime={admissions.current.entry!.lifetime}
       entryHistoryAdmissions={{
-        list: observation.value.admitted?.includes('library_entry_state_history.list') ?? false,
-        review: observation.value.admitted?.includes('library_entry_state_history.review') ?? false,
-        restore: observation.value.admitted?.includes('library_entry_state_history.restore') ?? false,
+        list: operationIsAdmitted('library_entry_state_history.list', observation.value.admitted),
+        review: operationIsAdmitted('library_entry_state_history.review', observation.value.admitted),
+        restore: operationIsAdmitted('library_entry_state_history.restore', observation.value.admitted),
       }}
       labelLifetime={admissions.current.labels!.lifetime}
       labelWriteCustody={labelWriteCustody}
@@ -311,7 +309,7 @@ export function SubjectLibrarySlot(props: SubjectSlotProps) {
   );
 }
 
-/** Compact subject-level Library controls rendered in the page's template action slot. */
+/** One entry lifetime across the Subject shortcut, explicit save and private management page. */
 function SubjectLibrarySlotView({
   subject,
   locale,
@@ -337,6 +335,8 @@ function SubjectLibrarySlotView({
 }) {
   const reading = useContext(BookReadActionContext);
   const saveOnly = presentation === 'save';
+  const managing = presentation === 'manage';
+  const quick = !managing && !saveOnly;
   const bookLayout = !!presentation || reading !== null;
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
@@ -410,7 +410,6 @@ function SubjectLibrarySlotView({
   }
   const memberCreateAdmitted = useOperation('collection_member.create');
   const restoreAdmitted = useOperation('library_entry.restore');
-  const entryListAdmitted = useOperation('library_entry.list');
   const entryPutAdmitted = useOperation('library_entry.put');
   const entryDeleteAdmitted = useOperation('library_entry.delete');
   const labelListAdmitted = useOperation('library_label.list');
@@ -637,7 +636,6 @@ function SubjectLibrarySlotView({
     data.provenance?.viewer,
     data.provenance?.readId,
     data.entryAvailable,
-    data.entryStateLabel,
     subject.id,
     subject.type,
     subject.label,
@@ -808,7 +806,6 @@ function SubjectLibrarySlotView({
   }, [labelReview, labelPickerOpen, labelQuery, labelChoices, labelReviewDraft]);
   const result = memberResult ?? actionResult ?? data.result;
   const savedState =
-    bookLayout &&
     result === 'saved' &&
     !pending &&
     data.session === 'signed-in' &&
@@ -821,10 +818,18 @@ function SubjectLibrarySlotView({
   useLayoutEffect(() => {
     if (!savedState || focusedSave.current === savedEntry) return;
     focusedSave.current = savedEntry;
-    // The acknowledged read can replace the review before its own focus return runs.
+    // A disabled trigger can lose focus while a save is pending.
     if (document.activeElement === document.body)
       slotSection.current?.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')?.focus();
   }, [savedEntry, savedState]);
+  useEffect(() => {
+    if (!quick || !savedState || !savedEntry) return;
+    const timeout = window.setTimeout(() => {
+      setSavedEntry(undefined);
+      setActionResult((value) => (value === 'saved' ? undefined : value));
+    }, 3500);
+    return () => window.clearTimeout(timeout);
+  }, [quick, savedEntry, savedState]);
   const resultText =
     result === 'saved'
       ? m.library_subject_saved()
@@ -874,7 +879,14 @@ function SubjectLibrarySlotView({
   );
 
   async function restoreEntry(input: LibraryRestoreInput) {
-    if (!hydrated || !entryLifetime.current('library_entry.get', 'library_entry.restore') || !restoreAdmitted) return;
+    if (
+      !hydrated ||
+      entryFlight.current ||
+      uncertainEntry.current ||
+      !entryLifetime.current('library_entry.get', 'library_entry.restore') ||
+      !restoreAdmitted
+    )
+      return;
     if (!uncertainRestore.current && !data.csrfToken) return;
     const operation: NonNullable<typeof uncertainRestore.current> = uncertainRestore.current ?? {
       input: { ...input },
@@ -885,6 +897,7 @@ function SubjectLibrarySlotView({
     if (operation.running) return;
     uncertainRestore.current = operation;
     operation.running = true;
+    setPending(true);
     try {
       const restored =
         operation.response ??
@@ -900,10 +913,14 @@ function SubjectLibrarySlotView({
       if (!entryLifetime.current() || uncertainRestore.current !== operation) return;
       if ('entry' in restored && restored.entry && restored.entry.subjectId !== subject.id) return;
       void queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] });
-      if (operation.response) uncertainRestore.current = null;
-      if (restored.ok) {
+      if (operation.response) {
+        uncertainRestore.current = null;
         setEntryUndo(undefined);
+        setActionResult(undefined);
+      }
+      if (restored.ok) {
         setEntry(restored.entry);
+        setSavedEntry(restored.entry);
         setEntryStateLabel(stateOptions.find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other());
         setEntryConflict(null);
         setActionResult('saved');
@@ -915,7 +932,6 @@ function SubjectLibrarySlotView({
             stateOptions.find(({ id }) => id === restored.entry!.state)?.label.text ?? m.library_other(),
           );
         }
-        setActionResult(undefined);
         setRestoreMessage(m.library_restore_occupied());
       } else if (restored.reason === 'stale') setRestoreMessage(m.library_restore_stale());
       else if (restored.reason === 'expired') setRestoreMessage(m.library_restore_expired());
@@ -925,12 +941,15 @@ function SubjectLibrarySlotView({
       if (entryLifetime.current()) setRestoreMessage(m.library_entry_restore_unconfirmed());
     } finally {
       operation.running = false;
+      if (entryLifetime.current()) setPending(false);
     }
   }
 
   function applyEntryResult(response: SubjectLibraryMutationResponse) {
     if (!entryLifetime.current() || (response.entry && response.entry.subjectId !== subject.id)) return;
     if (response.result === 'saved' && response.entry) {
+      setEntryUndo(undefined);
+      setRestoreMessage(null);
       setEntry(response.entry);
       setEntryStateLabel(stateOptions.find(({ id }) => id === response.entry!.state)?.label.text ?? m.library_other());
       setEntryConflict(null);
@@ -980,20 +999,24 @@ function SubjectLibrarySlotView({
       (input.action === 'clear' ? !entryDeleteAdmitted : !entryPutAdmitted)
     )
       return;
-    if (!uncertainEntry.current && !data.csrfToken) return;
+    let operation = uncertainEntry.current;
+    if (!operation) {
+      if (!entryProvenance || !data.csrfToken) return;
+      operation = {
+        input: { ...input, expectedReader: entryProvenance.viewer, expectedCredential: data.csrfToken },
+        csrfToken: data.csrfToken,
+        send: mutateSubjectLibrarySlot,
+        previous,
+        ...(review ? { review } : {}),
+        running: false,
+      };
+      uncertainEntry.current = operation;
+    }
     entryFlight.current = true;
-    const operation: NonNullable<typeof uncertainEntry.current> = uncertainEntry.current ?? {
-      input,
-      csrfToken: data.csrfToken!,
-      send: mutateSubjectLibrarySlot,
-      previous,
-      ...(review ? { review } : {}),
-      running: false,
-    };
-    uncertainEntry.current = operation;
     operation.running = true;
     setPending(true);
     setSavedEntry(undefined);
+    setMemberResult(undefined);
     try {
       const response =
         operation.response ??
@@ -1026,26 +1049,34 @@ function SubjectLibrarySlotView({
         removalConflictObservation.current = entryObservation;
       }
       applyEntryResult(response);
-      if (
-        bookLayout &&
-        operation.review &&
-        response.result === 'saved' &&
-        response.entry?.state === operation.review.state
-      )
+      if (operation.review && response.result === 'saved' && response.entry?.state === operation.review.state)
         setSavedEntry(response.entry);
       if (
         response.result === 'saved' ||
         response.result === 'cleared' ||
         (response.result === 'conflict' && 'entry' in response)
       ) {
-        queryClient.setQueryData(
-          ['subject-library', subject.id, locale],
-          (current: SubjectLibrarySlotData | undefined) =>
-            entryLifetime.current() &&
-            current?.provenance?.viewer === data.provenance?.viewer &&
-            current?.provenance?.subjectId === subject.id
-              ? { ...current, entryAvailable: true, entry: response.entry ?? null }
-              : current,
+        // Update only the same private observation. Other readers and addresses own independent data.
+        const nextEntry = response.entry ?? null;
+        const submitted = operation.input;
+        queryClient.setQueriesData<SubjectLibrarySlotData>(
+          { queryKey: ['subject-library', subject.id, locale] },
+          (current) => {
+            if (
+              !current?.provenance ||
+              current.provenance.readId !== entryProvenance?.readId ||
+              current.provenance.viewer !== submitted.expectedReader ||
+              current.provenance.csrfToken !== submitted.expectedCredential ||
+              current.provenance.subjectId !== subject.id ||
+              !entryStateBasisMatches(captureEntryStateBasis(entry), current.entry)
+            )
+              return undefined;
+            return {
+              ...current,
+              entry: nextEntry,
+              entryStateLabel: stateOptions.find(({ id }) => id === nextEntry?.state)?.label.text ?? m.library_other(),
+            };
+          },
         );
       }
       return response;
@@ -1064,11 +1095,14 @@ function SubjectLibrarySlotView({
 
   function openEntryRemovalReview() {
     if (
+      !managing ||
       !hydrated ||
       pending ||
       uncertainEntry.current ||
       removalReview ||
       removalConflictObservation.current !== null ||
+      uncertainRestore.current ||
+      entryConflict ||
       !entry ||
       !data.csrfToken ||
       !entryLifetime.current('library_entry.get', 'library_entry.delete') ||
@@ -1087,7 +1121,7 @@ function SubjectLibrarySlotView({
     });
     if (!review) return;
     if (typeof document !== 'undefined') {
-      const stateTrigger = slotSection.current?.querySelector<HTMLElement>('[data-entry-state-trigger]');
+      const stateTrigger = slotSection.current?.querySelector<HTMLElement>('[data-entry-removal-trigger]');
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       removalReviewTrigger.current = stateTrigger ?? active;
     }
@@ -1139,6 +1173,9 @@ function SubjectLibrarySlotView({
       pending ||
       uncertainEntry.current ||
       !data.csrfToken ||
+      removalReview ||
+      uncertainRestore.current ||
+      review.state === entry?.state ||
       review.subjectId !== subject.id ||
       review.subjectLabel !== subject.label ||
       review.originKey !== entryReviewOrigin ||
@@ -1776,7 +1813,7 @@ function SubjectLibrarySlotView({
     </a>
   );
   const showChooser =
-    !saveOnly && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
+    quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const libraryOptions = (
     <>
       {data.session === 'signed-in' ? (
@@ -1825,273 +1862,98 @@ function SubjectLibrarySlotView({
       ) : null}
     </>
   );
-  const statusTransfer =
-    hydrated &&
-    !saveOnly &&
-    !pending &&
-    !removalReview &&
-    !entryConflict &&
-    !uncertainEntry.current &&
-    !uncertainRestore.current &&
-    removalConflictObservation.current === null &&
-    data.session === 'signed-in' &&
-    data.entryAvailable &&
-    entry &&
-    entryProvenance ? (
-      <ReadingStatusTransfer
-        key={entryReviewOrigin}
-        subject={subject}
-        entry={entry}
-        choices={stateOptions}
-        lifetime={entryLifetime}
-      />
-    ) : null;
-  const undoReceipt = uncertainRestore.current?.input ?? entryUndo;
-  return (
-    <section
-      ref={slotSection}
-      aria-label={m.library_subject_heading()}
-      className={
-        bookLayout ? 'grid min-w-0 w-full gap-3' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full'
-      }
+
+  function openManagement() {
+    if (!quick || !entryLifetime.current('library_entry.get') || entryFlight.current || uncertainEntry.current) return;
+    void router.navigate({
+      to: '/library/entries/$subjectId',
+      params: { subjectId: subject.id },
+      state: { librarySubjectReturnTo: returnTo },
+    });
+  }
+
+  const needsRefresh =
+    !!(entryConflict && !entryConflict.hasAcceptedBasis) || removalConflictObservation.current !== null;
+  const manageLink = quick && data.session === 'signed-in' && data.entryAvailable && (
+    <Link
+      to="/library/entries/$subjectId"
+      params={{ subjectId: subject.id }}
+      state={{ librarySubjectReturnTo: returnTo }}
+      className="inline-flex min-h-10 items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
     >
-      {undoReceipt && data.entryAvailable ? (
-        <div
-          onSubmit={(event) => {
-            if (!hydrated) return;
-            event.preventDefault();
-            if (undoReceipt.subjectId === subject.id) void restoreEntry(undoReceipt);
-          }}
+      <Settings2 aria-hidden="true" className="size-4" />
+      {libraryEntryTitle(subject.type, locale)}
+    </Link>
+  );
+  const stateControl = (locked: boolean) =>
+    canChooseState ? (
+      <Exposure operation="library_entry.put">
+        <form
+          method="get"
+          action={action}
+          onSubmit={(event) => event.preventDefault()}
+          className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
         >
-          <fieldset disabled={!data.csrfToken && !uncertainRestore.current}>
-            <EntryUndoForm
-              undo={undoReceipt}
-              locale={locale}
-              csrfToken={uncertainRestore.current?.headers.get('x-csrf-token') ?? data.csrfToken}
-              retry={!!uncertainRestore.current}
-              returnTo={returnTo}
-            />
-          </fieldset>
-        </div>
-      ) : null}
-      {data.restore ? <EntryRestoreFeedback restore={data.restore} locale={locale} /> : null}
-      {!saveOnly && entry && data.session === 'signed-in' && data.csrfToken ? (
-        <noscript>
-          <EntryRemoveForm
-            subjectId={subject.id}
-            revision={entry.revision}
-            {...(entry.incarnationId === undefined ? {} : { incarnationId: entry.incarnationId })}
-            idempotencyKey={removeKey}
+          <input type="hidden" name="subjectId" value={subject.id} />
+          {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
+          {typeof entry?.incarnationId === 'string' ? (
+            <input type="hidden" name="incarnationId" value={entry.incarnationId} />
+          ) : null}
+          <SubjectEntryStateReview
+            subject={subject}
+            entry={entry}
+            receivedLabel={entryStateLabel}
+            bookLayout={bookLayout}
+            readAction={readAction}
+            stateOptions={stateOptions}
+            mode={managing ? 'manage' : saveOnly ? 'save' : 'quick'}
             locale={locale}
-            csrfToken={data.csrfToken}
-            returnTo={returnTo}
+            {...(quick ? { onManage: openManagement } : {})}
+            originKey={entryReviewOrigin}
+            lifetime={entryLifetime}
+            disabled={
+              !hydrated ||
+              !data.csrfToken ||
+              !entryPutAdmitted ||
+              locked ||
+              !!removalReview ||
+              !!uncertainRestore.current ||
+              needsRefresh
+            }
+            busy={pending}
+            uncertain={uncertainEntry.current !== null}
+            conflict={entryConflict}
+            onSave={saveReviewedEntry}
+            onDismissConflict={() => {
+              setEntryConflict(null);
+              setActionResult(undefined);
+            }}
           />
-        </noscript>
-      ) : null}
-      <div
-        data-slot="library-primary-actions"
-        className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-3 empty:hidden' : 'contents'}
-      >
-        {canChooseState ? (
-          <Exposure operation="library_entry.put">
-            <form
-              method="get"
-              action={action}
-              onSubmit={(event) => event.preventDefault()}
-              className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
-            >
-              <input type="hidden" name="subjectId" value={subject.id} />
-              {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
-              {typeof entry?.incarnationId === 'string' ? (
-                <input type="hidden" name="incarnationId" value={entry.incarnationId} />
-              ) : null}
-              <SubjectEntryStateReview
-                subject={subject}
-                entry={entry}
-                receivedLabel={entryStateLabel}
-                bookLayout={bookLayout}
-                readAction={readAction}
-                stateOptions={stateOptions}
-                canRemove={!saveOnly && entryDeleteAdmitted && removalConflictObservation.current === null}
-                originKey={entryReviewOrigin}
-                lifetime={entryLifetime}
-                disabled={!hydrated || !data.csrfToken || !entryPutAdmitted}
-                busy={pending}
-                uncertain={uncertainEntry.current !== null}
-                conflict={entryConflict}
-                onSave={saveReviewedEntry}
-                onRemove={openEntryRemovalReview}
-                onDismissConflict={() => setEntryConflict(null)}
-              />
-            </form>
-          </Exposure>
-        ) : (
-          readAction
-        )}
-
-        {showChooser ? (
-          <Exposure operation="collection.list">
-            <Menu
-              title={m.library_subject_add_collection()}
-              closeOnNavigation
-              trigger={
-                <Button
-                  data-add-to-collection
-                  data-book-action={bookLayout ? 'collection' : undefined}
-                  type="button"
-                  variant="outline"
-                  className={
-                    bookLayout
-                      ? cn(
-                          libraryActionWidth,
-                          'h-11 min-h-11 min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5',
-                        )
-                      : 'ui-control'
-                  }
-                >
-                  {bookLayout ? (
-                    <span className="min-w-0 truncate">{m.library_subject_add_collection()}</span>
-                  ) : (
-                    m.library_subject_add_collection()
-                  )}
-                </Button>
-              }
-              entries={[]}
-              content={
-                <CollectionChooserPanel
-                  key={collectionLifetime.seed}
-                  shelfOptions={libraryOptions}
-                  subject={subject}
-                  locale={locale}
-                  action={action}
-                  readerHref={returnTo}
-                  csrfToken={data.csrfToken}
-                  admitted={memberCreateAdmitted}
-                  hydrated={hydrated}
-                  loaded={collectionsLoaded}
-                  collections={collections}
-                  next={collectionsNext}
-                  problem={collectionsProblem}
-                  pending={memberFlight.current}
-                  addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
-                  current={() => collectionLifetime.current('collection.list')}
-                  readPage={readChooserPage}
-                  onSelect={(target) => {
-                    if (uncertainMember.current) return;
-                    chooserTargetRef.current = target;
-                    setChooserTarget(target);
-                  }}
-                  onConfirm={(collectionId) => void addToCollection(collectionId)}
-                />
-              }
-            />
-          </Exposure>
-        ) : data.session === 'signed-out' ? (
-          <Exposure operation="library_entry.put">
-            <a
-              data-library-sign-in
-              className={reading ? buttonClass : primaryClass}
-              href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
-            >
-              {m.library_sign_in()}
-            </a>
-          </Exposure>
-        ) : null}
-      </div>
-
-      {savedState ? (
-        <div data-slot="book-library-save-result" className="flex min-w-0 flex-wrap items-center gap-x-3">
+        </form>
+      </Exposure>
+    ) : (
+      readAction
+    );
+  const feedback = (
+    <>
+      {savedState && (
+        <div data-slot="book-library-save-result">
           <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
             {m.library_subject_state_saved({ state: savedState.label.text })}
           </p>
-          {entryListAdmitted && entryLifetime.current('library_entry.list') ? (
-            <a
-              href={shelfHref(locale, { state: savedState.id })}
-              className={`${linkClass} ui-control inline-flex min-w-0 items-center focus-visible:outline-2 focus-visible:outline-ring`}
-              onClick={(event) => {
-                if (!entryLifetime.current('library_entry.get', 'library_entry.list')) event.preventDefault();
-              }}
-            >
-              {m.library_tracked_entries_state({ status: savedState.label.text })}
-            </a>
-          ) : null}
         </div>
-      ) : null}
-
-      {removalReview ? (
-        <Exposure operation="library_entry.delete">
-          <SubjectEntryRemovalReview
-            review={removalReview}
-            valid={entryRemovalReviewMatches(removalReview, {
-              subject,
-              entry,
-              originKey: entryReviewOrigin,
-              lifetime: entryLifetime,
-            })}
-            busy={pending || uncertainEntry.current !== null}
-            onConfirm={confirmEntryRemoval}
-            onKeep={keepEntryFromRemovalReview}
-          />
-        </Exposure>
-      ) : null}
-
-      {data.session === 'signed-in' && data.entryAvailable && entry && (!stateOptions.length || !entryPutAdmitted) ? (
-        <div data-library-entry className="flex min-w-0 flex-wrap items-center gap-2">
-          <span data-library-entry-state className="min-w-0 break-words [overflow-wrap:anywhere]">
-            {entryStateLabel}
-          </span>
-          {!saveOnly && entryDeleteAdmitted ? (
-            <Exposure operation="library_entry.delete">
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                data-entry-removal-trigger
-                disabled={
-                  !hydrated ||
-                  !data.csrfToken ||
-                  pending ||
-                  uncertainEntry.current !== null ||
-                  removalConflictObservation.current !== null
-                }
-                onClick={openEntryRemovalReview}
-              >
-                {m.library_subject_remove()}
-              </Button>
-            </Exposure>
-          ) : null}
-        </div>
-      ) : null}
-
-      {hydrated &&
-      data.session === 'signed-in' &&
-      data.entryAvailable &&
-      entry &&
-      !saveOnly &&
-      entryProvenance &&
-      entryHistoryAdmissions.list &&
-      entryLifetime.current('library_entry.get', 'library_entry_state_history.list') ? (
-        <EntryStateHistory
-          key={entryReviewOrigin}
-          currentEntryActions={statusTransfer}
-          entry={entry}
-          stateOptions={stateOptions}
-          provenance={entryProvenance}
-          lifetime={entryLifetime}
-          canReview={entryHistoryAdmissions.review}
-          canRestore={entryHistoryAdmissions.restore}
-          onReadback={(current) => {
-            if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
-            setEntry(current);
-            setEntryStateLabel(stateOptions.find(({ id }) => id === current.state)?.label.text ?? m.library_other());
-            setEntryConflict(null);
-          }}
-          onRefresh={() => void router.invalidate()}
-        />
-      ) : (
-        statusTransfer
       )}
-
+      {result === 'conflict' && (
+        <div role="alert" className="space-y-1 text-sm">
+          <p>{needsRefresh ? m.library_entry_management_stale() : m.library_conflict()}</p>
+          {quick && canChooseState && needsRefresh ? manageLink : null}
+          {!quick && needsRefresh && (
+            <Button type="button" variant="outline" onClick={() => void router.invalidate()}>
+              {m.library_entry_management_refresh()}
+            </Button>
+          )}
+        </div>
+      )}
       {hydrated &&
       !pending &&
       uncertainEntry.current &&
@@ -2125,7 +1987,276 @@ function SubjectLibrarySlotView({
             : m.library_entry_removal_retry()}
         </Button>
       ) : null}
-
+    </>
+  );
+  const statusTransfer =
+    hydrated &&
+    managing &&
+    !pending &&
+    !removalReview &&
+    !entryConflict &&
+    !uncertainEntry.current &&
+    !uncertainRestore.current &&
+    removalConflictObservation.current === null &&
+    data.session === 'signed-in' &&
+    data.entryAvailable &&
+    entry &&
+    entryProvenance ? (
+      <ReadingStatusTransfer
+        key={entryReviewOrigin}
+        subject={subject}
+        entry={entry}
+        choices={stateOptions}
+        lifetime={entryLifetime}
+      />
+    ) : null;
+  const undoReceipt = uncertainRestore.current?.input ?? entryUndo;
+  const renderEditor = (locked: boolean) => (
+    <section className="min-w-0 space-y-4 border-t pt-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 className="text-lg font-semibold">{m.library_entry_management_current()}</h2>
+        {entry?.updatedAt && Number.isFinite(Date.parse(entry.updatedAt)) && (
+          <p className="text-sm text-muted-foreground">
+            {m.library_entry_management_updated()}{' '}
+            <RelativeTime value={entry.updatedAt} locale={locale} timeZone="UTC" />
+          </p>
+        )}
+      </div>
+      <p className="font-medium wrap-anywhere" data-library-entry-state="">
+        {entry ? entryStateLabel : m.library_entry_management_empty()}
+      </p>
+      {stateControl(locked)}
+      {feedback}
+    </section>
+  );
+  const otherActions = (
+    <section className="min-w-0 space-y-3 border-t pt-6 [&:has(>h2:only-child)]:hidden">
+      <h2 className="text-lg font-semibold">{m.library_entry_management_other()}</h2>
+      {statusTransfer}
+      {entry && entryDeleteAdmitted && (
+        <Button
+          className={cn('ui-control text-destructive hover:text-destructive', removalReview && 'hidden')}
+          type="button"
+          variant="outline"
+          data-entry-removal-trigger
+          disabled={
+            !hydrated ||
+            !data.csrfToken ||
+            pending ||
+            !!uncertainEntry.current ||
+            !!uncertainRestore.current ||
+            !!removalReview ||
+            !!entryConflict ||
+            needsRefresh
+          }
+          onClick={openEntryRemovalReview}
+        >
+          <Trash2 aria-hidden="true" className="size-4" />
+          {m.library_entry_management_remove()}
+        </Button>
+      )}
+      {removalReview ? (
+        <Exposure operation="library_entry.delete">
+          <SubjectEntryRemovalReview
+            review={removalReview}
+            valid={entryRemovalReviewMatches(removalReview, {
+              subject,
+              entry,
+              originKey: entryReviewOrigin,
+              lifetime: entryLifetime,
+            })}
+            busy={pending || uncertainEntry.current !== null}
+            onConfirm={confirmEntryRemoval}
+            onKeep={keepEntryFromRemovalReview}
+          />
+        </Exposure>
+      ) : null}
+    </section>
+  );
+  return (
+    <section
+      ref={slotSection}
+      aria-label={m.library_subject_heading()}
+      className={
+        managing
+          ? 'grid min-w-0 grid-cols-1 gap-7'
+          : bookLayout
+            ? 'grid min-w-0 w-full gap-3'
+            : 'flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full'
+      }
+    >
+      {undoReceipt && data.entryAvailable ? (
+        <div
+          onSubmit={(event) => {
+            if (!hydrated) return;
+            event.preventDefault();
+            if (undoReceipt.subjectId === subject.id) void restoreEntry(undoReceipt);
+          }}
+        >
+          <fieldset disabled={pending || (!data.csrfToken && !uncertainRestore.current)}>
+            <EntryUndoForm
+              undo={undoReceipt}
+              locale={locale}
+              csrfToken={uncertainRestore.current?.headers.get('x-csrf-token') ?? data.csrfToken}
+              retry={!!uncertainRestore.current}
+              returnTo={returnTo}
+            />
+          </fieldset>
+        </div>
+      ) : null}
+      {data.restore ? <EntryRestoreFeedback restore={data.restore} locale={locale} /> : null}
+      {managing && entry && entryDeleteAdmitted && data.session === 'signed-in' && data.csrfToken ? (
+        <noscript>
+          <details>
+            <summary>{m.library_entry_management_remove()}</summary>
+            <p>{m.library_entry_removal_scope()}</p>
+            <EntryRemoveForm
+              subjectId={subject.id}
+              revision={entry.revision}
+              {...(entry.incarnationId === undefined ? {} : { incarnationId: entry.incarnationId })}
+              idempotencyKey={removeKey}
+              locale={locale}
+              csrfToken={data.csrfToken}
+              returnTo={returnTo}
+            />
+          </details>
+        </noscript>
+      ) : null}
+      {managing ? (
+        data.session === 'signed-in' && data.entryAvailable ? (
+          hydrated &&
+          entry &&
+          entryProvenance &&
+          entryHistoryAdmissions.list &&
+          entryLifetime.current('library_entry.get', 'library_entry_state_history.list') ? (
+            <EntryStateHistory
+              key={entryReviewOrigin}
+              locale={locale}
+              renderEditor={renderEditor}
+              currentEntryActions={otherActions}
+              entry={entry}
+              stateOptions={stateOptions}
+              provenance={entryProvenance}
+              lifetime={entryLifetime}
+              canReview={entryHistoryAdmissions.review && !needsRefresh}
+              canRestore={
+                entryHistoryAdmissions.restore &&
+                !pending &&
+                !uncertainEntry.current &&
+                !uncertainRestore.current &&
+                !removalReview &&
+                !entryConflict &&
+                !needsRefresh
+              }
+              onReadback={(current) => {
+                if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
+                setEntry(current);
+                setSavedEntry(undefined);
+                setActionResult(undefined);
+                void queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] });
+                setEntryStateLabel(
+                  stateOptions.find(({ id }) => id === current.state)?.label.text ?? m.library_other(),
+                );
+                setEntryConflict(null);
+              }}
+              onRefresh={() => void router.invalidate()}
+            />
+          ) : (
+            <>
+              {renderEditor(false)}
+              {otherActions}
+            </>
+          )
+        ) : (
+          <p role="status">{m.library_subject_unavailable()}</p>
+        )
+      ) : (
+        <>
+          <div
+            data-slot="library-primary-actions"
+            className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-3 empty:hidden' : 'contents'}
+          >
+            {stateControl(false)}
+            {!canChooseState && entry && data.entryAvailable && (
+              <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
+                <span data-library-entry-state className="min-w-0 wrap-anywhere">
+                  {entryStateLabel}
+                </span>
+                {manageLink}
+              </div>
+            )}
+            {showChooser ? (
+              <Exposure operation="collection.list">
+                <Menu
+                  title={m.library_subject_add_collection()}
+                  closeOnNavigation
+                  trigger={
+                    <Button
+                      data-add-to-collection
+                      data-book-action={bookLayout ? 'collection' : undefined}
+                      type="button"
+                      variant="outline"
+                      className={
+                        bookLayout
+                          ? cn(
+                              libraryActionWidth,
+                              'h-11 min-h-11 min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5',
+                            )
+                          : 'ui-control'
+                      }
+                    >
+                      {bookLayout ? (
+                        <span className="min-w-0 truncate">{m.library_subject_add_collection()}</span>
+                      ) : (
+                        m.library_subject_add_collection()
+                      )}
+                    </Button>
+                  }
+                  entries={[]}
+                  content={
+                    <CollectionChooserPanel
+                      key={collectionLifetime.seed}
+                      shelfOptions={libraryOptions}
+                      subject={subject}
+                      locale={locale}
+                      action={action}
+                      readerHref={returnTo}
+                      csrfToken={data.csrfToken}
+                      admitted={memberCreateAdmitted}
+                      hydrated={hydrated}
+                      loaded={collectionsLoaded}
+                      collections={collections}
+                      next={collectionsNext}
+                      problem={collectionsProblem}
+                      pending={memberFlight.current}
+                      addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
+                      current={() => collectionLifetime.current('collection.list')}
+                      readPage={readChooserPage}
+                      onSelect={(target) => {
+                        if (uncertainMember.current) return;
+                        chooserTargetRef.current = target;
+                        setChooserTarget(target);
+                      }}
+                      onConfirm={(collectionId) => void addToCollection(collectionId)}
+                    />
+                  }
+                />
+              </Exposure>
+            ) : data.session === 'signed-out' ? (
+              <Exposure operation="library_entry.put">
+                <a
+                  data-library-sign-in
+                  className={reading ? buttonClass : primaryClass}
+                  href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
+                >
+                  {m.library_sign_in()}
+                </a>
+              </Exposure>
+            ) : null}
+          </div>
+          {feedback}
+        </>
+      )}
       {hydrated && collectionLifetime.current() && uncertainMember.current ? (
         <Button
           className="ui-control"
@@ -2139,15 +2270,15 @@ function SubjectLibrarySlotView({
         </Button>
       ) : null}
 
-      {!saveOnly && !showChooser && libraryOptions}
-      {!saveOnly && data.session === 'signed-in' && data.labels === null ? (
+      {quick && !showChooser && libraryOptions}
+      {quick && data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">
             {m.library_subject_label_unavailable()}
           </p>
         </Exposure>
       ) : null}
-      {!saveOnly && data.session === 'signed-in' && data.labels !== null ? (
+      {quick && data.session === 'signed-in' && data.labels !== null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <div data-subject-labels className="min-w-0 max-w-full basis-full space-y-2">
             {hydrated && labelListAdmitted && data.provenance && (
@@ -2560,7 +2691,7 @@ function SubjectLibrarySlotView({
           {entryRemovalMessage}
         </p>
       ) : null}
-      {!savedState && !entryRemovalMessage && resultText && result !== 'cleared' ? (
+      {!savedState && !entryRemovalMessage && resultText && result !== 'cleared' && result !== 'conflict' ? (
         <p role="alert" className="basis-full text-sm text-muted-foreground">
           {resultText}
         </p>

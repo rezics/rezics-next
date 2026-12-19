@@ -410,10 +410,10 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   if (failReviews) failures.add('reviews');
   return { status: 200, ...page };
 };
-const entry = (id: string) => ({
+const entry = (id: string, locale: string) => ({
   subjectId: id,
   ...entries.get(id)!,
-  subject: gameSummary(id),
+  subject: gameSummary(id, locale),
   createdAt: '2026-10-20T12:00:00.000Z',
   updatedAt: '2026-11-10T12:00:00.000Z',
 });
@@ -422,12 +422,14 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
   if (!isGameShowcase(id)) return;
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (request.method === 'GET')
-    return entries.has(id) ? { status: 200, libraryEntry: entry(id) } : { status: 404, code: 'not_found' };
+    return entries.has(id)
+      ? { status: 200, libraryEntry: entry(id, language(request)) }
+      : { status: 404, code: 'not_found' };
   const revision = (entries.get(id)?.revision ?? 0) + 1;
   if (request.method === 'PUT') {
     const { state } = (await request.json()) as { state: string };
     entries.set(id, { state, revision });
-    return { status: 200, libraryEntry: entry(id) };
+    return { status: 200, libraryEntry: entry(id, language(request)) };
   }
   entries.delete(id);
   return {

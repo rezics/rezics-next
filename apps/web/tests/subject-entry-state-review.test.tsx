@@ -2,12 +2,11 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { chooseSelect, selectOptions, selectTrigger } from './support/select';
 import { m } from '../src/paraglide/messages.js';
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import type { LibraryStateChoice } from '../src/library/profiles';
-import type { SubjectSlotEntry, SubjectLibraryMutationResponse } from '../src/library/subject-slot';
 import type { SlotLifetime } from '../src/library/subject-library-current-origin';
 import type { SubjectReference } from '../src/library/subject-ref';
-import type { EntryStateConflictIntent, ReviewedEntryState } from '../src/library/subject-entry-state-review/review';
+import type { ReviewedEntryState } from '../src/library/subject-entry-state-review/review';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 390, height: 844 });
@@ -39,8 +38,9 @@ const choices: LibraryStateChoice[] = [
   { id: 'paused', label: { text: 'Paused', lang: 'en' } },
   { id: 'remove', label: { text: 'Removed state', lang: 'en' } },
 ];
-function lifetime(seed: string, active = { value: true }): SlotLifetime {
-  return { seed, active: true, current: (..._operations) => active.value };
+function lifetime(seed: string): SlotLifetime {
+  const life: SlotLifetime = { seed, active: true, current: () => life.active };
+  return life;
 }
 function button(host: HTMLElement, label: string): HTMLButtonElement {
   const found = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -49,8 +49,48 @@ function button(host: HTMLElement, label: string): HTMLButtonElement {
   expect(found).toBeDefined();
   return found!;
 }
-async function flush() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+
+type EditorProps = ComponentProps<typeof SubjectEntryStateReview>;
+function scenario(options: Partial<EditorProps>) {
+  const host = window.document.createElement('main') as unknown as HTMLElement;
+  window.document.body.append(host);
+  const root = createRoot(host);
+  const saves: ReviewedEntryState[] = [];
+  let props: EditorProps = {
+    subject,
+    locale: 'en',
+    entry: null,
+    receivedLabel: 'Other',
+    stateOptions: choices,
+    originKey: 'reader',
+    lifetime: lifetime('reader'),
+    disabled: false,
+    busy: false,
+    uncertain: false,
+    conflict: null,
+    onSave: async (review) => {
+      saves.push(review);
+      return { result: 'saved' };
+    },
+    onDismissConflict: () => {
+      props = { ...props, conflict: null };
+      root.render(<SubjectEntryStateReview {...props} />);
+    },
+    ...options,
+  };
+  return {
+    host,
+    saves,
+    choose: (label: string) => chooseSelect(selectTrigger(host), label),
+    render: async (next: Partial<EditorProps> = {}) => {
+      props = { ...props, ...next };
+      await act(async () => root.render(<SubjectEntryStateReview {...props} />));
+    },
+    close: async () => {
+      await act(async () => root.unmount());
+      host.remove();
+    },
+  };
 }
 
 afterAll(async () => {
@@ -58,60 +98,11 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
-test('state choice stays unsent through review and correction; exact current basis, no-change and replacement remain truthful', async () => {
-  let currentLife = lifetime('entry-a1');
-  let active = currentLife;
-  let originKey = 'subject-a/en/entry-a1';
-  let entry: SubjectSlotEntry | null = null;
-  let receivedLabel = 'Other';
-  let conflict: EntryStateConflictIntent | null = null;
-  const saves: ReviewedEntryState[] = [];
-  let removals = 0;
-  const response: SubjectLibraryMutationResponse = {
-    result: 'saved',
-    entry: { subjectId: subject.id, state: 'in_progress', revision: 1, incarnationId: 'entry-new' },
-  };
-  const host = window.document.createElement('main') as unknown as HTMLElement;
-  window.document.body.append(host);
-  const root = createRoot(host);
-  const render = async (options = choices) =>
-    act(async () => {
-      root.render(
-        <SubjectEntryStateReview
-          subject={subject}
-          entry={entry}
-          receivedLabel={receivedLabel}
-          stateOptions={options}
-          canRemove={false}
-          originKey={originKey}
-          lifetime={active}
-          disabled={false}
-          busy={false}
-          uncertain={false}
-          conflict={conflict}
-          onSave={async (review) => {
-            saves.push(review);
-            return response;
-          }}
-          onRemove={() => {
-            removals++;
-          }}
-          onDismissConflict={() => {
-            conflict = null;
-          }}
-        />,
-      );
-      await flush();
-    });
-  const choose = (label: string) => chooseSelect(selectTrigger(host), label);
-
+test('external saves require a current review through correction, unknown status and replacement', async () => {
+  const currentLife = lifetime('entry-a1');
+  const { host, saves, render, choose, close } = scenario({ mode: 'save', lifetime: currentLife });
   try {
     await render();
-    await choose('Removed state');
-    expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Removed state');
-    expect(removals).toBe(0);
-    expect(saves).toHaveLength(0);
-    await act(async () => button(host, m.library_entry_review_discard()).click());
     await choose('In progress');
     const firstReview = host.querySelector<HTMLElement>('[data-entry-state-review-card]')!;
     expect(firstReview.textContent).toContain(subject.label);
@@ -139,7 +130,6 @@ test('state choice stays unsent through review and correction; exact current bas
     await act(async () => {
       save.click();
       save.click();
-      await flush();
     });
     expect(saves).toHaveLength(1);
     expect(saves[0]).toMatchObject({
@@ -147,18 +137,17 @@ test('state choice stays unsent through review and correction; exact current bas
       subjectLabel: subject.label,
       state: 'in_progress',
       basis: null,
-      originKey,
+      originKey: 'reader',
       lifetime: currentLife,
     });
     expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
 
     currentLife.active = false;
-    entry = { subjectId: subject.id, state: 'future_state', revision: 7, incarnationId: 'incarnation-a' };
-    receivedLabel = 'Other';
-    currentLife = lifetime('entry-a2');
-    active = currentLife;
-    originKey = 'subject-a/en/entry-a2';
-    await render();
+    await render({
+      entry: { subjectId: subject.id, state: 'future_state', revision: 7, incarnationId: 'incarnation-a' },
+      lifetime: lifetime('entry-a2'),
+      originKey: 'entry-a2',
+    });
     const trigger = selectTrigger(host);
     expect(trigger.textContent).toContain('Other');
     const options = await selectOptions(trigger);
@@ -168,18 +157,7 @@ test('state choice stays unsent through review and correction; exact current bas
     await choose('Planned');
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Other');
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Planned');
-    await act(async () => button(host, m.library_entry_review_discard()).click());
-    await act(async () => button(host, m.library_entry_review_keep_current()).click());
-    const noChange = host.querySelector<HTMLElement>('[data-entry-state-review-card]')!;
-    expect(noChange.textContent).toContain('Other');
-    expect(noChange.textContent).toContain(m.library_entry_review_no_change_prompt());
-    await act(async () => button(host, m.library_entry_review_no_change_confirm()).click());
-    expect(host.querySelector('[data-entry-state-no-change-result]')?.textContent).toBe(
-      m.library_entry_review_no_change_result(),
-    );
     expect(saves).toHaveLength(1);
-
-    await choose('Planned');
     await act(async () => button(host, m.library_entry_review_save()).click());
     expect(saves).toHaveLength(2);
     expect(saves[1]?.basis).toEqual({
@@ -189,18 +167,22 @@ test('state choice stays unsent through review and correction; exact current bas
       incarnationId: 'incarnation-a',
     });
 
-    entry = { subjectId: subject.id, state: 'completed', revision: 8, incarnationId: 'incarnation-b' };
-    originKey = 'subject-a/en/entry-a3';
-    active = lifetime('entry-a3');
-    conflict = {
-      state: 'paused',
-      stateLabel: 'Paused',
-      stateLabelLanguage: 'en',
-      originKey,
-      hasAcceptedBasis: true,
-      acceptedEntry: entry,
-    };
-    await render();
+    const entry = { subjectId: subject.id, state: 'completed', revision: 8, incarnationId: 'incarnation-b' };
+    const active = lifetime('entry-a3');
+    await render({
+      entry,
+      receivedLabel: 'Completed',
+      originKey: 'entry-a3',
+      lifetime: active,
+      conflict: {
+        state: 'paused',
+        stateLabel: 'Paused',
+        stateLabelLanguage: 'en',
+        originKey: 'entry-a3',
+        hasAcceptedBasis: true,
+        acceptedEntry: entry,
+      },
+    });
     expect(host.querySelector('[data-entry-state-conflict]')?.textContent).toContain('Completed');
     expect(host.querySelector('[data-entry-state-conflict]')?.textContent).toContain('Paused');
     await act(async () => button(host, m.library_entry_review_conflict_review()).click());
@@ -208,62 +190,112 @@ test('state choice stays unsent through review and correction; exact current bas
     expect(saves).toHaveLength(2);
 
     active.active = false;
-    entry = { subjectId: subject.id, state: 'completed', revision: 9, incarnationId: 'incarnation-c' };
-    originKey = 'subject-a/en/entry-a4';
-    active = lifetime('entry-a4');
-    conflict = null;
-    await render();
+    await render({
+      entry: { ...entry, revision: 9, incarnationId: 'incarnation-c' },
+      originKey: 'entry-a4',
+      lifetime: lifetime('entry-a4'),
+    });
     expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(host.textContent).not.toContain('Paused');
     expect(saves).toHaveLength(2);
   } finally {
-    await act(async () => root.unmount());
-    host.remove();
+    await close();
   }
 });
 
-test('missing profile options offer only truthful received fallback and no local state choices', async () => {
-  const currentLife = lifetime('entry-unsupported');
-  const currentEntry = { subjectId: subject.id, state: 'retired_state', revision: 4, incarnationId: null };
-  let writes = 0;
-  const host = window.document.createElement('main') as unknown as HTMLElement;
-  window.document.body.append(host);
-  const root = createRoot(host);
+test('quick actions change only a different activated state and keep management separate from conflict review', async () => {
+  const currentLife = lifetime('quick');
+  const entry = { subjectId: subject.id, state: 'planned', revision: 3, incarnationId: 'entry-a' };
+  let visits = 0;
+  const { host, saves, render, choose, close } = scenario({
+    entry,
+    receivedLabel: 'Planned',
+    lifetime: currentLife,
+    conflict: {
+      state: 'paused',
+      stateLabel: 'Paused',
+      stateLabelLanguage: 'en',
+      hasAcceptedBasis: true,
+      acceptedEntry: entry,
+      originKey: 'reader',
+    },
+    onManage: () => {
+      visits++;
+    },
+  });
   try {
-    await act(async () =>
-      root.render(
-        <SubjectEntryStateReview
-          subject={subject}
-          entry={currentEntry}
-          receivedLabel="Other"
-          stateOptions={[]}
-          canRemove={false}
-          originKey="unsupported-entry"
-          lifetime={currentLife}
-          disabled={false}
-          busy={false}
-          uncertain={false}
-          conflict={null}
-          onSave={async () => {
-            writes++;
-            return { result: 'saved' };
-          }}
-          onRemove={() => {}}
-          onDismissConflict={() => {}}
-        />,
-      ),
-    );
+    await render();
     const trigger = selectTrigger(host);
-    expect(trigger.textContent).toContain('Other');
-    const options = await selectOptions(trigger);
-    expect(options.map((item) => item.textContent?.trim())).toEqual(['Other']);
-    expect(options[0]?.getAttribute('aria-disabled')).toBe('true');
-    await act(async () => button(host, m.library_entry_review_keep_current()).click());
-    await act(async () => button(host, m.library_entry_review_no_change_confirm()).click());
-    expect(writes).toBe(0);
-    expect(host.textContent).toContain(m.library_entry_review_no_change_result());
+    const manage = m.library_entry_management_reading({}, { locale: 'en' });
+    expect(host.querySelector('[data-entry-state-conflict]')).toBeNull();
+    expect((await selectOptions(trigger)).map((option) => option.textContent?.trim())).toEqual([
+      ...choices.map(({ label }) => label.text),
+      manage,
+    ]);
+    await choose('Planned');
+    await act(async () => {
+      trigger.focus();
+      trigger.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    });
+    await choose(manage);
+    expect(visits).toBe(1);
+    expect(saves).toHaveLength(0);
+    await choose('Removed state');
+    expect(saves).toHaveLength(1);
+    expect(saves[0]).toMatchObject({
+      state: 'remove',
+      stateLabel: 'Removed state',
+      basis: entry,
+      lifetime: currentLife,
+    });
+    expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
   } finally {
-    await act(async () => root.unmount());
-    host.remove();
+    await close();
+  }
+});
+
+test('management requires a changed choice, retires stale drafts and rechecks the accepted conflict before saving', async () => {
+  const currentLife = lifetime('manage');
+  let entry = { subjectId: subject.id, state: 'planned', revision: 3, incarnationId: 'entry-a' };
+  const { host, saves, render, choose, close } = scenario({
+    mode: 'manage',
+    entry,
+    receivedLabel: 'Planned',
+    originKey: 'manage',
+    lifetime: currentLife,
+  });
+  const save = () => button(host, m.library_entry_management_save());
+  try {
+    await render();
+    expect(save().disabled).toBe(true);
+    await choose('Completed');
+    expect(save().disabled).toBe(false);
+    expect(saves).toHaveLength(0);
+    await choose('Planned');
+    expect(save().disabled).toBe(true);
+    await choose('Paused');
+    entry = { ...entry, revision: 4, incarnationId: 'entry-b' };
+    await render({ entry });
+    expect(save().disabled).toBe(true);
+    expect(selectTrigger(host).textContent).toContain('Planned');
+    const conflict = {
+      state: 'completed',
+      stateLabel: 'Completed',
+      stateLabelLanguage: 'en',
+      hasAcceptedBasis: false,
+      originKey: 'manage',
+    };
+    await render({ conflict });
+    expect(selectTrigger(host).disabled).toBe(true);
+    await render({ conflict: { ...conflict, hasAcceptedBasis: true, acceptedEntry: entry } });
+    await act(async () => button(host, m.library_entry_review_conflict_review()).click());
+    expect(selectTrigger(host).textContent).toContain('Completed');
+    expect(saves).toHaveLength(0);
+    await act(async () => save().click());
+    expect(saves).toHaveLength(1);
+    expect(saves[0]).toMatchObject({ state: 'completed', basis: entry, originKey: 'manage', lifetime: currentLife });
+    expect(save().disabled).toBe(true);
+  } finally {
+    await close();
   }
 });

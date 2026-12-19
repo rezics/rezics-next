@@ -6,6 +6,8 @@ import type { SubjectLibraryReadProvenance, SubjectSlotEntry } from '../subject-
 import type { CurrentEntry, EntryStateChange, EntryStatePage, EntryStateReview } from './contract';
 import { readEntryAfterRestore, readEntryHistoryPage, readEntryHistoryReview, sendEntryStateRestore } from './server';
 import type { RestoreCommand } from './native';
+import { ArrowRight } from 'lucide-react';
+import { RelativeTime } from '@rezics/ui/relative-time';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
@@ -29,6 +31,8 @@ function basisOf(entry: SubjectSlotEntry) {
 }
 
 export function EntryStateHistory({
+  renderEditor,
+  locale,
   currentEntryActions,
   entry,
   stateOptions,
@@ -39,7 +43,9 @@ export function EntryStateHistory({
   onReadback,
   onRefresh,
 }: {
-  currentEntryActions?: ReactNode;
+  locale: string;
+  renderEditor: (locked: boolean) => ReactNode;
+  currentEntryActions: ReactNode;
   entry: SubjectSlotEntry;
   stateOptions: readonly LibraryStateChoice[];
   provenance: SubjectLibraryReadProvenance;
@@ -66,6 +72,9 @@ export function EntryStateHistory({
   const [attemptStatus, setAttemptStatus] = useState<'sending' | 'uncertain' | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<RestoreNotice | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  useEffect(() => {
+    setRestoreNotice(null);
+  }, [basis]);
   useEffect(() => {
     if (attemptRef.current && attemptRef.current.command.incarnationId !== entry.incarnationId) {
       attemptRef.current = null;
@@ -182,6 +191,7 @@ export function EntryStateHistory({
       !canRestore ||
       !readable(reviewedBasis, 'library_entry_state_history.review', 'library_entry_state_history.restore') ||
       review.availability !== 'available' ||
+      review.change.beforeState === entry.state ||
       !review.current.incarnationId ||
       review.current.incarnationId !== (entry.incarnationId ?? null) ||
       review.current.revision !== entry.revision
@@ -205,33 +215,42 @@ export function EntryStateHistory({
     void dispatch(original, false);
   }
 
-  const visibleReceipt = receipt?.entry.incarnationId === (entry.incarnationId ?? null) ? receipt : null;
+  const visibleReceipt =
+    receipt?.entry.incarnationId === (entry.incarnationId ?? null) &&
+    (receipt.readback.kind !== 'ready' || entry.revision <= receipt.readback.entry.revision)
+      ? receipt
+      : null;
   const activeAttempt = attempt?.command.incarnationId === entry.incarnationId ? attempt : null;
   const visibleReadback =
     visibleReceipt?.readback.kind === 'ready' &&
-    (entry.revision > visibleReceipt.readback.entry.revision ||
-      (entry.revision === visibleReceipt.readback.entry.revision &&
-        entry.state !== visibleReceipt.readback.entry.state))
+    entry.revision === visibleReceipt.readback.entry.revision &&
+    entry.state !== visibleReceipt.readback.entry.state
       ? { kind: 'different' as const }
       : visibleReceipt?.readback;
   const retryCurrent =
     !!activeAttempt && attemptStatus === 'uncertain' && current('library_entry_state_history.restore') && canRestore;
+  // A restore can supersede the displayed state before the native readback arrives.
+  const refreshNeeded = restoreNotice === 'stale' || restoreNotice === 'missing' || restoreNotice === 'retired';
+  const settled =
+    !activeAttempt &&
+    !refreshNeeded &&
+    (!visibleReceipt || visibleReadback?.kind === 'ready' || entry.revision > visibleReceipt.entry.revision);
   const history = (
     <section
-      aria-label={m.library_entry_history_title()}
-      className="h-auto basis-full min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
+      aria-label={m.library_entry_management_history()}
+      className="min-w-0 space-y-3 border-t pt-6 wrap-anywhere"
     >
-      <h3 className="font-semibold">{m.library_entry_history_title()}</h3>
-      <p className="text-sm text-muted-foreground">{m.library_entry_history_intro()}</p>
+      <h2 className="text-lg font-semibold">{m.library_entry_management_history()}</h2>
       <HistoryPage
         key={`${basis}:${epoch}`}
+        locale={locale}
         basis={basis}
         entry={entry}
         stateOptions={stateOptions}
         provenance={provenance}
         canReview={canReview}
         canRestore={canRestore}
-        commandPending={!!activeAttempt || visibleReceipt?.readback.kind === 'pending'}
+        commandPending={!settled}
         isCurrent={readable}
         onRestore={startRestore}
         onRefresh={onRefresh}
@@ -252,7 +271,7 @@ export function EntryStateHistory({
       {restoreNotice ? (
         <div className="space-y-2" role="alert">
           <p>{restoreMessage(restoreNotice)}</p>
-          {restoreNotice === 'stale' ? (
+          {refreshNeeded ? (
             <Button variant="outline" className={button} onClick={onRefresh}>
               {m.library_entry_history_refresh_entry()}
             </Button>
@@ -262,35 +281,40 @@ export function EntryStateHistory({
       {visibleReceipt ? (
         <div className="space-y-2" role="status">
           <p>{m.library_entry_history_recorded_success()}</p>
-          <p>{m.library_entry_history_receipt_revision({ revision: visibleReceipt.entry.revision })}</p>
-          <StateEvidence state={visibleReceipt.entry.state} options={stateOptions} />
+          <details className="text-sm">
+            <summary className="cursor-pointer">{m.library_entry_management_details()}</summary>
+            <p>{m.library_entry_history_receipt_revision({ revision: visibleReceipt.entry.revision })}</p>
+            <StateEvidence state={visibleReceipt.entry.state} options={stateOptions} />
+            {visibleReadback?.kind === 'ready' ? (
+              <div>
+                <p>{m.library_entry_history_readback_current({ revision: visibleReadback.entry.revision })}</p>
+                <StateEvidence state={visibleReadback.entry.state} options={stateOptions} />
+              </div>
+            ) : null}
+          </details>
           {visibleReadback?.kind === 'pending' ? <p>{m.library_entry_history_readback_loading()}</p> : null}
           {visibleReadback?.kind === 'unavailable' ? <p>{m.library_entry_history_readback_unavailable()}</p> : null}
           {visibleReadback?.kind === 'different' ? <p>{m.library_entry_history_readback_different()}</p> : null}
-          {visibleReadback?.kind === 'ready' ? (
-            <div>
-              <p>{m.library_entry_history_readback_current({ revision: visibleReadback.entry.revision })}</p>
-              <StateEvidence state={visibleReadback.entry.state} options={stateOptions} />
-            </div>
-          ) : null}
+          {!settled && (visibleReadback?.kind === 'unavailable' || visibleReadback?.kind === 'different') && (
+            <Button variant="outline" onClick={onRefresh}>
+              {m.library_entry_management_refresh()}
+            </Button>
+          )}
         </div>
       ) : null}
     </section>
   );
-  // A restore can supersede the displayed state before the native readback arrives.
-  const settled =
-    !activeAttempt &&
-    !restoreNotice &&
-    (!visibleReceipt || visibleReadback?.kind === 'ready' || entry.revision > visibleReceipt.entry.revision);
   return (
     <>
-      {settled ? currentEntryActions : null}
+      {renderEditor(!settled)}
       {history}
+      {settled ? currentEntryActions : null}
     </>
   );
 }
 
 function HistoryPage({
+  locale,
   basis,
   entry,
   stateOptions,
@@ -302,6 +326,7 @@ function HistoryPage({
   onRestore,
   onRefresh,
 }: {
+  locale: string;
   basis: string;
   entry: SubjectSlotEntry;
   stateOptions: readonly LibraryStateChoice[];
@@ -318,6 +343,7 @@ function HistoryPage({
   const [notice, setNotice] = useState<ReadNotice | null>(null);
   const [busy, setBusy] = useState<'page' | 'review' | null>(null);
   const [limit, setLimit] = useState(20);
+  const [expanded, setExpanded] = useState(false);
   const flight = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
@@ -368,6 +394,18 @@ function HistoryPage({
     }
   }
 
+  // A new entry basis remounts this reader. Only an explicit continuation replaces the first page.
+  useEffect(() => {
+    if (page || notice || busy || commandPending) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [limit, commandPending]);
+
   async function address(change: EntryStateChange) {
     if (!page || busy || commandPending || !canReview || !isCurrent(basis, 'library_entry_state_history.review'))
       return;
@@ -409,39 +447,16 @@ function HistoryPage({
     }
   }
 
+  const stateName = (state: string | null) =>
+    state === null
+      ? m.library_entry_management_empty()
+      : (stateOptions.find(({ id }) => id === state)?.label.text ?? state);
+  const previewSize = 3;
   const coverage =
     page?.changes.length === 0 && page.coverage === 'complete' ? 'unknown' : (page?.coverage ?? 'unknown');
   return (
-    <div className="space-y-3">
-      <label className="flex flex-wrap items-center gap-2">
-        {m.library_entry_history_page_size()}
-        <Select<string, false>
-          items={[
-            { value: '20', label: '20' },
-            { value: '50', label: '50' },
-          ]}
-          value={String(limit)}
-          disabled={!!busy || commandPending}
-          onValueChange={(value) => {
-            if (value === null) return;
-            setLimit(Number(value));
-            setPage(null);
-            setReview(null);
-            setNotice(null);
-          }}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="20">20</SelectItem>
-              <SelectItem value="50">50</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </label>
-      {!page && !busy ? (
+    <div className="space-y-3 text-sm">
+      {!page && !busy && notice === 'unavailable' ? (
         <Button variant="outline" className={button} disabled={commandPending} onClick={() => void load()}>
           {m.library_entry_history_open()}
         </Button>
@@ -450,7 +465,7 @@ function HistoryPage({
       {notice ? (
         <div role="status" className="space-y-2">
           <p>{readMessage(notice)}</p>
-          {notice === 'changed' || notice === 'stale' ? (
+          {notice === 'changed' || notice === 'stale' || notice === 'missing' || notice === 'retired' ? (
             <Button variant="outline" className={button} onClick={onRefresh}>
               {m.library_entry_history_refresh_entry()}
             </Button>
@@ -459,82 +474,145 @@ function HistoryPage({
       ) : null}
       {page ? (
         <>
-          {page.incarnationId ? (
-            <p>
-              {m.library_entry_history_incarnation_id()} <code className="break-all">{page.incarnationId}</code>
-            </p>
-          ) : null}
-          <p>{m.library_entry_history_current_revision({ revision: page.currentRevision })}</p>
-          <p>{coverageMessage(coverage)}</p>
-          {page.changes.length === 0 ? <p>{m.library_entry_history_empty()}</p> : null}
-          <p className="text-sm text-muted-foreground">{m.library_entry_history_profile_note()}</p>
-          <ol className="space-y-3">
-            {page.changes.map((change) => (
-              <li key={change.revision} className="space-y-2 border-t border-border pt-3">
-                <p className="font-medium">{m.library_entry_history_change_revision({ revision: change.revision })}</p>
-                <ChangeEvidence change={change} options={stateOptions} />
-                {canReview ? (
-                  <Button
-                    variant="outline"
-                    className={button}
-                    disabled={!!busy || commandPending}
-                    onClick={() => void address(change)}
-                  >
-                    {m.library_entry_history_review()}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
+          {coverage !== 'complete' && <p className="text-muted-foreground">{coverageMessage(coverage)}</p>}
+          {!page.changes.length && <p>{m.library_entry_history_empty()}</p>}
+          <ol className="divide-y">
+            {(expanded ? page.changes : page.changes.slice(0, previewSize)).map((change) => {
+              const selected = review?.value.change.revision === change.revision ? review : null;
+              return (
+                <li key={change.revision} className="space-y-2 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-muted-foreground">{stateName(change.beforeState)}</span>
+                        <ArrowRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                        <strong className="font-medium">{stateName(change.afterState)}</strong>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {Number.isFinite(Date.parse(change.changedAt)) ? (
+                          <RelativeTime value={change.changedAt} locale={locale} timeZone="UTC" />
+                        ) : (
+                          change.changedAt
+                        )}
+                      </div>
+                    </div>
+                    {canReview && change.beforeState !== null && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={!!selected}
+                        disabled={!!busy || commandPending}
+                        onClick={() => (selected ? setReview(null) : void address(change))}
+                      >
+                        {m.library_entry_history_review()}
+                      </Button>
+                    )}
+                  </div>
+                  {selected && (
+                    <article className="space-y-3 rounded-lg bg-muted p-4">
+                      <h3 className="font-medium">{m.library_entry_history_review_title()}</h3>
+                      <dl className="grid gap-2 sm:grid-cols-2">
+                        <div>
+                          <dt className="text-muted-foreground">{m.library_entry_history_current_state()}</dt>
+                          <dd>{stateName(selected.value.current.state)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">{m.library_entry_history_restore_target()}</dt>
+                          <dd className="font-medium">{stateName(selected.value.change.beforeState)}</dd>
+                        </div>
+                      </dl>
+                      <p>
+                        {selected.value.change.beforeState === selected.value.current.state
+                          ? m.library_entry_history_unchanged()
+                          : availabilityMessage(selected.value.availability)}
+                      </p>
+                      {selected.value.availability === 'available' &&
+                        selected.value.change.beforeState !== selected.value.current.state &&
+                        canRestore && (
+                          <Button
+                            disabled={!!busy || commandPending}
+                            onClick={() => onRestore(selected.value, selected.credential, basis)}
+                          >
+                            {m.library_entry_history_restore()}
+                          </Button>
+                        )}
+                    </article>
+                  )}
+                  <details className="space-y-2 text-xs text-muted-foreground">
+                    <summary className="w-fit cursor-pointer">{m.library_entry_management_details()}</summary>
+                    <p>
+                      {selected
+                        ? m.library_entry_history_reviewed_revision({ revision: change.revision })
+                        : m.library_entry_history_change_revision({ revision: change.revision })}
+                    </p>
+                    <p>{m.library_entry_history_profile_note()}</p>
+                    <ChangeEvidence change={change} options={stateOptions} />
+                  </details>
+                </li>
+              );
+            })}
           </ol>
-          <div className="flex flex-wrap gap-2">
-            {page.next ? (
-              <Button
-                variant="outline"
-                className={button}
-                disabled={!!busy || commandPending}
-                onClick={() => void load(page.next!)}
-              >
-                {m.library_entry_history_next()}
-              </Button>
-            ) : null}
-            <Button
-              variant="outline"
-              className={button}
-              disabled={!!busy || commandPending}
-              onClick={() => void load()}
-            >
-              {m.library_entry_history_restart()}
+          {!expanded && (page.changes.length > previewSize || page.next) && (
+            <Button variant="outline" disabled={!!busy || commandPending} onClick={() => setExpanded(true)}>
+              {m.library_entry_management_all_history()}
             </Button>
-          </div>
+          )}
+          {expanded && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex flex-wrap items-center gap-2">
+                {m.library_entry_history_page_size()}
+                <Select<string, false>
+                  items={[
+                    { value: '20', label: '20' },
+                    { value: '50', label: '50' },
+                  ]}
+                  value={String(limit)}
+                  disabled={!!busy || commandPending}
+                  onValueChange={(value) => {
+                    if (value === null || Number(value) === limit) return;
+                    setLimit(Number(value));
+                    setPage(null);
+                    setReview(null);
+                    setNotice(null);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="20">20</SelectItem>
+                      <SelectItem value="50">50</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </label>
+              {page.next && (
+                <Button variant="outline" disabled={!!busy || commandPending} onClick={() => void load(page.next!)}>
+                  {m.library_entry_history_next()}
+                </Button>
+              )}
+              <Button variant="outline" disabled={!!busy || commandPending} onClick={() => void load()}>
+                {m.library_entry_history_restart()}
+              </Button>
+            </div>
+          )}
+          {expanded && (
+            <details className="space-y-1 text-xs text-muted-foreground">
+              <summary className="w-fit cursor-pointer">{m.library_entry_history_title()}</summary>
+              <p>{m.library_entry_history_intro()}</p>
+              {page.incarnationId && (
+                <p>
+                  {m.library_entry_history_incarnation_id()} <code>{page.incarnationId}</code>
+                </p>
+              )}
+              <p>{m.library_entry_history_current_revision({ revision: page.currentRevision })}</p>
+              {coverage === 'complete' && <p>{coverageMessage(coverage)}</p>}
+            </details>
+          )}
         </>
       ) : null}
-      {busy === 'review' ? <p role="status">{m.library_entry_history_review_loading()}</p> : null}
-      {review ? (
-        <article className="space-y-3 border-t border-border pt-3">
-          <h4 className="font-semibold">{m.library_entry_history_review_title()}</h4>
-          <p>{m.library_entry_history_reviewed_revision({ revision: review.value.change.revision })}</p>
-          <div>
-            <p>{m.library_entry_history_current_state()}</p>
-            <StateEvidence state={review.value.current.state} options={stateOptions} />
-          </div>
-          <ChangeEvidence
-            change={review.value.change}
-            options={stateOptions}
-            beforeLabel={m.library_entry_history_restore_target()}
-          />
-          <p>{availabilityMessage(review.value.availability)}</p>
-          {review.value.availability === 'available' && canRestore ? (
-            <Button
-              variant="outline"
-              className={button}
-              disabled={!!busy || commandPending}
-              onClick={() => onRestore(review.value, review.credential, basis)}
-            >
-              {m.library_entry_history_restore()}
-            </Button>
-          ) : null}
-        </article>
-      ) : null}
+      {busy === 'review' && <p role="status">{m.library_entry_history_review_loading()}</p>}
     </div>
   );
 }
@@ -592,19 +670,11 @@ function ProfilePinEvidence({
   );
 }
 
-function ChangeEvidence({
-  change,
-  options,
-  beforeLabel,
-}: {
-  change: EntryStateChange;
-  options: readonly LibraryStateChoice[];
-  beforeLabel?: string;
-}) {
+function ChangeEvidence({ change, options }: { change: EntryStateChange; options: readonly LibraryStateChoice[] }) {
   return (
     <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
       <div>
-        <dt>{beforeLabel ?? m.library_entry_history_before()}</dt>
+        <dt>{m.library_entry_history_before()}</dt>
         <dd className="space-y-2">
           <StateEvidence state={change.beforeState} options={options} />
           <ProfilePinEvidence

@@ -286,7 +286,7 @@ async function pick(page: Page, select: Locator, name: string) {
 afterAll(cleanupSuite);
 
 test(
-  'a signed-in person without an entry reviews the supplied state before saving it once',
+  'choosing the first status on the Subject saves exactly once with no extra review',
   async () => {
     reset();
     const { page } = await open(`/en/subjects/${subjectId}`);
@@ -309,24 +309,7 @@ test(
       expect(await page.getByRole('option', { name: 'Remove from library', exact: true }).count()).toBe(0);
       holdEntryWrite();
       await page.getByRole('option', { name: 'In progress', exact: true }).click();
-      const review = slot.locator('[data-entry-state-review-card]');
-      await review.waitFor({ state: 'visible' });
-      expect(await review.innerText()).toContain('No personal entry');
-      expect(await review.innerText()).toContain(subject.labels.en);
-      expect(await review.innerText()).toContain(subjectId);
-      expect(await review.innerText()).toContain('In progress');
-      expect(
-        calls.filter((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`),
-      ).toHaveLength(0);
-      await page.setViewportSize({ width: 390, height: 844 });
-      expect(await review.getByRole('button', { name: 'Save state', exact: true }).isVisible()).toBe(true);
-      expect(await review.getByRole('button', { name: 'Discard choice', exact: true }).isVisible()).toBe(true);
-      await page.setViewportSize({ width: 1280, height: 860 });
-      const save = review.getByRole('button', { name: 'Save state', exact: true });
-      await save.evaluate((button) => {
-        (button as HTMLButtonElement).click();
-        (button as HTMLButtonElement).click();
-      });
+      expect(await slot.locator('[data-entry-state-review-card], [data-entry-removal-trigger]').count()).toBe(0);
       // The control can show busy before the kernel records the write, so wait for both.
       await eventually(async () => {
         const recorded =
@@ -343,7 +326,7 @@ test(
           !(await select.isDisabled()),
       );
       const put = calls.find((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`)!;
-      expect(put.key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(put.key).toMatch(/^"[0-9a-f-]{36}"$/i);
       expect(put.body).toEqual({ state: 'in_progress' });
       expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
     } finally {
@@ -355,7 +338,7 @@ test(
 );
 
 test(
-  'a signed-in person changes or removes their library state from the same control, and a refused change goes back and says why',
+  'the Subject retries the exact quick change and opens a private page for reviewed edits and removal',
   async () => {
     reset();
     libraryEntry = { subjectId, state: 'planned', revision: 1, createdAt: stamp, updatedAt: stamp };
@@ -370,10 +353,6 @@ test(
 
       refuseEntryWrite = 'closed';
       await pick(page, select, 'Dropped');
-      expect(await slot.locator('[data-entry-state-review-card]').innerText()).toContain('Planned');
-      expect(await slot.locator('[data-entry-state-review-card]').innerText()).toContain('Dropped');
-      expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
-      await slot.locator('[data-entry-state-review-card]').getByRole('button', { name: 'Save state' }).click();
       await eventually(
         async () =>
           (await slot.getByRole('alert').count()) > 0 &&
@@ -384,7 +363,7 @@ test(
       expect(await select.innerText()).not.toContain('Dropped');
       const refused = calls.find((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`)!;
       expect(refused.body).toEqual({ state: 'dropped', revision: 1 });
-      expect(refused.key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(refused.key).toMatch(/^"[0-9a-f-]{36}"$/i);
       const retry = slot.getByRole('button', { name: 'Retry state update', exact: true });
       await retry.click();
       await eventually(async () => libraryEntry?.state === 'dropped' && libraryEntry.revision === 2);
@@ -394,18 +373,10 @@ test(
       expect(retried[1]?.body).toEqual(refused.body);
 
       calls.length = 0;
-      await page.getByRole('button', { name: 'Review current state', exact: true }).click();
-      const unchanged = slot.locator('[data-entry-state-review-card]');
-      expect(await unchanged.innerText()).toContain('Dropped');
-      await unchanged.getByRole('button', { name: 'Confirm no change', exact: true }).click();
-      expect(await slot.locator('[data-entry-state-no-change-result]').innerText()).toBe(
-        'No change made. No request was sent.',
-      );
+      await pick(page, select, 'Dropped');
+      expect(await slot.locator('[data-entry-state-review-card]').count()).toBe(0);
       expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
-
       await pick(page, select, 'In progress');
-      const corrected = slot.locator('[data-entry-state-review-card]');
-      await corrected.getByRole('button', { name: 'Save state', exact: true }).click();
       await eventually(
         async () =>
           libraryEntry?.state === 'in_progress' &&
@@ -413,78 +384,74 @@ test(
           (await select.innerText()).includes('In progress'),
       );
       const put = calls.find((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`)!;
-      expect(put.key).toMatch(/^[0-9a-f-]{36}$/i);
-      expect(put.body).toEqual({ state: 'in_progress', revision: 1 });
+      expect(put.key).toMatch(/^"[0-9a-f-]{36}"$/i);
+      expect(put.body).toEqual({ state: 'in_progress', revision: 2 });
 
       await select.click();
       const list = page.getByRole('listbox');
       const names = await list.getByRole('option').allInnerTexts();
-      expect(names.at(-1)).toBe('Remove from library');
+      expect(names.at(-1)).toBe('Manage viewing status');
       expect(await list.locator('[data-slot=select-separator]').count()).toBe(1);
       await page.keyboard.press('Escape');
 
       libraryEntry = { ...libraryEntry!, state: 'completed', revision: 8, updatedAt: stamp };
       calls.length = 0;
       await pick(page, select, 'Paused');
-      const conflictReview = slot.locator('[data-entry-state-review-card]');
-      expect(await conflictReview.innerText()).toContain('In progress');
-      expect(await conflictReview.innerText()).toContain('Paused');
-      await conflictReview.getByRole('button', { name: 'Save state', exact: true }).click();
       await eventually(async () => (await select.innerText()).includes('Completed'));
       expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
         `PUT /v1/libraryEntries/${subjectId}`,
         `GET /v1/libraryEntries/${subjectId}`,
       ]);
       expect(calls[0]?.body).toEqual({ state: 'paused', revision: 3 });
-      expect(calls[0]?.key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(calls[0]?.key).toMatch(/^"[0-9a-f-]{36}"$/i);
       expect(new URLSearchParams(calls[1]?.query).get('view')).toBe('FULL');
       expect(calls[1]?.authorization).toMatch(/^Bearer /);
       expect(libraryEntry).toMatchObject({ state: 'completed', revision: 8 });
-      expect(await slot.getByRole('alert').innerText()).toBe('This entry changed elsewhere.');
+      expect(await slot.getByRole('alert').innerText()).toContain('This entry changed elsewhere.');
       expect(await select.innerText()).not.toContain('Paused');
-      const conflict = slot.locator('[data-entry-state-conflict]');
-      expect(await conflict.innerText()).toContain('Completed');
-      expect(await conflict.innerText()).toContain('Paused');
-      await conflict.getByRole('button', { name: 'Review this choice again', exact: true }).click();
-      const freshReview = slot.locator('[data-entry-state-review-card]');
-      expect(await freshReview.innerText()).toContain('Completed');
-      expect(await freshReview.innerText()).toContain('Paused');
+      expect(await slot.locator('[data-entry-state-conflict], [data-entry-removal-trigger]').count()).toBe(0);
+      await pick(page, select, 'Manage viewing status');
+      await page.getByRole('heading', { name: 'Manage viewing status' }).waitFor();
+      expect(new URL(page.url()).pathname).toBe(`/en/library/entries/${subjectId}`);
+      expect(await slot.locator('[data-add-to-collection]').count()).toBe(0);
+      expect(await slot.locator('[data-library-entry-state]').innerText()).toBe('Completed');
+      await pick(page, select, 'Paused');
       expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
-      await freshReview.getByRole('button', { name: 'Save state', exact: true }).click();
+      expect(await slot.locator('[data-library-entry-state]').innerText()).toBe('Completed');
+      await slot.getByRole('button', { name: 'Save changes', exact: true }).click();
       await eventually(async () => libraryEntry?.state === 'paused' && libraryEntry.revision === 9);
-
+      await eventually(async () => (await slot.locator('[data-library-entry-state]').innerText()) === 'Paused');
       calls.length = 0;
-      await pick(page, select, 'Remove from library');
+      const removeTrigger = slot.locator('[data-entry-removal-trigger]');
+      await removeTrigger.click();
       const removalReview = slot.locator('[data-entry-removal-review]');
       await removalReview.waitFor({ state: 'visible' });
       expect(await removalReview.innerText()).toContain(subject.labels.en);
       expect(await removalReview.innerText()).toContain('Paused');
-      expect(await removalReview.innerText()).toContain("only this Entry's reading state");
+      expect(await removalReview.innerText()).toContain('only your status for this item');
       expect(calls.filter((call) => call.method === 'DELETE' || call.method === 'PUT')).toHaveLength(0);
       await page.setViewportSize({ width: 390, height: 844 });
-      expect(await removalReview.getByRole('button', { name: 'Keep this Entry', exact: true }).isVisible()).toBe(true);
-      expect(await removalReview.getByRole('button', { name: 'Remove from library', exact: true }).isVisible()).toBe(
-        true,
-      );
+      expect(await removalReview.getByRole('button', { name: 'Keep status', exact: true }).isVisible()).toBe(true);
+      expect(await removalReview.getByRole('button', { name: 'Remove status', exact: true }).isVisible()).toBe(true);
       await page.setViewportSize({ width: 1280, height: 860 });
       expect(
         await removalReview
-          .getByRole('heading', { name: 'Review Entry removal', exact: true })
+          .getByRole('heading', { name: 'Remove this status?', exact: true })
           .evaluate((heading) => heading === document.activeElement),
       ).toBe(true);
-      await removalReview.getByRole('button', { name: 'Keep this Entry', exact: true }).click();
-      expect(await select.evaluate((trigger) => trigger === document.activeElement)).toBe(true);
+      await removalReview.getByRole('button', { name: 'Keep status', exact: true }).click();
+      expect(await removeTrigger.evaluate((trigger) => trigger === document.activeElement)).toBe(true);
       expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
 
-      await pick(page, select, 'Remove from library');
+      await removeTrigger.click();
       const reopenedReview = slot.locator('[data-entry-removal-review]');
       await reopenedReview.waitFor({ state: 'visible' });
       expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
-      await reopenedReview.getByRole('button', { name: 'Remove from library', exact: true }).click();
+      await reopenedReview.getByRole('button', { name: 'Remove status', exact: true }).click();
       await eventually(async () => libraryEntry === null && (await select.innerText()).includes('Add to library'));
       const remove = calls.find((call) => call.method === 'DELETE' && call.path === `/v1/libraryEntries/${subjectId}`)!;
       expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
-      expect(remove.key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(remove.key).toMatch(/^"[0-9a-f-]{36}"$/i);
       expect(remove.query).toContain('revision=9');
     } finally {
       await closeContext(page.context());
@@ -501,7 +468,7 @@ test(
       subjectId,
       state: 'planned',
       revision: 6,
-      incarnationId: 'entry-incarnation-6',
+      incarnationId: '0192f3a0-6c1e-7b2a-9d4e-000000000106',
       createdAt: stamp,
       updatedAt: stamp,
     };
@@ -509,17 +476,21 @@ test(
     const { page } = await open(`/en/subjects/${subjectId}`);
     try {
       const slot = librarySlot(page);
-      const select = stateControl(slot);
-      await pick(page, select, 'Remove from library');
+      await pick(page, stateControl(slot), 'Manage viewing status');
+      await slot.locator('[data-entry-removal-trigger]').click();
       const review = slot.locator('[data-entry-removal-review]');
-      await review.getByRole('button', { name: 'Remove from library', exact: true }).click();
+      await review.getByRole('button', { name: 'Remove status', exact: true }).click();
       const retry = slot.locator('[data-entry-removal-retry]');
       await retry.waitFor({ state: 'visible' });
       expect(await slot.getByRole('status').innerText()).toContain('Removal is not confirmed');
-      expect(libraryEntry).toMatchObject({ state: 'planned', revision: 6, incarnationId: 'entry-incarnation-6' });
+      expect(libraryEntry).toMatchObject({
+        state: 'planned',
+        revision: 6,
+        incarnationId: '0192f3a0-6c1e-7b2a-9d4e-000000000106',
+      });
       const first = calls.find((call) => call.method === 'DELETE' && call.path === `/v1/libraryEntries/${subjectId}`)!;
       expect(new URLSearchParams(first.query).get('revision')).toBe('6');
-      expect(new URLSearchParams(first.query).get('incarnationId')).toBe('entry-incarnation-6');
+      expect(new URLSearchParams(first.query).get('incarnationId')).toBe('0192f3a0-6c1e-7b2a-9d4e-000000000106');
 
       await retry.click();
       await eventually(async () => libraryEntry === null);
@@ -532,7 +503,7 @@ test(
       expect(removals[1]?.body).toBe(removals[0]?.body);
       expect(removals[1]?.authorization).toBe(removals[0]?.authorization);
       expect(removals[1]?.csrfToken).toBe(removals[0]?.csrfToken);
-      expect(await slot.getByRole('status').innerText()).toContain('No Undo receipt was supplied');
+      expect(await slot.getByRole('status').innerText()).toContain('Undo is not available.');
     } finally {
       await closeContext(page.context());
     }
