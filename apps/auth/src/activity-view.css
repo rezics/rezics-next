@@ -1,0 +1,25 @@
+.auth-card:has(.auth-activity) {
+  width: min(100%, 64rem);
+}
+
+.auth-activity,
+.activity-workspace {
+  display: grid;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.auth-activity {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 60rem) {
+  .activity-jump {
+    display: none;
+  }
+
+  .activity-workspace {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    gap: 2rem;
+  }
+}
