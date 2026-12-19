@@ -13,7 +13,7 @@ async function validateLineage(s: Session, id: string, revisions: Revision[]) {
     const visible = await s.tx.rows<{ id: string; item: string }>(
       `SELECT r.id, r.item FROM vault_revisions r WHERE r.vault=$1 AND r.id=ANY($2::uuid[])
          AND EXISTS (SELECT 1 FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id
-           WHERE b.vault=r.vault AND b.revision=r.id AND g.recipient=$3 AND b.box IS NOT NULL)`,
+           WHERE b.vault=r.vault AND b.seq=r.seq AND b.ordinal=r.ordinal AND g.recipient=$3 AND b.box IS NOT NULL)`,
       id,
       requested,
       s.actor,
@@ -145,14 +145,17 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     seq,
     JSON.stringify(revisions),
   );
-  const keys = revisions.flatMap((r) => r.keys.map((k) => ({ revision: r.id, item: r.item, ...k })));
+  const keys = revisions.flatMap((r, index) =>
+    r.keys.map(({ recipient, box }) => ({ ordinal: index + 1, item: r.item, recipient, box })),
+  );
   await s.tx.rows(
-    `INSERT INTO vault_boxes (vault,revision,access_id,box)
-     SELECT $1,k.revision,g.id,k.box
-     FROM jsonb_to_recordset($2::jsonb) k(revision uuid,item uuid,recipient uuid,box text)
+    `INSERT INTO vault_boxes (vault,seq,ordinal,access_id,box)
+     SELECT $1,$3,k.ordinal,g.id,k.box
+     FROM jsonb_to_recordset($2::jsonb) k(ordinal bigint,item uuid,recipient uuid,box text)
      JOIN vault_grants g ON g.vault=$1 AND g.recipient=k.recipient AND (g.item IS NULL OR g.item=k.item)`,
     id,
     JSON.stringify(keys),
+    seq,
   );
   await audit(s, id, 'commit', batch.id);
   return { seq };
@@ -215,8 +218,10 @@ export async function membership(
     );
     requireThat(access, 409);
     await s.tx.rows(
-      `INSERT INTO vault_boxes (vault,revision,access_id,box)
-       SELECT $1,revision,$2,box FROM jsonb_to_recordset($3::jsonb) AS incoming(revision uuid,box text)`,
+      `INSERT INTO vault_boxes (vault,seq,ordinal,access_id,box)
+       SELECT r.vault,r.seq,r.ordinal,$2,incoming.box
+       FROM jsonb_to_recordset($3::jsonb) AS incoming(revision uuid,box text)
+       JOIN vault_revisions r ON r.vault=$1 AND r.id=incoming.revision`,
       id,
       access.id,
       JSON.stringify(boxes),
@@ -224,9 +229,9 @@ export async function membership(
     // History includes erased nodes, so parents of erased heads never look current again.
     if (member.history)
       await s.tx.rows(
-        `INSERT INTO vault_boxes (vault,revision,access_id)
-       SELECT vault,id,$2 FROM vault_revisions WHERE vault=$1 AND ciphertext IS NULL
-         AND ($3::uuid IS NULL OR item=$3)`,
+        `INSERT INTO vault_boxes (vault,seq,ordinal,access_id)
+         SELECT vault,seq,ordinal,$2 FROM vault_revisions WHERE vault=$1 AND ciphertext IS NULL
+           AND ($3::uuid IS NULL OR item=$3)`,
         id,
         access.id,
         item,

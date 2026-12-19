@@ -16,27 +16,37 @@ type Change = Omit<Commit, 'revisions'> & {
 export async function changes(s: Session, id: string, after: number, epoch: number): Promise<Page> {
   const v = await lockVault(s, id, 'read');
   requireThat(epoch === v.epoch && after <= v.head, 409);
-  // Hidden revisions cost no bytes. Even a completely filtered range advances by up to 64.
-  const end = Math.min(after + 64, v.head);
+  // Each grant can contribute at most the first 64 distinct commits plus one lookahead.
+  // Merge those positions before loading envelopes. A gap can extend to the vault head.
   // Measure stored base64 without fetching the payload. Reserve space for the page header,
   // each commit and revision's JSON fields, and each parent UUID. Always fit one visible commit.
   const rows = await s.tx.rows<Change>(
-    `WITH visible AS MATERIALIZED (
-       SELECT r.id, r.seq, mine.box,
-              320 + 40::bigint * cardinality(r.parents)
-                + COALESCE(octet_length(r.ciphertext),0) + COALESCE(octet_length(mine.box),0) AS bytes
-       FROM vault_revisions r
+    `WITH candidates AS MATERIALIZED (
+       SELECT g.id AS access_id, hit.seq FROM vault_grants g
        CROSS JOIN LATERAL (
-         SELECT b.box FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id
-         WHERE b.vault=r.vault AND b.revision=r.id AND g.recipient=$2 ORDER BY g.id DESC LIMIT 1
-       ) mine
-       WHERE r.vault=$1 AND r.seq>$3 AND r.seq<=$4
+         SELECT DISTINCT b.seq FROM vault_boxes b
+         WHERE b.vault=$1 AND b.access_id=g.id AND b.seq>$3
+         ORDER BY b.seq LIMIT 65
+       ) hit
+       WHERE g.vault=$1 AND g.recipient=$2
+     ), horizon AS (
+       SELECT COALESCE((SELECT DISTINCT seq FROM candidates ORDER BY seq OFFSET 64 LIMIT 1) - 1, $4::bigint) AS last_seq
+     ), visible AS MATERIALIZED (
+       SELECT DISTINCT ON (r.seq,r.ordinal) r.id, r.seq, b.box,
+              320 + 40::bigint * cardinality(r.parents)
+                + COALESCE(octet_length(r.ciphertext),0) + COALESCE(octet_length(b.box),0) AS bytes
+       FROM candidates k
+       JOIN vault_boxes b ON b.vault=$1 AND b.access_id=k.access_id AND b.seq=k.seq
+       JOIN vault_revisions r ON r.vault=b.vault AND r.seq=b.seq AND r.ordinal=b.ordinal
+       WHERE k.seq<=(SELECT last_seq FROM horizon)
+       ORDER BY r.seq,r.ordinal,k.access_id DESC
      ), sizes AS (
        SELECT seq, row_number() OVER (ORDER BY seq) AS visible_index,
               sum(sum(bytes) + 320) OVER (ORDER BY seq) AS total
        FROM visible GROUP BY seq
      ), boundary AS (
-       SELECT COALESCE(min(seq) - 1, $4::bigint) AS last_seq FROM sizes WHERE visible_index>1 AND total>$5
+       SELECT COALESCE(min(seq) - 1, (SELECT last_seq FROM horizon)) AS last_seq
+       FROM sizes WHERE visible_index>1 AND total>$5
      )
      SELECT boundary.last_seq::float8 AS next, c.seq::float8, c.id, c.actor, c.device, c.created,
             c.recorded, r.id AS revision, r.item, r.parents, r.restored_from AS "restoredFrom",
@@ -48,7 +58,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
     id,
     s.actor,
     after,
-    end,
+    v.head,
     pageBytes - 128,
   );
   const commits: Commit[] = [];
@@ -68,5 +78,5 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
       keys: row.box ? [{ recipient: s.actor, box: row.box }] : [],
     });
   }
-  return { commits, next: rows[0]?.next ?? end, head: v.head, epoch };
+  return { commits, next: rows[0]?.next ?? v.head, head: v.head, epoch };
 }

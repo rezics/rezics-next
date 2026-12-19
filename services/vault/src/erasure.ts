@@ -56,9 +56,9 @@ async function apply(s: Session, entry: Receipt) {
   // Keep edges and prior visibility, without any ciphertext or decryption envelope.
   await s.tx.rows(
     `WITH purged AS (
-       UPDATE vault_revisions SET ciphertext=NULL,is_head=false WHERE vault=$1 AND ${field}=$2 RETURNING id
+       UPDATE vault_revisions SET ciphertext=NULL,is_head=false WHERE vault=$1 AND ${field}=$2 RETURNING seq,ordinal
      )
-     UPDATE vault_boxes SET box=NULL WHERE vault=$1 AND revision IN (SELECT id FROM purged)`,
+     UPDATE vault_boxes SET box=NULL WHERE vault=$1 AND (seq,ordinal) IN (SELECT seq,ordinal FROM purged)`,
     vault,
     target,
   );

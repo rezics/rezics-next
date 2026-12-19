@@ -138,6 +138,11 @@ Brotli decompression 23 matched the web distribution byte for byte. The HTML mat
 normalizing whitespace between tags, doctype case, empty attributes and self-closing tags.
 Windows evidence covers compilation and dependency inspection only.
 
+Service candidate `166934ddbf288` used a fresh PostgreSQL 18.3 database and the same web
+distribution from `d0e8a94ea1f4a`. Browser recovery, resumable history, attachment delivery
+and team editing passed, including replay of an erasure from a database backup made on this
+schema. The backup walk did not use a dump from a prior schema.
+
 The Linux driver starts its private bus inside Xvfb so activated GTK services see the display.
 During startup and unlock, a WebKit repaint could invalidate a child between enumeration and
 lookup. The driver rescans the accessibility tree on a missing node or bus error within the
@@ -193,7 +198,8 @@ pair of disconnected recovery copies and a separate recipient.
 | Publish a backlog | With 80 ms added before each upload, the [history walk](../../apps/vault/acceptance/history.mjs) took 676 ms from the first upload to Synced for 66 edits in groups of 32, 32 and 2. The earlier web build took 6,724 ms in 66 requests. All commits have distinct recorded times and separate audit events. Drop a later two-edit receipt and recover both edits from history without a second upload. |
 | Download large files | The [attachment walk](../../apps/vault/acceptance/files.mjs) recovers three files byte for byte on a mobile-sized page. The four pages used 1,400,625, 1,399,443, 2,797,543 and 1,311 bytes. The third page contains one oversized commit. An item-only reader gets the final login in one page smaller than 8 KiB. |
 | Review incoming edits | The [three-device walk](../../apps/vault/acceptance/concurrent.mjs) holds a draft open while two other clients edit offline. One reloads offline. Check three distinct versions, keep a late version separate during a partial merge, reset a pending decision on another device and merge all remaining versions into one head. |
-| Resume a transfer | The [history walk](../../apps/vault/acceptance/history.mjs) cuts the second page of 66 commits. After reload the owner requests only the page after 64. For a member whose grant narrowed while disconnected, the client reads from zero and shows only the vault name and latest item. |
+| Resume a transfer | The [history walk](../../apps/vault/acceptance/history.mjs) cuts the second page of 66 commits. After reload the owner requests only the page after 64. For a member whose grant narrowed while disconnected, the client discards the partial transfer and retrieves only the vault name and latest item, commits 1 and 66, in a single request from zero. |
+| Skip hidden history | A separate PostgreSQL fixture at `166934ddbf288` populated 100,000 one-revision commits with placeholder payloads and called the service's page reader directly. A current-only reader received 1, 97,500 and 100,000 together. The query plan read three positions through `vault_delivery`. An item reader with 65 revisions spaced 1,500 apart received 64 then one. Reading from 97,500 returned an empty page that advanced to 100,000. Overlapping grants yielded 67 distinct revisions in two pages. This measures query behavior only. |
 | Reconcile devices | Pair a second client, edit offline, reload, then race a deletion. Both clients report the conflict. A merge leaves one head referencing both parents. Dropping a successful upload response still adds only one commit. |
 | Review and restore | Select the exact millisecond of the second commit, inspect its historical title and restore the vault. A new commit records its source. The second client receives it. |
 | Restore a selection | The [team walk](../../apps/vault/acceptance/team.mjs) grants editing with full history. The recipient compares a related item before and after deletion, restores just the linked login and leaves the related item in trash. |
