@@ -37,8 +37,9 @@ source controls and the full facts destination. The profile never opens a second
 Overview previews six qualified credits per group. More expands the current group and Sources exposes its
 inspection controls. See all opens the matching inverse Works role, including voice performances.
 Credit returns use that role's native node and validate the original assertion in the fresh window.
-Works retains exact credit visits and keyboard return. The Character page leaves
-appearance lists and contextual performances with the work previews and shared connections window.
+Works retains exact credit visits and keyboard return. A Character preview with a longer native list
+shows six works and links to Appearances. Short complete windows remain readable in place. Each work title
+carries the character overview as its return address. Contextual performances keep the shared connections window.
 Discussion follows the native work groups. The Subject projection keeps the original read plans, stream
 order, Context, qualifiers, counts and continuation.
 

@@ -562,6 +562,7 @@ function LinkSection(
   ) {
     const o = { locale: value.locale as never };
     const href = viewHref(value, view, propertyView);
+    const series = viewHref(value, 'overview');
     const more = listed.more ?? hasMore(listed.count, listed.items.length);
     return (
       <CoverCarousel
@@ -571,7 +572,9 @@ function LinkSection(
         {...(text.lang ? { titleLang: text.lang } : {})}
         items={listed.items}
         getItemKey={(item) => item.statement ?? item.id}
-        renderItem={(item) => <ItemCard item={item} value={value} />}
+        renderItem={(item) => (
+          <ItemCard item={item} value={value} returnTo={series ? series + '#subject-heading' : undefined} />
+        )}
         labels={{
           previous: m.library_subject_continuation_previous({}, o),
           next: m.library_subject_continuation_next({}, o),
@@ -611,6 +614,11 @@ function LinkSection(
   const destination = workStream ? 'works' : view;
   const href = viewHref(value, destination, propertyView);
   const currentCreditVisit = creditVisit(value, workStream ?? id, section, destination);
+  const more = props.paged !== true && (listed.more ?? hasMore(listed.count, listed.items.length));
+  const character =
+    value.readingView === 'overview' && value.subjectType === 'wd:Q95074' && !value.account && view === 'appearances'
+      ? viewHref(value, 'overview')
+      : null;
   return (
     <Preview
       slot={slot}
@@ -618,7 +626,7 @@ function LinkSection(
       title={text.text || title}
       titleLang={text.text ? text.lang : undefined}
       count={listed.count}
-      more={props.paged !== true && (listed.more ?? hasMore(listed.count, listed.items.length))}
+      more={more}
       href={workStream && href ? subjectStreamHref(href, workStream) : href}
       locale={value.locale}
     >
@@ -644,7 +652,8 @@ function LinkSection(
         />
       ) : (
         <CoverList
-          items={listed.items}
+          items={character && more && href ? listed.items.slice(0, 6) : listed.items}
+          returnTo={character ? character + '#subject-heading' : undefined}
           value={value}
           label={text.text || title}
           preview={props.paged !== true}

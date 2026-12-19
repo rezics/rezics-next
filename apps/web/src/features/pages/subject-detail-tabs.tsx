@@ -57,6 +57,9 @@ function populatedRole(page: SubjectPageData, roles: ReturnType<typeof populated
     !current?.valid ||
     current.status !== 200 ||
     !current.complete ||
+    current.cursor ||
+    current.next ||
+    current.count?.value ||
     current.rows.length ||
     current.caughtUp === false
   )

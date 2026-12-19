@@ -97,6 +97,14 @@ test('all eight locales read identity, context, one native biography, works and 
       expect(positions).toEqual([...positions].sort((a, b) => a - b));
       expect(html.split(biography[family])).toHaveLength(2);
       expect(html).toContain('The Harbour Letters');
+      if (family === 'character') {
+        const appearances = html.slice(positions[3], html.indexOf('</section>', positions[3]));
+        expect(appearances).toContain('Tide Archive short film 6');
+        expect(appearances).not.toContain('Tide Archive short film 7');
+        expect(appearances).toContain('/appearances"');
+        expect(appearances).toContain('via=' + encodeURIComponent(`/${locale}/subjects/${peopleReadingIds.character}/`));
+        expect(appearances).toContain('%23subject-heading');
+      }
       if (family === 'person') {
         expect(html).toContain('/works?node=credit-schema-director#credit-schema-director');
         expect(html).toContain('/works?node=credit-wdt-P725#credit-wdt-P725');
