@@ -61,7 +61,7 @@ function PreparedShellPreview({
       client.setQueryData(sessionQuery.queryKey, {
         state: session,
         subject: session === 'signed-in' ? 'shell-preview-member' : null,
-        csrfToken: null,
+        csrfToken: session === 'signed-in' ? 'story-csrf-token' : null,
       });
     }
     if (count) {
@@ -304,13 +304,17 @@ export const FoldedCommunities: Story = {
     const utilities = navigation.querySelector<HTMLElement>('[data-shell-utilities]')!;
     await userEvent.click(utilities.querySelector('summary')!);
     const discover = within(utilities);
-    await expect(discover.getByRole('link', { name: m.discover_by_type() })).toHaveAttribute(
+    await expect(surface.getByRole('link', { name: m.discover_by_type() })).toHaveAttribute(
       'href',
       `/${getLocale()}/discover`,
     );
-    await expect(discover.getByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
+    await expect(surface.getByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
       'href',
       `/${getLocale()}/discussions`,
+    );
+    await expect(discover.getByRole('link', { name: m.collection_discovery_nav() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/collections`,
     );
     await expect(discover.getByRole('link', { name: m.wikidesk_title() })).toHaveAttribute(
       'href',
@@ -330,9 +334,10 @@ export const FoldedCommunities: Story = {
     await expect(within(realms).queryByRole('link', { name: m.following_kind_realm() })).toBeNull();
     await expect(surface.queryByRole('link', { name: m.nav_search() })).toBeNull();
 
-    const toggle = zones.querySelector('summary')!;
+    const toggle = within(zones).getByRole('button', { name: m.following_kind_zone() });
     await userEvent.click(toggle);
     await expect(zone).not.toBeVisible();
+    await expect(within(zones).getByRole('link', { name: m.rw_zones_all() })).toBeVisible();
     await expect(realm).toBeVisible();
     if (compactPhone()) {
       await userEvent.keyboard('{Escape}');
@@ -340,7 +345,10 @@ export const FoldedCommunities: Story = {
       const reopened = await within(document.body).findByRole('navigation', {
         name: m.shell_navigation(),
       });
-      await expect(reopened.querySelector('[data-shell-navigation-group="zones"]')).not.toHaveAttribute('open');
+      await expect(within(reopened).getByRole('button', { name: m.following_kind_zone() })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
     } else {
       await userEvent.click(toggle);
       await expect(zone).toBeVisible();
@@ -355,8 +363,14 @@ export const FoldedCommunities: Story = {
   },
 };
 export const CreationActions: Story = {
+  render: () => <ShellPreview session="signed-in" />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
+    await expect(await menu.findByRole('link', { name: m.studio_workspace_create() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/studio?section=create`,
+    );
+    await expect(menu.getByRole('link', { name: m.shell_global_discussion() })).toBeVisible();
     await expect(await menu.findByRole('link', { name: m.library_collection_new() })).toHaveAttribute(
       'href',
       `/${getLocale()}/collections/new`,

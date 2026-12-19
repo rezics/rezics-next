@@ -160,9 +160,10 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
         label="Account tools"
       />,
     );
-    for (const destination of ['/library/collections', '/orders', '/drafts', '/studio', '/moderation/workbench'])
+    for (const destination of ['/orders', '/moderation/workbench'])
       expect(tools).toContain(`href="/en${destination}"`);
-    expect(tools).not.toContain('href="/en/inbox"');
+    for (const path of ['/library/collections', '/inbox', '/studio', '/drafts', '/knowledge'])
+      expect(tools).not.toContain(`href="/en${path}"`);
     const visitor = html(
       <NavigationProvider>
         <NavigationLinks
@@ -174,6 +175,8 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
       </NavigationProvider>,
     );
     expect(visitor).toContain('Home');
+    expect(visitor).toContain('href="/en/discover"');
+    expect(visitor).toContain('href="/en/discussions"');
     for (const destination of [
       '/books',
       '/search',
@@ -194,8 +197,8 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
         />,
       );
       expect(discover.match(/href="[^"]+"/g)).toEqual([
-        'href="/en/discover"',
-        'href="/en/discussions"',
+        'href="/en/atlases"',
+        'href="/en/benchmarks"',
         'href="/en/catalogue"',
       ]);
       expect(discover).toContain('href="/en/catalogue" aria-current="page"');
@@ -221,13 +224,13 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
     const activeRealm = renderedDocument(communities).querySelector('a[href="/en/realms/reading"][aria-current="page"]');
     expect(activeRealm?.textContent).toContain('Reading together');
     expect(communities.match(/data-slot="avatar"/g)).toHaveLength(3);
-    const [zones, realms] = communities.match(/<details[\s\S]*?<\/details>/gu) ?? [];
-    expect(zones).toContain('data-shell-navigation-group="zones"');
+    const sidebar = renderedDocument(communities);
+    const zones = sidebar.querySelector('[data-shell-navigation-group="zones"]')!.outerHTML;
+    const realms = sidebar.querySelector('[data-shell-navigation-group="realms"]')!.outerHTML;
     expect(zones).not.toContain('href="/en/zones"');
     expect(zones).toContain('href="/en/zones/field-notes"');
     expect(zones).not.toContain('Reading together');
     expect(zones).toContain('href="/en/zones/realm-directory"');
-    expect(realms).toContain('data-shell-navigation-group="realms"');
     expect(realms).not.toContain('href="/en/realms/directory"');
     expect(realms).toContain('Reading together');
     expect(zones?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=zone"');
@@ -237,6 +240,7 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
     expect(empty).toContain('href="/en/library/following?kind=zone"');
     expect(empty).toContain('href="/en/library/following?kind=realm"');
     expect(empty).not.toContain('role="status"');
+    expect(renderedDocument(empty).querySelector('[data-shell-navigation-group="zones"] button')).toBeNull();
     const partial = html(
       <SideNav pathname="/en" unavailable items={[{ id: 'z', kind: 'zone', title: 'Atlas', path: '/zones/z' }]} />,
     );

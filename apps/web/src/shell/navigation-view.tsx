@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTemplateMode } from '../templates/api';
+import { useSession } from '../session/query';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { threadsNavigation } from '../threads/navigation';
@@ -100,6 +101,7 @@ export const defaultNavigation = createNavigation([
     group: 'primary',
     order: 25,
     href: '/catalogue',
+    match: 'prefix',
     label: ({ locale }) => m.wikidesk_title({}, { locale }),
     icon: BookOpen,
   },
@@ -177,7 +179,7 @@ export const defaultNavigation = createNavigation([
     group: 'personal',
     order: 16,
     href: '/studio',
-    label: ({ locale }) => m.own_drafts_open_studio({}, { locale }),
+    label: ({ locale }) => m.studio_title({}, { locale }),
     icon: FilePenLine,
     signedIn: true,
     match: 'prefix',
@@ -307,6 +309,11 @@ function TemplateNavigation({
   return children(entry);
 }
 
+function StudioDraftEntry({ children }: { children: ReactNode }) {
+  const session = useSession();
+  return session.state === 'signed-in' && session.csrfToken ? children : null;
+}
+
 function NavigationEntry({
   entry,
   children,
@@ -314,6 +321,7 @@ function NavigationEntry({
   entry: ResolvedNavigationEntry;
   children: (entry: ResolvedNavigationEntry) => ReactNode;
 }) {
+  if (entry.id === 'shell.studio-draft') return <StudioDraftEntry>{children(entry)}</StudioDraftEntry>;
   if (entry.id === 'templates.gallery' || entry.id === 'templates.create')
     return <TemplateNavigation entry={entry}>{children}</TemplateNavigation>;
   return entry.operation ? <OperationEntry entry={entry}>{children}</OperationEntry> : children(entry);
@@ -327,13 +335,17 @@ export function NavigationLink({
   locale,
   clientRoute = false,
   menu = false,
+  search,
 }: {
   entry: ResolvedNavigationEntry;
   locale: NavigationVisit['locale'];
   clientRoute?: boolean;
   menu?: boolean;
+  search?: Record<string, string>;
 }) {
-  const className = menu ? 'ui-menu-row' : shellNavigationLinkClass;
+  const className = menu
+    ? 'ui-menu-row aria-[current=page]:bg-accent aria-[current=page]:font-semibold'
+    : shellNavigationLinkClass;
   const Icon = entry.icon;
   const current = entry.current ? 'page' : undefined;
   const content = (
@@ -357,10 +369,18 @@ export function NavigationLink({
       </span>
     );
   }
+  // These two creation routes use fixed, single-valued query contracts. Other
+  // contributed addresses keep their exact native query and fragment.
+  const query =
+    entry.id === 'shell.studio-draft' || entry.id === 'templates.create'
+      ? Object.fromEntries(new URLSearchParams(entry.path.split('?')[1]))
+      : search;
+  const path = query ? (entry.path.split('?')[0] as `/${string}`) : entry.path;
   return (
     <ShellPathLink
       href={entry.href}
-      path={clientRoute && !/[?#]/.test(entry.path) ? entry.path : undefined}
+      path={clientRoute && !/[?#]/.test(path) ? path : undefined}
+      search={query}
       aria-current={current}
       className={className}
     >

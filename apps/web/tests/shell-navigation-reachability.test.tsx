@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
@@ -14,6 +15,7 @@ import { siteNavigation as contributions } from '../src/shell/site-navigation';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const viewer = await import('../src/session/query');
 const exposure = await import('../src/kernel/exposure');
 const { NavigationLinks, NavigationProvider, defaultNavigation } = await import('../src/shell/navigation-view');
 const { PhoneCreationLinks } = await import('../src/shell/phone-navigation');
@@ -71,6 +73,7 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
   const operation = spyOn(exposure, 'useOperation').mockImplementation((id) =>
     exposure.operationIsAdmitted(id, admitted),
   );
+  const access = spyOn(viewer, 'useSession').mockReturnValue({ state: 'signed-in', subject: 'reader', csrfToken: null });
   const ui = (session: NavigationSession, phone = false) => (
     <NavigationProvider contributions={contributions}>
       {phone ? (
@@ -110,7 +113,22 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
     }
     admitted = Object.keys(gates);
     assert('signed-in', targets);
+
+    const menu = (returnTo: string) =>
+      renderToString(
+        <NavigationProvider contributions={contributions}>
+          <PhoneCreationLinks pathname={returnTo.split('?')[0]!} session="signed-in" returnTo={returnTo} />
+        </NavigationProvider>,
+      );
+    const discussion = `/en/discussions/new/${PAGE_GLOBAL_CONTEXT}?returnTo=`;
+    const listing = '/en/discussions?sort=hot&cursor=next%2Fpage';
+    expect(menu(listing)).toContain(discussion + encodeURIComponent(listing));
+    expect(menu('/en/realms/example')).toContain(discussion + '%2Fen%2Fdiscussions');
+    expect(menu(listing)).not.toContain('/en/studio?section=create');
+    access.mockReturnValue({ state: 'signed-in', subject: 'reader', csrfToken: 'current' });
+    expect(menu('/en/studio?section=create')).toContain('href="/en/studio?section=create" aria-current="page"');
   } finally {
+    access.mockRestore();
     hydration.mockRestore();
     operation.mockRestore();
   }
