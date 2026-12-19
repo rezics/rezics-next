@@ -111,6 +111,7 @@ await fixture(
 
       await click(source, 'Settings');
       await save(source, 'After export');
+      await click(source, 'Back to items');
       await shown(source, 'Synced');
       second.link();
       assert.equal(ctx.sql('SELECT count(*) FROM vault_devices'), '1');
@@ -128,8 +129,9 @@ await fixture(
         const start = performance.now();
         await click(dialog(writer), 'Save');
         await reader.getByRole('button', { name: new RegExp(label) }).waitFor();
-        await shown(writer, 'Synced');
         delivery.push(Math.round(performance.now() - start));
+        await shown(writer, 'Synced');
+        await click(writer, 'Back to items');
       }
       assert.equal(ctx.sql('SELECT count(DISTINCT device) FROM vault_commits'), '2');
       assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '10');
