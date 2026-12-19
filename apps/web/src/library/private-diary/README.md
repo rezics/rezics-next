@@ -10,6 +10,10 @@ coverage. Compare months opens the reported year’s twelve months and unallocat
 year matches. The whole-year link returns from a month to its totals. A failed summary offers a visible
 retry. If the page also failed, the page retry refreshes both reads.
 
+Direct visits return to the localized Library by default. A supplied safe caller survives period and page changes.
+On wide screens the timeline leads beside the totals. On narrow screens the period precedes the timeline.
+Each occurrence opens its recording details directly. The separate session link still requires read permission.
+
 Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
 identifiers, revisions and the private assessment. The member’s reported dates never reorder entries.
 The page size and response budget remain transport limits.

@@ -461,7 +461,9 @@ export function CurrentProgressDetail({
     return (
       <article className="max-w-4xl space-y-6">
         <PageHeading>{m.library_progress_heading()}</PageHeading>
-        <p role="status">{m.library_progress_unavailable()}</p>
+        <p role="status">
+          {query.isFetching && viewer && allowed ? m.library_progress_discovery_loading() : m.library_progress_unavailable()}
+        </p>
         <Link to="/library/progress" search={{}} className={buttonClass}>
           {m.library_progress_return_to_progress()}
         </Link>
@@ -840,18 +842,14 @@ export function ProgressSessionPage({
   );
 }
 
-function ProgressSessionReturnControls({
+function SessionChapter({
   session,
-  returnContext,
   originating,
 }: {
   session: ProgressSessionView;
-  returnContext?: ProgressReturnContext | undefined;
   originating?: ProgressDetailOrigin | undefined;
 }) {
   const locale = getLocale();
-  const diary = historyReturn(useLocation().search.history);
-  const listable = exposure.useOperation('progress_session.list');
   const chapterHref = session.hostedSource
     ? hostedCheckpointHref({ ...session.hostedSource, subjectId: session.subjectId }, locale, hostedBookHref)
     : undefined;
@@ -877,9 +875,12 @@ function ProgressSessionReturnControls({
     return () => window.cancelAnimationFrame(frame);
   }, [chapterReturn, originating]);
   function openChapter(event: MouseEvent<HTMLAnchorElement>) {
+    if (originating && !originating.isCurrent()) {
+      event.preventDefault();
+      return;
+    }
     if (
       !chapterReturn ||
-      !originating?.isCurrent() ||
       event.defaultPrevented ||
       event.button !== 0 ||
       event.altKey ||
@@ -891,6 +892,31 @@ function ProgressSessionReturnControls({
     const history = event.currentTarget.ownerDocument.defaultView?.history;
     if (history) replaceChapterReturn(history, chapterReturn);
   }
+  return chapterHref ? (
+    <a
+      ref={chapterLink}
+      href={chapterHref}
+      hrefLang={session.hostedSource?.bodyLanguage}
+      className={cn(buttonVariants(), 'ui-control')}
+      onClick={openChapter}
+    >
+      {m.book_reader_open_chapter()}
+    </a>
+  ) : null;
+}
+
+function ProgressSessionReturnControls({
+  session,
+  returnContext,
+  originating,
+}: {
+  session: ProgressSessionView;
+  returnContext?: ProgressReturnContext | undefined;
+  originating?: ProgressDetailOrigin | undefined;
+}) {
+  const locale = getLocale();
+  const diary = historyReturn(useLocation().search.history);
+  const listable = exposure.useOperation('progress_session.list');
   const context =
     returnContext &&
     returnContext.locale === locale &&
@@ -949,16 +975,6 @@ function ProgressSessionReturnControls({
           {m.library_progress_new_session()}
         </Link>
       </Exposure>
-      {chapterHref ? (
-        <a
-          ref={chapterLink}
-          href={chapterHref}
-          className={cn(buttonVariants(), 'ui-control')}
-          onClick={openChapter}
-        >
-          {m.book_reader_open_chapter()}
-        </a>
-      ) : null}
       {subjectReturn ? (
         <a href={subjectReturn} className={returnLink}>
           {m.library_progress_return_to_subject()}
@@ -1940,6 +1956,7 @@ function SessionEditor({
 
   const taskActions = (
     <>
+      <SessionChapter session={session} originating={originating} />
       {session.state === 'active' ? (
         <>
           {offered || sessionHasIndependentMeasures(session) ? (

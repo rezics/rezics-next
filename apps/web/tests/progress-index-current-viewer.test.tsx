@@ -678,6 +678,7 @@ test('owner discovery shows sign-in after Kernel refuses the current credential'
     await h.address({});
     expect(new URL(listCall('A').request.url).pathname).toBe('/v1/progressSessionDiscovery');
     expect(h.host.textContent).toContain(m.library_progress_discovery_signed_out());
+    expect(h.host.querySelector('a[href="/auth/sign-in?return_to=%2Fen%2Flibrary%2Fprogress"]')).not.toBeNull();
     expect(h.host.textContent).not.toContain('A private');
     expect(h.host.querySelector(`a[href="/en/library/progress/${id(20)}"]`)).toBeNull();
   } finally {
