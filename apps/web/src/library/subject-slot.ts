@@ -36,6 +36,7 @@ export type SubjectSlotEntry = {
   subjectId: string;
   state: LibraryEntryStateRead;
   revision: number;
+  updatedAt?: string;
   incarnationId?: string | null | undefined;
 };
 
@@ -120,7 +121,6 @@ export type SubjectPublicCollectionsResult = {
   count: ExactPublicCount;
 };
 
-type EntryResult = { libraryEntry: SubjectSlotEntry & { subject?: { type?: string } | null } };
 export type SubjectSlotSession =
   | { state: 'signed-in'; subject: string; csrfToken: string | null; authorization: string }
   | { state: 'signed-out'; csrfToken: null }
@@ -148,17 +148,68 @@ export async function readSubjectSlotSession(
   }
 }
 
-async function readEntry(
+/** A missing Entry is a valid first save. A failed read must never offer a blind write. */
+export async function readSubjectSlotEntry(
   client: KernelClient,
   subjectId: string,
   authorization: string,
-): Promise<(SubjectSlotEntry & { subject?: { type?: string } | null }) | null> {
-  const result = await client.libraryEntries({ subjectId }).get({
-    query: libraryFullQuery(),
-    headers: { authorization },
+  options: { exposure?: ReturnType<typeof readSlotExposure>; signal?: AbortSignal } = {},
+) {
+  const { signal } = options;
+  const exposure = await (options.exposure ?? readSlotExposure(client, authorization, signal));
+  signal?.throwIfAborted();
+  if (exposure.entryClosed) return { state: 'closed', value: null } as const;
+  try {
+    const result = await client.libraryEntries({ subjectId }).get({
+      query: libraryFullQuery(),
+      headers: { authorization },
+      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
+    });
+    if (result.status === 404) return { state: 'ready', value: null } as const;
+    if (result.status === 401) return { state: 'signed-out', value: null } as const;
+    const entry = readLibraryResult(result).libraryEntry;
+    if (
+      entry?.subjectId !== subjectId ||
+      typeof entry.state !== 'string' ||
+      !entry.state ||
+      !Number.isSafeInteger(entry.revision) ||
+      entry.revision < 1
+    )
+      return { state: 'unavailable', value: null } as const;
+    return { state: 'ready', value: entry } as const;
+  } catch (error) {
+    signal?.throwIfAborted();
+    return { state: isPlatformClosedError(error) ? 'closed' : 'unavailable', value: null } as const;
+  }
+}
+
+export async function presentSubjectSlotEntry(
+  identity: Extract<SubjectSlotSession, { state: 'signed-in' }>,
+  subjectId: string,
+  entry: SubjectSlotEntry | null,
+  type: string | undefined,
+  locale = requestLocale() ?? 'en',
+) {
+  const provenance = {
+    viewer: identity.subject,
+    csrfToken: identity.csrfToken,
+    subjectId,
+    readId: crypto.randomUUID(),
+  };
+  if (!type) return { provenance, stateOptions: [] };
+  const release = await readRelease().catch(() => undefined);
+  if (!release) return { provenance, stateOptions: [] };
+  const stateOptions = libraryStateOptions(release, type, locale).map((choice) => {
+    const role = libraryStateRole(release, type, choice.id);
+    return role ? { ...choice, role } : choice;
   });
-  if (result.status === 404) return null;
-  return readLibraryResult<EntryResult>(result as never).libraryEntry;
+  return {
+    provenance,
+    stateOptions,
+    ...(entry
+      ? { entryStateLabel: libraryStateLabel(release, type, entry.state, locale)?.text ?? m.library_other() }
+      : {}),
+  };
 }
 
 async function readPublicCollections(
@@ -231,9 +282,12 @@ export async function loadSubjectPublicCollections(
   }
 }
 
-async function readSlotExposure(client: KernelClient, authorization: string) {
+async function readSlotExposure(client: KernelClient, authorization: string, signal?: AbortSignal) {
   try {
-    const result = await client.platform.exposure.get({ headers: { authorization } });
+    const result = await client.platform.exposure.get({
+      headers: { authorization },
+      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
+    });
     const groups = result.data?.admitted;
     // Only an explicit omission can save the point read. A failed discovery still takes the native path.
     const entryClosed =
@@ -351,22 +405,15 @@ export async function loadSubjectLibrarySlot(
   const [identity, publicResult] = await Promise.all([identityPromise, publicPromise]);
   let entryAvailable = false;
   let entry: SubjectSlotEntry | null = null;
-  let entryType = subjectType;
-  let stateOptions: SubjectStateChoice[] = [];
-  let entryStateLabel: string | undefined;
+  let presentation: Pick<SubjectLibrarySlotData, 'provenance' | 'stateOptions' | 'entryStateLabel'> = {
+    stateOptions: [],
+  };
   let collections: SubjectSlotCollection[] | null = null;
   let collectionsNext: string | null = null;
   let collectionsLoaded = false;
   let labels: SubjectLabel[] | null = null;
   if (identity.state === 'signed-in') {
-    const entryPromise = identity.exposure.then(({ entryClosed }) =>
-      entryClosed
-        ? { available: false as const, value: null }
-        : readEntry(client, subjectId, identity.authorization).then(
-            (value) => ({ available: true as const, value }),
-            () => ({ available: false as const, value: null }),
-          ),
-    );
+    const entryPromise = readSubjectSlotEntry(client, subjectId, identity.authorization, { exposure: identity.exposure });
     const collectionPromise =
       loadCollections && identity.subject
         ? readCollections(client, identity.subject, identity.authorization).then(
@@ -380,22 +427,14 @@ export async function loadSubjectLibrarySlot(
       collectionPromise,
       labelsPromise,
     ]);
-    entryAvailable = entryResult.available;
+    entryAvailable = entryResult.state === 'ready';
     entry = entryResult.value;
-    entryType ??= entryResult.value?.subject?.type;
-    if (entryType) {
-      const release = await readRelease().catch(() => undefined);
-      if (release) {
-        const locale = requestLocale() ?? 'en';
-        const type = entryType;
-        stateOptions = libraryStateOptions(release, type, locale).map((choice) => {
-          const role = libraryStateRole(release, type, choice.id);
-          return role ? { ...choice, role } : choice;
-        });
-        if (entry)
-          entryStateLabel = libraryStateLabel(release, entryType, entry.state, locale)?.text ?? m.library_other();
-      }
-    }
+    presentation = await presentSubjectSlotEntry(
+      identity,
+      subjectId,
+      entry,
+      subjectType ?? entryResult.value?.subject?.type,
+    );
     collectionsLoaded = collectionResult.loaded;
     collections = collectionResult.value?.collections ?? null;
     collectionsNext = collectionResult.value?.next ?? null;
@@ -422,20 +461,9 @@ export async function loadSubjectLibrarySlot(
   return {
     session: identity.state,
     csrfToken: identity.csrfToken,
-    ...(identity.state === 'signed-in'
-      ? {
-          provenance: {
-            viewer: identity.subject,
-            csrfToken: identity.csrfToken,
-            subjectId,
-            readId: crypto.randomUUID(),
-          },
-        }
-      : {}),
+    ...presentation,
     entryAvailable,
     entry,
-    stateOptions,
-    ...(entryStateLabel === undefined ? {} : { entryStateLabel }),
     publicCollections: publicResult.available ? publicResult.collections : null,
     publicCollectionsNext: publicResult.next,
     publicCollectionsCount: publicResult.available ? publicResult.count : publicCountOf(undefined),
