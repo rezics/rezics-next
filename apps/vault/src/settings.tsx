@@ -9,7 +9,8 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { SignIn } from './sign-in';
 import { download } from './files';
-import { security, syncLabel, text } from './messages';
+import { automatic, security, syncLabel, text } from './messages';
+import type { BackupStatus } from './backups';
 
 export function Revoke({ label, action }: { label: string; action: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
@@ -101,7 +102,77 @@ function DeviceRow({ device, current }: { device: KnownDevice; current: boolean 
   );
 }
 
-export function Settings({ state }: { state: State }) {
+function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
+  const [hours, setHours] = useState(24);
+  if (status === null) return <p role="status">{text.loading}</p>;
+  if (!status) return <p className="text-sm text-muted-foreground">{automatic.unsupported}</p>;
+  const { plan, error, pending, run } = status;
+  return (
+    <FormSection id="automatic-backups" tabIndex={-1} title={automatic.title} description={automatic.detail}>
+      <Label className="grid gap-2">
+        {automatic.interval}
+        <NativeSelect
+          className="w-full"
+          value={plan?.hours ?? hours}
+          disabled={pending}
+          onChange={(event) => {
+            const hours = Number(event.target.value);
+            setHours(hours);
+            if (plan) run({ hours });
+          }}
+        >
+          {automatic.intervals.map(([value, title]) => (
+            <option key={value} value={value}>
+              {title}
+            </option>
+          ))}
+        </NativeSelect>
+      </Label>
+      {plan && (
+        <div className="grid gap-1 rounded-xl bg-muted p-4 text-sm" role="status">
+          <strong dir="auto">{plan.name}</strong>
+          <p>{plan.saved ? automatic.saved + ' · ' + date(new Date(plan.saved).toISOString()) : automatic.none}</p>
+          {pending ? (
+            <p>{automatic.busy}</p>
+          ) : (
+            plan.next > 0 && (
+              <p>
+                {error ? automatic.retry : automatic.next} · {date(new Date(plan.next).toISOString())}
+              </p>
+            )
+          )}
+        </div>
+      )}
+      <Failure message={error && automatic[error]} />
+      <div className="flex flex-wrap gap-2">
+        {error === 'settings' && (
+          <Button disabled={pending} onClick={() => run('check')}>
+            {text.retry}
+          </Button>
+        )}
+        {plan && error !== 'permission' && error !== 'settings' && (
+          <Button disabled={pending} onClick={() => run('now')}>
+            {error ? text.retry : automatic.now}
+          </Button>
+        )}
+        <Button
+          variant={plan && error !== 'permission' ? 'outline' : 'default'}
+          disabled={pending || error === 'settings'}
+          onClick={() => run({ choose: plan?.hours ?? hours })}
+        >
+          {error === 'permission' ? automatic.allow : plan ? automatic.choose : automatic.enable}
+        </Button>
+        {plan && (
+          <Button variant="outline" disabled={pending} onClick={() => run('stop')}>
+            {automatic.stop}
+          </Button>
+        )}
+      </div>
+    </FormSection>
+  );
+}
+
+export function Settings({ state, backupStatus }: { state: State; backupStatus?: BackupStatus | null }) {
   const client = useClient();
   const [connect, setConnect] = useState(false);
   const close = useCallback(() => setConnect(false), []);
@@ -173,7 +244,8 @@ export function Settings({ state }: { state: State }) {
           {text.export}
         </Button>
       </FormSection>
-      <Security state={state} />
+      <AutomaticBackups status={backupStatus} />
+      <Security state={state} forgetBackups={backupStatus?.forget} />
     </article>
   );
 }
@@ -282,7 +354,7 @@ function PasswordDecision({ review }: { review: string }) {
   );
 }
 
-function Security({ state }: { state: State }) {
+function Security({ state, forgetBackups }: { state: State; forgetBackups?: () => Promise<void> }) {
   const client = useClient();
   const [mode, setMode] = useState<'change' | 'forget'>();
   const [changed, setChanged] = useState(false);
@@ -312,8 +384,10 @@ function Security({ state }: { state: State }) {
               const data = new FormData(event.currentTarget);
               const password = String(data.get('password'));
               run(async () => {
-                if (mode === 'forget') await client.forget(password);
-                else {
+                if (mode === 'forget') {
+                  await client.forget(password);
+                  await forgetBackups?.();
+                } else {
                   const next = String(data.get('next'));
                   if (next !== data.get('confirm')) throw Error(text.mismatch);
                   await client.setPassword(password, next);

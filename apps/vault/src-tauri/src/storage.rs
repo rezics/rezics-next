@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Result, TransactionBehavior};
 use std::{path::Path, time::Duration};
 
 pub type Records = Vec<(String, String)>;
-pub struct Storage(Connection);
+pub struct Storage(pub(crate) Connection);
 
 impl Storage {
     pub fn open(path: &Path) -> Result<Self> {
@@ -13,6 +13,9 @@ impl Storage {
              PRAGMA secure_delete=ON;
              CREATE TABLE IF NOT EXISTS vault_records (
                  slot TEXT PRIMARY KEY NOT NULL, record TEXT NOT NULL
+             ) STRICT;
+             CREATE TABLE IF NOT EXISTS backup_folder (
+                 device TEXT PRIMARY KEY NOT NULL, path TEXT NOT NULL, plan TEXT NOT NULL
              ) STRICT;",
         )?;
         Ok(Self(db))
@@ -63,6 +66,11 @@ impl Storage {
             }
             put.execute(["manifest", manifest])?;
         }
+        // Forget the directory with the local installation. Exports live outside this database.
+        tx.execute(
+            "DELETE FROM backup_folder WHERE device IS NOT json_extract(?1, '$.device')",
+            [manifest],
+        )?;
         tx.commit()?;
         Ok(true)
     }
