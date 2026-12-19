@@ -20,6 +20,28 @@ to set up a local callback and validate the returned identity.
 For a catalogue or book page, use [Save to REZICS](../web/save-to-rezics.md). It opens a private review for the
 reader. The publisher needs no app registration or sign-in client.
 
+## Choose optional scopes
+
+Every sign-in request must include `openid`. This is enough to identify the account by its app-specific
+`sub`. **New app** and **Add client** start with both optional scopes off. Declare only what each client needs.
+These choices are permanent for that client. Register another client to change them.
+
+| Optional scope | Fields available from UserInfo after approval                       |
+| -------------- | ------------------------------------------------------------------- |
+| `profile`      | Display name (`name`), public handle (`preferred_username`) or both |
+| `email`        | Email address (`email`) and verification status (`email_verified`)  |
+
+**Configured scopes** shows everything the client can request. For example, a client registered for both
+options can request `scope=openid profile` when it only needs a display name. Each person can allow or decline
+each requested option separately at every sign-in. Handle missing fields even after a successful sign-in.
+
+Read approved fields from `GET /connect/userinfo` for up to five minutes from approval. People can revoke
+access earlier at `/sharing`. The ID token omits optional fields. REZICS issues no refresh token.
+
+Below the client list, open **Download sign-in and app data** at `/data` and choose **Developer registrations**.
+Each client’s `claims` array lists the optional scopes it can request, with `profile` before `email` when both
+are present. An empty array means sign-in alone. This file excludes personal values shared during sign-in.
+
 ## Publish a client
 
 Only the owner can test a new client. To open sign-in to others, register an HTTPS redirect on a public domain
@@ -56,10 +78,10 @@ requesting service when needed.
   one POST bound to that account. Its response includes the updated list. The browser waits at most five
   seconds through the bounded 96 KiB reply, with no polling, automatic resubmission or per-client reads.
 - A mutation acknowledgement must identify the reviewed account and the matching client in the expected
-  state, including the exact links, listing preference and cleared feedback. An ambiguous, lost or malformed
-  response leaves an unknown result. Clear the private view, offer a fresh list read and keep a generic
-  warning separate from current state. A refresh cannot settle a previous send. Signing out, access loss
-  and conflicting updates require fresh review.
+  state, including the declared scopes, exact links, listing preference and cleared feedback. An ambiguous,
+  lost or malformed response leaves an unknown result. Clear the private view, offer a fresh list read and
+  keep a generic warning separate from current state. A refresh cannot settle a previous send. Signing out,
+  access loss and conflicting updates require fresh review.
 - Page departure clears private display and draft fields and retires pending callbacks. Returning never restores
   an earlier form or confirmation. Changing interface language preserves the active form and sends no request.
 - At phone and desktop widths, check that long names, IDs and URLs wrap and are selectable. A keyboard

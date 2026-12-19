@@ -1,5 +1,7 @@
+import { developerClaims, type DeveloperClaim } from '@rezics/auth-contract';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -30,6 +32,7 @@ export function RegistrationForm({
   const uriField = useRef<HTMLInputElement>(null);
   const platformButton = useRef<HTMLButtonElement>(null);
   const [platform, setPlatform] = useState<Platform>('web');
+  const [selected, setSelected] = useState<Partial<Record<DeveloperClaim, boolean>>>({});
   const [issue, setIssue] = useState<'nameError' | 'nameTaken' | 'uriError' | 'uriTaken'>();
   const nameIssue = issue === 'nameError' || issue === 'nameTaken';
   const uriIssue = issue === 'uriError' || issue === 'uriTaken';
@@ -63,7 +66,8 @@ export function RegistrationForm({
       return;
     }
     setIssue(undefined);
-    submit({ action: 'create', name, platform, redirect_uri, ...(app && { app_id: app.app_id }) });
+    const claims = developerClaims.filter((claim) => selected[claim]);
+    submit({ action: 'create', name, platform, redirect_uri, claims, ...(app && { app_id: app.app_id }) });
   }
 
   const options = platforms.map((value) => ({ value, label: t[value] }));
@@ -145,6 +149,27 @@ export function RegistrationForm({
             <FieldDescription id={id + '-hint'}>{t.redirectHint}</FieldDescription>
             {uriIssue ? <FieldError id={id + '-uri-error'}>{t[issue]}</FieldError> : null}
           </Field>
+          <FieldSet className="min-w-0 gap-1 sm:col-span-2" aria-describedby={id + '-claims'}>
+            <FieldLegend variant="label" className="mb-1">
+              {t.optionalScopes}
+            </FieldLegend>
+            <FieldDescription id={id + '-claims'}>{t.claimHint}</FieldDescription>
+            {developerClaims.map((claim) => (
+              <Field key={claim} orientation="horizontal">
+                <Checkbox
+                  id={id + '-' + claim}
+                  name={claim}
+                  checked={selected[claim] ?? false}
+                  onCheckedChange={(checked) => setSelected((current) => ({ ...current, [claim]: checked }))}
+                  disabled={busy}
+                />
+                <FieldLabel htmlFor={id + '-' + claim} className="min-h-11 flex-wrap items-center gap-x-2 gap-y-0">
+                  <code dir="ltr">{claim}</code>
+                  <span className="font-normal">{t[claim]}</span>
+                </FieldLabel>
+              </Field>
+            ))}
+          </FieldSet>
         </FormFields>
         {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}
         <FormActions>

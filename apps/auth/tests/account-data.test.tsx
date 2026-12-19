@@ -124,12 +124,20 @@ test('a malformed export or a record with extra private fields cannot pass as a 
     name: 'Reader',
     redirect_uri: 'https://reader.example.com/auth',
     platform: 'web',
+    claims: ['profile', 'email'],
     status: 'testing',
     publication: null,
     feedback: null,
   };
   const apps = { account_id, category: 'apps' } as const;
-  expect(parseAccountData(apps, response('apps', [client])).kind).toBe('ready');
+  const registrations = response('apps', [client]);
+  expect(parseAccountData(apps, registrations)).toEqual({
+    kind: 'ready',
+    json: JSON.stringify(registrations.file),
+    next: null,
+  });
+  for (const claims of [null, ['profile', 'profile'], ['email', 'profile'], ['private'], [{ email: viewer.email }]])
+    expect(parseAccountData(apps, response('apps', [{ ...client, claims }])).kind).toBe('failed');
   expect(parseAccountData(apps, response('apps', [{ ...client, client_secret: 'unexpected' }])).kind).toBe('failed');
   const activity = { account_id, category: 'activity' } as const;
   const event = { kind: 'sign_in', at };

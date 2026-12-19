@@ -26,7 +26,7 @@ function utc(value: unknown): value is string {
 function validItems({ category, account_id }: DataRequest, items: unknown): boolean {
   if (!Array.isArray(items)) return false;
   if (category === 'apps') {
-    return isDeveloperInventory({ account_id, apps: items }) && items.every((row) => record(row, 8));
+    return isDeveloperInventory({ account_id, apps: items }) && items.every((row) => record(row, 9));
   }
   if (items.length > limits.selectedPage) return false;
   if (category === 'activity') {

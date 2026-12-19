@@ -29,7 +29,19 @@ function Example({ scenario }: { scenario: Scenario }) {
               pending_reduction: false,
             },
           ],
-          apps: [],
+          apps: [
+            {
+              app_id: '224d88ef-8a7c-4582-bfe7-66a0771bc511',
+              client_id: 'app-99f83def-1c42-4cde-b34e-c3f965feef35',
+              name: 'Reading companion',
+              redirect_uri: 'https://reader.example.com/auth/callback',
+              platform: 'web',
+              status: 'testing',
+              claims: ['profile', 'email'],
+              publication: null,
+              feedback: null,
+            },
+          ],
         };
         return parseAccountData(input, {
           file: {
