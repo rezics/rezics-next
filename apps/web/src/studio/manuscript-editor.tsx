@@ -44,6 +44,7 @@ import { workspaceEditorLabels } from './workspace-language';
 
 type Props = {
   binding: ManuscriptBinding;
+  bookHref?: string | undefined;
   owner: HostedOwnedBook | undefined;
   selection: ManuscriptSelection;
   current: () => boolean;
@@ -80,21 +81,31 @@ export function ManuscriptEnded({ locale }: { locale: Locale }) {
   );
 }
 
-function BookLinks({ owner, locale }: { owner: HostedOwnedBook; locale: Locale }) {
-  const href = hostedOwnerBookHref(owner.item, owner.viewer);
+function BookLinks({ owner, locale, bookHref, created }: {
+  owner: HostedOwnedBook;
+  locale: Locale;
+  bookHref?: string | undefined;
+  created?: boolean;
+}) {
+  const href = bookHref ?? localizeHref(hostedOwnerBookHref(owner.item, owner.viewer), { locale });
   return (
     <div className="studio-action-row">
-      <a className="studio-skip" href={localizeHref(href, { locale })}>
+      {created ? (
+        <a className="studio-skip font-semibold" href={href + '&chapter=new'}>
+          {manuscriptCopy[locale].newChapter}
+        </a>
+      ) : null}
+      <a className="studio-skip" href={href}>
         {manuscriptCopy[locale].openBook}
       </a>
-      <a className="studio-skip" href={localizeHref(href + '&points=1', { locale })}>
+      <a className="studio-skip" href={href + '&points=1'}>
         {m.studio_draft_point_entry({}, { locale })}
       </a>
     </div>
   );
 }
 
-function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: ManuscriptEditorVisit }) {
+function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & { visit: ManuscriptEditorVisit }) {
   const { locale } = binding;
   const options = { locale };
   const copy = manuscriptCopy[locale];
@@ -247,7 +258,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           </a>
         ) : (
           <Button className="ui-control" type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
-            {placement ? m.studio_point_back_draft({}, options) : copy.close}
+            {placement ? (bookHref ? copy.openBook : m.studio_point_back_draft({}, options)) : copy.close}
           </Button>
         )}
       </div>
@@ -285,7 +296,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             </NativeDisclosure>
           ) : null}
           {state.placementRevision ? <p className="studio-help">{copy.reopen}</p> : null}
-          {destination ? <BookLinks owner={destination} locale={locale} /> : null}
+          {destination ? <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} /> : null}
         </div>
       ) : null}
       {editable ? (
@@ -468,7 +479,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             >
               {history ? workbenchCopy[locale].closeHistory : m.studio_workspace_versions({}, options)}
             </Button>
-            {owner && ((opening && state.acknowledged) || stale) ? <BookLinks owner={owner} locale={locale} /> : null}
+            {owner && ((opening && state.acknowledged) || stale) ? <BookLinks owner={owner} locale={locale} bookHref={bookHref} /> : null}
           </div>
           {opening && state.acknowledged ? <p className="studio-help">{copy.reopen}</p> : null}
           {history ? (
@@ -635,7 +646,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                   : copy.stale
                 : error.message || m.studio_workspace_failure_unavailable({}, options)}
           </p>
-          {phase === 'failed-read' && stale && owner ? <BookLinks owner={owner} locale={locale} /> : null}
+          {phase === 'failed-read' && stale && owner ? <BookLinks owner={owner} locale={locale} bookHref={bookHref} /> : null}
           {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
             <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
               {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}

@@ -1,13 +1,15 @@
 # Writing an original Book in Studio
 
-In **My Books**, choose **New book**, enter a title and opening text, and save the private Book. The metadata panel lets you change the
-default licence and choose optional Subject references. **Open book** uses the confirmed owner entry
-and leads to an empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
+In **Works**, choose **New book**, enter a title and opening text, and save the private Book. The metadata panel lets you change the
+default licence and choose optional Subject references. Choose **New chapter** to begin writing immediately after creation.
+**Open book** leads to the confirmed owner entry and empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
 creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
-Returning to **My Books** from a Book opened in that list reloads the same page. Studio focuses
+In **Works**, open a Book by title or go straight to **Chapter drafts** or **New chapter**.
+**Organize** contains the outline tools and the separate option to reuse a discussion opening.
+Returning to **Works** from a Book opened in that list reloads the same page. Studio focuses
 the Book if it is still listed there. If the page has expired, reopen the list from the beginning.
 
 In the editor, version history or a chapter review, choose **Review public Subject names** to inspect
@@ -17,7 +19,7 @@ can open them after the chapter.
 
 ## Chapter drafts and the outline
 
-**New chapter** saves a private working document. **Chapter drafts** lists the Book’s documents independently
+**New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
 of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
 offer a continuation. Open a draft by title to edit its current saved version.
 Closing the editor reloads the page you came from and finds the same document, even if another
@@ -32,8 +34,12 @@ remain in the editor until saved. An upload or an incomplete snapshot blocks pre
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
 to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
 
-To change an existing placement, open its chapter from the outline. The editor shows the destination Book
-and the original placement title while you edit and review the latest working version. It identifies the version
+To change an existing placement, open its chapter from the table of contents. The link identifies
+one occurrence and one outline revision. Studio reads the Book again and verifies both before
+opening the current draft. A changed outline requires a fresh selection. **Open book** returns to
+the current outline. The bounded outline editor also offers direct editing from each placement.
+
+The editor shows the destination Book and the original placement title while you edit and review the latest working version. It identifies the version
 pinned to that occurrence. **Version history** reads an exact saved version without
 replacing the working copy. Saving an edit leaves every pin in place. **Review new pin** and **Pin this version**
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
@@ -88,7 +94,7 @@ After leaving, reopen the exact version and check again.
 
 **Book opening** edits the title, opening text, licence and optional Subject references.
 **Review visibility** shows the saved version and explains the effect of the choice. You can publish
-the opening before releasing a single chapter. In **My Books**, open the published introduction in
+the opening before releasing a single chapter. In **Works**, open the published introduction in
 the [public reader](../books/reader/README.md#book-opening) and share that address. Readers can follow
 the references they have permission to see. Private chapter drafts stay in Studio.
 
