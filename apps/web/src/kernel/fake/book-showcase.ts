@@ -14,6 +14,7 @@ import { fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import { comparisonProperties, editionProperty } from '../../features/catalogue/work-release-cards';
 import type { SubjectPageData } from '../../features/pages/subject';
+import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
   atlasBiographyDocument,
   atlasBiographyDocumentId,
@@ -68,6 +69,7 @@ const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
   | 'rich'
+  | 'entry-history'
   | 'sparse'
   | 'failure'
   | 'rating-retry'
@@ -77,15 +79,56 @@ export type BookScenario =
   | 'stale-edition-work'
   | 'withheld-author'
   | 'unavailable-author';
+
+function bookHistory() {
+  const changes: EntryStateChange[] = [];
+  const pin = {
+    provenance: 'profile' as const,
+    releaseDigest: digest,
+    acceptingType: 'schema:Book',
+    profileId: release.types['schema:Book']!.library!.profileId,
+  };
+  function record(
+    state: string,
+    changedAt: string,
+    commandKind: EntryStateChange['commandKind'] = 'library.entry.put',
+  ) {
+    const prior = changes[0];
+    changes.unshift({
+      revision: (prior?.revision ?? 0) + 1,
+      priorRevision: prior?.revision ?? null,
+      beforeState: prior?.afterState ?? null,
+      beforeProfilePin: prior?.afterProfilePin ?? null,
+      afterState: state,
+      afterProfilePin: pin,
+      commandId: crypto.randomUUID(),
+      commandKind,
+      changedAt,
+    });
+  }
+  record(recordedBookState('planned')!, '2026-10-20T12:00:00.000Z');
+  record(recordedBookState('active')!, '2026-10-24T17:30:00.000Z');
+  record(recordedBookState('paused')!, '2026-11-02T09:20:00.000Z');
+  record(recordedBookState('active')!, '2026-11-10T12:00:00.000Z');
+  return {
+    changes,
+    record,
+    incarnationId: crypto.randomUUID(),
+    replays: new Map<string, CurrentEntry>(),
+  };
+}
+
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number }>();
   const libraryEntries = new Map<string, { state: string; revision: number }>();
+  const history = scenario === 'entry-history' ? bookHistory() : undefined;
   if (scenario !== 'sparse')
     for (const { id } of [book, bookLong]) {
       votes.set(id, { units: 17, revision: 1 });
-      libraryEntries.set(id, { state: recordedBookState(1)!, revision: 1 });
+      const latest = id === book.id ? history?.changes[0] : undefined;
+      libraryEntries.set(id, { state: latest?.afterState ?? recordedBookState(1)!, revision: latest?.revision ?? 1 });
     }
-  return { scenario, failed: false, follows: new Set<string>(), votes, libraryEntries };
+  return { scenario, failed: false, follows: new Set<string>(), votes, libraryEntries, history };
 }
 type BookVisit = ReturnType<typeof createBookVisit>;
 let selected = createBookVisit('rich');
@@ -490,11 +533,13 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 function entry(visit: BookVisit, id: string, locale: string) {
+  const history = id === book.id ? visit.history : undefined;
   return {
     subjectId: id,
     ...visit.libraryEntries.get(id)!,
-    createdAt: '2026-10-20T12:00:00.000Z',
-    updatedAt: '2026-11-10T12:00:00.000Z',
+    ...(history ? { incarnationId: history.incarnationId } : {}),
+    createdAt: history?.changes.at(-1)?.changedAt ?? '2026-10-20T12:00:00.000Z',
+    updatedAt: history?.changes[0]?.changedAt ?? '2026-11-10T12:00:00.000Z',
     subject: bookSummary(id, locale),
   };
 }
@@ -510,17 +555,73 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
       ? { status: 200, libraryEntry: entry(visit, id!, language(request)) }
       : { status: 404, code: 'not_found' };
   const revision = (libraryEntries.get(id!)?.revision ?? 0) + 1;
+  const history = id === book.id ? visit.history : undefined;
   if (request.method === 'PUT') {
     const body = (await request.json()) as { state: string };
+    history?.record(body.state, new Date().toISOString());
     libraryEntries.set(id!, { state: body.state, revision });
     return { status: 200, libraryEntry: entry(visit, id!, language(request)) };
   }
   libraryEntries.delete(id!);
+  if (history) {
+    history.changes.length = 0;
+    history.replays.clear();
+    history.incarnationId = crypto.randomUUID();
+  }
   return {
     status: 204,
     headers: { 'Library-Entry-Deletion-Id': bookId(99), 'Library-Entry-Deletion-Revision': String(revision) },
   };
 };
+const historyAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
+  const visit = selected;
+  const { history, libraryEntries } = visit;
+  if (!history) return;
+  if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+  const current = libraryEntries.get(book.id);
+  if (!current) return { status: 404, code: 'not_found' };
+  const { changes, incarnationId } = history;
+  const revision = match?.[1];
+  if (!revision) {
+    const query = new URL(request.url).searchParams;
+    const limit = Number(query.get('limit') ?? 20);
+    const offset = Number(query.get('cursor') ?? 0);
+    return {
+      status: 200,
+      incarnationId,
+      currentRevision: current.revision,
+      changes: changes.slice(offset, offset + limit),
+      coverage: 'complete',
+      next: offset + limit < changes.length ? String(offset + limit) : null,
+    };
+  }
+  const change = changes.find((row) => row.revision === Number(revision));
+  if (!change) return { status: 404, code: 'not_found' };
+  if (request.method === 'GET')
+    return {
+      status: 200,
+      change,
+      current: { ...current, incarnationId },
+      availability: change.beforeState === null ? 'no_prior_state' : 'available',
+    };
+
+  const body = (await request.json()) as { incarnationId: string; currentRevision: number };
+  const key = request.headers.get('idempotency-key');
+  if (!key) return { status: 400, code: 'invalid_request' };
+  const replayKey = JSON.stringify([key, revision, body.currentRevision, body.incarnationId]);
+  const replay = history.replays.get(replayKey);
+  if (replay) return { status: 200, libraryEntry: replay };
+  if (body.incarnationId !== history.incarnationId || body.currentRevision !== libraryEntries.get(book.id)?.revision)
+    return { status: 409, code: 'library_entry_state_restore_stale' };
+  if (change.beforeState === null) return { status: 409, code: 'library_entry_state_restore_unavailable' };
+  if (change.beforeState === current.state) return { status: 409, code: 'library_entry_state_restore_unchanged' };
+  history.record(change.beforeState, new Date().toISOString(), 'library.entry.state.restore');
+  libraryEntries.set(book.id, { state: change.beforeState, revision: current.revision + 1 });
+  const restored = entry(visit, book.id, language(request));
+  history.replays.set(replayKey, restored);
+  return { status: 200, libraryEntry: restored };
+};
+
 const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const visit = selected;
   const { votes } = visit;
@@ -598,6 +699,16 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/libraryEntries\/([^/]+)$/,
     story: libraryAnswer,
   })),
+  {
+    method: 'GET',
+    path: new RegExp(`^/v1/libraryEntries/${book.id}/state-history(?:/([0-9]+))?$`),
+    story: historyAnswer,
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/v1/libraryEntries/${book.id}/state-history/([0-9]+):restore$`),
+    story: historyAnswer,
+  },
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,
     path: /^\/v1\/subjects\/([^/]+)\/ratings\/([^/]+)\/vote$/,
