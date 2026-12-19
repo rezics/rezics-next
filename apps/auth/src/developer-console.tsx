@@ -1,4 +1,4 @@
-import { developerPublicUrl } from '@rezics/auth-contract';
+import { developerOrganizationTarget, developerPublicUrl, isDeveloperOrganizationId } from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -29,6 +29,7 @@ import { clientLimit, developerRequest, type Client } from './developer-apps';
 import { DeveloperGuide } from './developer-guide';
 import { developerMessages } from './developer-messages';
 import { PublicationDetails, PublicationForm } from './developer-publication';
+import { DeveloperPublisher } from './developer-publisher';
 import { RegistrationForm } from './developer-registration';
 import { useDeveloperSession } from './developer-session';
 import { AuthPage } from './frame';
@@ -39,11 +40,12 @@ import './developer-console.css';
 type Session = ReturnType<typeof useDeveloperSession>;
 const login = '/login?return_to=%2Fdevelopers';
 
-export function DeveloperConsole({ request = developerRequest }: { request?: typeof developerRequest }) {
+type DeveloperConsoleProps = { request?: typeof developerRequest; organizationId?: string | undefined };
+
+export function DeveloperConsole(props: DeveloperConsoleProps) {
+  const { organizationId } = props;
   const locale = useInterfaceLocale();
   const t = developerMessages(locale);
-  const session = useDeveloperSession(request);
-  const { page } = session;
   return (
     <AuthPage heading={m.auth_home_developers()}>
       <div className="developer-console">
@@ -60,47 +62,11 @@ export function DeveloperConsole({ request = developerRequest }: { request?: typ
           </a>
         </nav>
         <div className="developer-workspace">
-          <div className="grid gap-5">
-            {session.uncertain ? (
-              <AuthNotice role="alert" className="gap-2">
-                <p>{t.unknown}</p>
-                <AuthButton variant="outline" size="sm" className="justify-self-start" onClick={session.dismiss}>
-                  {m.auth_security_target_return_dismiss()}
-                </AuthButton>
-              </AuthNotice>
-            ) : null}
-            {page.kind === 'loading' ? (
-              <div className="grid gap-4" role="status">
-                <p className="text-sm text-muted-foreground">{m.auth_inventory_loading()}</p>
-                <Skeleton className="h-10 w-1/2" />
-                <Skeleton className="h-28 w-full" />
-              </div>
-            ) : page.kind === 'ready' ? (
-              <AppList key={page.inventory.account_id} session={session} />
-            ) : (
-              <EmptyState
-                role={page.kind === 'signedOut' ? 'status' : 'alert'}
-                icon={page.kind === 'signedOut' || page.kind === 'denied' ? <LockKeyhole /> : <AppWindow />}
-                title={page.kind === 'limited' ? m.auth_failure_rate_limited() : t[page.kind]}
-                actions={
-                  page.kind === 'signedOut' ? (
-                    <a className={authLinkClass('default')} href={login}>
-                      {m.auth_home_sign_in()}
-                    </a>
-                  ) : page.kind === 'denied' ? (
-                    <a className={authLinkClass('default')} href={login + '&prompt=select_account'}>
-                      {m.auth_login_switch_account()}
-                    </a>
-                  ) : (
-                    <AuthButton onClick={session.reload}>
-                      <RefreshCw aria-hidden="true" size={16} />
-                      {m.auth_inventory_reload()}
-                    </AuthButton>
-                  )
-                }
-              />
-            )}
-          </div>
+          {organizationId !== undefined && !isDeveloperOrganizationId(organizationId) ? (
+            <DeveloperPublisher organizationId="" />
+          ) : (
+            <DeveloperWorkspace key={organizationId ?? 'personal'} {...props} />
+          )}
           <DeveloperGuide />
         </div>
       </div>
@@ -108,18 +74,96 @@ export function DeveloperConsole({ request = developerRequest }: { request?: typ
   );
 }
 
+function DeveloperWorkspace({ organizationId, request = developerRequest }: DeveloperConsoleProps) {
+  const t = developerMessages();
+  const session = useDeveloperSession(request, organizationId);
+  const { page } = session;
+  return (
+    <div className="grid gap-5">
+      <DeveloperPublisher
+        organizationId={organizationId}
+        organization={page.kind === 'ready' ? page.inventory.organization : undefined}
+        editing={page.kind === 'ready' && (!!page.editor || !!page.busy)}
+      />
+      {session.uncertain ? (
+        <AuthNotice role="alert" className="gap-2">
+          <p>{t.unknown}</p>
+          <AuthButton variant="outline" size="sm" className="justify-self-start" onClick={session.dismiss}>
+            {m.auth_security_target_return_dismiss()}
+          </AuthButton>
+        </AuthNotice>
+      ) : null}
+      {page.kind === 'loading' ? (
+        <div className="grid gap-4" role="status">
+          <p className="text-sm text-muted-foreground">{m.auth_inventory_loading()}</p>
+          <Skeleton className="h-10 w-1/2" />
+          <Skeleton className="h-28 w-full" />
+        </div>
+      ) : page.kind === 'ready' ? (
+        <AppList key={page.inventory.account_id} session={session} />
+      ) : (
+        <EmptyState
+          role={page.kind === 'signedOut' ? 'status' : 'alert'}
+          icon={page.kind === 'signedOut' || page.kind === 'denied' ? <LockKeyhole /> : <AppWindow />}
+          title={
+            page.kind === 'limited'
+              ? m.auth_failure_rate_limited()
+              : organizationId && page.kind === 'signedOut'
+                ? t.orgVerify
+                : organizationId && page.kind === 'denied'
+                  ? t.orgDenied
+                  : t[page.kind]
+          }
+          actions={
+            page.kind === 'signedOut' ? (
+              <a
+                className={authLinkClass('default')}
+                href={
+                  organizationId
+                    ? '/step-up?return_to=' + encodeURIComponent(developerOrganizationTarget(organizationId))
+                    : login
+                }
+              >
+                {organizationId ? m.auth_step_up_heading() : m.auth_home_sign_in()}
+              </a>
+            ) : page.kind === 'denied' && !organizationId ? (
+              <a className={authLinkClass('default')} href={login + '&prompt=select_account'}>
+                {m.auth_login_switch_account()}
+              </a>
+            ) : (
+              <AuthButton onClick={session.reload}>
+                <RefreshCw aria-hidden="true" size={16} />
+                {m.auth_inventory_reload()}
+              </AuthButton>
+            )
+          }
+        />
+      )}
+    </div>
+  );
+}
+
 function AppList({ session }: { session: Session }) {
   const { page, edit, submit, cancel, reload } = session;
   if (page.kind !== 'ready') return null;
   const t = developerMessages();
-  const { apps, account_id } = page.inventory;
+  const { apps, account_id, organization } = page.inventory;
+  const testing = organization ? t.orgTesting : t.testingOnly;
   const { editor, busy = false, invalid = false } = page;
   const disabled = busy || !!editor;
   const full = apps.length >= clientLimit;
   const groups = Map.groupBy(apps, (client) => client.app_id);
   const form =
     editor?.action === 'create' ? (
-      <RegistrationForm app={editor.app} clients={apps} busy={busy} invalid={invalid} submit={submit} cancel={cancel} />
+      <RegistrationForm
+        testing={testing}
+        app={editor.app}
+        clients={apps}
+        busy={busy}
+        invalid={invalid}
+        submit={submit}
+        cancel={cancel}
+      />
     ) : null;
 
   return (
@@ -136,7 +180,9 @@ function AppList({ session }: { session: Session }) {
             </span>
           </h2>
           <details className="text-sm text-muted-foreground">
-            <NativeDisclosureSummary className="auth-disclosure">{m.auth_home_account_id()}</NativeDisclosureSummary>
+            <NativeDisclosureSummary className="auth-disclosure">
+              {organization ? m.auth_account_identity_heading() : m.auth_home_account_id()}
+            </NativeDisclosureSummary>
             <code dir="ltr" className="select-all">
               {account_id}
             </code>
@@ -169,7 +215,7 @@ function AppList({ session }: { session: Session }) {
         <EmptyState role="status" title={t.empty} description={t.emptyHelp} icon={<AppWindow />} />
       ) : null}
       {apps.some((client) => client.status === 'testing' || client.status === 'submitted') && !form ? (
-        <p className="text-sm text-muted-foreground">{t.testingOnly}</p>
+        <p className="text-sm text-muted-foreground">{testing}</p>
       ) : null}
       {[...groups].map(([appId, clients]) => {
         const app = clients[0]!;
@@ -209,7 +255,7 @@ function AppList({ session }: { session: Session }) {
           </section>
         );
       })}
-      {apps.length > 0 && !disabled ? (
+      {!organization && apps.length > 0 && !disabled ? (
         <a
           href="/data"
           className={

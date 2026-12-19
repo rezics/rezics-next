@@ -1,5 +1,9 @@
 import {
   developerClaims,
+  developerOrganizationTarget,
+  isDeveloperOrganizationId,
+  validDeveloperOrganization,
+  type DeveloperOrganization,
   validDeveloperClaims,
   isDeveloperClientId,
   developerFeedbackKinds,
@@ -15,16 +19,27 @@ import {
 import { authPostBounded } from './api';
 export { clientLimit, platforms, validName, redirectUri, type Client, type Platform };
 
-export type Inventory = { account_id: string; apps: Client[] };
+export type Inventory = { account_id: string; apps: Client[] } & (
+  | { organization?: never; revision?: never }
+  | { organization: DeveloperOrganization; revision: string }
+);
 export type Registration = Pick<Client, 'name' | 'platform' | 'redirect_uri' | 'claims'> & { app_id?: string };
 export type Change =
   | ({ action: 'create' } & Registration)
   | { action: 'submit'; client_id: string; publication: DeveloperPublication }
   | { action: 'retire' | 'unlist'; client_id: string };
-export type Command = { action: 'list' } | (Change & { account_id: string });
+type Publisher = { organization_id?: never; revision?: never } | { organization_id: string; revision: string };
+export type Command = { action: 'list'; organization_id?: string } | (Change & { account_id: string } & Publisher);
 export type Result =
   | { kind: 'ready'; inventory: Inventory }
   | { kind: 'signedOut' | 'denied' | 'invalid' | 'conflict' | 'limited' | 'unavailable' };
+
+// Only an absent query selects personal apps. Reject duplicates and noncanonical spellings.
+export function developerOrganizationSelection(search: string): string | undefined {
+  if (!search) return undefined;
+  const id = new URLSearchParams(search).get('organization_id');
+  return isDeveloperOrganizationId(id) && '/developers' + search === developerOrganizationTarget(id) ? id : '';
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -61,7 +76,7 @@ function sameClaims(actual: Client['claims'], expected: Client['claims']): boole
 }
 
 function client(value: unknown): value is Client {
-  if (!record(value)) return false;
+  if (!record(value) || Object.keys(value).length !== 9) return false;
   const { app_id, client_id, name, platform, redirect_uri, claims } = value;
   return (
     identifier(app_id) &&
@@ -81,8 +96,18 @@ function client(value: unknown): value is Client {
   );
 }
 
-export function isDeveloperInventory(value: unknown): value is Inventory {
+export function isDeveloperInventory(value: unknown, organizationId?: string): value is Inventory {
   if (!record(value) || !identifier(value.account_id) || !Array.isArray(value.apps) || value.apps.length > clientLimit)
+    return false;
+  if (organizationId === undefined) {
+    if (Object.keys(value).length !== 2) return false;
+  } else if (
+    Object.keys(value).length !== 4 ||
+    !validDeveloperOrganization(value.organization) ||
+    value.organization.organization_id !== organizationId ||
+    typeof value.revision !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/u.test(value.revision)
+  )
     return false;
   const names = new Map<string, string>();
   const clientIds = new Set<string>();
@@ -97,7 +122,8 @@ export function isDeveloperInventory(value: unknown): value is Inventory {
 
 export async function developerRequest(command: Command, signal: AbortSignal): Promise<Result> {
   const result = await authPostBounded('/developer/apps', command, 96 * 1024, signal);
-  if (result.ok && isDeveloperInventory(result.body)) return { kind: 'ready', inventory: result.body };
+  if (result.ok && isDeveloperInventory(result.body, command.organization_id))
+    return { kind: 'ready', inventory: result.body };
   if (!result.ok && record(result.body) && typeof result.body.error === 'string') {
     if (result.status === 401) return { kind: 'signedOut' };
     if (result.status === 403) return { kind: 'denied' };
@@ -110,7 +136,13 @@ export async function developerRequest(command: Command, signal: AbortSignal): P
 
 // A successful HTTP reply alone cannot identify which registration changed.
 export function changedClient(before: Inventory, after: Inventory, change: Change): Client | undefined {
-  if (after.account_id !== before.account_id) return;
+  if (
+    after.account_id !== before.account_id ||
+    after.organization?.organization_id !== before.organization?.organization_id ||
+    after.organization?.handle !== before.organization?.handle ||
+    (before.organization && after.revision === before.revision)
+  )
+    return;
   if (change.action === 'create') {
     const candidates = after.apps.filter(
       (row) =>

@@ -1,6 +1,14 @@
 import { button, click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
 import { expect, test } from 'bun:test';
-import { developerRequest, changedClient, type Client, type Command, type Result } from '../src/developer-apps';
+import {
+  developerOrganizationSelection,
+  isDeveloperInventory,
+  developerRequest,
+  changedClient,
+  type Client,
+  type Command,
+  type Result,
+} from '../src/developer-apps';
 import { DeveloperConsole } from '../src/developer-console';
 import { developerMessages } from '../src/developer-messages';
 
@@ -272,4 +280,117 @@ test('the console rejects a client with an off-origin link before showing any pr
   } finally {
     globalThis.fetch = original;
   }
+});
+
+const organization = { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' };
+const { organization_id } = organization;
+const revision = 'a'.repeat(43);
+
+test('invalid organization links cannot load personal clients and verification returns to the exact selected publisher', async () => {
+  const calls: Command[] = [];
+  const query = '?organization_id=' + organization_id;
+  const request = async (command: Command): Promise<Result> => {
+    calls.push(command);
+    return { kind: 'signedOut' };
+  };
+  expect(developerOrganizationSelection('')).toBeUndefined();
+  for (const malformed of [
+    '?organization_id=',
+    '?organization_id=example',
+    query + '&organization_id=' + organization_id,
+    query + '&extra=1',
+    '?organization_id=' + organization_id.toUpperCase(),
+  ]) {
+    expect(developerOrganizationSelection(malformed)).toBe('');
+  }
+  await render(
+    <DeveloperConsole organizationId={developerOrganizationSelection('?organization_id=')} request={request} />,
+  );
+  expect(text()).toContain(messages.orgError);
+  expect(calls).toEqual([]);
+  await render(<DeveloperConsole organizationId={developerOrganizationSelection(query)} request={request} />);
+  expect(calls).toEqual([{ action: 'list', organization_id }]);
+  expect(host.querySelector('a[href^="/step-up?"]')?.getAttribute('href')).toBe(
+    '/step-up?return_to=' + encodeURIComponent('/developers' + query),
+  );
+  expect(host.querySelector('a[href="/developers"]')).not.toBeNull();
+});
+
+test('a late organization list cannot appear in a personal workspace after switching back', async () => {
+  const delayed = Promise.withResolvers<Result>();
+  const request = async (command: Command): Promise<Result> =>
+    command.organization_id ? delayed.promise : replacement;
+  await render(<DeveloperConsole organizationId={organization_id} request={request} />);
+  await render(<DeveloperConsole request={request} />);
+  await tick(() =>
+    delayed.resolve({
+      kind: 'ready',
+      inventory: { account_id: 'owner', organization, revision, apps: [client] },
+    }),
+  );
+  expect(text()).toContain('replacement');
+  expect(text()).not.toContain(client.client_id);
+  expect(text()).not.toContain(organization.handle);
+  expect(host.querySelector('a[href$="/en/accounts"]')).not.toBeNull();
+});
+
+test('organization writes use the signed-in owner and the latest reviewed revision, with no replay on conflict', async () => {
+  const calls: Command[] = [];
+  const next = 'b'.repeat(43);
+  const before: Client = { ...client, status: 'published', publication: { ...publication, listed: true } };
+  const unlisted: Client = { ...before, publication };
+  let current = { account_id: 'owner', organization, revision, apps: [before] };
+  await render(
+    <DeveloperConsole
+      organizationId={organization_id}
+      request={async (command) => {
+        calls.push(command);
+        if (command.action === 'unlist') current = { ...current, apps: [unlisted], revision: next };
+        if (command.action === 'retire') return { kind: 'conflict' };
+        return { kind: 'ready', inventory: current };
+      }}
+    />,
+  );
+  expect(text()).toContain('@' + organization.handle);
+  expect(host.querySelector('a[href="/data"]')).toBeNull();
+  await click(messages.unlist);
+  await click(messages.confirm);
+  expect(text()).toContain(messages.saved);
+  await click(messages.retire);
+  await click(messages.confirm);
+  expect(text()).toContain(messages.conflict);
+  expect(text()).not.toContain(client.client_id);
+  await click(m.auth_inventory_reload());
+  const binding = { account_id: 'owner', client_id: client.client_id, organization_id };
+  expect(calls).toEqual([
+    { action: 'list', organization_id },
+    { action: 'unlist', ...binding, revision },
+    { action: 'retire', ...binding, revision: next },
+    { action: 'list', organization_id },
+  ]);
+  expect(text()).toContain(messages.published);
+  expect(text()).not.toContain(messages.saved);
+});
+
+test('personal and organization replies cannot cross publishers or acknowledge another owner or unchanged revision', () => {
+  const personal = { account_id: 'owner', apps: [client] };
+  const before = { ...personal, organization, revision };
+  const retired: Client = { ...client, status: 'retired' };
+  const after = { ...before, revision: 'b'.repeat(43), apps: [retired] };
+  const command = { action: 'retire', client_id: client.client_id } as const;
+  const other = { ...organization, organization_id: client.app_id };
+  expect(isDeveloperInventory(before, organization_id)).toBe(true);
+  expect(isDeveloperInventory(before)).toBe(false);
+  expect(isDeveloperInventory(personal, organization_id)).toBe(false);
+  expect(isDeveloperInventory({ ...before, revision: 'stale' }, organization_id)).toBe(false);
+  expect(isDeveloperInventory({ ...before, organization: other }, organization_id)).toBe(false);
+  expect(changedClient(before, after, command)?.client_id).toBe(client.client_id);
+  for (const reply of [
+    { ...after, account_id: 'replacement' },
+    { ...after, organization: other },
+    { ...after, organization: { ...organization, handle: 'changed' } },
+    { ...after, revision },
+    { ...personal, apps: [retired] },
+  ])
+    expect(changedClient(before, reply, command)).toBeUndefined();
 });
