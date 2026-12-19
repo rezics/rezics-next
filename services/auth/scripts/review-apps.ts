@@ -5,6 +5,7 @@ import {
   isDeveloperClientId,
   registrationAccountId,
   validDeveloperName,
+  validDeveloperClaims,
 } from '@rezics/auth-contract';
 import { Pool } from 'pg';
 import { reviewApp, reviewCandidate, reviewQueue, type AppReview, type ReviewClient } from '../src/developer-apps.ts';
@@ -32,7 +33,7 @@ type Command =
 function snapshot(value: unknown): ReviewClient {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid;
   const row = value as Record<string, unknown>;
-  const { owner, app_id, client_id, submission_id, name, redirect_uri, status, feedback } = row;
+  const { owner, app_id, client_id, submission_id, name, redirect_uri, status, feedback, claims } = row;
   const platform = developerPlatforms.find((item) => item === row.platform);
   if (
     !registrationAccountId(owner) ||
@@ -45,6 +46,7 @@ function snapshot(value: unknown): ReviewClient {
     !uuid.test(submission_id) ||
     typeof name !== 'string' ||
     !validDeveloperName(name) ||
+    !validDeveloperClaims(claims) ||
     !platform ||
     typeof redirect_uri !== 'string' ||
     (status !== 'submitted' && status !== 'published') ||
@@ -53,7 +55,19 @@ function snapshot(value: unknown): ReviewClient {
     throw invalid;
   const publication = developerPublication(row.publication, redirect_uri);
   if (!publication) throw invalid;
-  return { owner, app_id, client_id, submission_id, name, platform, redirect_uri, status, publication, feedback };
+  return {
+    owner,
+    app_id,
+    client_id,
+    submission_id,
+    name,
+    platform,
+    redirect_uri,
+    status,
+    publication,
+    feedback,
+    claims,
+  };
 }
 
 async function readInspection(input: AsyncIterable<Uint8Array>) {

@@ -284,6 +284,8 @@ interface SharedAccessPorts
   readOriginalLifecycleResult?: import('./native-lifecycle-results.ts').OriginalLifecycleResultPort['readOriginalLifecycleResult'];
   /** Sign-in may expose a suspended human's state privately for a refusal after credential verification. */
   readAccount(accountId: string, purpose?: 'signin'): Promise<AccessAccount | null>;
+  /** Explicit Connect profile review only. Never return native authority or private profile fields. */
+  readConnectProfile?(accountId: string): Promise<import('./developer.ts').ConnectProfile | null>;
   /** Native live admission for a verified human's device authorization. This grants no resource authority. */
   canUseDeviceAuthorization?(input: { accountId: string; authnEpoch: number; deadline: number }): Promise<boolean>;
   /** Deleted and fenced accounts only. Ordinary reads stay empty for those rows. */
@@ -790,4 +792,6 @@ export const securityActivityKinds = [
   'authenticator_disabled',
   'app_connected',
   'app_disconnected',
+  'app_sharing_approved',
+  'app_sharing_reduced',
 ] as const;

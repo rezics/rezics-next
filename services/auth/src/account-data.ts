@@ -41,10 +41,10 @@ export async function accountData(
     next = page.next;
   } else if (category === 'apps') {
     const apps = await developerInventory(database, binding.accountId);
-    items = apps.map(({ app_id, client_id, name, platform, redirect_uri, publication, status, feedback }) => {
+    items = apps.map(({ app_id, client_id, name, platform, redirect_uri, publication, status, feedback, claims }) => {
       const links = publication === null ? null : developerPublication(publication, redirect_uri);
       if (publication !== null && !links) throw new SecurityInventoryDenied(503);
-      return { app_id, client_id, name, platform, redirect_uri, publication: links, status, feedback };
+      return { app_id, client_id, name, platform, redirect_uri, publication: links, status, feedback, claims };
     });
   } else {
     throw new SecurityInventoryDenied();

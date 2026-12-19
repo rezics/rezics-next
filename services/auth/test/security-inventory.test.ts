@@ -12,6 +12,7 @@ const web = `${prefix}-web`;
 const person = randomUUID();
 const other = randomUUID();
 const password = 'inventory fixture correct horse battery staple';
+const profiles = new Map<string, { name: string; preferred_username: string | null }>();
 const accounts = new Map<string, AccessAccount>();
 let fixture: ReturnType<typeof testDatabase> | undefined;
 let database: Pool;
@@ -60,6 +61,9 @@ beforeAll(async () => {
       async readAccount(id) {
         if (unavailable) throw new Error('Current account authority unavailable');
         return accounts.get(id) ?? null;
+      },
+      async readConnectProfile(id) {
+        return profiles.get(id) ?? null;
       },
       async readFencedAccount(id) {
         return this.readAccount(id);
@@ -305,6 +309,7 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   expect(created.status).toBe(200);
   const app = (await created.json()).apps[0];
   expect(app.status).toBe('testing');
+  expect(app.claims).toEqual([]);
   const { client_id } = app;
   const code_verifier = randomBytes(32).toString('base64url');
   const state = randomBytes(24).toString('base64url');
@@ -321,6 +326,9 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   }).toString();
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);
   expect((await post('/connect/review', { query: query + '&scope=openid' })).status).toBe(400);
+  expect((await post('/connect/review', { query: query.replace('scope=openid', 'scope=openid+email') })).status).toBe(
+    400,
+  );
   const publication = {
     homepage: 'https://reader.example.test/',
     privacy: 'https://reader.example.test/privacy',
@@ -355,6 +363,9 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
       publication: { ...publication, listed: false },
       decision: 'publish',
     }),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    service.internal.reviewDeveloperApp({ ...current, claims: ['email'], decision: 'publish' }),
   ).rejects.toMatchObject({ status: 409 });
   await service.internal.reviewDeveloperApp({ ...current, decision: 'publish' });
   expect((await service.internal.developerReviewQueue()).apps).toEqual([]);
@@ -627,4 +638,123 @@ test('private files page exact viewer grants without exporting continuation, cre
   const registrations = await (await send({ category: 'apps', account_id })).json();
   expect(registrations.file.items).toEqual(created.apps);
   expect(registrations.next).toBeNull();
+});
+
+test('Connect shares only reviewed values and withdraws fields without ending sign-in', async () => {
+  const post = (path: string, body: object, session = cookie) =>
+    service.handler(
+      new Request(issuer + path, { method: 'POST', headers: headers(session), body: JSON.stringify(body) }),
+    );
+  const redirect_uri = 'https://preview.example.test/callback';
+  const create = { action: 'create', name: 'Profile preview', platform: 'web', redirect_uri, account_id: person };
+  expect((await post('/developer/apps', { ...create, claims: ['email', 'email'] })).status).toBe(400);
+  const created = await (await post('/developer/apps', { ...create, claims: ['email', 'profile'] })).json();
+  const app = created.apps.find((item: { name: string }) => item.name === create.name);
+  expect(app.claims).toEqual(['profile', 'email']);
+  const { client_id } = app;
+  const code_verifier = randomBytes(32).toString('base64url');
+  const begin = async (scope = 'email openid profile') => {
+    const query = new URLSearchParams({
+      client_id,
+      response_type: 'code',
+      scope,
+      redirect_uri,
+      code_challenge_method: 'S256',
+      code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
+      state: randomBytes(24).toString('base64url'),
+      nonce: randomBytes(24).toString('base64url'),
+    }).toString();
+    const { review, until, claims } = await (await post('/connect/review', { query })).json();
+    return {
+      claims,
+      decide: (selected: string[]) =>
+        post('/connect/decision', { query, allow: true, review, until, claims: selected }),
+    };
+  };
+  const exchange = async (decision: Response) => {
+    const code = new URL((await decision.json()).redirect).searchParams.get('code')!;
+    return service.handler(
+      new Request(issuer + '/connect/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          code,
+          grant_type: 'authorization_code',
+          code_verifier,
+          client_id,
+          redirect_uri,
+        }),
+      }),
+    );
+  };
+  const list = async () => (await (await post('/connect/sharing', { action: 'list' })).json()).grants;
+  const info = async (token: string) =>
+    (await request('/connect/userinfo', '', { authorization: 'Bearer ' + token })).json();
+  const unavailable = await begin('openid profile');
+  expect(unavailable.claims).toEqual({ profile: null });
+  expect((await unavailable.decide(['profile'])).status).toBe(400);
+  profiles.set(person, { name: 'First name', preferred_username: null });
+  const stale = await begin();
+  profiles.set(person, { name: 'Revised name', preferred_username: 'reader' });
+  expect((await stale.decide(['profile'])).status).toBe(409);
+  const pending = await (await begin()).decide(['profile']);
+  profiles.set(person, { name: 'Reader', preferred_username: null });
+  expect((await exchange(pending)).status).toBe(400);
+  const reviewed = await begin();
+  expect(reviewed.claims).toEqual({
+    profile: profiles.get(person),
+    email: { email: person + '@example.test', email_verified: expect.any(Boolean) },
+  });
+  const tokens = await (await exchange(await reviewed.decide(['profile', 'email']))).json();
+  expect(tokens.scope).toBe('openid profile email');
+  const jwks = await (await request('/.well-known/jwks.json')).json();
+  const { payload } = await jwtVerify(tokens.id_token, createLocalJWKSet(jwks), {
+    issuer: issuer + '/connect',
+    audience: client_id,
+  });
+  for (const field of ['name', 'preferred_username', 'email', 'email_verified']) expect(payload[field]).toBeUndefined();
+  const { sub } = payload;
+  expect(await info(tokens.access_token)).toEqual({ sub, name: 'Reader', ...reviewed.claims.email });
+  const [grant] = await list();
+  expect(grant).toMatchObject({ client_id, claims: ['profile', 'email'] });
+  const login = await begin('openid');
+  expect(login.claims).toEqual({});
+  expect((await login.decide(['email'])).status).toBe(400);
+  const plain = await (await exchange(await login.decide([]))).json();
+  expect(await info(plain.access_token)).toEqual({ sub });
+  expect(await list()).toEqual([grant]);
+  const change = { action: 'revoke', account_id: person, client_id, revision: grant.revision, retain: ['profile'] };
+  const previous = await begin();
+  expect((await post('/connect/sharing', change, otherCookie)).status).toBe(409);
+  expect((await post('/connect/sharing', change)).status).toBe(200);
+  expect((await previous.decide(['email'])).status).toBe(409);
+  expect((await post('/connect/sharing', change)).status).toBe(409);
+  expect(await info(tokens.access_token)).toEqual({ sub, name: 'Reader' });
+  const [remaining] = await list();
+  expect(
+    (await post('/connect/sharing', { ...change, revision: remaining.revision, retain: ['profile', 'email'] })).status,
+  ).toBe(409);
+  expect(remaining.expires_at).toBe(grant.expires_at);
+  expect(remaining.claims).toEqual(['profile']);
+  profiles.set(person, { name: 'New name', preferred_username: 'new-handle' });
+  expect(await info(tokens.access_token)).toEqual({ sub });
+  const latest = await (await exchange(await (await begin()).decide(['email']))).json();
+  expect(latest.scope).toBe('openid email');
+  expect(await info(latest.access_token)).toEqual({ sub, ...reviewed.claims.email });
+  expect((await post('/connect/sharing', { ...change, revision: remaining.revision, retain: [] })).status).toBe(409);
+  const [current] = await list();
+  expect((await post('/connect/sharing', { ...change, revision: current.revision, retain: [] })).status).toBe(200);
+  expect(await info(latest.access_token)).toEqual({ sub });
+  expect(await list()).toEqual([]);
+  const events = (await (await post('/security-activity', {})).json()).events;
+  expect(events[0].kind).toBe('app_sharing_reduced');
+  expect(events[1].kind).toBe('app_sharing_approved');
+  const last = await (await exchange(await (await begin()).decide(['email']))).json();
+  await database.query('UPDATE auth_consent SET connect_until=CURRENT_TIMESTAMP WHERE account_id=$1 AND client_id=$2', [
+    person,
+    client_id,
+  ]);
+  expect(await list()).toEqual([]);
+  expect(await info(last.access_token)).toEqual({ sub });
+  expect((await post('/consent', { client_id, scope: [] })).status).toBe(200);
+  expect((await request('/connect/userinfo', '', { authorization: 'Bearer ' + last.access_token })).status).toBe(401);
 });

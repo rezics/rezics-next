@@ -1974,6 +1974,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     writer: kindConsent.writer,
     withIssuance,
     withConsent,
+    async readProfile(id) {
+      return trustedAccess.readConnectProfile?.(id) ?? null;
+    },
     async current(accountId, epoch) {
       const active = await activeActor(accountId);
       if (active.automated || (epoch !== undefined && active.authnEpoch > epoch)) throw new Denied();
@@ -2980,11 +2983,23 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               grant_types_supported: ['authorization_code'],
               code_challenge_methods_supported: ['S256'],
               subject_types_supported: ['pairwise'],
-              scopes_supported: ['openid'],
+              scopes_supported: ['openid', 'profile', 'email'],
               token_endpoint_auth_methods_supported: ['none'],
               id_token_signing_alg_values_supported: ['ES256'],
               authorization_response_iss_parameter_supported: true,
-              claims_supported: ['iss', 'sub', 'aud', 'iat', 'exp', 'nonce', 'auth_time'],
+              claims_supported: [
+                'iss',
+                'sub',
+                'aud',
+                'iat',
+                'exp',
+                'nonce',
+                'auth_time',
+                'name',
+                'preferred_username',
+                'email',
+                'email_verified',
+              ],
             });
           }
           if (
@@ -2994,6 +3009,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               '/connect/userinfo',
               '/connect/review',
               '/connect/decision',
+              '/connect/sharing',
               '/developer/apps',
             ].includes(path) &&
             !(await chargeTransportAttempt(database, options.secret, options.issuer, path, 60, 120, 6000))
@@ -3037,7 +3053,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               return response;
             }
           }
-          if (!['/connect/review', '/connect/decision', '/developer/apps'].includes(path)) throw new Denied(404);
+          if (!['/connect/review', '/connect/decision', '/connect/sharing', '/developer/apps'].includes(path))
+            throw new Denied(404);
           if (
             request.method !== 'POST' ||
             request.headers.get('origin') !== options.issuer ||
@@ -3065,8 +3082,19 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               }),
             );
           }
+          if (path === '/connect/sharing') {
+            fields(
+              body,
+              body.action === 'list'
+                ? ['action', 'after']
+                : ['action', 'account_id', 'client_id', 'revision', 'retain'],
+            );
+            const result = await connect.sharing(viewer, body);
+            await recheck();
+            return respond(result);
+          }
           const decision = path === '/connect/decision';
-          fields(body, decision ? ['query', 'review', 'until', 'allow'] : ['query']);
+          fields(body, decision ? ['query', 'review', 'until', 'allow', 'claims'] : ['query']);
           const result = await connect.authorize(viewer, body, decision);
           await recheck();
           return respond(result);

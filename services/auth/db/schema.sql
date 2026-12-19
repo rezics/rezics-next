@@ -3873,6 +3873,7 @@ CREATE TABLE public.auth_client (
     developer_publication jsonb,
     developer_submission uuid,
     developer_feedback text,
+    developer_claims text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT auth_client_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1])))
 );
 
@@ -3972,6 +3973,10 @@ CREATE TABLE public.auth_consent (
     erasure_client_owner_id text,
     erasure_source_client_owner_id text,
     connect_code_hash text,
+    connect_shared text[] DEFAULT '{}'::text[] NOT NULL,
+    connect_until timestamp with time zone,
+    connect_approval uuid,
+    connect_revision uuid,
     CONSTRAINT auth_consent_erasure_client_owner_id_check CHECK ((octet_length(erasure_client_owner_id) <= 1024)),
     CONSTRAINT auth_consent_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
     CONSTRAINT auth_consent_erasure_source_client_owner_id_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024)),
@@ -6163,6 +6168,13 @@ CREATE UNIQUE INDEX auth_consent_client_ordinal ON public.auth_consent USING btr
 --
 
 CREATE UNIQUE INDEX auth_consent_client_owner ON public.auth_consent USING btree (client_id, account_id);
+
+
+--
+-- Name: auth_consent_connect_window; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_consent_connect_window ON public.auth_consent USING btree (account_id, connect_until, client_id) WHERE (connect_until IS NOT NULL);
 
 
 --

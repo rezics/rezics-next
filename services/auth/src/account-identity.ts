@@ -5,6 +5,12 @@ export type AccountIdentity = { account_id: string; email: string | null };
 
 const accountIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+export function validIdentityEmail(email: string | null) {
+  return (
+    email === null || (typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email))
+  );
+}
+
 /** The caller supplies only an account derived from the current native session.
  * Better Auth's owner name is synthetic/empty. Its nullable email is the actual
  * login/recovery address, independent of emailVerified; disclose no verification claim.
@@ -20,7 +26,6 @@ export async function readNativeAccountIdentity(database: Pool, accountId: strin
   if (!row || row.id !== accountId) throw Object.assign(new Error('Account identity unavailable'), { status: 503 });
   const email = row.email;
   // Missing native addresses remain missing. Never derive an address from name/id.
-  if (email !== null && (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)))
-    throw Object.assign(new Error('Account identity unavailable'), { status: 503 });
+  if (!validIdentityEmail(email)) throw Object.assign(new Error('Account identity unavailable'), { status: 503 });
   return { account_id: accountId, email };
 }

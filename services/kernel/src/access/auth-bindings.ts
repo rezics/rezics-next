@@ -362,6 +362,19 @@ export function createAuthBindings(
       if (!config.confirmBarrier) throw new AuthBindingUnavailableError('confirmBarrier');
       return config.confirmBarrier(input);
     },
+    async readConnectProfile(id) {
+      const row = await account(id);
+      if (
+        !row ||
+        row.accountId !== id ||
+        row.state !== 'active' ||
+        row.fenced ||
+        row.kind !== 'actor' ||
+        row.operatorAccountId !== null
+      )
+        return null;
+      return { name: row.displayName, preferred_username: row.handle };
+    },
     readAccount: (id, purpose) => read(id, purpose === 'signin' ? 'signin' : 'open'),
     readErasureAccount: async (id) => {
       try {
