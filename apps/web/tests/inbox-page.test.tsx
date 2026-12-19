@@ -475,7 +475,7 @@ test('bulk acknowledgement uses the owner-supplied through and retries that orig
     expect(view.host.textContent).toContain(m.inbox_seen_unknown());
     expect(view.host.textContent).toContain(m.rwnoticeseen_range());
     const original = seenCommands[0]!;
-    await view.click(m.inbox_retry());
+    await view.click(m.inbox_seen_retry());
     await tick();
     expect(seenCommands).toHaveLength(2);
     expect(seenCommands[1]).toEqual(original);
@@ -1287,7 +1287,17 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_restored()) === true);
     expect(document.activeElement).toBe(preferenceLink());
     expect(preferenceLink()?.closest('details')?.open).toBe(true);
-    expect(queries.at(-1)).toEqual({ selection: 'all', kind: 'mention', cursor: 'mention-preferences' });
+
+    // The header must also return to this window, even though no row owns the link.
+    const headerLink = () => view.host.querySelector<HTMLAnchorElement>('header a[href="/en/settings#notifications"]');
+    const reads = queries.length;
+    await act(async () => headerLink()!.click());
+    await view.settle(() => view.router.state.location.href === '/en/settings#notifications');
+    await act(async () => view.router.history.back());
+    await view.settle(() => preferenceLink() !== null);
+    expect(document.activeElement).toBe(headerLink());
+    expect(view.host.textContent).not.toContain(m.inbox_return_notice_missing());
+    expect(queries.slice(reads)).toEqual([{ selection: 'all', kind: 'mention', cursor: 'mention-preferences' }]);
     expect(acknowledgements).toEqual([]);
     expect(seenCommands).toEqual([]);
   } finally {

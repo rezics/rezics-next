@@ -389,9 +389,9 @@ nativeTest(
 
     expect((await fixture.readInbox(aliceId, 'alice')).actions.markSeen).not.toBeNull();
     await alicePage
-      .getByRole('button', { name: 'Mark as read up to the last notification shown', exact: true })
+      .getByRole('button', { name: 'Mark all as read', exact: true })
       .click();
-    await alicePage.getByText('Notifications up to the last one shown were marked as read.', { exact: true }).waitFor();
+    await alicePage.getByText('These and older notifications were marked as read.', { exact: true }).waitFor();
     expect(
       (await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === enabledMentionNotice.id)?.unread,
     ).toBe(false);

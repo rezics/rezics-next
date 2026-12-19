@@ -33,8 +33,12 @@ Unread-count returns are private, `no-store` and scoped to the immutable current
 for that viewer episode share one coalesced native count query, independently of page and acknowledgement custody.
 
 Reading the page or opening a destination does not acknowledge notices. A chosen unread notice has an explicit
-keyboard-reachable action which acknowledges only that notice. The existing bulk action still acknowledges through
-the owner-supplied displayed boundary when the page admits it. Each command uses its original account, identity and
+keyboard-reachable action which acknowledges only that notice. Use the native page action only when admitted.
+The cutoff is the newest displayed notice, including that notice and all older ones across pages. New arrivals
+stay unread. Offer Mark all as read only without a cursor. An older page, even on direct entry with no history,
+names the displayed notices and older ones. Mention never permits bulk acknowledgement. Unread with a next
+cursor permits individual actions only. Distinguish retrying the original range from retrying one notice or
+reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
 viewer-scoped native summary and a deliberate retry when that read fails. A valid Retry-After is stored once as an
@@ -57,6 +61,8 @@ or the viewer or credential changes. Opening a detail or its destination leaves 
 
 Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
 re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
+The header's general notification settings link uses the same private same-tab return path from a ready page.
+After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
 runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing
