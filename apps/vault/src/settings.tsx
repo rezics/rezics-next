@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
-import type { State } from '@rezics/vault';
+import type { KnownDevice, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -39,6 +39,64 @@ export function Revoke({ label, action }: { label: string; action: () => Promise
         </Prompt>
       )}
     </>
+  );
+}
+
+function DeviceRow({ device, current }: { device: KnownDevice; current: boolean }) {
+  const client = useClient();
+  const { pending, error, run } = useTask();
+  const [edit, setEdit] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="grid min-w-0 flex-1 gap-1">
+        <strong dir="auto" className="break-words">
+          {device.name || text.unnamed}
+        </strong>
+        <p className="font-mono text-xs break-all">{device.id}</p>
+        <p className="text-xs text-muted-foreground">
+          {text.lastSeen} · {date(device.lastSeen)}
+        </p>
+        {current && <p className="text-sm">{text.thisDevice}</p>}
+      </div>
+      {device.revoked ? (
+        text.revoked
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="ui-touch-target" onClick={() => setEdit(true)}>
+            {text.rename}
+          </Button>
+          {!current && (
+            <Revoke
+              label={[device.name, device.id].filter(Boolean).join(' · ')}
+              action={() => client.revokeDevice(device.id)}
+            />
+          )}
+        </div>
+      )}
+      {edit && !device.revoked && (
+        <Prompt title={text.rename} description={text.deviceHelp} close={() => setEdit(false)}>
+          <form
+            className="grid gap-4"
+            autoComplete="off"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = String(new FormData(event.currentTarget).get('name'));
+              run(async () => {
+                await client.nameDevice(device.id, name);
+                setEdit(false);
+              });
+            }}
+          >
+            <p className="font-mono text-xs break-all">{device.id}</p>
+            <Field name="name" label={text.deviceName} defaultValue={device.name} required maxLength={100} />
+            <Failure message={error} />
+            <Button type="submit" disabled={pending}>
+              {text.save}
+            </Button>
+          </form>
+        </Prompt>
+      )}
+    </div>
   );
 }
 
@@ -98,19 +156,7 @@ export function Settings({ state }: { state: State }) {
       {state.signedIn && (
         <FormSection title={text.devices}>
           {state.devices.map((device) => (
-            <div key={device.id} className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-mono">{device.id}</p>
-                <p className="text-xs text-muted-foreground">{date(device.lastSeen)}</p>
-              </div>
-              {device.revoked ? (
-                text.revoked
-              ) : device.id === state.device ? (
-                text.thisDevice
-              ) : (
-                <Revoke label={device.id} action={() => client.revokeDevice(device.id)} />
-              )}
-            </div>
+            <DeviceRow key={device.id} device={device} current={device.id === state.device} />
           ))}
         </FormSection>
       )}

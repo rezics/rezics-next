@@ -1,6 +1,7 @@
 import { mutationMessage } from './protocol';
 import { verifyDirectory } from './attestation';
 import type { Batch, Directory, Page, Revision, Device, Profile } from './protocol';
+import type { Transfer } from './client';
 import type { Disk, Replica } from './storage';
 import type { Platform } from './ports';
 import { context, ownBox } from './history';
@@ -17,6 +18,7 @@ export class Refused extends Error {
           409: 'The vault changed. Sync and try again.',
           410: 'This record was destroyed or the request expired.',
           413: 'This batch exceeds the server upload size.',
+          423: 'This device was revoked. Approve a new pairing to reconnect.',
         } as Record<number, string>
       )[status] ?? 'The sync server is unavailable.',
     );
@@ -84,7 +86,7 @@ export class Remote {
           redirect: 'error',
           referrerPolicy: 'no-referrer',
         });
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401 || res.status === 403 || res.status === 423) {
           changed();
           return;
         }
@@ -140,10 +142,21 @@ async function prepare(host: Platform, profile: Profile, d: Directory, b: Batch)
   return { ...b, revisions };
 }
 
-async function pull(api: Remote, replica: Replica, goal: number) {
+type Progress = (transfer: Transfer) => void;
+async function pull(api: Remote, replica: Replica, goal: number, progress: Progress) {
+  const start = replica.cursor;
   const { directory: d } = replica;
   while (replica.cursor < goal) {
-    const page = await api.request<Page>(path(d.id) + '/changes?after=' + replica.cursor + '&epoch=' + d.epoch);
+    progress({ phase: 'download', completed: replica.cursor - start, total: goal - start });
+    let page: Page;
+    try {
+      page = await api.request<Page>(path(d.id) + '/changes?after=' + replica.cursor + '&epoch=' + d.epoch);
+    } catch (error) {
+      // Between listing and reading a vault, its owner can revoke our grant or erase it.
+      // Relist before discarding a replica or interrupting any other vault.
+      if (error instanceof Refused && (error.status === 403 || error.status === 410)) throw new Refused(409);
+      throw error;
+    }
     if (page.epoch !== d.epoch) throw new Refused(409);
     if (page.next <= replica.cursor || page.next > page.head || page.head < goal)
       throw Error('Sync cursor moved backwards. Local history retained.');
@@ -162,7 +175,13 @@ async function pull(api: Remote, replica: Replica, goal: number) {
 
 // Network work runs on a detached snapshot. A competing local write wins the CAS and the next
 // pull reconciles any accepted operation by id, including a lost HTTP acknowledgement.
-export async function synchronize(host: Platform, api: Remote, source: Disk, unlocked: boolean) {
+export async function synchronize(
+  host: Platform,
+  api: Remote,
+  source: Disk,
+  unlocked: boolean,
+  progress: Progress = () => {},
+) {
   // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
@@ -205,11 +224,12 @@ export async function synchronize(host: Platform, api: Remote, source: Disk, unl
       commits: rescan ? [] : old.commits.slice(),
       pending: old?.pending.slice() ?? [],
     };
-    await pull(api, r, d.head);
+    await pull(api, r, d.head, progress);
     replicas.push(r);
     if (!unlocked) continue;
     let goal = r.cursor;
-    for (const b of r.pending) {
+    for (const [index, b] of r.pending.entries()) {
+      progress({ phase: 'upload', completed: index, total: r.pending.length });
       try {
         const batch = await prepare(host, profile, d, b);
         const { seq } = await api.request<{ seq: number }>(path(d.id) + '/commits', 'POST', { epoch: d.epoch, batch });
@@ -228,7 +248,7 @@ export async function synchronize(host: Platform, api: Remote, source: Disk, unl
         throw e;
       }
     }
-    await pull(api, r, goal);
+    await pull(api, r, goal, progress);
   }
   // Do not discard isolated edits when access is withdrawn. Keep the author's sealed work in
   // the encrypted backup, outside the shared views, and never resubmit under different authority.

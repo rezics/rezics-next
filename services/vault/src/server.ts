@@ -165,9 +165,27 @@ const app = new Elysia()
   .get('/v1/devices', ({ request }) =>
     authorized(request, (s) =>
       s.tx.rows<Device>(
-        'SELECT id,last_seen AS "lastSeen",revoked FROM vault_devices WHERE profile=$1 ORDER BY last_seen DESC',
+        'SELECT id,label,last_seen AS "lastSeen",revoked FROM vault_devices WHERE profile=$1 ORDER BY last_seen DESC',
         s.actor,
       ),
+    ),
+  )
+  .put('/v1/devices/:id/label', ({ request, params, body }) =>
+    authorized(
+      request,
+      async (s) => {
+        const label = input.label(body);
+        const updated = await s.tx.first(
+          'UPDATE vault_devices SET label=$3::jsonb WHERE profile=$1 AND id=$2 AND NOT revoked RETURNING id',
+          s.actor,
+          input.id(params.id),
+          JSON.stringify(label),
+        );
+        requireThat(updated, 404);
+        s.changed.add(s.actor);
+        return { ok: true };
+      },
+      body,
     ),
   )
   .delete('/v1/devices/:id', ({ request, params }) => authorized(request, (s) => revokeDevice(s, input.id(params.id))))

@@ -27,7 +27,9 @@ decrypted or exported by another person cannot be recalled. Keep a separately pr
 The local password or recovery code opens the profile on a trusted client. The account session can
 retrieve ciphertext. Mutations additionally require the profile's signature over the device, request
 method, target and body digest. Device revocation stops delivery, including streams, independently of
-profile access on other devices. A master password change replaces the protected profile key. It does
+profile access on other devices. A signed, encrypted device name binds to its profile and device ID.
+The ID and last connection time remain visible to the service. Losing a grant while a sync is in
+progress refreshes membership and leaves unrelated device sessions intact. A master password change replaces the protected profile key. It does
 not invalidate older exports, decrypted copies or a copied recovery code.
 
 Each revision has its own random key. A recipient gets an envelope only for authorized revisions.

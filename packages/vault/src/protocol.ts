@@ -41,7 +41,8 @@ export type Destruction = {
 };
 export const authorization = (d: Destruction) =>
   JSON.stringify(['rezics-vault-destroy-v1', d.id, d.vault, d.head, d.kind, d.target]);
-export type Device = { id: string; lastSeen: string; revoked: boolean };
+export type DeviceLabel = { ciphertext: string; box: string };
+export type Device = { id: string; lastSeen: string; revoked: boolean; label: DeviceLabel | null };
 export function grantMessage(vault: string, owner: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>, member: Member) {
   return JSON.stringify([
     'rezics-vault-grant-v1',

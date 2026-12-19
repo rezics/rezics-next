@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { restorable, type Entry, type Moment, type View } from '@rezics/vault';
+import { restorable, type Entry, type KnownDevice, type Moment, type View } from '@rezics/vault';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -246,7 +246,7 @@ function Comparison({ view, moment, profile, focus }: { view: View; moment: Mome
   );
 }
 
-export function History({ view, profile }: { view: View; profile: string }) {
+export function History({ view, profile, devices }: { view: View; profile: string; devices: KnownDevice[] }) {
   const [id, setId] = useState<string>();
   const [filters, setFilters] = useState({ item: '', device: '', actor: '' });
   const [time, setTime] = useState('');
@@ -254,8 +254,13 @@ export function History({ view, profile }: { view: View; profile: string }) {
     const item = new Map<string, string>(),
       device = new Map<string, string>(),
       actor = new Map<string, string>();
+    const names = new Map(devices.map((d) => [d.id, d.name]));
     for (const m of view.history) {
-      if (m.device) device.set(m.device, m.device);
+      if (m.device)
+        device.set(
+          m.device,
+          [m.actor === profile ? names.get(m.device) : undefined, m.device].filter(Boolean).join(' · '),
+        );
       actor.set(m.actor, m.actor);
       for (const row of m.entries)
         if (!row.destroyed) {
@@ -266,7 +271,7 @@ export function History({ view, profile }: { view: View; profile: string }) {
         }
     }
     return { item, device, actor };
-  }, [view]);
+  }, [view, devices, profile]);
   const moments = useMemo(
     () =>
       view.history

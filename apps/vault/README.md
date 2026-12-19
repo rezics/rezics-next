@@ -46,7 +46,10 @@ Clearing site data or removing the extension can delete local data. Keep an encr
 4. For optional sync, enter the trusted API origin under **Settings**. Compare the sign-in code in the browser
    before approving the device. To pair another empty installation, choose **Connect to a server** on the
    opening screen, then unlock locally. Automatic sync retries interrupted uploads. The header shows pending
-   changes and offers manual sync. The API must admit the client origin.
+   changes, transfer progress for the current vault and manual sync. The API must admit the client origin.
+   In **Settings** name each device, then check the name, ID and last connection before revoking access.
+   Encrypted names are visible to your unlocked clients and in the history device filter. A revoked device
+   can keep its offline copy. To reconnect it, approve a new pairing.
 5. Under **Access and activity**, enter the recipient's profile ID, choose one item or the vault, and compare
    both public keys with the recipient's **Settings** over a separate channel. Editing and earlier versions are
    independent choices. Revocation stops future delivery for the selected grant. A separate grant can still

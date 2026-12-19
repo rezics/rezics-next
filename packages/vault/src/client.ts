@@ -65,6 +65,8 @@ export type View = {
   history: Moment[];
   heads: Entry[];
 };
+export type KnownDevice = Omit<Device, 'label'> & { name?: string };
+export type Transfer = { phase: 'download' | 'upload'; completed: number; total: number };
 export type State = {
   ready: boolean;
   unsent: number;
@@ -79,8 +81,9 @@ export type State = {
   status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in';
   error?: string;
   lastSync?: string;
+  transfer?: Transfer;
   pending: number;
-  devices: Device[];
+  devices: KnownDevice[];
 };
 export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
 export interface Client {
@@ -95,10 +98,12 @@ export interface Client {
   lock(): Promise<void>;
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
   startLogin(server: string): Promise<{ url: string; code: string }>;
+  cancelLogin(): void;
   finishLogin(): Promise<'pending' | 'unlock' | 'connected'>;
   disconnect(): Promise<void>;
   sync(): Promise<void>;
   audit(vault: string, after: number): Promise<AuditPage>;
+  nameDevice(id: string, name: string): Promise<void>;
   revokeDevice(id: string): Promise<void>;
   // returns destruction code exactly once
   recoverUnsent(): Promise<{ id: string; code: string }>;

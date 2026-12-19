@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS vault_devices (
     profile uuid REFERENCES vault_profiles,
     id uuid NOT NULL,
     last_seen timestamptz NOT NULL DEFAULT clock_timestamp(),
+    label jsonb,
     revoked boolean NOT NULL DEFAULT false,
     PRIMARY KEY (profile, id)
 );

@@ -76,6 +76,17 @@ export const input = {
     Compile(T.Object({ id: uuid, publicKey: key, signingKey: key, wrappedKey, recovery: bytes(72) }, closed)),
   ),
   key: validate(Compile(T.Object({ previous: wrappedKey, wrappedKey }, closed))),
+  label: validate(
+    Compile(
+      T.Object(
+        {
+          ciphertext: T.String({ minLength: 56, maxLength: 4096, pattern: '^[A-Za-z0-9+/]+=*$' }),
+          box,
+        },
+        closed,
+      ),
+    ),
+  ),
   vault: validate(Compile(T.Object({ destroyKey: key }, closed))),
   commit(value: unknown) {
     const result = commit(value);

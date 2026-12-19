@@ -19,6 +19,7 @@ export function SignIn({ server, done }: { server?: string; done: () => void }) 
   const [failure, setFailure] = useState('');
   const { pending, error, run } = useTask();
 
+  useEffect(() => () => client.cancelLogin(), [client]);
   useEffect(() => {
     if (!request || failure) return;
     let canceled = false;
@@ -65,7 +66,14 @@ export function SignIn({ server, done }: { server?: string; done: () => void }) 
           {failure ? (
             <>
               <Failure message={failure} />
-              <Button variant="outline" onClick={() => setFailure('')}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  client.cancelLogin();
+                  setRequest(undefined);
+                  setFailure('');
+                }}
+              >
                 {text.retry}
               </Button>
             </>
