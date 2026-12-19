@@ -334,6 +334,11 @@ export const PageOrderAndReturn: Story = {
     const rows = () => [
       ...context.canvasElement.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]'),
     ];
+    const article = within((await order()).closest('article')!);
+    await expect(article.getByRole('link', { name: m.library_collections_heading(), exact: true })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/collections?cursor=reading-club&layout=rows`,
+    );
     const original = rows().map((row) => row.id);
     await expect(original).toHaveLength(variants.ReaderPublicMany.memberCount);
     const next = () => canvas.getByRole('link', { name: m.library_collection_more() });

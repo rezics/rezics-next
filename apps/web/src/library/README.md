@@ -593,6 +593,10 @@ commands, recovery and lifecycle remain with the existing Commerce contract.
 
 ## My Collections cursor windows
 
+Row and preview links to curated collections carry the admitted My collections layout and cursor.
+Use this same-locale return for the directory link and after deletion. Preserve it through member
+navigation and view changes. Omit it from saved search criteria and clipboard links.
+
 Decision: My Collections keeps at most eight admitted predecessor cursor coordinates plus the current coordinate in
 route-local visit state; only matching current-reader admissions commit movement, failed targets retry exactly, and
 reset or replacement retires coordinates without retaining Collection bodies. The visit stores only cursor

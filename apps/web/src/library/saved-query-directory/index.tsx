@@ -1,4 +1,3 @@
-import { ResultEmptyState } from '../../search/result-empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -120,9 +119,7 @@ export function SavedQueryDirectory({
           })}
         </ul>
       ) : (
-        <div className="mt-3 space-y-2">
-          <ResultEmptyState locale={getLocale()} title={m.library_saved_queries_empty_page()} />
-        </div>
+        <p className="mt-1 text-sm text-muted-foreground">{m.library_saved_queries_empty_page()}</p>
       )}
     </section>
   );
