@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "Documento de origen",
   "knowledge_organization_uncertain": "El resultado es incierto. Reintenta exactamente el mismo movimiento.",
   "knowledge_preparing": "Abriendo este documento…",
+  "knowledge_chapter_insert": "Insertar enlace al capítulo",
+  "knowledge_chapter_scope": "Enlaza a esta versión del capítulo. Quien pueda leer la nota verá el enlace.",
   "knowledge_private_body": "Contenido",
   "knowledge_private_breadcrumb": "Destino visitado",
   "knowledge_private_choose_notebook": "Elegir un cuaderno",

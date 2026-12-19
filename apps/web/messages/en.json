@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "Source document",
   "knowledge_organization_uncertain": "The result is uncertain. Retry the exact same move.",
   "knowledge_preparing": "Opening this document…",
+  "knowledge_chapter_insert": "Insert chapter link",
+  "knowledge_chapter_scope": "Links to this version of the chapter. Anyone who can read the note will see the link.",
   "knowledge_private_body": "Body",
   "knowledge_private_breadcrumb": "Visited destination",
   "knowledge_private_choose_notebook": "Choose a notebook",

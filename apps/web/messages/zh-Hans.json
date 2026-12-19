@@ -5676,6 +5676,8 @@
   "knowledge_organization_source": "来源文档",
   "knowledge_organization_uncertain": "结果尚未确定。请重试完全相同的移动。",
   "knowledge_preparing": "正在打开此文档…",
+  "knowledge_chapter_insert": "插入章节链接",
+  "knowledge_chapter_scope": "链接指向此版本的章节，所有能阅读笔记的人都能看到链接。",
   "knowledge_private_body": "正文",
   "knowledge_private_breadcrumb": "已访问的位置",
   "knowledge_private_choose_notebook": "选择笔记本",

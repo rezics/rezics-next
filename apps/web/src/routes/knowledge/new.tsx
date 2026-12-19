@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import { chapterSource } from '../../knowledge/chapter-source';
 import { knowledgeLink } from '../../knowledge/workspace';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -19,26 +20,31 @@ export const Route = createFileRoute('/knowledge/new')({
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
-  validateSearch(search: Record<string, unknown>): { subjectId?: string } | KnowledgeChildNoteAddress {
+  validateSearch(search: Record<string, unknown>): { subjectId?: string; chapter?: string } | KnowledgeChildNoteAddress {
     if (
       ['notebookId', 'parentDocumentId', 'parentPlacementId', 'structureRevisionId'].some(
         (key) => search[key] !== undefined,
       )
     ) {
       const child = parseKnowledgeChildNoteAddress(search);
-      if (!child || search.subjectId !== undefined) throw notFound();
+      if (!child || search.subjectId !== undefined || search.chapter !== undefined) throw notFound();
       return child;
     }
-    if (search.subjectId === undefined) return {};
-    return { subjectId: typeof search.subjectId === 'string' ? search.subjectId : '' };
+    const chapter = chapterSource(search.chapter);
+    if (search.chapter !== undefined && !chapter) throw notFound();
+    return {
+      ...(chapter ? { chapter } : {}),
+      ...(search.subjectId === undefined ? {} : { subjectId: typeof search.subjectId === 'string' ? search.subjectId : '' }),
+    };
   },
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => {
     if ('notebookId' in deps) return { kind: 'create' as const, child: deps };
-    if (deps.subjectId === undefined) return null;
+    const source = deps.chapter ? { chapter: deps.chapter } : {};
+    if (deps.subjectId === undefined) return { kind: 'choose' as const, ...source };
     const parsed = parseKnowledgePrivateSubjectSearch(deps);
     if (!parsed) throw notFound();
-    return { kind: 'create' as const, ...parsed };
+    return { kind: 'create' as const, ...parsed, ...source };
   },
   head: ({ match }) =>
     pageHead(
@@ -50,10 +56,14 @@ export const Route = createFileRoute('/knowledge/new')({
 
 function KnowledgePrivateNewRoute() {
   const address = Route.useLoaderData();
-  return address ? <KnowledgePrivatePage address={address} /> : <ChooseSubject />;
+  return address.kind === 'choose' ? (
+    <ChooseSubject key={address.chapter} chapter={address.chapter} />
+  ) : (
+    <KnowledgePrivatePage address={address} />
+  );
 }
 
-function ChooseSubject() {
+function ChooseSubject({ chapter }: { chapter: string | undefined }) {
   const navigate = Route.useNavigate();
   const [selected, setSelected] = useState<ProgressPickerSubject[]>([]);
   return (
@@ -63,6 +73,11 @@ function ChooseSubject() {
           <ArrowLeft aria-hidden className="size-4 shrink-0" />
           {m.knowledge_navigation_heading()}
         </Link>
+        {chapter && (
+          <a href={chapter} className={knowledgeLink} rel="noreferrer" target="_blank">
+            {m.book_reader_return_chapter()}
+          </a>
+        )}
         <PageHeading>{m.knowledge_private_create_kind()}</PageHeading>
       </header>
       <form
@@ -70,7 +85,7 @@ function ChooseSubject() {
         onSubmit={(event) => {
           event.preventDefault();
           const subjectId = selected[0]?.id;
-          if (subjectId) void navigate({ search: { subjectId } });
+          if (subjectId) void navigate({ search: { subjectId, ...(chapter ? { chapter } : {}) } });
         }}
       >
         <h2 className="text-base font-semibold">{m.knowledge_private_subject()}</h2>

@@ -9,6 +9,14 @@ cursor and clears rows from the previous disclosure scope. More retains the curr
 it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
 The Subject page keeps its fixed scope and never offers a second filter.
 
+A Book reader can open `/knowledge/new` with a URL-encoded `chapter` and optional public `subjectId`. Only
+the reader's relative [exact chapter address](../books/reader/address.ts) can pass through topic selection and
+sign-in. Child placement and chapter handoffs are separate. The author can reopen the chapter without leaving
+the draft. Insert chapter link appends an ordinary hyperlink to that exact version after explicit selection.
+The chapter is neither a managed Knowledge revision nor a passage selection. Never include a private bookmark,
+position, return cursor or excerpt. Readers of a saved or published note can see the inserted link and the Book
+reader checks access on opening it. Starting text is available only before the writer adds a title or content.
+
 A notebook starts with its admitted title when available, the collaborator's role when applicable and its outline.
 An acknowledged rename updates that visit's heading. A reader can follow document links and explore children.
 The adjacent add action requires a permitted placement and opens the exact child creation route. Indentation stops

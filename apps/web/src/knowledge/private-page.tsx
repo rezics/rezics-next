@@ -1,3 +1,5 @@
+import { appendChapter, chapterSource, containsChapter } from './chapter-source';
+import { subjectHref } from '../subject/subject-href';
 import { ResourceDetails } from '../resource-details';
 import { knowledgeAuthoringImageSelection as knowledgePrivateMediaSelection } from './media';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
@@ -127,13 +129,14 @@ const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
 
 export type KnowledgePrivateNewAddress =
-  | Readonly<{ kind: 'create'; subjectId: string; child?: never }>
+  | Readonly<{ kind: 'create'; subjectId: string; chapter?: string; child?: never }>
   | Readonly<{ kind: 'create'; subjectId?: never; child: KnowledgeChildNoteAddress }>;
 
 function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress): string {
   const search = address.child
     ? new URLSearchParams(address.child)
     : new URLSearchParams({ subjectId: address.subjectId });
+  if (!address.child && address.chapter) search.set('chapter', address.chapter);
   return `${path}?${search}`;
 }
 function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
@@ -142,7 +145,10 @@ function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLoca
   const child = parseKnowledgeChildNoteAddress(search);
   if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
   const subject = parseKnowledgePrivateSubjectSearch(search);
-  return subject ? knowledgeNewNotePath(pathname, { kind: 'create', ...subject }) : pathname;
+  const chapter = chapterSource(search.chapter);
+  return subject
+    ? knowledgeNewNotePath(pathname, { kind: 'create', ...subject, ...(chapter ? { chapter } : {}) })
+    : pathname;
 }
 
 export type KnowledgePrivateResumeAddress = Readonly<{ kind: 'resume' } & KnowledgePrivateAddress>;
@@ -717,6 +723,12 @@ function PrivateKnowledgeEditor({
   const [preparationAttempt, setPreparationAttempt] = useState(0);
   const [refreshChildStructure, setRefreshChildStructure] = useState(false);
   const childAddress = address.kind === 'create' ? address.child : undefined;
+  const chapter = address.kind === 'create' && !address.child ? chapterSource(address.chapter) : undefined;
+  const chapterReturn = chapter && (
+    <a href={chapter} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
+      {m.book_reader_return_chapter({}, options)}
+    </a>
+  );
   const [notebookTitle, setNotebookTitle] = useState<string>(copy.notebookTitle);
   const [notebookIntent, setNotebookIntent] = useState<NotebookIntent | null>(null);
   const [notebookState, setNotebookState] = useState('idle');
@@ -1332,11 +1344,18 @@ function PrivateKnowledgeEditor({
     void loadOutline(next.parentPlacementId, null);
   }
 
+  const canUseTemplate =
+    documentDraft.title === copy.documentTitle &&
+    !documentDraft.references.length &&
+    !hasDocumentContent(documentDraft.body);
+
   function applyTemplate(kind: KnowledgeTemplateKind) {
-    if (documentIntentRef.current || documentReceipt || editorPendingRef.current) return;
+    if (documentIntentRef.current || documentReceipt || editorPendingRef.current || !canUseTemplate) return;
     setTemplateKind(kind);
     setDocumentDraft({
       ...knowledgeAuthoringTemplateDraft(knowledgeTemplateCopy(kind, locale), locale),
+      language: documentDraftRef.current.language,
+      licence: documentDraftRef.current.licence,
       references: [],
       subjectIds: documentDraftRef.current.subjectIds,
     });
@@ -1737,10 +1756,30 @@ function PrivateKnowledgeEditor({
     ];
     const documentForm = (
       <div className="min-w-0 space-y-5">
+        {chapter && (
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              className={controlClass}
+              disabled={documentFrozen || !!documentReceipt || editorPending ||
+                (typeof window !== 'undefined' && containsChapter(documentDraft.body, window.location.origin + chapter))}
+              onClick={() => {
+                if (editorPendingRef.current || documentIntentRef.current || documentReceipt) return;
+                const current = documentDraftRef.current;
+                const body = appendChapter(current.body, chapter, window.location.origin, m.book_reader_open_chapter({}, options));
+                setDocumentDraft({ ...current, body });
+              }}
+            >
+              {m.knowledge_chapter_insert({}, options)}
+            </Button>
+            <p className="text-sm text-muted-foreground">{m.knowledge_chapter_scope({}, options)}</p>
+          </div>
+        )}
         <KnowledgeTemplatePicker
           locale={locale}
           selected={templateKind}
-          disabled={documentFrozen || !!documentReceipt || editorPending}
+          disabled={!canUseTemplate || documentFrozen || !!documentReceipt || editorPending}
           onSelect={applyTemplate}
         />
         <DocumentDraftFields
@@ -1859,17 +1898,22 @@ function PrivateKnowledgeEditor({
     return (
       <PrivatePageFrame
         returnLink={
-          childAddress && (
+          address.child ? (
             <Link
               to="/knowledge/notebooks/$notebookId"
               activeOptions={{ exact: true }}
-              params={{ notebookId: childAddress.notebookId }}
+              params={{ notebookId: address.child.notebookId }}
               preload={false}
               className={`${knowledgeActionLink} gap-2 text-sm`}
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_return({}, options)}
             </Link>
+          ) : chapterReturn ?? (
+            <a href={subjectHref({ id: address.subjectId, label: '' }, locale).href} className={knowledgeActionLink}
+              target="_blank" rel="noreferrer">
+              {m.knowledge_discovery_return({}, options)}
+            </a>
           )
         }
         title={m.knowledge_private_create_kind({}, options)}
@@ -2260,7 +2304,7 @@ function PrivateKnowledgeEditor({
       locale={locale}
       lifecycleFocusBoundaryRef={lifecycle.enabled ? lifecycleFocusBoundaryRef : undefined}
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
-      returnLink={returnLink}
+      returnLink={<>{returnLink}{chapterReturn}</>}
       editing
       role={access.collaborationRole}
       navigation={workspaceNavigation}
