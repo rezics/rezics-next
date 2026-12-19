@@ -10,6 +10,7 @@ import { endpoint, path, Refused, Remote, synchronize } from './sync';
 import { project, at } from './history';
 import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
 export * from './client';
+export { Refused } from './sync';
 export { restorable } from './operations';
 
 function binding(d: Disk) {
@@ -33,7 +34,13 @@ export async function connect(host: Platform): Promise<Client> {
   let unlocked = false,
     generation = 0;
   let api: Remote | undefined;
-  let pairing: { api: Remote; ticket: string } | undefined;
+  type Pairing = {
+    api: Remote;
+    ticket: string;
+    approved?: { account: string; server: Remote };
+    checking?: ReturnType<Client['finishLogin']>;
+  };
+  let pairing: Pairing | undefined;
   let working: Promise<void> | undefined;
   let requested = false;
   let alarm: ReturnType<typeof setTimeout> | undefined;
@@ -327,6 +334,76 @@ export async function connect(host: Platform): Promise<Client> {
     if (r.publishing || (r.published && r.pending.length)) throw Error('Sync pending changes first.');
     return r;
   }
+  function releaseApproval(server: Remote) {
+    server.controller.abort();
+    void new Remote(server.server, server.device, server.token).request('/login/end', 'POST').catch(() => {});
+  }
+
+  async function finishPairing(attempt: Pairing): ReturnType<Client['finishLogin']> {
+    // Approval consumes a single-use ticket. If the network drops while fetching the
+    // profile, retry that step with the in-memory session until canceled or locked.
+    if (!attempt.approved) {
+      const info = await attempt.api.request<{ pending: true } | { account: string; token: string }>(
+        '/login/finish',
+        'POST',
+        { ticket: attempt.ticket },
+      );
+      if ('pending' in info) return 'pending';
+      const server = new Remote(attempt.api.server, attempt.api.device, info.token, host);
+      if (attempt !== pairing || store.state.device !== attempt.api.device) {
+        releaseApproval(server);
+        throw Error('Start sign-in again.');
+      }
+      attempt.approved = { account: info.account, server };
+    }
+    const source = store.state;
+    const { server, account: approvedAccount } = attempt.approved;
+    if (source.account && source.account !== approvedAccount) throw Error('Sign in with the original account.');
+    let identity: Identity;
+    try {
+      identity = await server.request<Identity>('/profile');
+    } catch (e) {
+      if (e instanceof Refused && e.status === 423 && attempt === pairing) {
+        client.cancelLogin();
+        await persist(source, { ...source, device: crypto.randomUUID(), ticket: undefined });
+      }
+      if (!(e instanceof Refused && e.status === 404)) throw e;
+      if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
+      if (!source.profile) throw Error('This account has no Vault yet. Create a local profile, then connect it.');
+      if (source.replicas.some((r) => r.published))
+        throw Error('The original server profile is missing. Your local copy is safe.');
+      await server.request('/profile', 'PUT', active());
+      identity = await server.request<Identity>('/profile');
+    }
+    const { account, ...profile } = identity;
+    if (
+      account !== approvedAccount ||
+      (source.profile && (profile.id !== source.profile.id || profile.publicKey !== source.profile.publicKey))
+    )
+      throw Error('This account has a different Vault profile. Back up the local profile before switching.');
+
+    const next: Disk = {
+      ...source,
+      account,
+      profile: source.profile ?? profile,
+      server: server.server,
+      ticket: undefined,
+    };
+    if (unlocked) await saveTicket(server, next);
+    if (attempt !== pairing || source !== store.state) throw Error('Start sign-in again.');
+    // The UI may unmount as soon as the profile appears. Transfer ownership before notifying it.
+    pairing = undefined;
+    try {
+      await persist(source, next);
+    } catch (error) {
+      releaseApproval(server);
+      throw error;
+    }
+    if (unlocked) watch(server);
+    else api = server;
+    emit();
+    return unlocked ? 'connected' : 'unlock';
+  }
   const client: Client = {
     snapshot: () => state,
     subscribe(listener) {
@@ -396,58 +473,17 @@ export async function connect(host: Platform): Promise<Client> {
       return { url: approval, code };
     },
     cancelLogin() {
-      pairing?.api.controller.abort();
+      const attempt = pairing;
       pairing = undefined;
+      attempt?.api.controller.abort();
+      if (attempt?.approved) releaseApproval(attempt.approved.server);
     },
     async finishLogin() {
       if (!pairing?.ticket) throw Error('Start sign-in again.');
       const attempt = pairing;
-      const info = await attempt.api.request<{ pending: true } | { account: string; token: string }>(
-        '/login/finish',
-        'POST',
-        { ticket: attempt.ticket },
-      );
-      if (attempt !== pairing || store.state.device !== attempt.api.device) throw Error('Start sign-in again.');
-      if ('pending' in info) return 'pending';
-      const source = store.state;
-      const server = new Remote(attempt.api.server, source.device, info.token, host);
-      if (source.account && source.account !== info.account) throw Error('Sign in with the original account.');
-      let identity: Identity;
-      try {
-        identity = await server.request<Identity>('/profile');
-      } catch (e) {
-        if (e instanceof Refused && e.status === 423 && attempt === pairing) {
-          pairing = undefined;
-          await persist(source, { ...source, device: crypto.randomUUID(), ticket: undefined });
-        }
-        if (!(e instanceof Refused && e.status === 404)) throw e;
-        if (!source.profile) throw Error('This account has no Vault yet. Create a local profile, then connect it.');
-        if (source.replicas.some((r) => r.published))
-          throw Error('The original server profile is missing. Your local copy is safe.');
-        await server.request('/profile', 'PUT', active());
-        identity = await server.request<Identity>('/profile');
-      }
-      const { account, ...profile } = identity;
-      if (
-        account !== info.account ||
-        (source.profile && (profile.id !== source.profile.id || profile.publicKey !== source.profile.publicKey))
-      )
-        throw Error('This account has a different Vault profile. Back up the local profile before switching.');
-      if (attempt !== pairing || source.device !== attempt.api.device) throw Error('Start sign-in again.');
-      pairing = undefined;
-      const next: Disk = {
-        ...source,
-        account,
-        profile: source.profile ?? profile,
-        server: server.server,
-        ticket: undefined,
-      };
-      if (unlocked) await saveTicket(server, next);
-      await persist(source, next);
-      if (unlocked) watch(server);
-      else api = server;
-      emit();
-      return unlocked ? 'connected' : 'unlock';
+      return (attempt.checking ??= finishPairing(attempt).finally(() => {
+        delete attempt.checking;
+      }));
     },
     async disconnect() {
       const prior = api;
