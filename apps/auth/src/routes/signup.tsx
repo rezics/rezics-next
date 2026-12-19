@@ -880,7 +880,7 @@ function SignupForm({
       <form
         ref={form}
         id="signup-form"
-        className="grid min-w-0 gap-6 [overflow-wrap:anywhere]"
+        className="grid min-w-0 gap-4 [overflow-wrap:anywhere]"
         aria-busy={readOnly}
         method="post"
         action="/signup"
@@ -892,15 +892,6 @@ function SignupForm({
             aria-label={`${m.auth_signup_handle()}, ${m.auth_signup_email()}, ${m.auth_signup_password()}`}
             className="grid min-w-0 gap-4"
           >
-            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className="grid size-6 shrink-0 place-items-center rounded-lg bg-muted text-xs text-foreground"
-              >
-                01
-              </span>
-              <span>{m.auth_signup_handle()}</span>
-            </div>
             <SignupCredentials
               values={values}
               requirements={requirements}
@@ -940,17 +931,8 @@ function SignupForm({
         ) : null}
         <section
           aria-label={m.auth_signup_turnstile_required()}
-          className="grid min-w-0 gap-4 rounded-lg bg-muted/40 p-4"
+          className="grid min-w-0 gap-3"
         >
-          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className="grid size-6 shrink-0 place-items-center rounded-lg bg-muted text-xs text-foreground"
-            >
-              02
-            </span>
-            <span>{m.auth_signup_turnstile_required()}</span>
-          </div>
           <Field className="min-w-0 gap-3" data-invalid={Boolean(turnstileError) || challengeStatus === 'failed'}>
             <div
               id="signup-turnstile"
@@ -1001,37 +983,15 @@ function SignupForm({
           </Field>
         </section>
         {phase.kind === 'dispatched' ? (
-          <div className="grid min-w-0 gap-3">
-            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className="grid size-6 shrink-0 place-items-center rounded-lg bg-muted text-xs text-foreground"
-              >
-                03
-              </span>
-              <span>{m.auth_signup_heading()}</span>
-            </div>
-            <p role="status" aria-busy="true">
-              {m.auth_signup_creating()}
-            </p>
-          </div>
+          <p role="status" aria-busy="true">
+            {m.auth_signup_creating()}
+          </p>
         ) : phase.kind === 'draft' ? (
-          <div className="grid min-w-0 gap-3">
-            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className="grid size-6 shrink-0 place-items-center rounded-lg bg-muted text-xs text-foreground"
-              >
-                03
-              </span>
-              <span>{m.auth_signup_heading()}</span>
-            </div>
-            <AuthActions>
-              <Button type="submit" size="lg" aria-busy={false}>
-                {m.auth_signup_heading()}
-              </Button>
-            </AuthActions>
-          </div>
+          <AuthActions>
+            <Button type="submit" size="lg" aria-busy={false}>
+              {m.auth_signup_heading()}
+            </Button>
+          </AuthActions>
         ) : null}
       </form>
       {phase.kind === 'draft' || phase.kind === 'handle-unavailable' ? (

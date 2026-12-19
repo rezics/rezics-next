@@ -76,11 +76,8 @@ export function SignupCredentials({
       </section>
       <section
         aria-label={`${m.auth_signup_email()}, ${m.auth_signup_password()}, ${m.auth_signup_confirm_password()}`}
-        className="grid min-w-0 gap-3 border-t border-border pt-4"
+        className="grid min-w-0 gap-4"
       >
-        <p className="max-w-prose text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {m.auth_signup_email()} · {m.auth_signup_password()}
-        </p>
         <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.email)}>
           <FieldLabel htmlFor={ids.email}>{m.auth_signup_email()}</FieldLabel>
           <Input

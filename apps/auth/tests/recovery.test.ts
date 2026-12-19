@@ -316,6 +316,8 @@ test(
         expect(recoveryCalls('start').at(-1)?.headers.origin).toBe(origin);
         expect(JSON.parse(recoveryCalls('start').at(-1)!.body)).toEqual({ email: address });
       }
+      await page.locator('input[name="email"]').fill('edited@example.test');
+      expect(await page.getByRole('status').filter({ hasText: en.auth_recovery_start_success }).count()).toBe(0);
       expect(confirmations[0]).toBe(en.auth_recovery_start_success);
       expect(confirmations[1]).toBe(confirmations[0]);
       expect(recoveryCalls('start')).toHaveLength(2);
@@ -441,7 +443,9 @@ test(
         await controls.submit.click();
         const alert = page.getByRole('alert');
         await alert.waitFor({ state: 'visible' });
-        expect(await alert.innerText()).toContain(en.auth_recovery_password_invalid);
+        expect(await alert.innerText()).toContain(
+          en.auth_signup_password_invalid.replace('{minimum}', '8').replace('{maximum}', '128'),
+        );
         expect(recoveryCalls('complete')).toHaveLength(0);
       }
 
