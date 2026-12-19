@@ -1,137 +1,241 @@
-import { DocumentImageCredit } from './document-image-credit';
 import { Maximize } from 'lucide-react';
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GalleryInspection } from '@rezics/ui/gallery';
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@rezics/ui/shadcn/dialog';
+  actualPixelZoom,
+  MediaStage,
+  MediaViewerDialog,
+  type MediaPosition,
+  type MediaZoom,
+} from '@rezics/ui/media-viewer';
+import { Dialog, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
+import { DocumentImageCredit } from './document-image-credit-text';
 import { DocumentImageInspectionControls } from './document-image-inspection-controls';
 import { selectDocumentImageInspectionVariant, type DocumentImageInspectionMode } from './document-image-inspection';
+import { usePostImageViewer } from './post-image-viewer';
 
-/** A filmstrip keeps one dialog mounted while the admitted document image changes. */
 export const DocumentImageGallery = createContext<GalleryInspection | undefined>(undefined);
 
-export function DocumentImageInspector({
-  image,
-  alt,
-  title,
-  description,
-  locale,
-  onUnavailable,
-  stage = false,
-  stageImage,
-}: {
+type ImageDetails = {
   image: DocumentImagePresentation;
   alt: string;
   title: string | undefined;
-  description: string | undefined;
   locale: string;
   onUnavailable: () => void;
+};
+
+export function DocumentImageInspector({
+  description,
+  stage = false,
+  stageImage,
+  ready = true,
+  hidden = false,
+  ...details
+}: ImageDetails & {
+  description: string | undefined;
   stage?: boolean;
-  stageImage?: ReactNode;
+  stageImage: ReactNode;
+  ready?: boolean;
+  hidden?: boolean;
 }) {
+  const { image, alt, title, locale, onUnavailable } = details;
   const options = { locale: locale as never };
   const inspect = m.document_image_inspect({}, options);
+  const label = description ? `${inspect} — ${description}` : inspect;
+  const stageTitle = m.document_image_inspection_title({}, options);
   const gallery = useContext(DocumentImageGallery);
-  const [standalone, setOpen] = useState(false);
-  const open = gallery ? !!gallery.panel : standalone;
-  const metadata = open
-    ? [
-        title && m.editor_media_image_title({}, options),
-        alt && m.document_image_inspection_alt({}, options),
-        image.credit && m.document_image_credit({}, options),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : null;
-  const [mode, setMode] = useState<DocumentImageInspectionMode>('fit');
-  if (!open && mode !== 'fit') setMode('fit');
-  const openRef = useRef(false);
-  const visitRef = useRef(0);
-  // Variant work is paid only by the selected image while its one inspector is open.
-  const variant = useMemo(() => (open ? selectDocumentImageInspectionVariant(image) : null), [image, open]);
+  const post = usePostImageViewer();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
 
-  const changeOpen = (next: boolean) => {
-    if (next) {
-      visitRef.current += 1;
-      openRef.current = true;
-      setMode('fit');
-    } else {
-      openRef.current = false;
-    }
-    setOpen(next);
-  };
-  const visit = visitRef.current;
-  const failCurrentVisit = () => {
-    if (gallery?.panel?.isConnected || (openRef.current && visitRef.current === visit)) onUnavailable();
-  };
+  useLayoutEffect(() => {
+    if (gallery || stage || !post || !ready || hidden || !trigger.current) return;
+    return post.register({ trigger: trigger.current, image, alt, title, onUnavailable });
+  }, [post, gallery, stage, ready, hidden, image, alt, title, onUnavailable]);
 
-  const triggers = (
-    <>
-      {stageImage && (
+  const stageClass = 'block size-full cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-ring';
+  const inlineClass =
+    'block w-fit max-w-full cursor-zoom-in rounded-xl text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default';
+  const enlarge = stage && ready && (
+    <Button
+      type="button"
+      variant="secondary"
+      size="icon"
+      className="absolute end-0 bottom-0 size-12"
+      aria-label={label}
+      aria-haspopup="dialog"
+      onClick={gallery ? undefined : (event) => setOpener(event.currentTarget)}
+    >
+      <Maximize aria-hidden="true" />
+    </Button>
+  );
+  if (gallery) {
+    return (
+      <>
         <DialogTrigger
-          aria-label={m.document_image_inspection_title({}, options)}
-          className="block size-full cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+          aria-label={ready ? (stage ? stageTitle : label) : undefined}
+          className={stage ? stageClass : inlineClass}
+          disabled={!ready}
+          hidden={hidden}
         >
           {stageImage}
         </DialogTrigger>
-      )}
-      <DialogTrigger
-        aria-label={description ? `${inspect} — ${description}` : stage ? inspect : undefined}
-        render={
-          stage ? (
-            <Button type="button" variant="secondary" size="icon" className="absolute end-0 bottom-0 size-12" />
-          ) : (
-            <Button type="button" variant="link" size="sm" className="ui-control-sm" />
-          )
-        }
+        {enlarge && <DialogTrigger render={enlarge} />}
+        {ready && gallery.panel && createPortal(<DocumentImageSlide {...details} {...gallery} />, gallery.panel)}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        disabled={!ready}
+        hidden={hidden}
+        aria-haspopup={ready ? 'dialog' : undefined}
+        aria-label={ready ? (stage ? stageTitle : label) : undefined}
+        className={stage ? stageClass : inlineClass}
+        onClick={(event) => {
+          if (post && !stage) post.open(event.currentTarget);
+          else setOpener(event.currentTarget);
+        }}
       >
-        {stage ? <Maximize aria-hidden="true" /> : inspect}
-      </DialogTrigger>
+        {stageImage}
+      </button>
+      {enlarge}
+      {ready && opener && (
+        <DocumentImageViewer
+          {...details}
+          index={0}
+          count={1}
+          onSelect={() => {}}
+          trigger={opener}
+          onClose={() => setOpener(null)}
+        />
+      )}
     </>
   );
-  const inspection = variant && (
-    <>
+}
+
+function imageViewerLabels(locale: string) {
+  const options = { locale: locale as never };
+  return {
+    label: m.document_image_inspection_title({}, options),
+    close: m.document_image_inspection_close({}, options),
+    previous: m.subject_gallery_previous({}, options),
+    next: m.subject_gallery_next({}, options),
+  };
+}
+
+export function DocumentImageViewer({
+  trigger,
+  onClose,
+  index,
+  count,
+  onSelect,
+  ...details
+}: ImageDetails & MediaPosition & { trigger: HTMLButtonElement; onClose: () => void }) {
+  const labels = imageViewerLabels(details.locale);
+  const position = { index, count, onSelect };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <MediaViewerDialog
+        {...position}
+        labels={labels}
+        title={labels.label}
+        returnFocus={() => (trigger.isConnected && !trigger.disabled ? trigger : false)}
+      >
+        <DocumentImageSlide
+          key={index}
+          {...position}
+          {...details}
+          onUnavailable={() => {
+            details.onUnavailable();
+            onClose();
+          }}
+        />
+      </MediaViewerDialog>
+    </Dialog>
+  );
+}
+
+/** Only a currently disclosed slide resolves its full-size derivative. */
+function DocumentImageSlide({
+  image,
+  alt,
+  title,
+  locale,
+  onUnavailable,
+  index,
+  count,
+  onSelect,
+}: ImageDetails & MediaPosition) {
+  const options = { locale: locale as never };
+  const labels = imageViewerLabels(locale);
+  const variant = useMemo(() => selectDocumentImageInspectionVariant(image), [image]);
+  const media = useMemo(
+    () => variant && { type: 'image' as const, src: variant.src, width: variant.width, height: variant.height, alt },
+    [variant, alt],
+  );
+  const zoom = useRef<MediaZoom>(null);
+  const [mode, setMode] = useState<DocumentImageInspectionMode>('fit');
+  if (!variant || !media) return null;
+  const metadata = [
+    title && m.editor_media_image_title({}, options),
+    alt && m.document_image_inspection_alt({}, options),
+    image.credit && m.document_image_credit({}, options),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-2">
+      <DocumentImageInspectionControls
+        mode={mode}
+        variant={variant}
+        locale={locale}
+        onModeChange={(next) => {
+          zoom.current?.changeZoom(next === 'fit' ? 1 : actualPixelZoom(zoom.current));
+          setMode(next);
+        }}
+      />
       <div
         data-slot="document-image-inspection-stage"
         data-scale={mode}
-        onKeyDown={(event) => {
-          // Actual size uses native scrolling to pan the image.
-          if (mode === 'actual' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
-            event.stopPropagation();
-        }}
         role="region"
-        aria-label={m.document_image_inspection_title({}, options)}
-        tabIndex={0}
-        className="min-h-0 min-w-0 overflow-auto overscroll-contain rounded-md bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-label={labels.label}
+        className="min-h-0 min-w-0"
       >
-        <img
-          src={variant.src}
-          width={variant.width}
-          height={variant.height}
-          alt={alt}
-          loading="eager"
-          decoding="async"
-          onError={failCurrentVisit}
-          className={mode === 'fit' ? 'block h-full w-full object-contain' : 'block max-h-none max-w-none'}
-          style={
-            mode === 'fit'
-              ? { width: '100%', height: '100%', objectFit: 'contain' }
-              : { width: `${variant.width}px`, height: `${variant.height}px` }
-          }
+        <MediaStage
+          index={index}
+          count={count}
+          onSelect={onSelect}
+          labels={labels}
+          media={media}
+          onError={onUnavailable}
+          zoom={{
+            ref: zoom,
+            in: m.asset_media_zoom_in({}, options),
+            out: m.asset_media_zoom_out({}, options),
+            onChange: (value) => {
+              const actual = zoom.current && Math.abs(value - actualPixelZoom(zoom.current)) < 0.001;
+              setMode((current) =>
+                value === 1 && !(actual && current === 'actual') ? 'fit' : actual ? 'actual' : 'zoom',
+              );
+            },
+          }}
         />
       </div>
-
       {metadata ? (
         <div
           role="region"
@@ -162,64 +266,6 @@ export function DocumentImageInspector({
           ) : null}
         </div>
       ) : null}
-    </>
-  );
-  if (gallery) {
-    return (
-      <>
-        {triggers}
-        {gallery.panel &&
-          variant &&
-          createPortal(
-            <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3">
-              <DocumentImageInspectionControls mode={mode} variant={variant} locale={locale} onModeChange={setMode} />
-              {inspection}
-            </div>,
-            gallery.panel,
-          )}
-      </>
-    );
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      {triggers}
-      {open && variant ? (
-        <DialogContent
-          showCloseButton={false}
-          className="grid h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100dvw-1rem-env(safe-area-inset-left)-env(safe-area-inset-right))] max-h-none max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-xl p-3 motion-reduce:animate-none motion-reduce:duration-0 motion-reduce:transition-none sm:h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:w-[calc(100dvw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] sm:p-5 sm:max-w-none"
-        >
-          <DialogHeader className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-            <div className="min-w-0 space-y-3">
-              <div className="min-w-0 space-y-1">
-                <DialogTitle className="[overflow-wrap:anywhere]">
-                  {m.document_image_inspection_title({}, options)}
-                </DialogTitle>
-                <DialogDescription className="sr-only">
-                  {description ||
-                    m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
-                </DialogDescription>
-              </div>
-              <DocumentImageInspectionControls mode={mode} variant={variant} locale={locale} onModeChange={setMode} />
-            </div>
-            <DialogClose
-              render={
-                <Button
-                  className="ui-touch-target"
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={m.document_image_inspection_close({}, options)}
-                />
-              }
-            >
-              <span aria-hidden="true">×</span>
-            </DialogClose>
-          </DialogHeader>
-
-          {inspection}
-        </DialogContent>
-      ) : null}
-    </Dialog>
+    </div>
   );
 }

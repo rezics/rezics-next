@@ -183,7 +183,8 @@ export const GalleryAndAbout: Story = {
     await expect(media.queryByRole('link', { name: second.caption })).toBeNull();
     inspect.focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog');
+    const page = within(context.canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: second.caption });
     await expect(dialog.querySelector('img')).toHaveAttribute('src', `/media/${second.id}/webp-960`);
     await expect(within(dialog).getByRole('link', { name: second.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -192,7 +193,7 @@ export const GalleryAndAbout: Story = {
     const archive = await media.findByRole('img', { name: /Notebook archive/ });
     await expect(archive).toBeVisible();
     await userEvent.click(archive);
-    await expect(await within(context.canvasElement.ownerDocument.body).findByRole('dialog')).toBeVisible();
+    await expect(await page.findByRole('dialog', { name: fieldnotesScreenshots[2]!.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(archive.closest('button')).toHaveFocus());
 
@@ -302,7 +303,7 @@ export const WithheldCurrentRelease: Story = {
   },
 };
 
-export const GalleryVideoConsent: Story = {
+export const GalleryVideoSelection: Story = {
   args: { view: 'gallery', member: false },
   globals: english,
   play: async (context) => {
@@ -313,8 +314,11 @@ export const GalleryVideoConsent: Story = {
       gallery.getByLabelText(m.subject_gallery_choose()),
       gallery.getByRole('option', { name: 'Fieldnotes desktop walkthrough' }),
     );
-    await expect(gallery.getByRole('button', { name: m.subject_gallery_load() })).toBeVisible();
-    await expect(region.querySelector('iframe')).toBeNull();
+    await expect(gallery.getByText('Fieldnotes story fixture')).toBeVisible();
+    await expect(gallery.getByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=FNPreview24',
+    );
   },
 };
 

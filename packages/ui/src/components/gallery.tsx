@@ -1,15 +1,27 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../utils';
 import { Button } from '../shadcn/button';
 import { NativeSelect, NativeSelectOption } from '../shadcn/native-select';
-import { GalleryFilmstrip, type GalleryFilmstripOptions, type GalleryInspection } from './gallery-filmstrip';
+import { Dialog, DialogTrigger } from '../shadcn/dialog';
+import { MediaStage, MediaViewerDialog, type MediaPosition } from './media-viewer';
+import { GalleryArrow, GalleryFilmstrip } from './gallery-filmstrip';
 import { GalleryVideoPlayer, type GalleryVideoMessages } from './gallery-video-player';
 import { galleryVideoKey, type GalleryVideoSource } from './gallery-video';
 
-export type { GalleryInspection } from './gallery-filmstrip';
+/** An admitted image can use the gallery's DialogTrigger and portal its own inspection UI here. */
+export type GalleryInspection = MediaPosition & { panel: HTMLDivElement | null };
+
+export type GalleryOptions = {
+  /** Render only admitted thumbnails. A numbered tile remains if its image is unavailable. */
+  renderThumbnail?: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
+  captionAction?: ReactNode;
+  /** Let the host place its admitted image in the shared media dialog. */
+  closeInspector?: string;
+  expandVideo?: string;
+};
 export { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from './gallery-video';
 
 type MediaEntry = {
@@ -35,8 +47,8 @@ export function Gallery({
   messages,
   renderImage,
   navigation = 'select',
-  ...filmstrip
-}: GalleryFilmstripOptions & {
+  ...options
+}: GalleryOptions & {
   entries: readonly GalleryEntry[];
   messages: GalleryMessages;
   navigation?: 'select' | 'numbered' | 'carousel' | 'filmstrip';
@@ -44,7 +56,13 @@ export function Gallery({
   renderImage: (entry: Extract<GalleryEntry, { kind: 'image' }>, inspection?: GalleryInspection) => ReactNode;
 }) {
   const [selected, setSelected] = useState<string>();
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const control = useRef<HTMLElement | null>(null);
+  const activeRef = (node: HTMLElement | null) => {
+    control.current = node;
+  };
   const selectId = useId();
   const headingId = useId();
   const index = Math.max(
@@ -54,137 +72,128 @@ export function Gallery({
   const entry = entries[index];
 
   if (!entry) return <p className="text-sm text-muted-foreground">{messages.empty}</p>;
-  const renderMedia = (inspection?: GalleryInspection) =>
-    entry.kind === 'image' ? (
-      renderImage(entry, inspection)
-    ) : (
+  const open = expanded && !!options.closeInspector;
+  const numbered = navigation === 'numbered';
+  const staged = navigation === 'filmstrip' || navigation === 'carousel';
+  const count = entries.length;
+  const onSelect = (next: number) => setSelected(entries[next]?.id);
+  const position = { count, index, onSelect };
+  const labels = { ...messages, label: entry.title };
+  const inspection = options.closeInspector ? { ...position, panel: open ? panel : null } : undefined;
+  // Keep the admitted image reader alive while its inspection surface moves into the dialog.
+  // A selected trailer has exactly one mounted player.
+  const video =
+    entry.kind === 'video' ? (
       <GalleryVideoPlayer
         key={galleryVideoKey(entry.source)}
+        stage={staged || open}
         source={entry.source}
         title={entry.title}
         messages={messages}
         credit={entry.credit}
       />
-    );
-  if (navigation === 'filmstrip') {
-    return (
-      <GalleryFilmstrip
-        entries={entries}
-        index={index}
-        messages={messages}
-        select={setSelected}
-        renderMedia={renderMedia}
-        options={filmstrip}
-      />
-    );
-  }
-  const media = renderMedia();
-  const numbered = navigation === 'numbered';
-  if (navigation === 'carousel') {
-    const selectOffset = (offset: number) =>
-      setSelected(entries[(index + offset + entries.length) % entries.length]?.id);
-    return (
-      <section data-slot="gallery" aria-label={messages.label} className="min-w-0">
-        <div
-          data-slot="gallery-stage"
-          role="group"
-          aria-labelledby={headingId}
-          className="relative aspect-video max-h-[500px] w-full touch-pan-y"
-          onTouchStart={(event) => {
-            if (event.touches.length !== 1) {
-              touchStart.current = null;
-              return;
-            }
-            const touch = event.touches[0]!;
-            touchStart.current = { x: touch.clientX, y: touch.clientY };
-          }}
-          onTouchEnd={(event) => {
-            const start = touchStart.current;
-            touchStart.current = null;
-            const touch = event.changedTouches[0];
-            if (entries.length < 2 || !start || !touch) return;
-            const x = touch.clientX - start.x;
-            const y = touch.clientY - start.y;
-            if (Math.abs(x) < 44 || Math.abs(x) <= Math.abs(y)) return;
-            const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-            selectOffset(x < 0 !== rtl ? 1 : -1);
-          }}
-          onTouchCancel={() => {
-            touchStart.current = null;
-          }}
-          onKeyDown={(event) => {
-            if (entries.length < 2 || !event.currentTarget.contains(event.target as Node)) return;
-            const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            event.preventDefault();
-            selectOffset((event.key === 'ArrowRight') !== rtl ? 1 : -1);
-          }}
-        >
-          <h2 id={headingId} lang={entry.lang} aria-live="polite" className="sr-only">
+    ) : null;
+  const media = (
+    <div
+      key={entry.id}
+      className={cn(staged && 'size-full', navigation === 'carousel' && 'mx-auto max-w-[1400px] p-4')}
+    >
+      {entry.kind === 'image' ? renderImage(entry, inspection) : open ? null : video}
+    </div>
+  );
+  const expandVideo =
+    entry.kind === 'video' && entry.source.provider === 'youtube' && options.closeInspector && options.expandVideo ? (
+      <DialogTrigger
+        aria-label={options.expandVideo}
+        render={<Button type="button" size="icon-sm" variant="ghost" className="shrink-0" />}
+      >
+        <Maximize aria-hidden />
+      </DialogTrigger>
+    ) : null;
+  const stage = staged && (
+    <section data-slot="gallery" aria-label={messages.label} className="min-w-0">
+      <div
+        data-slot="gallery-stage"
+        className={cn(
+          'relative aspect-video w-full min-w-0 rounded-xl',
+          navigation === 'filmstrip' ? 'bg-muted has-[iframe]:min-h-60' : 'max-h-[500px] has-[iframe]:min-h-68',
+        )}
+      >
+        <MediaStage {...position} labels={labels}>
+          {media}
+        </MediaStage>
+      </div>
+      {navigation === 'filmstrip' ? (
+        <>
+          {count > 1 && (
+            <GalleryFilmstrip
+              entries={entries}
+              messages={messages}
+              index={index}
+              onSelect={onSelect}
+              activeRef={activeRef}
+              renderThumbnail={options.renderThumbnail}
+            />
+          )}
+          <div className="flex min-w-0 items-center gap-3 pt-1 text-sm">
+            <h2
+              lang={entry.lang}
+              aria-live="polite"
+              className="min-w-0 flex-1 truncate text-muted-foreground"
+              title={entry.title}
+            >
+              {entry.title}
+            </h2>
+            {expandVideo}
+            {options.captionAction}
+          </div>
+        </>
+      ) : (
+        <div className="flex min-h-14 items-center justify-center gap-2">
+          <h2 lang={entry.lang} aria-live="polite" className="sr-only">
             {entry.title}
           </h2>
-          <div key={entry.id} className="absolute inset-0 mx-auto max-w-[1400px] p-4">
-            {media}
-          </div>
-          {entries.length > 1 && (
+          {count > 1 && (
             <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={messages.previous}
-                className="absolute start-0 top-1/2 h-[78px] w-[62px] -translate-y-1/2"
-                onClick={() => selectOffset(-1)}
+              <GalleryArrow previous messages={messages} onClick={() => onSelect((index + count - 1) % count)} />
+              <div
+                role="group"
+                aria-label={messages.choose}
+                data-slot="gallery-selector"
+                className="flex flex-wrap items-center justify-center"
               >
-                <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={messages.next}
-                className="absolute end-0 top-1/2 h-[78px] w-[62px] -translate-y-1/2"
-                onClick={() => selectOffset(1)}
-              >
-                <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-              </Button>
+                {entries.map((item) => (
+                  <button
+                    type="button"
+                    ref={item === entry ? activeRef : null}
+                    key={item.id}
+                    lang={item.lang}
+                    aria-label={item.title}
+                    aria-pressed={item.id === entry.id}
+                    className="ui-touch-target grid h-11 w-6 cursor-pointer place-content-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={() => setSelected(item.id)}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'size-2.5 rounded-full',
+                        item.id === entry.id ? 'bg-primary' : 'bg-muted-foreground/40',
+                      )}
+                    />
+                  </button>
+                ))}
+              </div>
+              <GalleryArrow messages={messages} onClick={() => onSelect((index + 1) % count)} />
             </>
           )}
+          {expandVideo}
         </div>
-        {entries.length > 1 && (
-          <div
-            role="group"
-            aria-label={messages.choose}
-            data-slot="gallery-selector"
-            className="flex min-h-14 flex-wrap items-center justify-center"
-          >
-            {entries.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                lang={item.lang}
-                aria-label={item.title}
-                aria-pressed={item.id === entry.id}
-                className="ui-touch-target grid h-11 w-6 cursor-pointer place-content-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-                onClick={() => setSelected(item.id)}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-2.5 rounded-full',
-                    item.id === entry.id ? 'bg-primary' : 'bg-muted-foreground/40',
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-    );
-  }
+      )}
+    </section>
+  );
 
   const controls =
-    entries.length > 1 ? (
+    !staged && entries.length > 1 ? (
       <div
         className={cn(
           'flex min-w-0 flex-wrap items-end gap-2',
@@ -195,6 +204,7 @@ export function Gallery({
           <div role="group" aria-label={messages.choose} className="flex min-w-0 flex-wrap gap-1">
             {entries.map((item, number) => (
               <Button
+                ref={item === entry ? activeRef : null}
                 key={item.id}
                 type="button"
                 variant={item.id === entry.id ? 'default' : 'outline'}
@@ -215,6 +225,7 @@ export function Gallery({
               {messages.choose}
             </label>
             <NativeSelect
+              ref={activeRef}
               id={selectId}
               className="w-full"
               value={entry.id}
@@ -256,26 +267,60 @@ export function Gallery({
     ) : null;
 
   return (
-    <section
-      aria-label={messages.label}
-      data-slot="gallery"
-      className={cn(
-        'grid min-w-0 gap-4',
-        numbered ? 'mx-auto max-w-3xl' : 'md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]',
-      )}
+    <Dialog
+      open={open}
+      onOpenChange={(next, details) => {
+        if (next) opener.current = details.trigger instanceof HTMLElement ? details.trigger : null;
+        setExpanded(next);
+      }}
     >
-      {!numbered && controls}
-      <div
-        aria-labelledby={headingId}
-        role="group"
-        className={cn('min-w-0 space-y-2', !numbered && 'md:col-start-1 md:row-start-1')}
-      >
-        <h2 id={headingId} lang={entry.lang} aria-live="polite" className="font-medium [overflow-wrap:anywhere]">
-          {entry.title}
-        </h2>
-        <div key={entry.id}>{media}</div>
-      </div>
-      {numbered && controls}
-    </section>
+      {staged ? (
+        stage
+      ) : (
+        <section
+          aria-label={messages.label}
+          data-slot="gallery"
+          className={cn(
+            'grid min-w-0 gap-4',
+            numbered ? 'mx-auto max-w-3xl' : 'md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]',
+          )}
+        >
+          {!numbered && controls}
+          <div
+            aria-labelledby={headingId}
+            role="group"
+            className={cn('min-w-0 space-y-2', !numbered && 'md:col-start-1 md:row-start-1')}
+          >
+            <h2 id={headingId} lang={entry.lang} aria-live="polite" className="font-medium [overflow-wrap:anywhere]">
+              {entry.title}
+            </h2>
+            {media}
+            {expandVideo}
+          </div>
+          {numbered && controls}
+        </section>
+      )}
+      {open && options.closeInspector && (
+        <MediaViewerDialog
+          {...position}
+          title={entry.title}
+          lang={entry.lang}
+          labels={{ ...messages, close: options.closeInspector }}
+          returnFocus={() => (opener.current?.isConnected ? opener.current : (control.current ?? false))}
+        >
+          {video ? (
+            <MediaStage {...position} labels={labels}>
+              <div className="mx-auto grid size-full max-w-[100rem] grid-rows-[minmax(0,1fr)] place-items-center">
+                <div className="aspect-video max-h-full min-h-[240px] w-full min-w-0 overflow-auto rounded-lg bg-background text-foreground">
+                  {video}
+                </div>
+              </div>
+            </MediaStage>
+          ) : (
+            <div ref={setPanel} className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-auto" />
+          )}
+        </MediaViewerDialog>
+      )}
+    </Dialog>
   );
 }

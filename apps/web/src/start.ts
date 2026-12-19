@@ -64,7 +64,7 @@ const pageSecurity = createMiddleware().server(async ({ request, next }) => {
   if (!result.response.headers.get('content-type')?.includes('text/html')) return result;
   const { env } = await import('cloudflare:workers');
   const headers = new Headers(result.response.headers);
-  securityHeaders(request, nonce, (env as Partial<SessionEnv>).AUTH_ISSUER ?? '', import.meta.env.DEV).forEach(
+  securityHeaders(request, nonce, (env as Partial<SessionEnv>).AUTH_ISSUER ?? '', import.meta.env.DEV, 'app').forEach(
     (value, name) => headers.set(name, value),
   );
   let response = new Response(result.response.body, {

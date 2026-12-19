@@ -72,7 +72,7 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
   });
   const sources = canvas.getByRole('region', { name: m.subject_sources() });
   await expect(sources).toHaveTextContent(image.credit!.rightsHolder);
-  await userEvent.click(trigger);
+  await userEvent.click(within(trigger).getByRole('img'));
   const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog');
   await expect(dialog.querySelector('[data-slot="document-image-inspection-stage"] img')).not.toBeNull();
   await expect(dialog).toHaveTextContent(image.credit!.rightsHolder);
@@ -169,7 +169,9 @@ async function keepReaderFocusDuringRetry({ canvasElement }: { canvasElement: HT
 async function unavailableImage({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   const { image } = preparedVisit(true);
-  await expect(await canvas.findByRole('button', { name: `${m.document_image_retry()} — ${readingAlt}` })).toBeVisible();
+  await expect(
+    await canvas.findByRole('button', { name: `${m.document_image_retry()} — ${readingAlt}` }),
+  ).toBeVisible();
   await expect(canvas.queryByRole('button', { name: `${m.document_image_inspect()} — ${readingAlt}` })).toBeNull();
   await expect(canvas.queryByText(image.credit!.rightsHolder)).toBeNull();
 }

@@ -22,7 +22,7 @@ const unknownStateValue = '__library_unknown_received_state__';
 const manageValue = '__library_manage_entry__';
 
 // Size the entire state control, including the optional reading link and dropdown.
-export const libraryActionWidth = 'mx-auto w-full max-w-60';
+export const libraryActionWidth = 'w-full min-w-0';
 
 export const bookActionClassName =
   'relative h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 py-0 ps-3 pe-12 text-center after:pointer-events-none after:absolute after:inset-y-0 after:end-11 after:border-s after:border-current/20 [&>svg:last-child]:pointer-events-none [&>svg:last-child]:absolute [&>svg:last-child]:end-3.5 [&>svg:last-child]:text-current';

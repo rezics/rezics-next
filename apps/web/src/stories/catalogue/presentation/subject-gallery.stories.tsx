@@ -21,8 +21,6 @@ const messages: SubjectGalleryMessages = {
   previous: 'Previous media',
   next: 'Next media',
   empty: 'No media to show.',
-  loadVideo: 'Load YouTube player',
-  closeVideo: 'Close player',
   loadingVideo: 'Loading the video player…',
   videoUnavailable: 'The video cannot be played here.',
   retry: 'Retry player',
@@ -140,7 +138,7 @@ export const InaccessibleImageAndVideo: Story = {
     await expect(canvas.getByRole('heading', { name: 'Sample external video' })).toBeVisible();
     await expect(canvas.getByText('Google for Developers')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    await expect(canvasElement.querySelector('iframe')).toBeNull();
+    await expect(canvasElement.querySelector('picture')).toBeNull();
   },
 };
 export const SingleVideo: Story = { args: { sparse: true } };

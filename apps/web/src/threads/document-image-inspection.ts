@@ -1,7 +1,7 @@
 import { documentImageSrc } from '../media/manuscript';
 import type { DocumentImagePresentation } from './document-media';
 
-export type DocumentImageInspectionMode = 'fit' | 'actual';
+export type DocumentImageInspectionMode = 'fit' | 'actual' | 'zoom';
 export type DocumentImageInspectionVariant = Readonly<{
   format: 'avif' | 'webp';
   width: number;

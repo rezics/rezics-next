@@ -171,7 +171,7 @@ function DocumentImageDisclosure({
               : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >
-      {admitted && phase !== 'failed' ? (
+      {picture && image ? (
         feedHref ? (
           <a
             href={feedHref}
@@ -184,7 +184,20 @@ function DocumentImageDisclosure({
           >
             {picture}
           </a>
-        ) : stage && available && inspectable ? null : (
+        ) : inspectable && !decorative ? (
+          <DocumentImageInspector
+            image={image}
+            alt={alt}
+            locale={locale}
+            title={title}
+            description={description}
+            onUnavailable={failInspection}
+            stage={stage}
+            stageImage={picture}
+            ready={phase === 'ready' || (!occurrence && !recovering)}
+            hidden={recovering}
+          />
+        ) : (
           picture
         )
       ) : null}
@@ -213,18 +226,6 @@ function DocumentImageDisclosure({
             </Button>
           ) : null}
         </>
-      ) : null}
-      {available && image && feedHref === undefined && inspectable && (!occurrence || phase === 'ready') ? (
-        <DocumentImageInspector
-          image={image}
-          alt={alt}
-          locale={locale}
-          title={title}
-          description={description}
-          onUnavailable={failInspection}
-          stage={stage}
-          stageImage={stage && !feedHref ? picture : null}
-        />
       ) : null}
       {credit
         ? (caption ?? <DocumentImageCaption credit={credit} locale={locale} description={description} stage={stage} />)

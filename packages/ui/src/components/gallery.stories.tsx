@@ -10,8 +10,6 @@ const messages = {
   previous: 'Previous media',
   next: 'Next media',
   empty: 'No media to show.',
-  loadVideo: 'Load YouTube player',
-  closeVideo: 'Close player',
   loadingVideo: 'Loading the video player…',
   videoUnavailable: 'The video cannot be played here.',
   retry: 'Retry player',
@@ -64,6 +62,7 @@ export const ImageAndTrailer: Story = {
     const canvas = within(canvasElement);
     const next = canvas.getByRole('button', { name: messages.next });
     await expect(canvas.getByRole('img', { name: screenshot.title })).toBeVisible();
+    await expect(canvasElement.querySelector('iframe')).toBeNull();
     next.focus();
     await userEvent.keyboard('{Enter}');
     await expect(next).toHaveFocus();
@@ -72,8 +71,10 @@ export const ImageAndTrailer: Story = {
       'href',
       'https://www.youtube.com/watch?v=M7lc1UVf-VE',
     );
-    await expect(canvasElement.querySelector('iframe')).toBeNull();
+    await expect(await canvas.findByTitle(trailer.title)).toBeVisible();
     await expect(canvas.queryByRole('img', { name: screenshot.title })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: messages.previous }));
+    await expect(canvasElement.querySelector('iframe')).toBeNull();
   },
 };
 
@@ -84,7 +85,29 @@ export const Filmstrip: Story = {
   },
 };
 
-export const SingleVideo: Story = { args: { entries: [trailer] } };
+export const SingleVideo: Story = {
+  args: { entries: [trailer] },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const player = await canvas.findByTitle<HTMLIFrameElement>(trailer.title);
+    const source = new URL(player.src);
+    await expect(source.origin).toBe('https://www.youtube-nocookie.com');
+    await expect(source.searchParams.get('origin')).toBe(window.location.origin);
+    await expect(source.searchParams.get('autoplay')).not.toBe('1');
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: player.contentWindow,
+        origin: source.origin,
+        data: JSON.stringify({ event: 'onError', info: 101 }),
+      }),
+    );
+    const retry = await canvas.findByRole('button', { name: messages.retry });
+    await expect(player).not.toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: messages.watchOnYouTube })).toBeVisible();
+    await userEvent.click(retry);
+    await expect(await canvas.findByTitle(trailer.title)).toHaveAttribute('src', source.href);
+  },
+};
 export const Empty: Story = { args: { entries: [] } };
 
 export const ExternalOnly: Story = {
@@ -104,7 +127,6 @@ export const ExternalOnly: Story = {
       'href',
       'https://vimeo.com/76979871',
     );
-    await expect(canvas.queryByRole('button', { name: messages.loadVideo })).not.toBeInTheDocument();
     await expect(canvasElement.querySelector('iframe')).toBeNull();
   },
 };

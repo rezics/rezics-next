@@ -11,13 +11,15 @@ export function DocumentImageInspectionControls({
   mode: DocumentImageInspectionMode;
   variant: DocumentImageInspectionVariant;
   locale: string;
-  onModeChange: (mode: DocumentImageInspectionMode) => void;
+  onModeChange: (mode: 'fit' | 'actual') => void;
 }) {
   const options = { locale: locale as never };
   const state =
     mode === 'fit'
       ? m.document_image_inspection_fit_state({}, options)
-      : m.document_image_inspection_actual_state({}, options);
+      : mode === 'actual'
+        ? m.document_image_inspection_actual_state({}, options)
+        : null;
   return (
     <div className="min-w-0 space-y-1">
       <div
@@ -47,7 +49,8 @@ export function DocumentImageInspectionControls({
         </Button>
       </div>
       <p role="status" className="min-w-0 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-        {state} · {m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
+        {state && `${state} · `}
+        {m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
       </p>
     </div>
   );
