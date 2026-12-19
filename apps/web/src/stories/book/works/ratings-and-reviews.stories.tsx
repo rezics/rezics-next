@@ -88,6 +88,11 @@ export const ReviewSearch: Story = {
   },
 };
 
+export const NoReviewMatches: Story = {
+  name: 'No matching reviews',
+  render: () => <BookStory view="reviews" reviewQuery="coastal train timetable" />,
+};
+
 export const PermissionLimited: Story = {
   parameters: { __id: 'pages-library-books--permission-limited' },
   name: 'Member with limited contribution permission',
@@ -221,7 +226,7 @@ export const CommunityReviewSearch: Story = {
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
     await userEvent.click(canvas.getByRole('link', { name: m.subject_book_review_search_clear() }));
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
-    await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.subject_community_more() }));
+    await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.work_reviews_more() }));
     await waitFor(() => expect(within(reviewRegion()).queryByRole('link', { name: bookReviewTitles[0]! })).toBeNull());
     await search(reviewRegion(), 'whose cloth went around a parcel');
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[5]! })).toBeVisible();
@@ -301,7 +306,7 @@ export const ReviewReturnInteraction: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.subject_community_more() }));
+    await userEvent.click(await canvas.findByRole('link', { name: m.work_reviews_more() }));
     const review = await canvas.findByRole('link', { name: 'Every borrowed day has a cost' });
     await userEvent.click(review);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Every borrowed day has a cost' })).toBeVisible();

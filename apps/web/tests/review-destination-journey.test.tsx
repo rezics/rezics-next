@@ -283,8 +283,10 @@ test('sign-in and unavailable states do not read private Realm or Board data', a
   }
 });
 
-test('selecting a Realm from a later membership page opens the scoped review composer', async () => {
+test('an empty Realm page still reaches the next membership page and the scoped composer', async () => {
   reset();
+  const ready = realmRead;
+  realmRead = (cursor) => cursor ? ready(cursor) : Promise.resolve(Response.json({ items: [], next: 'later-page' }));
   await setLocale('en', { reload: false });
   const view = await surface();
   try {
@@ -376,6 +378,9 @@ test('an unavailable Realm page retries only the exact failed membership cursor'
     expect(calls).toHaveLength(3);
     expect(calls[1]?.query).toBe(calls[2]?.query);
     expect(calls[2]?.query).toContain('cursor=later-page');
+    await view.click(m.realms_first_page());
+    await until(() => view.host.textContent?.includes(firstRealm.name) === true);
+    expect(calls[3]?.query).toBe(calls[0]?.query);
     expect(navigations).toHaveLength(0);
   } finally {
     await view.unmount();

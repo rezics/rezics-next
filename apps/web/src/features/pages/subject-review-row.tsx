@@ -188,7 +188,7 @@ function SubjectReviewBody({
         </>
       )}
       {thread.reviewBodyTruncated && (
-        <a className={disclosureClass} href={href}>
+        <a data-book-review-return="excerpt" className={disclosureClass} href={href}>
           {m.home_card_open({ title: thread.title ?? m.threads_untitled({}, options) }, options)}
         </a>
       )}
@@ -328,7 +328,7 @@ export function SubjectReviewRow({
           </ul>
         ) : null}
         {!thread.title && (
-          <a className={`${linkClass} inline-block text-sm`} href={href}>
+          <a data-book-review-return="" className={`${linkClass} inline-block text-sm`} href={href}>
             {m.board_feed_open_thread({}, options)}
           </a>
         )}

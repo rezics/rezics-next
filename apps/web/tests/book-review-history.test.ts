@@ -51,9 +51,16 @@ test('a review composer return focuses only the addressed section without moving
 });
 
 test('Book Reviews consumes the exact filtered entry and restores focus to its current title link', async () => {
-  const { browser, window, main, link, remember, restore } = reviewWindow();
+  const { browser, window, main, section, link, restore } = reviewWindow();
   try {
-    remember();
+    section.dataset.slot = 'review-list';
+    section.id = 'subject-community-reviews';
+    const excerpt = link.cloneNode() as HTMLAnchorElement;
+    excerpt.dataset.bookReviewReturn = 'excerpt';
+    section.append(excerpt);
+    rememberBookReviewReturn(address, excerpt, new window.MouseEvent('click'));
+    restoreBookReviewReturn(address, window.document.createElement('section'), main);
+    expect(window.document.activeElement).toBe(window.document.body);
     main.focus();
     restore(address.replace('readers', 'other-realm'));
     expect(window.document.activeElement).toBe(main);

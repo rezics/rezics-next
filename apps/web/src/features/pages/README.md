@@ -592,7 +592,14 @@ navigation and the composer checks current publishing rights. A matching communi
 reader’s portrait without a profile request. Keep denial and retry guidance by the list.
 The full Reviews view places the link beside its heading. Both visits open the dedicated composer with
 `subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
-including the mounted list query, cursor and region. The composer owns changes of publication place.
+including the mounted list query, cursor and region. In the composer, page through joined Realms even
+when a page has no visible choices. Retry the failed page or return to the first page.
+
+On Reviews, keep the selected criterion visible even if no rows match. Text, the standard rating criterion
+and its star band can coexist. Selecting a different criterion replaces incompatible stars. Offer a return
+to the first page with the same filters on continuation. Keep the Global chart independent of matches.
+On Back from a review in either Overview or Reviews, restore the matching row's title or untitled link.
+If it disappeared or became ambiguous, return to the section heading.
 
 Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
 Changing the selection updates the figure and distribution together. The expanded comparison and personal
