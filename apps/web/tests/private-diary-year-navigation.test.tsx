@@ -1,4 +1,4 @@
-import { closeResourceDetails, openResourceDetails } from './support/resource-details';
+import { closeResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -73,6 +73,15 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterC
 const { PrivateDiaryPage } = await import('../src/library/private-diary/page');
 type PrivateDiaryReadingLoadResult = import('../src/library/private-diary/page').PrivateDiaryReadingLoadResult;
 const { m } = await import('../src/paraglide/messages.js');
+
+async function openRecording(root: HTMLElement) {
+  const { within } = await import('@testing-library/dom');
+  const name = m.library_diary_review_details();
+  const button = within(root).getAllByRole('button', { name })[0]!;
+  await act(async () => button.click());
+  return within(document.body).findByRole('dialog', { name });
+}
+
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const counts = (n = '0') => ({
   completedOccurrences: n,
@@ -582,7 +591,7 @@ test('received occurrences keep repeated identity, supplied labels, date precisi
   try {
     await h.show(value);
     const items = [...h.host.querySelectorAll('ol > li')].filter((item) =>
-      item.querySelector('[data-slot="resource-details"]'),
+      item.querySelector('button[aria-haspopup="dialog"]'),
     );
     let facts = '';
     expect(items).toHaveLength(3);
@@ -595,7 +604,7 @@ test('received occurrences keep repeated identity, supplied labels, date precisi
 
     for (const [index, id] of [firstId, secondId, thirdId].entries()) {
       const item = items[index]!;
-      const details = await openResourceDetails(item as unknown as HTMLElement, m.library_diary_review_details());
+      const details = await openRecording(item as unknown as HTMLElement);
       facts += details.textContent;
       await closeResourceDetails(details);
       const editor = item.querySelector<HTMLAnchorElement>('[id="diary-occurrence-' + id + '"]')!;
@@ -723,7 +732,7 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
         await h.show({ ...value, address: returned });
         expect(document.querySelector('[role="dialog"]')).toBeNull();
       }
-      await openResourceDetails(h.host, m.library_diary_review_details());
+      await openRecording(h.host as unknown as HTMLElement);
       const receivedPage = value.diary.kind === 'ready' ? value.diary.page : undefined;
       await h.navigate({ year: 2020, month: 'unallocated' });
       await h.show({
@@ -736,14 +745,14 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
       await h.show({ ...value, address: returned });
       expect(document.querySelector('[role="dialog"]')).toBeNull();
 
-      await openResourceDetails(h.host, m.library_diary_review_details());
+      await openRecording(h.host as unknown as HTMLElement);
       await h.show({
         ...value,
         address: returned,
         diary: receivedPage ? { kind: 'ready', page: { ...receivedPage } } : value.diary,
       });
       expect(document.querySelector('[role="dialog"]')).toBeNull();
-      await openResourceDetails(h.host, m.library_diary_review_details());
+      await openRecording(h.host as unknown as HTMLElement);
       await h.show({
         ...value,
         address: returned,

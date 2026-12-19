@@ -767,8 +767,12 @@ function CurrentViewerProgressIndexContent({
             current={authority?.isCurrent}
           />
         ) : null}
-        {!viewer && renderedSession.state === 'unavailable' ? (
-          <p role="status">{m.library_progress_unavailable()}</p>
+        {!viewer || !allowed ? (
+          <p role="status">
+            {renderedSession.state === 'unavailable'
+              ? m.library_progress_unavailable()
+              : m.library_progress_discovery_loading()}
+          </p>
         ) : null}
         {viewer && allowed ? (
           <>
@@ -1282,6 +1286,11 @@ function ProgressIndexPageContent({
                 ? m.library_progress_discovery_account_retired()
                 : m.library_progress_unavailable()}
         </p>
+        {viewerState === 'signed_out' ? (
+          <a href={`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/progress`)}`} className={buttonClass}>
+            {m.account_sign_in()}
+          </a>
+        ) : null}
         {viewerState === 'unavailable' ? (
           <Button className="ui-control" variant="outline" disabled={loading} onClick={retry}>
             {m.library_progress_retry()}
@@ -1351,33 +1360,36 @@ function ProgressIndexPageContent({
       sessionsHeading={sessionsHeading}
       discovery={
         <>
-          <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
-            <ProgressPicker
-              value={filterSubject}
-              label={m.library_progress_discovery_exact_subject()}
-              {...(authority ? { isCurrent: authority.isCurrent } : {})}
-              onValueChange={setFilterSubject}
-            />
-            {filterSubjectId ? (
-              <Button
-                type="button"
-                className="ui-control"
-                variant="ghost"
-                onClick={() => setFilterSubject([])}
-              >
-                {m.library_progress_address_clear()}
-              </Button>
-            ) : null}
-          </div>
-          {filterSubjectId && !filterSubject.length ? (
-            <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
-          ) : null}
           <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
-            <details open={filterKind !== 'none' || undefined} className="min-w-0 open:w-full">
+            <details
+              open={!!page.subjectId || filterKind !== 'none' || undefined}
+              className="min-w-0 space-y-3 open:w-full"
+            >
               <LibraryDisclosureSummary className="text-sm font-medium">
                 {m.library_progress_discovery_filter_by()}
               </LibraryDisclosureSummary>
-              <div className="grid gap-4 pt-3 sm:grid-cols-2">
+              <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
+                <ProgressPicker
+                  value={filterSubject}
+                  label={m.library_progress_discovery_exact_subject()}
+                  {...(authority ? { isCurrent: authority.isCurrent } : {})}
+                  onValueChange={setFilterSubject}
+                />
+                {filterSubjectId ? (
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    variant="ghost"
+                    onClick={() => setFilterSubject([])}
+                  >
+                    {m.library_progress_address_clear()}
+                  </Button>
+                ) : null}
+              </div>
+              {filterSubjectId && !filterSubject.length ? (
+                <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
+              ) : null}
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                 <ProgressChoice
                   label={m.library_progress_discovery_filter_by()}
                   value={filterKind}
@@ -1414,10 +1426,10 @@ function ProgressIndexPageContent({
                   </Field>
                 ) : null}
               </div>
+              <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
+                {m.library_progress_address_apply()}
+              </Link>
             </details>
-            <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
-              {m.library_progress_address_apply()}
-            </Link>
             {filterKind === 'none' && !page.state && !page.mode && !page.profileId ? (
               <Link
                 to="/library/progress"

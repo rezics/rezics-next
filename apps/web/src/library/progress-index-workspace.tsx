@@ -56,7 +56,7 @@ export function ProgressIndexWorkspace({
         </nav>
       </header>
       {currentWork}
-      <div className="grid min-w-0 items-start gap-x-8 gap-y-4 border-t pt-4 @min-[52rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid min-w-0 items-start gap-x-8 gap-y-1 border-t pt-2 @min-[52rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
         <section aria-labelledby="progress-discovery-heading" className="min-w-0 space-y-2">
           <h2 id="progress-discovery-heading" className="sr-only">
             {m.library_progress_discovery_search()}
@@ -75,7 +75,7 @@ export function ProgressIndexWorkspace({
             >
               <LibraryDisclosureSummary
                 id="start-progress-heading"
-                className="rounded-md py-2 font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="rounded-md py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {m.library_progress_start_heading()}
               </LibraryDisclosureSummary>

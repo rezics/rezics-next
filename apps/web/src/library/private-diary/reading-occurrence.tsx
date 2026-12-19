@@ -1,6 +1,4 @@
-import { ContentActionTrigger } from '@rezics/ui/content-actions';
-import { Menu } from '@rezics/ui/menu';
-import { ResourceDetails } from '../../resource-details';
+import { ResourceDetailsDialog } from '../../resource-details';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -269,7 +267,7 @@ function ReadingOccurrence({
       className="h-auto min-w-0 [&_h3]:text-lg [&_h3]:[overflow-wrap:anywhere]"
       state={
         <span className="h-auto max-w-full text-start text-sm font-medium [overflow-wrap:anywhere]">
-          {m.library_diary_state({ state: stateLabel(occurrence.state) })}
+          {stateLabel(occurrence.state)}
         </span>
       }
       metadata={
@@ -295,7 +293,19 @@ function ReadingOccurrence({
               <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
             </div>
           </dl>
-          <ResourceDetails
+          <Button
+            ref={trigger}
+            type="button"
+            variant="link"
+            className="ui-control px-0 text-start whitespace-normal"
+            id={canOpenSession ? undefined : occurrenceId}
+            aria-haspopup="dialog"
+            aria-describedby={choiceId}
+            onClick={() => onOpenChange(true)}
+          >
+            {m.library_diary_review_details()}
+          </Button>
+          <ResourceDetailsDialog
             label={m.library_diary_review_details()}
             open={open}
             onOpenChange={onOpenChange}
@@ -304,21 +314,6 @@ function ReadingOccurrence({
               const target = returnChoice.current;
               return target?.isConnected ? target : trigger.current ?? false;
             }}
-            renderMenu={(entries, triggerRef) => (
-              <Menu
-                title={m.report_more()}
-                entries={entries}
-                trigger={
-                  <ContentActionTrigger
-                    ref={triggerRef}
-                    id={canOpenSession ? undefined : occurrenceId}
-                    aria-label={m.report_more()}
-                    aria-describedby={choiceId}
-                    className="ui-touch-target scroll-mt-28"
-                  />
-                }
-              />
-            )}
           >
             <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
               <p>
@@ -357,7 +352,7 @@ function ReadingOccurrence({
               <AssessmentReading occurrence={occurrence} />
               {backToDay}
             </div>
-          </ResourceDetails>
+          </ResourceDetailsDialog>
         </div>
       }
       actions={

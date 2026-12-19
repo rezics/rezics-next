@@ -66,7 +66,7 @@ export function PrivateDiaryPage({
   const [windowVersion, setWindowVersion] = useState(0);
   const occurrencesHeading = useRef<HTMLHeadingElement>(null);
   const focusedReturn = useRef<{ request: string; done: boolean } | null>(null);
-  const currentReturn = safeReturnTo(returnTo ?? address.returnTo);
+  const currentReturn = safeReturnTo(returnTo ?? address.returnTo ?? `/${getLocale()}/library`);
   const load =
     allowed &&
     location.pathname.endsWith('/library/history') &&
@@ -292,7 +292,7 @@ export function PrivateDiaryPage({
   const routeNavigationAvailable = !closing && !activeCloseRetry && !activeReplacementRetry;
 
   return (
-    <main className="@container/diary mx-auto w-full min-w-0 max-w-6xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
+    <main className="@container/diary mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{m.library_diary_heading()}</PageHeading>
@@ -312,7 +312,6 @@ export function PrivateDiaryPage({
             </Button>
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">{m.library_diary_help()}</p>
         {activeCloseRetry || activeReplacementRetry ? (
           <p role="status">{m.library_diary_cancel_unavailable()}</p>
         ) : null}
@@ -333,7 +332,7 @@ export function PrivateDiaryPage({
         <form
           action={`/${getLocale()}/library/history`}
           method="get"
-          className="flex min-w-0 flex-wrap items-end gap-3 border-b pb-4"
+          className="flex min-w-0 flex-wrap items-center gap-2 border-b pb-3"
           onSubmit={(event) => {
             event.preventDefault();
             const selection = diarySearch({ year: new FormData(event.currentTarget).get('year') });
@@ -345,11 +344,11 @@ export function PrivateDiaryPage({
           }}
         >
           <input type="hidden" name="returnTo" value={currentReturn} />
-          <label className="block min-w-0 max-w-full">
-            <span className="mb-1 block text-sm font-medium">{m.library_diary_year_select()}</span>
+          <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">{m.library_diary_year_select()}</span>
             <Input
               key={address.year ?? 'all'}
-              className="w-28 max-w-full"
+              className="w-24 max-w-full"
               name="year"
               inputMode="numeric"
               pattern="(?!0+$)[0-9]{1,4}"
@@ -365,7 +364,7 @@ export function PrivateDiaryPage({
       ) : null}
       {!authenticated ? (
         <p role="status" className="text-muted-foreground">
-          {m.library_diary_unavailable()}
+          {session.state === 'unknown' ? m.library_diary_loading() : m.library_diary_unavailable()}
         </p>
       ) : retired ? null : (
         <ReadingWorkspace
