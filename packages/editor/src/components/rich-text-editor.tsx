@@ -1735,6 +1735,9 @@ export function RichTextEditor({
                 labels={resolvedLabels}
                 editable={editable}
                 actions={controls}
+                onReturn={() => {
+                  if (canUseEntry() && entry.phase === 'failed') focusEditor();
+                }}
                 onLocate={() => {
                   if (!editor || !canUseEntry() || editor.view.composing) return;
                   const { doc } = editor.state;

@@ -3,7 +3,7 @@
 // Adapted from src/components/SlashDialogTrigger/RenderDialogUploadImage.tsx; see README.md and LICENSE.
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ImageUp } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -19,7 +19,7 @@ export function ImageUploadDialog({
   onCancel,
 }: {
   labels: RichTextEditorLabels;
-  accept: string;
+  accept: readonly string[];
   isCurrent: () => boolean;
   onInsert: (file: File, alt: string | null) => void;
   onCancel: () => void;
@@ -30,6 +30,7 @@ export function ImageUploadDialog({
   const [file, setFile] = useState<File | null>(null);
   const [alt, setAlt] = useState('');
   const [decorative, setDecorative] = useState(false);
+  const unsupported = file !== null && !accept.includes(file.type);
   return (
     <ResponsiveDialog
       open
@@ -37,7 +38,7 @@ export function ImageUploadDialog({
         if (!open && isCurrent()) onCancel();
       }}
       title={labels.insertImage}
-      description={labels.uploadFile}
+      description={editorCommandLabel(labels, 'imageAltHelp')}
       closeLabel={labels.cancel}
       finalFocus={() => false}
     >
@@ -46,7 +47,7 @@ export function ImageUploadDialog({
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (isCurrent() && file && !composing.current)
+          if (isCurrent() && file && !unsupported && !composing.current)
             onInsert(file, decorative ? '' : alt.trim() ? alt : null);
         }}
         onCompositionStart={() => {
@@ -60,12 +61,15 @@ export function ImageUploadDialog({
         }}
       >
         <Field>
-          <FieldLabel htmlFor={`${id}-file`}>{labels.uploadFile}</FieldLabel>
+          <FieldLabel className="sr-only" htmlFor={`${id}-file`}>
+            {labels.uploadFile}
+          </FieldLabel>
           <Button
             id={`${id}-file-button`}
             type="button"
             variant="outline"
-            className="h-auto min-h-7 w-full whitespace-normal"
+            className="h-auto min-h-11 w-full whitespace-normal"
+            aria-describedby={`${id}-selection`}
             onClick={() => {
               if (isCurrent()) fileInput.current?.click();
             }}
@@ -78,15 +82,20 @@ export function ImageUploadDialog({
             ref={fileInput}
             hidden
             type="file"
-            accept={accept}
+            accept={accept.join(',')}
             onChange={(event) => {
               if (isCurrent()) setFile(event.target.files?.[0] ?? null);
               event.target.value = '';
             }}
           />
-          <p role="status" className="min-w-0 break-words text-sm text-muted-foreground">
-            {file?.name}
+          <p id={`${id}-selection`} role="status" className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
+            {file ? <bdi>{file.name}</bdi> : labels.unsupportedImage}
           </p>
+          {unsupported ? (
+            <p role="alert" className="text-sm text-destructive">
+              {labels.unsupportedImage}
+            </p>
+          ) : null}
         </Field>
         <Field orientation="horizontal" className="min-w-0">
           <Checkbox
@@ -104,25 +113,27 @@ export function ImageUploadDialog({
             id={`${id}-alt`}
             value={alt}
             disabled={decorative}
-            aria-describedby={`${id}-alt-help`}
             onChange={(event) => {
               if (isCurrent()) setAlt(event.target.value);
             }}
           />
-          <FieldDescription id={`${id}-alt-help`}>{editorCommandLabel(labels, 'imageAltHelp')}</FieldDescription>
         </Field>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="ghost"
-            className="h-auto min-h-7 max-w-full whitespace-normal"
+            className="h-auto min-h-7 max-w-full whitespace-normal pointer-coarse:min-h-11"
             onClick={() => {
               if (isCurrent()) onCancel();
             }}
           >
             {labels.cancel}
           </Button>
-          <Button type="submit" className="h-auto min-h-7 max-w-full whitespace-normal" disabled={!file}>
+          <Button
+            type="submit"
+            className="h-auto min-h-7 max-w-full whitespace-normal pointer-coarse:min-h-11"
+            disabled={!file || unsupported}
+          >
             {labels.insertImage}
           </Button>
         </div>
