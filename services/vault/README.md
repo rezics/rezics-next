@@ -3,6 +3,9 @@
 [Vault behavior](../../docs/vault.md) · [Wire types](../../packages/vault/src/protocol.ts) · [Account setup](identity.md)
 
 Run one API process against a dedicated PostgreSQL 15+ database and a separate durable POSIX volume.
+Use a fresh database for this preview. Its key envelopes reference the sequence and ordinal of
+each revision. Earlier preview database dumps use a different schema. Keep them with the matching
+service version and keep independent encrypted client exports.
 The Compose example binds the API to loopback and keeps the database private. The service uses a session
 advisory lock, so connect directly to PostgreSQL or through a session pooler.
 
@@ -75,8 +78,9 @@ The client retries a batch using its original identity, ciphertext, timestamp an
 can change with membership. A matching retry returns its original sequence even if a later grant hides
 the commit. Refresh the directory on an epoch conflict (409). With a current epoch, an unavailable parent
 or restore source is an access refusal (403). Keep those drafts private and continue independent uploads.
-Read pages through their returned cursor, including empty pages. Each page advances by up to
-64 sequence numbers and targets 2 MiB of encoded data visible to this reader. The first visible
+Read pages through their returned cursor, including empty pages. Each page contains at most
+64 visible commits and targets 2 MiB of encoded data for this reader. The cursor skips gaps
+in visibility, including any trailing hidden commits. The first visible
 commit always fits intact, even above that target. A changed epoch
 requires fetching the directory and rescanning from zero. Event stream hints trigger another pull and can be
 lost during disconnection. The stream starts with a change hint, sends a heartbeat every ten seconds

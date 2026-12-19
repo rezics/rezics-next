@@ -61,20 +61,22 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
     PRIMARY KEY (vault, id),
     FOREIGN KEY (vault, seq) REFERENCES vault_commits ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS vault_changes ON vault_revisions (vault, seq, ordinal);
+CREATE UNIQUE INDEX IF NOT EXISTS vault_changes ON vault_revisions (vault, seq, ordinal);
 CREATE INDEX IF NOT EXISTS vault_items ON vault_revisions (vault, item);
 CREATE INDEX IF NOT EXISTS vault_heads ON vault_revisions (vault, item) WHERE is_head;
 -- Overlapping item and vault grants have independent lifetimes and visibility boundaries.
+-- The immutable position locates a revision and orders the envelopes for each grant.
 CREATE TABLE IF NOT EXISTS vault_boxes (
     vault uuid NOT NULL,
-    revision uuid NOT NULL,
+    seq bigint NOT NULL,
+    ordinal bigint NOT NULL,
     access_id bigint NOT NULL,
     box text,
-    PRIMARY KEY (vault, revision, access_id),
-    FOREIGN KEY (vault, revision) REFERENCES vault_revisions ON DELETE CASCADE,
+    PRIMARY KEY (vault, seq, ordinal, access_id),
+    FOREIGN KEY (vault, seq, ordinal) REFERENCES vault_revisions (vault, seq, ordinal) ON DELETE CASCADE,
     FOREIGN KEY (vault, access_id) REFERENCES vault_grants (vault, id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS vault_access ON vault_boxes (vault, access_id);
+CREATE INDEX IF NOT EXISTS vault_delivery ON vault_boxes (vault, access_id, seq);
 CREATE TABLE IF NOT EXISTS vault_audit (
     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     vault uuid NOT NULL,
