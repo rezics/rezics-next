@@ -1,0 +1,147 @@
+import { click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
+import { afterEach, expect, test } from 'bun:test';
+import { connectClaimMessages } from '../src/connect-claim-messages';
+import { ConnectRequest } from '../src/connect-request';
+import { parseConnectReview, type ConnectReview } from '../src/connect-review';
+
+mountedSuite();
+const original = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = original;
+});
+
+const t = connectClaimMessages('en');
+const email = 'reader@example.test';
+const profile = { name: 'ليلى <reader>', preferred_username: 'leila-reads' };
+const review = {
+  client_id: 'app-224d88ef-8a7c-4582-bfe7-66a0771bc511',
+  account_id: 'sample-account',
+  name: 'Reading companion',
+  email,
+  redirect_uri: 'https://reader.example.com/auth/callback',
+  testing: false,
+  publication: {
+    homepage: 'https://reader.example.com/',
+    privacy: 'https://reader.example.com/privacy',
+    support: 'https://reader.example.com/help',
+    listed: true,
+  },
+  connected: true,
+  until: 2_000_000_000,
+  review: 'r'.repeat(43),
+  claims: { profile, email: { email, email_verified: false } },
+} satisfies ConnectReview;
+
+function query(scope: string) {
+  return (
+    '?' +
+    new URLSearchParams({
+      client_id: review.client_id,
+      redirect_uri: review.redirect_uri,
+      scope,
+      response_type: 'code',
+      state: 's'.repeat(32),
+      nonce: 'n'.repeat(32),
+      code_challenge: 'a'.repeat(43),
+      code_challenge_method: 'S256',
+    })
+  );
+}
+
+function checkbox(label: string) {
+  const field = [...host.querySelectorAll('label')]
+    .find((node) => node.textContent === label)!
+    .closest('[role=group]')!;
+  return field.querySelector<HTMLElement>('[role=checkbox]')!;
+}
+
+async function open(scope: string, claims: ConnectReview['claims'], wait?: Promise<Response>) {
+  const search = query(scope);
+  const decisions: unknown[] = [];
+  globalThis.fetch = (async (path, init) => {
+    const input = JSON.parse(String(init?.body));
+    if (path === '/connect/review' && input.query === search) return Response.json({ ...review, claims });
+    if (path !== '/connect/decision') throw new Error('Unexpected request');
+    decisions.push(input);
+    return wait ?? new Response(null, { status: 409 });
+  }) as typeof fetch;
+  await render(<ConnectRequest query={search} />);
+  return { decisions, expected: { query: search, until: review.until, review: review.review } };
+}
+
+test('a returning user can share only the email, review again without remembered choices and decline without sharing', async () => {
+  const { decisions, expected } = await open('email openid profile', review.claims);
+  expect(text()).toContain(profile.name);
+  expect(text()).toContain(profile.preferred_username);
+  expect(text()).toContain(t.unverified);
+  expect(text()).toContain(t.replace);
+  expect(host.querySelector('a[href="/sharing"]')).not.toBeNull();
+  expect(checkbox(t.profile).getAttribute('aria-checked')).toBe('false');
+  expect(checkbox(m.auth_login_email()).getAttribute('aria-checked')).toBe('false');
+  await tick(() => checkbox(m.auth_login_email()).click());
+  await click(t.share);
+  expect(decisions).toEqual([{ ...expected, allow: true, claims: ['email'] }]);
+  expect(text()).toContain(m.auth_consent_stale_review());
+  expect(text()).not.toContain(profile.name);
+  await click(m.auth_login_retry());
+  await click(t.only);
+  expect(decisions[1]).toEqual({ ...expected, allow: true, claims: [] });
+  await click(m.auth_login_retry());
+  await tick(() => checkbox(t.profile).click());
+  expect(checkbox(t.profile).getAttribute('aria-checked')).toBe('true');
+  await click(m.auth_consent_decline());
+  expect(decisions[2]).toEqual({ ...expected, allow: false, claims: [] });
+  expect(decisions).toHaveLength(3);
+});
+
+test('plain sign-in discloses that earlier access continues and offers no optional choices', async () => {
+  const { decisions, expected } = await open('openid', {});
+  expect(text()).toContain(t.plain);
+  expect(text()).not.toContain(t.replace);
+  expect(host.querySelector('[role=checkbox]')).toBeNull();
+  await click(m.auth_home_sign_in());
+  expect(decisions).toEqual([{ ...expected, allow: true, claims: [] }]);
+});
+
+test('an unavailable claim cannot be selected and a cached return cannot disclose the preview or replay approval', async () => {
+  const delayed = Promise.withResolvers<Response>();
+  const { decisions, expected } = await open(
+    'openid profile email',
+    { ...review.claims, profile: null },
+    delayed.promise,
+  );
+  expect(text()).toContain(m.auth_consent_not_available());
+  await tick(() => checkbox(t.profile).click());
+  await tick(() => checkbox(m.auth_login_email()).click());
+  await click(t.share);
+  await tick(() => {
+    window.dispatchEvent(new Event('pagehide'));
+    expect(text()).not.toContain(email);
+  });
+  const show = new Event('pageshow');
+  Object.defineProperty(show, 'persisted', { value: true });
+  await tick(() => {
+    window.dispatchEvent(show);
+  });
+  await tick(() => delayed.resolve(new Response(null, { status: 409 })));
+  expect(text()).toContain(m.auth_consent_history_unknown());
+  expect(text()).not.toContain(email);
+  expect(host.querySelector('a[href="/sharing"]')).not.toBeNull();
+  expect(decisions).toEqual([{ ...expected, allow: true, claims: ['email'] }]);
+});
+
+test('a preview must exactly match the requested scopes and the signed-in email', () => {
+  const search = query('profile email openid');
+  expect(parseConnectReview(review, search).claims).toEqual(review.claims);
+  for (const claims of [
+    undefined,
+    { profile },
+    { ...review.claims, other: null },
+    { profile, email: { email: 'other@example.test', email_verified: true } },
+    { profile, email: { email, email_verified: 'false' } },
+    { ...review.claims, profile: { ...profile, name: 'invalid\u202ename' } },
+  ])
+    expect(() => parseConnectReview({ ...review, claims }, search)).toThrow();
+  for (const scope of ['openid profile', 'profile email', 'openid profile email email'])
+    expect(() => parseConnectReview(review, query(scope))).toThrow();
+});
