@@ -146,6 +146,8 @@ export async function changeBenchmark(
   context: KnowledgeCommandContext,
 ) {
   const base = await accountUpdateAuthorization(deps, actor, account, context);
+  if ((command.kind === 'run' || command.kind === 'match') && actor.requestedBy !== null)
+    throw new ContentForbiddenError();
   const { deadline } = context;
   const kind = 'content.benchmark.' + command.kind;
   const identity = {

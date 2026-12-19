@@ -102,6 +102,8 @@ test('account, mapping, settings, cancellation and budget checks prevent paid di
   await expect(run({ ...request, signal: AbortSignal.abort('private') })).rejects.toMatchObject({ code: 'aborted' });
   current = env([{ ...config, maxCostUsd: 0.001 }]);
   await expect(run(request)).rejects.toMatchObject({ code: 'budget_exceeded' });
+  current = env([{ ...config, releaseId: '00000000-0000-4000-8000-000000000002' }]);
+  expect(adapter.listBenchmarkProviders()).toEqual([]);
   current = env([config, { ...config, model: 'ambiguous' }]);
   await expect(run(request)).rejects.toMatchObject({ code: 'not_configured' });
   current = env([config]);

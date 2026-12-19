@@ -201,7 +201,10 @@ export async function readBenchmarks(
     );
     if (await withReadTransaction(deps.pool, (client) => check(client), deadline)) viewer = actor.accountId;
   }
-  const providers = viewer && canRunBenchmarks(viewer) ? listBenchmarkProviders() : [];
+  const providers =
+    viewer && actor.kind === 'account' && actor.requestedBy === null && canRunBenchmarks(viewer)
+      ? listBenchmarkProviders()
+      : [];
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
   const allowed = await visibleSet(
     deps,

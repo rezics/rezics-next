@@ -433,10 +433,11 @@ failures retain the `invalid_token` response.
 
 Model execution and AI judging are off by default. To enable them, set `KERNEL_BENCHMARK_ACCOUNTS` to a
 comma-separated list of permitted account UUIDs. A missing or malformed list denies all spending.
+Only a direct request from a listed account may enqueue a paid run or match. Delegation excludes spending.
 Set `KERNEL_BENCHMARK_PROVIDERS` to a JSON array like the following example, replacing the release UUIDs,
 models, prices and hosts with approved values. Bind each `keyEnv` separately to the gateway's bearer key.
 Use only names beginning with `KERNEL_BENCHMARK_KEY_`. Keep development credentials in the primary checkout's
-`.temp/.vault/`. Apply the same settings to every API replica.
+`.temp/.vault/`. Apply the same settings to every API replica and benchmark worker.
 
 ```json
 [
