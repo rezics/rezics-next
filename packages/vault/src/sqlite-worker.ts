@@ -1,9 +1,10 @@
 import type { Database, SAHPoolUtil } from '@sqlite.org/sqlite-wasm';
+import type { Snapshot } from './ports';
 
 export type StorageRequest =
   | { action: 'initialize' }
-  | { action: 'read'; key: string }
-  | { action: 'swap'; key: string; expected: string | null; value: string | null };
+  | { action: 'read' }
+  | { action: 'swap'; expected: string | null; next: Snapshot; remove: string[] };
 
 const file = '/vault.sqlite3';
 let pool: SAHPoolUtil | undefined;
@@ -14,24 +15,33 @@ function apply(db: Database, request: StorageRequest) {
     db.exec('CREATE TABLE IF NOT EXISTS vault_records (slot TEXT PRIMARY KEY NOT NULL, record TEXT NOT NULL) STRICT');
     return true;
   }
-  const { key } = request;
   if (request.action === 'read') {
-    return db.selectValue('SELECT record FROM vault_records WHERE slot = ?', [key]) ?? null;
+    // A single SELECT reads the manifest and all its blocks from the same snapshot.
+    return db.selectArrays('SELECT slot, record FROM vault_records');
   }
-  const { expected, value } = request;
-  if (expected === null && value === null) {
-    return !db.selectValue('SELECT 1 FROM vault_records WHERE slot = ?', [key]);
-  }
-  if (expected === null) {
-    db.exec('INSERT INTO vault_records (slot,record) VALUES (?,?) ON CONFLICT(slot) DO NOTHING', {
-      bind: [key, value],
-    });
-  } else if (value === null) {
-    db.exec('DELETE FROM vault_records WHERE slot = ? AND record = ?', { bind: [key, expected] });
-  } else {
-    db.exec('UPDATE vault_records SET record = ? WHERE slot = ? AND record = ?', { bind: [value, key, expected] });
-  }
-  return db.changes() === 1;
+  const { expected, next, remove } = request;
+  return db.transaction('IMMEDIATE', () => {
+    const current = db.selectValue("SELECT record FROM vault_records WHERE slot = 'manifest'") ?? null;
+    if (current !== expected) return false;
+    if (remove.length) {
+      const del = db.prepare('DELETE FROM vault_records WHERE slot = ?');
+      try {
+        for (const key of remove) del.bind([key]).stepReset();
+      } finally {
+        del.finalize();
+      }
+    }
+    const put = db.prepare(
+      'INSERT INTO vault_records (slot, record) VALUES (?, ?) ON CONFLICT(slot) DO UPDATE SET record = excluded.record',
+    );
+    try {
+      for (const pair of next.records) put.bind(pair).stepReset();
+      put.bind(['manifest', next.manifest]).stepReset();
+    } finally {
+      put.finalize();
+    }
+    return true;
+  });
 }
 
 async function supported() {

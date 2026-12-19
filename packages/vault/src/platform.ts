@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { Platform } from './ports';
+import type { Platform, Snapshot } from './ports';
 import type { StorageRequest } from './sqlite-worker';
 
 type Persistence = Pick<Platform, 'read' | 'swap'>;
@@ -65,6 +65,33 @@ function workerBridge<Input>(start: () => Worker) {
   };
 }
 
+const manifestSlot = 'manifest';
+function invalidBlock(key: string) {
+  return typeof key !== 'string' || key === manifestSlot || !key || /[^\x01-\x7f]/.test(key);
+}
+
+function invalidSnapshot({ manifest, records }: Snapshot) {
+  return typeof manifest !== 'string' || records.some(([key, value]) => invalidBlock(key) || typeof value !== 'string');
+}
+
+function persistence(readRows: () => Promise<Snapshot['records']>, swap: Persistence['swap']): Persistence {
+  return {
+    async read() {
+      const records = await readRows();
+      if (!records.length) return null;
+      const index = records.findIndex(([key]) => key === manifestSlot);
+      if (index < 0) throw new Error('Missing local vault manifest.');
+      const snapshot = { manifest: records.splice(index, 1)[0]![1], records };
+      if (invalidSnapshot(snapshot)) throw new Error('Invalid local vault storage.');
+      return snapshot;
+    },
+    async swap(expected, next, remove) {
+      if (invalidSnapshot(next) || remove.some(invalidBlock)) throw new Error('Invalid local vault update.');
+      return swap(expected, next, remove);
+    },
+  };
+}
+
 async function browserStore(): Promise<Persistence> {
   const records = 'records';
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -87,7 +114,12 @@ async function browserStore(): Promise<Persistence> {
       const read = store.get(key);
       let result: T;
       read.onsuccess = () => {
-        result = apply(read.result ?? null, store);
+        try {
+          result = apply(read.result ?? null, store);
+        } catch (error) {
+          transaction.abort();
+          reject(error);
+        }
       };
       transaction.oncomplete = () => resolve(result);
       transaction.onabort = () => reject(transaction.error ?? new Error('Vault storage was interrupted.'));
@@ -109,22 +141,41 @@ async function browserStore(): Promise<Persistence> {
   }
   if (backend === 'sqlite') {
     db.close();
-    return {
-      read: (key) => sqlite({ action: 'read', key }),
-      swap: (key, expected, value) => sqlite({ action: 'swap', key, expected, value }),
-    };
+    return persistence(
+      () => sqlite({ action: 'read' }),
+      (expected, next, remove) => sqlite({ action: 'swap', expected, next, remove }),
+    );
   }
   if (backend !== 'indexeddb') throw new Error('Unsupported Vault storage format.');
-  return {
-    read: (key) => record(key, 'readonly', (current) => current),
-    swap: (key, expected, value) =>
-      record(key, 'readwrite', (current, store) => {
-        if (current !== expected) return false;
-        if (value === null) store.delete(key);
-        else store.put(value, key);
-        return true;
-      }),
-  };
+  function readRows() {
+    return new Promise<Snapshot['records']>((resolve, reject) => {
+      const transaction = db.transaction(records, 'readonly');
+      const rows: Snapshot['records'] = [];
+      // Iterate the string keys in one transaction, excluding the numeric backend pin.
+      const cursor = transaction.objectStore(records).openCursor(IDBKeyRange.lowerBound(''));
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        if (typeof row.key !== 'string') {
+          transaction.abort();
+          return;
+        }
+        rows.push([row.key, row.value]);
+        row.continue();
+      };
+      transaction.oncomplete = () => resolve(rows);
+      transaction.onabort = () => reject(transaction.error ?? new Error('Could not read local vault storage.'));
+    });
+  }
+  return persistence(readRows, (expected, next, remove) =>
+    record(manifestSlot, 'readwrite', (current, store) => {
+      if (current !== expected) return false;
+      for (const key of remove) store.delete(key);
+      for (const [key, value] of next.records) store.put(value, key);
+      store.put(next.manifest, manifestSlot);
+      return true;
+    }),
+  );
 }
 
 async function native<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -144,8 +195,10 @@ export async function platform(): Promise<Platform> {
   const core = custody((request) => native('vault_request', { request }));
   await core.lock();
   return {
-    read: (key) => native('vault_read', { key }),
-    swap: (key, expected, value) => native('vault_swap', { key, expected, value }),
+    ...persistence(
+      () => native('vault_read'),
+      (expected, { manifest, records }, remove) => native('vault_swap', { expected, manifest, records, remove }),
+    ),
     ...core,
   };
 }
