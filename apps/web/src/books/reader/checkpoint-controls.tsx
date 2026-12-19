@@ -111,7 +111,7 @@ export function HostedBookCheckpointControls({
             disabled={blocked}
             onClick={activate(save)}
           >
-            <MapPin aria-hidden="true" className="size-4 shrink-0" />
+            <MapPin aria-hidden="true" className="hidden size-4 shrink-0 sm:block" />
             {m.book_reader_checkpoint_save({}, options)}
           </Button>
         ) : null}
@@ -120,7 +120,11 @@ export function HostedBookCheckpointControls({
             href={resume.href}
             aria-description={resume.title}
             title={chapter ? `${m.book_reader_checkpoint_resume({}, options)} · ${resume.title}` : resume.title}
-            className={buttonVariants({ size: 'sm', variant: chapter ? 'ghost' : 'outline', className: control })}
+            className={buttonVariants({
+              size: 'sm',
+              variant: chapter ? 'ghost' : 'outline',
+              className: chapter ? `${control} px-2` : control,
+            })}
             onClick={(event) => {
               if (!isCurrent()) return event.preventDefault();
               if (
