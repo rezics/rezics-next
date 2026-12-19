@@ -1,4 +1,5 @@
-SELECT v.id,v.owner_id,v.info,v.created_at,a.handle,jsonb_array_length(v.tasks) AS task_count
+SELECT v.id,v.owner_id,v.info,v.created_at,a.handle,jsonb_array_length(v.tasks) AS task_count,
+  ARRAY(SELECT task->>'workId' FROM jsonb_array_elements(v.tasks) AS task WHERE task->>'workId' IS NOT NULL) AS works
 FROM content.benchmark_version v
 JOIN access.account a ON a.route=v.route AND a.account_id=v.owner_id AND a.state='active' AND NOT a.authn_fenced
 WHERE (v.public OR v.owner_id=:viewer::nullable(uuid)) AND v.id<:before::uuid

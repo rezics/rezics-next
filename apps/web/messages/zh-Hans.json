@@ -977,7 +977,7 @@
   "benchmark_all_releases": "所有模型版本",
   "benchmark_arena": "竞技场",
   "benchmark_arena_score": "计算胜率时，平局计半胜，两者都不选计零胜。",
-  "benchmark_blind": "投票后可查看模型。每组限投一次，完成所有盲投后显示排名。",
+  "benchmark_blind": "每场限投一次，投票后揭晓双方模型。投完全部场次前，榜单只展示至少有 5 场获得投票的模型与配置。",
   "benchmark_browse": "浏览基准测试条目",
   "benchmark_category": "类别",
   "benchmark_choose": "选择模型和提供商",

@@ -977,7 +977,7 @@
   "benchmark_all_releases": "All model releases",
   "benchmark_arena": "Arena",
   "benchmark_arena_score": "Win rate counts ties as half a win and neither as zero.",
-  "benchmark_blind": "Vote once to see the models. Rankings appear after all your blind votes.",
+  "benchmark_blind": "Vote once per pair to reveal its models. Until you finish voting, rankings include only groups with at least five pairs that received votes.",
   "benchmark_browse": "Browse benchmark subjects",
   "benchmark_category": "Category",
   "benchmark_choose": "Choose a model and provider",

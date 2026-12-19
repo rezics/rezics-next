@@ -977,7 +977,7 @@
   "benchmark_all_releases": "Toutes les versions de modèles",
   "benchmark_arena": "Arène",
   "benchmark_arena_score": "Pour le taux de victoire, une égalité vaut une demi-victoire et un double rejet vaut zéro.",
-  "benchmark_blind": "Votez une fois par paire pour découvrir les modèles. Le classement apparaît après tous vos votes à l’aveugle.",
+  "benchmark_blind": "Votez une fois par paire pour découvrir les modèles. Tant qu’il reste des votes, le classement se limite aux groupes comptant au moins cinq paires évaluées.",
   "benchmark_browse": "Parcourir les fiches de référence",
   "benchmark_category": "Catégorie",
   "benchmark_choose": "Choisir un modèle et un fournisseur",

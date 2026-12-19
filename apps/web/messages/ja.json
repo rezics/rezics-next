@@ -977,7 +977,7 @@
   "benchmark_all_releases": "すべてのモデル版",
   "benchmark_arena": "アリーナ",
   "benchmark_arena_score": "勝率の計算では引き分けを0.5勝、両方不支持を0勝とします。",
-  "benchmark_blind": "各組に1回投票するとモデルが表示されます。すべての投票を終えると順位を確認できます。",
+  "benchmark_blind": "各対戦に一度投票するとモデル名が表示されます。すべてに投票するまでは、投票のあった対戦が5件以上のグループのみが順位表に載ります。",
   "benchmark_browse": "ベンチマーク項目を探す",
   "benchmark_category": "カテゴリ",
   "benchmark_choose": "モデルと提供元を選択",

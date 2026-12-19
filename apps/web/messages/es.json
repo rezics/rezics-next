@@ -977,7 +977,7 @@
   "benchmark_all_releases": "Todas las versiones de modelos",
   "benchmark_arena": "Arena",
   "benchmark_arena_score": "En el porcentaje de victorias, un empate cuenta como media victoria y un doble rechazo como cero.",
-  "benchmark_blind": "Vota una vez por pareja para ver los modelos. La clasificación aparece tras completar todos los votos a ciegas.",
+  "benchmark_blind": "Vota una vez por pareja para ver los modelos. Mientras te queden votos pendientes, solo verás grupos con al menos cinco parejas que recibieron votos.",
   "benchmark_browse": "Explorar fichas de evaluación",
   "benchmark_category": "Categoría",
   "benchmark_choose": "Elegir modelo y proveedor",

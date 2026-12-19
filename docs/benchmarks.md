@@ -72,7 +72,10 @@ The result estimates that audience's reactions, with no claim that it represents
   has a stable presentation order. The server withholds the identity fields until the vote commits.
   Output content and external media hosts may themselves give clues. Ties give each side half
   a win and rejecting both gives neither side a win. Each pair contributes its mean preference
-  to the task. The table remains concealed until the viewer has resolved all blind assignments.
+  to the task. Unvoted pairs contribute no measurements. While the viewer has unresolved blind
+  assignments, including for anonymous visitors, show only aggregates for cohorts with at least
+  five scored pairs. This threshold counts pairs, not distinct voters. Each vote reveals only that
+  pair to the voter. The complete table is available after all of the viewer's decisions.
   A judgment of preference and a prediction of reader ratings measure different things.
 
 Keep release, provider, origin and generation settings separate. Compare cost in USD and latency in

@@ -162,8 +162,10 @@ async function loadDetail(
       if (!mine && (row.author_id !== viewer || row.summary.blind)) blind = true;
       if (result) detail.battles.push(presentBattle(row, result, viewer, counts, mine));
       const n = counts.reduce((a, b) => a + b, 0);
-      board.add(left, row.task, n ? (counts[0]! + counts[2]! / 2) / n : undefined);
-      board.add(right, row.task, n ? (counts[1]! + counts[2]! / 2) / n : undefined);
+      // An unopened pair must never change the sample size, timing or identity of a public cohort.
+      if (!n) continue;
+      board.add(left, row.task, (counts[0]! + counts[2]! / 2) / n);
+      board.add(right, row.task, (counts[1]! + counts[2]! / 2) / n);
     } else {
       const score = prediction ? judgmentScore(prediction, tally(id, row.task).counts) : row.summary.score;
       board.add(left, row.task, score);
@@ -180,7 +182,7 @@ async function loadDetail(
         });
     }
   }
-  if (!blind) detail.rankings = board.results();
+  detail.rankings = board.results().filter((cohort) => !blind || cohort.samples >= 5);
   return { detail, nextCursor };
 }
 
@@ -217,7 +219,7 @@ export async function readBenchmarks(
   const candidates = await withReadTransaction(
     deps.pool,
     (client) =>
-      query<Header & { task_count: number }>(client)(directory, {
+      query<Header & { task_count: number; works: string[] }>(client)(directory, {
         subject: filter.subjectId ?? null,
         release: filter.releaseId ?? null,
         viewer,
@@ -227,11 +229,12 @@ export async function readBenchmarks(
   );
   const subjects = await visibleSet(
     deps,
-    candidates.rows.flatMap((v) => references(v.info)),
+    candidates.rows.flatMap((v) => [...references(v.info), ...v.works]),
     deadline,
   );
   for (const v of candidates.rows.slice(0, 12)) {
-    if (references(v.info).every((id) => subjects.has(id))) page.items.push(summary(v, viewer, v.task_count));
+    if ([...references(v.info), ...v.works].every((id) => subjects.has(id)))
+      page.items.push(summary(v, viewer, v.task_count));
   }
   if (candidates.rows.length > 12) page.nextCursor = candidates.rows[11]!.id;
   return page;

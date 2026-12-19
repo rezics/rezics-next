@@ -87,7 +87,17 @@ test('a blind voter sees no model metadata before choosing, and cannot revise th
       votes: { left: 1, right: 0 },
     });
     expect(after.rankings[0].releaseId).toBe(after.battles[0].reveal.left.releaseId);
-    expect((await f.call('GET', path, undefined, { anonymous: true })).value.detail.battles[0].reveal).toBeUndefined();
+    const publicRead = async () => (await f.call('GET', path, undefined, { anonymous: true })).value.detail;
+    expect((await publicRead()).rankings).toEqual([]);
+    for (let i = 1; i < 5; i++) {
+      await f.command(author, { kind: 'pair', id, task: 0, left, right }, 200);
+      const next = (await read()).value.detail.battles[0];
+      expect((await publicRead()).rankings).toEqual([]);
+      await f.call('POST', voter, { ...vote, battleId: next.id }, { other: true });
+    }
+    const aggregate = await publicRead();
+    expect(aggregate.rankings).toMatchObject([{ samples: 5 }, { samples: 5 }]);
+    for (const entry of aggregate.battles) expect(entry.reveal).toBeUndefined();
     await f.command(author, { kind: 'withdraw', id }, 200);
     expect((await read()).status).toBe(404);
     const privateVersion = await f.command(

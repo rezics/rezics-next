@@ -977,7 +977,7 @@
   "benchmark_all_releases": "Alle Modellversionen",
   "benchmark_arena": "Arena",
   "benchmark_arena_score": "Für die Siegquote zählt ein Unentschieden als halber Sieg, eine doppelte Ablehnung als null.",
-  "benchmark_blind": "Pro Paar einmal abstimmen, um die Modelle zu sehen. Die Rangliste erscheint nach allen Blindabstimmungen.",
+  "benchmark_blind": "Nach deiner Stimme siehst du die Modelle des Paars. Bis du alle Paare bewertet hast, erscheinen nur Gruppen mit mindestens fünf bewerteten Paaren in der Rangliste.",
   "benchmark_browse": "Benchmark-Einträge durchsuchen",
   "benchmark_category": "Kategorie",
   "benchmark_choose": "Modell und Anbieter wählen",

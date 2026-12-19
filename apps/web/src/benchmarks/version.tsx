@@ -62,7 +62,11 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
       <p className={help}>
         {detail.lowerIsBetter ? m.benchmark_lower() : m.benchmark_higher()} · {m.benchmark_ranking_help()}
       </p>
-      {arena && <p className={help}>{m.benchmark_arena_score()}</p>}
+      {arena && (
+        <p className={help}>
+          {m.benchmark_arena_score()} {m.benchmark_blind()}
+        </p>
+      )}
       {detail.mode === 'judgment' && (
         <p className={help}>
           {detail.visibility === 'private' ? m.benchmark_private_judgment() : m.benchmark_judgment_score()}
@@ -114,7 +118,7 @@ function Rankings({ detail }: { detail: BenchmarkDetail }) {
         </div>
       )}
       {!rankings.length ? (
-        <p>{arena && !detail.rankings.length ? m.benchmark_blind() : m.benchmark_empty()}</p>
+        <p>{m.benchmark_empty()}</p>
       ) : (
         <>
           <Table aria-label={m.benchmark_rankings()} className="tabular-nums">
