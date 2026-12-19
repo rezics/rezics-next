@@ -41,7 +41,8 @@ Each relation window keeps its own heading, admitted count, rows and continuatio
 In Contents, the volume title toggles its chapters and its cover links to the exact volume. Each group
 shows up to eight rows and can reveal another batch in place. Each appended native window retains its
 own cursor for returns. Show less discards appended windows and restores the first eight rows. Counts are omitted if any row
-is concealed. Overview offers one link for each available destination. The inspector identifies the original holder,
+is concealed. Overview offers one link for each available destination. Escape closes the inspector and restores its row control.
+The inspector identifies the original holder,
 relation and direction. It renders the assertion through the ordinary value surface. The known Subject or row label
 can name that assertion's exact endpoint when the related summaries lack a label. Qualifiers keep their supplied
 order. References remain separately grouped, including explicit empty groups. Absent groups take no space. An

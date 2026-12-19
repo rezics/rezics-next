@@ -377,33 +377,38 @@ export function MangaReader({
               {active ? m.manga_reader_selected({ label: active.label || m.subject_value_unlabelled({}, o) }, o) : ''}
             </p>
             {parents.length > 0 && (
-              <SubjectListPreview
-                locale={locale}
-                label={m.manga_reader_series({}, o)}
-                count={parents.length}
-                limit={3}
-                fullHref={undefined}
-              >
-                {(visible) => (
-                  <ul className="min-w-0 divide-y divide-border/70">
-                    {parents.slice(0, visible).map(({ id, key, label }) => (
-                      <li key={key}>
-                        <Link
-                          href={withSubjectVisitReturn(
-                            subjectHref({ id, label: label.text }, locale).href,
-                            recoveryHref,
-                            locale,
-                          )}
-                          className="ui-touch-target inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"
-                        >
-                          <bdi lang={label.lang}>{label.text}</bdi>
-                          <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+              <div className="space-y-1">
+                {visibleGroups.length > 0 && (
+                  <h3 className="text-sm text-muted-foreground">{m.manga_reader_series({}, o)}</h3>
                 )}
-              </SubjectListPreview>
+                <SubjectListPreview
+                  locale={locale}
+                  label={m.manga_reader_series({}, o)}
+                  count={parents.length}
+                  limit={3}
+                  fullHref={undefined}
+                >
+                  {(visible) => (
+                    <ul className="min-w-0 divide-y divide-border/70">
+                      {parents.slice(0, visible).map(({ id, key, label }) => (
+                        <li key={key}>
+                          <Link
+                            href={withSubjectVisitReturn(
+                              subjectHref({ id, label: label.text }, locale).href,
+                              recoveryHref,
+                              locale,
+                            )}
+                            className="ui-touch-target inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"
+                          >
+                            <bdi lang={label.lang}>{label.text}</bdi>
+                            <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SubjectListPreview>
+              </div>
             )}
             {!groups.length && !parents.length && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -533,11 +538,18 @@ export function MangaReader({
                           data-node={row.node}
                           data-selected={selectedRow ? 'true' : undefined}
                           className="min-w-0 space-y-3 py-3"
+                          onKeyDown={(event) => {
+                            if (!selectedRow || event.defaultPrevented || event.key !== 'Escape') return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            select(null);
+                            rowControls.current.get(row.key)?.focus();
+                          }}
                         >
-                          <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                             <Link
                               href={href}
-                              className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+                              className="group flex min-h-11 min-w-0 flex-1 basis-44 items-center gap-3 rounded-md underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                             >
                               {cover && (
                                 <span className="shrink-0">
@@ -576,7 +588,7 @@ export function MangaReader({
                               size="sm"
                               aria-expanded={selectedRow}
                               aria-describedby={`manga-label-${group.node}-${index}`}
-                              className="ui-control-sm min-h-11 shrink-0 gap-1 px-2 text-sm text-muted-foreground"
+                              className="ui-control-sm ms-auto min-h-11 max-w-full gap-1 px-2 text-sm whitespace-normal text-muted-foreground wrap-anywhere"
                               onClick={() => {
                                 if (retiredVisit.current) return;
                                 originHandled.current = true;
