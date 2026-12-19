@@ -1480,6 +1480,7 @@ export function ViewerInboxPage({
   const recoveringPageObservation =
     observationRecoveryView?.page === true && (!operationState || transientInboxPageFailure(operationState));
   const showPageFailure = failed && !recoveringPageObservation;
+  const showLatest = cursor !== undefined && !failed && page !== null && returnNoticeState !== 'missing';
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
   const findUnconfirmedNotice = () => {
@@ -1501,7 +1502,7 @@ export function ViewerInboxPage({
   const emptyPageTitle =
     appliedSelection === 'unread'
       ? m.inbox_triage_no_unread_loaded()
-      : appliedKind !== undefined || readable?.next
+      : appliedKind !== undefined || readable?.next || cursor !== undefined
         ? m.inbox_triage_no_loaded()
         : m.inbox_empty();
   const failure = showPageFailure ? (
@@ -1511,7 +1512,7 @@ export function ViewerInboxPage({
       data-response-status={operationState?.failure.status ?? ''}
       data-response-code={operationState?.failure.code ?? ''}
       data-retry-after={operationState?.failure.retryAfter}
-      className="border-t border-border pt-5"
+      className="min-w-0 basis-full wrap-anywhere"
     >
       <p className="text-muted-foreground">
         {operationState?.state === 'closed'
@@ -1528,18 +1529,6 @@ export function ViewerInboxPage({
         <p className="mt-2 text-sm text-muted-foreground">{m.inbox_page_retry_hint()}</p>
       ) : null}
       {waiting ? <p className="mt-2 text-sm text-muted-foreground">{m.settings_retry_wait()}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-3">
-        {cursor !== undefined ? (
-          <Button
-            variant="outline"
-            className="ui-control"
-            onClick={() => startAtFirstPage()}
-            disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
-          >
-            {m.inbox_start_first_page()}
-          </Button>
-        ) : null}
-      </div>
     </section>
   ) : null;
   const acknowledgementRecovery = (
@@ -1819,11 +1808,11 @@ export function ViewerInboxPage({
                   ) : null}
                 </div>
               </div>
-              {received.history.length > 0 || (cursor !== undefined && !failed && page) ? (
+              {received.history.length > 0 || showLatest ? (
                 <div
                   role="group"
                   aria-label={
-                    received.history.length > 0 && cursor !== undefined
+                    received.history.length > 0 && showLatest
                       ? `${m.inbox_previous_page()}. ${m.inbox_start_first_page()}`
                       : received.history.length > 0
                         ? m.inbox_previous_page()
@@ -1849,7 +1838,7 @@ export function ViewerInboxPage({
                       {m.inbox_previous_page()}
                     </Button>
                   ) : null}
-                  {cursor !== undefined && !failed && page ? (
+                  {showLatest ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -1951,7 +1940,7 @@ export function ViewerInboxPage({
           {(pageQuery.isFetching && readable && !continuing) ||
           failure ||
           (failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
-            <div data-inbox-continuation className="mt-5 space-y-3 border-t border-border pt-4">
+            <div data-inbox-continuation className="mt-4 flex min-w-0 flex-wrap items-center gap-3 border-t pt-4">
               {pageQuery.isFetching && readable && !continuing ? (
                 <p role="status" className="text-muted-foreground">
                   {m.inbox_loading()}
@@ -1979,9 +1968,18 @@ export function ViewerInboxPage({
                     ? m.inbox_page_loading()
                     : failed
                       ? m.inbox_retry()
-                      : visibleItems.length === 0
-                        ? m.inbox_next_page()
-                        : m.inbox_load_more()}
+                      : m.inbox_next_page()}
+                </Button>
+              ) : null}
+              {showPageFailure && cursor !== undefined ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="ui-control"
+                  onClick={() => startAtFirstPage()}
+                  disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
+                >
+                  {m.inbox_start_first_page()}
                 </Button>
               ) : null}
             </div>

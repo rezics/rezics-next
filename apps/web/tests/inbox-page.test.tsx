@@ -762,7 +762,7 @@ test('Previous and browser return re-admit the exact unread address and restore 
     await view.settle(() => view.host.textContent?.includes('all-first') === true);
     await view.click(m.inbox_triage_filter_unread());
     await view.settle(() => view.host.textContent?.includes('Original admitted notice') === true);
-    await view.click(m.inbox_load_more());
+    await view.click(m.inbox_next_page());
     await view.settle(() => view.host.textContent?.includes('sparse-only') === true);
     expect(view.host.textContent).toContain(m.inbox_previous_page());
     await view.click(m.inbox_previous_page());
