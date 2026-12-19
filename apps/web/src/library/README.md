@@ -231,9 +231,12 @@ authorization remains decisive when reading the inventory.
 [Library destinations](../../../../docs/library-and-collections.md#destinations-and-actions) share one set of
 localized links. Tracked entries, Continue and My collections use the shell workspace rail on desktop and one
 current-title selector in the phone header. The rail shows Tracked entries, Continue, All Collections, returned
-Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress, Insights, goals,
+Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress and History, Insights, goals,
 logs, private follow counts and the remaining supplied Collections. The phone selector promotes three pins
-and keeps the other supplied pins and tools in the same panel. Collection detail keeps its reader layout.
+and keeps the other supplied pins in a separate group from unpinned Collections in the same panel.
+Organize opens Labels, Copies, the asset shelf and admitted list imports. On an empty unfiltered shelf the
+import links appear beside Browse instead. Use the same registered preview operations for both placements.
+A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
 The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
@@ -257,7 +260,9 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Sort details and saved display preferences expand in place.
+Sort details and grid size expand in place. Select entries reveals individual checks and the page selection
+action. Entering this mode alone selects nothing. Retained cross-page targets keep their checks and review
+actions available. Clearing the selection also ends selection mode.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. That view keeps the state and type filters, hides sort and

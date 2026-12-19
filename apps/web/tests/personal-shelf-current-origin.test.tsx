@@ -755,6 +755,8 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     const select = (title: string) =>
       ui.run(() => ui.host.querySelector<HTMLButtonElement>(`[role="checkbox"][aria-label="${title}"]`)!.click());
 
+    const start = [...ui.host.querySelectorAll('button')].find((node) => node.textContent === ui.m.library_selection_start());
+    await ui.run(() => start!.click());
     await select('Private A 1');
     const previous = ui.controls;
     const next = [...ui.host.querySelectorAll<HTMLAnchorElement>('a')].find(

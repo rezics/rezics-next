@@ -185,6 +185,7 @@ export const SelectedLoadedPage: Story = {
   play: async (context) => {
     await libraryEntriesReady(context);
     const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
     const select = await canvas.findByRole('button', { name: m.library_selection_page() });
     await waitFor(() => expect(select).toBeEnabled());
     await userEvent.click(select);
@@ -224,6 +225,7 @@ export const SelectedLabelChoice: Story = {
   play: async (context) => {
     await libraryEntriesReady(context);
     const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
     const select = await canvas.findByRole('button', { name: m.library_selection_page() });
     await waitFor(() => expect(select).toBeEnabled());
     await userEvent.click(select);
@@ -554,6 +556,7 @@ export const MemberSelected: Story = {
   render: () => <PageStory visitor="Signed In" path="/library?layout=list" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
     const launcher = await canvas.findByRole('button', { name: m.library_selection_page() });
     await waitFor(() => expect(launcher).toBeEnabled());
     launcher.focus();

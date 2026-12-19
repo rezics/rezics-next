@@ -145,7 +145,7 @@ function sourceEntries() {
 async function ready(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await canvas.findByRole('heading', { name: m.library_tracked_entries() });
-  const select = await canvas.findByRole('button', { name: m.library_selection_page() });
+  const select = await canvas.findByRole('button', { name: m.library_selection_start() });
   await waitFor(() => expect(select).toBeEnabled());
   return { canvas, select };
 }
@@ -174,6 +174,8 @@ async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisp
   }
   const body = within(canvasElement.querySelector('fieldset[aria-busy]')!);
   if (display.layout === 'grid') {
+    const closed = canvasElement.querySelector<HTMLElement>('[data-shelf-size]:not([open]) summary');
+    if (closed) await userEvent.click(closed);
     const size = within(canvas.getByRole('group', { name: m.library_size() }));
     const label =
       display.size === 's'
@@ -292,6 +294,8 @@ export const EntryGridSizes: Story = {
     for (const size of ['m', 'l'] as const) {
       await step(`Production size control selects ${size}`, async () => {
         const { canvas } = await ready(canvasElement);
+        const closed = canvasElement.querySelector<HTMLElement>('[data-shelf-size]:not([open]) summary');
+        if (closed) await userEvent.click(closed);
         const label = size === 'm' ? m.library_size_medium() : m.library_size_large();
         await userEvent.click(canvas.getByRole('button', { name: label }));
         await expectPresentation(canvasElement, { layout: 'grid', size });
@@ -364,12 +368,10 @@ export const SelectionMode: Story = {
   render: () => renderPattern(),
   play: async ({ canvasElement }) => {
     const { canvas, select } = await ready(canvasElement);
-    await userEvent.click(select);
-    for (const entry of sourceEntries().slice(1)) {
-      const title = displayLibraryTitle(entry.subject.label, getLocale()).text;
-      await userEvent.click(canvas.getByRole('checkbox', { name: title }));
-    }
     const first = displayLibraryTitle(sourceEntries()[0]!.subject.label, getLocale()).text;
+    expect(canvas.queryByRole('checkbox', { name: first })).toBeNull();
+    await userEvent.click(select);
+    await userEvent.click(canvas.getByRole('checkbox', { name: first }));
     await expect(canvas.getByRole('checkbox', { name: first })).toBeChecked();
     const selection = within(canvas.getByRole('region', { name: m.library_selection_heading() }));
     await expect(selection.getByText(m.library_selection_count({ count: 1 }))).toBeVisible();
@@ -403,6 +405,7 @@ export const SubjectUnavailable: Story = {
     const title = displayLibraryTitle(sourceEntries()[0]!.subject.label, getLocale()).text;
     expect(canvas.queryByRole('link', { name: title })).toBeNull();
     await userEvent.click(select);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_page() }));
     expect(canvas.queryByRole('checkbox', { name: m.library_subject_unavailable() })).toBeNull();
     const selection = within(canvas.getByRole('region', { name: m.library_selection_heading() }));
     await expect(selection.getByText(m.library_selection_count({ count: sourceEntries().length - 1 }))).toBeVisible();
@@ -415,6 +418,7 @@ export const ViewerRetired: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, select } = await ready(canvasElement);
     await userEvent.click(select);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_page() }));
     await expect(canvas.getByRole('region', { name: m.library_selection_heading() })).toBeVisible();
     const region = canvasElement.querySelector('[data-tracked-entries]')!;
     const client = clients.get(region)!;

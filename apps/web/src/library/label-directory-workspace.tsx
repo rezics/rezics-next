@@ -51,13 +51,13 @@ export function LabelDirectoryWorkspace({
       ) : (
         <div
           className={cn(
-            'grid min-w-0 items-start gap-4',
+            'grid min-w-0 items-start gap-x-4 gap-y-3',
             createForm && 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.55fr)] lg:gap-x-8',
           )}
         >
           {directoryTools}
           {createForm ? (
-            <aside className="min-w-0 border-t pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-s lg:ps-6 lg:pt-0">
+            <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-6">
               {createForm}
             </aside>
           ) : null}

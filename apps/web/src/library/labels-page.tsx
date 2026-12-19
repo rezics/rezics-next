@@ -802,7 +802,7 @@ export function LabelsPageView({
       }}
       className="flex min-w-0 flex-wrap items-end gap-2"
     >
-      <Field className="min-w-0 flex-1 basis-48">
+      <Field className="min-w-0 flex-1 basis-36">
         <FieldLabel htmlFor="label-prefix">{m.library_labels_prefix()}</FieldLabel>
         <Input id="label-prefix" name="q" className={fieldClass} defaultValue={page.query ?? ''} />
       </Field>
@@ -845,7 +845,7 @@ export function LabelsPageView({
               name="name"
               required
               maxLength={1000}
-              className={`${fieldClass} flex-1 basis-48`}
+              className={`${fieldClass} min-w-0 flex-1 basis-36`}
               value={createName}
               onChange={(event) => {
                 if (alive() && (!originating || originating.isCurrent('library_label.create'))) {

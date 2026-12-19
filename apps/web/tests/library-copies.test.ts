@@ -96,6 +96,8 @@ test(
       expect(await first.innerText()).toContain('First copy');
       expect(await first.locator('form').count()).toBe(0);
       expect(await first.locator('[data-slot=cover]').count()).toBe(1);
+      expect(await main.getByRole('textbox', { name: 'Copy ID' }).count()).toBe(0);
+      await main.getByText(m.library_copy_find_id({}, { locale: 'en' }), { exact: true }).click();
       expect(await main.getByRole('textbox', { name: 'Copy ID' }).count()).toBe(1);
       expect(await page.locator('main input, main select').count()).toBe(1);
       const waiting = article(page, 'Waiting');
@@ -236,6 +238,7 @@ test(
       // The updated note can only come from a fresh read after the inventory loaded.
       sibling.note = 'Updated note on the selected copy';
       calls.length = 0;
+      await inventory.getByText(m.library_copy_find_id({}, { locale: 'en' }), { exact: true }).click();
       await inventory.getByRole('textbox', { name: 'Copy ID' }).fill(sibling.id);
       await inventory.getByRole('button', { name: 'Open exact copy' }).click();
       await inventory.waitForURL(`**${path}`);

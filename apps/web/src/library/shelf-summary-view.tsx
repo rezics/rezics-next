@@ -197,26 +197,33 @@ export function ShelfSummaryFirstUseLinks({
           {m.library_browse({}, { locale: messageLocale })}
         </a>
       </div>
-      <nav
-        aria-label={m.library_summary_first_use_imports({}, { locale: messageLocale })}
-        className="has-[ul:empty]:hidden"
-      >
-        <ul className="flex flex-wrap justify-center gap-2">
-          {firstUseImports.map((destination) =>
-            typeof destination.href === 'string' && destination.operation ? (
-              <Exposure key={destination.id} operation={destination.operation}>
-                <li>
-                  <a className={target} href={`/${locale}${destination.href}`}>
-                    {typeof destination.label === 'string'
-                      ? destination.label
-                      : destination.label({ locale: messageLocale, pathname: destination.href })}
-                  </a>
-                </li>
-              </Exposure>
-            ) : null,
-          )}
-        </ul>
-      </nav>
+      <ShelfImportLinks locale={messageLocale} />
     </div>
+  );
+}
+
+export function ShelfImportLinks({ locale, menu = false }: { locale: string; menu?: boolean }) {
+  const messageLocale = locales.find((supported) => supported === locale) ?? getLocale();
+  return (
+    <nav
+      aria-label={m.library_summary_first_use_imports({}, { locale: messageLocale })}
+      className="has-[ul:empty]:hidden"
+    >
+      <ul className={menu ? 'border-t pt-1' : 'flex flex-wrap justify-center gap-2'}>
+        {firstUseImports.map((destination) =>
+          typeof destination.href === 'string' && destination.operation ? (
+            <Exposure key={destination.id} operation={destination.operation}>
+              <li>
+                <a className={menu ? 'ui-menu-row' : target} href={`/${locale}${destination.href}`}>
+                  {typeof destination.label === 'string'
+                    ? destination.label
+                    : destination.label({ locale: messageLocale, pathname: destination.href })}
+                </a>
+              </li>
+            </Exposure>
+          ) : null,
+        )}
+      </ul>
+    </nav>
   );
 }

@@ -346,6 +346,10 @@ test('an invalid Copy address offers recovery without issuing a private read', a
 test('a Copy ID from a label opens the matching holding even when the current inventory is empty', async () => {
   const page = await mount(selected, true);
   try {
+    const intake = [...page.host.querySelectorAll('summary')].find(
+      (element) => element.textContent?.trim() === m.library_copy_find_id(),
+    );
+    await act(async () => intake!.click());
     const label = [...page.host.querySelectorAll('label')].find(
       (element) => element.textContent?.trim() === m.library_loans_copy_id(),
     );

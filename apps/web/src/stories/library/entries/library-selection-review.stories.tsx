@@ -19,6 +19,7 @@ type Story = StoryObj<typeof meta>;
 async function selectedReview(context: { canvasElement: HTMLElement }, unavailable = false) {
   await libraryEntriesReady(context);
   const canvas = within(context.canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
   const selectPage = await canvas.findByRole('button', { name: m.library_selection_page() });
   await waitFor(() => expect(selectPage).toBeEnabled());
   await userEvent.click(selectPage);

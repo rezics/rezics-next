@@ -1,6 +1,7 @@
 import { ResultEmptyState } from '../search/result-empty-state';
 import type { CoverRatio } from '@rezics/ui/cover';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { PersonalToolReturn } from './personal-tool-return';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -1436,9 +1437,12 @@ function LoadedCopiesPage({
   return (
     <div ref={root} className="@container/copies min-w-0 max-w-5xl space-y-4 text-foreground [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeading id="copies-inventory-heading" tabIndex={-1}>
-          {m.library_copy_heading()}
-        </PageHeading>
+        <div>
+          <PersonalToolReturn />
+          <PageHeading id="copies-inventory-heading" tabIndex={-1}>
+            {m.library_copy_heading()}
+          </PageHeading>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Exposure operation="copy.list">
             <Link
@@ -1474,7 +1478,9 @@ function LoadedCopiesPage({
       </header>
       {originating && currentPage('copy.get') ? (
         <Exposure operation="copy.get">
-          <CopyIdIntake current={() => currentPage('copy.get')} />
+          <NativeDisclosure label={m.library_copy_find_id()}>
+            <CopyIdIntake current={() => currentPage('copy.get')} />
+          </NativeDisclosure>
         </Exposure>
       ) : null}
       {page.cursorRestarted ? <p role="status">{m.library_copies_address_cursor_restarted()}</p> : null}

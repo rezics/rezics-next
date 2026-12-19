@@ -142,9 +142,9 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
       <Button
         ref={(element) => registerTrigger(entry, element)}
         type="button"
-        variant="outline"
+        variant="link"
         size="sm"
-        className="ui-control-sm relative z-20"
+        className="ui-control-sm relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere"
         aria-label={m.library_entry_reading_open_named({ position, title: titleText }, options)}
         aria-controls={reading && selected ? readerId : undefined}
         aria-expanded={!!selected}
