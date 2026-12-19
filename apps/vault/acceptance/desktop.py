@@ -28,6 +28,10 @@ def running(binary):
 
 
 def nodes(node):
+    # A WebKit repaint can remove a child between the count and the lookup.
+    # Skip that slot and let the next control scan read the current tree.
+    if node is None:
+        return
     yield node
     for index in range(node.get_child_count()):
         yield from nodes(node.get_child_at_index(index))
