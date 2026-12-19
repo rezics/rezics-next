@@ -176,7 +176,7 @@ export const CollectionMenuOpen: Story = {
     const sheet = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
     await expect(sheet).toBeVisible();
     await expect(
-      within(sheet as HTMLElement).getByRole('button', { name: m.library_subject_load_collections() }),
+      within(sheet as HTMLElement).getByRole('heading', { name: m.library_subject_chooser_heading() }),
     ).toBeVisible();
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,

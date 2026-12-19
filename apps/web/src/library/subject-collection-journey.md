@@ -43,7 +43,10 @@ callbacks before reading and allows one request at a time, independently of priv
 
 ## Private chooser
 
-The Add to Collection chooser loads only when a signed-in reader opens it. It keeps the current viewer, exact
+Opening Add to collection starts the first owner read when the hydrated panel has no supplied page or
+failure. Keep the GET form before hydration and require explicit recovery on failure. Show the supplied
+visibility beside each choice and carry it into the review, including an unknown state when absent.
+Freeze other choices during a write or uncertain outcome so the visible destination matches the retry. It keeps the current viewer, exact
 Subject, selected page and native `next`. One owner list request (`GET /v1/collections?curatorAccountId=…`) returns
 the current page. Dynamic and built-in identities are not curated write destinations: `membershipKind === 'dynamic'`
 or a present `builtinKind` is refused; `membershipKind === 'curated'` is selectable. A missing `membershipKind` with a

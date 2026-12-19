@@ -110,11 +110,7 @@ export const LoadedCollectionChoices: Story = {
     const slot = await controlsReady(context);
     await userEvent.click(within(slot).getByRole('button', { name: m.library_subject_add_collection() }));
     const body = within(document.body);
-    const load = await body.findByRole('button', { name: m.library_subject_load_collections() });
-    const chooser = within(load.closest('form')!.parentElement!);
-    await targetsFit([load]);
-    await keyboardReach(load);
-    await userEvent.keyboard('{Enter}');
+    const chooser = within(await body.findByRole('dialog', { name: m.library_subject_add_collection() }));
     const choices = await Promise.all(
       collections.collections.map(async (row) => {
         const title = await chooser.findByText(row.title, { exact: true });
@@ -124,15 +120,14 @@ export const LoadedCollectionChoices: Story = {
       }),
     );
     await targetsFit(choices);
-    await expect(choices.map((button) => button.textContent)).toEqual(
-      collections.collections.map((row) => row.title + row.memberCount),
-    );
-    await expect(choices[0]!.closest('ul')!.querySelectorAll('button')).toHaveLength(choices.length);
+    await expect(choices[0]).toHaveTextContent(m.library_visibility_private());
+    await expect(choices[1]).toHaveTextContent(m.library_visibility_public());
     await keyboardReach(choices[1]!);
     await userEvent.keyboard('{Enter}');
-    // No synthetic success: the existing fake transport has no member-create success recording.
-    await within(slot).findByText(m.library_subject_unavailable());
-    await targetsFit(choices);
+    const confirm = await chooser.findByRole('button', { name: m.library_subject_add_confirm() });
+    await expect(confirm.parentElement).toHaveTextContent(collections.collections[1]!.title);
+    await expect(confirm.parentElement).toHaveTextContent(m.library_visibility_public());
+    await targetsFit([confirm]);
   },
 };
 

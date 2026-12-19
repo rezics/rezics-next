@@ -120,6 +120,13 @@ export const PrivateList: Story = {
       `/${getLocale()}/threads/discussion-1/reading-field-notes?post=post-2#post-post-2`,
     );
     const search = canvas.getByRole('searchbox', { name: m.favorites_filter_note() });
+    await userEvent.type(search, 'field');
+    await expect(canvas.getAllByRole('link')).toHaveLength(2);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'review');
+    await expect(canvas.getByText('Review my notes next week.')).toBeVisible();
+    await expect(canvas.queryByRole('link')).toBeNull();
+    await userEvent.clear(search);
     await userEvent.type(search, 'unmatched');
     await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none());
     await userEvent.click(canvas.getByRole('button', { name: m.favorites_filter_clear() }));
