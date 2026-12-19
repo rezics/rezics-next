@@ -123,6 +123,20 @@ records. A failed read leaves the current page usable and retries the same curso
 Directory traversal preserves the selected current descriptor and the contributor's draft. The Create Subject
 Storybook includes one-result pages and an illustrative directory of 240 results.
 
+## Select an introduction
+
+Open the published Post’s history and copy the link from the exact revision. On an existing supported work,
+open **Edit facts** and find **Introduction post**. Add a translation or edit the selected value, paste the
+link and specify the language of the article. Open the revision to check it. The editor can fill the citation
+from the link and keeps separately entered sources. The URL’s interface locale does not set the article language.
+
+The ordinary proposal checks that the revision is public and names the same Subject. Reviewers with the
+current Context actions can accept it, then select it separately. Choosing a revision replaces the checked
+one for that language. Check all retained languages before confirming the whole selection. To withdraw a
+translation, uncheck it and confirm. In Context review use **Inherit Global** to follow Global or
+**Suppress inherited values** to hide the whole field. A stale head requires a fresh review. Return to the
+[Subject overview](subject-pages.md#long-introductions) to see the selected revision.
+
 ## Browser flow: original licensed catalogue text
 
 In Details, open **Subject views and actions → Contribute → Edit this subject → Write original text**.

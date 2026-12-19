@@ -352,23 +352,27 @@ a model, effect, UI and runtime dependency.
 
 ## Long introductions
 
-Keep the localized description short enough for the lead and linked previews. A synopsis can still describe
-the work in more detail. A separate About article can introduce the world of a novel, show how software works
-or illustrate the gameplay. A Realm can use the same reader on its About tab.
+Keep the description short enough for the lead and linked previews. The synopsis stays with the work.
+A separate About article can introduce a novel’s world, show how software works or illustrate gameplay.
+Book puts it below the tabs before the author section. Game uses its introduction beside the work facts.
+Other supported Subject overviews place it at the start of the detail panel.
 
-**Proposed selection model.** The host selects one published Post revision per language. The key is a Subject
-and its Context, or a Realm. Store the Post ID, revision ID and language together. Resolve the language once
-for the visit. An ordinary subject mention cannot select an introduction. An edit to the Post leaves the
-selected revision in place until the host deliberately adopts another revision.
+The released `rezics:aboutPost` statement selects one published Post revision for one article language.
+Its value holds a canonical language tag and the path `/posts/{postId}/revisions/{revisionId}`. Only a
+[reviewed catalogue selection](catalogue-editing.md#select-an-introduction) on the existing Subject in the
+current Context can place it. A mention, proposal, acceptance alone or later Post edit leaves the current
+selection unchanged. Each translation has its own selection. The normal Context rules apply to inheritance,
+suppression and replacement of the whole property. Realm presentation is a separate decision.
 
-Keep authorship, attribution, licence, media and links to the exact revision with Posts. Apply ordinary
-disclosure on every read. A Subject introduction must name that Subject. When the selection or its
-revision is unavailable, retain the existing introduction. Treat each translation as an independent selection.
+Read the selected statements from the current Subject and matching catalogue release. Ignore deprecated
+history. Resolve the language once using the ordinary locale and original-language preferences. An explicit
+Book language choice requires an exact match. Follow the chosen revision even when the discussion has a
+newer head. On every visit the exact Post reader checks disclosure for that reader, publication and the
+Subject link. Posts own the body, byline, licence, media and link to the recorded revision.
 
-The Web reader accepts an explicit selection. Harbour Lights demonstrates it in Storybook. Kernel persistence,
-selection history and editing permissions remain open design decisions. A candidate policy would use reviewed
-catalogue changes for Subjects and presentation management for Realms, with each adoption recorded separately
-from permission to edit the Post.
+Keep the ordinary introduction while loading. Keep it when no translation matches, the selection is
+ambiguous, the slot is cleared or suppressed, or the revision has been withdrawn. A temporary failure
+offers retry for the same revision. Changing reader, selection, language or Context retires the old read.
 
 ## Read a game work and its editions
 
