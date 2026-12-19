@@ -61,7 +61,7 @@ import { deviceAuthorization } from './device-authorization.ts';
 import type { DeviceTokens } from './device-grants.ts';
 import { createAuthenticatorStore } from './authenticator.ts';
 import { securityInventory, type SecurityInventoryInput } from './security-inventory.ts';
-import { securityActivity } from './security-activity.ts';
+import { securityActivity, reviewSecurityActivity, securityActivityPending } from './security-activity.ts';
 import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
 import { normalizeConsentRequestedScopes, parseConsentRequestedScopes, projectConsentPage } from './consent-page.ts';
@@ -1054,14 +1054,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if ((await activeActor(human.account_id)).automated || human.amr.includes('operator')) throw new Denied();
     return human;
   }
-  async function readAccountIdentity(headers: Headers) {
+  async function readAccountIdentity(headers: Headers, includeActivity = false) {
     const initial = await humanProof(headers);
     const currentClient = async () => {
-      const admitted = await database.query(
-        'SELECT client_id FROM auth_client WHERE client_id=$1 AND disabled=false AND NOT erasure_fenced',
+      const admitted = await database.query<{ first_party: boolean }>(
+        'SELECT first_party FROM auth_client WHERE client_id=$1 AND disabled=false AND NOT erasure_fenced',
         [initial.client_id],
       );
       if (!admitted.rowCount) throw new Denied();
+      return admitted.rows[0]!.first_party;
     };
     const same = (previous: SessionProof, current: SessionProof) => {
       if (
@@ -1079,11 +1080,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return withIssuance(initial.client_id, async () => {
       const human = await humanProof(headers);
       same(initial, human);
-      await currentClient();
+      const firstParty = await currentClient();
       const identity = await readNativeAccountIdentity(database, human.account_id);
-      await currentClient();
+      const unreviewed =
+        includeActivity &&
+        firstParty &&
+        human.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID &&
+        isInteractiveAuthenticationMethods(human.amr)
+          ? await securityActivityPending(database, human.account_id)
+          : null;
+      if ((await currentClient()) !== firstParty) throw new Denied();
       same(human, await humanProof(headers));
-      return identity;
+      return includeActivity ? { ...identity, unreviewed } : identity;
     });
   }
   async function readSecurityInventory<T>(
@@ -2929,6 +2937,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const url = new URL(request.url);
       const inventoryRead = request.method === 'GET' && (url.pathname === '/clients' || url.pathname === '/consents');
       const consentRead = request.method === 'GET' && /^\/consent\/[^/]+$/.test(url.pathname);
+      const activityReview = url.pathname === '/security-activity/review';
       const activityRead = url.pathname === '/security-activity';
       const identityRead = url.pathname === '/account-identity';
       const signInPageRead = url.pathname === '/signin/page';
@@ -2941,6 +2950,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           consentRead ||
           identityRead ||
           activityRead ||
+          activityReview ||
           signInPageRead ||
           recoveryPageRead ||
           securityRead ||
@@ -3063,7 +3073,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const protocol = await website.handler(request, deadline);
         if (protocol) return protocol;
         if (url.origin !== options.issuer || (url.search && !inventoryRead && !consentRead)) throw new Denied(400);
-        if (identityRead || activityRead) {
+        if (identityRead || activityRead || activityReview) {
           if (
             request.method !== 'POST' ||
             request.headers.get('origin') !== options.issuer ||
@@ -3071,18 +3081,27 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             request.headers.has('authorization')
           )
             throw new Denied(403);
-          fields(await bodyOf(request), []);
-          if (activityRead) {
-            return respond(
-              await readSecurityInventory({ headers: request.headers }, async (binding) => {
-                const viewer = await interactiveViewer(request.headers);
-                if (viewer.id !== binding.sessionId || viewer.proof.account_id !== binding.accountId)
-                  throw new Denied();
-                return securityActivity(database, binding.accountId);
-              }),
-            );
+          const body = await bodyOf(request);
+          if (identityRead) {
+            const home = body.activity === true;
+            fields(body, home ? ['activity'] : []);
+            return respond(await readAccountIdentity(request.headers, home));
           }
-          return respond(await readAccountIdentity(request.headers));
+          fields(body, activityReview ? ['account_id', 'revision'] : []);
+          return respond(
+            await readSecurityInventory<Record<string, unknown>>({ headers: request.headers }, async (binding) => {
+              const viewer = await interactiveViewer(request.headers);
+              if (viewer.id !== binding.sessionId || viewer.proof.account_id !== binding.accountId) throw new Denied();
+              if (!activityReview) return securityActivity(database, binding.accountId);
+              if (body.account_id !== binding.accountId) throw new Denied(409);
+              if (
+                typeof body.revision !== 'string' ||
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.revision)
+              )
+                throw new Denied(400);
+              return reviewSecurityActivity(database, binding, body.revision);
+            }),
+          );
         }
         if (signInPageRead || recoveryPageRead) {
           if (

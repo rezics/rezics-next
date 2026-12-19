@@ -3549,6 +3549,20 @@ END $$;
 
 
 --
+-- Name: auth_security_revision(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_security_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.revision:=gen_random_uuid();
+  NEW.unreviewed:=true;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: auth_session_erasure_barrier(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4881,6 +4895,8 @@ CREATE TABLE public.auth_restore_source_partition (
 CREATE TABLE public.auth_security_activity (
     account_id text NOT NULL,
     events jsonb NOT NULL,
+    revision uuid DEFAULT gen_random_uuid() NOT NULL,
+    unreviewed boolean DEFAULT true NOT NULL,
     CONSTRAINT auth_security_activity_events_check CHECK ((jsonb_array_length(events) <= 20))
 );
 
@@ -8072,6 +8088,13 @@ CREATE TRIGGER auth_security_email AFTER UPDATE OF email ON public."user" FOR EA
 --
 
 CREATE TRIGGER auth_security_passkey AFTER INSERT OR DELETE ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.auth_security_event();
+
+
+--
+-- Name: auth_security_activity auth_security_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_security_revision BEFORE UPDATE OF events ON public.auth_security_activity FOR EACH ROW EXECUTE FUNCTION public.auth_security_revision();
 
 
 --

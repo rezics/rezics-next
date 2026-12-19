@@ -444,11 +444,24 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   expect((await request('/session', otherCookie)).status).toBe(200);
   const history = await post('/security-activity', {}, otherCookie);
   expect(history.headers.get('cache-control')).toBe('private, no-store');
-  expect(await history.json()).toMatchObject({
+  const snapshot = await history.json();
+  expect(snapshot).toMatchObject({
     account_id: other,
+    unreviewed: true,
     events: [{ kind: 'app_disconnected' }, { kind: 'app_connected' }, { kind: 'sign_in' }],
   });
   expect((await post('/security-activity', { account_id: other })).status).toBe(400);
+  const mark = { account_id: other, revision: snapshot.revision };
+  const pendingActivity = async () =>
+    (await (await post('/account-identity', { activity: true }, otherCookie)).json()).unreviewed;
+  expect(await pendingActivity()).toBe(true);
+  expect((await post('/security-activity/review', mark)).status).toBe(409);
+  expect(await pendingActivity()).toBe(true);
+  const reviewed = await post('/security-activity/review', mark, otherCookie);
+  expect(await reviewed.json()).toEqual({ ...mark, unreviewed: false });
+  expect(await pendingActivity()).toBe(false);
+  const retained = await (await post('/security-activity', {}, otherCookie)).json();
+  expect(retained).toEqual({ ...snapshot, unreviewed: false });
   const owner = await (await post('/security-activity', {})).json();
   expect(owner.events.some((event: { kind: string }) => event.kind === 'app_connected')).toBe(false);
   expect((await post('/connect/decision', decision, otherCookie)).status).toBe(409);
@@ -508,6 +521,8 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
     ).payload.sub;
   }
   expect(await signInToClient(registration.name, 'mobile', app.app_id)).toBe(payload.sub);
+  expect((await post('/security-activity/review', mark, otherCookie)).status).toBe(409);
+  expect(await pendingActivity()).toBe(true);
   const different = await signInToClient('Lumi Notes', 'notes');
   expect(different).toBeTruthy();
   expect(different).not.toBe(payload.sub);

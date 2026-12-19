@@ -12,7 +12,8 @@ development source changes. No integrated browser, native database or release ev
 - Start at Account on desktop and phone. Follow each security link through the complete, unavailable and
   truncated states. Review a real session and disconnect a sign-in client. Check that the browser stays
   signed in and the client loses UserInfo access. The [inventory case](../../services/auth/test/security-inventory.test.ts)
-  exercises the native owner, reviewer, visitor, consent and exchange boundaries.
+  exercises the native owner, reviewer, visitor, consent and exchange boundaries. Confirm that viewing activity
+  preserves the alert, marking the exact history clears it, and a new event defeats an older acknowledgement.
 - In [Developer console](../../apps/auth/developers.md), create two clients under one application. Confirm
   that another account cannot use a test client. Publish one reviewed HTTPS client only. Approve, decline,
   switch accounts, disconnect, reconnect and retire. Exercise the [reader](../../examples/connect/README.md)

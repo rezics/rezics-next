@@ -155,6 +155,8 @@ The website owns profile editing, account settings, data downloads and the accou
 to `/{locale}/settings#profile`, `/{locale}/settings#account` and `/{locale}/accounts` using the interface locale
 and the deployment's validated `PUBLIC_ORIGIN` (default `https://rezics.com`). Invalid origin configuration omits
 these links. The website resolves its own session. No account identifier or email travels in the link.
+An in-app alert links to [recent security activity](#recent-security-activity) when there is unreviewed
+activity. No event details appear on Home. Session types without interactive access receive no alert data.
 The disclosure below the groups explains how to start a task that requires a selected account.
 
 Membership needs an exact organization selection; organization deletion needs its exact ID. Operator transfer needs
@@ -164,9 +166,9 @@ selectors, guessing public-profile targets or preparing drafts. Native authentic
 checks remain on their owning flows. An uncertain result is never presented as deletion or cleanup completion.
 
 Whole-call home cost: rendering, task navigation and language changes make zero home requests. Mount, explicit Retry
-or persisted `pageshow` makes one `POST /account-identity` with `{}`. The shared `privateAuthRead` races a single
+or persisted `pageshow` makes one `POST /account-identity` with `{activity:true}`. The shared `privateAuthRead` races a single
 five-second deadline through headers and body even if transport ignores abort; timeout becomes unavailable with Retry.
-The receiver bounds the successful DTO to the native contract's 1,578 UTF-8 bytes before parsing and passes that same
+The receiver bounds the successful DTO to the native contract's 1,597 UTF-8 bytes before parsing and passes that same
 effective read signal through body consumption.
 `pagehide` synchronously clears private data and aborts the old generation; source replacement makes one fresh read.
 Late results cannot restore identity or focus. There is no polling, automatic retry, inventory fan-out, command prepare,
@@ -622,6 +624,11 @@ change a password or open recovery. No entry makes a risk or device-identity cla
 to the fixed activity page. One private `POST /security-activity` with an empty object on entry, manual
 refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
 private rows and in-flight callbacks. Malformed or unavailable history never renders as no activity.
+
+Only **Mark reviewed** sends a private `POST /security-activity/review` for the exact account and revision.
+Looking at the page never clears the alert. A changed account or event history requires another read. A lost
+response may mean the review was recorded. Reload to see the current state. Marking a history reviewed
+leaves the events available and has no effect on sessions, app connections or credentials.
 
 ## Security
 
@@ -1597,7 +1604,7 @@ submission. Recovery and step-up each make one Auth request per submit. Successf
 ### Account home
 
 - **Touches:** one same-origin `POST /account-identity` on entry, explicit Retry or BFCache return; one five-second deadline through body validation, even if transport ignores abort
-- **Bound:** 1 Auth read per entry or renewal, 0 kernel reads and 0 mutations; no inventory reads
+- **Bound:** 1 Auth request per entry or renewal, including at most one indexed alert flag lookup and no event list or mutations
 - **Growth check:** `tests/account-home.test.tsx`: separate viewers and each explicit renewal own one independent read
 
 ### Passkey sign-in

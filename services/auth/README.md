@@ -2200,6 +2200,10 @@ worst compact JSON value has 252 escapable code units at six bytes each, plus th
 required one-byte `@` and `.`. Together with the 36-byte ID and 28 bytes of fixed
 JSON syntax, the exact response allowance is 1,578 bytes.
 
+Account home sends the alternative closed body `{activity:true}`. Only this projection adds `unreviewed`,
+with a maximum of 1,597 bytes. It reads the security activity flag for an interactive first-party human
+session under the same checks. Other session types receive null. No revision or event details leave this route.
+
 The service retains human/session, account floor, client coverage and current
 consent admission, holds the existing native issuance guard, and rechecks the
 same account, source session, client, scope, epoch, authentication time and methods
@@ -3869,7 +3873,12 @@ re-exports that factory; deployment composition does not feed back through the p
 
 `POST /security-activity` accepts only `{}` with an exact-origin interactive first-party human session.
 Use the existing inventory admission and session recheck around one owner lookup. The private response
-contains `account_id` and up to 20 entries of `kind` and UTC `at`. Existing owners start without history.
+contains `account_id`, `unreviewed`, `revision` and up to 20 entries of `kind` and UTC `at`. A new history
+starts empty with null revision and no alert. Each append assigns a random revision and sets `unreviewed`.
+The home alert is in-app only. Explicit `POST /security-activity/review` takes the displayed `account_id`
+and `revision` under the same checks. Only an exact current owner, live session and matching revision
+can clear the flag. A concurrent append either prevents the update or sets the flag again. Replaying the
+same acknowledgement preserves the history and has no effect on newer events.
 
 Database triggers append successful password and email changes, interactive session establishments,
 passkey additions and removals, authenticator setup, replacement or removal, and changes to Connect
@@ -3878,7 +3887,7 @@ Device renewals and code issuance do not append events. Each change locks one ac
 a fixed projection, retaining at most 19 previous entries. No IP, user agent, credential, contact, app
 name, session identifier or third-party identifier enters the history. Actor erasure fences the read
 and the native user cascade drops its one row. Credential cleanup cannot recreate an erased history.
-This feed is private user guidance. It does not provide comprehensive audit, alerting or failed-login data.
+This private feed does not provide a comprehensive audit, email delivery or failed-login data.
 
 ## Developer clients and Sign in with REZICS
 

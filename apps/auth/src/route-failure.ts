@@ -49,6 +49,7 @@ const nativePaths = new Set([
   '/signin',
   '/signin/page',
   '/security-activity',
+  '/security-activity/review',
   '/signin/key',
   '/signin/passkey/options',
   '/signin/passkey',

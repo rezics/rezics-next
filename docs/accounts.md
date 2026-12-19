@@ -454,7 +454,9 @@ require explicit consent and can be revoked. A client or signed-in identity conf
 
 From the [Account home](../apps/auth/README.md#account-home) open Security to check credentials, sessions,
 devices and connected applications. [Recent security activity](../apps/auth/README.md#recent-security-activity)
-shows up to 20 recent successful events without collecting additional device identifiers. Profile, privacy choices, personal export and the account directory
+shows up to 20 recent successful events without collecting additional device identifiers. Home signals
+new security activity until the person marks that exact history reviewed. Reviewing events never authorizes
+the underlying actions or changes access. Profile, privacy choices, personal export and the account directory
 remain with Web. Developer console is a separate destination for creating and managing apps.
 
 An **app** is a developer product with a stable ID and one or more registered **clients**. Each client
