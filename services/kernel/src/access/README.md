@@ -445,6 +445,29 @@ through the public path. This opening check alone cannot disclose chapter bytes.
 [Manuscript authority tests](../../test/content/manuscript-authority.test.ts) cover bootstrap, consent,
 current grants, account changes and receipt denial.
 
+## Staff activity
+
+`GET /v1/platform/staff/audit` requires the exact `staff:read_audit` scope and current Global authority for
+the acting account and any delegated principal. The [reader](staff-audit/read.ts) checks authority before
+reading and before disclosure at one authoritative time. The response is private and uncached. Verification
+decision text additionally requires current `account:verify_agent` authority, client scope and admission to
+`agent_verification`. The staff overview removes decision text and change details.
+
+The [projection](staff-audit/source.ts) uses committed account command receipts for exposure changes,
+suspension, reinstatement, rate tiers, Global grants and roles, verification decisions, moderation, report
+triage, Global proposal decisions and catalogue publication. It omits private sharing, minimized payloads,
+withdrawals and failed attempts. It never copies bodies, statements, credentials, evidence or report notes.
+Suspension reasons do not appear in command receipts. The reader never infers them from current state. Recorded
+decisions identify the acting account and target. Handles reflect current public identity. Accepted means
+processing may still be pending. Unchanged reflects an explicit no-change result in the source.
+
+Each page uses a bounded keyset seek by target, actor, action or time over partial receipt indexes on the
+complete co-located partition source. Exact filters combine with inclusive `from` and exclusive `until`.
+The page holds up to 20 items. Combined filters may inspect up to 100 candidates plus one lookahead and
+return an empty page with a continuation. Ordering uses UTC microseconds, transaction ID and partition.
+The sealed 15-minute cursor binds the viewer, credential, filters, page size and partition generation.
+Missing or changed coverage fails the read. No secondary copy survives source minimization.
+
 ## Grant rule
 
 A grantor needs `access:grant` and never grants an action they do not hold. Grant, change and ordinary revoke use that same check for every new and previous action. The first Global holder is the `platform.governance` role installed by operator bootstrap; the bootstrap CLI installs native History and binds `KERNEL_RECEIPT_KEYS` before `runCommand`, matching server and worker, because standing-parent installation writes receipts. Ordinary grant commands then create further Global grants, including unique-type definition actions, because that role already holds them on Global. Role revocation of that holder uses the mounted client scopes that cover the conferred actions. Composed Auth/Access fixtures call these native grant commands rather than a separate HTTP Access app. Ordinary import CLI identities also serialize process-wide Auth workflow setup and isolated media-worker launches, then relaunch Auth for a later identity in the same process. An account may renounce its own direct grant without `access:grant` when its acting client's consented scopes cover every action being revoked; organization-role, `active_accounts`, and another account's grants still require `access:grant`.

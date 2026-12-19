@@ -15,7 +15,7 @@ const instant = v.pipe(
 );
 const target = v.pipe(v.string(), v.regex(/^(?:[a-z0-9_-]{1,64}|sha256:[0-9a-f]{64})$/));
 const action = v.pipe(v.string(), v.regex(/^[a-z][a-z_.:-]{1,80}$/));
-const handle = v.nullable(v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)));
+const handle = v.nullable(v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,63}$/i)));
 const querySchema = v.strictObject({
   limit: v.picklist([4, 20]),
   actorId: v.optional(id),
