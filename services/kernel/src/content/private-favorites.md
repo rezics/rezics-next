@@ -15,7 +15,7 @@ topic rows in the [December 12 directory review](../../../../ref/web/reference-s
 lead with the destination, keep the save time beside it and put private notes and actions underneath.
 Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
 
-Filter the current page by saved note text and by saved page, discussion, exact post or unavailable source. Match private
+Filter the current page by disclosed title or private note and by saved page, discussion, exact post or unavailable source. Match private
 notes even when the source is withheld. Keep the filters when paging and report matches against the current
 page only. An empty page or a page with no matches keeps its available paging controls. After removing the
 last entry on the final page, return to the previous known page or restart when its cursor is unknown.

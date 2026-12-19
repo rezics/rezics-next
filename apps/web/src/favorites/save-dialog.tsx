@@ -67,7 +67,7 @@ export function SaveDialog({
   onOpenChange,
 }: Visit & { open: boolean; triggerRef: RefObject<HTMLButtonElement | null> }) {
   const preview = useContext(SavedPagesContext);
-  const collection = 'resource' in save && save.resource.resourceKind === 'collection';
+  const resource = 'resource' in save ? save.resource.resourceKind : undefined;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -79,7 +79,8 @@ export function SaveDialog({
         <DialogDescription className="flex gap-2">
           <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>
-            {m.favorites_links_private()} {collection && m.favorites_collection_reference()}
+            {resource === 'subject' ? m.favorites_subject_reference() : m.favorites_links_private()}{' '}
+            {resource === 'collection' && m.favorites_collection_reference()}
           </span>
         </DialogDescription>
         {open &&
@@ -181,15 +182,13 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
     visit,
   );
   const failed = query.isError || query.data?.kind === 'unavailable';
-  const message = mutation.failed
-    ? m.favorites_action_failed()
-    : failed
-      ? m.favorites_state_failed()
-      : query.isFetching
-        ? m.favorites_checking_content()
-        : !allowed
-          ? m.favorites_content_unavailable()
-          : undefined;
+  let message: string | undefined;
+  if (destination && !valid && enabled) {
+    if (!page.loading && !page.failed) message = m.favorites_choose_destination();
+  } else if (mutation.failed) message = m.favorites_action_failed();
+  else if (failed) message = m.favorites_state_failed();
+  else if (query.isFetching) message = m.favorites_checking_content();
+  else if (!allowed) message = m.favorites_content_unavailable();
   return (
     <Choices
       page={page}
@@ -213,11 +212,11 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
       }
       destination={destination}
       select={select}
-      saved={!!saved}
+      saved={valid && !!saved}
       busy={mutation.busy}
       disabled={!allowed}
       message={message}
-      retry={failed ? () => void query.refetch() : undefined}
+      retry={valid && failed ? () => void query.refetch() : undefined}
       cancel={() => onOpenChange(false)}
       confirm={() => {
         if (!allowed || !current() || mutation.busy) return;
@@ -262,8 +261,12 @@ function Choices({
       >
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 font-medium wrap-anywhere">{title}</span>
+        {saved && id === destination && (
+          <span className="text-xs font-medium text-muted-foreground">{m.favorites_saved()}</span>
+        )}
         <input
-          className="size-4 accent-primary"
+          className="size-4 shrink-0 accent-primary"
+          aria-label={title}
           type="radio"
           name={group}
           value={id}
@@ -290,18 +293,24 @@ function Choices({
               </p>
             )}
             {page.failed && (
-              <Button className="ui-control" variant="ghost" onClick={page.retry}>
-                {m.status_retry()}
-              </Button>
+              <div role="alert" className="flex flex-wrap items-center gap-2 px-3 text-sm">
+                {m.library_collections_read_failed()}
+                <Button className="ui-control" variant="ghost" onClick={page.retry}>
+                  {m.status_retry()}
+                </Button>
+              </div>
             )}
             <div className="flex flex-wrap justify-between gap-2">
+              {!page.loading && !page.failed && !page.destinations.length && (page.previous || page.next) && (
+                <p role="status" className="w-full px-3 text-sm text-muted-foreground">
+                  {m.library_subject_chooser_empty_page()}
+                </p>
+              )}
               {page.previous && (
                 <Button
                   className="ui-control"
                   variant="ghost"
-                  onClick={() => {
-                    page.previous?.();
-                  }}
+                  onClick={page.previous}
                 >
                   {m.favorites_previous()}
                 </Button>
@@ -310,9 +319,7 @@ function Choices({
                 <Button
                   variant="ghost"
                   className="ui-control ms-auto"
-                  onClick={() => {
-                    page.next?.();
-                  }}
+                  onClick={page.next}
                 >
                   {m.favorites_next()}
                 </Button>
