@@ -105,6 +105,23 @@ def pair_with_web(vault):
         fill("Master password", request["password"])
         click("Unlock")
         control("nativecopy", "button", prefix=True)
+        click("Settings")
+        click("Change master password")
+        fill("Master password", request["password"])
+        fill("New master password", request["next"])
+        fill("Repeat master password", request["next"])
+        click("Change master password")
+        control("Master password changed.", "static")
+        click("Settings")
+        click("New item")
+        fill("Title", "nativeupdate", "entry")
+        click("Save")
+        control("nativeupdate", "heading")
+        control("Synced", "static")
+    with running(vault):
+        fill("Master password", request["next"])
+        click("Unlock")
+        control("nativeupdate", "button", prefix=True)
 
 
 if __name__ == "__main__":

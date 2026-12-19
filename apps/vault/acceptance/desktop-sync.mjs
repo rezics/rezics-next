@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { account, click, onboard, pair, pass, save, shown, title } from './actors.mjs';
+import { account, click, onboard, pair, pass, save, shown, title, unlock, restored } from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 await fixture(
@@ -22,7 +23,8 @@ await fixture(
       stdio: ['pipe', 'pipe', 'inherit'],
     });
     const exited = once(native, 'exit');
-    native.stdin.end(JSON.stringify({ sync, password: pass }) + '\n');
+    const next = randomBytes(18).toString('hex');
+    native.stdin.end(JSON.stringify({ sync, password: pass, next }) + '\n');
     let approved = false;
     let replied = false;
     try {
@@ -45,9 +47,17 @@ await fixture(
     }
     assert.equal(native.exitCode, 0);
     assert.ok(replied);
+    // The desktop wrote this item only after publishing its new master password.
+    await page.getByRole('button', { name: /nativeupdate/ }).waitFor({ timeout: 15000 });
+    await page.context().setOffline(true);
+    await click(page, 'Lock');
+    await unlock(page, next);
+    await restored(page);
     assert.equal(sql('SELECT count(*) FROM vault_devices'), '2');
-    assert.equal(sql('SELECT count(*) FROM vault_commits'), '4');
-    console.info('Passed · web to Linux Tauri, native edit back to the web, desktop restart');
+    assert.equal(sql('SELECT count(*) FROM vault_commits'), '5');
+    console.info(
+      'Passed · bidirectional Linux and web edits, desktop password change, native restart and offline web unlock',
+    );
   },
   undefined,
   ['tauri://localhost'],
