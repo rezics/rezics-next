@@ -6,7 +6,8 @@ to the toolbar. Open its options to use the full manager without selecting a web
 its own local storage. Create a profile, import an encrypted backup or connect to an existing profile.
 
 1. Save a **Login** with a username, password and complete HTTPS website URL.
-2. Visit that website and bring the login fields into view. Click the Vault toolbar action.
+2. Visit that website and bring the login fields into view. Click the Vault toolbar action or press **Alt+Shift+V**.
+   You can reassign or remove the shortcut at `chrome://extensions/shortcuts`.
 3. Unlock if needed. Choose the saved login in the manager. Review the origin, username and vault.
 4. Choose **Fill login** to return to the website. Check the fields and submit the form yourself.
 

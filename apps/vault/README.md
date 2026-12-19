@@ -32,21 +32,55 @@ After an online first load, the production service worker caches the static inte
 Web clients use browser-local SQLite when available and IndexedDB on hosts without the required storage APIs.
 Clearing site data or removing the extension can delete local data. Keep an encrypted backup elsewhere.
 
+## Run on a phone
+
+Follow [Tauri’s mobile prerequisites](https://v2.tauri.app/start/prerequisites/) for the target.
+Run the matching initialization command above once per checkout. Tauri keeps generated projects under
+`src-tauri/gen/` outside Git. The Rust shell packages the built frontend, runs custody locally and stores
+encrypted records in `vault.sqlite3` under the app’s private data directory.
+
+- **Android** needs Android Studio, SDK tools, a side-by-side NDK, `JAVA_HOME`, `ANDROID_HOME` and
+  `NDK_HOME`. Install the Android Rust targets with
+  `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
+  Use a current Android System WebView. Package with `bun run tauri android build` and configure
+  [Android signing](https://v2.tauri.app/distribute/sign/android/) for release installs.
+- **iOS** needs macOS, Xcode, CocoaPods and
+  `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`.
+  Set `APPLE_DEVELOPMENT_TEAM` for device signing and configure provisioning in Xcode.
+  Package with `bun run tauri ios build`.
+
+For [development on a physical phone](https://v2.tauri.app/develop/), use a trusted network and
+`bun run tauri android dev --host` or `bun run tauri ios dev --host`. Allow local network access on iOS.
+Vite listens on the address Tauri selects through `TAURI_DEV_HOST` and uses TCP port 1470 for the app and
+live updates. Use synthetic data during development.
+
+Check a packaged installation with the development server stopped. Create a sample vault offline, quit,
+reopen and unlock it. Export an encrypted backup through the system file picker to a destination outside
+the app and import it on an empty installation. Check the saved item and its history.
+
+For pairing, use a trusted HTTPS sync endpoint reachable from the phone. Include the app’s exact origin
+in the server’s `VAULT_ORIGINS` list (`http://tauri.localhost` on Android and `tauri://localhost` on iOS).
+Compare the code in the system browser, approve the device, then switch back to Vault to finish pairing.
+
 ## Use and recover a vault
 
 1. Create a local profile and store the recovery code separately. Create a vault and save its independent
    destruction code. Each code appears once. Lock from the header when leaving. Vault also locks after
    five minutes without interaction.
-2. Add items. Use folders, tag records and related items to organize them. An authenticator takes a Base32
-   setup key, algorithm, digit count and period. Store recovery codes one per line and mark each used code.
+2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
+   key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
+   issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
+   recovery codes one per line and mark each used code.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
 3. Open **Settings** to export an encrypted backup containing history. On an empty installation choose
    **Import backup** with the password used at export or the recovery code. Use **Reset master password**
    on a locked profile to recover access. **Remove local copy** deletes unsynced work on this installation.
 4. For optional sync, enter the trusted API origin under **Settings**. Compare the sign-in code in the browser
    before approving the device. To pair another empty installation, choose **Connect to a server** on the
-   opening screen, then unlock locally. Automatic sync retries interrupted uploads. The header shows pending
-   changes, transfer progress for the current vault and manual sync. The API must admit the client origin.
+   opening screen, then unlock locally. Interrupted uploads retry automatically. Downloads resume from
+   the last saved page after you reopen and unlock. Choose **Resume sync** to retry a failed first sync
+   immediately. Changes in access can restart a download. The header shows pending changes, transfer
+   progress for the current vault and manual sync. The API must admit the client origin.
    In **Settings** name each device, then check the name, ID and last connection before revoking access.
    Encrypted names are visible to your unlocked clients and in the history device filter. A revoked device
    can keep its offline copy. To reconnect it, approve a new pairing.

@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { fixture } from './fixture.mjs';
+import { account, button, click, dialog, field, onboard, pair, pass, save, secret, shown } from './actors.mjs';
+
+const row = (page, name) => page.getByRole('button', { name: new RegExp(name) });
+const recipient = 'writer@example.invalid';
+
+await fixture(async (ctx) => {
+  const { browser, url, sql } = ctx;
+  async function device() {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(12000);
+    await page.goto(url);
+    return page;
+  }
+  const a = await device();
+  await onboard(a);
+  await save(a, 'Related account');
+  await click(a, 'New item');
+  await field(dialog(a), 'Title').fill('Shared login');
+  await field(dialog(a), 'Secret').fill(secret);
+  await dialog(a).getByText('Related items · 0', { exact: true }).click();
+  await dialog(a).getByRole('checkbox', { name: 'Related account' }).click();
+  await click(dialog(a), 'Save');
+  await a.getByRole('heading', { name: 'Shared login', exact: true }).waitFor();
+  await save(a, 'Changed login', 'Edit');
+  await row(a, 'Related account').first().click();
+  await click(a, 'Move to trash');
+  await button(a, 'Restore from trash').waitFor();
+  await click(a, 'Settings');
+  await pair(a, ctx, account);
+  await shown(a, 'Synced');
+  const source = sql('SELECT id FROM vaults');
+  assert.ok(source);
+  const b = await device();
+  await field(b, 'New master password').fill(pass);
+  await field(b, 'Repeat master password').fill(pass);
+  await click(b, 'Create a local profile');
+  await click(b, 'I saved the code');
+  await click(b, 'Settings');
+  await pair(b, ctx, recipient);
+  await shown(b, 'Synced');
+  await click(b, 'Settings');
+  const id = sql("SELECT id FROM vault_profiles WHERE account='writer@example.invalid'");
+  assert.ok(id);
+  await click(a, 'Access and activity');
+  async function share(scope, writeHistory) {
+    await field(a, 'Recipient profile ID').fill(id);
+    await a
+      .locator('select')
+      .filter({ has: a.locator('option', { hasText: 'Entire vault' }) })
+      .selectOption({ label: scope });
+    if (writeHistory) {
+      await a.getByRole('checkbox', { name: 'Allow editing' }).click();
+      await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();
+    }
+    await click(a, 'Review access');
+    await dialog(a).getByRole('checkbox').click();
+    await click(dialog(a), 'Grant access');
+    await dialog(a).waitFor({ state: 'hidden' });
+  }
+
+  await share('Entire vault', true);
+  await row(b, 'Changed login').waitFor();
+  await click(b, 'History');
+  const commits = b.locator('select').filter({ has: b.locator('option', { hasText: '#3 ·' }) });
+  const third = await commits.locator('option', { hasText: '#3 ·' }).getAttribute('value');
+  assert.equal(await commits.locator('option').count(), 5);
+  await commits.selectOption(third);
+  const pick = b.getByRole('checkbox', { name: 'Select for restore Shared login' });
+  await click(b.getByRole('listitem').filter({ has: pick }), 'Compare versions');
+  const column = (label) => b.getByRole('heading', { name: label, exact: true }).locator('..');
+  await shown(column('At this commit'), 'Related account');
+  await shown(column('Now'), 'Related account · In trash');
+  await pick.click();
+  await click(b, 'Restore selected (1)');
+  await click(dialog(b), 'Restore selected');
+  await shown(b, 'Restored as a new commit.');
+  await shown(b, 'Synced');
+  await click(a, 'All items');
+  await row(a, 'Shared login').waitFor();
+  await click(a, 'Trash');
+  await row(a, 'Related account').waitFor();
+  assert.equal(sql('SELECT count(*) FROM vault_revisions WHERE seq=6 AND restored_from IS NOT NULL'), '1');
+  console.info(
+    'Passed · historical relationships, writable full history and selective restore leaving a related item in trash',
+  );
+
+  await click(a, 'Access and activity');
+  await share('Shared login', false);
+  await click(b, 'All items');
+  await row(b, 'Shared login').click();
+  await button(b, 'Edit').waitFor();
+  await b.context().setOffline(true);
+  await save(b, 'Private draft', 'Edit');
+  const vaultGrant = a
+    .locator('div.justify-between')
+    .filter({ has: a.getByText('Entire vault', { exact: true }) })
+    .last();
+  await click(vaultGrant, 'Revoke');
+  await click(dialog(a), 'Revoke');
+  await dialog(a).waitFor({ state: 'hidden' });
+  await b.context().setOffline(false);
+  const recover = 'Recover unpublished edits';
+  await button(b, recover).waitFor();
+  await row(b, 'Shared login').click();
+  assert.equal(await button(b, 'Edit').count(), 0);
+  await click(b, 'History');
+  const remaining = b.locator('select').filter({ has: b.locator('option', { hasText: '#6 ·' }) });
+  await remaining.waitFor();
+  assert.equal(await remaining.locator('option').count(), 1);
+  await click(b, recover);
+  await click(dialog(b), recover);
+  await click(b, 'I saved the code');
+  await row(b, 'Private draft').waitFor();
+  await shown(b, 'Synced');
+  assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '6');
+  assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '1');
+  assert.equal(sql("SELECT count(*) FROM vault_grants WHERE vault<>'" + source + "' AND recipient<>'" + id + "'"), '0');
+  console.info(
+    'Passed · withdrawing whole-vault access preserves a read grant and recovers the offline edit privately',
+  );
+});

@@ -29,13 +29,22 @@ function offline(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const extension = mode === 'extension';
+  const host = process.env.TAURI_DEV_HOST || '127.0.0.1';
+  const port = 1470;
   return {
     base: './',
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     publicDir: extension ? 'extension' : false,
     plugins: [tailwindcss(), !extension && offline()],
-    server: { host: '127.0.0.1', port: 1470, strictPort: true },
+    server: {
+      host,
+      port,
+      strictPort: true,
+      // Mobile WebViews proxy the page through a local origin. Reach Vite directly for live updates.
+      ws: process.env.TAURI_DEV_HOST ? { protocol: 'ws', host, clientPort: port } : undefined,
+      watch: { ignored: ['**/src-tauri/**'] },
+    },
     build: { outDir: extension ? 'dist-extension' : 'dist', target: 'es2022' },
   };
 });

@@ -17,7 +17,12 @@ export async function download(name: string, data: string | Uint8Array<ArrayBuff
   if (isTauri()) {
     const { save } = await import('@tauri-apps/plugin-dialog');
     const { writeTextFile, writeFile } = await import('@tauri-apps/plugin-fs');
-    const path = await save({ defaultPath: file });
+    const path = await save({
+      defaultPath: file,
+      // Android's document picker uses this extension to select the backup MIME type.
+      filters:
+        typeof data === 'string' && file.endsWith('.json') ? [{ name: 'Encrypted backup', extensions: ['json'] }] : [],
+    });
     if (!path) return;
     if (typeof data === 'string') await writeTextFile(path, data);
     else await writeFile(path, data);

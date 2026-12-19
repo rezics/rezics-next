@@ -208,6 +208,22 @@ function Manager({ state }: { state: State }) {
         <main key={view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
           {active === 'settings' ? (
             <Settings state={state} />
+          ) : !view && state.signedIn && !state.lastSync ? (
+            <EmptyState
+              title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
+              description={text.syncDetail}
+              icon={<RefreshCw className={state.status === 'syncing' ? 'motion-safe:animate-spin' : undefined} />}
+              headingLevel={1}
+              role="status"
+              busy={state.status === 'syncing'}
+              actions={
+                state.status !== 'syncing' && (
+                  <Button disabled={pending} onClick={() => run(() => client.sync())}>
+                    {text.resumeSync}
+                  </Button>
+                )
+              }
+            />
           ) : !view ? (
             <EmptyState
               title={text.empty}

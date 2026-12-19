@@ -125,9 +125,9 @@ export async function connect(host: Platform): Promise<Client> {
     }
     await render();
   }
-  async function write(before: Disk, next: Disk) {
+  async function write(before: Disk, next: Disk, synced = false) {
     try {
-      await store.put(before, next);
+      await store.put(before, next, synced);
     } catch (e) {
       // A second process may have committed without delivering a broadcast to this client.
       if (e instanceof ExternalChange) await changedElsewhere(before).catch(() => client.lock());
@@ -181,11 +181,18 @@ export async function connect(host: Platform): Promise<Client> {
         await persist(source, next);
         source = next;
       }
-      const result = await synchronize(host, server, source, unlocked, (step) => {
-        if (api !== server) return;
-        transfer = step;
-        emit();
-      });
+      const result = await synchronize(
+        host,
+        server,
+        source,
+        unlocked,
+        (step) => {
+          if (api !== server) return;
+          transfer = step;
+          emit();
+        },
+        store.checkpoints(source),
+      );
       if (api !== server) return;
       if (store.state !== source) {
         requested = true;
@@ -205,7 +212,10 @@ export async function connect(host: Platform): Promise<Client> {
         return;
       }
       if (entered === generation) devices = known;
-      if (result.dirty) await persist(source, result.next);
+      if (result.dirty || store.resuming) {
+        await write(source, result.next, true);
+        await render();
+      }
       observedSync = result.next.lastSync;
       if (result.error) throw result.error;
       failures = 0;

@@ -8,6 +8,12 @@ ends at a whole commit. A locked client can receive ciphertext. Unlocking never 
 
 Native and browser SQLite and the IndexedDB fallback store one encrypted record per batch. Each
 transaction checks the prior manifest before updating the changed records and cursor together.
+A download saves encrypted pages with a separate cursor. Previously synchronized data stays available
+while the transfer is incomplete. The incoming history stays out of all views and portable backups until
+the final transaction installs the complete result. On restart, recheck the profile, server, owner and
+access epoch before resuming. A changed grant or erasure starts a new scan. Disconnecting the profile
+clears its download progress.
+
 A stale writer reloads the winning version and must review its edit. Sequence gaps can represent
 hidden commits. A missing local record stops loading. Opening a profile still loads all records into
 memory, including encrypted attachments. An unlocked view can contain the full readable history.
@@ -29,8 +35,8 @@ retrieve ciphertext. Mutations additionally require the profile's signature over
 method, target and body digest. Device revocation stops delivery, including streams, independently of
 profile access on other devices. A signed, encrypted device name binds to its profile and device ID.
 The ID and last connection time remain visible to the service. Losing a grant while a sync is in
-progress refreshes membership and leaves unrelated device sessions intact. A master password change replaces the protected profile key. It does
-not invalidate older exports, decrypted copies or a copied recovery code.
+progress refreshes membership and leaves unrelated device sessions intact. A master password change
+replaces the protected profile key. It does not invalidate older exports, decrypted copies or a copied recovery code.
 
 Each revision has its own random key. A recipient gets an envelope only for authorized revisions.
 Compare both keys through a trusted channel before granting access. The owner signs recipient keys

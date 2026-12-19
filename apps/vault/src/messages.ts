@@ -56,6 +56,10 @@ export const text = {
   profile: 'Profile ID',
   key: 'Public verification key',
   sync: 'Sync now',
+  initialSync: 'Downloading your vaults',
+  awaitingSync: 'Waiting for the first sync',
+  syncDetail: 'Vault keeps encrypted progress on this device and shows your items once the download is complete.',
+  resumeSync: 'Resume sync',
   upload: 'Sending batch',
   download: 'Receiving history',
   syncSettings: 'Sync and devices',
@@ -275,3 +279,23 @@ export const statuses = {
   error: 'Sync failed',
   'sign-in': 'Sign in to sync',
 } satisfies Record<State['status'], string>;
+
+export const setup = {
+  open: 'Import setup link',
+  link: 'Authenticator setup link',
+  hint: 'Paste an otpauth://totp link from your provider. Vault reads it on this device.',
+  apply: 'Use setup',
+  discard: 'Discard setup',
+  replace: 'Replace setup key',
+  replacing:
+    'This replaces the setup key, algorithm, digits and period in this draft. Review the changes before saving.',
+  names: 'Use the title and account from this link',
+  invalid: 'Paste a complete otpauth://totp link with an account and a setup key.',
+  options: 'The link contains a repeated or unsupported parameter.',
+  label: 'Check the account name and optional issuer in the link.',
+  issuer: 'Use one nonempty issuer that matches the label.',
+  key: 'The link needs a valid Base32 setup key.',
+  algorithm: 'Choose a link using SHA1, SHA256 or SHA512.',
+  digits: 'Choose a link using 6 or 8 digits.',
+  period: 'The period must be a positive whole number of seconds.',
+};
