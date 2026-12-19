@@ -13,12 +13,17 @@ PostgreSQL 15+ server and client tools on PATH, including `initdb`, `pg_ctl`, `p
 `pg_dump` and `pg_restore`. Use a short checkout path for Unix domain sockets. The certificate
 and OpenID Connect walks use OpenSSL to generate short-lived test chains. The extension walk runs Chromium with
 Python 3, Xvfb, xauth, X11 and XTest on an isolated display.
+For the [cross-browser walk](../../apps/vault/acceptance/browsers.mjs) install the Firefox
+and WebKit builds for the locked Playwright version. Run
+`node apps/vault/node_modules/playwright/cli.js install firefox webkit` from the root.
+The walk changes a Firefox preference only inside its disposable profile.
 
 Run from the repository root, building each client once for the candidate.
 
 ```sh
 bun run --cwd apps/vault build
 bun run --cwd apps/vault acceptance
+bun run --cwd apps/vault acceptance:browsers
 bun run --cwd apps/vault acceptance:oidc
 bun run --cwd apps/vault acceptance:events
 bun run --cwd apps/vault acceptance:resume
@@ -142,6 +147,20 @@ distribution from `d0e8a94ea1f4a`. Browser recovery, resumable history, attachme
 and team editing passed, including replay of an erasure from a database backup made on this
 schema. The backup walk did not use a dump from a prior schema.
 
+Web source `2946b1a3a0a36` and the extension with identical client sources at `b63dc465f7923`
+used the service above. The host ran Chromium 157.0.8103.15, Firefox 162.0.1 and WebKit 27.2
+through Playwright 1.66.1 on Linux. A private WebKit context advertised file system support
+but rejected the origin directory with `UnknownError` in both the page and its worker.
+The previous build stopped at the storage error. On first use the new client selected IndexedDB.
+With a persistent profile WebKit selected SQLite. On `d35e614effab9`, Firefox also chose IndexedDB on first use with
+`dom.fs.enabled` disabled. The extension sync walk passed with the updated web distribution.
+
+To check a cold offline start, serve the web distribution on a dedicated loopback origin.
+In a new persistent profile wait for the service worker to activate, create a vault and a login,
+lock and exit the entire browser. Stop the static server. Reopen the same profile offline, navigate
+to the original URL, unlock and reveal the saved value. All three engines recovered the exact
+synthetic secret using SQLite. Closing a private window can delete its profile.
+
 The Linux driver starts its private bus inside Xvfb so activated GTK services see the display.
 During startup and unlock, a WebKit repaint could invalidate a child between enumeration and
 lookup. The driver rescans the accessibility tree on a missing node or bus error within the
@@ -184,6 +203,8 @@ pair of disconnected recovery copies and a separate recipient.
 
 | User outcome | Evidence reached |
 | --- | --- |
+| Sync across browser engines | The [cross-browser walk](../../apps/vault/acceptance/browsers.mjs) at `b63dc465f7923` paired WebKit with Chromium, saved an offline edit in IndexedDB, reloaded and reconnected. Firefox edited another item offline and quit. Reopening Firefox without file system access kept its SQLite binding and reported an error. With access restored, Firefox received the intervening WebKit item and sent its pending edit to both peers. The service recorded five commits across three devices. |
+| Dismiss the item editor by keyboard | On the earlier web build, Escape left focus on the document body in Chromium and Firefox. The cross-browser walk opens the editor with Enter and checks that Escape returns focus to New item on desktop Chromium and narrow WebKit. A separate Chromium axe-core 4.14.1 scan reported no violations across 16 states, including the two code screens, editor, small-screen details and locked view. |
 | Keep working offline | After the shell is installed, create a profile, vault and login offline. Lock, reload and unlock. Reveal the original secret. Export from SQLite and recover into an empty profile with IndexedDB already selected using the recovery code. Export back to SQLite using the password. Reopen and check the secret on both copies. |
 | Use an authenticator | At 390 CSS pixels, reject a mismatched issuer, import a TOTP link and observe the RFC 6238 SHA-1 example at 59 seconds without horizontal page overflow. |
 | Renew a certificate | The [certificate walk](../../apps/vault/acceptance/certificate.mjs) rejects a bundle containing a private key, imports an expired DER leaf, links a key item, checks the displayed fingerprints and replaces the leaf with a PEM chain. Offline history preserves the key link and exports the original DER bytes. |
@@ -230,6 +251,6 @@ Independent browser contexts do not establish timing or reliability on different
 Measure update latency and interrupted catch-up on actual networks, including long histories and
 suspended mobile apps. Check Overview, file pickers and manufacturer phone transfer on physical
 ARM64 Android devices. Exercise iOS, macOS and native Windows, including their file dialogs.
-Check accessibility and browser-specific fallback selection. Check end-to-end approval with the target
+Check screen readers and mobile Safari on physical devices. Check end-to-end approval with the target
 deployment's browser, proxy, account provider and callbacks. Check production backup custody and
 complete an independent security review before use with live credentials. No public release or hosted deployment is implied.
