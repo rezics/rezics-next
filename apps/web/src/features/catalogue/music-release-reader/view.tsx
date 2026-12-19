@@ -19,7 +19,7 @@ import type {
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 
 import { MusicReleaseFacts, MusicReleaseOccurrenceFacts } from './facts';
-import { musicReleaseRoute, type MusicReleaseFocus, type MusicReleaseReturn } from './navigation';
+import { musicReleaseRoute, musicReleaseTargetHref, type MusicReleaseFocus, type MusicReleaseReturn } from './navigation';
 import {
   acceptMusicReleaseAddress,
   musicReleaseFirstAddress,
@@ -512,6 +512,11 @@ export function MusicReleaseWindow({
                   ) : (
                     <MusicListingRow
                       kind="release"
+                      href={musicReleaseTargetHref(
+                        { id: summary.id, label: summary.label?.value ?? '' },
+                        currentReturn(page, { holder: row.holder, statementId: row.statementId }),
+                      )}
+                      onNavigate={returnFocus}
                       row={row}
                       page={page}
                       locale={locale}

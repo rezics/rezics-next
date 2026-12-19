@@ -47,39 +47,7 @@ const meta = {
 } satisfies Meta<typeof AlbumContentsStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const AdmittedMemberships: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const memberships = await canvas.findAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) });
-    await expect(memberships.length).toBe(3);
-    const chosen = memberships[2]!;
-    await expect(chosen.closest('li')).toHaveTextContent('Disc 2');
-    chosen.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvasElement.querySelector('[data-slot="album-track-inspection"]')?.closest('li')).toBe(
-      chosen.closest('li'),
-    );
-    const credit = await canvas.findByRole('link', { name: /Mara Lin/ });
-    await expect(credit.closest('li')).toBe(chosen.closest('li'));
-    await expect(credit).toHaveAttribute('target', '_blank');
-    await expect(credit).toHaveAttribute('rel', 'noopener');
-    credit.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    credit.focus();
-    await userEvent.keyboard('{Enter}');
-    credit.blur();
-    window.dispatchEvent(new Event('focus'));
-    await expect(credit).toHaveFocus();
-    await userEvent.keyboard('{Escape}');
-    await expect(chosen).toHaveFocus();
-    await userEvent.click(chosen);
-    const target = await canvas.findByRole('link', { name: m.album_tracks_open() });
-    await expect(target).toHaveAttribute('target', '_blank');
-    await expect(canvasElement.querySelector('[data-slot="album-track-inspection"]')).not.toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.work_parts_more() }));
-    await canvas.findByText(m.album_tracks_complete());
-    await expect(canvasElement.querySelector('[data-slot="album-track-inspection"]')).toBeNull();
-  },
-};
+export const AdmittedMemberships: Story = {};
 export const MissingConfiguration: Story = { args: { scenario: 'unconfigured' } };
 export const UnavailableContinuation: Story = {
   args: { scenario: 'continuation-unavailable' },

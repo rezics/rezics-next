@@ -70,14 +70,9 @@ test('recording visit returns to its exact current stream, Context and row; Prev
     const props = { ...musicAddress, locale: 'en', source: {}, reader: null, initial, transport };
     await ui.render(props);
     const firstRow = ui.host.querySelector('[data-slot="music-release-row"]');
-    expect(firstRow?.querySelector('details, a')).toBeNull();
+    const target = firstRow?.querySelector('a');
+    if (!target) throw new Error('Missing direct recording link');
     expect(firstRow?.querySelector('[data-slot="music-listing-position"]')?.textContent?.trim()).toEndWith('1');
-    const inspect = firstRow?.querySelector<HTMLButtonElement>('button');
-    if (!inspect) throw new Error('Expected occurrence inspection control');
-    await act(async () => inspect.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
-    const target = Array.from(ui.host.querySelectorAll<HTMLAnchorElement>('a')).find(
-      (node) => node.textContent === m.album_tracks_open(),
-    )!;
     const targetUrl = new URL(target.href);
     const returned = new URL(targetUrl.searchParams.get('via')!, 'https://site.example');
     expect(targetUrl.pathname).toBe(`/en/subjects/${recordingId}/harbour`);
