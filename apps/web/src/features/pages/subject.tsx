@@ -1563,7 +1563,7 @@ export function SubjectPage({
       <SubjectWorkPublication typeLabel={workTypeLabel} />
     ) : null;
   const audience = detailTop && read && !peopleFamily && page.context?.population.kind !== 'realm' && (
-    <WorkAudienceStatus subjectId={read.subject.id} locale={locale} />
+    <WorkAudienceStatus subjectId={read.subject.id} locale={locale} horizontal={readingDomain === 'game'} />
   );
   const bookLead = bookParts
     ? {

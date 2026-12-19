@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { gameDirector, gameSummary, visualNovel } from '../../../kernel/fixtures/game-showcase';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
@@ -50,7 +51,10 @@ export const Main: Story = {
     const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
     const hero = within(heading.closest<HTMLElement>('[data-game-lead]')!);
     await expect(await hero.findByRole('link', { name: gameDirector.label })).toBeVisible();
-    await expect(await hero.findByRole('link', { name: /files\.north-quay\.example/ })).toHaveAttribute(
+    await expect(hero.queryByRole('link', { name: /files\.north-quay\.example/ })).toBeNull();
+    const contents = page.queryByRole('tab', { name: m.subject_contents() });
+    if (contents) await userEvent.click(contents);
+    await expect(await page.findByRole('link', { name: /files\.north-quay\.example/ })).toHaveAttribute(
       'href',
       'https://files.north-quay.example/letters',
     );

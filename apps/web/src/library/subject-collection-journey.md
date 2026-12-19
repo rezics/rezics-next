@@ -5,6 +5,14 @@ opens one disclosed Collection, returns to the same reader, and adds the exact S
 Collection. The existing Library slot is the only owner of this list and chooser. Collection editors, saved-query
 managers, discovery feeds and publication remain their own journeys.
 
+## Placement on Subject pages
+
+The shared Library slot groups the state control with Add to collection. Inside the chooser, show the
+admitted progress and copies links together with the public Collections disclosure. Open that disclosure
+inline so paging works on the same scroll surface. The links keep the exact Subject and return context.
+When the private chooser is unavailable, keep independently admitted destinations accessible on the page.
+A visitor can still browse the public list without signing in.
+
 ## Public list
 
 `GET /v1/subjects/{id}/collections` remains the native authority. Each explicit page requests **L=20** rows

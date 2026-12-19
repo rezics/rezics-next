@@ -1,5 +1,5 @@
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SubjectRef, type SubjectReference } from '../subject-ref';
 import { ReceivedCollectionDetails } from '../subject-collection-choice-reading/details';
@@ -70,6 +70,7 @@ export function CollectionChooserPanel({
   locale,
   action,
   readerHref,
+  shelfOptions,
   csrfToken,
   admitted,
   hydrated,
@@ -88,6 +89,7 @@ export function CollectionChooserPanel({
   locale: string;
   action: string;
   readerHref: string;
+  shelfOptions?: ReactNode;
   csrfToken: string | null;
   admitted: boolean;
   hydrated: boolean;
@@ -183,13 +185,11 @@ export function CollectionChooserPanel({
       const targetIsDocumentFocus = target === document.body || target === document.documentElement;
       if (target && !targetIsDocumentFocus) {
         receivedFocus.current = { region: receivedFocusRegion(target), element: target };
-      } else if (
-        !(
-          receivedFocus.current.region !== 'other' &&
-          receivedFocus.current.element &&
-          !receivedFocus.current.element.isConnected
-        )
-      ) {
+      } else if (!(
+        receivedFocus.current.region !== 'other' &&
+        receivedFocus.current.element &&
+        !receivedFocus.current.element.isConnected
+      )) {
         receivedFocus.current = { region: 'other', element: target };
       }
 
@@ -544,6 +544,14 @@ export function CollectionChooserPanel({
           </a>
         </nav>
       ) : null}
+      {shelfOptions && (
+        <div
+          data-slot="subject-library-options"
+          className="mt-4 grid min-w-0 gap-2 border-t border-border pt-3 text-sm empty:hidden"
+        >
+          {shelfOptions}
+        </div>
+      )}
     </div>
   );
 }
