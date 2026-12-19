@@ -1,0 +1,48 @@
+name: rezics-vault
+services:
+  database:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a database administrator password}
+      VAULT_DB_PASSWORD: ${VAULT_DB_PASSWORD:?set a separate URL-safe database password}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/vault.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U vault -d vault']
+      interval: 5s
+      retries: 20
+  api:
+    build:
+      context: ../..
+      dockerfile: services/vault/Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - erasures:/var/lib/rezics
+    environment:
+      DATABASE_URL: postgres://vault:${VAULT_DB_PASSWORD:?required}@database/vault
+      VAULT_ORIGINS: ${VAULT_ORIGINS:-}
+      VAULT_ISSUER: ${VAULT_ISSUER:-}
+      VAULT_CLIENT_ID: ${VAULT_CLIENT_ID:-}
+      VAULT_CLIENT_SECRET: ${VAULT_CLIENT_SECRET:-}
+      VAULT_REDIRECT_URI: ${VAULT_REDIRECT_URI:-}
+      VAULT_WEBSITE: ${VAULT_WEBSITE:-}
+      VAULT_PAIRING_SECRET: ${VAULT_PAIRING_SECRET:-}
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "process.exit((await fetch('http://127.0.0.1:8080/health')).ok ? 0 : 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  database:
+  erasures:

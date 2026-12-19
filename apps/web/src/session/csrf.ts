@@ -84,7 +84,7 @@ export async function csrfTokenFromRequest(request: Request): Promise<string | n
   if (header !== null) return header;
   const pathname = new URL(request.url).pathname;
   const libraryForm =
-    /^\/(?:auth\/sign-out|library\/entry|(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?library(?:\/(?:copies|labels))?)$/.test(
+    /^\/(?:auth\/(?:sign-out|vault)|library\/entry|(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?library(?:\/(?:copies|labels))?)$/.test(
       pathname,
     );
   const subjectForm = /^\/(?:(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\/)?subjects\/[^/]+\/[^/]+$/.test(pathname);

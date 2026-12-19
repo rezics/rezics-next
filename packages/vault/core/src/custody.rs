@@ -1,0 +1,330 @@
+use argon2::{Algorithm, Argon2, Block, Params, Version};
+use base64::Engine;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use chacha20poly1305::{
+    XChaCha20Poly1305, XNonce,
+    aead::{Aead, KeyInit, Payload},
+};
+use crypto_box::{PublicKey, SecretKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
+use rand_core::{OsRng, RngCore};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
+
+use super::Result;
+
+type Key = Zeroizing<[u8; 32]>;
+
+const INVALID: &str = "The encrypted record could not be authenticated.";
+const UNLOCK: &str =
+    "Check your vault password or recovery code and the integrity of your profile.";
+const RECIPIENT: &str = "Invalid recipient key.";
+
+fn random_key() -> Key {
+    let mut key = Key::default();
+    OsRng.fill_bytes(key.as_mut());
+    key
+}
+
+fn code(prefix: &str, key: &Key) -> String {
+    format!("{prefix}-{}", URL_SAFE_NO_PAD.encode(key.as_slice()))
+}
+
+fn read_code(prefix: &str, value: &str) -> Result<Key> {
+    let error = "Invalid vault code.";
+    let encoded = value
+        .trim()
+        .strip_prefix(prefix)
+        .and_then(|s| s.strip_prefix('-'))
+        .ok_or(error)?;
+    let mut key = Key::default();
+    if URL_SAFE_NO_PAD
+        .decode_slice(encoded, key.as_mut())
+        .map_err(|_| error)?
+        != 32
+    {
+        return Err(error);
+    }
+    Ok(key)
+}
+
+fn password_key(password: &str, salt: &[u8]) -> Result<Key> {
+    if password.is_empty() {
+        return Err("Enter a vault password.");
+    }
+    // RFC 9106, section 7.4, memory-constrained profile. Parameters are part of v1.
+    let params = Params::new(64 * 1024, 3, 4, Some(32)).map_err(|_| UNLOCK)?;
+    let mut blocks = Zeroizing::new(vec![Block::default(); params.block_count()]);
+    let mut key = Key::default();
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into_with_memory(
+            password.as_bytes(),
+            salt,
+            key.as_mut(),
+            blocks.as_mut_slice(),
+        )
+        .map_err(|_| UNLOCK)?;
+    Ok(key)
+}
+
+// Encoded records carry a 24-byte nonce followed by ciphertext and the 16-byte tag.
+fn encrypt(key: &Key, aad: &[u8], msg: &[u8]) -> Result<Vec<u8>> {
+    let mut nonce = XNonce::default();
+    OsRng.fill_bytes(&mut nonce);
+    let ciphertext = XChaCha20Poly1305::new((&**key).into())
+        .encrypt(&nonce, Payload { msg, aad })
+        .map_err(|_| INVALID)?;
+    Ok([nonce.as_slice(), &ciphertext].concat())
+}
+
+fn decrypt(key: &Key, aad: &[u8], record: &[u8]) -> Result<Vec<u8>> {
+    let (nonce, msg) = record.split_at_checked(24).ok_or(INVALID)?;
+    XChaCha20Poly1305::new((&**key).into())
+        .decrypt(XNonce::from_slice(nonce), Payload { msg, aad })
+        .map_err(|_| INVALID)
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recipient {
+    id: String,
+    public_key: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    #[serde(flatten)]
+    owner: Recipient,
+    wrapped_key: String,
+    recovery: String,
+}
+
+impl Recipient {
+    fn binding(&self, purpose: &str) -> Vec<u8> {
+        serde_json::to_vec(&(
+            "rezics-vault-profile-v1",
+            purpose,
+            &self.id,
+            &self.public_key,
+        ))
+        .expect("string tuple")
+    }
+
+    fn envelope(&self, context: &str, key: &Key) -> Result<Envelope> {
+        let public_key =
+            PublicKey::from_slice(&STANDARD.decode(&self.public_key).map_err(|_| RECIPIENT)?)
+                .map_err(|_| RECIPIENT)?;
+        // crypto_box accepts any 32 bytes. Reject non-contributory public keys before sealing.
+        let peer = x25519_dalek::PublicKey::from(public_key.to_bytes());
+        if !x25519_dalek::EphemeralSecret::random_from_rng(OsRng)
+            .diffie_hellman(&peer)
+            .was_contributory()
+        {
+            return Err(RECIPIENT);
+        }
+        let mut payload = Zeroizing::new([0u8; 64]);
+        payload[..32].copy_from_slice(key.as_slice());
+        payload[32..].copy_from_slice(&Sha256::digest(context.as_bytes()));
+        let sealed = public_key
+            .seal(&mut OsRng, &payload[..])
+            .map_err(|_| RECIPIENT)?;
+        Ok(Envelope {
+            recipient: self.id.clone(),
+            sealed: STANDARD.encode(sealed),
+        })
+    }
+}
+
+#[derive(Serialize)]
+pub struct Envelope {
+    recipient: String,
+    #[serde(rename = "box")]
+    sealed: String,
+}
+
+pub struct Session {
+    owner: Recipient,
+    key: Key,
+}
+
+fn public_key(key: &Key) -> String {
+    STANDARD.encode(SecretKey::from_bytes(**key).public_key().as_bytes())
+}
+
+impl Session {
+    pub fn create(id: String, password: &str) -> Result<(Self, Profile, String)> {
+        let key = random_key();
+        let owner = Recipient {
+            id,
+            public_key: public_key(&key),
+        };
+        let session = Self { owner, key };
+        let rescue = random_key();
+        let profile = Profile {
+            owner: session.owner.clone(),
+            wrapped_key: session.rewrap(password)?,
+            recovery: STANDARD.encode(encrypt(
+                &rescue,
+                &session.owner.binding("recovery"),
+                session.key.as_slice(),
+            )?),
+        };
+        Ok((session, profile, code("RV1", &rescue)))
+    }
+
+    pub fn unlock(profile: Profile, password: &str, recovery: bool) -> Result<Self> {
+        let owner = profile.owner;
+        let bytes = if recovery {
+            let rescue = read_code("RV1", password)?;
+            let record = STANDARD.decode(profile.recovery).map_err(|_| UNLOCK)?;
+            decrypt(&rescue, &owner.binding("recovery"), &record)
+        } else {
+            let wrapped = STANDARD.decode(profile.wrapped_key).map_err(|_| UNLOCK)?;
+            let (salt, record) = wrapped.split_at_checked(16).ok_or(UNLOCK)?;
+            decrypt(
+                &password_key(password, salt)?,
+                &owner.binding("password"),
+                record,
+            )
+        }
+        .map_err(|_| UNLOCK)?;
+        let bytes = Zeroizing::new(bytes);
+        let key = Zeroizing::new(bytes.as_slice().try_into().map_err(|_| UNLOCK)?);
+        if public_key(&key) != owner.public_key {
+            return Err(UNLOCK);
+        }
+        Ok(Self { owner, key })
+    }
+
+    pub fn rewrap(&self, password: &str) -> Result<String> {
+        let mut salt = [0u8; 16];
+        OsRng.fill_bytes(&mut salt);
+        let record = encrypt(
+            &password_key(password, &salt)?,
+            &self.owner.binding("password"),
+            self.key.as_slice(),
+        )?;
+        Ok(STANDARD.encode([salt.as_slice(), &record].concat()))
+    }
+
+    fn derive(&self, purpose: &[u8]) -> Result<Key> {
+        let mut key = Key::default();
+        Hkdf::<Sha256>::new(None, self.key.as_slice())
+            .expand(purpose, key.as_mut())
+            .map_err(|_| INVALID)?;
+        Ok(key)
+    }
+
+    fn signing_key(&self) -> Result<SigningKey> {
+        let seed = self.derive(b"rezics-vault-signing-v1")?;
+        Ok(SigningKey::from_bytes(&seed))
+    }
+
+    pub fn public_signing_key(&self) -> Result<String> {
+        Ok(STANDARD.encode(self.signing_key()?.verifying_key().as_bytes()))
+    }
+
+    pub fn attest(&self, message: &str) -> Result<String> {
+        if !message.starts_with("[\"rezics-vault-grant-v1\",")
+            && !message.starts_with("[\"rezics-vault-commit-v1\",")
+        {
+            return Err("Expected a vault grant or commit.");
+        }
+        Ok(STANDARD.encode(self.signing_key()?.sign(message.as_bytes()).to_bytes()))
+    }
+
+    fn archive_mac(&self, digest: &str) -> Result<Hmac<Sha256>> {
+        let key = self.derive(b"rezics-vault-archive-v1")?;
+        let mut tag = <Hmac<Sha256> as Mac>::new_from_slice(key.as_slice()).map_err(|_| INVALID)?;
+        tag.update(digest.as_bytes());
+        Ok(tag)
+    }
+
+    pub fn authenticate_archive(&self, digest: &str) -> Result<String> {
+        Ok(STANDARD.encode(self.archive_mac(digest)?.finalize().into_bytes()))
+    }
+
+    pub fn verify_archive(&self, digest: &str, mac: &str) -> Result<()> {
+        let bytes = STANDARD.decode(mac).map_err(|_| INVALID)?;
+        self.archive_mac(digest)?
+            .verify_slice(&bytes)
+            .map_err(|_| INVALID)
+    }
+
+    pub fn seal(
+        &self,
+        context: &str,
+        plaintext: &str,
+        recipients: &[Recipient],
+    ) -> Result<(String, Vec<Envelope>)> {
+        if recipients.is_empty() || context.is_empty() {
+            return Err("A revision needs a context and at least one recipient.");
+        }
+        let key = random_key();
+        let keys = recipients
+            .iter()
+            .map(|recipient| recipient.envelope(context, &key))
+            .collect::<Result<Vec<_>>>()?;
+        let ciphertext = encrypt(&key, context.as_bytes(), plaintext.as_bytes())?;
+        Ok((STANDARD.encode(ciphertext), keys))
+    }
+
+    fn revision_key(&self, context: &str, sealed: &str) -> Result<Key> {
+        let envelope = STANDARD.decode(sealed).map_err(|_| INVALID)?;
+        if envelope.len() != 112 {
+            return Err(INVALID);
+        }
+        let secret = SecretKey::from_bytes(*self.key);
+        let bytes = Zeroizing::new(secret.unseal(&envelope).map_err(|_| INVALID)?);
+        let (key, digest) = bytes.split_at_checked(32).ok_or(INVALID)?;
+        if digest != Sha256::digest(context.as_bytes()).as_slice() {
+            return Err(INVALID);
+        }
+        Ok(Zeroizing::new(key.try_into().map_err(|_| INVALID)?))
+    }
+
+    pub fn open(&self, context: &str, ciphertext: &str, sealed: &str) -> Result<String> {
+        let key = self.revision_key(context, sealed)?;
+        let record = STANDARD.decode(ciphertext).map_err(|_| INVALID)?;
+        String::from_utf8(decrypt(&key, context.as_bytes(), &record)?).map_err(|_| INVALID)
+    }
+
+    pub fn rebox(&self, context: &str, sealed: &str, recipient: Recipient) -> Result<String> {
+        let key = self.revision_key(context, sealed)?;
+        Ok(recipient.envelope(context, &key)?.sealed)
+    }
+}
+
+pub fn destruction() -> (String, String) {
+    let seed = random_key();
+    let public = SigningKey::from_bytes(&seed).verifying_key();
+    (STANDARD.encode(public.as_bytes()), code("DV1", &seed))
+}
+
+pub fn sign(value: &str, message: &str, public_key: &str) -> Result<String> {
+    if !message.starts_with("[\"rezics-vault-destroy-v1\",") {
+        return Err("Expected a destruction authorization.");
+    }
+    let seed = read_code("DV1", value)?;
+    let signing_key = SigningKey::from_bytes(&seed);
+    if STANDARD.encode(signing_key.verifying_key().as_bytes()) != public_key {
+        return Err("The destruction code does not match this vault.");
+    }
+    let signature = signing_key.sign(message.as_bytes());
+    Ok(STANDARD.encode(signature.to_bytes()))
+}
+
+pub fn verify(public_key: &str, message: &str, signature: &str) -> Result<()> {
+    let invalid = "Invalid vault signature.";
+    let bytes = STANDARD.decode(public_key).map_err(|_| invalid)?;
+    let key =
+        VerifyingKey::from_bytes(&bytes.try_into().map_err(|_| invalid)?).map_err(|_| invalid)?;
+    let signature = Signature::from_slice(&STANDARD.decode(signature).map_err(|_| invalid)?)
+        .map_err(|_| invalid)?;
+    key.verify_strict(message.as_bytes(), &signature)
+        .map_err(|_| invalid)
+}

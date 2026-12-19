@@ -1,0 +1,40 @@
+{
+  "name": "@rezics/vault-app",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --cwd ../../packages/vault wasm && vite",
+    "build": "bun run --cwd ../../packages/vault wasm && vite build",
+    "build:extension": "bun run --cwd ../../packages/vault wasm && vite build --mode extension",
+    "tauri": "tauri",
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@peculiar/x509": "1.14.3",
+    "asn1js": "3.1.0",
+    "@rezics/ui": "workspace:*",
+    "@rezics/vault": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
+    "@tauri-apps/plugin-fs": "2.8.0",
+    "@tauri-apps/plugin-opener": "2.7.3",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/bun": "1.5.0",
+    "@types/chrome": "0.3.10",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

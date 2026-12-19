@@ -1,0 +1,136 @@
+import type { Device, Directory, Member } from './protocol';
+import type { Profile } from './protocol';
+export * from './protocol';
+export type Recipient = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
+export const itemKinds = [
+  'login',
+  'password',
+  'identity',
+  'totp',
+  'recovery',
+  'passkey',
+  'api',
+  'ssh',
+  'key',
+  'certificate',
+  'server',
+  'database',
+  'website',
+  'note',
+  'folder',
+  'tag',
+  'collection',
+  'binding',
+  'attachment',
+] as const;
+export type Kind = (typeof itemKinds)[number];
+export type Content = {
+  kind: Kind;
+  title: string;
+  username?: string;
+  secret?: string;
+  url?: string;
+  notes?: string;
+  fields?: { name: string; value: string }[];
+  links?: string[];
+  folder?: string;
+  tags?: string[];
+  otp?: { algorithm: 'SHA1' | 'SHA256' | 'SHA512'; digits: 6 | 8; period: number };
+  file?: { name: string; type: string; data: string };
+  spent?: string[];
+};
+export type Entry = {
+  redacted?: boolean;
+  invalid?: boolean;
+  destroyed?: boolean;
+  id: string;
+  item: string;
+  value: Content;
+  deleted: boolean;
+  restoredFrom?: string;
+  parents: string[];
+};
+export type Moment = {
+  id: string;
+  seq: number | null;
+  recorded: string;
+  created: string;
+  actor: string;
+  device: string;
+  entries: Entry[];
+};
+export type View = {
+  directory: Directory;
+  name: string;
+  history: Moment[];
+  heads: Entry[];
+};
+export type KnownDevice = Omit<Device, 'label'> & { name?: string };
+export type Transfer = { phase: 'download' | 'upload'; completed: number; total: number };
+export type State = {
+  ready: boolean;
+  unsent: number;
+  locked: boolean;
+  profileId?: string;
+  publicKey?: string;
+  signingKey?: string;
+  device: string;
+  vaults: View[];
+  server?: string;
+  signedIn: boolean;
+  status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in';
+  error?: string;
+  lastSync?: string;
+  transfer?: Transfer;
+  pending: number;
+  devices: KnownDevice[];
+};
+export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
+export interface Client {
+  snapshot(): State;
+  subscribe(listener: () => void): () => void;
+  // returns independent recovery code, auto-unlocks. create a vault separately.
+  create(password: string): Promise<string>;
+  unlock(password: string): Promise<void>;
+  recover(code: string, newPassword: string): Promise<void>;
+  setPassword(currentPassword: string, newPassword: string): Promise<void>;
+  forget(password: string): Promise<void>;
+  lock(): Promise<void>;
+  // sign in by opening returned URL in system browser, poll with finishLogin while user approves
+  startLogin(server: string): Promise<{ url: string; code: string }>;
+  cancelLogin(): void;
+  finishLogin(): Promise<'pending' | 'unlock' | 'connected'>;
+  disconnect(): Promise<void>;
+  sync(): Promise<void>;
+  audit(vault: string, after: number): Promise<AuditPage>;
+  nameDevice(id: string, name: string): Promise<void>;
+  revokeDevice(id: string): Promise<void>;
+  // returns destruction code exactly once
+  recoverUnsent(): Promise<{ id: string; code: string }>;
+  createVault(name: string): Promise<{ id: string; code: string }>;
+  // generated crypto.randomUUID() for new item, parents:[]; edits name observed head(s)
+  save(vault: string, edits: Edit[]): Promise<void>;
+  at(vault: string, momentId: string): Entry[];
+  // undefined items -> restore entire vault. pass observed current head ids for stale preview guard
+  restore(vault: string, momentId: string, expected: string[], items?: string[]): Promise<void>;
+  person(id: string): Promise<Recipient>;
+  grant(vault: string, member: Member): Promise<void>;
+  revoke(vault: string, recipient: string, item: string | null): Promise<void>;
+  destroy(vault: string, kind: 'revision' | 'item' | 'vault', target: string, code: string): Promise<void>;
+  otp(value: Content): Promise<string>;
+  backup(): Promise<string>;
+  // import into empty client only
+  importBackup(json: string, password: string, recovery?: boolean): Promise<void>;
+}
+export type AuditPage = {
+  events: {
+    seq: number;
+    recorded: string;
+    action: string;
+    actor: string;
+    device: string;
+    target: string | null;
+    item: string | null;
+  }[];
+  next: number;
+};

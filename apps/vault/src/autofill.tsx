@@ -1,0 +1,284 @@
+/// <reference types="chrome" />
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { State } from '@rezics/vault';
+import { Button } from '@rezics/ui/shadcn/button';
+import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { group } from './model';
+import { Prompt, useClient } from './ui';
+
+type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
+type Request = Target | string | undefined;
+const changed = 'The page changed or the request expired. Open Vault again from the login page.';
+const unsupported = 'To fill a login, open Vault from a secure HTTPS page after it finishes loading.';
+const noForm = 'Vault could not find a single supported login form. Check the page and enter your login manually.';
+
+let request: Request;
+let expiry: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+function publish(next?: Request) {
+  clearTimeout(expiry);
+  request = next;
+  if (typeof next === 'object') expiry = setTimeout(() => publish(changed), Math.max(0, next.expires - Date.now()));
+  for (const notify of listeners) notify();
+}
+
+// Claim once when the extension page opens, even while locked. Keep target metadata in memory only.
+if (import.meta.env.MODE === 'extension' && location.protocol === 'chrome-extension:') {
+  async function claim() {
+    if (document.hidden) return;
+    const target = await chrome.runtime.sendMessage<unknown, Target | { unavailable: true } | null>(
+      'claim-vault-target',
+    );
+    if (target) publish('unavailable' in target ? unsupported : target);
+  }
+  function revoke(tabId: number) {
+    if (typeof request === 'object' && request.tabId === tabId) publish(changed);
+  }
+  chrome.tabs.onUpdated.addListener((id, change) => {
+    if (change.status === 'loading' || change.url !== undefined || change.discarded) revoke(id);
+  });
+  chrome.tabs.onRemoved.addListener(revoke);
+  chrome.tabs.onReplaced.addListener((_, removed) => revoke(removed));
+  const refresh = () => void claim().catch(() => publish(changed));
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message === 'vault-target-ready' && sender.id === chrome.runtime.id && !sender.tab) refresh();
+  });
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('pagehide', () => publish());
+  refresh();
+}
+
+function origin(value?: string) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.includes('\\')) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.origin;
+  } catch {
+    // A free-form host or path is not a verified HTTPS origin.
+  }
+}
+
+function logins(state: State, site: string) {
+  if (state.locked) return [];
+  return state.vaults.flatMap((view) =>
+    Array.from(group(view.heads).values()).flatMap((versions) => {
+      const current = versions[0];
+      if (!current || versions.length !== 1 || current.deleted || current.destroyed || current.redacted) return [];
+      const { kind, title, username, secret, url } = current.value;
+      if (
+        kind !== 'login' ||
+        typeof username !== 'string' ||
+        !username ||
+        typeof secret !== 'string' ||
+        !secret ||
+        origin(url) !== site
+      )
+        return [];
+      return [{ id: view.directory.id + '/' + current.id, title, username, secret, vault: view.name }];
+    }),
+  );
+}
+
+// Chrome serializes this function into the isolated world of the original document.
+// Inspect form structure only. Return a status, never page data.
+function fill(target: Target, username: string, password: string) {
+  const navigation = (window as Window & { navigation?: { currentEntry?: { id: string } } }).navigation;
+  if (
+    window.top !== window ||
+    !window.isSecureContext ||
+    location.protocol !== 'https:' ||
+    location.origin !== target.origin ||
+    navigation?.currentEntry?.id !== target.entry ||
+    Date.now() >= target.expires
+  )
+    return false;
+  const inputs = Array.from(document.querySelectorAll('input'));
+  const passwords = inputs.filter((input) => input.type === 'password');
+  const secret = passwords[0];
+  const form = secret?.form;
+  if (!secret || passwords.length !== 1 || !form) return false;
+  // Named controls can shadow HTMLFormElement properties, including action and target.
+  const attribute = (name: string) => Element.prototype.getAttribute.call(form, name);
+  if (attribute('method')?.toLowerCase() !== 'post') return false;
+  const action = new URL(attribute('action') || location.href, document.baseURI);
+  const destination = attribute('target');
+  if (
+    action.protocol !== 'https:' ||
+    action.origin !== target.origin ||
+    action.username ||
+    action.password ||
+    (destination && destination !== '_self') ||
+    document.querySelector('base[target]')
+  )
+    return false;
+  if (
+    Array.from(
+      document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[formaction],[formtarget],[formmethod]'),
+    ).some((button) => button.form === form)
+  )
+    return false;
+  const accounts = inputs.filter((input) => input.form === form && (input.type === 'text' || input.type === 'email'));
+  const account = accounts[0];
+  if (!account || accounts.length !== 1) return false;
+  function usable(input: HTMLInputElement, fields: string[]) {
+    const rect = input.getBoundingClientRect();
+    const tokens = (input.getAttribute('autocomplete') ?? '')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((v) => v !== 'webauthn');
+    const hint = tokens.at(-1);
+    if (hint && hint !== 'on' && hint !== 'off' && !fields.includes(hint)) return false;
+    if (
+      !Node.prototype.contains.call(form, input) ||
+      input.matches(':disabled, [readonly]') ||
+      input.closest('[hidden], [inert], [aria-hidden="true"]') ||
+      !rect.width ||
+      !rect.height ||
+      document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== input
+    )
+      return false;
+    for (let node: HTMLElement | null = input; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.visibility !== 'visible' || style.opacity === '0' || style.display === 'none') return false;
+    }
+    return true;
+  }
+  if (!usable(account, ['username', 'email']) || !usable(secret, ['current-password'])) return false;
+  account.value = username;
+  secret.value = password;
+  for (const input of [account, secret]) input.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
+function Choose({ target, state }: { target: Target; state: State }) {
+  const client = useClient();
+  const [choice, setChoice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const matches = logins(state, target.origin);
+  const selected = matches.find((login) => login.id === choice);
+
+  async function confirm() {
+    if (busy || !selected || request !== target) return;
+    setBusy(true);
+    try {
+      const tab = await chrome.tabs.get(target.tabId);
+      if (request !== target) return;
+      const current = logins(client.snapshot(), target.origin).find((login) => login.id === choice);
+      if (
+        !current ||
+        current.username !== selected.username ||
+        current.secret !== selected.secret ||
+        tab.pendingUrl ||
+        tab.status !== 'complete' ||
+        origin(tab.url) !== target.origin ||
+        Date.now() >= target.expires
+      ) {
+        publish(changed);
+        return;
+      }
+      const [frame] = await chrome.scripting.executeScript({
+        target: { tabId: target.tabId, documentIds: [target.documentId] },
+        world: 'ISOLATED',
+        func: fill,
+        args: [target, current.username, current.secret],
+      });
+      if (request !== target) return;
+      if (frame?.frameId !== 0 || frame.documentId !== target.documentId || !frame.result) {
+        publish(noForm);
+        return;
+      }
+      publish();
+      await chrome.tabs.update(target.tabId, { active: true }).catch(() => {});
+    } catch {
+      if (request === target) publish(changed);
+    }
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">
+          Fill a login on <bdi>{target.origin}</bdi>
+        </p>
+        {!matches.length && (
+          <p className="text-muted-foreground">
+            No matching login. Save the exact HTTPS address and resolve any conflicting versions.
+          </p>
+        )}
+      </div>
+      {!!matches.length && (
+        <NativeSelect
+          className="max-w-full"
+          aria-label="Choose a login"
+          value={selected?.id ?? ''}
+          disabled={busy}
+          onChange={(event) => setChoice(event.target.value)}
+        >
+          <option value="">Choose a login</option>
+          {matches.map((login) => (
+            <option key={login.id} value={login.id}>
+              {login.title} · {login.username} · {login.vault}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+      <Button variant="ghost" disabled={busy} onClick={() => publish()}>
+        Dismiss
+      </Button>
+      {selected && (
+        <Prompt
+          title="Fill this login?"
+          description="The site can read both fields once filled. Review the form before you submit it."
+          close={() => {
+            if (!busy) setChoice('');
+          }}
+        >
+          <div className="grid gap-4">
+            <div className="rounded-lg bg-muted p-3">
+              <p className="font-semibold">
+                <bdi>{target.origin}</bdi>
+              </p>
+              <p>
+                <bdi>{selected.title}</bdi> · <bdi>{selected.vault}</bdi>
+              </p>
+              <p className="font-mono">
+                <bdi>{selected.username}</bdi>
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={busy} onClick={() => setChoice('')}>
+                Cancel
+              </Button>
+              <Button disabled={busy} onClick={() => void confirm()}>
+                Fill login
+              </Button>
+            </div>
+          </div>
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
+export function Autofill({ state }: { state: State }) {
+  const target = useSyncExternalStore(subscribe, () => request);
+  useEffect(() => () => publish(), []);
+  if (!target || state.locked) return null;
+  if (typeof target === 'string')
+    return (
+      <div className="mt-2 flex items-center justify-between gap-2" role="status">
+        <span>{target}</span>
+        <Button variant="ghost" onClick={() => publish()}>
+          Dismiss
+        </Button>
+      </div>
+    );
+  return <Choose key={target.documentId + target.expires} target={target} state={state} />;
+}

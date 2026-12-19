@@ -1,0 +1,116 @@
+import T from 'typebox';
+import { Compile } from 'typebox/compile';
+import { requireThat } from './store.ts';
+
+const uuid = T.String({ pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
+const counter = T.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+const closed = { additionalProperties: false } as const;
+
+function bytes(size: number) {
+  const padding = (3 - (size % 3)) % 3;
+  return T.String({
+    pattern: '^[A-Za-z0-9+/]{' + (Math.ceil(size / 3) * 4 - padding) + '}' + '='.repeat(padding) + '$',
+  });
+}
+
+const key = bytes(32);
+const wrappedKey = bytes(88);
+const box = bytes(112);
+const member = T.Object(
+  {
+    id: uuid,
+    publicKey: key,
+    signingKey: key,
+    proof: bytes(64),
+    item: T.Union([uuid, T.Null()]),
+    write: T.Boolean(),
+    history: T.Boolean(),
+  },
+  closed,
+);
+const revision = T.Object(
+  {
+    id: uuid,
+    item: uuid,
+    parents: T.Array(uuid),
+    restoredFrom: T.Optional(uuid),
+    ciphertext: T.String({ minLength: 56, pattern: '^[A-Za-z0-9+/]+=*$' }),
+    keys: T.Array(T.Object({ recipient: uuid, box }, closed), { minItems: 1 }),
+  },
+  closed,
+);
+const batch = T.Object(
+  {
+    id: uuid,
+    created: T.String(),
+    revisions: T.Array(revision, { minItems: 1 }),
+  },
+  closed,
+);
+const destruction = T.Object(
+  {
+    id: uuid,
+    vault: uuid,
+    head: counter,
+    target: uuid,
+    kind: T.Union([T.Literal('vault'), T.Literal('item'), T.Literal('revision')]),
+  },
+  closed,
+);
+
+function validate<V>(check: { Check(value: unknown): value is V }) {
+  return (input: unknown) => {
+    requireThat(check.Check(input));
+    return input;
+  };
+}
+
+const commit = validate(Compile(T.Object({ epoch: counter, batch }, closed)));
+export const input = {
+  id: validate(Compile(uuid)),
+  count(value: unknown) {
+    requireThat(typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)));
+    return Number(value);
+  },
+  profile: validate(
+    Compile(T.Object({ id: uuid, publicKey: key, signingKey: key, wrappedKey, recovery: bytes(72) }, closed)),
+  ),
+  key: validate(Compile(T.Object({ previous: wrappedKey, wrappedKey }, closed))),
+  label: validate(
+    Compile(
+      T.Object(
+        {
+          ciphertext: T.String({ minLength: 56, maxLength: 4096, pattern: '^[A-Za-z0-9+/]+=*$' }),
+          box,
+        },
+        closed,
+      ),
+    ),
+  ),
+  vault: validate(Compile(T.Object({ destroyKey: key }, closed))),
+  commit(value: unknown) {
+    const result = commit(value);
+    // The exact timestamp is part of the authenticated message.
+    const timestamp = new Date(result.batch.created);
+    requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === result.batch.created);
+    for (const { ciphertext } of result.batch.revisions) {
+      const buffer = Buffer.from(ciphertext, 'base64');
+      requireThat(buffer.length >= 40 && buffer.toString('base64') === ciphertext);
+    }
+    return result;
+  },
+  grant: validate(
+    Compile(
+      T.Object(
+        {
+          member,
+          head: counter,
+          epoch: counter,
+          boxes: T.Array(T.Object({ revision: uuid, box }, closed)),
+        },
+        closed,
+      ),
+    ),
+  ),
+  destroy: validate(Compile(T.Object({ request: destruction, signature: bytes(64) }, closed))),
+};

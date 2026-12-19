@@ -1,0 +1,25 @@
+{
+  "name": "@rezics/vault-server",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/server.ts",
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "check": "bun run typecheck"
+  },
+  "dependencies": {
+    "@rezics/vault": "workspace:*",
+    "elysia": "2.0.0-rc.6",
+    "exact-mirror": "1.2.8",
+    "jose": "6.3.1",
+    "openapi-types": "13.0.0",
+    "openid-client": "6.9.1",
+    "pg": "8.23.1",
+    "typebox": "1.4.10"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "@types/pg": "8.23.1"
+  }
+}

@@ -1,0 +1,276 @@
+import { mutationMessage } from '@rezics/vault/protocol';
+import { verifySignature } from './store.ts';
+import { Elysia, NotFound, ParseError, ValidationError } from 'elysia';
+import { Pool } from 'pg';
+import type { Device, Identity, Profile } from '@rezics/vault/protocol';
+import { authenticate, identityRoutes } from './identity.ts';
+import {
+  create,
+  directories,
+  enter,
+  events,
+  Fault,
+  person,
+  Query,
+  requireThat,
+  revokeDevice,
+  rewrap,
+  type Session,
+} from './store.ts';
+import { changes, commit, membership } from './history.ts';
+import { destroy, reconcile } from './erasure.ts';
+import { input } from './input.ts';
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+pool.on('error', () => console.error('Vault lost an idle database connection.'));
+const origins = new Set(
+  process.env.VAULT_ORIGINS?.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
+const subscribers = new Set<{ actor: string; device: string; send: () => void; close: () => void }>();
+
+function hints(actor: string, device: string, signal: AbortSignal) {
+  const encode = new TextEncoder();
+  let dispose: () => void;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const write = (line: string) => {
+        if ((controller.desiredSize ?? 0) > 0) controller.enqueue(encode.encode(line));
+      };
+      const send = () => write('data: changed\n\n');
+      const close = () => {
+        if (!subscribers.has(listener)) return;
+        dispose();
+        controller.close();
+      };
+      const listener = { actor, device, send, close };
+      const ping = setInterval(() => write(': keepalive\n\n'), 10000);
+      const expire = setTimeout(close, 60000);
+      dispose = () => {
+        subscribers.delete(listener);
+        clearInterval(ping);
+        clearTimeout(expire);
+        signal.removeEventListener('abort', close);
+      };
+      subscribers.add(listener);
+      signal.addEventListener('abort', close, { once: true });
+      if (signal.aborted) close();
+      else send();
+    },
+    cancel() {
+      dispose();
+    },
+  });
+  return new Response(stream, {
+    headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+  });
+}
+
+function stop(): never {
+  console.error('Vault stopped. Check database and independent erasure journal custody before restart.');
+  process.exit(1);
+}
+
+async function authorized<T>(
+  request: Request,
+  work: (s: Session, identity: Identity) => T | Promise<T>,
+  body?: unknown,
+  profile?: Profile,
+): Promise<T> {
+  const credentials = await authenticate(request);
+  requireThat(credentials, 401);
+  const db = await pool.connect();
+  const tx = new Query(db);
+  let discard = false;
+  try {
+    await db.query('BEGIN');
+    const { session, identity }: { session: Session; identity: Identity } = await enter(
+      tx,
+      credentials.account,
+      credentials.device,
+      profile,
+    );
+    if (request.method !== 'GET') {
+      const signature = request.headers.get('X-Vault-Proof');
+      requireThat(signature && signature.length === 88, 403);
+      const url = new URL(request.url);
+      const message = await mutationMessage(session.device, request.method, url.pathname + url.search, body);
+      await verifySignature(identity.signingKey, signature, message);
+    }
+    const result = await work(session, identity);
+    await db.query('COMMIT');
+    for (const listener of subscribers) {
+      if (!session.changed.has(listener.actor)) continue;
+      if (session.revokedDevice === listener.device) listener.close();
+      else listener.send();
+    }
+    return result;
+  } catch (error) {
+    if (tx.irreversible) stop();
+    try {
+      await db.query('ROLLBACK');
+    } catch {
+      discard = true;
+    }
+    throw error;
+  } finally {
+    db.release(discard);
+  }
+}
+
+const app = new Elysia()
+  .onRequest(({ request, set }) => {
+    const origin = request.headers.get('origin');
+    set.headers['cache-control'] = 'no-store';
+    set.headers.vary = 'Origin';
+    if (origin && origins.has(origin)) {
+      set.headers['access-control-allow-origin'] = origin;
+      set.headers['access-control-allow-methods'] = 'GET, PUT, POST, DELETE, OPTIONS';
+      set.headers['access-control-allow-headers'] = 'Authorization, Content-Type, X-Vault-Device, X-Vault-Proof';
+    }
+  })
+  .onError('global', ({ error }) => {
+    const status =
+      error instanceof Fault
+        ? error.status
+        : error instanceof NotFound
+          ? 404
+          : error instanceof ParseError || error instanceof ValidationError
+            ? 400
+            : (error as { code?: string })?.code === '23505'
+              ? 409
+              : 503;
+    return Response.json({ error: 'Vault request failed.' }, { status });
+  })
+  .options('/v1/*', () => new Response(null, { status: 204 }))
+  .get('/health', async () => {
+    await pool.query('SELECT 1');
+    return { ok: true };
+  })
+  .use(identityRoutes)
+  .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
+  .put('/v1/profile', ({ request, body }) => authorized(request, (_, identity) => identity, body, input.profile(body)))
+  .put('/v1/profile/key', ({ request, body }) =>
+    authorized(
+      request,
+      (s) => {
+        const { previous, wrappedKey } = input.key(body);
+        return rewrap(s, previous, wrappedKey);
+      },
+      body,
+    ),
+  )
+  .get('/v1/people/:id', ({ request, params }) => authorized(request, (s) => person(s.tx, input.id(params.id))))
+  .get('/v1/devices', ({ request }) =>
+    authorized(request, (s) =>
+      s.tx.rows<Device>(
+        'SELECT id,label,last_seen AS "lastSeen",revoked FROM vault_devices WHERE profile=$1 ORDER BY last_seen DESC',
+        s.actor,
+      ),
+    ),
+  )
+  .put('/v1/devices/:id/label', ({ request, params, body }) =>
+    authorized(
+      request,
+      async (s) => {
+        const label = input.label(body);
+        const updated = await s.tx.first(
+          'UPDATE vault_devices SET label=$3::jsonb WHERE profile=$1 AND id=$2 AND NOT revoked RETURNING id',
+          s.actor,
+          input.id(params.id),
+          JSON.stringify(label),
+        );
+        requireThat(updated, 404);
+        s.changed.add(s.actor);
+        return { ok: true };
+      },
+      body,
+    ),
+  )
+  .delete('/v1/devices/:id', ({ request, params }) => authorized(request, (s) => revokeDevice(s, input.id(params.id))))
+  .get('/v1/events', async ({ request }) => {
+    const { actor, device } = await authorized(request, ({ actor, device }) => ({ actor, device }));
+    return hints(actor, device, request.signal);
+  })
+  .get('/v1/vaults', ({ request }) => authorized(request, (s) => directories(s)))
+  .put('/v1/vaults/:id', ({ request, params, body }) =>
+    authorized(request, (s) => create(s, input.id(params.id), input.vault(body).destroyKey), body),
+  )
+  .get('/v1/vaults/:id/audit', ({ request, params, query }) =>
+    authorized(request, (s) => events(s, input.id(params.id), input.count(query.after ?? '0'))),
+  )
+  .get('/v1/vaults/:id/changes', ({ request, params, query }) =>
+    authorized(request, (s) => changes(s, input.id(params.id), input.count(query.after), input.count(query.epoch))),
+  )
+  .post('/v1/vaults/:id/commits', ({ request, params, body }) =>
+    authorized(
+      request,
+      (s) => {
+        const { batch, epoch } = input.commit(body);
+        return commit(s, input.id(params.id), epoch, batch);
+      },
+      body,
+    ),
+  )
+  .post('/v1/vaults/:id/grants', ({ request, params, body }) =>
+    authorized(
+      request,
+      (s) => {
+        const grant = input.grant(body);
+        return membership(s, input.id(params.id), grant.epoch, grant.member.id, grant.member.item, grant);
+      },
+      body,
+    ),
+  )
+  .delete('/v1/vaults/:id/grants/:recipient', ({ request, params, query }) =>
+    authorized(request, (s) =>
+      membership(
+        s,
+        input.id(params.id),
+        input.count(query.epoch),
+        input.id(params.recipient),
+        query.item === undefined ? null : input.id(query.item),
+      ),
+    ),
+  )
+  .post('/v1/vaults/:id/destroy', ({ request, params, body }) =>
+    authorized(
+      request,
+      (s) => {
+        const signed = input.destroy(body);
+        return destroy(s, input.id(params.id), signed.request, signed.signature);
+      },
+      body,
+    ),
+  );
+
+async function start() {
+  if (!process.env.DATABASE_URL) throw Error('Missing DATABASE_URL');
+  // One active writer per journal. Losing this connection also loses the advisory lock.
+  const lease = await pool.connect();
+  lease.on('error', stop);
+  const tx = new Query(lease);
+  requireThat((await tx.first('SELECT pg_try_advisory_lock(1780594154,1) AS acquired'))?.acquired, 503);
+  await lease.query('BEGIN');
+  for (const file of ['schema.sql', 'identity.sql'])
+    await lease.query(await Bun.file(import.meta.dir + '/' + file).text());
+  await reconcile(tx);
+  if (process.env.VAULT_RECOVER === '1') {
+    // A snapshot may predate both a device revocation and a change of sharing scope.
+    await lease.query(`
+      TRUNCATE vault_sessions,vault_pairing;
+      DELETE FROM vault_grants g USING vaults v WHERE g.vault=v.id AND g.recipient<>v.owner;
+      UPDATE vaults SET epoch=epoch+1 WHERE NOT destroyed;
+    `);
+    await lease.query('COMMIT');
+    lease.release(true);
+    await pool.end();
+    console.info('Erasure replay complete. Pair devices and grant access again.');
+    return;
+  }
+  await lease.query('COMMIT');
+  app.listen({ port: Number(process.env.PORT ?? 8080), idleTimeout: 30 });
+}
+
+await start().catch(stop);

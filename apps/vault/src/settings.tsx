@@ -1,0 +1,255 @@
+import { useCallback, useState } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
+import type { KnownDevice, State } from '@rezics/vault';
+import { FormSection } from '@rezics/ui/form-layout';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Label } from '@rezics/ui/shadcn/label';
+import { Failure, Field, Prompt, Value, date, statuses, useClient, useTask } from './ui';
+import { SignIn } from './sign-in';
+import { download } from './files';
+import { security, text } from './messages';
+
+export function Revoke({ label, action }: { label: string; action: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const { pending, error, run } = useTask();
+  return (
+    <>
+      <Button variant="outline" size="sm" className="ui-touch-target" onClick={() => setOpen(true)}>
+        {text.revoke}
+      </Button>
+      {open && (
+        <Prompt title={text.revoke} description={text.revokeHelp} close={() => setOpen(false)}>
+          <div className="grid gap-4">
+            <p>{label}</p>
+            <Failure message={error} />
+            <Button
+              variant="destructive"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  await action();
+                  setOpen(false);
+                })
+              }
+            >
+              {text.revoke}
+            </Button>
+          </div>
+        </Prompt>
+      )}
+    </>
+  );
+}
+
+function DeviceRow({ device, current }: { device: KnownDevice; current: boolean }) {
+  const client = useClient();
+  const { pending, error, run } = useTask();
+  const [edit, setEdit] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="grid min-w-0 flex-1 gap-1">
+        <strong dir="auto" className="break-words">
+          {device.name || text.unnamed}
+        </strong>
+        <p className="font-mono text-xs break-all">{device.id}</p>
+        <p className="text-xs text-muted-foreground">
+          {text.lastSeen} · {date(device.lastSeen)}
+        </p>
+        {current && <p className="text-sm">{text.thisDevice}</p>}
+      </div>
+      {device.revoked ? (
+        text.revoked
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="ui-touch-target" onClick={() => setEdit(true)}>
+            {text.rename}
+          </Button>
+          {!current && (
+            <Revoke
+              label={[device.name, device.id].filter(Boolean).join(' · ')}
+              action={() => client.revokeDevice(device.id)}
+            />
+          )}
+        </div>
+      )}
+      {edit && !device.revoked && (
+        <Prompt title={text.rename} description={text.deviceHelp} close={() => setEdit(false)}>
+          <form
+            className="grid gap-4"
+            autoComplete="off"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = String(new FormData(event.currentTarget).get('name'));
+              run(async () => {
+                await client.nameDevice(device.id, name);
+                setEdit(false);
+              });
+            }}
+          >
+            <p className="font-mono text-xs break-all">{device.id}</p>
+            <Field name="name" label={text.deviceName} defaultValue={device.name} required maxLength={100} />
+            <Failure message={error} />
+            <Button type="submit" disabled={pending}>
+              {text.save}
+            </Button>
+          </form>
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
+export function Settings({ state }: { state: State }) {
+  const client = useClient();
+  const [connect, setConnect] = useState(false);
+  const close = useCallback(() => setConnect(false), []);
+  const sync = useTask();
+  const backup = useTask();
+  return (
+    <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
+      <h1 className="text-2xl font-bold tracking-tight">{text.backupAndSync}</h1>
+      <FormSection title={text.syncSettings}>
+        {state.profileId && <Value label={text.profile} value={state.profileId} />}
+        {state.publicKey && <Value label={text.key} value={state.publicKey} />}
+        {state.signingKey && <Value label={security.key} value={state.signingKey} />}
+        {connect ? (
+          <SignIn server={state.server} done={close} />
+        ) : (
+          <>
+            <div className="grid gap-1 rounded-xl bg-muted p-4">
+              <strong role="status">{statuses[state.status]}</strong>
+              <p>{state.server}</p>
+              {state.lastSync && (
+                <p>
+                  {text.lastSync} · {date(state.lastSync)}
+                </p>
+              )}
+              {!!state.pending && (
+                <p>
+                  {text.pending} · {state.pending.toLocaleString()}
+                </p>
+              )}
+            </div>
+            <Failure message={sync.error || state.error} />
+            <div className="flex flex-wrap gap-2">
+              {state.signedIn ? (
+                <>
+                  <Button
+                    disabled={sync.pending || state.status === 'syncing'}
+                    onClick={() => sync.run(() => client.sync())}
+                  >
+                    <RefreshCw />
+                    {text.sync}
+                  </Button>
+                  <Button variant="outline" disabled={sync.pending} onClick={() => sync.run(() => client.disconnect())}>
+                    {text.disconnect}
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={() => setConnect(true)}>{text.connect}</Button>
+              )}
+            </div>
+          </>
+        )}
+      </FormSection>
+      {state.signedIn && (
+        <FormSection title={text.devices}>
+          {state.devices.map((device) => (
+            <DeviceRow key={device.id} device={device} current={device.id === state.device} />
+          ))}
+        </FormSection>
+      )}
+      <FormSection title={text.backup} description={text.backupDetail}>
+        <Failure message={backup.error} />
+        <Button
+          variant="outline"
+          className="justify-self-start"
+          disabled={backup.pending}
+          onClick={() => backup.run(async () => download('rezics-vault.json', await client.backup()))}
+        >
+          <Download />
+          {text.export}
+        </Button>
+      </FormSection>
+      <Security />
+    </article>
+  );
+}
+
+function Security() {
+  const client = useClient();
+  const [mode, setMode] = useState<'change' | 'forget'>();
+  const [changed, setChanged] = useState(false);
+  const { pending, error, run } = useTask();
+  return (
+    <FormSection title={security.change} description={security.detail}>
+      {changed && <p role="status">{security.changed}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => setMode('change')}>
+          {security.change}
+        </Button>
+        <Button variant="destructive" onClick={() => setMode('forget')}>
+          {security.forget}
+        </Button>
+      </div>
+      {mode && (
+        <Prompt
+          title={security[mode]}
+          description={mode === 'change' ? text.passwordAdvice : security.risk}
+          close={() => setMode(undefined)}
+        >
+          <form
+            className="grid gap-4"
+            autoComplete="off"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              const password = String(data.get('password'));
+              run(async () => {
+                if (mode === 'forget') await client.forget(password);
+                else {
+                  const next = String(data.get('next'));
+                  if (next !== data.get('confirm')) throw Error(text.mismatch);
+                  await client.setPassword(password, next);
+                  setChanged(true);
+                }
+                setMode(undefined);
+              });
+            }}
+          >
+            <Field type="password" name="password" label={text.password} required />
+            {mode === 'change' ? (
+              <>
+                <Field
+                  type="password"
+                  name="next"
+                  label={text.newPassword}
+                  autoComplete="new-password"
+                  minLength={12}
+                  required
+                />
+                <Field
+                  type="password"
+                  name="confirm"
+                  label={text.confirmPassword}
+                  autoComplete="new-password"
+                  required
+                />
+              </>
+            ) : (
+              <Label className="ui-touch-target">
+                <Checkbox required />
+                {security.understood}
+              </Label>
+            )}
+            <Failure message={error} />
+            <Button type="submit" variant={mode === 'forget' ? 'destructive' : 'default'} disabled={pending}>
+              {security[mode]}
+            </Button>
+          </form>
+        </Prompt>
+      )}
+    </FormSection>
+  );
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@rezics/vault",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "bun ./core/wasm.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "@tauri-apps/api": "2.13.0"
+  }
+}
