@@ -13,7 +13,11 @@ function resolveLink(path: string) {
       location.href = url.href;
     },
   };
-  const document = { currentScript: { dataset: { launcher: encodeURIComponent('./launcher/') } } };
+  const document = {
+    currentScript: {
+      dataset: { launcher: encodeURIComponent('./launcher/'), account: encodeURIComponent('./account/') },
+    },
+  };
   Object.assign(location, {
     replace: (url: string) => {
       location.href = url;
@@ -30,6 +34,24 @@ test('installation bookmarks open the composed manager or the standalone Launche
   expect(preview.pathname).toBe('/launcher/iframe.html');
   expect(preview.searchParams.get('id')).toBe(id);
   expect(preview.searchParams.get('globals')).toBe('theme:dark');
+});
+
+test('Account Web bookmarks retain the selected canvas and leave Website account stories alone', () => {
+  const home = 'account-site-home--signed-in';
+  expect(resolveLink(`/?path=/story/${home}`).searchParams.get('path')).toBe(`/story/account_${home}`);
+  expect(resolveLink('/?path=/docs/account-site-home--docs').searchParams.get('path')).toBe(
+    '/docs/account_account-site-home--docs',
+  );
+  const preview = resolveLink(
+    '/iframe.html?id=pages-account-sign-in--current-account&globals=locale:ja;theme:dark#form',
+  );
+  expect(preview.pathname).toBe('/account/iframe.html');
+  expect(preview.searchParams.get('id')).toBe('pages-account-sign-in--current-account');
+  expect(preview.searchParams.get('globals')).toBe('locale:ja;theme:dark');
+  expect(preview.hash).toBe('#form');
+  for (const id of [`account_${home}`, 'pages-account-inbox-update-triage--mixed']) {
+    expect(resolveLink(`/?path=/story/${id}`).searchParams.get('path')).toBe(`/story/${id}`);
+  }
 });
 
 test('manager and preview links restore the original outcome and language', () => {

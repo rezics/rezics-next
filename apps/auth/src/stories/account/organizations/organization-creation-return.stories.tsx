@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { OrganizationCreateReturnView } from '../../../organization-create-return-view';
-import { AuthStory, authLocale, reviewParameters } from '../../support/auth-story';
+import { AuthStory } from '../../support/auth-story';
 import type { OrganizationCreateReturnViewProps } from '../../../organization-create-return-view';
 
 export default {
   title: 'Account/Organizations/Organization Creation Return',
   id: 'pages-account-organization-creation-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 function example(props: OrganizationCreateReturnViewProps) {

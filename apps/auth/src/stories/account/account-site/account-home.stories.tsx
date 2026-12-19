@@ -3,7 +3,6 @@ import { AccountHome } from '../../../account-home-view';
 import type { HomeIdentityResult, HomeIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 type IdentityState =
   | 'signed-in'
@@ -51,20 +50,20 @@ function AccountHomeExample({ identity }: HomeArgs) {
 export default {
   title: 'Account/Account Site/Account Home',
   id: 'account-site-home',
-  component: AccountHomeExample,
+  component: AccountHome,
+  render: (args: HomeArgs) => <AccountHomeExample {...args} />,
   parameters: {
-    ...reviewParameters,
     docs: {
       story: { inline: false },
       description: {
         component:
-          'Choose an identity state to compare the private details and recovery actions. The task groups link to Security, the developer console and localized website settings. Try Retry in the recoverable example or compare [Account security](/?path=/story/pages-account-account-security--owner).',
+          'Choose an identity state to compare the private details and recovery actions. The task groups link to Security, the developer console and localized website settings. Try Retry in the recoverable example or compare [Account security](./?path=/story/pages-account-account-security--owner).',
       },
     },
   },
-  decorators: [authLocale],
   args: { identity: 'signed-in' } satisfies HomeArgs,
   argTypes: {
+    source: { control: false },
     identity: {
       control: { type: 'select' },
       options: [

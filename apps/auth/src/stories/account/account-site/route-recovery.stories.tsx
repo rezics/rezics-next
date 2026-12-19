@@ -10,13 +10,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AuthPage, AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { RouteFailureError, RouteMissing, RouteRecoveryProvider } from '../../../route-failure-view';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Site/Route Recovery',
   id: 'account-site-route-recovery',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 type Scenario = 'load-failed' | 'retry-pending' | 'retry-failed' | 'missing' | 'retry-interrupted' | 'recovered';

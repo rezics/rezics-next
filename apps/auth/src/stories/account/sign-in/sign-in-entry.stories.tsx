@@ -11,14 +11,11 @@ import { Route } from '../../../routes/login';
 import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
-import '../../../styles.css';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Sign In/Sign-in Page',
   id: 'pages-account-sign-in',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 type Mode =

@@ -4,14 +4,12 @@ import { SecurityTargetReturnView } from '../../../security-target-return-view';
 import { m } from '../../../paraglide/messages.js';
 import type { SecurityLoadResult } from '../../../security';
 import type { SecurityActionResult, SecuritySource } from '../../../security-reconciliation';
-import { AuthStory, authLocale, reviewParameters, populatedInventory, button, waitFor } from '../../support/auth-story';
+import { AuthStory, populatedInventory, button, waitFor } from '../../support/auth-story';
 import { initial } from './fixtures';
 
 export default {
   title: 'Account/Security/Security Request Return',
   id: 'pages-account-security-request-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 function replacementAccount() {

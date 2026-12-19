@@ -2,22 +2,12 @@ import type { AccountIdentitySource } from '../../../account-identity';
 import { m } from '../../../paraglide/messages.js';
 import { SecurityPage } from '../../../routes/security';
 import { initial } from './fixtures';
-import {
-  AuthStory,
-  authLocale,
-  button,
-  emptyInventory,
-  fill,
-  reviewParameters,
-  waitFor,
-} from '../../support/auth-story';
+import { AuthStory, button, emptyInventory, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Security/Password Correction',
   id: 'pages-account-account-security-password-correction',
   tags: ['interaction'],
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const unavailableIdentity: AccountIdentitySource = async () => ({

@@ -3,22 +3,12 @@ import { SecurityPage } from '../../../routes/security';
 import { m } from '../../../paraglide/messages.js';
 import type { PasskeyRegistrationReview, SecurityLoadResult } from '../../../security';
 import type { SecuritySource, SecurityActionResult } from '../../../security-reconciliation';
-import {
-  AuthStory,
-  authLocale,
-  reviewParameters,
-  emptyInventory,
-  button,
-  fill,
-  waitFor,
-} from '../../support/auth-story';
+import { AuthStory, emptyInventory, button, fill, waitFor } from '../../support/auth-story';
 import { initial } from './fixtures';
 
 export default {
   title: 'Account/Security/Passkey Enrollment Return',
   id: 'pages-account-security-enrollment-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const optionBody = {

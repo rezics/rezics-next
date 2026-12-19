@@ -3,13 +3,12 @@ import { useMemo } from 'react';
 import type { ActivityReview, ActivitySource } from '../../../activity-read';
 import { SecurityActivity } from '../../../activity-view';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters, storyAccount } from '../../support/auth-story';
+import { storyAccount } from '../../support/auth-story';
 
 export default {
   title: 'Account/Security/Recent Security Activity',
   id: 'pages-account-security-activity',
-  parameters: { ...reviewParameters, docs: { story: { inline: false } } },
-  decorators: [authLocale],
+  parameters: { docs: { story: { inline: false } } },
 };
 
 function ActivityExample({ source }: { source: ActivitySource }) {

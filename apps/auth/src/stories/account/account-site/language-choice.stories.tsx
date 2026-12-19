@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { AuthPage, AuthShell } from '../../../frame';
 import { observeLocaleComponent } from '../../../locale-observation';
 import { m } from '../../../paraglide/messages.js';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Site/Language Choice',
   id: 'account-site-language',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const ShellWithDraft = observeLocaleComponent(function ShellWithDraft() {

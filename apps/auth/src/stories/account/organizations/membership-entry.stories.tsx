@@ -11,7 +11,7 @@ import { AuthShell } from '../../../frame';
 import { membershipProfile } from '../../../organization-membership';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/organizations.members';
-import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
 
 const organizationId = '00000000-0000-4000-8000-000000002101';
@@ -138,8 +138,7 @@ function RosterEntry({ role }: { role: 'owner' | 'member' }) {
 export default {
   title: 'Account/Organizations/Membership Page',
   id: 'pages-account-organization-membership-entry',
-  parameters: { ...reviewParameters, docs: { story: { inline: false } } },
-  decorators: [authLocale],
+  parameters: { docs: { story: { inline: false } } },
 };
 
 type Interaction = { canvasElement: HTMLElement };

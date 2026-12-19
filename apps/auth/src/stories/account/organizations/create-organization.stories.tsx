@@ -1,12 +1,10 @@
 import { NewOrganizationPage } from '../../../routes/organizations.new';
 import { m } from '../../../paraglide/messages.js';
-import { AuthStory, authLocale, reviewParameters, session, button, fill, waitFor } from '../../support/auth-story';
+import { AuthStory, session, button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Organizations/Create Organization',
   id: 'pages-account-create-organization',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 const initial = session('organization');
 const page = (mode: 'success' | 'closed' | 'refused' | 'unknown' | 'unavailable' = 'success', returning = false) => (

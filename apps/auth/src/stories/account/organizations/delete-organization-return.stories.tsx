@@ -3,13 +3,11 @@ import { m } from '../../../paraglide/messages.js';
 import type { OrganizationDeletionLoad } from '../../../organization-deletion';
 import type { OrganizationDeletionHistoryView } from '../../../organization-deletion-return';
 import { OrganizationDeletionReturnView } from '../../../organization-deletion-return-view';
-import { AuthStory, authLocale, reviewParameters } from '../../support/auth-story';
+import { AuthStory } from '../../support/auth-story';
 
 export default {
   title: 'Account/Organizations/Delete Organization Return',
   id: 'pages-account-delete-organization-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 function ReturnStory({

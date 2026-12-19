@@ -1,22 +1,11 @@
 import type { AccountDeletionPage } from '../../../account-deletion-page';
 import { DeleteAccountContent } from '../../../routes/account.delete';
 import { m } from '../../../paraglide/messages.js';
-import {
-  AuthStory,
-  authLocale,
-  reviewParameters,
-  storyAccount,
-  populatedInventory,
-  button,
-  fill,
-  waitFor,
-} from '../../support/auth-story';
+import { AuthStory, storyAccount, populatedInventory, button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Lifecycle/Delete Account',
   id: 'pages-account-delete-account',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 const initial: AccountDeletionPage = {
   kind: 'review',

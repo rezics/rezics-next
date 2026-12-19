@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { type Client, type developerRequest } from '../../../developer-apps';
 import { DeveloperConsole } from '../../../developer-console';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 const publication = {
   homepage: 'https://reader.example.com/',
@@ -140,8 +139,7 @@ export default {
   title: 'Account/Connected Applications/Developer Console',
   id: 'pages-account-developer-console',
   component: Example,
-  parameters: { ...reviewParameters, docs: { story: { inline: false } } },
-  decorators: [authLocale],
+  parameters: { docs: { story: { inline: false } } },
 };
 
 export const MultiplePlatforms = { args: { scenario: 'ready' } };

@@ -36,6 +36,21 @@ lists also use shadcn items and badges. Password reveal buttons have localized s
 until hydration. Native form submissions keep their fields and actions; scripted actions retain their pending
 states with an accessible busy indicator. Error text uses ink blue, with red reserved for the brand mark.
 
+## Account Web Storybook
+
+Run `task storybook:account` at the repository root and open [Account Home](http://127.0.0.1:6010/?path=/story/account-site-home--signed-in).
+The standalone preview mounts Auth routes and uses synthetic responses. It needs no Web server, issuer or Kernel.
+Use fictional details only. Recovery checks the URL handed to the Website and illustrates its return destinations.
+[Web's recovery tests](../web/tests/recovery-sign-in.test.ts) exercise the receiving route and login transaction.
+
+Run `bun run --cwd apps/auth build-storybook` for a standalone build in `apps/auth/.temp/storybook-static`
+or `bun run --cwd apps/auth test:stories` for the phone and desktop projects.
+For screenshots of a running preview use
+`task screenshots -- --origin http://127.0.0.1:6010 --story account-site-home--signed-in --width 390 --width 1280`.
+
+The [combined catalogue](../web/.storybook/README.md) publishes Account Web at `/account/`.
+Its manager prefixes account story IDs with `account_`. Use the original IDs with the standalone CLI and MCP.
+
 ## Entry and recovery presentation
 
 Device verification uses the ordinary sign-in and account chooser with a fixed return to `/device`. The person

@@ -1,4 +1,4 @@
-import { prepareStoryServerRequests, requestForStory } from '../../../../../web/.storybook/react-start';
+import { prepareStoryServerRequests, requestForStory } from '../../../../../../scripts/storybook/react-start';
 import { readTurnstileConfig } from '../../../turnstile.ts';
 import { requirements } from './fixtures';
 

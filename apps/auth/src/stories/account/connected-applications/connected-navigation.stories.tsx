@@ -5,13 +5,11 @@ import type { GrantedConsent, InventoryPage, InventoryRows, InventoryView } from
 import type { SecurityLoadResult } from '../../../security';
 import type { InventorySource } from '../../../security-inventory-view';
 import { m } from '../../../paraglide/messages.js';
-import { AuthStory, authLocale, reviewParameters, storyAccount, button, waitFor } from '../../support/auth-story';
+import { AuthStory, storyAccount, button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Connected Applications/Connected Application Navigation',
   id: 'pages-account-connected-application-navigation',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const initial: SecurityLoadResult = {

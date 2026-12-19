@@ -11,7 +11,7 @@ import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import type { RecoveryPage } from '../../../recovery-page';
 import { Route } from '../../../routes/step-up';
-import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 const sampleEmail = 'reader@example.test';
 const samplePassword = 'story-password';
@@ -99,14 +99,12 @@ export default {
   title: 'Account/Security/Step-up Page',
   id: 'pages-account-step-up',
   parameters: {
-    ...reviewParameters,
     docs: {
       description: {
         component: 'The installed identity confirmation page with synthetic private advice and password outcomes.',
       },
     },
   },
-  decorators: [authLocale],
 };
 
 type Interaction = { canvasElement: HTMLElement };

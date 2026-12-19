@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/signup';
-import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 import { installSignupFixture, syntheticSignup, type SignupObservation, type SignupScenario } from './route-fixture';
 
 const observations = new WeakMap<Element, SignupObservation>();
@@ -56,7 +56,6 @@ export default {
   title: 'Account/Sign Up/Sign-up Page',
   id: 'pages-account-sign-up',
   parameters: {
-    ...reviewParameters,
     docs: {
       story: { inline: false },
       description: {
@@ -64,7 +63,6 @@ export default {
       },
     },
   },
-  decorators: [authLocale],
 };
 
 type Interaction = { canvasElement: HTMLElement };

@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/automated.open';
-import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 import { installOpeningFixture, openingIdentity, type OpeningObservation } from './opening-fixture';
 
 const observations = new WeakMap<Element, OpeningObservation>();
@@ -64,7 +64,6 @@ export default {
   title: 'Account/Managed Accounts/Open Operated Session',
   id: 'pages-account-operator-opening',
   parameters: {
-    ...reviewParameters,
     docs: {
       story: { inline: false },
       description: {
@@ -72,7 +71,6 @@ export default {
       },
     },
   },
-  decorators: [authLocale],
 };
 
 type Interaction = { canvasElement: HTMLElement };

@@ -1,0 +1,4 @@
+@import '../src/styles.css';
+@import '../../../packages/ui/.storybook/preview-canvas.css';
+
+@source "../src/**/*.{ts,tsx}";

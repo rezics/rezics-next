@@ -3,7 +3,6 @@ import { parseAccountData } from '../../../account-data';
 import { AccountData } from '../../../account-data-view';
 import type { AccountDataPorts } from '../../../account-data-session';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 type Scenario = 'personal' | 'signed-out' | 'denied' | 'blocked' | 'expired' | 'changed';
 const viewer = { kind: 'ready', accountId: 'sample-account', email: 'reader@example.test' } as const;
@@ -72,7 +71,6 @@ export default {
   id: 'account-site-data',
   component: Example,
   parameters: {
-    ...reviewParameters,
     docs: {
       story: { inline: false },
       description: {
@@ -81,7 +79,6 @@ export default {
       },
     },
   },
-  decorators: [authLocale],
 };
 
 export const Personal = { args: { scenario: 'personal' } };

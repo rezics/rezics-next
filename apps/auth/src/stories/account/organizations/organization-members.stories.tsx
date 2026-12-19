@@ -3,13 +3,10 @@ import { MembershipRecoveryView } from '../../../membership-recovery-view';
 import type { MembershipPage } from '../../../organization-membership';
 import { m } from '../../../paraglide/messages.js';
 import { OrganizationMembershipRoster } from '../../../routes/organizations.members';
-import { authLocale, reviewParameters } from '../../support/auth-story';
 
 export default {
   title: 'Account/Organizations/Organization Members',
   id: 'pages-account-organization-members',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const organizationId = '00000000-0000-4000-8000-000000000001';

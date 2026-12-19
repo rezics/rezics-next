@@ -3,21 +3,11 @@ import { SecurityPage } from '../../../routes/security';
 import { m } from '../../../paraglide/messages.js';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecurityLoadResult } from '../../../security';
-import {
-  AuthStory,
-  authLocale,
-  reviewParameters,
-  storyAccount,
-  populatedInventory,
-  button,
-  waitFor,
-} from '../../support/auth-story';
+import { AuthStory, storyAccount, populatedInventory, button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Connected Applications/Connected Application Return',
   id: 'pages-account-connected-application-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const initial: SecurityLoadResult = {

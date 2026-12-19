@@ -10,14 +10,12 @@ import {
 import { SecurityPage } from '../../../routes/security';
 import { m } from '../../../paraglide/messages.js';
 import { adviceInitial } from './fixtures';
-import { AuthStory, authLocale, reviewParameters, populatedInventory, button, waitFor } from '../../support/auth-story';
+import { AuthStory, populatedInventory, button, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Security/Security Departure',
   id: 'pages-account-security-departure',
   tags: ['interaction'],
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 function DeparturePage() {
   const [router] = useState(() => {

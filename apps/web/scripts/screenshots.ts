@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises';
 import { mkdir } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { privacyContactRoute, staticPrivacyContact } from '../.storybook/privacy-contact-preview.ts';
 import { placeWebCheck } from './check-placement.ts';
 import { operatorEntry } from './operator-entry.ts';
 import {
@@ -572,7 +573,14 @@ export function serveStorybook(directory: string, port = 0): TemporarySite {
       if (!accepting) return new Response(null, { status: 503 });
       activeRequests += 1;
       try {
-        const target = safePath(directory, new URL(request.url).pathname);
+        const { pathname } = new URL(request.url);
+        if (
+          pathname === privacyContactRoute &&
+          ['GET', 'HEAD'].includes(request.method) &&
+          (await Bun.file(join(directory, 'account/index.json')).exists())
+        )
+          return new Response(null, { status: 302, headers: { location: staticPrivacyContact } });
+        const target = safePath(directory, pathname);
         if (!target) return new Response(null, { status: 400 });
         const info = await stat(target).catch(() => undefined);
         if (!info) return new Response(null, { status: 404 });

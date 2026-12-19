@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AuthShell } from '../../../frame';
 import type { SharingGrant, SharingTransport } from '../../../sharing-request';
 import { Sharing } from '../../../sharing-view';
-import { authLocale, reviewParameters, storyAccount } from '../../support/auth-story';
+import { storyAccount } from '../../support/auth-story';
 
 type Scenario = 'grants' | 'empty' | 'stale';
 
@@ -56,8 +56,7 @@ export default {
   title: 'Account/Connected Applications/Optional Data Sharing',
   id: 'pages-account-sharing',
   component: Example,
-  parameters: { ...reviewParameters, docs: { story: { inline: false } } },
-  decorators: [authLocale],
+  parameters: { docs: { story: { inline: false } } },
 };
 
 export const ManageSharing = { args: { scenario: 'grants' } };

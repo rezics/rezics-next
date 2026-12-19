@@ -958,7 +958,7 @@ The `board-realm*.json` recordings hold a Realm board for the Realm crumb: the r
 board in it through the kernel's public API, inserts one thread of two posts, and records the board, the Realm, the
 board's threads, the thread and its posts. Name all five to write only them.
 
-Run `bun run screenshots` to capture every story in all eight locales and both themes for review by eye.
+Run `bun run screenshots` to capture every Web story in all eight locales and both themes for review by eye.
 The tool uses Storybook's test build, which has no docs pages.
 The run captures every job, then lists the stories that failed and exits non-zero.
 Decision: screenshot builds reuse an immutable Storybook test artifact keyed by effective source, recordings,
@@ -970,8 +970,9 @@ pixels. A capture reports its artifact identity, whether it built or reused it, 
 build and reuse counts; reported bytes exclude publication metadata, cache metadata and lease files. The full static
 build carries the identity into `build.json` while refreshing its publication commit independently of the cache key.
 Identity examines `apps/web/.storybook`,
-`apps/web/src` (including recorded responses), `apps/web/public`, `apps/auth/src`, reachable `packages/*/src` and their
-build configs, Web/Auth/root manifests, `bun.lock`, `bunfig.toml`, the screenshot/build scripts, relevant Storybook
+`apps/web/src` (including recorded responses), `apps/web/public`, shared preview scripts, translation sources,
+reachable `packages/*/src` and their build configs. Full builds also include child catalogues such as
+[Account Web](../auth/README.md#account-web-storybook). The key includes workspace and root manifests, `bun.lock`, `bunfig.toml`, the screenshot/build scripts, relevant Storybook
 environment values, Bun and Node versions, and the explicit build mode. Commit history and screenshot count do not
 enter the key. The cache holds at most two completed site trees and one in-progress build workspace; construction is
 serialized, and a changed key waits up to ten minutes for an idle lease before reporting a full cache. A failed build

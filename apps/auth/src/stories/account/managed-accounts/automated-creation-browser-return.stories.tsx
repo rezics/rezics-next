@@ -2,14 +2,12 @@ import { useLayoutEffect, useState } from 'react';
 import { AutomatedAccountCreatePage } from '../../../routes/automated.new';
 import { AuthShell } from '../../../frame';
 import { AUTOMATED_PROFILE, createAutomatedAttempt, saveAutomatedAttempt } from '../../../automated-account-create';
-import { authLocale, button, fill, reviewParameters, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
   title: 'Account/Managed Accounts/Creation Browser Return',
   id: 'pages-accounts-operations-automated-creation-browser-return',
-  parameters: reviewParameters,
-  decorators: [authLocale],
 };
 
 const human = '11111111-1111-4111-8111-111111111111';
@@ -99,7 +97,6 @@ async function confirm(canvas: HTMLElement) {
 }
 
 export const Interrupted = {
-  parameters: reviewParameters,
   render: () => page('interrupted'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     fill(canvasElement.querySelector<HTMLInputElement>('#automated-handle')!, 'story-private-handle');
@@ -107,12 +104,10 @@ export const Interrupted = {
   },
 };
 export const PossiblySent = {
-  parameters: reviewParameters,
   render: () => page('unknown'),
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => retire(canvasElement),
 };
 export const Acknowledged = {
-  parameters: reviewParameters,
   render: () => page('acknowledged'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     fill(canvasElement.querySelector<HTMLInputElement>('#automated-operator')!, operator.id);
@@ -125,7 +120,6 @@ export const Acknowledged = {
   },
 };
 export const UnknownAndAcknowledged = {
-  parameters: reviewParameters,
   render: () => page('unknown-acknowledged'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await waitFor(() => canvasElement.querySelector('#automated-confirm'));
@@ -135,7 +129,6 @@ export const UnknownAndAcknowledged = {
   },
 };
 export const UnknownWithUnavailableReturn = {
-  parameters: reviewParameters,
   render: () => page('unavailable'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await waitFor(() => canvasElement.querySelector('#automated-confirm'));

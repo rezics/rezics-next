@@ -1,14 +1,15 @@
 # Storybook review builds
 
-The published site combines four independent catalogues. Start each local server in its own terminal.
+The published site combines five independent catalogues. Start each local server in its own terminal.
 Web can run alone. Set the matching URL on Web when using a different loopback port for a child catalogue.
 
 | Catalogue | Local command | Default port | Published path | Web override |
 | --- | --- | --- | --- | --- |
-| Web and Auth | `task storybook` | 6006 | `/` | |
+| Web | `task storybook` | 6006 | `/` | |
 | UI Library and Editor | `task storybook:ui` | 6007 | `/ui/` | `STORYBOOK_UI_URL` |
 | Launcher | `task storybook:launcher` | 6008 | `/launcher/` | `STORYBOOK_LAUNCHER_URL` |
 | Vault | `task storybook:vault` | 6009 | `/vault/` | `STORYBOOK_VAULT_URL` |
+| Account Web | `task storybook:account` | 6010 | `/account/` | `STORYBOOK_ACCOUNT_URL` |
 
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component metadata and local story IDs.
@@ -23,7 +24,7 @@ the link opens the standalone Auth preview in a new tab. The exact asset redirec
 and the preview uses Auth's unavailable state for an unconfigured contact address.
 
 Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the Web page catalogue without requiring
-either child catalogue. Ordinary local review keeps both references enabled.
+any child catalogues. Ordinary local review keeps all references enabled.
 
 For an isolated worktree dev server, its local `/mcp` connection and native docgen, follow
 [Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
@@ -78,7 +79,7 @@ For MCP, initialize the same dev server's `/mcp` endpoint and run `tools/list`. 
 `stories-find-by-component`, `review-create` and `test-run`. Tool discovery is separate from tool readiness.
 Start the target child first. Check its `/iframe.html`, `/index.json` and a local `docs-show` call before
 asking Web for composed docs. In a composed MCP response,
-use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_`, `launcher_` or `vault_` to composed browser URLs.
+use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_`, `launcher_`, `vault_` or `account_` to composed browser URLs.
 Use the original story ID with the child CLI, MCP server and index.
 For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`. The development server generates
 docs on demand and returns 404 for the static JSON manifests.
@@ -120,6 +121,11 @@ Use the Web product areas to browse a page, site or workflow. Browse domain-spec
 feature that uses them, such as `Discover/Components/Discovery Card`. Browse general-purpose components
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
+
+[Account Web](../../auth/README.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
+security, connected applications, organizations, managed accounts and account lifecycle pages served by Auth.
+Web keeps its own account menu, settings, inbox and site navigation. Older Web manager and canvas links for
+the moved groups still open the matching Account Web story. Use the composed ID for new Web manager links.
 
 ### Shared interfaces across hosts
 
@@ -228,9 +234,9 @@ Give each component one location and use its recognizable name in the leaf label
 ### Sidebar changes
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
-[UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts)
-and [Vault config](../../vault/.storybook/main.ts).
-All four catalogues alphabetize titles within their ordered
+[UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts),
+[Vault config](../../vault/.storybook/main.ts) and [Account Web config](../../auth/.storybook/main.ts).
+All five catalogues alphabetize titles within their ordered
 sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
 story moves to a different title. [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
 [Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
@@ -269,16 +275,16 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Button            | `packages/ui/src/shadcn/button.stories.tsx`                              |
 | Rich-text editor  | `packages/editor/src/components/rich-text-editor.stories.tsx`            |
 
-Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher/index.json` or `/vault/index.json`. For a new or relocated file, check its `stories` glob in the
+Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher/index.json`, `/vault/index.json` or `/account/index.json`. For a new or relocated file, check its `stories` glob in the
 [Web config](main.ts), [UI config](../../../packages/ui/.storybook/main.ts),
-[Launcher config](../../launcher/.storybook/main.ts) or [Vault config](../../vault/.storybook/main.ts) and confirm it appears in the index.
+[Launcher config](../../launcher/.storybook/main.ts), [Vault config](../../vault/.storybook/main.ts) or [Account Web config](../../auth/.storybook/main.ts) and confirm it appears in the index.
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
 and [page-story ledger](../../../docs/development/page-stories.md). Compare the resulting IDs and `importPath`
 values in the built indexes.
 
-Web indexes stories throughout the Web and Auth `src` trees. The closed Achievement trial uses
+Web and Account Web each index their own `src` tree. The closed Achievement trial uses
 `apps/web/.storybook/private/achievements.stories.tsx` and loads with `STORYBOOK_PRIVATE_ACHIEVEMENTS=1`
 in local dev. See the [catalogue checks](../tests/storybook-catalogue.test.ts) for publication coverage.
 
@@ -290,7 +296,7 @@ From the repository root, run:
 bun run --cwd apps/web storybook:build
 ```
 
-The build generates web fixtures and route output, then builds all four catalogues with the real CSS and generated
+The build generates web fixtures and route output, then builds all five catalogues with the real CSS and generated
 Paraglide output. It uses recorded or fake responses only. The accessibility probe remains excluded. The output is
 `apps/web/storybook-static/`; `build.json` records the full commit SHA, Storybook version and UTC build time. The
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
