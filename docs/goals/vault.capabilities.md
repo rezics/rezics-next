@@ -129,7 +129,6 @@ PostgreSQL 18.3 and Chromium revision 1252. The Linux build set `CARGO_PROFILE_D
 The Vite bundler warned about React client directives. The extension sync walk passed on this
 build, including the cold offline restart and live delivery of the next web edit. The browser
 journey passed from offline backup through time-based restore and post-erasure recovery.
-The Android package below predates the password changes.
 
 The Windows executable from `d0e8a94ea1f4a` cross-built with Rust 1.98.1, MinGW-w64 GCC
 16.2.1 and binutils 2.46. Both PE files target x64. The WebView2 loader exports both functions
@@ -148,8 +147,9 @@ During startup and unlock, a WebKit repaint could invalidate a child between enu
 lookup. The driver rescans the accessibility tree on a missing node or bus error within the
 original deadline. It performs each click once. Both final runs completed without display errors.
 
-The Android debug APK used source `fa223341e93e0`. The build reused the web distribution from
-`b6af25da95e2d` with `--config '{"build":{"beforeBuildCommand":null}}'`. The APK's v2 debug
+The Android debug APK at `23e146dd8fd64` used the same client sources as `d0e8a94ea1f4a`.
+The build reused that verified web distribution with
+`--config '{"build":{"beforeBuildCommand":null}}'`. The APK's v2 debug
 signature verified. Both the arm64-v8a and x86_64 libraries matched their respective build
 outputs byte for byte. Only x86_64 ran. The generated Android code reported deprecated APIs
 and the Java compiler warned about Java 8 targets.
@@ -157,14 +157,16 @@ and the Java compiler warned about Java 8 targets.
 The packaged manifest had `allowBackup=false`. Its extraction rules excluded the app root,
 files, databases and shared preferences from both cloud backup and device transfer. Neither
 installed package reported `ALLOW_BACKUP`. Android 15 initially retained a real task snapshot.
-After disabling snapshots, Overview could still display a live activity. On the final build,
-switching directly from onboarding to Overview left its card blank. The editor walk separately
-checks the live cover and the stored snapshot.
+After disabling snapshots, Overview could still display a live activity. With focus handling at
+`fa223341e93e0`, switching directly from onboarding to Overview left its card blank. The current
+editor walk separately checks the live cover and the stored snapshot.
 
-The isolated Compose check built the same Vault service from its Dockerfile with Bun 1.5.0 and
-PostgreSQL 17, fresh volumes, synthetic configuration and an ephemeral loopback port. Both containers
-became healthy. The API answered `/health`. The Compose backup command decoded the dump and both files
-matched the inventory. The separate browser recovery walk below exercises an actual restore.
+The isolated Compose check built service `166934ddbf288` from the private preview's self-host
+directory, using its Dockerfile, Bun 1.5.0 and PostgreSQL 17. It used fresh volumes, synthetic
+configuration and an ephemeral loopback port. Both containers became healthy. The API answered
+`/health` and PostgreSQL reported the new `vault_delivery` index. The Compose backup command
+decoded the dump, checked table inclusion and excluded pairing and session data. The dump and
+inventory passed checksum verification. The browser recovery walk exercises an actual restore.
 
 The [account journey](../../apps/web/tests/support/vault-account.ts) at `a1fef31619635` passed in
 the remote Website host environment. It uses the Website Worker, Auth issuer, session store, Vault
@@ -191,7 +193,7 @@ pair of disconnected recovery copies and a separate recipient.
 | Switch networks | The [resume walk](../../apps/vault/acceptance/resume.mjs) counts one read on an unchanged sync, then holds the overview until a late hint arrives and observes the next automatic read. With another overview stalled, reconnecting replaced the stream and displayed the remote edit in 81 ms in one loopback run. |
 | Return to an open editor | At 390 CSS pixels, signal suspension and verify the body and dialog are covered. A brief switch retains an edited title, remasks both secret controls and catches up. Advance the clock past five minutes and verify the locked screen before unlocking again. |
 | Hold a time selection | Select the instant after an offline save, reconnect and verify that the same draft acquires a later server timestamp. The original time selection now shows the preceding commit. |
-| Keep syncing through a password conflict | The [password walk](../../apps/vault/acceptance/password.mjs) at `b8d4baded1471` used three separate Chromium profiles. After an offline change, the export omitted the previous password wrapper. Dropping the response to a successful password change caused no duplicate write. While two passwords differed, the clients exchanged queued items. A subsequent password change reset an open review. The verified synced password reopened the mobile-sized client offline. |
+| Keep syncing through a password conflict | The [password walk](../../apps/vault/acceptance/password.mjs) at `01efc1612d2b7` used three separate Chromium profiles. After an offline change, the export omitted the previous password wrapper. Dropping the response to a successful password change caused no duplicate write. While two passwords differed, the clients exchanged queued items. A subsequent password change reset an open review. The verified synced password reopened the mobile-sized client offline. |
 | Use an updated password after a cold start | A wrong account and an outdated password both failed. After canceling, the original password still opened the offline copy and its unpublished item. Fresh approval and the synced password delivered that item without creating a fourth device. |
 | Publish the device password instead | A correct recovery code and incorrect device password left the synced version intact. Confirming both let two peers restart offline with the chosen password and read the original secret. The three clients shared six commits with distinct recorded times. The fixture found none of the synthetic passwords or recovery code in the browser request bodies or URLs. |
 | Keep a slow download | The [transfer walk](../../apps/vault/acceptance/transfer.mjs) paces an actual changes response in three chunks across 32 seconds. A single request delivers the original secret. |
@@ -216,9 +218,11 @@ pair of disconnected recovery copies and a separate recipient.
 | Open the Linux client | The [desktop walk](../../apps/vault/acceptance/desktop.sh) creates a local profile, exits, launches the executable again, unlocks and locks the profile. |
 | Move a local vault between Linux installations | On `b6af25da95e2d`, GTK saved and reopened the same 4,487-byte encrypted archive. None of the fixture password, vault name, login titles or secrets appeared in plaintext. The second installation recovered three local commits and both versions. With the export removed, it restarted locked, unlocked and retained the history. Both file dialogs worked despite a document portal mount warning. |
 | Sync between WebKitGTK and Chromium | The [desktop sync walk](../../apps/vault/acceptance/desktop-sync.mjs) at `7c3ebcc34c7fa` passed twice on `d0e8a94ea1f4a`. Tauri paired, received the original web item, saved a new item, received a reply and restarted. It changed the password through native custody, published another item and restarted with that password. Chromium unlocked offline with the new password and read the original secret. Two devices shared five commits. |
-| Return to the Android editor | The [Android walk](../../apps/vault/acceptance/android.mjs) at `f57c51029371e` paired a phone with a web profile. Direct Overview covered a revealed field, remasked it on return and retained the draft. After Home, Android reported `mIsRealSnapshot=false`. While the phone was away the web client changed that same item and added another. The phone retained the draft, showed the incoming revision with secrets masked and required a choice before merging. The web client received the merge and its parent was the reviewed web revision. |
-| Restart Android twice offline | Stop the process, remove its route and save a web item. Reopen the phone offline, edit the same login three times, stop it and unlock offline again. The phone showed the latest title and three pending changes. Restoring the route delivered both sides' edits in 2,935 ms in one loopback run. A single upload carried all three phone edits. The two devices shared nine commits with nine distinct recorded times. |
-| Move between Android installations | The [transfer walk](../../apps/vault/acceptance/android-transfer.mjs) at `2b856d2955e54` exported through DocumentsUI, restored three commits on a second emulator offline and reopened them after restart. Fresh approval brought in the next edit without duplicating the archive. Across six alternating saves, the other device showed the new item in 1,588, 1,543, 1,775, 1,755, 1,460 and 1,346 ms on loopback, measured from the Save action. The replacement revoked the original and published another edit. The service recorded 11 commits and one revoked device. |
+| Return to the Android editor | The [Android walk](../../apps/vault/acceptance/android.mjs) at `23e146dd8fd64` paired a phone with a web profile. Direct Overview covered a revealed field, remasked it on return and retained the draft. After Home, Android reported `mIsRealSnapshot=false`. While the phone was away the web client changed that same item and added another. The phone retained the draft, showed the incoming revision with secrets masked and required a choice before merging. The web client received the merge and its parent was the reviewed web revision. |
+| Restart Android twice offline | With the phone stopped, disconnect its route and save a web item. Reopen the phone offline, change its master password and edit the same login three times. Stop it and change the web password independently. Unlock offline with the phone's password. The phone showed the latest title and three pending changes. Restoring the route delivered both sides' edits in 2,466 ms in one loopback run. A single upload carried all three edits. The two devices shared nine commits with distinct recorded times while password review was pending. |
+| Choose the phone's password | Confirm the synced password and phone password in the Android review. A tenth commit reached the web profile. With the web profile offline, lock and reopen it using the chosen Android password and read the third phone edit. |
+| Move between Android installations | The [transfer walk](../../apps/vault/acceptance/android-transfer.mjs) at `23e146dd8fd64` exported through DocumentsUI, restored three commits on a second emulator offline and reopened them after restart. Fresh approval brought in a later edit without duplicating the archive. Across six alternating saves the other device showed the new item in 1,540, 1,461, 1,600, 1,467, 1,810 and 1,419 ms on loopback, measured from Save. |
+| Keep the old phone's last edit | The first Android installation saved an offline change and stopped. The replacement changed the master password. After a cold start the first phone requested approval on its original server. The fixture approved its code while the app was behind the launcher. Unlocking with the new password delivered the queued edit once. The service retained the two original devices. The replacement revoked the first and published commit 12. |
 
 ## Remaining qualification
 
