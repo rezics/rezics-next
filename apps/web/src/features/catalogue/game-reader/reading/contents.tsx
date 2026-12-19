@@ -9,6 +9,7 @@ import { subjectHref } from '../../../../subject/subject-href';
 import { contextHref } from '../../../pages/context-navigation';
 import { spoilerLevel } from '../../../pages/shared';
 import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
+import { SubjectListPreview } from '../../../pages/subject-list-preview';
 import { GameExternalLinks } from './external';
 import { readGameRequirementEditions } from '../../game-requirements/read';
 import type { GameReaderReady } from '../model';
@@ -81,48 +82,42 @@ function EditionPrice({ price, locale }: { price: NonNullable<GameContentOption[
   );
 }
 
-function Thumbnail({ item }: { item: Item }) {
-  if (!item.cover || item.cover.withheld) return null;
-  return (
-    <span className={item.cover.width < item.cover.height ? 'block w-10 shrink-0' : 'block w-20 shrink-0 sm:w-28'}>
-      <Cover
-        inline
-        subject={{ id: item.id, title: item.label, types: [] }}
-        cover={item.cover}
-        size="fill"
-        src={coverSrc}
-        ratio={
-          item.cover.width / item.cover.height > 2 ? '15:7' : item.cover.width < item.cover.height ? '5:7' : '16:9'
-        }
-        decorative
-      />
-    </span>
-  );
-}
-
 const linkClass = 'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 function ItemLink({
   item,
   locale,
   realm,
-  compact,
+  coverOnly,
 }: {
   item: Item;
   locale: string;
   realm?: string | undefined;
-  compact?: boolean;
+  coverOnly?: boolean;
 }) {
-  const visual = item.cover && !item.cover.withheld ? <Thumbnail item={item} /> : null;
+  const { cover } = item;
+  const visual =
+    cover && !cover.withheld ? (
+      <Cover
+        inline
+        subject={{ id: item.id, title: item.label, types: [] }}
+        cover={cover}
+        size="md"
+        maxBlockSize={56}
+        src={coverSrc}
+        ratio={cover.width / cover.height > 2 ? '15:7' : cover.width < cover.height ? '5:7' : '16:9'}
+        decorative
+      />
+    ) : null;
   return (
     <ResourcePreview title={item.label} lang={item.language} description={item.description} visual={visual}>
       <a
-        className={linkClass + ' inline-flex min-h-10 max-w-full items-center gap-3'}
+        className={linkClass + ' flex min-h-10 max-w-full items-center'}
         href={contextHref(subjectHref(item, locale).href, realm)}
         lang={item.language}
       >
-        {visual}
-        <span className={compact && visual ? 'sr-only' : 'wrap-anywhere'}>{item.label}</span>
+        {coverOnly && visual}
+        <span className={coverOnly && visual ? 'sr-only' : 'wrap-anywhere'}>{item.label}</span>
       </a>
     </ResourcePreview>
   );
@@ -152,6 +147,7 @@ export function GameContent({
   const packages = source?.work === subject.id && source.context === subject.context ? source.packages : [];
   const items = packageItems(page, locale, spoiler);
   const extras = Array.from(items.values()).filter(({ id }) => id !== subject.id);
+  const extrasLabel = m.game_additional_content({}, o);
   const releases = readGameRequirementEditions(page);
   const options = packages.flatMap((option) => {
     const release = releases.find(({ id }) => id === option.release);
@@ -238,7 +234,7 @@ export function GameContent({
                   <ul className="flex min-w-0 flex-wrap items-end gap-2">
                     {included.map((item) => (
                       <li key={item.id} className="min-w-0 text-sm">
-                        <ItemLink item={item} locale={locale} realm={realm} compact />
+                        <ItemLink item={item} locale={locale} realm={realm} coverOnly />
                       </li>
                     ))}
                   </ul>
@@ -249,14 +245,25 @@ export function GameContent({
       )}
       {extras.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-lg font-semibold">{m.game_additional_content({}, o)}</h3>
-          <ul className="grid min-w-0 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-            {extras.slice(0, preview && href ? 4 : undefined).map((item) => (
-              <li key={item.id} className="min-w-0 py-1">
-                <ItemLink item={item} locale={locale} realm={realm} />
-              </li>
-            ))}
-          </ul>
+          <h3 className="text-lg font-semibold">{extrasLabel}</h3>
+          <SubjectListPreview
+            locale={locale}
+            label={extrasLabel}
+            count={extras.length}
+            limit={5}
+            initiallyExpanded={!preview}
+            fullHref={undefined}
+          >
+            {(visible) => (
+              <ul aria-label={extrasLabel} className="min-w-0 divide-y divide-border/70 text-sm">
+                {extras.slice(0, visible).map((item) => (
+                  <li key={item.id}>
+                    <ItemLink item={item} locale={locale} realm={realm} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SubjectListPreview>
         </div>
       )}
     </section>

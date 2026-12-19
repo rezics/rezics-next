@@ -390,6 +390,11 @@ identified items. A software release identifies a particular distribution, such 
 Its version string describes that release. Preserve these distinct identities even when the names coincide.
 The Releases directory (`/editions`) and release comparison retain the distribution records.
 
+On the overview and in Contents, give edition and bundle covers a common height and let their widths vary.
+List add-ons by title in one column. Show the first five on the overview and start expanded in Contents.
+For longer lists, More and Less reveal and collapse the other disclosed rows in place. View all content
+still opens Contents with the full set of options and authored parts.
+
 Only the current disclosed, bounded inverse work-link window offers actual software-release destinations. Its exact
 holder, assertion, work target and summary must agree; no per-target hydration occurs. Qualifiers, references,
 accepting meaning and partial/TBA/unknown dates remain intact. Existing ordinary release reading and the `/release`
