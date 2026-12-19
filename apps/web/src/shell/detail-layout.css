@@ -1,3 +1,12 @@
+[data-slot='sidebar-wrapper']:has([data-shell-layout='wide']) #main-content {
+  padding-inline: 0;
+  padding-top: 0;
+}
+
+[data-slot='sidebar-wrapper']:has([data-shell-layout='wide']) [data-shell-page] {
+  max-width: none;
+}
+
 @media (width >= 48rem) {
   [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-shell-desktop-navigation] {
     display: none;

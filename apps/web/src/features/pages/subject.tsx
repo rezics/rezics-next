@@ -80,6 +80,7 @@ import {
 } from '@rezics/composition';
 import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
 import { typeExtends } from './type-inheritance';
@@ -2573,8 +2574,13 @@ export function SubjectPage({
                     })}
                   >
                     <div
+                      data-shell-layout={software || gameOverview ? 'wide' : undefined}
                       data-shell-navigation={software ? 'drawer' : undefined}
-                      className="flex w-full min-w-0 flex-col gap-8"
+                      data-software-layout={software ? '' : undefined}
+                      className={cn(
+                        'flex w-full flex-col gap-8',
+                        (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
+                      )}
                     >
                       {gameOverview ? (
                         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>

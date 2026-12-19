@@ -7,9 +7,12 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-The shared Library slot groups the state control with Add to collection. Inside the chooser, show the
-admitted progress and copies links together with the public Collections disclosure. Open that disclosure
-inline so paging works on the same scroll surface. The links keep the exact Subject and return context.
+The shared Library slot groups the state control with Add to collection. On Subject overviews center the
+two stacked controls at the same width, up to 15rem. A Read or Resume link and its attached state dropdown
+share that width. Keep the surrounding column, inline review and collection chooser independently sized.
+
+Inside the chooser, show the admitted progress and copies links together with the public Collections disclosure.
+Open it inline so paging works on the same scroll surface. The links keep the exact Subject and return context.
 When the private chooser is unavailable, keep independently admitted destinations accessible on the page.
 A visitor can still browse the public list without signing in.
 

@@ -26,10 +26,6 @@ Expand long text in place. A short tag or credit list uses More and Less at its 
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
 
-Use the app shell's centered content column and shared side padding for all Subject types. Keep the
-header, tabs and their panels within the same maximum width. Size galleries and fact columns from the
-space available inside that boundary.
-
 Overview comes first. Follow it with the available Contents, Works or Appearances view, Categories for works
 and the admitted Relations view. Reviews has its own address, linked from the score and review section.
 Keep the title and actions mounted across local tab changes. Each visited panel retains its reading position
@@ -46,6 +42,9 @@ a specific edition. Show words for books, chapters for manga, runtime for films 
 counts for television series and seasons, and disclosed membership counts for series. Omit missing values.
 Keep the byline and rating together and avoid repeating these facts above the synopsis.
 
+Center the stacked [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
+within their column. Keep the state and collection controls equally wide when the column expands.
+
 When supplied, show public current activity and intent together with small groups of portraits. Use the
 appropriate verbs for reading, watching, listening, playing or using the work. The game intent is a wish list.
 Use only aggregates and portraits disclosed for this Subject and population. A person's private Library entry,
@@ -57,7 +56,7 @@ wish, review or rating supplies none of these figures.
   view navigation arrives. About the author presents the first admitted author in the native author order below
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
-  Place the full-width actions below that pair, followed by the synopsis, tags and publication facts.
+  Place the action area below that pair, followed by the synopsis, tags and publication facts.
   Present the Library state and collection actions as two aligned controls with the same width and height.
   Use the theme's primary fill for Library state and its outline treatment for the collection action. Put hosted
   reading, admitted public offers and the personal rating under the cover. Let a long expanded control scroll

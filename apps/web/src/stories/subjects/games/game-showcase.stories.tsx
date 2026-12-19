@@ -272,9 +272,9 @@ export const Main: Story = {
     const sidebar = page.getByRole('complementary', { name: m.subject_details() });
     await expect(sidebar).toBeVisible();
     const rem = Number.parseFloat(viewport.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
-    const column = header.closest<HTMLElement>('[data-shell-page]')!;
-    await expect(Number.parseFloat(viewport.getComputedStyle(column).maxWidth)).toBeCloseTo(64 * rem);
-    await expect(header.getBoundingClientRect().width).toBeCloseTo(column.getBoundingClientRect().width);
+    const actions = collection.closest('[data-slot="subject-primary-actions"]')!.getBoundingClientRect();
+    await expect(add.width).toBeCloseTo(Math.min(actions.width, 15 * rem), 0);
+    await expect(add.left + add.width / 2).toBeCloseTo(actions.left + actions.width / 2, 0);
     if (header.getBoundingClientRect().width >= 42 * rem) {
       const artwork = cover.getBoundingClientRect();
       await expect(artwork.right).toBeLessThanOrEqual(gallery.left);
@@ -282,8 +282,7 @@ export const Main: Story = {
       await expect(
         header.querySelector('[data-slot="subject-identity"]')!.getBoundingClientRect().bottom,
       ).toBeLessThanOrEqual(status.top);
-      await expect(add.left).toBeCloseTo(artwork.left);
-      await expect(add.width).toBeCloseTo(artwork.width);
+      await expect(add.right).toBeLessThanOrEqual(artwork.right);
       await expect(section.getBoundingClientRect().right).toBeLessThanOrEqual(sidebar.getBoundingClientRect().left);
     } else {
       await expect(strip.bottom).toBeLessThanOrEqual(cover.getBoundingClientRect().top);
