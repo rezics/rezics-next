@@ -6,7 +6,6 @@ import { collectionPagePositions, type CollectionPageOrder } from './collection-
 import { CollectionMemberFinder } from './collection-member-finder';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { ResourceMoreActions } from '../report/content-actions';
-import { Share2Icon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pageText } from '../features/pages/shared';
 import { coverSrc } from '../media/cover-src';
@@ -44,17 +43,17 @@ export function CollectionReadingTools({ actions }: { actions: ReactNode }) {
   );
 }
 
-/** A dynamic result page has its own share action and visit-bound failure handling. */
+/** Share only the canonical collection address, independent of the private result window. */
 export function CollectionReadActions({
   id,
   current,
-  onShare,
+  shareTitle,
   details,
 }: {
   details: ReactNode;
   id: string;
   current: () => boolean;
-  onShare: () => void | Promise<void>;
+  shareTitle?: string | undefined;
 }) {
   return (
     <ResourceDetails
@@ -65,19 +64,9 @@ export function CollectionReadActions({
           labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
           canonicalHref={`/${getLocale()}/collections/${encodeURIComponent(id)}`}
           sourceIsCurrent={current}
-          showCopyLink={false}
+          shareTitle={shareTitle}
           triggerRef={triggerRef}
-          extraEntries={[
-            ...entries,
-            {
-              type: 'item',
-              icon: <Share2Icon />,
-              label: m.library_collection_share(),
-              onSelect: () => {
-                if (current()) void onShare();
-              },
-            },
-          ]}
+          extraEntries={entries}
         />
       )}
     >
@@ -351,7 +340,14 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           {visibleMemberCount > 1 && (
             <CollectionMemberFinder
               key={JSON.stringify([pageKey, layout, order, hideFinished, locale])}
-              items={positions.map((index) => ({ position: index + 1, title: titleAt(index) }))}
+              items={positions.map((index) => {
+                const member = members[index]!;
+                return {
+                  position: index + 1,
+                  title: titleAt(index),
+                  note: member.subject ? member.note : null,
+                };
+              })}
               target={(index) =>
                 region.current?.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]')[index]
               }

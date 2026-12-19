@@ -76,6 +76,15 @@ The reading header identifies the Collection, curator and known extent. It can i
 visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
+Find on this page matches titles, original positions and disclosed curator notes on visible items. It jumps
+to the exact occurrence even when another item has the same title. Sorting and hiding completed books keep
+the original page numbers. Details leads with the full note before links and facts. Withheld items never
+contribute note text to the finder.
+
+Collection links use the canonical localized address and offer a manual copy field if clipboard access fails.
+Offer native sharing with the collection title only for known public or unlisted collections. Exact public
+occurrence links remain a separate action. Neither link carries filters, private facts or return state.
+
 Filters, layout choice, members and continuation precede Bulk actions. Closing the native disclosure keeps
 commands and drafts mounted. Bulk add, filtered Library removal, filtered status and the owner's filtered
 occurrence removal keep scope, review, confirmation, affected identity, warnings and outcomes together.

@@ -371,7 +371,7 @@ export const PageOrderAndReturn: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
     const body = within(context.canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('dialog', { name: m.rw_collections_find() });
-    await userEvent.type(within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }), '1{Enter}');
+    await userEvent.type(within(dialog).getByRole('searchbox'), '1{Enter}');
     await waitFor(() => expect(rows().find((row) => row.id === original[0])).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_start() }));
     await expect(

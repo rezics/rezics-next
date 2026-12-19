@@ -59,14 +59,13 @@ const members: CollectionMember[] = [
   { id: id(7), addedAt: '2026-10-01T00:00:00Z', note: null, subject: null },
 ];
 const collectionIntroduction =
-  'Notes on fictional works that make a place out of careful observation. We began with the observatory notebooks, ' +
-  'then added the harbor inventory and a film about the last house on a tidal road. The first two entries record ' +
-  'different visits to the same book and keep their notes with those visits. Dates and names come from their supplied ' +
-  'records. The entries are ordered for a reading group that meets at the end of each month.';
+  'For our January reading group, start with the observatory notebooks, then revisit the last chapter after the film.';
 
 const populatedMembers: CollectionMember[] = [
   {
     ...members[0]!,
+    subject: { ...members[0]!.subject!, label: 'The Observatory Notebooks' },
+    note: 'Read the first three entries before we meet. Compare the drawings of the harbor at dawn with the last photograph in the appendix. What has disappeared from the shoreline?',
     facts: {
       ...facts,
       'schema:author': [
@@ -75,9 +74,15 @@ const populatedMembers: CollectionMember[] = [
       ],
     },
   },
-  members[1]!,
+  {
+    ...members[1]!,
+    subject: { ...members[1]!.subject!, label: 'The Observatory Notebooks' },
+    note: 'After the screening, revisit the last chapter. Whose handwriting is in the margins?',
+  },
   {
     ...members[2]!,
+    subject: { ...members[2]!.subject!, label: 'Last House on the Tidal Road' },
+    note: 'Watch through the credits for a second view of the harbor.',
     facts: {
       ...members[2]!.facts,
       'schema:director': [{ kind: 'item', id: id(13), labels: { en: 'Sana Bell' } }],
@@ -153,7 +158,7 @@ function Example({
   const locale = getLocale();
   const page: EditableCollectionPage = {
     id: id(1),
-    title: replaced ? 'Replacement Collection' : 'Compare this Collection',
+    title: replaced ? 'Replacement Collection' : furnished ? 'Field notes from the coast' : 'Compare this Collection',
     description: furnished ? collectionIntroduction : null,
     visibility: null,
     disclosedVisibility: 'public',
@@ -189,14 +194,16 @@ function Example({
   return (
     <PatternStory visitor={visitor} path={reference?.href ?? returnedTo ?? comparisonAddress(view)}>
       <ComparisonVisit onReference={visit}>
-        <div className="flex flex-wrap gap-4">
-          <Button type="button" variant="link" size="sm" onClick={() => recover(true)}>
-            Recover same cursor
-          </Button>
-          <Button type="button" variant="link" size="sm" onClick={() => replace(true)}>
-            Replace Collection during reference visit
-          </Button>
-        </div>
+        {!furnished && !sparse && (
+          <div className="flex flex-wrap gap-4">
+            <Button type="button" variant="link" size="sm" onClick={() => recover(true)}>
+              Recover same cursor
+            </Button>
+            <Button type="button" variant="link" size="sm" onClick={() => replace(true)}>
+              Replace Collection during reference visit
+            </Button>
+          </div>
+        )}
         {reference ? (
           <section className="space-y-4">
             <h1 className="text-xl font-semibold">Supplied reference</h1>
@@ -508,11 +515,18 @@ export const CollectionReadingWithContributors: Story = {
   name: 'Collection reading with linked contributors',
   args: { ready: true, furnished: true },
   play: async ({ canvasElement }) => {
-    await readingEntrance(canvasElement);
     const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Field notes from the coast' });
+    await mountedPresentation(canvasElement, 'list');
     const curator = canvas.getByRole('link', { name: /Mira Solen/ });
     await expect(curator).toHaveAttribute('href', `/${getLocale()}/@mira-solen`);
-    await expect(canvas.getByText(/Notes on fictional works/)).toBeVisible();
+    await expect(canvas.getByText(/For our January reading group/)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_find() });
+    await userEvent.type(within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }), 'handwriting{Enter}');
+    await waitFor(() =>
+      expect(canvasElement.querySelector(`[data-collection-member-id="${occurrenceIds[1]}"]`)).toHaveFocus(),
+    );
     const contributors = [
       {
         occurrence: occurrenceIds[0],
@@ -539,7 +553,7 @@ export const CollectionReadingWithContributors: Story = {
         const credit = detail.getByRole('link', { name });
         await expect(new URL(credit.getAttribute('href')!, window.location.origin).pathname).toContain(id(idNumber));
       }
-      if (occurrence === occurrenceIds[0]) await expect(detail.getByText(/Read this occurrence first/)).toBeVisible();
+      if (occurrence === occurrenceIds[0]) await expect(detail.getByText(/Read the first three entries/)).toBeVisible();
       await userEvent.click(detail.getByRole('button', { name: m.collection_reading_close() }));
     }
   },

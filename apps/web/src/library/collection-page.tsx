@@ -1675,6 +1675,7 @@ function CollectionPageLifetime({
                     target={{ kind: 'collection', id: page.id }}
                     labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
                     canonicalHref={collectionHref(page.id)}
+                    shareTitle={visibleVisibility === 'public' || visibleVisibility === 'unlisted' ? page.title : undefined}
                     sourceIsCurrent={() => mounted.current && admission.observed()}
                     extraEntries={[
                       ...(ownerCurrent

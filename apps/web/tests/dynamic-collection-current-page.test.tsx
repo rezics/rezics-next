@@ -196,7 +196,7 @@ async function mount() {
   const share = async () => {
     await settle(() => host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]')!.click());
     const entry = [...host.ownerDocument.querySelectorAll<HTMLElement>('[data-slot="menu-entry-label"]')].find(
-      (node) => node.textContent?.trim() === m.library_collection_share(),
+      (node) => node.textContent?.trim() === m.report_copy(),
     );
     expect(entry).toBeDefined();
     await settle(() => entry!.click());
@@ -315,10 +315,13 @@ test('Same-ID loader replacement renders immediately and retires clipboard feedb
     expect(h.commits.at(-1)).not.toContain('Old title');
     expect(h.commits.at(-1)).not.toContain(artist);
     await settle(() => h.copies[0]!.reject(new Error('old clipboard failure')));
-    expect(h.host.textContent).not.toContain(m.error_message());
+    expect(h.host.textContent).not.toContain(m.report_copy_recovery_description());
     await h.share();
     await settle(() => h.copies[1]!.reject(new Error('current clipboard failure')));
-    expect(h.host.textContent).toContain(m.error_message());
+    expect(h.host.textContent).toContain(m.report_copy_recovery_description());
+    const fallback = h.host.querySelector<HTMLInputElement>('input[readonly]')!;
+    expect(new URL(fallback.value).pathname).toBe('/en/collections/same');
+    expect(new URL(fallback.value).search).toBe('');
   } finally {
     await h.close();
   }
@@ -612,7 +615,7 @@ test('Explicit recovery replaces current definition-bound results and retires un
     });
     await settle(() => h.calls[0]!.resolve({ ...ready('ignored partial member'), page: replacement }));
     await settle(() => h.copies[0]!.reject(new Error('Retired source clipboard')));
-    expect(h.host.textContent).not.toContain(m.error_message());
+    expect(h.host.textContent).not.toContain(m.report_copy_recovery_description());
     expect(h.host.textContent).toContain('New definition member');
     expect(h.host.textContent).toContain('Current saved title');
     expect(h.host.textContent).not.toContain('Old member');

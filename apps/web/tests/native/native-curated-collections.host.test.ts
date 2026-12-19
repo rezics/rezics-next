@@ -857,7 +857,7 @@ async function sharePublishedBookOccurrence() {
   );
   await expectNonindexable(sender);
   const shareRow = sender.locator(`#collection-member-${shared.id}`);
-  await shareRow.getByRole('button', { name: /^Inspect details:/ }).click();
+  await shareRow.getByRole('button', { name: /^Details:/ }).click();
   const detail = shareRow.getByRole('region', { name: `${book.label} (item 1 on this page)`, exact: true });
   await browserExpect(detail.getByText(sharedNote, { exact: true })).toBeVisible();
   await sender.bringToFront();
