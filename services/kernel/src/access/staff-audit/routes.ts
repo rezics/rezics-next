@@ -7,7 +7,7 @@ import { auditAction, auditPath, readStaffAudit, type AuditDependencies } from '
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
 const date = t.String({ format: 'date-time', maxLength: 40 });
-const target = t.String({ pattern: '^[a-z0-9_-]{1,64}$' });
+const target = t.String({ pattern: '^(?:[a-z0-9_-]{1,64}|sha256:[0-9a-f]{64})$' });
 const action = t.String({ pattern: '^[a-z][a-z_.:-]{1,80}$' });
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const nullable = (maxLength: number) => t.Union([t.String({ maxLength }), t.Null()]);

@@ -16,7 +16,12 @@ CREATE FUNCTION core.staff_audit_target(command text, result jsonb) RETURNS text
     WHEN command IN ('content.moderation:takedown', 'content.moderation.revision-restriction',
                      'content.manuscript.takedown', 'content.manuscript.restrict-revision') THEN result->>'targetId'
     WHEN command = 'content.media.takedown' THEN result->>'mediaId'
-    WHEN command = 'content.report.dismiss' THEN result->>'reportId'
+    WHEN command IN ('content.report.dismiss', 'content.report.triage') THEN result->>'reportId'
+    WHEN command IN ('definitions.publish', 'definitions.activate', 'definition_catalogues.publish_artifact')
+      THEN result->>'digest'
+    WHEN command = 'definition_catalogues.activate' THEN result#>>'{pin,rootDigest}'
+    WHEN command = 'subject.decide' AND result#>>'{acceptance,context}' = '00000000-0000-8000-8000-000000000000'
+         AND result#>>'{acceptance,decision}' IN ('accept', 'reject') THEN result#>>'{acceptance,candidate}'
     WHEN command = 'content.resolve-appeal' THEN result->>'id'
   END
 $$;
