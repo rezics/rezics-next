@@ -115,7 +115,7 @@ test('twenty long grant labels retain the correct subject references without add
   for (const identity of grantees) {
     const row = canvas.getByRole('heading', { level: 3, name: identity.displayName }).closest('li')!;
     expect(row.querySelector('a')).toBeNull();
-    await details(row, [identity.id, page.grants[0]!.valid]);
+    await details(row, [identity.id, 'collection:read', page.grants[0]!.valid]);
   }
   await details(canvas.getByRole('region', { name: m.access_resource() }), [
     page.resource.id,
@@ -158,8 +158,8 @@ test('missing identity is unavailable, only explicit deletion is tombstoned, and
   expect(canvas.getByText(m.access_acting_as({ name: m.access_unknown_account() })).closest('details')).toBeNull();
   expect(canvas.getByText(m.access_delegated_by({ name: m.access_unknown_account() })).closest('details')).toBeNull();
   expect(canvas.getByRole('heading', { name: m.access_resource() })).toBeTruthy();
-  await details(rows[1]!, [missing, page.grants[1]!.valid]);
-  await details(rows[2]!, [unnamed, page.grants[2]!.valid]);
+  await details(rows[1]!, [missing, 'collection:read', page.grants[1]!.valid]);
+  await details(rows[2]!, [unnamed, 'collection:read', page.grants[2]!.valid]);
   await details(canvas.getByRole('region', { name: m.access_resource() }), [
     page.resource.id,
     page.resource.type,
@@ -196,7 +196,7 @@ test('organization and unnamed Realm owner/member groups keep human qualificatio
   for (const [index, row] of rows.entries()) {
     expect(row.querySelector('a')).toBeNull();
     expect(within(row).queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
-    await details(row, [index < 2 ? readerId : page.resource.id, page.grants[index]!.valid]);
+    await details(row, [index < 2 ? readerId : page.resource.id, 'collection:read', page.grants[index]!.valid]);
   }
 });
 

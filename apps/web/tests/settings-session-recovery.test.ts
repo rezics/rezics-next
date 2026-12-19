@@ -592,7 +592,6 @@ test('a successful original subject with null CSRF renders the actual read-only 
     expect(html).toContain(m.settings_reading_heading());
     const reading = parsed(html).querySelector('#reading');
     expect(reading?.textContent).toContain(m.settings_reading_read_only_text());
-    expect(reading?.textContent).not.toContain(m.settings_reading_text());
     expect(reading?.textContent).not.toContain(m.settings_automatic_save_help());
     expect(reading?.querySelectorAll('[role="radio"]')).toHaveLength(3);
     expect(reading?.querySelectorAll('[role="switch"]')).toHaveLength(1);

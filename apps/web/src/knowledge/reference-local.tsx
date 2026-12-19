@@ -7,7 +7,7 @@ import type { KnowledgePrivateOperations } from './private-page';
 import { referenceCopy } from './reference-copy';
 import { parseReferenceTarget, type KnowledgeReferenceTarget } from './reference-model';
 import type { ReferenceInspector } from './reference-read';
-import { knowledgeControl, KnowledgeValue } from './workspace';
+import { KnowledgeDetails, knowledgeControl, KnowledgeValue } from './workspace';
 
 type Page = { parentPlacementId: string | null; cursor: string | null };
 const root: Page = { parentPlacementId: null, cursor: null };
@@ -36,7 +36,7 @@ export function LocalReferencePicker({
   source: LocalReferenceSource;
   locale: string;
   inspect: ReferenceInspector;
-  onChoose: (target: Exact) => void;
+  onChoose: (target: Exact, title: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
   const [view, setView] = useState<View | null>(null);
@@ -112,7 +112,7 @@ export function LocalReferencePicker({
           }
           if (target.revisionId === exact.revisionId && target.sha256 === exact.sha256) {
             setView(null);
-            onChoose(exact);
+            onChoose(exact, result.title);
             return;
           }
         }
@@ -190,11 +190,13 @@ export function LocalReferencePicker({
           <p>
             <bdi>{view.title}</bdi>
           </p>
-          <dl className="space-y-2">
-            <KnowledgeValue label={copy.documentId} value={view.target.documentId} exact />
-            <KnowledgeValue label={copy.revisionId} value={view.target.revisionId} exact />
-            <KnowledgeValue label={copy.digest} value={view.target.sha256} exact />
-          </dl>
+          <KnowledgeDetails label={copy.details}>
+            <dl className="space-y-2">
+              <KnowledgeValue label={copy.documentId} value={view.target.documentId} exact />
+              <KnowledgeValue label={copy.revisionId} value={view.target.revisionId} exact />
+              <KnowledgeValue label={copy.digest} value={view.target.sha256} exact />
+            </dl>
+          </KnowledgeDetails>
           <Button
             className={knowledgeControl}
             {...button}

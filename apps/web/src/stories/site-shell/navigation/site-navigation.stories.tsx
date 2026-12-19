@@ -201,7 +201,6 @@ export const Unread: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    if (phone()) await expect(canvas.getByLabelText(m.shell_new_activity())).toBeVisible();
     const navigation = phone()
       ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() })
       : canvas.getByRole('banner');
@@ -213,7 +212,6 @@ export const UnreadUnavailable: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(canvas.queryByLabelText(m.shell_new_activity())).toBeNull();
     const navigation = phone()
       ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() })
       : canvas.getByRole('banner');
@@ -238,11 +236,10 @@ export const PersonalNavigation: Story = {
     );
     await expect(navigation.queryByRole('link', { name: m.shell_privacy_contact() })).toBeNull();
     if (phone()) await userEvent.keyboard('{Escape}');
-    const header = within(within(context.canvasElement).getByRole('banner'));
-    await expect(header.getByRole('link', { name: m.settings_notifications_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/inbox`,
-    );
+    const canvas = within(context.canvasElement);
+    const surface = phone() ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() }) : canvas.getByRole('banner');
+    const inbox = surface.querySelector(`a[href="/${getLocale()}/inbox"]:not([data-phone-inbox-fallback])`);
+    await expect(inbox).toBeVisible();
   },
 };
 export const PersonalUnavailable: Story = {
@@ -255,11 +252,10 @@ export const PersonalUnavailable: Story = {
     await expect(library).toHaveAttribute('aria-disabled', 'true');
     await expect(library).not.toHaveAttribute('href');
     if (phone()) await userEvent.keyboard('{Escape}');
-    const header = within(within(context.canvasElement).getByRole('banner'));
-    await expect(header.getByRole('link', { name: m.settings_notifications_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/inbox`,
-    );
+    const canvas = within(context.canvasElement);
+    const surface = phone() ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() }) : canvas.getByRole('banner');
+    const inbox = surface.querySelector(`a[href="/${getLocale()}/inbox"]:not([data-phone-inbox-fallback])`);
+    await expect(inbox).toBeVisible();
   },
 };
 export const SearchEmpty: Story = {

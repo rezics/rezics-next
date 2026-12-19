@@ -83,7 +83,7 @@ export const PaginationRecovery: Story = {
     const title = list.getByRole('heading', { level: 2 }).textContent!;
     const original = list.getByRole('link', { name: (name) => name.startsWith(title) });
     const href = original.getAttribute('href');
-    const loadMore = await view.findByRole('button', { name: m.inbox_load_more() });
+    const loadMore = await view.findByRole('button', { name: m.inbox_next_page() });
     await waitFor(() => expect(loadMore).toBeEnabled());
     await userEvent.click(loadMore);
     await view.findByText(m.inbox_page_retry_hint());
@@ -91,19 +91,18 @@ export const PaginationRecovery: Story = {
     await expect(original).toHaveAttribute('href', href);
     original.focus();
     await expect(original).toHaveFocus();
-    await expect(view.queryByRole('button', { name: m.inbox_load_more() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.inbox_next_page() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.inbox_retry() }));
     await waitFor(() => expect(list.getAllByRole('listitem')).toHaveLength(2));
     await expect(view.queryByText(m.inbox_page_retry_hint())).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: m.inbox_load_more() }));
-    await waitFor(() => expect(view.getByRole('button', { name: m.inbox_next_page() })).toBeEnabled());
+    await userEvent.click(view.getByRole('button', { name: m.inbox_next_page() }));
+    await view.findByText(m.inbox_selection_sparse());
     await expect(view.queryByRole('list')).toBeNull();
     await expect(view.queryByText(m.inbox_empty())).toBeNull();
-    await view.findByText(m.inbox_selection_sparse());
     await userEvent.click(view.getByRole('button', { name: m.inbox_next_page() }));
     const replaced = within(await view.findByRole('list'));
     await waitFor(() => expect(replaced.getAllByRole('listitem')).toHaveLength(2));
-    await expect(view.queryByRole('button', { name: m.inbox_load_more() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.inbox_next_page() })).toBeNull();
     await expect(replaced.getAllByRole('listitem').map((row) => row.getAttribute('data-notice-id'))).toEqual([
       '01a17a3b-0884-721b-91ef-d7ffd7bb5802',
       '01a17a3b-0884-721b-91ef-d7ffd7bb5803',
@@ -116,15 +115,14 @@ export const PaginationDenied: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('list');
-    const loadMore = await view.findByRole('button', { name: m.inbox_load_more() });
+    const loadMore = await view.findByRole('button', { name: m.inbox_next_page() });
     await waitFor(() => expect(loadMore).toBeEnabled());
     await userEvent.click(loadMore);
-    await view.findByText(m.inbox_unavailable());
-    const status = view.getByRole('status');
+    const status = (await view.findByText(m.inbox_read_denied())).closest('section')!;
     await expect(status).toHaveAttribute('data-response-status', '403');
     await expect(status).toHaveAttribute('data-response-code', 'forbidden');
     await expect(view.queryByRole('list')).toBeNull();
-    await expect(view.queryByRole('link')).toBeNull();
+    await expect(view.queryByRole('link', { name: m.inbox_notification_preferences() })).toBeVisible();
     await expect(view.queryByText(m.inbox_empty())).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.inbox_retry() }));
     await expect(status).toHaveAttribute('data-response-status', '403');
@@ -226,40 +224,24 @@ export const EmptyFilterContinuationRecovery: Story = {
     await unread.findByText(m.inbox_triage_older_pages());
     await expect(unread.queryByText(m.inbox_empty())).toBeNull();
     await expect(unread.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
-    await expect(unreadSection.dataset.requestedCursors).toBe('[null]');
+    await expect(unreadSection.dataset.requestedCursors).toBe('[null,null]');
 
-    await userEvent.click(unread.getByRole('button', { name: m.inbox_load_more() }));
+    await userEvent.click(unread.getByRole('button', { name: m.inbox_next_page() }));
     await unread.findByText(m.inbox_unavailable());
-    await waitFor(() =>
-      expect(unreadSection.dataset.requestedCursors).toBe(JSON.stringify([null, unreadContinuationCursor])),
-    );
-    await unread.findByText(m.inbox_page_retry_hint());
-    await unread.findByText(m.inbox_triage_no_unread_loaded());
+    await expect(unreadSection.dataset.requestedCursors).toBe(JSON.stringify([null, null, unreadContinuationCursor]));
     await unread.findByText(m.inbox_triage_older_pages());
     await expect(unread.queryByText(m.inbox_empty())).toBeNull();
-    await expect(unread.queryByRole('button', { name: m.inbox_load_more() })).toBeNull();
-    const retry = unread.getByRole('button', { name: m.inbox_retry() });
-    await expect(retry).toBeEnabled();
+    await expect(unread.queryByRole('button', { name: m.inbox_next_page() })).toBeNull();
     await expect(unread.getByRole('button', { name: m.inbox_start_first_page() })).toBeEnabled();
-
-    await userEvent.click(unread.getByRole('button', { name: m.inbox_triage_filter_all() }));
-    const retainedRows = within(await unread.findByRole('list')).getAllByRole('listitem');
-    await expect(retainedRows).toHaveLength(1);
-    await expect(retainedRows[0]!).toHaveAttribute('data-notice-id', originalId!);
-    await expect(unread.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
-    await userEvent.click(unread.getByRole('button', { name: m.inbox_triage_filter_unread() }));
     await userEvent.click(unread.getByRole('button', { name: m.inbox_retry() }));
-    await waitFor(() =>
-      expect(unreadSection.dataset.requestedCursors).toBe(
-        JSON.stringify([null, unreadContinuationCursor, unreadContinuationCursor]),
-      ),
+    await waitFor(() => expect(unread.queryByText(m.inbox_triage_older_pages())).toBeNull());
+    await expect(unreadSection.dataset.requestedCursors).toBe(
+      JSON.stringify([null, null, unreadContinuationCursor, unreadContinuationCursor]),
     );
-    await waitFor(() => expect(unread.queryByText(m.inbox_unavailable())).toBeNull());
-    await expect(unread.queryByText(m.inbox_triage_older_pages())).toBeNull();
     await expect(unread.queryByText(m.inbox_empty())).toBeNull();
     await userEvent.click(unread.getByRole('button', { name: m.inbox_triage_filter_all() }));
     const recoveredRows = within(await unread.findByRole('list')).getAllByRole('listitem');
-    await expect(recoveredRows).toHaveLength(2);
+    await expect(recoveredRows).toHaveLength(1);
     await expect(recoveredRows[0]!).toHaveAttribute('data-notice-id', originalId!);
     await expect(unread.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
 
@@ -269,14 +251,14 @@ export const EmptyFilterContinuationRecovery: Story = {
     await empty.findByText(m.inbox_triage_older_pages());
     await expect(empty.queryByText(m.inbox_empty())).toBeNull();
     await waitFor(() => expect(emptySection.dataset.requestedCursors).toBe('[null]'));
-    await userEvent.click(empty.getByRole('button', { name: m.inbox_load_more() }));
+    await userEvent.click(empty.getByRole('button', { name: m.inbox_next_page() }));
     await waitFor(() =>
       expect(emptySection.dataset.requestedCursors).toBe(JSON.stringify([null, emptyContinuationCursor])),
     );
     await expect(empty.queryByText(m.inbox_empty())).toBeNull();
     await expect(empty.queryByRole('list')).toBeNull();
-    const continueEmpty = empty.getByRole('button', { name: m.inbox_load_more() });
-    await waitFor(() => expect(continueEmpty).toBeEnabled());
+    await empty.findByRole('button', { name: m.inbox_previous_page() });
+    const continueEmpty = await empty.findByRole('button', { name: m.inbox_next_page() });
     await userEvent.click(continueEmpty);
     await empty.findByText(m.inbox_unavailable());
     await waitFor(() =>
@@ -287,7 +269,7 @@ export const EmptyFilterContinuationRecovery: Story = {
     await empty.findByText(m.inbox_triage_no_loaded());
     await empty.findByText(m.inbox_triage_older_pages());
     await expect(empty.queryByText(m.inbox_empty())).toBeNull();
-    await expect(empty.queryByRole('button', { name: m.inbox_load_more() })).toBeNull();
+    await expect(empty.queryByRole('button', { name: m.inbox_next_page() })).toBeNull();
     await expect(empty.getByRole('button', { name: m.inbox_retry() })).toBeEnabled();
     await userEvent.click(empty.getByRole('button', { name: m.inbox_retry() }));
     await waitFor(() =>
@@ -297,7 +279,7 @@ export const EmptyFilterContinuationRecovery: Story = {
     );
     await waitFor(() => expect(empty.queryByText(m.inbox_unavailable())).toBeNull());
     const recoveredList = within(await empty.findByRole('list'));
-    await waitFor(() => expect(recoveredList.getAllByRole('listitem')).toHaveLength(3));
+    await expect(recoveredList.getAllByRole('listitem')).toHaveLength(1);
     await expect(empty.queryByText(m.inbox_empty())).toBeNull();
     await expect(empty.queryByText(m.inbox_triage_marked())).toBeNull();
   },
@@ -314,7 +296,8 @@ export const NativeRows: Story = {
       'href',
       `/${getLocale()}/threads/01a17a3b-0884-721b-91ef-d7ffd7bb58f1/current-discussion?post=01a17a3b-0884-721b-91ef-d7ffd7bb58f2#post-01a17a3b-0884-721b-91ef-d7ffd7bb58f2`,
     );
-    for (let step = 0; step < 5 && canvasElement.ownerDocument.activeElement !== first; step++) await userEvent.tab();
+    view.getByRole('button', { name: m.inbox_triage_mark() }).focus();
+    await userEvent.tab();
     await expect(first).toHaveFocus();
   },
 };

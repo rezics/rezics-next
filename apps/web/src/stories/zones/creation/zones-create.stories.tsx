@@ -177,7 +177,7 @@ export const Names: Story = {
     const name = canvas.getByRole('textbox', { name: m.zone_name_primary() });
     await expect(name).toHaveValue('');
     await expect(canvas.getByRole('heading', { name: m.rw_curation_starter_pages() })).toBeVisible();
-    await expect(canvas.getByText('/editions')).toBeVisible();
+    await expect(canvas.getByText('/editions').closest('li')).toHaveTextContent(m.subject_editions());
     await userEvent.type(name, 'Night Train · Reader editions');
     const starter = canvas.getByRole('combobox', { name: m.zones_create_starter() });
     await selectSharedOption(starter, m.zones_create_choose());
@@ -186,7 +186,7 @@ export const Names: Story = {
     await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
     const game = starterChoices.find((choice) => choice.id === 'game')!;
     await selectSharedOption(starter, pickText(game.labels, getLocale()).text);
-    await expect(canvas.getByText('/add-ons')).toBeVisible();
+    await expect(canvas.getByText('/add-ons').closest('li')).toHaveTextContent(m.zones_create_addons());
     await expect(canvas.queryByText('/editions')).toBeNull();
     await expect(name).toBeVisible();
     await expect(name).toHaveValue(createdName);

@@ -25,15 +25,10 @@ export function PublicCollectionDiscoveryWorkspace({
 }) {
   const options = messageOptions(locale);
   return (
-    <article className="mx-auto w-full min-w-0 max-w-6xl space-y-6 [overflow-wrap:anywhere]">
-      <header className="space-y-4">
-        <div className="space-y-2">
-          <PageHeading ref={headingRef} tabIndex={-1}>
-            {m.collection_discovery_heading({}, options)}
-          </PageHeading>
-          <p className="max-w-3xl text-muted-foreground">{m.collection_discovery_intro({}, options)}</p>
-        </div>
-      </header>
+    <article className="mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
+      <PageHeading ref={headingRef} tabIndex={-1}>
+        {m.collection_discovery_heading({}, options)}
+      </PageHeading>
       <details className="border-y border-border" data-slot="public-collection-discovery-refine-region">
         <NativeDisclosureSummary className="ui-control flex cursor-pointer items-center gap-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           <SlidersHorizontal aria-hidden="true" className="size-4 text-muted-foreground" />

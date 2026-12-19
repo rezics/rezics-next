@@ -322,10 +322,10 @@ export function WorkbenchCaseDetail({
         <WorkbenchCaseReturnLink href={queueHref} {...(onReturnQueue ? { onReturnQueue } : {})}>
           {m.moderation_workbench_history_return()}
         </WorkbenchCaseReturnLink>
-        <header className="space-y-4">
+        <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">{m.moderation_queue_submission()}</h1>
           {boardId ? <ModerationScope kind="board" id={boardId} label={boardLabel(boardId)} /> : null}
           {report.target.kind === 'realm' ? <ModerationScope kind="realm" id={report.target.id} /> : null}
-          <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">{m.moderation_queue_submission()}</h1>
         </header>
         {origin && canTriage ? (
           <TriagePanel

@@ -50,7 +50,8 @@ export const ComparisonSurvivesPreview: Story = {
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].closeHistory }));
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview() }));
     await expect(canvas.getByRole('region', { name: m.studio_workspace_preview_region() })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_write() }));
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('textbox', { name: m.studio_workspace_title() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_versions() }));
     await expect(canvas.getByRole('group', { name: m.studio_revision_copy_review() })).toBeVisible();
     await expect(canvas.getByRole('heading', { name: m.studio_revision_selected() })).toBeVisible();

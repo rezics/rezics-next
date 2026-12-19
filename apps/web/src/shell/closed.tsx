@@ -104,7 +104,8 @@ export function ClosedErrorPage({
         failure.publish({ visit: owner.visit, error: failedMatch.error, current });
       } else {
         if (mounted.current) reset?.();
-        if (hadPageFocus && (mounted.current || document.activeElement === document.body))
+        const activeElement = document.activeElement;
+        if (hadPageFocus && (activeElement === document.body || activeElement?.matches('[data-route-retry]')))
           document.getElementById('main-content')?.focus({ preventScroll: true });
       }
     } catch {

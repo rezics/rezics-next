@@ -158,8 +158,7 @@ export const SignedOut = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await waitFor(() => canvasElement.querySelector('#login-password'));
     if (button(canvasElement, m.auth_login_continue())) throw new Error('Signed-out advice has no current account');
-    const links = canvasElement.querySelector('nav');
-    if (!links?.querySelector('a[href="/recovery"]')) throw new Error('Recovery must remain visible');
+    if (!canvasElement.querySelector('form a[href="/recovery"]')) throw new Error('Missing password recovery link');
   },
 };
 export const UnavailableThenRetry = {

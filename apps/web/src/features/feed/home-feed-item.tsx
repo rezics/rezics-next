@@ -102,9 +102,13 @@ export function homeFeedItemPresentation(
     ),
     visual,
     context: (
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
         <FeedCardContext item={item} kind={kind} locale={locale} />
-        {conversation && <FeedCardByline item={item} locale={locale} />}
+        {conversation && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <FeedCardByline item={item} locale={locale} />
+          </div>
+        )}
       </div>
     ),
     metadata: (

@@ -60,7 +60,9 @@ export function sameCheckpointPosition(
 function checkpointInsets(viewport: Window, controls: HTMLElement | null) {
   const frame = controls?.closest<HTMLElement>('[data-slot="reading-position"]');
   const header = frame ? Number.parseFloat(viewport.getComputedStyle(frame).scrollMarginTop) || 0 : 0;
-  return { header, panel: frame ?? controls, pinned: frame?.dataset.pinned !== 'false' };
+  const pinned =
+    frame?.dataset.pinned !== 'false' && (!frame || viewport.getComputedStyle(frame).position !== 'static');
+  return { header, panel: frame ?? controls, pinned };
 }
 
 function visibleTop(viewport: Window, controls: HTMLElement | null): number {
@@ -97,10 +99,17 @@ function revealReadingTop(viewport: Window, top: number, controls: HTMLElement |
 export function captureCheckpointBlock(article: HTMLElement, controls: HTMLElement | null): DocumentPosition | null {
   const viewport = article.ownerDocument.defaultView!;
   const top = visibleTop(viewport, controls);
+  const footer = article.parentElement?.querySelector<HTMLElement>(':scope > [data-slot="chapter-footer"]');
+  const bottom =
+    footer && viewport.getComputedStyle(footer).position === 'sticky'
+      ? Math.min(viewport.innerHeight, footer.getBoundingClientRect().top)
+      : viewport.innerHeight;
+  if (bottom <= top) return null;
   let chosen: { element: HTMLElement; top: number } | null = null;
   for (const element of article.querySelectorAll<HTMLElement>('[data-block-id]')) {
     const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= top || rect.top >= viewport.innerHeight) continue;
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= top || rect.top >= bottom) continue;
+    if (!isVisibleChapterBlock(article, element)) continue;
     if (
       !chosen ||
       (rect.top <= top && (chosen.top > top || rect.top > chosen.top)) ||

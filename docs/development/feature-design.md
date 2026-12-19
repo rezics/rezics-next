@@ -207,6 +207,18 @@ destinations solely from the shared native follow contract. Keep task-specific t
 Future personalization should extend useful defaults. Version content declarations, including a kind's filter
 conditions and presentation, so existing content continues to work as the declarations evolve.
 
+## Review a journey
+
+Start with the question a visitor brings to the page. Follow a real entry, the decision, its result and the
+return visit. Compare the first phone screen with the desktop view. Identify what the visitor can recognize
+or do before scrolling. A search should show a match, a chapter should show prose and a returning reader
+should see what they can resume. Move occasional setup and bulk tools to the place people need them.
+
+Read the [action labels](../../packages/ui/README.md#control-sizes) in context. Check what someone expects to
+change against the actual command, including its scope after filtering or pagination. Keep a useful next action
+when a section is empty. Check other sections before claiming the whole page is empty. Compare the populated
+story with the live data path and identify which decisions rely on fixtures alone.
+
 ## Acceptance
 
 Write user outcomes covering cost, disclosure, lifecycle, accessibility and cross-surface consistency. Name missing

@@ -2,7 +2,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, CircleAlert, Ellipsis, List, Pin, PinOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, CircleAlert, Ellipsis, List, Pin, PinOff, SlidersHorizontal, X } from 'lucide-react';
 import {
   Component,
   useCallback,
@@ -83,6 +83,8 @@ export type HostedBookReaderProps = {
   renderRecovery?: (retrySelection: boolean) => ReactNode;
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
+  /** Private named passages are independent of the single saved reading position. */
+  renderBookmarks?: (page: BookChapterPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
   renderDiscussion?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** Share and report actions require a current chapter read by the online host. */
@@ -223,6 +225,7 @@ type ViewProps = Pick<
   | 'renderRecovery'
   | 'renderProgress'
   | 'renderCheckpoint'
+  | 'renderBookmarks'
   | 'renderDiscussion'
   | 'renderChapterActions'
 > & {
@@ -246,6 +249,7 @@ function BookReaderView({
   renderRecovery,
   renderProgress,
   renderCheckpoint,
+  renderBookmarks,
   renderDiscussion,
   renderChapterActions,
   focusOwner,
@@ -258,7 +262,6 @@ function BookReaderView({
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLElement>(null);
   const article = useRef<HTMLElement>(null);
-  const chapterNavigation = useRef<HTMLElement>(null);
   const rows = useRef(new Map<string, HTMLElement>());
   const intent = useMemo<{ current: { owner: Element | null } | null }>(
     () => ({ current: focusOwner === undefined ? null : { owner: focusOwner } }),
@@ -274,7 +277,7 @@ function BookReaderView({
     selectedRelease &&
     page?.currentReleaseRevisionId &&
     selectedRelease !== page.currentReleaseRevisionId;
-  const pinCheckpoint = page?.kind === 'chapter' && pinNavigation && !!renderCheckpoint;
+  const pinTools = page?.kind === 'chapter' && pinNavigation;
   const isPageCurrent = useCallback(
     () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
     [reader, state],
@@ -347,11 +350,11 @@ function BookReaderView({
     return () => cancelAnimationFrame(frame);
   }, [reader, state]);
   useLayoutEffect(() => {
-    // Wrapped release actions can push the entire opening below the fold. Leave room for
-    // text before arming the private restore, without overriding a passage or a prior scroll.
+    // Long titles and download controls can push the opening below the fold.
+    // Leave room for text without overriding a passage or a prior scroll.
     const body = article.current;
-    if (!body || offline || !isPageCurrent() || window.scrollY || window.location.hash) return;
-    const nav = chapterNavigation.current;
+    if (!body || !isPageCurrent() || window.scrollY || window.location.hash) return;
+    const nav = body.parentElement?.querySelector<HTMLElement>(':scope > [data-slot="chapter-footer"]');
     const first = body.querySelector('[data-block-id]');
     if (!nav || !first) return;
     // Sticky chapter navigation sits immediately above the shell's measured phone bar.
@@ -366,7 +369,7 @@ function BookReaderView({
     const opening = first.getBoundingClientRect();
     const overflow = opening.top + Math.min(opening.height, available / 4) + 16 - available;
     if (overflow > 0) window.scrollBy({ top: overflow, behavior: 'instant' });
-  }, [isPageCurrent, offline]);
+  }, [isPageCurrent]);
   useLayoutEffect(() => checkpointPosition.connect(), [checkpointPosition]);
   const chapterReturn = useChapterReturn(
     !offline && page?.kind === 'chapter' && state.state === 'ready' ? page : null,
@@ -554,6 +557,39 @@ function BookReaderView({
         pinned={pinNavigation}
       />
     ) : null;
+  const contentsLink =
+    page?.kind === 'chapter' &&
+    !offline &&
+    destination(
+      contentsReturn && sameBookLanguagePreference(contentsReturn.languagePreference, page.address.languagePreference)
+        ? contentsReturn
+        : page.contents,
+      <>
+        <List aria-hidden="true" className="size-4 shrink-0" />
+        {labels.contents}
+      </>,
+      { appearance: 'tool', movement: 'exact' },
+    );
+  const offers =
+    !offline && (page || state.state === 'idle' || state.state === 'loading')
+      ? typeof publicationActions === 'function'
+        ? publicationActions(chapterReturn.leave)
+        : publicationActions
+      : null;
+  const checkpoint =
+    page && renderCheckpoint ? (
+      <ProgressRegion
+        key={JSON.stringify(page.address)}
+        unavailable={m.book_reader_progress_unavailable({}, options)}
+      >
+        <CheckpointOwner
+          render={renderCheckpoint}
+          page={page}
+          current={isPageCurrent}
+          position={checkpointPosition}
+        />
+      </ProgressRegion>
+    ) : null;
   const outline = (
     <BookOutlineView
       reader={reader}
@@ -594,9 +630,14 @@ function BookReaderView({
         }
         identity={
           page && !rootPage && page.publicationTitle !== title ? (
-            <p className="flex min-w-0 items-start gap-2 text-sm font-medium leading-relaxed">
+            <p className="flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed">
               <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <bdi>{page.publicationTitle}</bdi>
+              {page.kind === 'chapter' && page.language && (
+                <bdi className="text-muted-foreground">
+                  {m.book_reader_language_served({ language: page.language }, options)}
+                </bdi>
+              )}
             </p>
           ) : null
         }
@@ -610,94 +651,86 @@ function BookReaderView({
             />
           ) : null
         }
-        controls={
-          <>
-            {!offline && (page || state.state === 'idle' || state.state === 'loading')
-              ? typeof publicationActions === 'function'
-                ? publicationActions(chapterReturn.leave)
-                : publicationActions
-              : null}
-            {page?.kind === 'chapter' ? (
-              <div
-                data-book-reader-tools
-                className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-1 gap-y-1 border-y py-1 wrap-anywhere"
-                onKeyDown={dismissReadingDisclosure}
-              >
-                {!offline &&
-                  destination(
-                    contentsReturn &&
-                      sameBookLanguagePreference(contentsReturn.languagePreference, page.address.languagePreference)
-                      ? contentsReturn
-                      : page.contents,
-                    <>
-                      <List aria-hidden="true" className="size-4 shrink-0" />
-                      {labels.contents}
-                    </>,
-                    { appearance: 'tool', movement: 'exact' },
-                  )}
-                <BookDisplaySettings {...display} locale={locale} />
-                {!offline && languageSource && (
-                  <BookLanguageControls
-                    source={languageSource}
-                    page={page}
-                    current={isPageCurrent}
-                    navigate={changeLanguage}
-                    locale={locale}
-                  />
-                )}
-                {state.state === 'ready' ? (
-                  <ChapterFind
-                    key={JSON.stringify(page.address)}
-                    article={article}
-                    current={isPageCurrent}
-                    locale={locale}
-                  />
-                ) : null}
-                {!offline ? renderDiscussion?.(page, isPageCurrent) : null}
-                {!offline && state.state === 'ready' ? renderChapterActions?.(page, isPageCurrent) : null}
-                <Button
-                  size="sm"
-                  className={cn(readingControl, 'ms-auto min-w-8 gap-2 px-2 text-muted-foreground')}
-                  variant="ghost"
-                  title={
-                    pinNavigation ? m.book_reader_hide_controls({}, options) : m.book_reader_show_controls({}, options)
-                  }
-                  onClick={() => display.change({ navigation: pinNavigation ? 'flow' : 'pinned' })}
-                >
-                  {pinNavigation ? (
-                    <PinOff aria-hidden="true" className="size-4 shrink-0" />
-                  ) : (
-                    <Pin aria-hidden="true" className="size-4 shrink-0" />
-                  )}
-                  <span className="sr-only">
-                    {pinNavigation
-                      ? m.book_reader_hide_controls({}, options)
-                      : m.book_reader_show_controls({}, options)}
-                  </span>
-                </Button>
-              </div>
-            ) : null}
-          </>
-        }
+        controls={page?.kind !== 'chapter' ? offers : null}
         readingPosition={
-          page && renderCheckpoint ? (
-            <ProgressRegion
-              key={JSON.stringify(page.address)}
-              unavailable={m.book_reader_progress_unavailable({}, options)}
-            >
-              <CheckpointOwner
-                render={renderCheckpoint}
-                page={page}
-                current={isPageCurrent}
-                position={checkpointPosition}
-              />
-            </ProgressRegion>
-          ) : null
+          page?.kind === 'chapter' ? (
+            <>
+              {checkpoint}
+              {!checkpoint && contentsLink}
+              <details
+                key={JSON.stringify(page.address)}
+                data-slot="chapter-tools"
+                className="group/tools ms-auto min-w-0 open:basis-full"
+                onToggle={(event) => {
+                  const tools = event.currentTarget;
+                  if (event.target !== tools || tools.open) return;
+                  // Closing Tools also cancels pending bookmark navigation. Keep forms mounted.
+                  for (const child of tools.querySelectorAll<HTMLDetailsElement>(':scope > div > details[open]'))
+                    child.open = false;
+                }}
+              >
+                <NativeDisclosureSummary className="ui-control-sm ms-auto flex w-fit items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10">
+                  <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 group-open/tools:hidden" />
+                  <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/tools:block" />
+                  {m.book_reader_tools({}, options)}
+                </NativeDisclosureSummary>
+                <div className="flex min-w-0 flex-wrap items-center gap-1 border-t py-1">
+                  {checkpoint && contentsLink}
+                  <BookDisplaySettings {...display} locale={locale} />
+                  {!offline && languageSource && (
+                    <BookLanguageControls
+                      source={languageSource}
+                      page={page}
+                      current={isPageCurrent}
+                      navigate={changeLanguage}
+                      locale={locale}
+                    />
+                  )}
+                  {state.state === 'ready' ? (
+                    <ChapterFind
+                      key={JSON.stringify(page.address)}
+                      article={article}
+                      current={isPageCurrent}
+                      locale={locale}
+                    />
+                  ) : null}
+                  {renderBookmarks && !offline && state.state === 'ready' && (
+                    <ProgressRegion unavailable={m.book_reader_progress_unavailable({}, options)}>
+                      <CheckpointOwner
+                        render={renderBookmarks}
+                        page={page}
+                        current={isPageCurrent}
+                        position={checkpointPosition}
+                      />
+                    </ProgressRegion>
+                  )}
+                  <Button
+                    size="sm"
+                    className={cn(readingControl, 'ms-auto min-w-8 gap-2 px-2 text-muted-foreground')}
+                    variant="ghost"
+                    onClick={() => display.change({ navigation: pinNavigation ? 'flow' : 'pinned' })}
+                  >
+                    {pinNavigation ? (
+                      <PinOff aria-hidden="true" className="size-4 shrink-0" />
+                    ) : (
+                      <Pin aria-hidden="true" className="size-4 shrink-0" />
+                    )}
+                    <span>
+                      {pinNavigation
+                        ? m.book_reader_hide_controls({}, options)
+                        : m.book_reader_show_controls({}, options)}
+                    </span>
+                  </Button>
+                  {offers}
+                </div>
+              </details>
+            </>
+          ) : checkpoint
         }
         busy={state.state === 'loading'}
         locale={locale}
         readingMode={pinNavigation ? 'pinned' : 'flow'}
-        pinReadingPosition={pinCheckpoint}
+        pinReadingPosition={pinTools}
         mobileToolsHidden={mobileToolsHidden}
       >
         {page?.kind === 'chapter' ? (
@@ -723,7 +756,7 @@ function BookReaderView({
                   {...(!offline && state.state === 'ready' ? { renderExtension: renderBookAtlas } : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}
-                  pinDocumentTools={!pinCheckpoint}
+                  pinDocumentTools={!pinTools}
                   readerIdentity={state}
                   isReaderCurrent={isPageCurrent}
                   wideVisitKey={JSON.stringify(page.address)}
@@ -732,6 +765,15 @@ function BookReaderView({
                 />
               </AtlasDisclosureProvider>
             </article>
+            {!offline && (renderDiscussion || renderChapterActions) ? (
+              <div
+                data-book-reader-tools
+                className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-2 border-t pt-2 empty:hidden"
+              >
+                {renderDiscussion?.(page, isPageCurrent)}
+                {state.state === 'ready' ? renderChapterActions?.(page, isPageCurrent) : null}
+              </div>
+            ) : null}
             {!offline && state.state === 'ready' && page.manuscript && isLocale(locale) ? (
               <div className="contents" onClick={chapterReturn.followReference}>
                 <ChapterManuscriptDetails
@@ -744,9 +786,9 @@ function BookReaderView({
             ) : null}
             {renderProgress ? (
               <NativeDisclosure
-                className="mx-auto w-full max-w-3xl border-t"
+                className="mx-auto w-full max-w-3xl border-t [&:has(>div:empty)]:hidden"
                 onKeyDown={dismissReadingDisclosure}
-                label={m.book_reader_progress_review({}, options)}
+                label={m.book_reader_library_progress({}, options)}
               >
                 <ProgressRegion
                   key={JSON.stringify(page.address)}
@@ -758,8 +800,8 @@ function BookReaderView({
             ) : null}
             {!offline ? (
               <nav
-                ref={chapterNavigation}
                 data-book-reader-tools
+                data-slot="chapter-footer"
                 aria-label={m.book_reader_navigation({}, options)}
                 className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)] items-stretch gap-1 bg-background pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
               >
@@ -786,6 +828,7 @@ function BookReaderView({
             ) : (
               <div
                 data-book-reader-tools
+                data-slot="chapter-footer"
                 className={cn(
                   'mx-auto w-full max-w-3xl bg-background pb-[env(safe-area-inset-bottom)]',
                   pinNavigation && 'sticky bottom-[var(--bottom-nav-height,0px)] z-10',
@@ -975,14 +1018,14 @@ function Contents({
   ) : null;
 }
 
-function CheckpointOwner({
+function CheckpointOwner<Page extends BookPage>({
   render,
   page,
   current,
   position,
 }: {
-  render: NonNullable<HostedBookReaderProps['renderCheckpoint']>;
-  page: BookPage;
+  render: (page: Page, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
+  page: Page;
   current: () => boolean;
   position: ReaderPassagePosition;
 }) {

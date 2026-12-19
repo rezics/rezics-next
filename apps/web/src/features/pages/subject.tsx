@@ -15,7 +15,8 @@ import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
-import { AboutPost } from '../../about-post';
+import { AboutPost, AboutPostProvider } from '../../about-post';
+import { subjectIntroduction } from '../../subject/about-selection';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
@@ -1781,6 +1782,16 @@ export function SubjectPage({
     detailTop && read && !page.account && !read.account
       ? { kind: 'subject' as const, id: read.subject.id, context: read.subject.context }
       : undefined;
+  const introduction = useMemo(
+    () => (detailTop && read && !read.account ? subjectIntroduction(page, read.subject, locale, contentLanguage) : undefined),
+    [detailTop, page, read?.subject, read?.account, locale, contentLanguage],
+  );
+  const aboutArticle = aboutOwner && introduction && (
+    <AboutPost
+      owner={aboutOwner}
+      title={m.subject_about_article({ title: subjectPageTitle(page, locale) }, { locale: locale as never })}
+    />
+  );
   const gameGalleryHref = viewHref('gallery');
   const gameOverview =
     readingDomain === 'game' && read && semanticProfiles?.gameReader ? (
@@ -1989,12 +2000,7 @@ export function SubjectPage({
         )}
       >
         {gameBody}
-        {aboutOwner && !gameBody && (
-          <AboutPost
-            owner={aboutOwner}
-            title={m.subject_about_article({ title: subjectPageTitle(page, locale) }, { locale: locale as never })}
-          />
-        )}
+        {!gameBody && !bookParts && aboutArticle}
         {!header && gameBody && (
           <>
             {bar}
@@ -2374,6 +2380,7 @@ export function SubjectPage({
                 <BookOverviewSections>
                   {bookParts ? (
                     <>
+                      {aboutArticle}
                       {bookRead?.subject.type === 'schema:BookSeries' && (
                         <LiterarySeriesPreview
                           page={page}
@@ -2647,9 +2654,13 @@ export function SubjectPage({
     ) : (
       surface
     );
-  return workVisit && page.context?.population.kind !== 'realm' ? (
-    <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
-  ) : (
-    readingSurface
+  return (
+    <AboutPostProvider value={introduction}>
+      {workVisit && page.context?.population.kind !== 'realm' ? (
+        <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
+      ) : (
+        readingSurface
+      )}
+    </AboutPostProvider>
   );
 }

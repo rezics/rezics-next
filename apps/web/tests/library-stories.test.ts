@@ -210,7 +210,7 @@ test(
             await hero.getByRole('button', { name: own.library_collection_actions!, exact: true }).click();
             const menu = opened.page.getByRole('menu');
             await menu.waitFor();
-            expect(await menu.getByText(own.library_collection_edit!, { exact: true }).count()).toBe(0);
+            expect(await hero.getByText(own.library_collection_edit!, { exact: true }).count()).toBe(0);
             await opened.page.keyboard.press('Escape');
             await menu.waitFor({ state: 'hidden' });
           }
@@ -253,7 +253,7 @@ test(
         if (width === 390) {
           const sheet = subject.page.locator('[data-slot="drawer-content"]');
           await sheet.waitFor({ state: 'visible' });
-          await sheet.getByRole('button', { name: locale.library_subject_load_collections! }).waitFor();
+          await sheet.getByRole('heading', { name: locale.library_subject_chooser_heading! }).waitFor();
         } else {
           const popover = subject.page.getByRole('dialog', {
             name: locale.library_subject_add_collection!,
@@ -261,7 +261,7 @@ test(
           });
           await popover.waitFor({ state: 'visible' });
           expect(await subject.page.locator('[data-slot="drawer-content"]').count()).toBe(0);
-          await popover.getByRole('button', { name: locale.library_subject_load_collections!, exact: true }).waitFor();
+          await popover.getByRole('heading', { name: locale.library_subject_chooser_heading!, exact: true }).waitFor();
         }
       } finally {
         await subject.context.close();

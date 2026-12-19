@@ -145,6 +145,7 @@ export function WorkPartsOrderingBoard({
   const changed = includedOrderingChanges(drafts);
   const unsent = page.some((draft) => orderingChanged(draft) && !draft.command && !orderingLocked(draft));
   const unsealed = changed.some((draft) => !draft.command);
+  const retry = changed.some((draft) => draft.command && orderingUncertain(draft.result));
   const [discard, setDiscard] = useState(false);
   const discardCancel = useRef<HTMLButtonElement>(null);
   const discardTrigger = useRef<HTMLButtonElement>(null);
@@ -291,7 +292,11 @@ export function WorkPartsOrderingBoard({
           disabled={busy || !changed.length || (unsealed && review.status !== 'current')}
           onClick={onSubmit}
         >
-          {m.work_parts_order_submit({}, o)}
+          {retry
+            ? unsealed
+              ? m.work_parts_order_submit_mixed({}, o)
+              : m.work_parts_order_retry({}, o)
+            : m.work_parts_order_submit({}, o)}
         </Button>
         {unsent && (
           <Button

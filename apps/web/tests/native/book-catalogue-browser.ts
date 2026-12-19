@@ -28,10 +28,10 @@ export function exactSearchLink(page: Page, id: string): Locator {
 export async function assertAppliedSearch(page: Page, query: string, type: BookCatalogueType): Promise<void> {
   await browserExpect(page.locator(searchResultsSelector)).toBeVisible();
   const coverage = page.locator('[data-search-page] [data-search-coverage]');
-  // Search renders this disclosure from the completed response and retains the raw Type.
-  await browserExpect(coverage.locator('code'), 'executed Search query and Type').toHaveText([query, type], {
-    timeout: 20_000,
-  });
+  await browserExpect(coverage.locator('summary').first()).toBeVisible({ timeout: 20_000 });
+  if (query) await browserExpect(coverage).toContainText(query);
+  // Ordering resubmits the executed type even when the Filters draft has changed.
+  await browserExpect(page.locator('[data-search-order] input[name="type"]')).toHaveValue(type);
 }
 
 export function bookCatalogueStage(name: string, evidence: Record<string, unknown>): void {

@@ -10,7 +10,7 @@ import { realmOwnerRole, transferableOwner } from './owner-transfer.ts';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { AccessScope } from './scope';
-import { GrantList, identityName, subjectIdentity, subjectTitle, grantInterval, mayChangeGrant } from './grant-list';
+import { GrantList, identityName, subjectIdentity, subjectTitle, mayChangeGrant } from './grant-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -28,7 +28,7 @@ import {
   type Identity,
   type Subject,
 } from './data';
-import { GrantContents, GrantReview, PermissionExpansion } from './grant-review';
+import { GrantContents, GrantReview, PermissionExpansion, grantInterval } from './grant-review';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 import { AccessRecovery } from './recovery';
 

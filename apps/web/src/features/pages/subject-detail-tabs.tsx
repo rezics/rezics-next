@@ -37,7 +37,19 @@ type PanelProps = {
 
 // A large inverse directory can default to an empty role. Use a role already present on
 // this subject only when the destination declares the same property and direction.
-function populatedRole(page: SubjectPageData, overview: SubjectPageData) {
+function populatedRoles(page: SubjectPageData, overview: SubjectPageData) {
+  const windows = profileRelationWindows(overview);
+  return page.streams?.entries.filter(
+    (entry) =>
+      entry.direction === 'inverse' &&
+      windows.some(
+        ({ property, direction, status, valid, rows }) =>
+          direction === entry.direction && property === entry.property && status === 200 && valid && rows.length > 0,
+      ),
+  ) ?? [];
+}
+
+function populatedRole(page: SubjectPageData, roles: ReturnType<typeof populatedRoles>) {
   const directory = page.streams;
   if (!directory?.selected) return;
   const current = profileRelationWindows(page).find(({ node }) => node === directory.selected);
@@ -45,20 +57,14 @@ function populatedRole(page: SubjectPageData, overview: SubjectPageData) {
     !current?.valid ||
     current.status !== 200 ||
     !current.complete ||
+    current.cursor ||
+    current.next ||
+    current.count?.value ||
     current.rows.length ||
     current.caughtUp === false
   )
     return;
-  const windows = profileRelationWindows(overview);
-  return directory.entries.find(
-    (entry) =>
-      entry.node !== directory.selected &&
-      entry.direction === 'inverse' &&
-      windows.some(
-        ({ property, direction, status, valid, rows }) =>
-          direction === entry.direction && property === entry.property && status === 200 && valid && rows.length > 0,
-      ),
-  )?.node;
+  return roles.find((entry) => entry.node !== directory.selected)?.node;
 }
 
 function DetailPanel({
@@ -101,8 +107,8 @@ function DetailPanel({
     (!result.overview.views || result.overview.views.includes(view))
       ? result.page
       : undefined;
-  const preferred =
-    !node && page && (view === 'works' || view === 'appearances') ? populatedRole(page, overview) : undefined;
+  const roles = page && (view === 'works' || view === 'appearances') ? populatedRoles(page, overview) : [];
+  const preferred = !node && page && roles.length ? populatedRole(page, roles) : undefined;
   const properties = page && !preferred ? pageRelationProperties(page) : [];
   const definitions = useQuery({
     ...subjectRelationsQuery(properties, locale),
@@ -155,6 +161,8 @@ function DetailPanel({
       />
     );
   const baseHref = viewNavigationHref(navigation, view);
+  const shortcuts = roles.length > 1 && roles.some((role) => role.node === page.streams?.selected) ? roles : [];
+  const otherEntries = page.streams?.entries.filter((entry) => !shortcuts.includes(entry));
   const content = render({
     view,
     page,
@@ -168,14 +176,29 @@ function DetailPanel({
   });
   return (
     <LocalPanelPrefix value={'detail-' + view + '-'}>
-      {page.streams?.selected && page.streams.entries.length > 1 && (
+      {page.streams?.selected && shortcuts.length > 0 && (
+        <SubjectStreamDirectory
+          baseHref={baseHref}
+          streams={{ selected: page.streams.selected, entries: shortcuts }}
+          document={page.document}
+          locale={locale}
+          relations={definitions.data}
+        />
+      )}
+      {page.streams?.selected && page.streams.entries.length > 1 && !!otherEntries?.length && (
         <NativeDisclosure
-          className="mb-4"
-          label={view === 'works' ? m.subject_credit_role({}, options) : navigation.labels.names[view]}
+          className="my-3"
+          label={
+            shortcuts.length
+              ? m.subject_more_views({}, options)
+              : view === 'works'
+                ? m.subject_credit_role({}, options)
+                : navigation.labels.names[view]
+          }
         >
           <SubjectStreamDirectory
             baseHref={baseHref}
-            streams={page.streams}
+            streams={{ selected: page.streams.selected, entries: otherEntries }}
             document={page.document}
             locale={locale}
             relations={definitions.data}

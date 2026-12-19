@@ -536,6 +536,15 @@ the co-owned admission binding and the original caller's publication-before-comp
 cutover and operation outcome suites remain unchanged downstream proof. This composition grants no Accounts
 authority and supplies no legacy merge fallback.
 
+## Subject introductions
+
+[Long introductions](../../../../docs/subject-pages.md#long-introductions) use the ordinary candidate slot
+for `rezics:aboutPost`. The single proposal endpoint checks the exact published revision through Content
+for the caller and an anonymous reader before opening the Subject transaction. The command compares that
+observation with the target Subject, Post, revision and language. Compact creation and bulk submissions
+cannot place an introduction. Adoption requires accepted candidates with distinct languages in the same
+whole-slot replacement. A citation grants no Post access. Content still decides disclosure on each read.
+
 ## Subject community quotation candidates
 
 The Global reverse relation projection provides chronological candidates for `schema:Quotation` from its

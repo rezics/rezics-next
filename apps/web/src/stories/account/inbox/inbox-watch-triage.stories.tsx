@@ -175,7 +175,7 @@ function journey(view: View): Story {
         await expect(rows[1]).toHaveAttribute('data-unread', 'true');
         await expect(attempts[0]).toMatchObject({ accountId: 'alice', noticeId: 'reply-1' });
         if (view === 'mixed-previous') {
-          await userEvent.click(await canvas.findByRole('button', { name: m.inbox_load_more() }));
+          await userEvent.click(await canvas.findByRole('button', { name: m.inbox_next_page() }));
           await canvas.findByRole('link', { name: 'A useful update summary' });
           await userEvent.click(await canvas.findByRole('button', { name: m.inbox_previous_page() }));
           await expect(cursors).toEqual([null, 'opaque/+older==', null]);

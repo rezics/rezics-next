@@ -243,3 +243,26 @@ test('package requirements can constrain one exact dependency, independently of 
     code: 'out_of_range',
   });
 });
+
+test('introductions require a cited exact revision proposal on an existing Subject', () => {
+  const id = 'rezics:aboutPost';
+  const path = '/posts/0193d000-0000-7000-8000-000000002120/revisions/0193d000-0000-7000-8000-000000002140';
+  const proposal = (text: string, language = 'zh-Hant') => ({
+    property: { id },
+    value: { type: 'value', content: { text, language } },
+    references,
+  });
+  const check = (text: string, language?: string) =>
+    checkStatementInput(proposal(text, language), bundledRelease).violations;
+  expect(check(path)).toEqual([]);
+  for (const invalid of [path + '?head=true', path.split('/revisions')[0]!, '/en' + path, path.replace('0193', '-')])
+    expect(check(invalid).length).toBeGreaterThan(0);
+  expect(check(path, 'zh-hant').length).toBeGreaterThan(0);
+  for (const type of ['schema:Book', 'schema:VideoGame', 'schema:SoftwareApplication']) {
+    expect(bundledRelease.types[type]?.properties).toContain(id);
+    expect(
+      checkSubjectInput({ type, labels: { en: 'Work' }, statements: { [id]: [proposal(path)] } }, bundledRelease)
+        .violations,
+    ).toContainEqual({ pointer: '/statements/rezics:aboutPost', code: 'unsupported' });
+  }
+});

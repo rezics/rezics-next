@@ -1,3 +1,4 @@
+import { ImportReturn } from './presentation';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -28,7 +29,7 @@ function outcomeLabel(status: string, kind: 'score' | 'entry-state') {
 export function VndbSignedOut() {
   return (
     <Shell>
-      <p role="status">{m.library_bangumi_sign_in()}</p>
+      <p role="status">{m.library_vndb_sign_in()}</p>
     </Shell>
   );
 }
@@ -36,7 +37,8 @@ export function VndbSignedOut() {
 export function VndbUnavailable() {
   return (
     <Shell>
-      <p role="status">{m.library_bangumi_unavailable()}</p>
+      <p role="status">{m.library_vndb_unavailable()}</p>
+      <ImportReturn />
     </Shell>
   );
 }

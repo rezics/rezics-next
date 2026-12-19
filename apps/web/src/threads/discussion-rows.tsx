@@ -51,6 +51,7 @@ export function DiscussionRows({
               now={page.now}
               className="gap-1.5 text-[13px]"
               size="sm"
+              compact
             />
             {status ? (
               <QuestionStatus status={status} />

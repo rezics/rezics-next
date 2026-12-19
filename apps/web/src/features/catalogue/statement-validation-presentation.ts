@@ -1,3 +1,4 @@
+import { ABOUT_POST } from '@rezics/definitions/about-post';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import type { Violation } from '@rezics/definitions/validate';
 import { pickText } from '@rezics/composition';
@@ -46,6 +47,8 @@ function editableField(
     )
       return;
   }
+  if (part.property.id === ABOUT_POST && path.startsWith('/value'))
+    return path === '/value/content/language' ? 'language' : 'text';
   if (path === '/value' || path === '/value/type') return 'state';
   if (part.value.type !== 'value') return;
   if (definition.datatype === 'time') {
@@ -142,6 +145,13 @@ export function presentStatementViolations(
     const definition = part && release.properties[part.property.id];
     const field = part && editableField(part, definition, path);
     const property = pickText(definition?.labels ?? {}, locale).text;
+    if (part?.property.id === ABOUT_POST && field === 'text')
+      return {
+        id: `${id}-error-${index}`,
+        target: controlId(id, address, field),
+        label: [property, m.subject_about_link({}, o)].filter(Boolean).join(' · '),
+        instruction: m.subject_about_invalid({}, o),
+      };
     const fieldLabel =
       field === 'value' && definition?.datatype === 'url' ? m.correction_url({}, o) : field && labels[field];
     let hint = m.correction_error_uneditable({}, o);

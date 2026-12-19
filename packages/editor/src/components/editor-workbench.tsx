@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import type { Editor } from '@tiptap/core';
 import { Search, ListTree, Settings2, Ellipsis, Command as CommandIcon } from 'lucide-react';
-import { useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   defaultEditorKeyboardBindings,
   editorCommandIds,
@@ -44,7 +44,7 @@ import { ActionButton } from './editor-upstream/reactjs-tiptap-editor/action-but
 import { TooltipProvider } from '@rezics/ui/shadcn/tooltip';
 import { useEditorState } from '@tiptap/react';
 import { isInTable } from '@tiptap/pm/tables';
-import { tableCommands, runTableCommand, type TableCommandName } from './editor-table-commands.ts';
+import { canInsertSizedTable, tableCommands, runTableCommand, type TableCommandName } from './editor-table-commands.ts';
 import { tableControlLabels } from './editor-upstream/reactjs-tiptap-editor/table-labels.ts';
 import { editorWorkbenchLabels, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
@@ -123,6 +123,11 @@ export function EditorWorkbench({
   const emoji = useEditorEmojiPicker(editor, isCurrent, text.close, emojiPicker, onInvalidContent);
   const [findIntent, setFindIntent] = useState<EditorFindIntent | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreId = useId();
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const showMore = !toolbarHidden && preset !== 'compact';
+  const moreLabel = labels.moreTools ?? productControlLabels.moreTools;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [outlineOverride, setOutlineOverride] = useState<boolean>();
   const outlineOpen = outlineOverride ?? resolvedPreferences.outline;
@@ -177,12 +182,16 @@ export function EditorWorkbench({
       id: command.id,
       label: editorCommandLabel(labels, command.label),
       ...(command.keywords ? { keywords: command.keywords } : {}),
-      disabled: command.id === 'undo' ? !state.canUndo : command.id === 'redo' ? !state.canRedo : false,
+      disabled:
+        (command.id === 'undo' && !state.canUndo) ||
+        (command.id === 'redo' && !state.canRedo) ||
+        (command.id === 'table' && !canInsertSizedTable(editor)),
+      afterPaletteClose: ['link', 'image', 'table'].includes(command.id),
       active: command.active?.(editor) ?? false,
       run: () => {
         if (!isCurrent() || editor.view.composing) return false;
         const applied = command.id === 'table' ? onTable() : command.run(editor, onLink, onImage);
-        if (isCurrent() && !['link', 'image', 'table'].includes(command.id)) editor.view.focus();
+        if (isCurrent() && command.id !== 'image' && command.id !== 'table') editor.view.focus();
         return applied !== false;
       },
     }));
@@ -298,7 +307,7 @@ export function EditorWorkbench({
   return (
     <div
       data-slot="editor-workbench"
-      className={toolsCollapsed ? 'contents' : 'mb-3 flex min-w-0 flex-col gap-1 md:gap-3'}
+      className={toolsCollapsed ? 'contents' : 'mb-1 flex min-w-0 flex-col gap-1'}
       onKeyDown={(event) => {
         // These inputs can be nested in a publish form. Native composition still owns its Enter.
         if (
@@ -314,18 +323,37 @@ export function EditorWorkbench({
       }}
     >
       <div
-        className={toolsCollapsed ? 'hidden' : 'relative flex min-w-0 items-center gap-1 py-0.5 md:py-1'}
+        className={toolsCollapsed ? 'hidden' : '@container/utilities flex min-w-0 flex-wrap items-center gap-1'}
+        onKeyDown={(event) => {
+          if (
+            event.key !== 'Escape' ||
+            event.defaultPrevented ||
+            !event.currentTarget.contains(event.target as Node) ||
+            event.nativeEvent.isComposing ||
+            event.keyCode === 229 ||
+            !isCurrent() ||
+            editor.view.composing
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (moreOpen && showMore) {
+            setMoreOpen(false);
+            moreButton.current?.focus();
+          } else editor.view.focus();
+        }}
         role="group"
         aria-label={text.commandPalette}
       >
         <div
           data-slot="editor-utility-actions"
-          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain md:flex-wrap md:gap-1 md:overflow-visible max-md:[&>button]:size-11 max-md:[&>button]:shrink-0 max-md:[&>button]:px-0"
+          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11"
         >
           {preset !== 'compact' ? (
             <Button
               type="button"
               variant="ghost"
+              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
               aria-label={text.find}
               title={text.find}
               onClick={() => {
@@ -333,22 +361,24 @@ export function EditorWorkbench({
               }}
               aria-expanded={findIntent !== null}
             >
-              <Search data-icon="inline-start" />
-              <span className="hidden md:inline">{text.find}</span>
+              <Search aria-hidden="true" />
+              <span className="hidden @min-[44rem]/utilities:inline">{text.find}</span>
             </Button>
           ) : null}
           {!readOnly ? (
             <Button
               type="button"
               variant="ghost"
+              data-editor-commands
+              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
               aria-label={text.commandPalette}
               title={text.commandPalette}
               onClick={() => {
                 if (isCurrent()) setPaletteOpen(true);
               }}
             >
-              <CommandIcon data-icon="inline-start" />
-              <span className="hidden md:inline">{text.commandPalette}</span>
+              <CommandIcon aria-hidden="true" />
+              <span className="hidden @min-[44rem]/utilities:inline">{text.commandPalette}</span>
             </Button>
           ) : null}
           {!readOnly && !toolbarHidden ? (
@@ -363,6 +393,7 @@ export function EditorWorkbench({
             <Button
               type="button"
               variant="ghost"
+              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
               aria-label={text.outline}
               title={text.outline}
               onClick={() => {
@@ -374,11 +405,73 @@ export function EditorWorkbench({
               }}
               aria-expanded={outlineOpen && !findIntent}
             >
-              <ListTree data-icon="inline-start" />
-              <span className="hidden md:inline">{text.outline}</span>
+              <ListTree aria-hidden="true" />
+              <span className="hidden @min-[44rem]/utilities:inline">{text.outline}</span>
             </Button>
           ) : null}
           {!readOnly ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
+              aria-label={text.editorSettings}
+              title={text.editorSettings}
+              onClick={() => {
+                if (isCurrent()) setSettingsOpen(true);
+              }}
+            >
+              <Settings2 aria-hidden="true" />
+              <span className="hidden @min-[44rem]/utilities:inline">{text.editorSettings}</span>
+            </Button>
+          ) : null}
+        </div>
+        {!readOnly && showMore ? (
+          <Button
+            ref={moreButton}
+            type="button"
+            variant="ghost"
+            aria-label={moreLabel}
+            title={moreLabel}
+            aria-expanded={moreOpen}
+            aria-controls={moreId}
+            className="size-9 px-0 text-muted-foreground @min-[32rem]/utilities:w-auto @min-[32rem]/utilities:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (isCurrent()) setMoreOpen((open) => !open);
+            }}
+          >
+            <Ellipsis aria-hidden="true" />
+            <span className="hidden @min-[32rem]/utilities:inline">{moreLabel}</span>
+          </Button>
+        ) : null}
+        {!readOnly ? (
+          <div
+            id={moreId}
+            className={
+              moreOpen && showMore
+                ? 'flex max-h-[min(16rem,32dvh)] min-w-0 basis-full flex-wrap items-center gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-muted/20 p-2'
+                : 'hidden'
+            }
+          >
+            <DomainTextControls
+              editor={editor}
+              labels={labels}
+              isCurrent={isCurrent}
+              onCommands={acceptDomainActions}
+            />
+            <BlockActions editor={editor} labels={labels} isCurrent={isCurrent} onCommands={acceptBlockActions} />
+            <AuthorFormattingControls
+              editor={editor}
+              labels={labels}
+              isCurrent={isCurrent}
+              onCommands={acceptFormattingActions}
+            />
+            <EditorMediaControls
+              editor={editor}
+              labels={labels}
+              isCurrent={isCurrent}
+              onCommands={acceptMediaActions}
+            />
             <EditorBlockSourceControl
               editor={editor}
               profile={profile}
@@ -386,72 +479,9 @@ export function EditorWorkbench({
               labels={text}
               apply={labels.apply}
               cancel={labels.cancel}
-              showTrigger={preset !== 'compact' && !toolbarHidden}
+              showTrigger={showMore}
             />
-          ) : null}
-          {!readOnly ? (
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={text.editorSettings}
-              title={text.editorSettings}
-              onClick={() => {
-                if (isCurrent()) setSettingsOpen(true);
-              }}
-            >
-              <Settings2 data-icon="inline-start" />
-              <span className="hidden md:inline">{text.editorSettings}</span>
-            </Button>
-          ) : null}
-        </div>
-        {!readOnly ? (
-          <details
-            className="ms-auto shrink-0"
-            hidden={toolbarHidden || preset === 'compact'}
-            onKeyDown={(event) => {
-              const details = event.currentTarget;
-              if (
-                event.key !== 'Escape' ||
-                !details.open ||
-                !details.contains(event.target as Node) ||
-                event.nativeEvent.isComposing
-              )
-                return;
-              event.preventDefault();
-              details.open = false;
-              details.querySelector('summary')?.focus();
-            }}
-          >
-            <summary
-              title={labels.moreTools ?? productControlLabels.moreTools}
-              className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring md:min-h-8 [&::-webkit-details-marker]:hidden"
-              onMouseDown={(event) => event.preventDefault()}
-            >
-              <Ellipsis aria-hidden="true" className="size-4" />
-              <span className="sr-only md:not-sr-only">{labels.moreTools ?? productControlLabels.moreTools}</span>
-            </summary>
-            <div className="absolute end-0 z-20 mt-1 flex max-h-[min(26rem,60dvh)] w-max max-w-full flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-2 text-popover-foreground shadow-md">
-              <DomainTextControls
-                editor={editor}
-                labels={labels}
-                isCurrent={isCurrent}
-                onCommands={acceptDomainActions}
-              />
-              <BlockActions editor={editor} labels={labels} isCurrent={isCurrent} onCommands={acceptBlockActions} />
-              <AuthorFormattingControls
-                editor={editor}
-                labels={labels}
-                isCurrent={isCurrent}
-                onCommands={acceptFormattingActions}
-              />
-              <EditorMediaControls
-                editor={editor}
-                labels={labels}
-                isCurrent={isCurrent}
-                onCommands={acceptMediaActions}
-              />
-            </div>
-          </details>
+          </div>
         ) : null}
       </div>
       {pinned.length && !toolsCollapsed && !toolbarHidden && !readOnly ? (

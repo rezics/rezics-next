@@ -4,6 +4,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Plus } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useOperationAdmission } from '../kernel/exposure';
+import { usePrivateNoteEntry } from './note-entry';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -218,10 +219,9 @@ export function KnowledgeNavigationRoute({
   const renameCurrent = metadata === 'available' && rename === 'available' ? operations.current : undefined;
   const canStartDocument =
     !attached &&
-    notebookId === undefined &&
     access === 'available' &&
     canCreateChild &&
-    (create === 'available' || outline === 'available');
+    (notebookId ? metadata === 'available' : create === 'available' || outline === 'available');
   const notebookActions =
     !attached && notebookId && access === 'available' && (renameCurrent || trashOperations || restoreOperations) ? (
       <div className="min-w-0 space-y-3">
@@ -283,14 +283,20 @@ export function KnowledgeNavigationRoute({
       embedded={attached}
       notebookTitle={renamed?.source === operations ? renamed.title : notebookTitle}
       primaryAction={
-        canStartDocument ? (
-          <Link to="/knowledge/new" preload={false} className={buttonVariants({ className: knowledgeControl })}>
-            <Plus aria-hidden />
-            {m.knowledge_private_create_kind({}, { locale })}
-          </Link>
-        ) : (
-          collaborationActions
-        )
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {canStartDocument && (
+            <Link
+              to="/knowledge/new"
+              search={notebookId ? { rootNotebookId: notebookId } : {}}
+              preload={false}
+              className={buttonVariants({ className: knowledgeControl })}
+            >
+              <Plus aria-hidden />
+              {m.knowledge_private_create_kind({}, { locale })}
+            </Link>
+          )}
+          {collaborationActions}
+        </div>
       }
       actions={
         notebookActions ? (
@@ -312,13 +318,36 @@ export function KnowledgeNavigationRoute({
   if (!attached) return navigation;
   return (
     <section className="min-w-0 space-y-3" aria-label={m.knowledge_navigation_heading({}, { locale })}>
-      <h2 className="text-base font-semibold">{m.knowledge_navigation_heading({}, { locale })}</h2>
-      {create === 'available' ? (
-        <Link to="/knowledge/new" search={{ subjectId }} preload={false} className={knowledgeLink}>
-          {m.knowledge_private_create_kind({}, { locale })}
-        </Link>
-      ) : null}
+      <h2 className="text-base font-semibold">{m.rw_knowledge_notebooks({}, { locale })}</h2>
       {navigation}
     </section>
+  );
+}
+
+export function KnowledgeSubjectNoteAction({
+  subjectId,
+  locale,
+  citation,
+}: {
+  subjectId: string;
+  locale: string;
+  citation?: string;
+}) {
+  const session = useSession();
+  const canWriteNote = usePrivateNoteEntry();
+  if (session.state !== 'signed-in' || !session.subject || !session.csrfToken) return null;
+  if (!canWriteNote || !isKnowledgeId(subjectId)) return null;
+  return (
+    <Link
+      to="/knowledge/new"
+      search={{ subjectId, ...(citation ? { citation } : {}) }}
+      preload={false}
+      className={`${knowledgeLink} min-h-11 gap-1`}
+    >
+      <Plus aria-hidden className="size-4" />
+      {citation
+        ? m.knowledge_reference_note({}, { locale: locale as never })
+        : m.knowledge_private_create_kind({}, { locale: locale as never })}
+    </Link>
   );
 }

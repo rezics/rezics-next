@@ -91,10 +91,14 @@ export const WithSeparator: Story = {
 
 export const LongAndCjkText: Story = {
   render: () => (
-    <ButtonGroup aria-label="Edition" className="max-w-full flex-wrap">
+    <ButtonGroup aria-label="Edition" orientation="vertical" className="max-w-full">
       <ButtonGroupText>版本</ButtonGroupText>
-      <Button variant="outline">三體：地球往事（精裝版）</Button>
-      <Button variant="outline">The Three-Body Problem, anniversary hardcover</Button>
+      <Button variant="outline" className="ui-control">
+        三體：地球往事（精裝版）
+      </Button>
+      <Button variant="outline" className="ui-control">
+        The Three-Body Problem, anniversary hardcover
+      </Button>
     </ButtonGroup>
   ),
   async play({ canvasElement }) {

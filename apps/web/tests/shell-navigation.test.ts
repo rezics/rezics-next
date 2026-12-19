@@ -307,7 +307,9 @@ test.serial(
             await nav.getByRole('link', { name: copy.nav_home!, exact: true }).waitFor();
             if (signed) await nav.getByRole('link', { name: copy.nav_library!, exact: true }).waitFor();
             expect(await links.evaluateAll((a) => a.map((link) => link.getAttribute('href')))).toEqual(
-              signed ? [home, library] : [home],
+              signed
+                ? [home, `${home}/discover`, `${home}/discussions`, `${home}/feeds`, library]
+                : [home, `${home}/discover`, `${home}/discussions`],
             );
             const selected = nav.locator('[data-shell-primary-links] a[aria-current="page"]');
             if (href === home || signed)
@@ -341,6 +343,8 @@ test.serial(
           ['library_nav_collections', 'library/collections'],
           ['library_nav_following', 'library/following'],
           ['settings_heading', 'settings'],
+          ['studio_title', 'studio'],
+          ['nav_drafts', 'drafts'],
         ] as const) {
           const link = menu.getByRole('link', { name: copy[key]!, exact: true });
           await link.waitFor();
@@ -424,8 +428,9 @@ test.serial(
         const page = await open('/en/books', { viewport: phone, storageState: session });
         try {
           const tabs = page.getByRole('navigation', { name: copy.shell_phone_tabs!, exact: true });
-          const inbox = tabs.locator('a[href="/en/inbox"]');
+          const inbox = tabs.locator('a[href="/en/inbox"]:visible');
           await inbox.waitFor();
+          expect(await page.getByRole('banner').locator('a[href="/en/inbox"]:visible').count()).toBe(0);
           const unknown = inbox.getByRole('img', { name: copy.inbox_unread_unavailable!, exact: true });
           if (count === null) await unknown.waitFor();
           else {
@@ -434,7 +439,6 @@ test.serial(
             else {
               const text = copy.inbox_unread_count!.replace('{count}', count === 100 ? '99+' : String(count));
               await inbox.getByText(text, { exact: true }).waitFor({ state: 'attached' });
-              await page.getByLabel(copy.shell_new_activity!, { exact: true }).first().waitFor({ state: 'attached' });
             }
           }
         } finally {

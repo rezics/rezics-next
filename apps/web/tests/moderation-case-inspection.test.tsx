@@ -379,12 +379,9 @@ test('the first browser-prepared case enables review after connecting its admitt
         </QueryClientProvider>,
       ),
     );
-    const review = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.moderation_queue_review(),
-    );
-    expect(review?.disabled).toBe(false);
-    await act(async () => review!.click());
-    expect(review?.getAttribute('aria-expanded')).toBe('true');
+    const review = host.querySelector('form')!;
+    expect(review.getAttribute('aria-label')).toBe(m.moderation_queue_review());
+    expect(review.textContent).toContain(m.moderation_queue_dismiss_hint());
     const dismiss = [...host.querySelectorAll('button')].find(
       (button) => button.textContent === m.moderation_dismiss(),
     );
@@ -395,7 +392,7 @@ test('the first browser-prepared case enables review after connecting its admitt
       cache.setQueryData(['session'], { state: 'signed-in', subject, csrfToken: 'replacement-reader-token' });
     });
     expect(host.textContent).not.toContain(envelope.report.evidence);
-    expect(host.contains(review!)).toBe(false);
+    expect(host.contains(review)).toBe(false);
   } finally {
     await act(async () => root.unmount());
     controller.abort();

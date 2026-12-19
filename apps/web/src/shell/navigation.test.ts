@@ -32,6 +32,10 @@ test('global placement keeps Feeds and Library private without changing contextu
     ...[
       'shell.home',
       'shell.library',
+      'shell.browse',
+      'content.discussions',
+      'library.discover-collections',
+      'shell.studio',
       'shell.feeds',
       'shell.orders',
       'shell.inbox',
@@ -41,8 +45,8 @@ test('global placement keeps Feeds and Library private without changing contextu
       id,
       order,
       kind: 'navigation' as const,
-      group: 'primary' as const,
-      href: `/${id}` as const,
+      group: id === 'library.discover-collections' ? ('primary' as const) : ('personal' as const),
+      href: id === 'library.import' ? ('/library/import' as const) : (`/${id}` as const),
       label: id,
       signedIn: id === 'shell.library' || id === 'shell.feeds',
     })),
@@ -50,15 +54,25 @@ test('global placement keeps Feeds and Library private without changing contextu
   ]);
   expect(navigationForPlacement(entries, 'global-sidebar', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.home',
+    'shell.browse',
+    'content.discussions',
     'shell.feeds',
     'shell.library',
   ]);
   for (const session of ['unknown', 'signed-out', 'unavailable'] as const)
-    expect(navigationForPlacement(entries, 'global-sidebar', session).map(({ id }) => id)).toEqual(['shell.home']);
+    expect(navigationForPlacement(entries, 'global-sidebar', session).map(({ id }) => id)).toEqual([
+      'shell.home',
+      'shell.browse',
+      'content.discussions',
+    ]);
+  expect(navigationForPlacement(entries, 'utilities', 'signed-out').map(({ id }) => id)).toEqual([
+    'library.discover-collections',
+  ]);
+  expect(navigationForPlacement(entries, 'account-work', 'signed-in').map(({ id }) => id)).toEqual(['shell.studio']);
+  expect(navigationForPlacement(entries, 'library-tools', 'signed-in').map(({ id }) => id)).toEqual(['library.import']);
   expect(navigationForPlacement(entries, 'contextual', 'signed-in')).toBe(entries);
   expect(navigationForPlacement(entries, 'account-tools', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.orders',
-    'library.import',
     'zone.editor',
   ]);
 });

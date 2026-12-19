@@ -117,6 +117,7 @@ export const BookPageReturn: Story = {
     const moreName = { name: m.search_more() };
     await page.findByRole('link', moreName);
     // Storybook's Tab simulation can stall on a nested summary inside the closed coverage disclosure.
+    await userEvent.click(page.getByText(m.search_context_about()));
     const refreshName = { name: m.search_context_refresh() };
     const refresh = page.queryByRole('button', refreshName) ?? page.getByRole('link', refreshName);
     refresh.focus();

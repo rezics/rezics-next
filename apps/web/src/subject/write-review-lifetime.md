@@ -4,7 +4,9 @@ The review composer’s `ReviewPlaceChooser` captures the current QueryClient se
 locale and mounted return address.
 A visit uses a successful signed-in record with a reader Subject. A missing CSRF token permits read-only preparation.
 
-My Realms reads one native membership page per deliberate request. The server supplies the reader Subject and a
+My Realms reads one native membership page per deliberate request. Empty pages with a continuation keep
+More Realms available. Later pages offer a return to the first page. Escape closes the chooser and restores focus to Change
+destination without navigating. The server supplies the reader Subject and a
 SHA-256 CSRF fingerprint from the same Request that prepared the native read. The browser compares those values
 against its visit before exposing choices. The initial link opens the place admitted by the review list.
 Changing to Global or another Realm uses the router so the current draft can block departure.

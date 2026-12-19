@@ -51,7 +51,7 @@ test('Character classification correction reviews two changed fields, copies evi
     .getByRole('button', { name: 'Open this field', exact: true })
     .click();
   await source.getByRole('textbox', { name: 'URL', exact: true }).fill(`${fixture.citation}/repaired`);
-  await ui(scope.getByRole('button', { name: 'Submit included changes or retry unresolved' })).toBeDisabled();
+  await ui(scope.getByRole('button', { name: 'Submit changes' })).toBeDisabled();
   await reviewButton.click();
   await fixture.stack.flushKernelRequests();
   await submitClassifications(scope, 2);

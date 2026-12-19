@@ -139,6 +139,7 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections']);
   expect(model.overflow).toEqual([]);
   expect(model.tools.map((entry) => entry.id)).toContain('progress');
+  expect(model.tools.find((entry) => entry.id === 'history')?.href).toBe('/en/library/history?returnTo=%2Fen%2Flibrary');
 });
 
 test('exploration stays reachable independently of reading sessions and collection availability', () => {

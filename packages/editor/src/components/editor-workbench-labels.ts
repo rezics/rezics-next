@@ -34,12 +34,12 @@ export const editorWorkbenchLabels = {
 
 export const editorSourceLabels = {
   editBlockSource: 'Edit block Markdown',
-  sourceDescription: 'Edit one block using bold, italic, inline code, or a code fence. Other blocks stay unchanged.',
+  sourceDescription: 'Edit one block with bold, italic, inline code or a code fence. Other blocks stay unchanged.',
   sourceInput: 'Block Markdown source',
   sourceScripts: 'Enable ^superscript^ and ~subscript~ before editing',
   sourceUnavailable:
-    'This selection cannot round-trip as Markdown. Choose one supported top-level paragraph, heading, or code block.',
-  sourceInvalid: 'Use one block of the same kind and supported formatting. No changes were applied.',
+    'Select one top-level paragraph, heading or code block that can be edited as Markdown without losing formatting.',
+  sourceInvalid: 'Keep the same block type and use supported formatting. No changes were applied.',
   sourceStale: 'The document changed while this was open. Copy your source or reopen the block to try again.',
 };
 

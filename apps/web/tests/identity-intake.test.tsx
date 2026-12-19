@@ -87,6 +87,7 @@ test('current intent replaces late matches and offers only deliberate navigation
   const user = userEvent.setup({ document, delay: null });
   function Harness() {
     const [intent, setIntent] = useState<IdentityIntakeInput | null>(initial);
+    const [confirmed, setConfirmed] = useState(false);
     const [version, setVersion] = useState(0);
     updateIntent = (next) => {
       setIntent(next);
@@ -105,16 +106,19 @@ test('current intent replaces late matches and offers only deliberate navigation
         typeLabel: 'Book',
         typeCurrent: true,
         disabled: false,
-        confirmed: false,
+        confirmed,
         confirmedUnverified: false,
-        onContinue: (key, unverified) => continues.push({ key, unverified }),
-        onClear: () => {},
+        onContinue: (key, unverified) => {
+          setConfirmed(true);
+          continues.push({ key, unverified });
+        },
+        onClear: () => setConfirmed(false),
         onRefreshType: () => {},
         inputId: 'intake-query',
         read,
       }),
       createElement('input', { id: 'intake-query' }),
-      createElement('button', { id: 'create-subject-submit' }, 'Create'),
+      createElement('button', { id: 'create-subject-submit', disabled: !confirmed }, 'Create'),
     );
   }
   const canvas = () => within(host);
@@ -138,14 +142,18 @@ test('current intent replaces late matches and offers only deliberate navigation
     await act(async () => user.click(canvas().getByRole('button', { name: m.identity_intake_continue() })));
     expect(continues).toEqual([{ key: identityIntentKey(current, 1, 'alice'), unverified: false }]);
 
-    await act(async () => user.click(canvas().getByRole('button', { name: m.identity_intake_return() })));
-    expect(window.document.activeElement?.id).toBe('intake-query');
+    const create = canvas().getByRole('button', { name: 'Create' });
+    expect(create.matches(':disabled')).toBe(false);
     await act(async () => user.click(canvas().getByRole('button', { name: m.identity_intake_search() })));
     await canvas().findByRole('alert');
+    expect(create.matches(':disabled')).toBe(true);
     expect(canvas().getByRole('alert').textContent).toBe(m.identity_intake_unavailable());
     expect(canvas().queryByText(m.identity_intake_empty())).toBeNull();
     await act(async () => user.click(canvas().getByRole('button', { name: m.identity_intake_unverified() })));
     expect(continues[1]).toEqual({ key: identityIntentKey(current, 1, 'alice'), unverified: true });
+
+    await act(async () => user.click(canvas().getByRole('button', { name: m.identity_intake_return() })));
+    expect(window.document.activeElement?.id).toBe('intake-query');
 
     for (const incomplete of [null, { ...current, language: ' ' }, { ...current, q: ' ' }]) {
       await act(async () => updateIntent(incomplete));

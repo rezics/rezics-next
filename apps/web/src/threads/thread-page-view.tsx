@@ -762,7 +762,7 @@ export function ThreadPage() {
             readerSubject={subject}
             Post={ThreadReadingPost}
             signedOut={
-              <SignInPrompt returnTo={`${returnTo.split('#')[0]}#reply`} label={m.threads_sign_in_to_reply()} />
+              <SignInPrompt compact returnTo={`${returnTo.split('#')[0]}#reply`} label={m.threads_sign_in_to_reply()} />
             }
             personal={personal}
             session={session}

@@ -326,8 +326,13 @@ test('sending and uncertain publication replay the same frozen intent without re
     await act(async () => {
       await f.observeLater();
     });
-    expect(getByRole(view.host, 'region', { name: m.studio_article_current() }).textContent).toContain('later');
-    expect(view.host.textContent).toContain(m.studio_release_receipt({ revision: 'published' }));
+    const current = getByRole(view.host, 'region', { name: m.studio_article_current() });
+    const later = await openResourceDetails(current, m.studio_revision_exact());
+    expect(later.textContent).toContain('later');
+    await closeResourceDetails(later);
+    const receipt = await openResourceDetails(view.host, m.studio_revision_exact());
+    expect(receipt.textContent).toContain(m.studio_release_receipt({ revision: 'published' }));
+    await closeResourceDetails(receipt);
     expect(f.controller.snapshot().published?.readbackSelection?.revision.exact.revisionId).toBe('published');
     expect(f.controller.snapshot().selected?.source.revision.exact.revisionId).toBe('later');
     expect(f.unused).not.toHaveBeenCalled();

@@ -38,7 +38,8 @@ import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
 import { CollectionSavedLinks } from '../favorites/collection-links';
 import type { CollectionPageOrder } from './collection-page-order';
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
+import { savedQueryReturnTo } from './saved-query-management/return-to';
+import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
@@ -128,7 +129,7 @@ import {
 } from './collection-member-edit-plan';
 import { CollectionMetadataHistory } from './collection-metadata-history-view';
 import { collectionPublicOrigin } from './collection-page-head';
-import { VisibilityField } from './collection-visibility-field';
+import { VisibilityField, visibilityLabel } from './collection-visibility-field';
 
 export { VisibilityField } from './collection-visibility-field';
 
@@ -1470,7 +1471,7 @@ function CollectionPageLifetime({
         setDeleteFailure(result.reason === 'conflict' ? m.library_collection_conflict() : writeMessage(result));
         return;
       }
-      window.location.assign(`/${getLocale()}/library/collections`);
+      window.location.assign(savedQueryReturnTo(returnTo, getLocale()));
     } catch {
       if (isCurrent()) setDeleteFailure(m.error_message());
     } finally {
@@ -1626,6 +1627,15 @@ function CollectionPageLifetime({
       >
         {!editing ? (
           <>
+            {returnTo ? (
+              <a
+                className="ui-control inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                href={savedQueryReturnTo(returnTo, getLocale())}
+              >
+                <ArrowLeftIcon className="size-4" aria-hidden="true" />
+                {m.library_collections_heading()}
+              </a>
+            ) : null}
             <CollectionHeader
               headingRef={readingHeading}
               collection={page}
@@ -1667,6 +1677,18 @@ function CollectionPageLifetime({
                       {m.library_collection_add_items()}
                     </Button>
                   ) : null}
+                  {ownerCurrent ? (
+                    <Button
+                      className="ui-control"
+                      data-collection-edit
+                      variant="outline"
+                      type="button"
+                      disabled={!hydrated || pending || adding}
+                      onClick={() => void beginEditing()}
+                    >
+                      {m.library_collection_edit()}
+                    </Button>
+                  ) : null}
                   {page.visibility === null ? (
                     <FollowTargetControl targetId={page.id} following={page.following} />
                   ) : null}
@@ -1675,18 +1697,9 @@ function CollectionPageLifetime({
                     target={{ kind: 'collection', id: page.id }}
                     labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
                     canonicalHref={collectionHref(page.id)}
+                    shareTitle={visibleVisibility === 'public' || visibleVisibility === 'unlisted' ? page.title : undefined}
                     sourceIsCurrent={() => mounted.current && admission.observed()}
                     extraEntries={[
-                      ...(ownerCurrent
-                        ? [
-                            {
-                              type: 'item' as const,
-                              label: m.library_collection_edit(),
-                              onSelect: beginEditing,
-                              disabled: !hydrated || pending || adding,
-                            },
-                          ]
-                        : []),
                       ...(followCountsHref
                         ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
                         : []),
@@ -1981,8 +1994,9 @@ function CollectionPageLifetime({
                 <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2" data-collection-page-selection>
                   {members.length > 1 ? (
                     <CollectionMemberFinder
-                      items={members.map(({ subject }, index) => ({
+                      items={members.map(({ subject, note }, index) => ({
                         position: index + 1,
+                        note: subject ? note : null,
                         title: subject
                           ? pageText(libraryTitleValue(subject.label), getLocale()).text || m.subject_value_unlabelled()
                           : m.library_subject_unavailable(),
@@ -2515,6 +2529,12 @@ function CollectionPageLifetime({
                 <h3 id="collection-save-heading" className="sr-only">
                   {m.library_collection_save()}
                 </h3>
+                <span className="me-auto text-sm text-muted-foreground">
+                  {draftPage.visibility && draftPage.visibility !== visibility && (
+                    <>{visibilityLabel(draftPage.visibility)} → </>
+                  )}
+                  {visibilityLabel(visibility)}
+                </span>
                 <Button
                   id="collection-primary-save"
                   className="ui-control min-w-0 flex-1 scroll-mt-4 sm:flex-none"

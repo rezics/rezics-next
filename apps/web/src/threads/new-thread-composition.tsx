@@ -265,6 +265,22 @@ function NewThreadEditor({
   ) : null;
   const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
+  const draftChoice = bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
+    <Field orientation="horizontal" className="me-auto min-h-10 w-auto min-w-0 gap-2" inert={!editable}>
+      <Checkbox
+        id={draftOptionId}
+        checked={accountDraft}
+        disabled={!editable}
+        onCheckedChange={(checked) => {
+          if (!lifetime.isEditable(ticket)) return;
+          setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
+        }}
+      />
+      <FieldLabel htmlFor={draftOptionId} className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal">
+        {m.thread_new_private_option()}
+      </FieldLabel>
+    </Field>
+  ) : null;
   const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>
       {review ? (
@@ -291,22 +307,6 @@ function NewThreadEditor({
           searchScope={searchScope}
         />
       )}
-      {admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
-        <Field orientation="horizontal">
-          <Checkbox
-            id={draftOptionId}
-            checked={accountDraft}
-            disabled={!editable}
-            onCheckedChange={(checked) => {
-              if (!lifetime.isEditable(ticket)) return;
-              setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
-            }}
-          />
-          <FieldLabel htmlFor={draftOptionId} className="min-w-0 cursor-pointer whitespace-normal">
-            {m.thread_new_private_option()}
-          </FieldLabel>
-        </Field>
-      ) : null}
       {!review && !accountDraft ? (
         <CommunityPollFields
           key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
@@ -330,8 +330,21 @@ function NewThreadEditor({
         <article
           className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
-          <header className={review ? 'min-w-0 space-y-3 border-b pb-4' : 'min-w-0 space-y-2'}>
-            {bound && origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
+          <header className="min-w-0 space-y-2">
+            {bound && (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 empty:hidden">
+                {origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
+                {!review && admitted ? (
+                  <ShellPathLink
+                    path="/drafts"
+                    href={`/${getLocale()}/drafts`}
+                    className="ui-control ms-auto inline-flex items-center text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    {m.nav_drafts()}
+                  </ShellPathLink>
+                ) : null}
+              </div>
+            )}
             <PageHeading className={review ? 'font-serif' : ''}>{heading}</PageHeading>
             {review && bound && origin.subjectRoot && (
               <p
@@ -410,6 +423,7 @@ function NewThreadEditor({
                   opening={{
                     review,
                     options,
+                    draftChoice,
                     retainedDraft: !bound,
                     context: !bound
                       ? heading

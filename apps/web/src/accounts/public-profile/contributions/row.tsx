@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
-import { Cover, ReadingDisclosureScope } from '@rezics/ui/cover';
+import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { DocumentValue, readableDocument } from '../../../features/pages/document-value';
 import type { OverviewValue } from '../../../features/pages/overview';
 import { isRecord } from '../../../features/pages/shared';
@@ -11,7 +11,6 @@ import { feedConversationActivity, formatConversationReplyCount } from '../../..
 import { threadLocation } from '../../../threads/thread-href';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { accountHref } from '../../../subject/subject-href';
-import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { locales, type Locale } from '../../../paraglide/runtime.js';
 import {
@@ -51,7 +50,7 @@ export const AUTHOR_CONTRIBUTION_CONTEXT_OWNER = 'Content: author_posts.list / a
 
 function ContextUnavailable({ locale }: { locale: Locale }) {
   return (
-    <p role="status" data-profile-context="unavailable" className="text-sm text-muted-foreground">
+    <p data-profile-context="unavailable" className="text-sm text-muted-foreground">
       {m.profile_contribution_context_unavailable({}, { locale })}
     </p>
   );
@@ -214,11 +213,6 @@ function ContributionVisit({
       {...(href ? { href } : {})}
       {...(kind === 'reply' ? { primaryLinkLabel: m.profile_contribution_open_post({ title }, options) } : {})}
       headingLevel={3}
-      context={
-        <span data-profile-contribution-kind={kind} className="font-medium text-foreground">
-          {href ? readingLabel(kind, locale) : feedCardKindLabel(kind, locale)}
-        </span>
-      }
       metadata={
         <div
           className="min-w-0 space-y-1"
@@ -226,7 +220,9 @@ function ContributionVisit({
           data-profile-contribution-occurrence={occurrence}
         >
           <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-            <span>{m.home_card_by({}, options)}</span>
+            <span data-profile-contribution-kind={kind} className="font-medium text-foreground">
+              {href ? readingLabel(kind, locale) : feedCardKindLabel(kind, locale)}
+            </span>
             {author?.handle ? (
               <a href={accountHref(locale, author.handle)} className={feedCardLinkClassName}>
                 <bdi>{authorName}</bdi>
@@ -254,11 +250,7 @@ function ContributionVisit({
           </span>
           {kind === 'review' ? (
             <>
-              {review ? (
-                <PublicReviewDetails key={disclosure} context={review} locale={locale} />
-              ) : (
-                <ContextUnavailable locale={locale} />
-              )}
+              {review ? <PublicReviewDetails key={disclosure} context={review} locale={locale} /> : null}
               {review?.citation && isRecord(review.citation) && review.citation.state === 'available' ? (
                 <p className="text-sm text-muted-foreground">
                   {m.profile_contribution_historical_citation({}, options)}
@@ -280,21 +272,6 @@ function ContributionVisit({
           ) : null}
         </div>
       }
-      visual={
-        author?.avatar ? (
-          <div className="w-12 overflow-hidden rounded-full">
-            <Cover
-              subject={{ id: author.id, title: authorName, types: [] }}
-              cover={author.avatar}
-              suitability={value.reader.suitability}
-              size="fill"
-              ratio="1:1"
-              src={coverSrc}
-              decorative
-            />
-          </div>
-        ) : undefined
-      }
       preview={
         <div ref={root} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
           {document ? (
@@ -302,6 +279,7 @@ function ContributionVisit({
               <DocumentValue document={document} lang={undefined} locale={locale} labels={value.labels} />
             </div>
           ) : null}
+          {kind === 'review' && !review ? <ContextUnavailable locale={locale} /> : null}
           {kind === 'reply' && key(item.threadId) ? (
             parent ? (
               <div className="min-w-0 border-s-2 ps-3 text-sm text-muted-foreground empty:hidden">

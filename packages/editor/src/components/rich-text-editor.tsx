@@ -1349,7 +1349,10 @@ export function RichTextEditor({
               : [];
           })
           .find((button) => button.getClientRects().length > 0);
-        const target = entry ?? container?.querySelector<HTMLButtonElement>('[data-reply-formatting]');
+        const target =
+          entry ??
+          container?.querySelector<HTMLButtonElement>('[data-reply-formatting]') ??
+          container?.querySelector<HTMLButtonElement>('[data-editor-commands]');
         if (target) {
           event.preventDefault();
           target.focus();
@@ -1419,7 +1422,6 @@ export function RichTextEditor({
         onTable={openTable}
         upload={hasUpload}
         docked={touchBarDocked}
-        touch={coarsePointer}
         preset={selectedPreset}
         embedded={!!reply}
         onFocusChange={setToolbarFocused}
@@ -1464,18 +1466,20 @@ export function RichTextEditor({
       }
     >
       {reply && editor && reply.mode !== 'quick' ? (
-        <div className="flex min-w-0 items-center gap-1 border-b border-border pe-2">
+        <div className="@container/reply flex min-w-0 items-center gap-1 border-b border-border pe-1">
           <div className="min-w-0 flex-1">{primaryToolbar}</div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="ui-control-sm my-1 max-w-[45%] text-muted-foreground whitespace-normal"
+            className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11"
+            aria-label={simpleReply ? reply.fullEditor : reply.quickReply}
+            title={simpleReply ? reply.fullEditor : reply.quickReply}
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => changeReplyMode(simpleReply ? 'full' : 'quick')}
           >
             {simpleReply ? <Maximize2 aria-hidden /> : <Minimize2 aria-hidden />}
-            {simpleReply ? reply.fullEditor : reply.quickReply}
+            <span className="hidden @min-[32rem]/reply:inline">{simpleReply ? reply.fullEditor : reply.quickReply}</span>
           </Button>
         </div>
       ) : (
@@ -1581,6 +1585,12 @@ export function RichTextEditor({
                         data-reply-formatting
                         aria-label={resolvedLabels.formatting}
                         aria-expanded={reply.mode === 'formatting'}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          focusEditor();
+                        }}
                         onPointerDown={(event) => event.preventDefault()}
                         onClick={() => changeReplyMode(reply.mode === 'quick' ? 'formatting' : 'quick')}
                       >
@@ -1649,6 +1659,7 @@ export function RichTextEditor({
             <MentionMenu
               key={`mention-${visit}`}
               editor={editor}
+              focused={editorFocused}
               source={lookupMention}
               handlers={mentionHandlers}
               handles={mentionHandles}
@@ -1663,6 +1674,7 @@ export function RichTextEditor({
             editor={editor}
             labels={resolvedLabels}
             upload={hasUpload}
+            focused={editorFocused}
             handlers={slashHandlers}
             onLink={openLink}
             onImage={openImage}
@@ -1670,23 +1682,18 @@ export function RichTextEditor({
             visit={visit}
             isCurrent={isCurrent}
           />
-          <SelectionMenu
-            key={`selection-${visit}`}
-            editor={editor}
-            labels={resolvedLabels}
-            linkRange={linkRange}
-            onLink={openLink}
-            onLinkClose={() => {
-              if (linkRange) closeLink(linkRange.id);
-            }}
-            container={menuContainer}
-            contextCommands={() => workbench.current?.selectionCommands() ?? []}
-            visible={toolbarMode !== 'fixed' && toolbarMode !== 'hidden' && !touchBarDocked}
-            isCurrent={isCurrent}
-            isRangeCurrent={isCurrentLinkRange}
-            onLinkUrlChange={updateLinkUrl}
-            focusEditor={focusEditor}
-          />
+          {!linkRange && toolbarMode !== 'fixed' && toolbarMode !== 'hidden' && !touchBarDocked ? (
+            <SelectionMenu
+              key={`selection-${visit}`}
+              editor={editor}
+              labels={resolvedLabels}
+              onLink={openLink}
+              container={menuContainer}
+              contextCommands={() => workbench.current?.selectionCommands() ?? []}
+              isCurrent={isCurrent}
+              focusEditor={focusEditor}
+            />
+          ) : null}
           <LinkMenu
             key={`link-${visit}`}
             editor={editor}
@@ -1701,7 +1708,6 @@ export function RichTextEditor({
             isRangeCurrent={isCurrentLinkRange}
             onUrlChange={updateLinkUrl}
             focusEditor={focusEditor}
-            rangeVisible={toolbarMode === 'fixed' || touchBarDocked}
           />
         </>
       ) : null}
@@ -1729,6 +1735,9 @@ export function RichTextEditor({
                 labels={resolvedLabels}
                 editable={editable}
                 actions={controls}
+                onReturn={() => {
+                  if (canUseEntry() && entry.phase === 'failed') focusEditor();
+                }}
                 onLocate={() => {
                   if (!editor || !canUseEntry() || editor.view.composing) return;
                   const { doc } = editor.state;

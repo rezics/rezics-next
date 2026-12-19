@@ -103,6 +103,13 @@ test('release field groups accept portable content and reject incompatible prope
     { ...cover, statement: command.statement },
     { ...command, statement: summary.statement },
     { ...command, statement: cover.statement },
+    {
+      ...command,
+      statement: statement('rezics:aboutPost', {
+        language: 'en',
+        text: '/posts/0193d000-0000-7000-8000-000000002120/revisions/0193d000-0000-7000-8000-000000002140',
+      }),
+    },
   ])
     expect(checkBatchWrite({ commands: [input] }, bundledRelease)).toContainEqual({
       pointer: '/commands/0/statement/property/id',

@@ -59,7 +59,8 @@ column. Reserve places for committed selections, then Book, Account and Person w
 page order. **Other result types** reveals the remaining links in place, including before hydration. Labels
 wrap in their own column. A single current destination has a check and `aria-current`. Multiple selections
 stay visible together with no single current link.
-If the metadata page lacks a selected type, retain its exact ID. Omit the group when only **All** would remain.
+If the metadata page lacks a selected type, keep its exact destination and show a numbered unavailable label.
+The applied filter details retain the ID. Omit the group when only **All** would remain.
 
 Each link replaces only the committed kinds and clears the hit cursor. Preserve all other Search fields, modified
 clicks and the existing history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
@@ -339,7 +340,9 @@ delay every first result, including queries without kind selections.
 
 General Search owns `/{locale}/search`. A direct visit, reload or browser traversal parses that page's
 bounded query string before starting a result read. Invalid addresses offer local repair. Specialized
-search routes retain their own addresses. Realm and Collection scope use the existing `filter` tree as one
+search routes retain their own addresses. Keep the release and character editors mounted inside Edit search.
+The summary follows the applied address while edits are pending. Invalid criteria open the editor, as do
+character work or role selections that need label resolution before a read. Realm and Collection scope use the existing `filter` tree as one
 request-only native leaf, `{realm:{id:UUID}}` or `{collection:{id:UUID}}`.
 Search addresses use the existing filter grammar's
 single resource leaf for scope; display labels never enter native authority. The ID is the only operand sent to
@@ -380,7 +383,10 @@ send a Global rating request or rerank a loaded preview. The existing native ret
 available for installed membership reads. The recorded Search stories demonstrate page wiring and response states;
 they are not native execution evidence.
 
-The header and History page share the per-reader document in `recent-history.ts`. Account sync discards local
+The expanded header history links to the full History page. Show scope, ordered languages and operator mode
+beside a query there so similar entries can be distinguished before replay. Offer discovery from an empty
+history only after a successful read. The header and History page share the per-reader document in
+`recent-history.ts`. Account sync discards local
 visits and pending commands at 90 days. The account document keeps scope references only. Current labels and
 actions come from the reader's admitted response. Local Recent keeps exact query text within global Search's
 512 UTF-8 bytes or native Recent's 256 UTF-16-unit bound,
@@ -389,7 +395,7 @@ Recent history reads at most two 20-row pages for its 32-row view; each nontermi
 malformed continuations keep accepted local history and pending changes until a fresh traversal succeeds. A native
 page is admitted only when every row matches the kernel entry, revision, date, identity and display contract.
 A query destination must match the exact query text, ordered languages, syntax and scope filter. History opens
-that query in the header on localized Home. A scope-only visit opens its own resource.
+that query on the localized Search page. A scope-only visit opens its own resource.
 Failed local writes remain in the memory fallback until a write succeeds. Observed durable removals and
 `localStorage.clear()` invalidate cached durable buckets, including inactive ones, while account labels remain
 native-hydrated. Keyboard removal focuses the next available row action, including one newly shown at the 5/32-row
@@ -425,8 +431,12 @@ entry, search, reader, locale and cursor. After a fresh read, focus returns once
 primary link and restores its previous viewport position. A missing or ambiguous match falls back to
 Results. Another interaction retires the handoff.
 
-Search keeps refresh and any catch-up warning in view. About these results holds the executed criteria,
-other index status and rating help on the Search page. Window navigation appears for continuation, history
+Keep the first two applied filters beside the edit controls. Expand the remainder in place. Number duplicate
+labels to match the exact operands in filter details. Show the current order above the rows. Expanding it
+reveals the order and rating selectors, help and Apply. A selected Realm rating basis opens this group
+so readiness and recovery remain visible. Search options holds the executed criteria, refresh, index status,
+sharing and an admitted dynamic collection action. Signed-out readers can sign in and return to that search.
+Keep any catch-up warning visible even while options are closed. Window navigation appears for continuation, history
 or recovery. A failed refresh can keep admitted rows beside a single recovery action. It never presents
 a failed read as an empty result.
 

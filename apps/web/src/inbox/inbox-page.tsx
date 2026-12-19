@@ -18,7 +18,7 @@ import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, Settings2 } from 'lucide-react';
+import { ArrowDown, ChevronDown, Settings2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -201,6 +201,7 @@ export function InboxRows({
   noticeDetailHref?: ((noticeId: string) => string) | undefined;
   renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
+  const listId = useId();
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
   const entries = inboxCatchUpEntries(page.items, groupConversations);
@@ -214,7 +215,7 @@ export function InboxRows({
         ref={listRef}
         data-inbox-rows=""
         aria-label={m.inbox_heading()}
-        className="mt-3 space-y-1 border-t pt-2"
+        className="mt-2 space-y-1 border-t pt-1"
         onClickCapture={(event: MouseEvent<HTMLOListElement>) => {
           const native = event.nativeEvent;
           if (
@@ -277,9 +278,11 @@ export function InboxRows({
           const retryNotice = uncertainNoticeId === item.id;
           const noticePending = pendingNoticeId === item.id;
           const confirmed = confirmedNoticeId === item.id && !item.unread;
+          const titleId = `${listId}-notice-${item.id}`;
           const chosenAction =
             onMarkSeen && (item.unread || retryNotice) ? (
               <NoticeAcknowledgement
+                describedBy={titleId}
                 state={noticePending ? 'pending' : retryNotice ? 'retry' : 'ready'}
                 message={retryNotice ? acknowledgementFailureMessage(noticeFailure, 'notice') : undefined}
                 waiting={retryNotice && noticeWaiting}
@@ -311,16 +314,16 @@ export function InboxRows({
               data-unread={item.unread}
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-2 py-3 focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-3"
             >
-              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 sm:gap-x-3">
                 <div data-content-item-slot="visual" className="flex w-7 justify-center">
                   {visual}
                 </div>
                 <div className="min-w-0 wrap-anywhere">
                   <div
                     data-content-item-slot="metadata"
-                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+                    className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
                   >
                     <span
                       data-notice-byline="true"
@@ -335,7 +338,7 @@ export function InboxRows({
                         </>
                       ) : null}
                     </span>
-                    <span aria-hidden="true">
+                    <span aria-hidden="true" className="text-xs">
                       <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />
                     </span>
                     {!href ? (
@@ -358,7 +361,8 @@ export function InboxRows({
                   <div data-content-item-slot="title">
                     {href ? <ListRowLink href={href} aria-label={primaryLinkLabel} /> : null}
                     <h2
-                      className={`mt-1 max-w-prose text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
+                      id={titleId}
+                      className={`mt-0.5 max-w-prose text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
                     >
                       {text}
                     </h2>
@@ -366,7 +370,7 @@ export function InboxRows({
                   {context && context.trim() !== groupTitle && context !== text ? (
                     <p
                       data-content-item-slot="context"
-                      className="mt-1 max-w-prose text-sm text-muted-foreground wrap-anywhere"
+                      className="mt-0.5 max-w-prose text-sm text-muted-foreground wrap-anywhere"
                     >
                       <span className="sr-only">{m.inbox_notice_context()} </span>
                       <bdi>{context}</bdi>
@@ -376,16 +380,17 @@ export function InboxRows({
                 {chosenAction || conversationMute || reason || current || (noticeDetailHref && hasComposedDisclosure) ? (
                   <ListRowControl
                     data-content-item-slot="actions"
-                    className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-span-1 sm:col-start-2"
+                    className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm sm:col-span-1 sm:col-start-2"
                   >
                     {chosenAction}
                     {noticeDetailHref && hasComposedDisclosure ? (
                       <a
                         data-inbox-notice-detail=""
-                        className="inline-flex min-h-11 min-w-11 max-w-full items-center rounded-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                        aria-describedby={titleId}
+                        className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-center rounded-sm font-medium underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                         href={noticeDetailHref(item.id)}
                       >
-                        {m.inbox_notice_detail_heading()}
+                        {m.inbox_notice_detail_link()}
                       </a>
                     ) : null}
                     {current && triage ? (
@@ -411,14 +416,19 @@ export function InboxRows({
                       <NativeDisclosure
                         data-inbox-reason=""
                         label={
-                          reason.preference || conversationMute
-                            ? m.rw_messages_delivery()
-                            : m.inbox_notice_reason_heading()
+                          <>
+                            {reason.preference || conversationMute
+                              ? m.rw_messages_delivery()
+                              : m.inbox_notice_reason_heading()}
+                            <ChevronDown
+                              aria-hidden="true"
+                              className="size-4 shrink-0 group-open/disclosure:rotate-180"
+                            />
+                          </>
                         }
-                        className="max-w-full text-muted-foreground open:w-full [&>summary]:min-h-11"
+                        className="max-w-full text-muted-foreground open:w-full [&>summary]:inline-flex [&>summary]:min-h-11 [&>summary]:min-w-11 [&>summary]:items-center [&>summary]:gap-1"
                       >
-                        <InboxNoticeReason reason={reason} />
-                        {conversationMute}
+                        <InboxNoticeReason reason={reason}>{conversationMute}</InboxNoticeReason>
                       </NativeDisclosure>
                     ) : (
                       conversationMute
@@ -447,11 +457,33 @@ export function InboxRows({
   );
 }
 
-export function InboxPreferencesLink() {
+export function InboxPreferencesLink({
+  onOpen,
+  ref,
+}: {
+  onOpen?: (href: string) => void;
+  ref?: Ref<HTMLAnchorElement>;
+}) {
+  const href = `/${getLocale()}/settings#notifications`;
   return (
     <a
-      className="ui-control inline-flex items-center gap-2 rounded-sm text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-      href={`/${getLocale()}/settings#notifications`}
+      className="ui-control inline-flex min-h-11 min-w-0 max-w-[55%] items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      ref={ref}
+      href={href}
+      onClick={(event) => {
+        if (
+          !onOpen ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        onOpen(href);
+      }}
     >
       <Settings2 className="size-4 shrink-0" aria-hidden />
       {m.inbox_notification_preferences()}
@@ -526,8 +558,10 @@ export function InboxPageView({
     );
   return (
     <>
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
+      <div className="mx-auto w-full max-w-4xl pb-8">
+        <h1 className="font-display text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+          {m.inbox_heading()}
+        </h1>
         <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
       </div>
       {additionalNotices}
@@ -586,6 +620,7 @@ export function ViewerInboxPage({
   });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
+  const settingsLink = useRef<HTMLAnchorElement>(null);
   const noticeList = useRef<HTMLOListElement>(null);
   const [triage, setTriage] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const continuation = useRef<{
@@ -670,7 +705,10 @@ export function ViewerInboxPage({
     pageQuery.data.kind === kind
       ? pageQuery.data
       : null;
+  // The native cutoff includes the newest displayed notice and everything older.
+  // An opaque cursor leaves newer pages outside that range, even after a direct visit.
   const admittedMarkSeen = page?.actions?.markSeen ?? null;
+  const markLabel = cursor === undefined ? m.inbox_triage_mark() : m.inbox_triage_mark_older();
   const triagePage =
     page?.viewer.accountId === viewer.subject &&
     received.current !== null &&
@@ -940,6 +978,10 @@ export function ViewerInboxPage({
     const completed = completeInboxReturn(router, receipt.id);
     if (!completed) return;
     resolvedReturnId.current = receipt.id;
+    if (completed.receipt.source === 'settings') {
+      if (matchesAddress && completed.restoreFocus && episodeOwnerCurrent()) settingsLink.current?.focus();
+      return;
+    }
     returnDataUpdateCount.current = queryState.dataUpdateCount;
     setReturnNoticeState(item ? 'found' : 'missing');
     setReturnNoticeId(null);
@@ -1139,7 +1181,10 @@ export function ViewerInboxPage({
         : destination === 'preferences'
           ? inboxNoticeReason(item, !!item.href)?.preference?.href
           : item.href;
-    if (!href) return;
+    if (href) navigateFromInbox(href, noticeId, destination);
+  };
+
+  function navigateFromInbox(href: string, noticeId: string | null, destination?: InboxReturnReceipt['source']) {
     const read = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
     if (
       historyKey &&
@@ -1153,11 +1198,11 @@ export function ViewerInboxPage({
       read.data.selection === selection &&
       read.data.kind === kind &&
       read.data.viewer.accountId === viewer.subject &&
-      read.data.items.some((candidate) => candidate.id === noticeId)
+      (noticeId === null || read.data.items.some((candidate) => candidate.id === noticeId))
     ) {
       const responseVersion = read.dataUpdateCount;
       const currentLocale = getLocale();
-      const row = noticeRow(noticeId);
+      const row = noticeId === null ? undefined : noticeRow(noticeId);
       let departed = false;
       armInboxReturn(router, {
         ...(row && { rowTop: row.getBoundingClientRect().top }),
@@ -1183,7 +1228,7 @@ export function ViewerInboxPage({
               current.data.selection !== selection ||
               current.data.kind !== kind ||
               current.data.viewer.accountId !== viewer.subject ||
-              !current.data.items.some((candidate) => candidate.id === noticeId)
+              (noticeId !== null && !current.data.items.some((candidate) => candidate.id === noticeId))
             )
               return false;
             departed = true;
@@ -1198,7 +1243,7 @@ export function ViewerInboxPage({
       });
     }
     void router.navigate({ href });
-  };
+  }
 
   const chooseFilters = (nextSelection: InboxSelection, nextKind: InboxKindFilter | undefined) => {
     if (
@@ -1435,6 +1480,7 @@ export function ViewerInboxPage({
   const recoveringPageObservation =
     observationRecoveryView?.page === true && (!operationState || transientInboxPageFailure(operationState));
   const showPageFailure = failed && !recoveringPageObservation;
+  const showLatest = cursor !== undefined && !failed && page !== null && returnNoticeState !== 'missing';
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
   const findUnconfirmedNotice = () => {
@@ -1456,7 +1502,7 @@ export function ViewerInboxPage({
   const emptyPageTitle =
     appliedSelection === 'unread'
       ? m.inbox_triage_no_unread_loaded()
-      : appliedKind !== undefined || readable?.next
+      : appliedKind !== undefined || readable?.next || cursor !== undefined
         ? m.inbox_triage_no_loaded()
         : m.inbox_empty();
   const failure = showPageFailure ? (
@@ -1466,7 +1512,7 @@ export function ViewerInboxPage({
       data-response-status={operationState?.failure.status ?? ''}
       data-response-code={operationState?.failure.code ?? ''}
       data-retry-after={operationState?.failure.retryAfter}
-      className="border-t border-border pt-5"
+      className="min-w-0 basis-full wrap-anywhere"
     >
       <p className="text-muted-foreground">
         {operationState?.state === 'closed'
@@ -1483,18 +1529,6 @@ export function ViewerInboxPage({
         <p className="mt-2 text-sm text-muted-foreground">{m.inbox_page_retry_hint()}</p>
       ) : null}
       {waiting ? <p className="mt-2 text-sm text-muted-foreground">{m.settings_retry_wait()}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-3">
-        {cursor !== undefined ? (
-          <Button
-            variant="outline"
-            className="ui-control"
-            onClick={() => startAtFirstPage()}
-            disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
-          >
-            {m.inbox_start_first_page()}
-          </Button>
-        ) : null}
-      </div>
     </section>
   ) : null;
   const acknowledgementRecovery = (
@@ -1617,7 +1651,7 @@ export function ViewerInboxPage({
                   }
                   onClick={retryLoadedSeen}
                 >
-                  {seenNeedsAccess ? m.inbox_seen_retry() : m.inbox_retry()}
+                  {m.inbox_seen_retry()}
                 </Button>
               </fieldset>
             ) : null}
@@ -1632,19 +1666,21 @@ export function ViewerInboxPage({
 
   const inbox = (
     <div className="mx-auto w-full max-w-4xl pb-8">
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
+      <header className="flex min-w-0 items-start justify-between gap-x-3">
+        <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-baseline gap-x-3 pt-1">
           <h1
             id={boundaryId}
             ref={boundary}
             tabIndex={-1}
-            className="font-display text-3xl font-semibold tracking-tight"
+            className="font-display text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl"
           >
             {m.inbox_heading()}
           </h1>
           <InboxUnreadSummary />
         </div>
-        {!pageSignedOut ? <InboxPreferencesLink /> : null}
+        {!pageSignedOut ? (
+          <InboxPreferencesLink ref={settingsLink} onOpen={(href) => navigateFromInbox(href, null, 'settings')} />
+        ) : null}
       </header>
       <p role="status" aria-atomic="true" className="sr-only">
         {continuationMessage}
@@ -1689,9 +1725,9 @@ export function ViewerInboxPage({
       ) : (
         <>
           {readable || pageQuery.isPending ? (
-            <section aria-label={m.inbox_triage_scope()} className="mt-4 min-w-0">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <section aria-label={m.inbox_triage_scope()} className="mt-3 min-w-0 space-y-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:me-auto">
                   <ToggleGroup
                     aria-label={m.inbox_triage_filter_group()}
                     variant="outline"
@@ -1728,11 +1764,13 @@ export function ViewerInboxPage({
                   >
                     {m.inbox_kind_mention()}
                   </Toggle>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   {triagePage && hasUnread ? (
                     <Button
                       type="button"
                       variant="ghost"
-                      className="ui-control"
+                      className="ui-control px-2"
                       disabled={pageQuery.isFetching}
                       onClick={() => jumpUnread()}
                     >
@@ -1740,84 +1778,88 @@ export function ViewerInboxPage({
                       {m.rwtriage_first()}
                     </Button>
                   ) : null}
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-                  {admittedMarkSeen && !seenFailure && admittedMarkSeen.through !== markedThrough.current ? (
-                    <div role="group" aria-label={m.inbox_triage_mark_help()} className="min-w-0">
+                  {markingPending ? (
+                    <p role="status" className="px-2 text-sm text-muted-foreground wrap-anywhere">
+                      {m.inbox_notice_marking_seen()}
+                    </p>
+                  ) : admittedMarkSeen && !seenFailure && admittedMarkSeen.through !== markedThrough.current ? (
+                    <>
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
+                        aria-describedby={`${boundaryId}-cutoff`}
+                        className="h-auto min-h-11 min-w-11 max-w-full px-3 whitespace-normal wrap-anywhere"
                         disabled={
-                          markingPending ||
                           noticeAttempt.current !== null ||
                           checkingAccess ||
                           pageQueryFetching(pageIntent) ||
                           !csrfToken ||
                           !episodeOwnerCurrent() ||
-                          page === null ||
                           seenIntent.current !== null
                         }
                         onClick={markLoadedThroughLatest}
                       >
-                        {m.inbox_triage_mark()}
+                        {markLabel}
                       </Button>
-                    </div>
-                  ) : null}
-                  {rangeConfirmation ? (
-                    <p role="status" className="max-w-prose text-sm wrap-anywhere">
-                      {rangeConfirmation}
-                    </p>
-                  ) : null}
-                  {received.history.length > 0 || (cursor !== undefined && !failed && page) ? (
-                    <div
-                      role="group"
-                      aria-label={
-                        received.history.length > 0 && cursor !== undefined
-                          ? `${m.inbox_previous_page()}. ${m.inbox_start_first_page()}`
-                          : received.history.length > 0
-                            ? m.inbox_previous_page()
-                            : m.inbox_start_first_page()
-                      }
-                      className="flex min-w-0 flex-wrap gap-2 sm:justify-end"
-                    >
-                      {received.history.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="ui-control"
-                          aria-busy={continuing && received.direction === 'previous'}
-                          aria-disabled={
-                            continuing ||
-                            failed ||
-                            pageQueryFetching(pageIntent) ||
-                            checkingAccess ||
-                            pageWaitActive(pageIntent)
-                          }
-                          onClick={loadPrevious}
-                        >
-                          {m.inbox_previous_page()}
-                        </Button>
-                      ) : null}
-                      {cursor !== undefined && !failed && page ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="ui-control"
-                          onClick={() => startAtFirstPage()}
-                          disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
-                        >
-                          {m.inbox_start_first_page()}
-                        </Button>
-                      ) : null}
-                    </div>
+                      <span id={`${boundaryId}-cutoff`} className="sr-only">
+                        {m.inbox_triage_mark_help()}
+                      </span>
+                    </>
                   ) : null}
                 </div>
               </div>
+              {received.history.length > 0 || showLatest ? (
+                <div
+                  role="group"
+                  aria-label={
+                    received.history.length > 0 && showLatest
+                      ? `${m.inbox_previous_page()}. ${m.inbox_start_first_page()}`
+                      : received.history.length > 0
+                        ? m.inbox_previous_page()
+                        : m.inbox_start_first_page()
+                  }
+                  className="flex min-w-0 flex-wrap gap-2"
+                >
+                  {received.history.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      aria-busy={continuing && received.direction === 'previous'}
+                      aria-disabled={
+                        continuing ||
+                        failed ||
+                        pageQueryFetching(pageIntent) ||
+                        checkingAccess ||
+                        pageWaitActive(pageIntent)
+                      }
+                      onClick={loadPrevious}
+                    >
+                      {m.inbox_previous_page()}
+                    </Button>
+                  ) : null}
+                  {showLatest ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      onClick={() => startAtFirstPage()}
+                      disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
+                    >
+                      {m.inbox_start_first_page()}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              {rangeConfirmation ? (
+                <p role="status" className="max-w-prose text-sm wrap-anywhere">
+                  {rangeConfirmation}
+                </p>
+              ) : null}
             </section>
           ) : null}
           {acknowledgementRecovery}
-          {triagePage && !hasUnread && !pageQuery.isFetching ? (
+          {triagePage && !hasUnread && !rangeConfirmation && !pageQuery.isFetching ? (
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {m.inbox_triage_no_unread_loaded()}
             </p>
@@ -1847,8 +1889,7 @@ export function ViewerInboxPage({
                   description={
                     readable.next ? (
                       <>
-                        {m.inbox_selection_sparse()} <br />
-                        {m.inbox_triage_older_pages()}
+                        <span>{m.inbox_selection_sparse()}</span> <span>{m.inbox_triage_older_pages()}</span>
                       </>
                     ) : undefined
                   }
@@ -1899,7 +1940,7 @@ export function ViewerInboxPage({
           {(pageQuery.isFetching && readable && !continuing) ||
           failure ||
           (failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
-            <div data-inbox-continuation className="mt-5 space-y-3 border-t border-border pt-4">
+            <div data-inbox-continuation className="mt-4 flex min-w-0 flex-wrap items-center gap-3 border-t pt-4">
               {pageQuery.isFetching && readable && !continuing ? (
                 <p role="status" className="text-muted-foreground">
                   {m.inbox_loading()}
@@ -1927,9 +1968,18 @@ export function ViewerInboxPage({
                     ? m.inbox_page_loading()
                     : failed
                       ? m.inbox_retry()
-                      : visibleItems.length === 0
-                        ? m.inbox_next_page()
-                        : m.inbox_load_more()}
+                      : m.inbox_next_page()}
+                </Button>
+              ) : null}
+              {showPageFailure && cursor !== undefined ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="ui-control"
+                  onClick={() => startAtFirstPage()}
+                  disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
+                >
+                  {m.inbox_start_first_page()}
                 </Button>
               ) : null}
             </div>

@@ -91,7 +91,17 @@ export function RealmMemberGuide({
     >
       {open ? (
         <div className="min-w-0 space-y-1">
-          {introduction ? (
+          {discussion ? (
+            <a href={threadLocation(locale, discussion, undefined, undefined, undefined, home)} className={linkClass}>
+              <span>
+                <span className="block text-xs text-muted-foreground">{m.gapwelcome_discussion()}</span>
+                <bdi className="line-clamp-2">{discussion.title}</bdi>
+              </span>
+            </a>
+          ) : (
+            <StartDiscussion placeId={realm.id} returnTo={home} current={current} />
+          )}
+          {introduction && navigation.view !== 'home' && navigation.view !== 'about' ? (
             <p dir="auto" className="line-clamp-3 leading-relaxed whitespace-pre-wrap text-muted-foreground">
               {introduction}
             </p>
@@ -119,16 +129,6 @@ export function RealmMemberGuide({
               </RealmPageLink>
             ) : null}
           </div>
-          {discussion ? (
-            <a href={threadLocation(locale, discussion, undefined, undefined, undefined, home)} className={linkClass}>
-              <span>
-                <span className="block text-xs text-muted-foreground">{m.gapwelcome_discussion()}</span>
-                <bdi className="line-clamp-2">{discussion.title}</bdi>
-              </span>
-            </a>
-          ) : (
-            <StartDiscussion placeId={realm.id} returnTo={home} current={current} />
-          )}
         </div>
       ) : null}
     </NativeDisclosure>

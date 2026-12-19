@@ -75,7 +75,7 @@ test('Subject navigation separates reading tasks from admitted destinations, inc
     'details',
   ];
   const screen = renderBar(rich, 'credits');
-  expect(promoted(screen)).toEqual(['overview', 'contents', 'reviews']);
+  expect(promoted(screen)).toEqual(['overview', 'contents', 'relations']);
   expect(destinations(screen).sort()).toEqual([...rich].sort());
   expect(screen).toMatch(/<summary[^>]*>[\s\S]*?Credits[\s\S]*?<\/summary>/);
   expect(screen).toContain(`aria-current="page" href="${base}/credits"`);
@@ -84,14 +84,14 @@ test('Subject navigation separates reading tasks from admitted destinations, inc
   expect(promoted(renderBar(['overview', 'works', 'characters', 'discussion'], 'overview'))).toEqual([
     'overview',
     'works',
-    'discussion',
   ]);
   expect(promoted(renderBar(['overview', 'appearances', 'relations'], 'overview'))).toEqual([
     'overview',
     'appearances',
+    'relations',
   ]);
   const richBook = renderBar(rich, 'overview', true);
-  expect(promoted(richBook)).toEqual(['overview', 'contents', 'reviews', 'relations']);
+  expect(promoted(richBook)).toEqual(['overview', 'contents', 'relations']);
   expect(destinations(richBook)).not.toContain('details');
   const book = renderBar(['overview', 'works', 'discussion'], 'overview', true);
   expect(promoted(book)).toEqual(['overview']);

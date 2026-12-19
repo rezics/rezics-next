@@ -71,7 +71,9 @@ export const EvidenceAndPublication: Story = {
     await expect(consent).toHaveAttribute('aria-disabled', 'true');
     await expect(submit).toBeDisabled();
     const evidence = view.getByRole('textbox', { name: m.person_review_citation() });
+    await expect(evidence).toHaveAccessibleDescription(m.person_review_citation_local());
     await userEvent.type(evidence, 'https://?');
+    await expect(evidence).toHaveAttribute('aria-invalid', 'true');
     await expect(consent).toHaveAttribute('aria-disabled', 'true');
     await expect(view.queryByRole('link', { name: m.person_review_open_evidence() })).toBeNull();
     await userEvent.clear(evidence);

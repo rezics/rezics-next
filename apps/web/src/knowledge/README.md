@@ -7,7 +7,23 @@ under its existing grants and shows the supplied titles and creation dates in na
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
 cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
 it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
-The Subject page keeps its fixed scope and never offers a second filter.
+The Subject page keeps its fixed scope and places the admitted private note action next to the public notes heading.
+The notebook picker in creation lists the writer’s notebooks. Choosing an existing notebook or selecting a
+notebook starts the corresponding bounded read. Confirming placement leaves a compact destination summary above
+the draft. Changing it preserves the writing. Structural identifiers and duplicate body preview are disclosures.
+
+New private note in an open notebook uses `rootNotebookId` alone. A fresh owner metadata read supplies its title
+and Subject. A matching root outline supplies the structure revision, even for an empty notebook. A conflict
+requires another read and confirmation. Neither root nor child coordinates travel through sign-in.
+
+A Book reader can open `/knowledge/new` with a URL-encoded `chapter` and optional public `subjectId`. Only
+the reader's relative [exact chapter address](../books/reader/address.ts) can pass through topic selection and
+sign-in. Child placement and chapter handoffs are separate. The author can reopen the chapter without leaving
+the draft. Authors can also paste the reader’s same-site chapter link when adding a source.
+Insert chapter link appends an ordinary hyperlink to that exact version after explicit selection.
+The chapter is neither a managed Knowledge revision nor a passage selection. Never include a private bookmark,
+position, return cursor or excerpt. Readers of a saved or published note can see the inserted link and the Book
+reader checks access on opening it. Starting text is available only before the writer adds a title or content.
 
 A notebook starts with its admitted title when available, the collaborator's role when applicable and its outline.
 An acknowledged rename updates that visit's heading. A reader can follow document links and explore children.
@@ -15,7 +31,8 @@ The adjacent add action requires a permitted placement and opens the exact child
 growing after four levels so both controls fit the phone and the rail. Collaboration has its own owner admission.
 Closing the collaborator list clears its account selection and returns focus to its opener. A review or uncertain
 change must be resolved first. Rename, trash, backup and restore live under Manage notebook. Structure commands and
-history remain a separate disclosure.
+history remain a separate disclosure. Move review names the note, old and new paths and position.
+Placement identifiers remain in details for checking duplicate titles. A confirmed move offers a fresh outline read.
 
 An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
 and notebook links match their exact routes. Keyboard return to an outline marks the selected document as current
@@ -46,6 +63,10 @@ access to a specific head, and local draft preview separate from reviewing a sav
 with the editor outside it.
 
 ## Public reading and return
+
+Publication review leads with the saved public projection or withdrawal consequences. The writer can inspect
+associated Subjects and exact version details before confirming. The public reading links keep their published
+revision separate from the private saved version. Neither opening a review nor following a link publishes a draft.
 
 Publication reading links retain one ephemeral return coordinate in the current QueryClient lifetime. Ordinary
 clicks use the installed public route; modified clicks carry no private origin. Session or exposure replacement,
@@ -81,6 +102,14 @@ public read matches that identity and returns the published revision for the vis
 acknowledged command receipt can supply the same display immediately. A later private save keeps the display tied
 to the selected publication. Each public link checks current public access when opened. Native authorization and
 all command contracts remain with their existing owners.
+
+From a public note, admitted writers can start a new private note with the exact citation, including a selected
+passage. The handoff carries only the public Subject and a relative citation with its publication identity.
+Cite this source checks the public selection again. Only Apply reference adds the managed target and the
+writer’s optional label. A failed check never substitutes the live version. Titles shown during verification
+stay out of the note. Add reference starts with exact link entry, offers Subject search and keeps manual entry
+in a disclosure. Paragraph excerpts identify where to attach the reference. Editing, opening and inspection
+share one row per reference and retain separate controls for each action.
 
 An owner editing a revision reference can choose a saved source from the same notebook. The picker
 reads one outline window at a time, excludes the current document and requires confirmation of the

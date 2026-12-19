@@ -20,12 +20,16 @@ the same bounded presentation and conditional Subject point read. No per-session
 
 ## List and selected-session presentation
 
-Supplied work/version identity and start time lead each session. Discovery keeps the work picker and Apply action
-together. The typed filter controls and the new session form are disclosures. Signed-in list recovery keeps the
+Supplied work/version identity and start time lead each session. Discovery groups work, typed filters and Apply
+in one disclosure that opens for an applied filter. Active sessions have a shortcut. Starting a session has its
+own disclosure. Signed-in list recovery keeps the
 selected filters and distinguishes unavailable from empty. Discovery follows read authority independently of
 permission to create a session. Only the
 admitted page supplies rows. Recording choices use the shared labelled select, and native details remain
 inspectable without placing mode IDs or permission diagnostics in the normal reading path.
+
+When an exact hosted source is available, opening that chapter sits beside the session actions. Return links
+follow the actions and retain their original caller and page coordinates.
 
 Selected sessions group the saved value, replacement amount or deliberate clear, review and recovery by native
 unit. Independent refresh replaces untouched drafts with the newer saved values and retains local amount/clear

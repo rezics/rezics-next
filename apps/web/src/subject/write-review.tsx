@@ -1,7 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { readMyRealmsPageForReview } from '../community/realm-actions';
 import type { RealmLink } from '../community/realm-page-model';
 import { m } from '../paraglide/messages.js';
@@ -24,7 +24,7 @@ type RealmReadState =
   | { state: 'idle' }
   | { state: 'loading'; cursor?: string }
   | { state: 'failed'; cursor?: string; expired: boolean }
-  | { state: 'ready'; realms: RealmLink[]; next: string | null };
+  | { state: 'ready'; realms: RealmLink[]; next: string | null; continued: boolean };
 function WriteReviewVisitView({
   visit,
   navigate,
@@ -32,6 +32,9 @@ function WriteReviewVisitView({
   navigate: (href: string) => void;
   visit: ReturnType<typeof useWriteReviewVisit>;
 }) {
+  const panel = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [realms, setRealms] = useState<RealmReadState>({ state: 'idle' });
   const pending = useRef<ReviewEntryReadTicket | null>(null);
@@ -43,6 +46,9 @@ function WriteReviewVisitView({
   }
 
   async function readRealms(cursor: string | undefined) {
+    if (!reviewEntryVisitIsCurrent(visit)) return;
+    // The paging button disappears while its replacement page is loading.
+    if (expanded) heading.current?.focus();
     if (pending.current) cancelReviewEntryRead(pending.current);
     const ticket = beginReviewEntryRead(visit);
     if (!ticket) {
@@ -64,7 +70,12 @@ function WriteReviewVisitView({
       } else if (result.page.cursorExpired) {
         setRealms({ state: 'failed', ...(cursor === undefined ? {} : { cursor }), expired: true });
       } else {
-        setRealms({ state: 'ready', realms: result.page.realms.slice(0, REALM_PAGE_LIMIT), next: result.page.next });
+        setRealms({
+          state: 'ready',
+          realms: result.page.realms.slice(0, REALM_PAGE_LIMIT),
+          next: result.page.next,
+          continued: cursor !== undefined,
+        });
       }
     } catch {
       if (reviewEntryReadIsCurrent(ticket))
@@ -93,8 +104,20 @@ function WriteReviewVisitView({
   if (!visit.ready) return <p role="alert">{m.thread_review_unavailable()}</p>;
 
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+    <div
+      className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]"
+      onKeyDown={(event) => {
+        if (expanded && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          setExpanded(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
       <Button
+        ref={toggle}
+        aria-controls={expanded ? panel : undefined}
         type="button"
         variant="link"
         size="sm"
@@ -105,18 +128,24 @@ function WriteReviewVisitView({
         {m.thread_review_change_place()}
       </Button>
       {expanded ? (
-        <div className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
+        <div id={panel} className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
           <Button
             className="ui-control"
             type="button"
             variant="outline"
+            aria-current={visit.target.placeId === PAGE_GLOBAL_CONTEXT ? 'true' : undefined}
             disabled={visit.target.placeId === PAGE_GLOBAL_CONTEXT}
             onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT)}
           >
             {m.rating_population_source_global()}
           </Button>
           <section aria-labelledby="review-realm-heading" className="min-w-0 space-y-3">
-            <h3 id="review-realm-heading" className="text-base font-semibold">
+            <h3
+              ref={heading}
+              tabIndex={-1}
+              id="review-realm-heading"
+              className="scroll-mt-32 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {m.thread_review_choose_realm()}
             </h3>
             {realms.state === 'idle' || realms.state === 'loading' ? (
@@ -129,11 +158,7 @@ function WriteReviewVisitView({
                 <p role="alert">
                   {expiredRealmCursor ? m.thread_review_cursor_expired() : m.thread_review_unavailable()}
                 </p>
-                {expiredRealmCursor ? (
-                  <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(undefined)}>
-                    {m.thread_review_restart()}
-                  </Button>
-                ) : (
+                {!expiredRealmCursor && (
                   <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(realms.cursor)}>
                     {m.subject_view_retry()}
                   </Button>
@@ -141,34 +166,43 @@ function WriteReviewVisitView({
               </div>
             ) : null}
             {realms.state === 'ready' && realms.realms.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{m.thread_review_no_realms()}</p>
+              <p role="status" className="text-sm text-muted-foreground">
+                {realms.next ? m.public_account_realms_more() : realms.continued ? m.thread_review_realms_end() : m.thread_review_no_realms()}
+              </p>
             ) : null}
             {realms.state === 'ready' && realms.realms.length > 0 ? (
-              <>
-                <ul className="grid min-w-0 gap-2 sm:grid-cols-2" aria-label={m.thread_review_choose_realm()}>
-                  {realms.realms.map((realm) => (
-                    <li key={realm.realmId} className="min-w-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="ui-control w-full justify-start text-left"
-                        disabled={visit.target.placeId === realm.realmId}
-                        onClick={() => choosePlace(realm.realmId)}
-                      >
-                        <span dir="auto" className="block min-w-0 max-w-full">
-                          {realm.name}
-                        </span>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                {realms.next ? (
-                  <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(realms.next!)}>
-                    {m.realms_more()}
-                  </Button>
-                ) : null}
-              </>
+              <ul className="grid min-w-0 gap-2 sm:grid-cols-2" aria-label={m.thread_review_choose_realm()}>
+                {realms.realms.map((realm) => (
+                  <li key={realm.realmId} className="min-w-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control h-auto min-h-11 w-full justify-start text-start whitespace-normal wrap-anywhere"
+                      aria-current={visit.target.placeId === realm.realmId ? 'true' : undefined}
+                      disabled={visit.target.placeId === realm.realmId}
+                      onClick={() => choosePlace(realm.realmId)}
+                    >
+                      <span dir="auto" className="block min-w-0 max-w-full">
+                        {realm.name}
+                      </span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             ) : null}
+            <div className="flex flex-wrap gap-2 empty:hidden">
+              {realms.state === 'ready' && realms.next && (
+                <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(realms.next!)}>
+                  {m.realms_more()}
+                </Button>
+              )}
+              {((realms.state === 'ready' && realms.continued) ||
+                (realms.state === 'failed' && (realms.cursor || expiredRealmCursor))) && (
+                <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(undefined)}>
+                  {expiredRealmCursor ? m.thread_review_restart() : m.realms_first_page()}
+                </Button>
+              )}
+            </div>
           </section>
         </div>
       ) : null}

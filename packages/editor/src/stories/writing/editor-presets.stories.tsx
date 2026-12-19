@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fromPlainText } from '@rezics/document';
 import { EditorStoryHost } from './editor-story-host';
 
 const meta = {
@@ -28,6 +29,21 @@ export const Knowledge: Story = {
 
 export const Compact: Story = {
   args: { preset: 'compact' },
+};
+
+export const NarrowNotes: Story = {
+  args: { preset: 'knowledge' },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-xs">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+export const NewReply: Story = {
+  args: { preset: 'compact', initialDocument: fromPlainText('', 'blocks') },
 };
 
 export const ReadOnly: Story = {

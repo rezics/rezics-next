@@ -6,7 +6,7 @@ import './detail-layout.css';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
-import { PhoneNavigation, PhoneUnreadDot, phoneTabClass, shellSignInHref } from './phone-navigation';
+import { PhoneNavigation, phoneTabClass, shellSignInHref } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
@@ -53,7 +53,6 @@ import { createSettingsShellPort, SettingsShellProvider } from '../settings/adap
 import {
   Bookmark,
   CalendarCheck,
-  FilePenLine,
   Ellipsis,
   UserPlus,
   Folders,
@@ -127,7 +126,7 @@ function Logo() {
       aria-label="REZICS"
       className={cn(
         'ui-touch-target size-9 shrink-0 items-center justify-center rounded-sm md:flex',
-        zone ? 'flex' : 'hidden',
+        zone ? 'flex' : 'hidden [@media(display-mode:standalone)]:flex [[data-standalone]_&]:flex',
       )}
     >
       <RezicsMark />
@@ -159,7 +158,10 @@ function GlobalNavigationLinks({
       <SidebarMenu data-shell-primary-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
         {links('global-sidebar')}
       </SidebarMenu>
-      <details className="group/utilities" data-shell-utilities>
+      <details
+        className="group/utilities has-[a[aria-current=page]]:[&>summary]:font-semibold has-[a[aria-current=page]]:[&:not([open])>summary]:bg-sidebar-accent"
+        data-shell-utilities
+      >
         <summary className="ui-touch-target flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md p-2 text-sm hover:bg-sidebar-accent [&::-webkit-details-marker]:hidden">
           <Ellipsis aria-hidden className="size-4" />
           {m.disclosure_more()}
@@ -285,12 +287,42 @@ export function NavigationToggle({
           aria-label={m.shell_open_navigation()}
         >
           <MenuIcon aria-hidden="true" className="size-5" />
-          <PhoneUnreadDot session={session} />
         </Button>
       }
     />
   );
 }
+function AccountTools({
+  visit,
+  placement,
+}: {
+  visit: NavigationVisit;
+  placement: 'library-tools' | 'account-tools';
+}) {
+  const library = placement === 'library-tools';
+  const Icon = library ? Library : Wrench;
+  return (
+    <details className="group/tools min-w-0 has-[div:empty]:hidden">
+      <NativeDisclosureSummary className="ui-menu-row">
+        <Icon aria-hidden="true" />
+        {library ? m.shell_library_tools() : m.shell_account_tools()}
+        <ChevronDown aria-hidden="true" className="ms-auto group-open/tools:rotate-180" />
+      </NativeDisclosureSummary>
+      <div className="ms-3 grid gap-1 border-s ps-1">
+        <NavigationEntries context={visit} session="signed-in" placement={placement}>
+          {(entry) => <NavigationLink entry={entry} locale={visit.locale} clientRoute menu />}
+        </NavigationEntries>
+        {!library && (
+          <Link to="/platform/staff" className="ui-menu-row">
+            <ShieldCheck aria-hidden="true" />
+            {m.staff_tools_title()}
+          </Link>
+        )}
+      </div>
+    </details>
+  );
+}
+
 // The account slot is reserved while the browser reads its private session.
 export function AccountMenu({
   session,
@@ -319,9 +351,9 @@ export function AccountMenu({
   const canOpenFollowing = useOperation('follow.list');
   const canOpenFavorites = useOperation('content_favorite.list');
   useEffect(() => {
-    if (session !== 'signed-in') return;
+    if (session !== 'signed-in' || !menuOpen || security?.lifecycle === lifecycle) return;
     return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));
-  }, [session, lifecycle, readIssuer]);
+  }, [session, lifecycle, readIssuer, menuOpen, security]);
   const settingsLink = (
     <ShellPathLink path="/settings" href={`/${locale}/settings`} className="ui-menu-row">
       <Settings aria-hidden="true" />
@@ -330,7 +362,7 @@ export function AccountMenu({
   );
   const settings = (
     <div className="mt-1 space-y-1 border-t border-border pt-1">
-      {(phone || session !== 'signed-in') && settingsLink}
+      {session !== 'signed-in' && settingsLink}
       <AppearanceControls menu />
     </div>
   );
@@ -352,8 +384,8 @@ export function AccountMenu({
           : undefined
       }
     >
-      <span aria-hidden="true" className="grid size-7 place-items-center rounded-md bg-muted">
-        <UserRound className="size-3.5" />
+      <span aria-hidden="true" className="grid size-6 place-items-center rounded-md bg-muted">
+        <UserRound className="size-4" />
       </span>
       <span>{m.shell_you()}</span>
       {session !== 'signed-in' && (
@@ -372,6 +404,7 @@ export function AccountMenu({
       <Menu
         title={m.shell_you()}
         closeOnNavigation
+        navigationAddress={location.publicHref}
         trigger={trigger!}
         content={
           <div className="ui-menu-list space-y-4">
@@ -421,109 +454,93 @@ export function AccountMenu({
             aria-labelledby={phone ? 'phone-account-menu-button' : 'account-menu-button'}
             className="ui-menu-list grid min-w-0 gap-1"
           >
-            <a href={`/${locale}/settings#profile`} className="ui-menu-row">
-              <UserRound aria-hidden="true" />
-              {m.settings_profile_heading()}
-            </a>
-            {compactZone && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}
-            <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className="ui-menu-row">
-              <Users aria-hidden="true" />
-              {m.av_accounts()}
-            </ShellPathLink>
-            <ShellPathLink path="/studio" href={`/${locale}/studio`} className="ui-menu-row">
-              <FilePenLine aria-hidden="true" />
-              {m.studio_title()}
-            </ShellPathLink>
-            {!phone && settingsLink}
-            {canOpenLibrary ? (
-              <ShellPathLink path="/library" href={`/${locale}/library`} className="ui-menu-row">
-                <Library aria-hidden="true" />
-                {m.library_nav_library()}
-              </ShellPathLink>
-            ) : null}
-            {canOpenCollections ? (
-              <ShellPathLink
-                path="/library/collections"
-                href={`/${locale}/library/collections`}
-                className="ui-menu-row"
-              >
-                <Folders aria-hidden="true" />
-                {m.library_nav_collections()}
-              </ShellPathLink>
-            ) : null}
-            {canOpenFollowing ? (
-              <ShellPathLink path="/library/following" href={`/${locale}/library/following`} className="ui-menu-row">
-                <Users aria-hidden="true" />
-                {m.library_nav_following()}
-              </ShellPathLink>
-            ) : null}
-            {canOpenFavorites ? (
-              <ShellPathLink path="/favorites" href={`/${locale}/favorites`} className="ui-menu-row">
-                <Bookmark aria-hidden="true" />
-                {m.favorites_heading()}
-              </ShellPathLink>
-            ) : null}
-            {menuOpen && <EconomyAccountMenuLink className="ui-menu-row" />}
-            <Link to="/check-in" className="ui-menu-row">
-              <CalendarCheck aria-hidden="true" />
-              {m.checkin_title()}
-            </Link>
-            <Link to="/my/footprints" className="ui-menu-row">
-              <Footprints aria-hidden="true" />
-              {m.footprint_title()}
-            </Link>
-            <Link to="/realms" className="ui-menu-row">
-              <Globe aria-hidden="true" />
-              {m.realms_heading()}
-            </Link>
-            <details className="group/tools min-w-0">
-              <NativeDisclosureSummary className="ui-menu-row">
-                <Wrench aria-hidden="true" />
-                {m.shell_account_tools()}
-                <ChevronDown aria-hidden="true" className="ms-auto group-open/tools:rotate-180" />
-              </NativeDisclosureSummary>
-              <div className="ms-3 grid gap-1 border-s ps-1">
-                <NavigationEntries
-                  context={{ locale, pathname: location.pathname }}
-                  session={session}
-                  placement="account-tools"
-                >
-                  {(entry) =>
-                    entry.id === 'shell.collections' || entry.id === 'shell.studio' ? null : (
-                      <NavigationLink entry={entry} locale={locale} clientRoute menu />
-                    )
-                  }
-                </NavigationEntries>
-                <Link to="/platform/staff" className="ui-menu-row">
-                  <ShieldCheck aria-hidden="true" />
-                  {m.staff_tools_title()}
-                </Link>
-              </div>
-            </details>
-            {securitySettingsHref ? (
-              <a
-                href={securitySettingsHref}
-                data-account-security-settings
-                // React's client autoFocus only focuses on mount, while this popover is still hidden.
-                ref={(link) => {
-                  link?.setAttribute('autofocus', '');
-                }}
-                className="ui-menu-row"
-              >
-                <ShieldCheck aria-hidden="true" />
-                {m.account_security_settings()}
+            <div className="grid grid-cols-2 gap-1">
+              <a href={`/${locale}/settings#profile`} className="ui-menu-row">
+                <UserRound aria-hidden="true" />
+                {m.settings_profile_heading()}
               </a>
-            ) : security?.lifecycle === lifecycle ? (
-              <span
-                role="link"
-                aria-disabled="true"
-                data-account-security-settings
-                className="ui-menu-row text-muted-foreground"
+              {settingsLink}
+              <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className="ui-menu-row">
+                <Users aria-hidden="true" />
+                {m.av_accounts()}
+              </ShellPathLink>
+              {securitySettingsHref ? (
+                <a href={securitySettingsHref} data-account-security-settings className="ui-menu-row">
+                  <ShieldCheck aria-hidden="true" />
+                  {m.account_security_settings()}
+                </a>
+              ) : security?.lifecycle === lifecycle ? (
+                <span
+                  role="link"
+                  aria-disabled="true"
+                  data-account-security-settings
+                  className="ui-menu-row text-muted-foreground"
+                >
+                  <ShieldCheck aria-hidden="true" />
+                  {m.account_security_unavailable()}
+                </span>
+              ) : (
+                <span role="status" aria-busy="true" className="ui-menu-row text-muted-foreground">
+                  <ShieldCheck aria-hidden="true" />
+                  {m.account_security_settings()}
+                  <span className="sr-only">{m.candidate_loading()}</span>
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1 border-y border-border py-1">
+              {compactZone && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}
+              <NavigationEntries
+                context={{ locale, pathname: location.pathname }}
+                session={session}
+                placement="account-work"
               >
-                <ShieldCheck aria-hidden="true" />
-                {m.account_security_unavailable()}
-              </span>
-            ) : null}
+                {(entry) => <NavigationLink entry={entry} locale={locale} clientRoute menu />}
+              </NavigationEntries>
+              {canOpenLibrary ? (
+                <ShellPathLink path="/library" href={`/${locale}/library`} className="ui-menu-row">
+                  <Library aria-hidden="true" />
+                  {m.library_nav_library()}
+                </ShellPathLink>
+              ) : null}
+              {canOpenCollections ? (
+                <ShellPathLink
+                  path="/library/collections"
+                  href={`/${locale}/library/collections`}
+                  className="ui-menu-row"
+                >
+                  <Folders aria-hidden="true" />
+                  {m.library_nav_collections()}
+                </ShellPathLink>
+              ) : null}
+              {canOpenFollowing ? (
+                <ShellPathLink path="/library/following" href={`/${locale}/library/following`} className="ui-menu-row">
+                  <Users aria-hidden="true" />
+                  {m.library_nav_following()}
+                </ShellPathLink>
+              ) : null}
+              {canOpenFavorites ? (
+                <ShellPathLink path="/favorites" href={`/${locale}/favorites`} className="ui-menu-row">
+                  <Bookmark aria-hidden="true" />
+                  {m.favorites_heading()}
+                </ShellPathLink>
+              ) : null}
+              {menuOpen && <EconomyAccountMenuLink className="ui-menu-row" />}
+              <Link to="/check-in" className="ui-menu-row">
+                <CalendarCheck aria-hidden="true" />
+                {m.checkin_title()}
+              </Link>
+              <Link to="/my/footprints" className="ui-menu-row">
+                <Footprints aria-hidden="true" />
+                {m.footprint_title()}
+              </Link>
+              <Link to="/realms" className="ui-menu-row">
+                <Globe aria-hidden="true" />
+                {m.realms_heading()}
+              </Link>
+            </div>
+            <AccountTools visit={{ locale, pathname: location.pathname }} placement="library-tools" />
+            <AccountTools visit={{ locale, pathname: location.pathname }} placement="account-tools" />
+            {settings}
             <a href={websiteAccountSwitchHref(location.publicHref)} className="ui-menu-row">
               <LogIn aria-hidden="true" />
               {m.account_switch()}
@@ -535,7 +552,6 @@ export function AccountMenu({
                 {m.account_sign_out()}
               </button>
             </form>
-            {settings}
           </div>
         }
       />
@@ -734,7 +750,7 @@ function ShellContent({
               <SidebarInset
                 id="main-content"
                 tabIndex={-1}
-                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 py-6 pb-[calc(var(--bottom-nav-height)+1.5rem)] outline-none md:p-6"
+                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 pt-4 pb-[calc(var(--bottom-nav-height)+1rem)] outline-none md:p-6"
               >
                 <div
                   data-shell-page

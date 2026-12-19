@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
-import { prepareExposure } from '../../kernel/exposure';
+import { useOperation, prepareExposure } from '../../kernel/exposure';
 import { requireSignedIn } from '../../session/guard';
 import { sessionQueryKey } from '../../session/browser-state';
 import { ContinueSection, useContinueRefresh, type ContinueWindowAction } from '../../library/continue';
 import { readContinueEntries } from '../../library/continue-read';
 import { HostedCheckpointBooks } from '../../library/hosted-checkpoint-books';
-import { hostedBookHref } from '../../books/reader/route';
+import { hostedBookHref } from '../../books/reader/address';
+import { personalToolLink } from '../../library/personal-tool-return';
+import { SectionHeading } from '../../library/section-heading';
 import { continueAddress, continueCursorHref, continueNewestHref } from '../../library/continue-address';
 import {
   CONTINUE_WINDOW_QUERY_KEY,
@@ -58,6 +60,7 @@ export const Route = createFileRoute('/library/continue')({
 
 function ContinuePage() {
   const locale = getLocale();
+  const progressAvailable = useOperation('progress_session.list');
   const search = Route.useSearch();
   const loaderData = Route.useLoaderData();
   const location = useLocation();
@@ -301,7 +304,7 @@ function ContinuePage() {
   const navigationAddress = `${locale}:${location.searchStr}`;
   const navigation = useCurrentLibraryNavigation(locale, 8, navigationAddress);
   return (
-    <div className="container mx-auto max-w-7xl space-y-8 px-4 py-8">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <PageHeading
           ref={heading}
@@ -320,6 +323,14 @@ function ContinuePage() {
         />
       </header>
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 border-t pt-4">
+        <SectionHeading>{m.library_state_in_progress()}</SectionHeading>
+        {progressAvailable ? (
+          <a className={personalToolLink} href={`/${locale}/library/progress`}>
+            {m.library_progress_index_list_heading()}
+          </a>
+        ) : null}
+      </div>
       <ContinueSection
         destination
         newestHref={continueNewestHref(locale, location.searchStr, location.hash)}

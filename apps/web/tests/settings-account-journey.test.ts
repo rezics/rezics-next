@@ -92,6 +92,8 @@ test('Account safety uses the configured Auth security and account-delete pages 
   const html = account(security);
   expect(hrefs(html)).toEqual([
     'https://accounts.example.test:8443/security',
+    'https://accounts.example.test:8443/',
+    'https://accounts.example.test:8443/developers',
     'https://accounts.example.test:8443/account/delete',
   ]);
   expect([...html.matchAll(/<form\b[^>]*action="([^"]*)"/g)].map((match) => match[1])).toEqual(['/auth/sign-out']);

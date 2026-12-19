@@ -64,15 +64,16 @@ function ConnectedReportEntry() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="font-heading text-xl">A shared reading</h1>
-            <p className="text-muted-foreground text-sm">Post revision 3 · {revisionId}</p>
+            <p className="text-muted-foreground text-sm">Mira · 12 min ago</p>
           </div>
           <ResourceMoreActions
             target={{ kind: 'post', id: targetId }}
+            shareTitle="A shared reading"
             revisionId={revisionId}
             verification={{ sitekey: 'story-report-key', scriptUrl: transport.scriptUrl }}
           />
         </div>
-        <p>Readers can report this exact post revision from its overflow menu.</p>
+        <p>Does anyone have the reading list for next month? I missed the last meeting.</p>
       </article>
     </QueryClientProvider>
   );
@@ -133,6 +134,7 @@ export const DeferredSubmission: Story = {
     await userEvent.click(await within(actions).findByRole(sheet ? 'button' : 'menuitem', { name: m.report_action() }));
     const dialog = await screen.findByRole('dialog', { name: m.report_title() });
     await expect(document.querySelectorAll(`script[src="${state.scriptUrl}"]`)).toHaveLength(1);
+    await expect(dialog).toHaveTextContent('A shared reading');
     await userEvent.click(within(dialog).getByRole('radio', { name: m.report_off_topic() }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Verify report challenge' }));
     await userEvent.click(within(dialog).getByRole('button', { name: m.report_submit() }));

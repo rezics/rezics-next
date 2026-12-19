@@ -1,3 +1,4 @@
+import { inspectStudioDetails } from './studio-details.ts';
 import { expect } from 'bun:test';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { Locator, Page, Route } from 'playwright';
@@ -162,8 +163,9 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
     await hydrate(page);
     await edit();
   });
+  await form.locator('summary').filter({ hasText: 'Placement title' }).click();
   await form.getByLabel('Placement title', { exact: true }).fill(title);
-  await button(form, 'Review append').click();
+  await button(form, 'Review addition to outline').click();
   await measure('append', async () => {
     await button(form, 'Append this saved chapter').click();
     await open.waitFor();
@@ -191,8 +193,9 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await measure('review', async () => {
     await button(release, 'Review publication…').click();
     await release.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
-    await release.getByText('Exact document version', { exact: true }).click();
-    for (const value of [id, documentId, revisionId, sha256]) await release.getByText(value, { exact: true }).waitFor();
+    await inspectStudioDetails(release.getByRole('navigation', { name: 'Frozen release table of contents' }), [
+      id, documentId, revisionId, sha256,
+    ]);
   });
   expect((await stack.kernel(catalogue)).status).toBe(404);
   await release.getByRole('checkbox', {
@@ -200,7 +203,7 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   }).click();
   await measure('publish-reviewed', async () => {
     await button(release, 'Publish reviewed chapters').click();
-    await release.getByRole('status').filter({ hasText: /^Published snapshot / }).waitFor();
+    await release.getByRole('status').filter({ hasText: /^The reviewed versions were published/ }).waitFor();
   });
   const acknowledged = clock();
   const contents = await stack.kernel(catalogue + '/children');

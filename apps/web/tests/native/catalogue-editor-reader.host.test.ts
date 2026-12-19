@@ -227,7 +227,7 @@ test('replacing the editor reader retires protected catalogue work without cance
   const proposed = page.waitForResponse((response) => {
     return serverFunction(response) && statementProperty(postData(response.request())) === 'schema:inLanguage';
   });
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit changes', exact: true }).click();
   const proposedResponse = await proposed;
   expect(proposedResponse.status()).toBeLessThan(400);
   expect(expectedReader(postData(proposedResponse.request()))).toBe(fixture.aliceAccountId);
@@ -285,10 +285,10 @@ test('replacing the editor reader retires protected catalogue work without cance
   const uncertain = page.waitForResponse((response) => {
     return serverFunction(response) && statementProperty(postData(response.request())) === 'schema:datePublished';
   });
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit changes', exact: true }).click();
   const uncertainResponse = await uncertain;
   expect(expectedReader(postData(uncertainResponse.request()))).toBe(fixture.aliceAccountId);
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).waitFor({
+  await page.getByRole('button', { name: 'Submit changes', exact: true }).waitFor({
     state: 'visible',
   });
   const capturedUncertain = capture(uncertainResponse.request());
@@ -311,7 +311,7 @@ test('replacing the editor reader retires protected catalogue work without cance
   await ui(bobPage.getByText('Private proposal draft')).toHaveCount(0);
   await ui(bobPage.getByText('Proposed, awaiting review.', { exact: false })).toHaveCount(0);
   await ui(
-    bobPage.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }),
+    bobPage.getByRole('button', { name: 'Submit changes', exact: true }),
   ).toHaveCount(0);
   await ui(bobPage.locator('[data-candidate-item]')).toHaveCount(0);
   expect(new URL(bobPage.url()).search).toBe('');

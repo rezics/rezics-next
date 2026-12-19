@@ -6,7 +6,7 @@ import { useDirectoryHref } from '../../shell/sidebar-controls';
 import type { FollowingKind } from './address';
 import { followingHeading } from './labels';
 
-const createClass = buttonVariants({ className: 'ui-control' });
+const createClass = buttonVariants({ variant: 'ghost', className: 'ui-control max-w-full whitespace-normal' });
 
 function CreateLink({ kind, locale }: { kind: FollowingKind; locale: string }) {
   const link = (path: string, label: string) => (
@@ -31,7 +31,10 @@ function CreateLink({ kind, locale }: { kind: FollowingKind; locale: string }) {
 
 function BrowseLink({ path, locale, accounts = false }: { path: string; locale: string; accounts?: boolean }) {
   return (
-    <a href={`/${locale}${path}`} className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}>
+    <a
+      href={`/${locale}${path}`}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control max-w-full whitespace-normal' })}
+    >
       {accounts ? m.following_browse_accounts() : m.library_browse()}
     </a>
   );
@@ -47,9 +50,6 @@ export function FollowingDirectoryLinks({ kind, locale }: { kind: FollowingKind;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <nav aria-label={followingHeading(kind)} className="flex min-w-0 flex-wrap items-center gap-1">
-        <span aria-current="page" className={buttonVariants({ variant: 'secondary', className: 'ui-control' })}>
-          {m.library_following_heading()}
-        </span>
         {kind === 'zone' || kind === 'realm' ? (
           <BrowseDirectory kind={kind} locale={locale} />
         ) : kind === 'organization' || kind === 'actor' ? (

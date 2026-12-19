@@ -193,7 +193,10 @@ async function chooseValue(trigger: HTMLElement, name: string | RegExp) {
   await userEvent.click(await screen.findByRole('option', { name }));
 }
 
+export const Grants: Story = {};
+
 export const CurrentAccess: Story = {
+  tags: ['!dev'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: m.access_heading() })).toBeVisible();
@@ -224,7 +227,7 @@ export const CurrentAccess: Story = {
     await userEvent.click(review.getByRole('button', { name: m.access_review_confirm() }));
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved()));
     const updated = await canvas.findByRole('heading', { level: 3, name: 'Aki' });
-    await expect(within(updated.closest('li')!).getByText('collection:update', { selector: 'code' })).toBeVisible();
+    await expect(within(updated.closest('li')!).getByText(m.access_permission_edit())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.access_add_grant() }));
     await chooseValue(canvas.getByLabelText(m.access_recipient()), m.access_active_accounts());
     await expect(canvas.getByLabelText(m.access_role())).toHaveTextContent('library.collection.owner');
@@ -238,7 +241,7 @@ export const CurrentAccess: Story = {
     await userEvent.click(creation.getByRole('button', { name: m.access_review_confirm() }));
     const audience = await canvas.findByRole('heading', { level: 3, name: m.access_active_accounts() });
     await expect(audience).toBeVisible();
-    await expect(within(audience.closest('li')!).getByText('collection:read', { selector: 'code' })).toBeVisible();
+    await expect(within(audience.closest('li')!).getByText(m.access_permission_read())).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved());
     const next = canvas.getByRole('button', { name: m.access_next_page() });
     await expect(next).toBeVisible();
@@ -337,11 +340,10 @@ export const Scheduled: Story = {
     await expect(row.getByText(m.access_permission_read())).toBeVisible();
     await expect(
       row.getByText(
-        m.access_valid_interval({
+        m.access_no_end({
           start: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
             new Date('2030-12-01T00:00:00.000Z'),
           ),
-          end: m.access_no_end(),
         }),
       ),
     ).toBeVisible();

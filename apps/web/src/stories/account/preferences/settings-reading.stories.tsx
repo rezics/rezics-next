@@ -14,7 +14,11 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj;
+export const Reading: Story = {
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#reading" />,
+};
 export const ReadingAndDisplay: Story = {
+  tags: ['!dev'],
   render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#reading" />,
   play: async (context) => {
     await pageReady(context);

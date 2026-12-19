@@ -13,10 +13,11 @@ uses the native Library's sign-in, preferences and private action lifetimes. Ret
 no shelf handoff; no work mapping replaces the selected Edition or Series identity.
 
 Overview keeps the composition-owned cover, title, synopsis, available rating/review entry and essential facts.
-Overview, Contents, Reviews and Relations switch in place. The secondary menu offers Editions and the
+Overview, Contents, Categories and Relations switch in place. The secondary menu offers Reviews, Editions and the
 type-filtered shelf. Direct Contents and Relations visits keep a compact linked identity and omit the tab bar.
 Published volumes use the title to toggle chapters and the linked cover to open the book. Compact Contents
-keeps only the outline and its controls. Editions keeps bibliography, evidence and navigation together.
+keeps the supplied order label beside each volume. Preserve nonnumeric positions and never infer an order
+from the title or list index. Editions puts the work description under About, before the bibliography.
 The original grain-visit story ID
 mounts the ordinary routed Subject for its main Series, Work and Edition visits. Its narrower reader states use
 labelled synthetic windows; neither fixture family claims a provider recording or native acceptance.
@@ -44,7 +45,9 @@ The [same native response](../../../../../../services/kernel/src/semantic/work-r
 at most 20 memberships, 13 properties per membership and 2 MiB of card data. The browser groups at most
 five dimensions from the active page and neither reads adjacent pages nor requests edition details to filter.
 
-Choose two or three distinct displayed editions to compare. Only that action requests the selected editions'
+Choose two or three distinct displayed editions to compare. Show the selection count while choosing.
+Align like fields across columns and allow horizontal scrolling within the results on narrow screens.
+Change editions reopens the picker with those choices intact. Only Compare requests the selected editions'
 ordinary pages. The comparison reconfirms the exact inverse membership and uses each current Edition's own
 language, format, publisher, publication date, page count, ISBN and translation credit. If an edition no longer
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps

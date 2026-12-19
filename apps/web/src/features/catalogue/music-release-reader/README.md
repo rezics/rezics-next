@@ -33,6 +33,10 @@ CreativeWork target is relabelled as a recording or medium. Rows retain holder, 
 identity, including repeated recordings in distinct slots. A withheld summary has no invented destination. Corrections
 open the exact holder's existing membership editor.
 
+A disclosed title opens its Subject in a new tab directly from the album or edition list. Edition links
+keep the same return address as inspection, including the exact occurrence even for repeated recordings.
+Only the detail control opens evidence. Slot labels remain plain text.
+
 A listener selects one exact holder/assertion pair in the accepted window. Repeated targets keep separate inspect
 controls; selecting a recording never selects another occurrence sharing its target. The inspector shows native
 property/direction, holder, assertion, source qualifiers, separate reference groups, rank, revision and pinned accepting

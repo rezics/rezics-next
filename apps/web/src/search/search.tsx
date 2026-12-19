@@ -1,5 +1,6 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
+import { languageDisplayName } from './language-display-name';
 import { SearchTextMeaning } from './search-text-meaning';
 import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
@@ -259,14 +260,6 @@ const prepareShareWithLocale = createServerFn({ method: 'GET' })
     return response.status === 200 ? parseQueryShare(response.data) : shareUnavailable();
   });
 
-function languageDisplayName(tag: string, locale: string) {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'language' }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
-
 const linkClass = cn(
   buttonVariants({ variant: 'link', size: 'sm' }),
   'ui-touch-target h-auto min-h-8 justify-start p-0',
@@ -298,14 +291,18 @@ function AdvancedScope({
       <Field>
         <FieldLabel htmlFor={typeId}>{m.library_follow_count_context_select_type({}, options)}</FieldLabel>
         <Select
+          items={[
+            { value: 'realm', label: m.realm_resource_label({}, options) },
+            { value: 'collection', label: m.library_following_kind_collection({}, options) },
+          ]}
           value={kind === '' ? null : kind}
           onValueChange={(nextSelectValue) => {
             const next = (nextSelectValue ?? '') as SearchResourceScope['kind'] | '';
             onChange({ kind: next, id: next ? id : '' });
           }}
         >
-          <SelectTrigger id={typeId} className="w-full min-w-0">
-            <SelectValue />
+          <SelectTrigger id={typeId} className="ui-touch-target w-full min-w-0">
+            <SelectValue placeholder={m.header_search_global({}, options)} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -409,6 +406,7 @@ export function SearchPage({
   heading,
   embedded = false,
   standalone = false,
+  signedOut,
   editor: localEditor,
   onEditQuery,
   isCurrent = () => true,
@@ -432,6 +430,7 @@ export function SearchPage({
   heading?: ReactNode;
   embedded?: boolean;
   standalone?: boolean;
+  signedOut?: boolean;
   editor?: SearchEditor;
   onEditQuery?: ((range?: { start: number; end: number }) => void) | undefined;
   isCurrent?: (() => boolean) | undefined;
@@ -498,6 +497,7 @@ export function SearchPage({
   const router = useRouter({ warn: false });
   const typeControlId = useId();
   const applyDescriptionId = useId();
+  const constraintId = useId();
   const filterCopy = filterApplicationCopy(locale);
   const filterPanelId = 'search-filters';
   const personal = useDiscoveryPersonalResults({
@@ -805,7 +805,10 @@ export function SearchPage({
         }: ${
           property === RESOURCE_LANGUAGE_PROPERTY
             ? languageLabel?.text.trim() || fallbackValue
-            : label(valueLabels, fallbackValue)
+            : label(
+                valueLabels ?? (property === 'type' ? data?.conditionMetadata?.types[value]?.labels : undefined),
+                data?.selectedFacetLabels[property]?.[value]?.text.trim() || fallbackValue,
+              )
         }`,
         {
           ...committedState,
@@ -848,10 +851,9 @@ export function SearchPage({
   if (standalone && !fixedResourceScope && currentScope)
     add(
       'scope',
-      currentScope.kind === 'realm'
-        ? m.search_context_scope_realm({ id: currentScope.id }, options)
-        : m.search_context_scope_collection({ id: currentScope.id }, options),
+      currentScope.kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options),
       searchStateWithoutScope(committedState),
+      currentScope,
     );
   const filterWithoutScope = committedState.resourceScope
     ? removeSearchResourceScope(committedState.filter)
@@ -972,6 +974,36 @@ export function SearchPage({
     },
     data?.recovery?.status !== 'loading',
   );
+  const share = !embedded && data?.recovery?.status === 'ready' && data.queryState && !data.queryState.geo && (
+    <QuerySharePreview
+      key={JSON.stringify([stateKey, locale, session])}
+      locale={locale}
+      changed={editing}
+      prepare={async (signal) => {
+        const restriction = queryShareRestriction(committedState);
+        if (restriction) return restriction;
+        return prepareShareWithLocale({
+          signal,
+          data: {
+            query: committedState.query,
+            ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
+            locale,
+            facetValues: committedState.facets,
+            type: committedState.type,
+            kinds: committedState.kinds,
+            languages: committedState.languages,
+            condition: committedState.condition,
+            ranges: committedState.ranges,
+            filter: committedState.filter,
+            sort: committedState.sort,
+            resourceScope: committedState.resourceScope,
+            ratingPopulation: committedState.ratingPopulation,
+            reader: session ?? undefined,
+          },
+        });
+      }}
+    />
+  );
   const results = (
     <SearchResultsRegion
       key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
@@ -980,6 +1012,8 @@ export function SearchPage({
       locale={locale}
       type={type}
       selectedFacets={selectedFacets}
+      share={share}
+      saveAccess={standalone && session === null ? 'pending' : signedOut ? 'signed-out' : 'host'}
       data={data}
       pendingWindow={pendingWindow}
       onRetry={onRetry}
@@ -1151,13 +1185,48 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
+  const labelCounts = new Map<string, number>();
+  for (const { text } of constraints) labelCounts.set(text, (labelCounts.get(text) ?? 0) + 1);
+  const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
+    <li key={key} className="min-w-0 max-w-full">
+      <a
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'sm' }),
+          'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
+        )}
+        aria-describedby={description ? `${constraintId}-${index}` : undefined}
+        aria-label={m.refinement_remove(
+          {
+            value: m.search_constraint_identity_filter(
+              { number: number.format(index + 1), label: text },
+              options,
+            ),
+          },
+          options,
+        )}
+        href={hrefFor(state)}
+      >
+        <span lang={lang} className="min-w-0 text-start wrap-anywhere">
+          {(labelCounts.get(text) ?? 0) > 1
+            ? m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)
+            : text}
+        </span>
+        <XIcon aria-hidden="true" />
+      </a>
+      {description && (
+        <span hidden id={`${constraintId}-${index}`} lang={descriptionLang}>
+          {description}
+        </span>
+      )}
+    </li>
+  ));
   const filterEntrance = (
-    <div className="min-w-0 space-y-4" onClick={follow}>
+    <div className="min-w-0 space-y-2" onClick={follow}>
       {(!editor || standalone) && (
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {(query || showScope) && (
             <div className="min-w-0 space-y-1">
-              {query && <bdi className="block font-medium wrap-anywhere">{query}</bdi>}
+              {query && <bdi className="block text-lg font-semibold wrap-anywhere">{query}</bdi>}
               {showScope && (
                 <p className="text-sm text-muted-foreground wrap-anywhere">
                   {showScope.kind === 'realm'
@@ -1167,12 +1236,13 @@ export function SearchPage({
               )}
             </div>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             {standalone && composer && (
               <Button
                 type="button"
                 variant="outline"
                 aria-haspopup="dialog"
+                className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
                 onClick={() => composer.current?.editFilters()}
               >
                 {m.search_edit_criteria({}, options)}
@@ -1182,7 +1252,7 @@ export function SearchPage({
               id="search-filter-entry"
               type="button"
               variant="outline"
-              className="shrink-0 self-start"
+              className="ui-touch-target h-auto min-h-9 max-w-full self-start whitespace-normal wrap-anywhere"
               aria-controls="search-filters"
               aria-expanded={!hydrated || filterSurface !== undefined}
               onClick={filterSurface ? closeFilters : openFilters}
@@ -1209,67 +1279,49 @@ export function SearchPage({
         </p>
       )}
       {constraints.length > 0 && (
-        <ul
-          aria-label={filterCopy.current}
-          data-search-constraints
-          className="flex flex-wrap gap-2 border-t border-border/60 pt-3"
-        >
-          {constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
-            <li key={key} className="min-w-0 max-w-full">
-              <a
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
-                )}
-                aria-label={m.refinement_remove(
-                  {
-                    value: m.search_constraint_identity_filter(
-                      { number: number.format(index + 1), label: text },
-                      options,
-                    ),
-                  },
-                  options,
-                )}
-                href={hrefFor(state)}
-              >
-                <span lang={lang} className="min-w-0 text-start wrap-anywhere">
-                  <span className="block">
-                    {m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
-                  </span>
-                  {description && (
-                    <span lang={descriptionLang} className="block pt-1 text-xs text-muted-foreground">
-                      {description}
-                    </span>
-                  )}
-                </span>
-                <XIcon aria-hidden="true" />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {constraints.some(({ details }) => details !== undefined) && (
-        <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
-          <dl data-search-constraint-details className="space-y-3">
-            {constraints.map(({ key, text, details }, index) =>
-              details !== undefined ? (
-                <div key={key} className="min-w-0 space-y-1">
-                  <dt className="font-medium wrap-anywhere">
-                    {m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
-                  </dt>
-                  <dd className="min-w-0">
-                    <code
-                      tabIndex={0}
-                      className="block max-w-full rounded-sm select-text whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {JSON.stringify(details, null, 2)}
-                    </code>
-                  </dd>
-                </div>
-              ) : null,
+        <div className="flex min-w-0 items-start gap-1">
+          <ul
+            aria-label={filterCopy.current}
+            data-search-constraints
+            className="flex min-w-0 flex-wrap gap-1.5"
+          >
+            {filterChips.slice(0, 2)}
+            {filterChips.length > 2 && (
+              <li className="min-w-0 max-w-full">
+                <NativeDisclosure
+                  data-search-more-constraints
+                  label={`+${number.format(filterChips.length - 2)} · ${filterCopy.current}`}
+                >
+                  <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(2)}</ul>
+                </NativeDisclosure>
+              </li>
             )}
-          </dl>
-        </ResourceDetails>
+          </ul>
+          {constraints.some(({ details }) => details !== undefined) && (
+            <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
+              <dl data-search-constraint-details className="space-y-3">
+                {constraints.map(({ key, text, details, description, descriptionLang }, index) =>
+                  details !== undefined ? (
+                    <div key={key} className="min-w-0 space-y-1">
+                      <dt className="font-medium wrap-anywhere">
+                        {m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
+                      </dt>
+                      {description && <dd lang={descriptionLang}>{description}</dd>}
+                      <dd className="min-w-0">
+                        <code
+                          tabIndex={0}
+                          className="block max-w-full rounded-sm select-text whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {JSON.stringify(details, null, 2)}
+                        </code>
+                      </dd>
+                    </div>
+                  ) : null,
+                )}
+              </dl>
+            </ResourceDetails>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1343,6 +1395,16 @@ export function SearchPage({
       left.property === RESOURCE_LANGUAGE_PROPERTY ? -1 : right.property === RESOURCE_LANGUAGE_PROPERTY ? 1 : 0,
     );
 
+  const typeChoices = Object.entries(data?.conditionMetadata?.types ?? {}).map(([value, definition]) => ({
+    value,
+    label: label(definition.labels, m.search_constraint_identity_kind_unavailable({}, options)),
+  }));
+  if (draft.type && !data?.conditionMetadata?.types[draft.type])
+    typeChoices.unshift({
+      value: draft.type,
+      label: label(data?.typeLabels, m.search_constraint_identity_kind_unavailable({}, options)),
+    });
+
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div className="min-w-0 space-y-5 pt-4">
       <p id={`${applyDescriptionId}-${surface}`} className="text-sm text-muted-foreground">
@@ -1369,27 +1431,6 @@ export function SearchPage({
           </ul>
         </details>
       )}
-      <section aria-label={m.access_resource({}, options)} className="min-w-0 space-y-4">
-        <input type="hidden" name="filter" value={editedState.filter ?? ''} />
-        {!fixedResourceScope && <AdvancedScope scope={draftScope} locale={locale} onChange={changeScope} />}
-        {fixedResourceScope && (
-          <p className="text-sm text-muted-foreground wrap-anywhere">
-            {fixedResourceScope.kind === 'realm'
-              ? m.search_context_scope_realm({ id: fixedResourceScope.id }, options)
-              : m.search_context_scope_collection({ id: fixedResourceScope.id }, options)}
-          </p>
-        )}
-        {scopeChanged && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {filterCopy.scope}
-          </p>
-        )}
-        {draftResourceScope?.kind === 'realm' ? (
-          <RealmAuthorSearchEntry locale={locale} realmId={draftResourceScope.id} />
-        ) : !draftScope.kind && !draft.type && !embedded ? (
-          <RealmAuthorSearchEntry locale={locale} />
-        ) : null}
-      </section>
       {resourceLanguage?.applicability === 'not-applicable' && (type || resourceLanguage.selected.length > 0) && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.search_resource_language_not_applicable({}, options)}
@@ -1516,25 +1557,21 @@ export function SearchPage({
               <p className="text-sm text-muted-foreground">{m.search_subject_type_help({}, options)}</p>
               <Select
                 name="type"
+                items={typeChoices}
                 value={draft.type || null}
                 onValueChange={(nextSelectValue) => {
                   setDraft((previous) => ({ ...previous, type: nextSelectValue || undefined }));
                 }}
               >
                 <SelectTrigger id={`${typeControlId}-${surface}`} className="ui-touch-target w-full min-w-0">
-                  <SelectValue />
+                  <SelectValue placeholder={m.search_all_subject_types({}, options)} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
-                    {draft.type && !data?.conditionMetadata?.types[draft.type] && (
-                      <SelectItem value={draft.type}>
-                        {label(data?.typeLabels, m.search_constraint_identity_kind_unavailable({}, options))}
-                      </SelectItem>
-                    )}
-                    {Object.entries(data?.conditionMetadata?.types ?? {}).map(([id, definition]) => (
-                      <SelectItem key={id} value={id}>
-                        {label(definition.labels, m.search_constraint_identity_kind_unavailable({}, options))}
+                    {typeChoices.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -1639,6 +1676,32 @@ export function SearchPage({
           />
         </section>
       )}
+      <details open={Boolean(draftScope.kind || scopeChanged)} className="min-w-0 border-t border-border/60 pt-3">
+        <NativeDisclosureSummary className="cursor-pointer content-center text-sm font-medium">
+          {m.search_scope_heading({}, options)}
+        </NativeDisclosureSummary>
+        <section aria-label={m.access_resource({}, options)} className="min-w-0 space-y-4">
+          <input type="hidden" name="filter" value={editedState.filter ?? ''} />
+          {!fixedResourceScope && <AdvancedScope scope={draftScope} locale={locale} onChange={changeScope} />}
+          {fixedResourceScope && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {fixedResourceScope.kind === 'realm'
+                ? m.search_context_scope_realm({ id: fixedResourceScope.id }, options)
+                : m.search_context_scope_collection({ id: fixedResourceScope.id }, options)}
+            </p>
+          )}
+          {scopeChanged && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {filterCopy.scope}
+            </p>
+          )}
+          {draftResourceScope?.kind === 'realm' ? (
+            <RealmAuthorSearchEntry locale={locale} realmId={draftResourceScope.id} />
+          ) : !draftScope.kind && !draft.type && !embedded ? (
+            <RealmAuthorSearchEntry locale={locale} />
+          ) : null}
+        </section>
+      </details>
       {statementRefinementAvailable && !presentationPending ? (
         <details
           ref={advancedDetails}
@@ -1891,11 +1954,13 @@ export function SearchPage({
 
   return (
     <section
-      className="mx-auto max-w-7xl space-y-6"
+      className="mx-auto min-w-0 max-w-7xl space-y-3"
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
       {heading ?? (
-        <PageHeading>{standalone ? m.search_page_title({}, options) : m.search_heading({}, options)}</PageHeading>
+        <PageHeading className={standalone ? 'text-xl sm:text-2xl' : undefined}>
+          {standalone ? m.search_page_title({}, options) : m.search_heading({}, options)}
+        </PageHeading>
       )}
       {committedState.syntax && usesQueryTextOperators(committedState.query) && (
         <SearchTextMeaning query={committedState.query} locale={locale} />
@@ -1911,37 +1976,7 @@ export function SearchPage({
             )}
           >
             {mountedPanel && filterSurface === 'desktop' ? <div aria-hidden /> : filterControls}
-            <div className="min-w-0 space-y-4">
-              {!embedded && data?.recovery?.status === 'ready' && data.queryState && !data.queryState.geo && (
-                <QuerySharePreview
-                  key={JSON.stringify([stateKey, locale, session])}
-                  locale={locale}
-                  changed={editing}
-                  prepare={async (signal) => {
-                    const restriction = queryShareRestriction(committedState);
-                    if (restriction) return restriction;
-                    return prepareShareWithLocale({
-                      signal,
-                      data: {
-                        query: committedState.query,
-                        ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
-                        locale,
-                        facetValues: committedState.facets,
-                        type: committedState.type,
-                        kinds: committedState.kinds,
-                        languages: committedState.languages,
-                        condition: committedState.condition,
-                        ranges: committedState.ranges,
-                        filter: committedState.filter,
-                        sort: committedState.sort,
-                        resourceScope: committedState.resourceScope,
-                        ratingPopulation: committedState.ratingPopulation,
-                        reader: session ?? undefined,
-                      },
-                    });
-                  }}
-                />
-              )}
+            <div className="min-w-0 space-y-2">
               {standalone && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
                 <SearchMapHandoff
                   state={data.queryState}

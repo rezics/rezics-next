@@ -128,6 +128,9 @@ export const PreviewMembers: Story = {
     await canvas.findByRole('link', { name: 'Snow Country' });
     const main = canvas.getByRole('main');
     const preview = collectionCard(main, collectionRecording.collection.title, true);
+    const open = within(preview).getByRole('link', { name: collectionRecording.collection.title });
+    const address = new URL(open.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(address.searchParams.get('returnTo')).toBe(`/${getLocale()}/library/collections?layout=previews`);
     expect(preview.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
     for (const cover of preview.querySelectorAll<HTMLElement>('[data-slot="cover-card"] [data-slot="cover"]')) {
       const box = cover.getBoundingClientRect();
@@ -570,6 +573,7 @@ export const CreateInvalid: Story = {
     await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
     await userEvent.click(submit);
     await expect(title).toBeInvalid();
+    await expect(title).toHaveFocus();
   },
 };
 

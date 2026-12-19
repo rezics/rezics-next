@@ -81,10 +81,7 @@ function renderEditor(mode: CollectionStoryMode = 'private', cursor?: string) {
 async function openEditor(canvasElement: HTMLElement, details = true) {
   const canvas = within(canvasElement);
   await canvas.findByRole('heading', { level: 1, name: 'Books I come back to' });
-  const trigger = canvas.getByRole('button', { name: m.library_collection_actions() });
-  await userEvent.click(trigger);
-  const menu = await menuForTrigger(trigger, m.library_collection_actions());
-  const edit = menu.getByText(m.library_collection_edit(), { exact: true });
+  const edit = await canvas.findByRole('button', { name: m.library_collection_edit() });
   await userEvent.click(edit);
   await canvas.findByRole('button', { name: m.library_collection_save() });
   const metadata = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-details]')!;
@@ -186,11 +183,9 @@ export const OwnerEdit: Story = {
     await canvas.findByRole('button', { name: phone ? m.shell_you() : m.account_menu() });
     const main = within(await canvas.findByRole('main'));
     await main.findByRole('heading', { level: 1, name: 'Books I come back to' });
-    const trigger = main.getByRole('button', { name: m.library_collection_actions() });
+    const trigger = await main.findByRole('button', { name: m.library_collection_edit() });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
-    const menu = await menuForTrigger(trigger, m.library_collection_actions());
-    await userEvent.click(menu.getByText(m.library_collection_edit(), { exact: true }));
     await main.findByRole('button', { name: m.library_collection_save() });
     await expect(canvasElement.querySelector('[data-slot="collection-hero"]')).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="collection-toolbar"]')).toBeNull();

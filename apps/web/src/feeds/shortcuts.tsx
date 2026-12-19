@@ -12,7 +12,7 @@ export function FeedShortcuts({ feed }: { feed: FeedDefinition }) {
     <ul className="grid min-w-0 gap-0.5 ps-2">
       {data?.sources.slice(0, 6).map((source) => (
         <li key={source.kind + source.id}>
-          <a className={shellNavigationLinkClass} href={source.href}>
+          <a className={shellNavigationLinkClass} href={source.href} title={source.title}>
             <span className="truncate">{source.title}</span>
           </a>
         </li>
@@ -26,7 +26,7 @@ export function FeedShortcuts({ feed }: { feed: FeedDefinition }) {
       ) : !data.sources.length && !query.hasNextPage ? (
         <li className="px-3 text-xs text-muted-foreground">{m.feeds_no_sources()}</li>
       ) : null}
-      {(query.hasNextPage || (data && data.sources.length > 6)) && (
+      {enabled && (query.isError || data?.partial || query.hasNextPage || (data && data.sources.length > 6)) && (
         <li>
           <ShellPathLink
             path={path}
@@ -34,7 +34,7 @@ export function FeedShortcuts({ feed }: { feed: FeedDefinition }) {
             href={'/' + getLocale() + path + '?view=sources'}
             className={shellNavigationLinkClass}
           >
-            {m.disclosure_show_more()}
+            {query.isError || data?.partial || !data?.sources.length ? m.feeds_sources() : m.disclosure_show_more()}
           </ShellPathLink>
         </li>
       )}

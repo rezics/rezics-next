@@ -186,6 +186,8 @@ function ReviewFieldsVisit({
     }
   }
 
+  const noRating = result === null && !extra.length;
+  const showRefresh = unavailable || (onVoteCitationsChange && result !== undefined && !citingVote);
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-labelledby={`${detailsId}-heading`}>
       <h2 id={`${detailsId}-heading`} className="text-base font-medium [overflow-wrap:anywhere]">
@@ -206,23 +208,23 @@ function ReviewFieldsVisit({
           {m.thread_review_details_selected_subject({ title: subject.title })}
         </p>
       ) : null}
-      {result === null && !extra.length ? <p role="status">{m.thread_review_vote_none()}</p> : null}
-      {unavailable || (onVoteCitationsChange && result !== undefined && !citingVote) ? (
-        <div className="flex flex-col items-start gap-2">
+      {noRating || showRefresh ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {noRating ? <p role="status">{m.thread_review_vote_none()}</p> : null}
           {unavailable ? <p role="alert">{m.thread_review_vote_read_failed()}</p> : null}
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="ui-control-sm"
-            aria-busy={refreshingVote}
-            disabled={disabled || refreshingVote || !current() || !editable()}
-            onClick={() => void refreshCurrentVote()}
-          >
-            {unavailable
-              ? m.thread_review_vote_retry()
-              : `${m.review_rating_global()} · ${m.library_my_ratings_review_original()}`}
-          </Button>
+          {showRefresh ? (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="ui-control-sm"
+              aria-busy={refreshingVote}
+              disabled={disabled || refreshingVote || !current() || !editable()}
+              onClick={() => void refreshCurrentVote()}
+            >
+              {unavailable ? m.thread_review_vote_retry() : m.thread_review_refresh_rating()}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {vote ? (

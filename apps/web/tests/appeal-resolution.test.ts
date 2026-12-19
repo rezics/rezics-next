@@ -437,7 +437,10 @@ test('the mounted appeal form locks an uncertain decision and retires retries wi
     });
     gate = null;
     await flush();
-    expect(host.querySelector('[role="alert"]')!.textContent).toBe(m.moderation_appeal_intent_uncertain());
+    const alert = host.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain(m.moderation_appeal_intent_uncertain());
+    expect(alert.textContent).toContain(m.moderation_appeal_reverse_action());
+    expect(alert.textContent).not.toContain(m.moderation_appeal_uphold_action());
     expect(reverse.disabled).toBe(true);
     await depart(`${workbench}&cursor=next`);
     await decide(m.thread_authoring_stay());

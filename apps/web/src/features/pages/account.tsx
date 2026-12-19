@@ -20,6 +20,8 @@ import { linkClass, linkColor, webUrl } from './shared';
 import { ContributionReturnRecovery, ContributionRow } from '../../accounts/public-profile/contributions/row';
 import { subjectHref } from '../../subject/load-subject';
 import { accountHref } from '../../subject/subject-href';
+import { BadgeCheck } from 'lucide-react';
+import { accountProfileHref } from '../../accounts/profile-editor/address';
 import { AccountFollow } from '../../accounts/public-profile/follow';
 import { privateFollowCountsHref } from '../../library/private-follow-counts-link';
 import { ProfileMessagingActions } from '../../messaging/entry';
@@ -105,20 +107,28 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
     <nav
       aria-label={m.av_accounts({}, options)}
       data-slot="account-management-links"
-      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-sm [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center pointer-coarse:[&_a]:min-h-11"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center pointer-coarse:[&_a]:min-h-11"
       onClickCapture={guardNavigation}
       onAuxClickCapture={guardNavigation}
     >
+      {profile && (
+        <a
+          className={`${linkClass} font-medium`}
+          href={session.subject === id ? `${prefix}/settings#profile` : accountProfileHref(id, options.locale)}
+        >
+          {m.managed_actions_profile({}, options)}
+        </a>
+      )}
       {settings && <value.link href={`${prefix}/settings`}>{m.settings_heading({}, options)}</value.link>}
       {profile && <value.link href={`${prefix}/accounts`}>{m.av_accounts({}, options)}</value.link>}
       {verification && (
         <value.link href={`${prefix}/accounts/${encodeURIComponent(id)}/verification`}>
-          {m.av_application({}, options)}
+          {m.av_status_title({}, options)}
         </value.link>
       )}
       {countsHref && <value.link href={countsHref}>{m.library_follow_counts_heading({}, options)}</value.link>}
       {securityHref && (
-        <a href={securityHref} className={linkClass}>
+        <a href={securityHref} referrerPolicy="no-referrer" className={linkClass}>
           {m.account_security_settings({}, options)}
         </a>
       )}
@@ -167,8 +177,6 @@ export function AccountIdentity(props: Record<string, unknown>) {
     />
   );
   const links = profile.links.filter((link) => webUrl(link.url));
-  const hasSecondaryDetails =
-    Boolean(profile.verified && profile.subject) || profile.automated || profile.operated || links.length > 0;
   return (
     <div data-slot="agent-profile-card" className="min-w-0">
       <div
@@ -192,15 +200,41 @@ export function AccountIdentity(props: Record<string, unknown>) {
             </p>
           )}
         </header>
-        <div data-slot="agent-description" className="col-span-full min-w-0 wrap-anywhere sm:col-span-1 sm:col-start-2">
-          {profile.bio && (
-            <p data-slot="agent-bio" className="max-w-prose leading-7 text-pretty whitespace-pre-line">
-              {profile.bio}
-            </p>
-          )}
+        <div data-slot="agent-description" className="col-span-full grid min-w-0 gap-3 wrap-anywhere sm:col-span-1 sm:col-start-2">
+          <div data-slot="agent-secondary" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden">
+            {profile.verified && profile.subject && (
+              <p className="inline-flex min-w-0 items-center gap-1.5 font-medium" data-slot="agent-verified">
+                <BadgeCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <value.link
+                  href={subjectHref({ id: profile.subject.id, label: profile.subject.label }, value.locale).href}
+                >
+                  {m.public_account_verified({ name: profile.subject.label }, options)}
+                </value.link>
+              </p>
+            )}
+            {profile.automated && (
+              <p data-slot="agent-automation" className="text-sm font-medium">
+                {m.public_account_automated({}, options)}
+              </p>
+            )}
+            {profile.operated && (
+              <p data-slot="agent-operator" className="text-sm text-muted-foreground">
+                {m.agent_operated_by({}, options)}{' '}
+                {value.operator?.handle ? (
+                  <value.link
+                    href={`/${encodeURIComponent(options.locale)}/@${encodeURIComponent(value.operator.handle)}`}
+                  >
+                    {value.operator.displayName || value.operator.handle}
+                  </value.link>
+                ) : (
+                  <span>{value.operator?.displayName || m.public_account_operator_unavailable({}, options)}</span>
+                )}
+              </p>
+            )}
+          </div>
           <div
             data-slot="agent-actions"
-            className={`${profile.bio ? 'mt-5 ' : ''}flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden`}
+            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
           >
             {value.subject && profile.handle ? (
               <AccountFollow
@@ -212,57 +246,30 @@ export function AccountIdentity(props: Record<string, unknown>) {
             {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
           </div>
           <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
-          {hasSecondaryDetails && (
-            <div data-slot="agent-secondary" className="mt-5 space-y-3 border-t border-border/60 pt-4">
-              {profile.verified && profile.subject && (
-                <p className="text-sm" data-slot="agent-verified">
-                  <value.link
-                    href={subjectHref({ id: profile.subject.id, label: profile.subject.label }, value.locale).href}
-                  >
-                    {m.public_account_verified({ name: profile.subject.label }, options)}
-                  </value.link>
-                </p>
-              )}
-              {profile.automated && (
-                <p data-slot="agent-automation" className="text-sm font-medium">
-                  {m.public_account_automated({}, options)}
-                </p>
-              )}
-              {profile.operated && (
-                <p data-slot="agent-operator" className="text-sm text-muted-foreground">
-                  {m.agent_operated_by({}, options)}{' '}
-                  {value.operator?.handle ? (
-                    <value.link
-                      href={`/${encodeURIComponent(options.locale)}/@${encodeURIComponent(value.operator.handle)}`}
+          {profile.bio && (
+            <p data-slot="agent-bio" className="max-w-prose leading-7 text-pretty whitespace-pre-line">
+              {profile.bio}
+            </p>
+          )}
+          {links.length > 0 && (
+            <section data-slot="agent-links" aria-labelledby={linksHeadingId} className="min-w-0">
+              <h2 id={linksHeadingId} className="sr-only">
+                {m.agent_links({}, options)}
+              </h2>
+              <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
+                {links.map((link) => (
+                  <li key={link.url} className="min-w-0 max-w-full">
+                    <a
+                      className={`${linkClass} ${linkColor} inline-flex min-h-8 max-w-full items-center pointer-coarse:min-h-11 font-medium wrap-anywhere`}
+                      href={link.url}
+                      rel="nofollow noopener noreferrer ugc"
                     >
-                      {value.operator.displayName || value.operator.handle}
-                    </value.link>
-                  ) : (
-                    <span>{value.operator?.displayName || m.public_account_operator_unavailable({}, options)}</span>
-                  )}
-                </p>
-              )}
-              {links.length > 0 && (
-                <section data-slot="agent-links" aria-labelledby={linksHeadingId} className="min-w-0 space-y-2">
-                  <h2 id={linksHeadingId} className="text-sm font-medium">
-                    {m.agent_links({}, options)}
-                  </h2>
-                  <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
-                    {links.map((link) => (
-                      <li key={link.url} className="min-w-0 max-w-full">
-                        <a
-                          className={`${linkClass} ${linkColor} inline-flex max-w-full items-center font-medium wrap-anywhere`}
-                          href={link.url}
-                          rel="nofollow noopener noreferrer ugc"
-                        >
-                          {link.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       </div>

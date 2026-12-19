@@ -25,6 +25,8 @@ const searchSchema = v.pipe(
     postId: v.optional(hostedId),
     section: v.optional(v.picklist(['drafts', 'history', 'create'])),
     books: v.optional(v.literal('1')),
+    chapter: v.optional(v.union([v.picklist(['new', 'drafts']), hostedId])),
+    outlineRevision: v.optional(hostedId),
     append: v.optional(v.literal('1')),
     points: v.optional(v.literal('1')),
     prepare: v.optional(v.literal('1')),
@@ -61,6 +63,11 @@ const searchSchema = v.pipe(
   v.check(
     (value) => !(value.append || value.points || value.prepare || value.import) || value.catalogueId !== undefined,
   ),
+  v.check(({ chapter, outlineRevision, catalogueId, ownerAccount, append, points, prepare, import: importing, draftCursor }) => {
+    if (!chapter) return !outlineRevision;
+    if (!catalogueId || !ownerAccount || append || points || prepare || importing || draftCursor) return false;
+    return chapter === 'new' || chapter === 'drafts' ? !outlineRevision : Boolean(outlineRevision);
+  }),
   v.check((value) => !value.prepare || !(value.append || value.points || value.import)),
   v.check((value) => !value.import || !(value.append || value.points)),
   v.check((value) => !value.stageId || value.prepare === '1'),

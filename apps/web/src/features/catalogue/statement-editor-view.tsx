@@ -1,7 +1,10 @@
+import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { FileSourceFields } from './file-source-fields';
+import { SubjectChangesLink } from './subject-changes-link';
 import { firstStatementControl } from './statement-focus';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
@@ -257,6 +260,10 @@ function ScalarControl({
         {...(key === 'year' || key === 'month' || key === 'day' ? { id: id(key), ...invalid('date') } : control(key))}
         aria-label={ariaLabel ?? label}
         type={type}
+        onKeyDown={(event) => {
+          // Enter in a scalar field must not submit the entire correction or creation.
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+        }}
         value={value}
         onChange={(event) => update(event.target.value)}
       />
@@ -307,7 +314,11 @@ function ScalarControl({
       aria-label={m.correction_value({}, o)}
       tabIndex={-1}
       {...invalid('value')}
-      className="min-w-0 space-y-3"
+      className={
+        ['url', 'string', 'external-id'].includes(definition.datatype) && part.value.type === 'value'
+          ? 'grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'
+          : 'min-w-0 space-y-3'
+      }
     >
       <Field className="min-w-0">
         <FieldLabel className={labelClassName} htmlFor={id('state')}>
@@ -790,6 +801,7 @@ export function StatementFields({
   const additionFocus = useRef<{
     key: number;
     scope: HTMLElement;
+    url: boolean;
     active: () => boolean;
     cancel: () => void;
   } | null>(null);
@@ -805,6 +817,7 @@ export function StatementFields({
     // A scalar's state selector or custom picker is its first editing control. An empty
     // citation starts at its property chooser, falling back to its labelled fieldset.
     const target =
+      (intent.url ? group.querySelector<HTMLInputElement>('input[type="url"]:enabled') : null) ??
       firstStatementControl(group) ??
       group.querySelector<HTMLElement>('[role="group"][tabindex="-1"]') ??
       (group.tagName === 'FIELDSET' ? group : null);
@@ -876,7 +889,7 @@ export function StatementFields({
     pendingRemovalRef.current = null;
     if (pendingRemoval === decision) setPendingRemoval(null);
   });
-  function addition<T extends object>(value: T, event: MouseEvent<HTMLButtonElement>): T {
+  function addition<T extends object>(value: T, event: MouseEvent<HTMLButtonElement>, url = false): T {
     const entry = identity(value, true);
     additionFocus.current?.cancel();
     const trigger = event.currentTarget;
@@ -901,6 +914,7 @@ export function StatementFields({
     additionFocus.current = {
       key: entry.key,
       scope,
+      url,
       active: () =>
         lifetime.active() &&
         trigger.isConnected &&
@@ -1048,6 +1062,10 @@ export function StatementFields({
     );
   }
   const definition = current.release.properties[draft.property.id];
+  const urlProperty = current.release.properties['schema:url'];
+  const allowUrl =
+    editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
+  const introduction = draft.property.id === ABOUT_POST && definition?.datatype === 'monolingualtext';
   const duplicateNotice = useId();
   const duplicates = useMemo(() => duplicateReferenceGroups(draft, current.release), [draft, current.release]);
   const section = (name: string) => ({ id: feedback ? `${feedback.id}-${name}` : undefined, tabIndex: -1 });
@@ -1083,7 +1101,9 @@ export function StatementFields({
               <p className="text-sm text-muted-foreground">
                 <DefinitionMeaning values={definition?.descriptions} locale={locale} />
               </p>
-              {artworkSubject ? (
+              {introduction ? (
+                <AboutPostFields draft={draft} locale={locale} change={change} feedback={scalarFeedback('fact')} />
+              ) : artworkSubject ? (
                 <SubjectArtworkEditor
                   subject={artworkSubject}
                   current={current}
@@ -1125,16 +1145,19 @@ export function StatementFields({
                   }}
                 />
               )}
-              <p className="text-sm text-muted-foreground">
-                {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
-              </p>
+              {!introduction && (
+                <p className="text-sm text-muted-foreground">
+                  {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+                </p>
+              )}
             </ContentItemFrame>
           </section>
           <section
             {...section('qualifiers')}
             className={sectionClassName}
             hidden={
-              !!imageSubject && !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id))
+              ((introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
+              (!!imageSubject && !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
             }
           >
             <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
@@ -1323,16 +1346,35 @@ export function StatementFields({
             )}
           </fieldset>
         ))}
-        <Button
-          ref={addReference}
-          className={actionClassName}
-          type="button"
-          variant="outline"
-          disabled={draft.references.length >= 16}
-          onClick={(event) => change({ ...draft, references: [...draft.references, addition({ parts: [] }, event)] })}
-        >
-          {m.correction_add_reference({}, o)}
-        </Button>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          {allowUrl && (
+            <Button
+              className={actionClassName}
+              type="button"
+              variant="outline"
+              disabled={draft.references.length >= 16}
+              onClick={(event) => {
+                if (!lifetime.active()) return;
+                const part: SnakInput = { property: { id: 'schema:url' }, value: { type: 'value', content: '' } };
+                identity(part, true);
+                const reference = addition({ parts: [part] }, event, true);
+                change({ ...draft, references: [...draft.references, reference] });
+              }}
+            >
+              {m.correction_cite_url({}, o)}
+            </Button>
+          )}
+          <Button
+            ref={addReference}
+            className={actionClassName}
+            type="button"
+            variant="outline"
+            disabled={draft.references.length >= 16}
+            onClick={(event) => change({ ...draft, references: [...draft.references, addition({ parts: [] }, event)] })}
+          >
+            {m.correction_add_reference({}, o)}
+          </Button>
+        </div>
       </section>
     </>
   );
@@ -1603,6 +1645,9 @@ function StatementEditorLive({
               </a>
             )}
           </div>
+          {!cleared && subject && href && (
+            <SubjectChangesLink id={subject.id} title={label} locale={locale} />
+          )}
           {lifecycle && submitted && (
             <ContributionLifecycle
               address={submitted.address}

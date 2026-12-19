@@ -53,7 +53,7 @@ export function ImageInsert({
   return (
     <ImageUploadDialog
       labels={labels}
-      accept={imageTypes.join(',')}
+      accept={imageTypes}
       isCurrent={current}
       onCancel={close}
       onInsert={(file, alt) => {

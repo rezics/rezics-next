@@ -49,8 +49,9 @@ export const ExactSelectedBlock: Story = {
     const canvas = within(canvasElement);
     const editor = within(canvas.getByRole('textbox', { name: 'Source review editor' }));
     const reader = within(canvas.getByRole('region', { name: 'Reader snapshot' }));
-    const open = canvas.getByRole('button', { name: 'Edit block Markdown' });
     await userEvent.click(editor.getByText('Original passage x^2^'));
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
+    const open = canvas.getByRole('button', { name: 'Edit block Markdown' });
     await userEvent.click(open);
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit block Markdown' }));
     const field = dialog.getByRole('textbox', { name: 'Block Markdown source' });

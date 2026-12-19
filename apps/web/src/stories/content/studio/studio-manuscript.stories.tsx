@@ -5,11 +5,12 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
-import { author, bookPath, chapter, opening, prepareManuscript } from './studio-manuscript-fixture';
+import { author, bookPath, chapter, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const fixtures = {
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
+  placed: prepareManuscript('placed'),
   published: prepareManuscript('published'),
   changed: prepareManuscript('changed-outline'),
 };
@@ -17,7 +18,7 @@ const fixtures = {
 function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtures }) {
   return (
     <PageStory
-      path={scenario === 'empty' ? '/studio?books=1' : bookPath}
+      path={scenario === 'empty' ? '/studio?books=1' : scenario === 'placed' ? placedChapterPath : bookPath}
       visitor="Signed In"
       accountId={author.accountId}
       credentialMode="session"
@@ -93,13 +94,13 @@ async function openChapter(canvasElement: HTMLElement) {
   const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
   await waitFor(() => expect(editor).toHaveTextContent(chapter.text));
   await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
-  await expect(workspace.getByRole('button', { name: m.studio_root_append_review() })).toBeEnabled();
+  await expect(workspace.getByRole('button', { name: copy().reviewAddition })).toBeEnabled();
   return workspace;
 }
 
 async function reviewAppend(workspace: Workspace) {
-  await click(workspace, m.studio_root_append_review());
-  const review = within(await workspace.findByRole('region', { name: m.studio_root_append_review() }));
+  await click(workspace, copy().reviewAddition);
+  const review = within(await workspace.findByRole('region', { name: copy().reviewAddition }));
   await expect(review.getByText(copy().pinHelp)).toBeVisible();
   await expect(review.getByRole('heading', { name: chapter.title })).toBeVisible();
   await expect(review.getByRole('article')).toHaveTextContent(chapter.text);
@@ -146,6 +147,34 @@ export const SavedChapter: Story = {
   },
 };
 
+export const PlacedChapter: Story = {
+  name: 'Continue a chapter from the table of contents',
+  render: () => <ManuscriptPage scenario="placed" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
+    await waitFor(() => expect(editor).toHaveTextContent(chapter.text));
+    await expect(workspace.getByText(copy().pinned)).toBeVisible();
+    await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
+    await expect(workspace.queryByRole('button', { name: copy().reviewPin })).toBeNull();
+  },
+};
+
+export const ChapterPreview: Story = {
+  name: 'Read a chapter before saving changes',
+  play: async ({ canvasElement }) => {
+    const workspace = await openChapter(canvasElement);
+    const title = workspace.getByRole('textbox', { name: m.studio_workspace_title() });
+    await userEvent.type(title, ' · II');
+    await click(workspace, m.studio_workspace_preview());
+    const preview = await workspace.findByRole('region', { name: m.studio_workspace_preview_region() });
+    await expect(preview).toHaveTextContent(chapter.title + ' · II');
+    await expect(preview).toHaveTextContent(chapter.text);
+    await expect(preview).toHaveTextContent(m.studio_workspace_preview_unsaved());
+    await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
+  },
+};
+
 export const AppendReview: Story = {
   name: 'Review a saved chapter for placement',
   play: async ({ canvasElement }) => {
@@ -162,7 +191,7 @@ export const ChangedOutline: Story = {
     await click(review, m.studio_root_append_submit());
     await expect(await workspace.findByRole('alert')).toHaveTextContent(copy().stale);
     await expect(workspace.getByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
-    await expect(workspace.queryByRole('button', { name: m.studio_root_append_review() })).toBeNull();
+    await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
     await expect(workspace.queryByText(m.studio_workspace_organized())).toBeNull();
   },
 };
@@ -194,12 +223,11 @@ export const CreateAndPlaceChapter: Story = {
   play: async ({ canvasElement }) => {
     const books = await startBook(canvasElement);
     await compose(books, 'book');
-    const link = await books.findByRole('link', { name: copy().openBook });
+    const link = await books.findByRole('link', { name: copy().newChapter });
     await expect(link).toHaveAttribute('href', expect.stringContaining(bookPath));
     await userEvent.click(link);
-    await within(canvasElement).findByRole('button', { name: copy().newChapter }, { timeout: 5000 });
+    await within(canvasElement).findByRole('form', { name: copy().newChapter }, { timeout: 5000 });
     const workspace = await manuscript(canvasElement);
-    await click(workspace, copy().newChapter);
     await compose(workspace, 'chapter');
     await expect(await workspace.findByText(m.studio_workspace_saved())).toBeVisible();
     await expect(workspace.queryByText(m.studio_workspace_organized())).toBeNull();

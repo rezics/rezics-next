@@ -132,7 +132,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
         className="ui-control-sm flex min-w-8 w-fit items-center justify-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
       >
         <Type aria-hidden="true" className="size-4 shrink-0" />
-        <span className="book-tool-label">{m.book_reader_display_settings({}, options)}</span>
+        <span>{m.book_reader_display_settings({}, options)}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/appearance:rotate-180" />
       </NativeDisclosureSummary>
       <div className="grid min-w-0 gap-4 border-t px-2 pt-4 sm:grid-cols-2">

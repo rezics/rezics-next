@@ -150,7 +150,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   return (
     <div data-slot="book-isbn-intake" className="space-y-2">
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3"
         aria-busy={result.state === 'pending'}
         onSubmit={(event) => {
           event.preventDefault();
@@ -158,7 +158,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
           void lookup(input);
         }}
       >
-        <Field className="min-w-0 flex-1 basis-48">
+        <Field className="min-w-0 gap-1">
           <FieldLabel htmlFor={inputId}>ISBN-10 / ISBN-13</FieldLabel>
           <Input
             id={inputId}
@@ -181,7 +181,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
           {m.nav_search({}, options)}
         </Button>
       </form>
-      <p ref={statusElement} id={statusId} role="status" tabIndex={-1} className="text-sm">
+      <p ref={statusElement} id={statusId} role="status" tabIndex={-1} className="text-sm empty:hidden">
         {status}
       </p>
       {contribution && result.state === 'unknown' && (

@@ -334,6 +334,11 @@ export const PageOrderAndReturn: Story = {
     const rows = () => [
       ...context.canvasElement.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]'),
     ];
+    const article = within((await order()).closest('article')!);
+    await expect(article.getByRole('link', { name: m.library_collections_heading(), exact: true })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/collections?cursor=reading-club&layout=rows`,
+    );
     const original = rows().map((row) => row.id);
     await expect(original).toHaveLength(variants.ReaderPublicMany.memberCount);
     const next = () => canvas.getByRole('link', { name: m.library_collection_more() });
@@ -371,7 +376,7 @@ export const PageOrderAndReturn: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
     const body = within(context.canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('dialog', { name: m.rw_collections_find() });
-    await userEvent.type(within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }), '1{Enter}');
+    await userEvent.type(within(dialog).getByRole('searchbox'), '1{Enter}');
     await waitFor(() => expect(rows().find((row) => row.id === original[0])).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_start() }));
     await expect(
@@ -408,11 +413,11 @@ export const OwnerMenu: Story = {
     await expect(canvas.queryByRole('textbox', { name: m.library_collection_title() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.reaction_like() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_subject_save() })).toBeNull();
+    await expect(await canvas.findByRole('button', { name: m.library_collection_edit() })).toBeEnabled();
     const menu = canvas.getByRole('button', { name: m.library_collection_actions() });
     await userEvent.click(menu);
     const actions = await menuForTrigger(menu);
     await expect(actions.getByText(m.report_copy(), { exact: true })).toBeVisible();
-    await expect(actions.getByText(m.library_collection_edit(), { exact: true })).toBeVisible();
     await expect(actions.getByText(m.rwcountshelf_followers(), { exact: true })).toBeVisible();
     await expect(actions.queryByText(m.report_action(), { exact: true })).toBeNull();
     await userEvent.keyboard('{Escape}');
@@ -597,7 +602,7 @@ export const AnotherReader: Story = {
     await userEvent.click(trigger);
     const actions = await menuForTrigger(trigger);
     await expect(actions.queryByText(m.report_action(), { exact: true })).toBeNull();
-    await expect(actions.queryByText(m.library_collection_edit(), { exact: true })).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-collection-edit]')).toBeNull();
     await expect(actions.queryByText(m.rwcountshelf_followers(), { exact: true })).toBeNull();
     await userEvent.keyboard('{Escape}');
   },

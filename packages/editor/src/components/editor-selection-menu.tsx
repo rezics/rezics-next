@@ -31,7 +31,6 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject }
 import { useCommandState, type EditorCommand } from './editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.ts';
 import { bubbleOptions } from './editor-menu-helpers.ts';
-import { LinkField, type LinkVisitRange } from './editor-link.tsx';
 import { BlockMenu } from './editor-upstream/reactjs-tiptap-editor/block-menu.tsx';
 import { ActionButton } from './editor-upstream/reactjs-tiptap-editor/action-button.tsx';
 import type { EditorProductCommand } from './editor-command-palette.tsx';
@@ -57,28 +56,18 @@ const primaryMarks = ['bold', 'italic', 'link'];
 export function SelectionMenu({
   editor,
   labels,
-  linkRange,
   onLink,
-  onLinkClose,
   container,
   contextCommands,
-  visible = true,
   isCurrent,
-  isRangeCurrent,
-  onLinkUrlChange,
   focusEditor,
 }: {
   editor: Editor;
   labels: RichTextEditorLabels;
-  linkRange: LinkVisitRange | null;
   onLink: () => void;
-  onLinkClose: () => void;
   container: RefObject<HTMLDivElement | null>;
   contextCommands: () => readonly EditorProductCommand[];
-  visible?: boolean;
   isCurrent: () => boolean;
-  isRangeCurrent: (range: LinkVisitRange) => boolean;
-  onLinkUrlChange: (range: LinkVisitRange, url: string) => void;
   focusEditor: () => void;
 }) {
   const state = useCommandState(editor);
@@ -163,7 +152,6 @@ export function SelectionMenu({
         options={bubbleOptions}
         appendTo={() => container.current!}
         shouldShow={({ editor: current, state: live, view, element }) =>
-          visible &&
           isCurrent() &&
           current.isEditable &&
           (live.selection instanceof TextSelection || live.selection instanceof AllSelection) &&
@@ -178,153 +166,137 @@ export function SelectionMenu({
           className="relative flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
           onKeyDown={moveFocus}
         >
-          {linkRange ? (
-            <LinkField
-              key={linkRange.id}
+          {marks.map(({ command, active }) => {
+            const Icon = markIcons[command.id as keyof typeof markIcons];
+            return (
+              <ActionButton
+                key={command.id}
+                label={editorCommandLabel(labels, command.label)}
+                icon={<Icon aria-hidden="true" />}
+                pressed={active}
+                action={() => runCommand(command)}
+                tabIndex={activeTabStop === command.id ? 0 : -1}
+                onFocus={() => {
+                  if (menuIsCurrent()) setTabStop(command.id);
+                }}
+              />
+            );
+          })}
+          {additionalMarks.length ? (
+            <DropdownMenu
+              modal={false}
+              open={moreOpen}
+              onOpenChange={(open) => {
+                markMenu.current = open;
+                if (open) {
+                  openingDialog.current = false;
+                  setMoreContext(contextCommands());
+                }
+                setMoreOpen(open);
+              }}
+            >
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={moreLabel}
+                    title={moreLabel}
+                    tabIndex={activeTabStop === 'more' ? 0 : -1}
+                    onFocus={() => {
+                      if (menuIsCurrent()) setTabStop('more');
+                    }}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <Ellipsis aria-hidden="true" />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent
+                finalFocus={(method) => {
+                  if (method === 'keyboard' && menuIsCurrent() && !openingDialog.current) focusEditor();
+                  return false;
+                }}
+                className="w-max max-w-[min(18rem,calc(100vw-1rem))]"
+              >
+                <DropdownMenuGroup>
+                  {additionalMarks.map(({ command, active }) => {
+                    const Icon = markIcons[command.id as keyof typeof markIcons];
+                    const label = editorCommandLabel(labels, command.label);
+                    if (!command.active)
+                      return (
+                        <DropdownMenuItem key={command.id} onClick={() => runCommand(command)}>
+                          {label}
+                        </DropdownMenuItem>
+                      );
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={command.id}
+                        checked={active}
+                        onCheckedChange={() => {
+                          runCommand(command);
+                          markMenu.current = false;
+                          setMoreOpen(false);
+                        }}
+                      >
+                        {Icon ? <Icon aria-hidden="true" /> : null}
+                        {label}
+                      </DropdownMenuCheckboxItem>
+                    );
+                  })}
+                </DropdownMenuGroup>
+                {moreContext.length ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      {moreContext.map((command) => (
+                        <DropdownMenuItem
+                          key={command.id}
+                          onClick={() => {
+                            if (!menuIsCurrent() || editor.view.composing) return;
+                            openingDialog.current = command.run() !== false;
+                          }}
+                        >
+                          {command.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuGroup>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          {state.blocks.length ? (
+            <BlockMenu
               editor={editor}
               labels={labels}
-              range={linkRange}
-              onClose={onLinkClose}
+              title={labels.turnInto}
+              commands={state.blocks.map(({ command }) => command)}
+              selectedBlock={state.blocks.find((block) => block.active)?.command.id}
               isCurrent={menuIsCurrent}
-              isRangeCurrent={isRangeCurrent}
-              onUrlChange={onLinkUrlChange}
-              focusEditor={focusEditor}
-            />
-          ) : (
-            <>
-              {marks.map(({ command, active }) => {
-                const Icon = markIcons[command.id as keyof typeof markIcons];
-                return (
-                  <ActionButton
-                    key={command.id}
-                    label={editorCommandLabel(labels, command.label)}
-                    icon={<Icon aria-hidden="true" />}
-                    pressed={active}
-                    action={() => runCommand(command)}
-                    tabIndex={activeTabStop === command.id ? 0 : -1}
-                    onFocus={() => {
-                      if (menuIsCurrent()) setTabStop(command.id);
-                    }}
-                  />
-                );
-              })}
-              {additionalMarks.length ? (
-                <DropdownMenu
-                  modal={false}
-                  open={moreOpen}
-                  onOpenChange={(open) => {
-                    markMenu.current = open;
-                    if (open) {
-                      openingDialog.current = false;
-                      setMoreContext(contextCommands());
-                    }
-                    setMoreOpen(open);
+              onSelect={runCommand}
+              onOpenChange={(open) => {
+                holdsFocus.current = open;
+              }}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  data-editor-block-trigger
+                  className="ms-0.5 border-s ps-2"
+                  tabIndex={activeTabStop === 'turnInto' ? 0 : -1}
+                  onFocus={() => {
+                    if (menuIsCurrent()) setTabStop('turnInto');
                   }}
+                  onMouseDown={(event) => event.preventDefault()}
                 >
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={moreLabel}
-                        title={moreLabel}
-                        tabIndex={activeTabStop === 'more' ? 0 : -1}
-                        onFocus={() => {
-                          if (menuIsCurrent()) setTabStop('more');
-                        }}
-                        onMouseDown={(event) => event.preventDefault()}
-                      >
-                        <Ellipsis aria-hidden="true" />
-                      </Button>
-                    }
-                  />
-                  <DropdownMenuContent
-                    finalFocus={(method) => {
-                      if (method === 'keyboard' && menuIsCurrent() && !openingDialog.current) focusEditor();
-                      return false;
-                    }}
-                    className="w-max max-w-[min(18rem,calc(100vw-1rem))]"
-                  >
-                    <DropdownMenuGroup>
-                      {additionalMarks.map(({ command, active }) => {
-                        const Icon = markIcons[command.id as keyof typeof markIcons];
-                        const label = editorCommandLabel(labels, command.label);
-                        if (!command.active)
-                          return (
-                            <DropdownMenuItem key={command.id} onClick={() => runCommand(command)}>
-                              {label}
-                            </DropdownMenuItem>
-                          );
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={command.id}
-                            checked={active}
-                            onCheckedChange={() => {
-                              runCommand(command);
-                              markMenu.current = false;
-                              setMoreOpen(false);
-                            }}
-                          >
-                            {Icon ? <Icon aria-hidden="true" /> : null}
-                            {label}
-                          </DropdownMenuCheckboxItem>
-                        );
-                      })}
-                    </DropdownMenuGroup>
-                    {moreContext.length ? (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuGroup>
-                          {moreContext.map((command) => (
-                            <DropdownMenuItem
-                              key={command.id}
-                              onClick={() => {
-                                if (!menuIsCurrent() || editor.view.composing) return;
-                                openingDialog.current = command.run() !== false;
-                              }}
-                            >
-                              {command.label}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuGroup>
-                      </>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-              {state.blocks.length ? (
-                <BlockMenu
-                  editor={editor}
-                  labels={labels}
-                  title={labels.turnInto}
-                  commands={state.blocks.map(({ command }) => command)}
-                  selectedBlock={state.blocks.find((block) => block.active)?.command.id}
-                  isCurrent={menuIsCurrent}
-                  onSelect={runCommand}
-                  onOpenChange={(open) => {
-                    holdsFocus.current = open;
-                  }}
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      data-editor-block-trigger
-                      className="ms-0.5 border-s ps-2"
-                      tabIndex={activeTabStop === 'turnInto' ? 0 : -1}
-                      onFocus={() => {
-                        if (menuIsCurrent()) setTabStop('turnInto');
-                      }}
-                      onMouseDown={(event) => event.preventDefault()}
-                    >
-                      {labels.turnInto}
-                      <ChevronDown aria-hidden="true" />
-                    </Button>
-                  }
-                />
-              ) : null}
-            </>
-          )}
+                  {labels.turnInto}
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              }
+            />
+          ) : null}
         </div>
       </BubbleMenu>
     </TooltipProvider>

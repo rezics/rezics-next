@@ -24,7 +24,7 @@ import type { EditorCommand } from '../../editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from '../../editor-labels.ts';
 import { productControlLabels } from './control-labels.ts';
 
-const icons = {
+export const blockCommandIcons = {
   paragraph: Pilcrow,
   heading1: Heading1,
   heading2: Heading2,
@@ -81,7 +81,7 @@ export function CommandListItems({
   return commandGroups(commands).map((group) => (
     <CommandGroup key={group.name} heading={labels[group.name] ?? productControlLabels[group.name]}>
       {group.commands.map((command) => {
-        const Icon = icons[command.id as keyof typeof icons];
+        const Icon = blockCommandIcons[command.id as keyof typeof blockCommandIcons];
         return (
           <CommandItem
             key={command.id}

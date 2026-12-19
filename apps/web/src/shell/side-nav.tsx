@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useContext, useId, useState, useEffect, 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, List } from 'lucide-react';
+import { ChevronDown, List, ListChecks } from 'lucide-react';
 import { feedPath, feedsFor, type FeedDefinition } from '../feeds/model';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -41,7 +41,16 @@ function SharedDisclosure({ children, scope = '' }: { children: ReactNode; scope
   const [local, setLocal] = useState({ scope, open: {} as Record<string, boolean> });
   const open = local.scope === scope ? local.open : {};
   return (
-    <DisclosureContext value={{ open, toggle: (id, value) => setLocal({ scope, open: { ...open, [id]: value } }) }}>
+    <DisclosureContext
+      value={{
+        open,
+        toggle: (id, value) =>
+          setLocal((previous) => ({
+            scope,
+            open: { ...(previous.scope === scope ? previous.open : {}), [id]: value },
+          })),
+      }}
+    >
       {children}
     </DisclosureContext>
   );
@@ -164,6 +173,7 @@ function BrowseSection({
   personal: boolean;
 }) {
   const { settings } = useContext(SidebarContext);
+  const contentId = useId();
   const [more, setMore] = useState(false);
   const compact = section.limit > 0 && items.length > section.limit;
   const rows = compact && !more ? items.slice(0, section.limit) : items;
@@ -178,41 +188,43 @@ function BrowseSection({
     allPath &&
     navigationPathMatches(context, allPath, 'exact') &&
     (!filter || new URLSearchParams(context.searchStr).get('kind') === filter);
-  const expanded = open[section.id] ?? !section.collapsed;
+  const expanded = !toggle || (open[section.id] ?? !section.collapsed);
+  const label = kind ? allTitle(kind) : sectionTitle(section);
+  const DirectoryIcon = filter ? ListChecks : List;
+  if (!allPath && !items.length) return null;
   return (
-    <details
-      data-shell-navigation-group={section.id}
-      className="group/browse min-w-0 border-t border-border/60 py-1"
-      open={expanded}
-      onToggle={(event) => {
-        const next = event.currentTarget.open;
-        if (next === expanded) return;
-        toggle?.(section.id, next);
-      }}
-    >
-      <summary
-        className={`${shellNavigationLinkClass} cursor-pointer list-none justify-between font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden`}
-      >
-        <span>{sectionTitle(section)}</span>
-        <ChevronDown aria-hidden className="size-4 shrink-0 -rotate-90 group-open/browse:rotate-0" />
-      </summary>
-      <ul className="grid min-w-0 gap-0.5 ps-2">
+    <section data-shell-navigation-group={section.id} className="min-w-0 border-t border-border/60 py-1">
+      <div className="flex min-w-0 items-center text-muted-foreground">
         {allPath && (
-          <li>
+          <h2 className="min-w-0 flex-1">
             <ShellPathLink
               path={allPath}
               search={filter ? { kind: filter } : undefined}
               href={`/${context.locale}${allPath}${filter ? '?kind=' + filter : ''}`}
-              className={shellNavigationLinkClass}
+              className={`${shellNavigationLinkClass} font-semibold`}
+              title={filter ? m.library_nav_following() : undefined}
               aria-current={active ? 'page' : undefined}
             >
-              <span className="grid size-6 place-items-center">
-                <List aria-hidden className="size-4" />
-              </span>
-              {kind ? allTitle(kind) : sectionTitle(section)}
+              <DirectoryIcon aria-hidden className="size-4 shrink-0" />
+              <span>{label}</span>
             </ShellPathLink>
-          </li>
+          </h2>
         )}
+        {items.length > 0 && toggle && (
+          <button
+            type="button"
+            className={`${shellNavigationLinkClass} font-semibold ${allPath ? 'min-w-10 justify-center' : 'w-full justify-between'}`}
+            aria-label={sectionTitle(section)}
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            onClick={() => toggle(section.id, !expanded)}
+          >
+            {!allPath && <bdi className="min-w-0">{label}</bdi>}
+            <ChevronDown aria-hidden className={`size-4 shrink-0 ${expanded ? '' : '-rotate-90 rtl:rotate-90'}`} />
+          </button>
+        )}
+      </div>
+      <ul id={contentId} hidden={!expanded || !items.length} className="grid min-w-0 gap-0.5 ps-2">
         {rows.map((item) => (
           <li key={itemKey(item)} className="group/item flex min-w-0 items-center">
             <SidebarResourceLink item={item} context={context} />
@@ -242,7 +254,7 @@ function BrowseSection({
           </li>
         )}
       </ul>
-    </details>
+    </section>
   );
 }
 

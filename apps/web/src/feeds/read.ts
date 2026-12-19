@@ -191,7 +191,9 @@ export async function readFeedPage(
     }
     next[key] = result.value.next;
     const unique = new Map(result.value.sources.map((source) => [source.kind + ':' + source.id, source]));
-    for (const source of unique.values()) work.push({ source, rule });
+    for (const source of unique.values()) {
+      work.push({ source: { ...source, via: [key === 'members' ? 'collection' : 'following'] }, rule });
+    }
   }
   for (let index = 0; index < work.length; index += 2) {
     signal.throwIfAborted();
@@ -213,18 +215,27 @@ export async function readFeedPage(
               ...(social ? [readSocialEntries(client, current, rule, locale, signal, onPartial)] : []),
               ...(works ? [readWorkEntries(publicClient, current, rule, locale, signal, onPartial)] : []),
             ];
-        return { current, results: await Promise.allSettled(reads) };
+        const roles = rule.sources.filter((kind) => {
+          const single = { ...rule, sources: [kind] };
+          return acceptsSocial(current, single) || acceptsWork(current, single);
+        });
+        return { current, roles, results: await Promise.allSettled(reads) };
       }),
     );
     for (const row of rows) {
       if (!row) continue;
-      page.sources.push(row.current);
+      page.sources.push({ ...row.current, roles: row.roles });
       for (const result of row.results) {
         if (result.status === 'rejected') {
           page.partial = true;
           continue;
         }
-        for (const entry of result.value) page.entries.push({ ...entry, source: row.current });
+        for (const { credits, ...entry } of result.value) {
+          // Channel reads check the actual author ID. Discussion subjects and Realms are context only.
+          const roles = entry.event === 'posts' || entry.event === 'replies' ? ['author' as const] : credits;
+          const source = roles ? { ...row.current, credits: roles } : row.current;
+          page.entries.push({ ...entry, source });
+        }
       }
     }
   }

@@ -42,6 +42,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
+import { manuscriptCopy } from '../studio/manuscript-editor-copy';
+import { ManuscriptOutlineEditor } from '../studio/manuscript-workspace';
 import { manuscriptNative } from '../studio/manuscript-actions';
 import { ManuscriptEraseReview } from '../studio/manuscript-erase-review';
 import { hostedOutlineWindowNative } from '../studio/hosted-actions';
@@ -117,6 +119,8 @@ export default function StudioVisit({
     return (
       <BookStudioEntry
         booksCursor={search.cursor ?? null}
+        chapter={search.chapter}
+        outlineRevision={search.outlineRevision}
         append={search.append === '1'}
         points={search.points === '1'}
         prepare={search.prepare === '1'}
@@ -173,7 +177,7 @@ function StudioCanvas({
 }) {
   return (
     <div className="mx-auto w-full max-w-screen-2xl px-4 py-6">
-      <nav className="mb-3 flex flex-wrap items-center gap-x-5" aria-label={m.studio_account_sections()}>
+      <nav className="mb-2 flex flex-wrap items-center gap-x-5 text-sm" aria-label={m.studio_account_sections()}>
         <Link className="studio-skip min-h-10" to="/studio" search={{}}>
           {m.rw_studio_overview()}
         </Link>
@@ -184,7 +188,7 @@ function StudioCanvas({
           hash={returnBook ? hostedBookAnchor(returnBook.catalogueId) : ''}
           hashScrollIntoView={false}
         >
-          {m.studio_account_open_books()}
+          {m.rw_studio_works()}
         </Link>
       </nav>
       {children}
@@ -555,6 +559,8 @@ function BookPublicationTools({
 
 function BookStudioVisit({
   booksCursor = null,
+  chapter,
+  outlineRevision,
   owner: admission,
   source,
   accountId,
@@ -562,6 +568,8 @@ function BookStudioVisit({
   locale,
 }: {
   booksCursor?: string | null;
+  chapter?: string | undefined;
+  outlineRevision?: string | undefined;
   owner: HostedOwnedBook;
   source: HistoricalReaderSource | null;
   accountId: string | null | undefined;
@@ -724,15 +732,50 @@ function BookStudioVisit({
       {error?.kind === 'unavailable' ? <BookPublicationTools owner={opened} locale={locale} bounded /> : null}
     </>
   );
+  const original = opened.item.threadId === null && opened.viewer.accountId === accountId;
+  const continuation = booksCursor ? `&${new URLSearchParams({ cursor: booksCursor })}` : '';
+  const bookHref = localizeHref(hostedOwnerBookHref(opened.item, opened.viewer) + continuation, { locale });
+  const returnBook = { catalogueId: opened.item.catalogueId, cursor: booksCursor };
+  const manuscript = original && source && csrfToken ? { owner: opened, source, csrfToken, locale } : null;
+  if (chapter && !manuscript) {
+    return (
+      <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })}>
+        <a className="studio-skip" href={bookHref}>{manuscriptCopy[locale].openBook}</a>
+      </StudioMessage>
+    );
+  }
+  if (manuscript && chapter && outlineRevision && result?.ok) {
+    const { input, port } = result.value;
+    return (
+      <StudioCanvas returnBook={returnBook}>
+        <ManuscriptOutlineEditor
+          {...manuscript}
+          bookHref={bookHref}
+          structure={input.profile.kind === 'book' ? input.profile.structure : null}
+          occurrenceId={chapter}
+          revision={outlineRevision}
+          current={port.isCurrent}
+        />
+      </StudioCanvas>
+    );
+  }
   return (
-    <StudioCanvas returnBook={{ catalogueId: opened.item.catalogueId, cursor: booksCursor }}>
-      {opened.item.threadId === null && source && csrfToken && opened.viewer.accountId === accountId ? (
-        <ManuscriptBookTools owner={opened} source={source} csrfToken={csrfToken} locale={locale} />
+    <StudioCanvas returnBook={returnBook}>
+      {manuscript && !outlineRevision ? (
+        <ManuscriptBookTools
+          {...manuscript}
+          bookHref={bookHref}
+          initial={chapter === 'drafts' || chapter === 'new' ? chapter : undefined}
+        />
       ) : null}
       {!result ? (
         <StudioPreparing />
       ) : result.ok ? (
-        <StudioWorkspace {...result.value} publicationTools={<BookPublicationTools owner={opened} locale={locale} />} />
+        <StudioWorkspace
+          {...result.value}
+          {...(manuscript ? { manuscriptHref: bookHref } : {})}
+          publicationTools={<BookPublicationTools owner={opened} locale={locale} />}
+        />
       ) : (
         <StudioMessage message={result.error.message}>
           {result.error.kind === 'unavailable' && source && csrfToken && opened.viewer.accountId === accountId ? (

@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -21,7 +21,9 @@ export function WithdrawalDetails({ revision, locale }: { revision: string; loca
   const options = { locale };
   return (
     <div className="studio-stack">
-      <p className="studio-break">{m.studio_withdraw_release({ revision }, options)}</p>
+      <NativeDisclosure label={m.studio_book_history_current_release({}, options)}>
+        {m.studio_withdraw_release({ revision }, options)}
+      </NativeDisclosure>
       <p>{m.arc_activate_withdraw_opening({}, options)}</p>
       <p>{m.studio_withdraw_discovery({}, options)}</p>
       <p>{m.studio_withdraw_drafts({}, options)}</p>
@@ -94,6 +96,7 @@ export function StudioPublication({
   const blocked = Boolean(state.busy) || unresolved;
   const unsaved = selected?.dirty || selected?.snapshotPending || selected?.invalid || selected?.uploading;
   const book = Boolean(state.structure);
+  const hasChapters = state.structure?.placements.some((row) => row.target.kind === 'chapter');
   const privateOpening = controller.input.profile.kind === 'book' && controller.input.profile.manuscript === 'draft';
   let hasTarget = false;
   try {
@@ -126,9 +129,11 @@ export function StudioPublication({
         </p>
       ) : null}
       {privateOpening ? <p className="studio-help">{bookDocumentCopy[locale].opening}</p> : null}
-      {book && !review ? <BookPublicationSelection controller={controller} state={state} /> : null}
+      {book && !review && hasChapters ? <BookPublicationSelection controller={controller} state={state} /> : null}
       {unsaved ? <p>{m.studio_release_save_first({}, options)}</p> : null}
-      {book && !review && !hasTarget ? <p>{m.studio_release_select_chapters({}, options)}</p> : null}
+      {book && !review && !hasTarget ? (
+        <p>{hasChapters ? m.studio_release_select_chapters({}, options) : m.studio_book_outline_empty({}, options)}</p>
+      ) : null}
       {review?.authority === 'local' && review.target.kind === 'article' && review.articleSnapshot ? (
         <ArticlePublicationReview
           controller={controller}
@@ -152,9 +157,9 @@ export function StudioPublication({
             </p>
           )}
           {review.target.kind === 'book' ? (
-            <p className="studio-break">
+            <NativeDisclosure label={m.studio_book_structure_version({}, options)}>
               {m.studio_release_structure_revision({ revision: review.target.structureRevision }, options)}
-            </p>
+            </NativeDisclosure>
           ) : null}
           {review.bookOutline && !withdrawal ? (
             <nav aria-label={m.studio_release_frozen_outline({}, options)}>
@@ -187,7 +192,7 @@ export function StudioPublication({
           {review.authority !== 'local' ? (
             <p className="studio-help">
               <time dateTime={review.expiresAt}>
-                {m.studio_release_expires({ expiresAt: review.expiresAt }, options)}
+                {m.studio_release_expires({ expiresAt: fullDateTime(review.expiresAt, locale) }, options)}
               </time>
             </p>
           ) : null}
@@ -252,11 +257,18 @@ export function StudioPublication({
       {state.published?.readbackSelection ? (
         <ArticlePublicationOutcome state={state} />
       ) : state.published ? (
-        <p role="status">
-          {state.published.state === 'withdrawn'
-            ? m.studio_withdraw_receipt({ revision: state.published.revision }, options)
-            : m.studio_release_receipt({ revision: state.published.revision }, options)}
-        </p>
+        <div>
+          <p role="status">
+            {state.published.state === 'withdrawn'
+              ? m.studio_withdraw_done({}, options)
+              : m.studio_workspace_published({}, options)}
+          </p>
+          <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
+            {state.published.state === 'withdrawn'
+              ? m.studio_withdraw_receipt({ revision: state.published.revision }, options)
+              : m.studio_release_receipt({ revision: state.published.revision }, options)}
+          </NativeDisclosure>
+        </div>
       ) : null}
       <details className="studio-publication-history">
         <NativeDisclosureSummary>{m.studio_release_history({}, options)}</NativeDisclosureSummary>

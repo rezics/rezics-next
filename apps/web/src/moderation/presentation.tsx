@@ -1,5 +1,6 @@
+import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, type ReactNode } from 'react';
+import { useId, type MouseEventHandler, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
@@ -153,6 +154,33 @@ export function ModerationActionTarget({
           </code>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+export function DismissReport({
+  disabled,
+  onClick,
+}: {
+  disabled: boolean;
+  onClick: MouseEventHandler<HTMLButtonElement>;
+}) {
+  const hint = useId();
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <Button
+        type="button"
+        variant="outline"
+        className={moderationControl}
+        disabled={disabled}
+        aria-describedby={hint}
+        onClick={onClick}
+      >
+        {m.moderation_dismiss()}
+      </Button>
+      <p id={hint} className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+        {m.moderation_queue_dismiss_hint()}
+      </p>
     </div>
   );
 }

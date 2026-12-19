@@ -90,7 +90,7 @@ test('Game classification reuses evidence, reviews independent native candidates
     .filter({ has: page.getByRole('heading', { name: 'genre', exact: true }) })
     .getByRole('button', { name: 'Open this field', exact: true })
     .click();
-  await ui(scope.getByRole('button', { name: 'Submit included changes or retry unresolved' })).toBeDisabled();
+  await ui(scope.getByRole('button', { name: 'Submit changes' })).toBeDisabled();
   await scope.getByRole('button', { name: 'Review included changes', exact: true }).click();
   await fixture.stack.flushKernelRequests();
   await submitClassifications(scope, 2);

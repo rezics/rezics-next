@@ -101,8 +101,9 @@ reload and authority changes in the mounted application. Each row below is an ac
 The direct `/{locale}/catalogue/new` visit asks for the current released Type and explicit data language, then
 searches the entered name before the ordinary initial-facts and review flow. Search suggestions show available
 language labels, Type/grain and bounded summaries; opening one uses its normal current reader. A result never
-establishes equality or copies terms, facts, aliases or relationships. Type and term edits retire the prior result
-and continue confirmation while preserving the private draft. The private read binds the current query, language,
+establishes equality or copies terms, facts, aliases or relationships. Enter in the first name or language field
+moves to the missing input or checks matches. Repeating a search, changing the Type or editing the search inputs
+retires confirmation while preserving the private draft. The private read binds the current query, language,
 Type release and viewer state; native Search has no suggestion cursor, so this visit offers its finite first page.
 
 Search failures remain distinct from an empty result. Retry stays available, and an explicit unverified-discovery
@@ -122,6 +123,20 @@ read the admitted query with an exact cursor, keeping up to eight predecessor ad
 records. A failed read leaves the current page usable and retries the same cursor. Sparse pages keep navigation.
 Directory traversal preserves the selected current descriptor and the contributor's draft. The Create Subject
 Storybook includes one-result pages and an illustrative directory of 240 results.
+
+## Select an introduction
+
+Open the published Post’s history and copy the link from the exact revision. On an existing supported work,
+open **Edit facts** and find **Introduction post**. Add a translation or edit the selected value, paste the
+link and specify the language of the article. Open the revision to check it. The editor can fill the citation
+from the link and keeps separately entered sources. The URL’s interface locale does not set the article language.
+
+The ordinary proposal checks that the revision is public and names the same Subject. Reviewers with the
+current Context actions can accept it, then select it separately. Choosing a revision replaces the checked
+one for that language. Check all retained languages before confirming the whole selection. To withdraw a
+translation, uncheck it and confirm. In Context review use **Inherit Global** to follow Global or
+**Suppress inherited values** to hide the whole field. A stale head requires a fresh review. Return to the
+[Subject overview](subject-pages.md#long-introductions) to see the selected revision.
 
 ## Browser flow: original licensed catalogue text
 
@@ -777,6 +792,16 @@ Current identifier definitions admit no qualifiers, so tests do not invent one; 
 admitted qualifiers.
 
 ## Browser flow: cited fact correction review and evidence reuse
+
+Choose a field filters the jump list by localized name or property ID without hiding the fields or drafts.
+A contributor can add a web citation in one action when the current definitions offer the URL field.
+It creates a separate editable citation group. The full citation picker remains available for works, locators
+and other parts. Enter in a scalar input never submits the form. Compare changes goes to the same field in
+the review. A replacement compares just the exact source. An addition shows all current values alongside
+the extra value, keeping their ranks, qualifiers and citations distinct. The result list links back to the
+corresponding field, including successful proposals. History opens the subject’s change list independently
+of the private receipt. Opening a proposal from a receipt, import or historical revision puts the exact
+review and its return path ahead of the separate Global editor. Sign-in preserves the proposal and context.
 
 Generic Edit facts and every profile that renders SubjectFacts add a changed-set review before confirmation, and an explicit Reuse this reference action on a complete citation group. Character, Screen, Add-on and StoryArc classification corrections pass that same opt-in coordinator on their per-field holders. Game classification binds its own review coordinator. Album and Manga scalar correction use the shared review and result board with their own native commands and field admission. A change to the reviewed set or a new current reading calls for another review before any fresh command. Returning to a field from the comparison also calls for a fresh review. An included set of sealed commands can retry with its original payloads and keys. In the ordinary fact and existing classification workflows, review opens with the included drafts and stays current while they change; jumping back invalidates it until the contributor reviews again. Confirmation sends only that reviewed set through the existing sealed per-field commands. Independent results stay per field. Reopening a draft invalidates only the editable review, never a sealed request. After a partial set, the result board labels proposed, selected after an explicit native action, refused, uncertain and still-editable fields; existing candidate controls remain the acceptance and adoption path. Decision: after native selection the Character caller rereads that Character through the existing facts read, and the explicit Read current selection control remains for a failed or differing current result. After native selection the add-on caller rereads that add-on the same way. Classification current-reading, proposal, acceptance and adoption stay independent native outcomes.
 

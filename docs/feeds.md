@@ -43,7 +43,12 @@ The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The
 [account preferences](../services/kernel/src/access/README.md#viewer-preferences) store up to 32
 custom feeds and preset overrides together. The compare-and-save operation preserves concurrent sidebar
 edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
-feed UUID. An address selects a definition from the current viewer's own settings.
+feed UUID and an optional `?view=sources`. An address selects a definition from the current viewer's
+own settings. Switching tabs replaces that query without discarding loaded sources. On a normal in-app
+return, read the bounded source window that supplied the opened row. The router keeps just its request
+cursor in memory under the entry, exact definition, locale and reader admission. Restore the surviving
+row only if the reader has not moved focus or scrolled. A later window offers First page, including
+when its cursor fails. Do not retain private rows for return or replay earlier windows.
 
 The [reader](../apps/web/src/feeds/read.ts) combines bounded current source pages. Channels advances actor
 and organization cursors independently. Other feeds use the narrowest common Follow target type and a
@@ -58,7 +63,10 @@ provide a complete event archive. Authored and discussion reads request five row
 Released work evidence uses the current public catalogue, bounded inverse links, exact day precision
 and [Hosted chapter selection](../services/kernel/src/content/hosted-catalogue-subject.md). An edit
 timestamp cannot stand in for a release date. A single activity reached through several sources appears
-once. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
+once. Keep its distinct source links and distinguish Following from selected Collection membership.
+Show author, developer and publisher roles only for a confirmed credit or the author's own Hosted publication.
+An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
+A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
 
 ## Home and Following streams
 

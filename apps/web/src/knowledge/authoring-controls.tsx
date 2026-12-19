@@ -6,7 +6,7 @@ import {
   type KnowledgePlacementChoice,
   type KnowledgeTemplateKind,
 } from './authoring.ts';
-import { knowledgeControl as controlClass } from './workspace';
+import { KnowledgeDetails, knowledgeControl as controlClass } from './workspace';
 
 function localeOptions(locale: string) {
   return { locale: locale as never };
@@ -148,24 +148,28 @@ export function KnowledgeDestinationReview({
           <dd className="min-w-0 break-words">{destination.notebookTitle}</dd>
         </div>
         <div className="min-w-0 space-y-1">
-          <dt className="text-sm font-medium text-foreground">{m.knowledge_private_notebook_id({}, options)}</dt>
-          <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{destination.notebookId}</dd>
-        </div>
-        <div className="min-w-0 space-y-1">
           <dt className="text-sm font-medium text-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
           <dd className="min-w-0 break-words">{parent}</dd>
         </div>
-        <div className="min-w-0 space-y-1">
-          <dt className="text-sm font-medium text-foreground">{m.knowledge_private_structure_revision({}, options)}</dt>
-          <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">
-            {destination.structureRevisionId}
-          </dd>
-        </div>
-        <div className="min-w-0 space-y-1 sm:col-span-2">
-          <dt className="text-sm font-medium text-foreground">{m.knowledge_private_subject_ids({}, options)}</dt>
-          <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{subjectIds.join(', ')}</dd>
-        </div>
       </dl>
+      <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+        <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1">
+            <dt className="text-sm font-medium text-foreground">{m.knowledge_private_notebook_id({}, options)}</dt>
+            <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{destination.notebookId}</dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-sm font-medium text-foreground">{m.knowledge_private_structure_revision({}, options)}</dt>
+            <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">
+              {destination.structureRevisionId}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1 sm:col-span-2">
+            <dt className="text-sm font-medium text-foreground">{m.knowledge_private_subject_ids({}, options)}</dt>
+            <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{subjectIds.join(', ')}</dd>
+          </div>
+        </dl>
+      </KnowledgeDetails>
     </section>
   );
 }

@@ -52,7 +52,8 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
   sha256,
 });
 
-type Scenario = 'empty' | 'saved' | 'published' | 'changed-outline';
+export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
+type Scenario = 'empty' | 'placed' | 'saved' | 'published' | 'changed-outline';
 
 /** One original book, one bounded page per list and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
@@ -91,6 +92,18 @@ async function manuscriptResponses(scenario: Scenario) {
         scenario === 'published' && documentId === catalogueId ? 'published' : 'draft',
       );
     }
+  }
+
+  if (scenario === 'placed') {
+    items.push({
+      kind: 'chapter',
+      availability: 'available',
+      occurrenceId: id(74),
+      parentId: null,
+      position: 0,
+      title: chapter.title,
+      target: target(versions.get(id(73))![0]!),
+    });
   }
 
   function page(views: ManuscriptView[]) {

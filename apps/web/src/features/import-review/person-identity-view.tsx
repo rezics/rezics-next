@@ -46,11 +46,12 @@ export function ProviderPersonReview({
   // Uncertain delivery retains the original body, endpoints, key and transport until exact replay resolves it.
   const uncertain = !!intent && (!result || (!result.ok && result.reason === 'unavailable'));
   const locked = busy || uncertain || result?.ok === true;
-  const hasCitation = /^https?:\/\//i.test(citation) && URL.canParse(citation);
+  const hasCitation = /^https?:\/\/\S+$/i.test(citation) && URL.canParse(citation);
   function changed() {
     generation.current++;
     setPublication(undefined);
     setComparison(undefined);
+    setCitation('');
     setConsent(false);
     setResult(undefined);
     setIntent(undefined);
@@ -60,7 +61,9 @@ export function ProviderPersonReview({
     held.current = true;
     setBusy(true);
     try {
-      const next = await transport.merge(structuredClone(command));
+      const next = await transport.merge(structuredClone(command)).catch(() =>
+        ({ ok: false, reason: 'unavailable' }) as const,
+      );
       if (visit.live()) {
         setResult(next);
         if (!next.ok && next.reason !== 'unavailable') {
@@ -108,6 +111,8 @@ export function ProviderPersonReview({
           try {
             const next = await transport.compare(pair);
             if (visit.live() && version === generation.current) setComparison(next);
+          } catch {
+            if (visit.live() && version === generation.current) setComparison({ ok: false, reason: 'unavailable' });
           } finally {
             held.current = false;
             if (visit.live()) setBusy(false);
@@ -125,6 +130,7 @@ export function ProviderPersonReview({
                   <FieldLabel htmlFor={`${id}-${source}-source`}>{m.person_review_claim_source({}, o)}</FieldLabel>
                   <SharedSelect.Select
                     name={`${source}-source`}
+                    onValueChange={changed}
                     defaultValue={`${source}_cross_media`}
                     items={[
                       { value: `${source}_cross_media`, label: `${source}_cross_media` },
@@ -149,6 +155,8 @@ export function ProviderPersonReview({
                   <Input
                     id={`${id}-${source}-subject`}
                     name={`${source}-subject`}
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
                     pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
                   />
@@ -158,6 +166,8 @@ export function ProviderPersonReview({
                   <Input
                     id={`${id}-${source}-key`}
                     name={`${source}-key`}
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
                     maxLength={255}
                     pattern={source === 'bangumi' ? 'person:[1-9][0-9]*' : 's[1-9][0-9]*'}
@@ -212,11 +222,13 @@ export function ProviderPersonReview({
               })}
             </ImportComparison>
             {!comparison.merge && <p role="status">{m.person_review_unavailable({}, o)}</p>}
-            <label className="block space-y-2" htmlFor={`${id}-citation`}>
-              <span>{m.person_review_citation({}, o)}</span>
+            <Field>
+              <FieldLabel htmlFor={`${id}-citation`}>{m.person_review_citation({}, o)}</FieldLabel>
               <Input
                 id={`${id}-citation`}
                 type="url"
+                aria-describedby={`${id}-citation-help`}
+                aria-invalid={!!citation && !hasCitation}
                 value={citation}
                 disabled={locked}
                 onChange={(event) => {
@@ -226,9 +238,13 @@ export function ProviderPersonReview({
                   }
                 }}
               />
-            </label>
+              <p id={`${id}-citation-help`} className="text-sm text-muted-foreground">
+                {m.person_review_citation_local({}, o)}
+              </p>
+              {!!citation && !hasCitation && <p role="alert">{m.correction_error_url({}, o)}</p>}
+            </Field>
             {hasCitation && (
-              <a className="underline underline-offset-4" href={citation} target="_blank" rel="noreferrer">
+              <a className="inline-flex ui-touch-target min-h-9 items-center underline underline-offset-4" href={citation} target="_blank" rel="noreferrer">
                 {m.person_review_open_evidence({}, o)}
               </a>
             )}
@@ -280,6 +296,8 @@ export function ProviderPersonReview({
                   location: result.location,
                 });
                 if (visit.live()) setPublication(next);
+              } catch {
+                if (visit.live()) setPublication({ ok: false, reason: 'unavailable' });
               } finally {
                 held.current = false;
                 if (visit.live()) setBusy(false);

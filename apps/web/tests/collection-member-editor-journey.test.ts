@@ -93,9 +93,8 @@ const occurrence = (memberId: string) =>
 const editor = () => host.querySelector<HTMLFormElement>('#collection-edit-form');
 const row = (memberId: string) => host.querySelector<HTMLElement>('[data-member="' + memberId + '"]')!;
 async function edit() {
-  await click(host.querySelector<HTMLButtonElement>('button[aria-label="' + m.library_collection_actions() + '"]')!);
-  await until(() => !!menuItem(m.library_collection_edit()));
-  await click(menuItem(m.library_collection_edit())!);
+  await until(() => !!button(m.library_collection_edit()));
+  await click(button(m.library_collection_edit())!);
   await until(() => !!editor());
 }
 async function note(memberId: string) {

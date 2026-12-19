@@ -151,9 +151,8 @@ function DraftQueueRow({
 }) {
   const studio = entry.kind === 'discussion' && entry.documentKind === 'opening' && entry.id === entry.firstPostId;
   return (
-    <li className="grid min-w-0 grid-cols-1 items-center gap-3 py-5 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-6">
+    <li className="grid min-w-0 grid-cols-1 items-center gap-2 py-4 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-5">
       <div className="min-w-0 space-y-1.5">
-        <DraftDestination entry={entry} locale={locale} />
         <h2 id={`${openerId}-title`} className="min-w-0 text-lg leading-snug font-semibold tracking-tight">
           <a
             className="line-clamp-3 max-w-full wrap-anywhere whitespace-normal underline-offset-4 hover:underline focus-visible:line-clamp-none focus-visible:underline"
@@ -162,10 +161,13 @@ function DraftQueueRow({
             {entry.title ?? m.own_drafts_no_title({}, { locale })}
           </a>
         </h2>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {m.own_drafts_saved_at({}, { locale })}{' '}
-          <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
-        </p>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+          <DraftDestination entry={entry} locale={locale} />
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {m.own_drafts_saved_at({}, { locale })}{' '}
+            <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
+          </p>
+        </div>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-col md:items-stretch">
         <Button
@@ -1144,7 +1146,7 @@ function BoundOwnDraftsPage({
               </div>
             ) : (
               <section className="min-w-0 space-y-4" aria-labelledby={`${controlId}-choose-body`}>
-                <h2 id={`${controlId}-choose-body`} className="sr-only">
+                <h2 id={`${controlId}-choose-body`} className={comparing && canEdit ? 'text-lg font-semibold' : 'sr-only'}>
                   {canEdit ? m.own_drafts_choose_body({}, { locale }) : m.own_drafts_body_heading({}, { locale })}
                 </h2>
                 {comparing ? (
@@ -1173,23 +1175,25 @@ function BoundOwnDraftsPage({
                 ) : null}
                 <div className={comparing ? 'grid min-w-0 items-start gap-6 lg:grid-cols-2' : 'min-w-0'}>
                   <article
-                    className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
+                    className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
                     aria-labelledby={`${controlId}-server-heading`}
                   >
-                    <h3 id={`${controlId}-server-heading`} className="font-semibold">
-                      {m.own_drafts_server_source({}, { locale })}
-                    </h3>
-                    {canEdit ? (
-                      <Button
-                        type="button"
-                        className={`${control} w-full sm:w-auto`}
-                        disabled={eraseState?.state === 'uncertain' || eraseState?.state === 'sending'}
-                        id={`${controlId}-server-source`}
-                        onClick={() => startEditor('server')}
-                      >
-                        {m.own_drafts_use_server({}, { locale })}
-                      </Button>
-                    ) : null}
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                      <h3 id={`${controlId}-server-heading`} className="font-semibold">
+                        {m.own_drafts_server_source({}, { locale })}
+                      </h3>
+                      {canEdit ? (
+                        <Button
+                          type="button"
+                          className={`${control} w-full sm:w-auto`}
+                          disabled={eraseState?.state === 'uncertain' || eraseState?.state === 'sending'}
+                          id={`${controlId}-server-source`}
+                          onClick={() => startEditor('server')}
+                        >
+                          {m.own_drafts_use_server({}, { locale })}
+                        </Button>
+                      ) : null}
+                    </div>
                     <OwnDraftBodyPreview
                       document={documentForInspection(selection.selection)}
                       source="server"

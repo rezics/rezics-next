@@ -135,6 +135,7 @@ test(
       expect(await query.inputValue()).toBe('Steins;Gate');
       expect(rejected).toBeGreaterThan(0);
 
+      await results.locator('[data-search-order] > summary').click();
       const population = results.getByLabel(m.search_population_label({}, zh), { exact: true });
       expect((await population.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const help = results.locator(`[id="${await population.getAttribute('aria-describedby')}"]`);
@@ -163,6 +164,7 @@ test(
       destination.pathname = '/ja/search';
       await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+      await results.locator('[data-search-order] > summary').click();
       await results.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
       expect(await results.getByRole('combobox', { name: m.search_sort_label({}, ja) }).inputValue()).toBe('rating');
       expect(await query.inputValue()).toBe('Steins;Gate');

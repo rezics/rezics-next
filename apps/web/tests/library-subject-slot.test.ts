@@ -519,7 +519,6 @@ test(
     try {
       await page.getByRole('button', { name: /add to collection/i }).click();
       const menu = page.getByRole('dialog', { name: /add to collection/i });
-      await menu.getByRole('button', { name: /load collections/i }).click();
       await menu.getByRole('button', { name: /^Inspect my shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
       await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();

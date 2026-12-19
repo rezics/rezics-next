@@ -114,7 +114,7 @@ test.each([390, 1280])(
       if (pin.target) {
         const link = within(row).getByRole('link', { name: pin.target.title! });
         expect(link.getAttribute('href')).toBe(`/en/collections/${encodeURIComponent(pin.collectionId)}`);
-        expect(row.querySelector('div span')!.textContent).toBe(pin.target.title);
+        expect(link.textContent).toBe(pin.target.title);
         expect(link.getAttribute('aria-current')).toBe(pin.collectionId === currentId ? 'page' : null);
       } else {
         expect(row.textContent).toContain(m.library_pin_unavailable());

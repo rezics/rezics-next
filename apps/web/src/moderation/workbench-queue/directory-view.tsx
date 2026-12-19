@@ -94,7 +94,7 @@ export function ModerationDirectory({
           const allowed = entry.viewer.open === 'permitted';
           const key = scope.kind === 'publication' ? `publication:${scope.id}` : 'catalogue';
           return (
-            <li key={key} className="min-w-0 space-y-3 py-4">
+            <li key={key} className="grid min-w-0 gap-2 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-center">
               <div className="min-w-0 space-y-1">
                 <h3 className="break-words font-semibold">
                   {allowed ? (
@@ -123,7 +123,7 @@ export function ModerationDirectory({
                 ) : null}
               </div>
               {allowed ? (
-                <div className="flex min-w-0 flex-wrap gap-2">
+                <div className="flex min-w-0 flex-wrap gap-2 md:justify-end">
                   {entry.queues.map((queue) => {
                     const label = queueLabel(queue);
                     const name = `${entry.label}: ${label}`;
@@ -143,7 +143,7 @@ export function ModerationDirectory({
                         key={queue}
                         data-moderation-scope
                         aria-label={name}
-                        className={buttonVariants({ variant: 'outline', className })}
+                        className={buttonVariants({ variant: queue === 'reports' ? 'secondary' : 'outline', className })}
                         href={localizeHref(workbenchQueueHref(next))}
                         onClick={(event) => {
                           if (!live()) {

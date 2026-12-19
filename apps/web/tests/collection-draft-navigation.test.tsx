@@ -73,19 +73,11 @@ test('curated draft departure preserves loaded edits and selection; revert, save
   const sessions = await import('../src/session/query');
   spyOn(sessions, 'useSession').mockReturnValue({ state: 'signed-in', subject: 'owner', csrfToken: 'original-csrf' });
   const { m } = await import('../src/paraglide/messages.js');
-  const menus = await import('@rezics/ui/menu');
   const editors = await import('../src/library/collection-editor');
-  let actions!: ComponentProps<typeof menus.Menu>,
-    metadata!: ComponentProps<typeof editors.CollectionMetadataEditor>,
+  let metadata!: ComponentProps<typeof editors.CollectionMetadataEditor>,
     members!: ComponentProps<typeof editors.CollectionMemberList>;
-  const OriginalMenu = menus.Menu,
-    OriginalMetadata = editors.CollectionMetadataEditor,
+  const OriginalMetadata = editors.CollectionMetadataEditor,
     OriginalMembers = editors.CollectionMemberList;
-  spyOn(menus, 'Menu').mockImplementation((props) => {
-    if (props.entries?.some((entry) => 'label' in entry && entry.label === m.library_collection_edit()))
-      actions = props;
-    return <OriginalMenu {...props} />;
-  });
   spyOn(editors, 'CollectionMetadataEditor').mockImplementation((props) => {
     metadata = props;
     return <OriginalMetadata {...props} />;
@@ -195,8 +187,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     });
   const begin = () =>
     settle(() => {
-      const entry = actions.entries!.find((item) => 'label' in item && item.label === m.library_collection_edit());
-      if (entry && 'onSelect' in entry) void entry.onSelect!();
+      host.querySelector<HTMLButtonElement>('[data-collection-edit]')!.click();
     });
   try {
     await act(async () => {
@@ -403,19 +394,11 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
   const sessions = await import('../src/session/query');
   spyOn(sessions, 'useSession').mockReturnValue({ state: 'signed-in', subject: 'owner', csrfToken: 'original-csrf' });
   const { m } = await import('../src/paraglide/messages.js');
-  const menus = await import('@rezics/ui/menu');
   const editors = await import('../src/library/collection-editor');
-  let actions!: ComponentProps<typeof menus.Menu>;
   let metadata!: ComponentProps<typeof editors.CollectionMetadataEditor>;
   let presentation!: ComponentProps<typeof editors.CollectionPresentationFields>;
-  const OriginalMenu = menus.Menu,
-    OriginalMetadata = editors.CollectionMetadataEditor,
+  const OriginalMetadata = editors.CollectionMetadataEditor,
     OriginalPresentation = editors.CollectionPresentationFields;
-  spyOn(menus, 'Menu').mockImplementation((props) => {
-    if (props.entries?.some((entry) => 'label' in entry && entry.label === m.library_collection_edit()))
-      actions = props;
-    return <OriginalMenu {...props} />;
-  });
   spyOn(editors, 'CollectionMetadataEditor').mockImplementation((props) => {
     metadata = props;
     return <OriginalMetadata {...props} />;
@@ -494,8 +477,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
     });
   const begin = () =>
     settle(() => {
-      const entry = actions.entries!.find((item) => 'label' in item && item.label === m.library_collection_edit());
-      if (entry && 'onSelect' in entry) void entry.onSelect!();
+      host.querySelector<HTMLButtonElement>('[data-collection-edit]')!.click();
     });
   const trigger = () => host.querySelector<HTMLButtonElement>('[data-presentation-review-trigger]')!;
   const unsaved = () => {

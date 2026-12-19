@@ -743,7 +743,10 @@ export const PublicationReturn: Story = {
     await userEvent.click(review);
     const preview = within(await region.findByRole('region', { name: m.knowledge_publication_review({}, options) }));
     await expect(preview.getByText(documentTitle)).toBeVisible();
-    await expect(preview.getAllByText(knowledgeOtherRevisionId).length).toBeGreaterThan(0);
+    const details = preview.getByText(m.knowledge_workspace_details({}, options), { selector: 'summary' });
+    await expect(details.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(details);
+    await expect(within(details.closest('details')!).getAllByText(knowledgeOtherRevisionId)[0]).toBeVisible();
     await expect(preview.getAllByText(publicCitation).length).toBeGreaterThan(0);
     await expect(preview.queryByText(privateCitation)).toBeNull();
     await expect(region.queryByRole('link', { name: m.knowledge_publication_exact({}, options) })).toBeNull();

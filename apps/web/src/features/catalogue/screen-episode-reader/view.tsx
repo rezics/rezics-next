@@ -174,7 +174,7 @@ export function ScreenEpisodeList({
   if (!sameVisit) setSelection(initial);
   const selected = sameVisit ? selection.selected : returnedSelection;
   const selectionMissing =
-    !!returnedSelection && read?.ok && !read.entries.some((entry) => entry.membershipId === returnedSelection);
+    !!returnedSelection && read?.ok && !entries.some((entry) => entry.membershipId === returnedSelection);
   const startHref =
     visit?.startHref ??
     (new URLSearchParams(origin.searchStr).has('screenCursor') ||

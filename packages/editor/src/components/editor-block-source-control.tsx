@@ -137,6 +137,7 @@ export function EditorBlockSourceControl({
         <Button
           type="button"
           variant="ghost"
+          className="h-auto min-h-9 max-w-full whitespace-normal text-start"
           aria-label={labels.editBlockSource}
           title={labels.editBlockSource}
           aria-haspopup="dialog"
@@ -150,7 +151,7 @@ export function EditorBlockSourceControl({
           }}
         >
           <Code aria-hidden="true" data-icon="inline-start" />
-          <span className="hidden md:inline">{labels.editBlockSource}</span>
+          <span>{labels.editBlockSource}</span>
         </Button>
       ) : null}
       <ResponsiveDialog

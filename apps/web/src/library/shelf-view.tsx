@@ -125,6 +125,8 @@ type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
   managementAdmitted: boolean;
+  selecting: boolean;
+  toggleSelection: () => void;
   correctionAvailable: boolean;
   sort?: ShelfSort;
   filterSort?: ShelfSort;
@@ -293,7 +295,8 @@ function canSelect(controls: Controls) {
 }
 
 function selectionControl(entry: PersonalLibraryEntry, controls: Controls): ShelfSelectionProps | undefined {
-  if (!canSelect(controls) || !controls.hydrated || !controls.selectable(entry)) return undefined;
+  if (!controls.selecting || !canSelect(controls) || !controls.hydrated || !controls.selectable(entry))
+    return undefined;
   if (!controls.labelTargets.length) return { onSelect: () => controls.select(entry.subjectId, true) };
   return {
     selectable: true,
@@ -360,10 +363,25 @@ function ShelfSelectionBar({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2" data-shelf-selection-launcher>
-        {eligible ? (
+        {eligible && !count ? (
           <Button
-            className="ui-control"
+            type="button"
+            className="ui-control-sm"
             variant="outline"
+            size="sm"
+            disabled={!controls.hydrated || controls.selectionPending}
+            aria-pressed={controls.selecting}
+            onClick={controls.toggleSelection}
+          >
+            {controls.selecting ? m.library_collection_cancel() : m.library_selection_start()}
+          </Button>
+        ) : null}
+        {eligible && controls.selecting ? (
+          <Button
+            type="button"
+            className="ui-control-sm"
+            variant="outline"
+            size="sm"
             disabled={!controls.hydrated || controls.selectionPending}
             onClick={controls.selectPage}
           >
@@ -924,10 +942,13 @@ function ShelfEntriesPage({
     isCurrent: shelfRows.isCurrent,
     progressAdmitted: shelfRows.progressAdmitted,
   });
+  const [selecting, setSelecting] = useState(false);
   const [selectionLimitReached, setSelectionLimitReached] = useState(false);
   const correctionAccess = useSelectedEntryCorrectionAccess();
   const controls: Controls = {
     ...shelfRows,
+    selecting: selecting || shelfRows.labelTargets.length > 0,
+    toggleSelection: () => setSelecting((active) => !active),
     managementAdmitted,
     correctionAvailable: !!refreshEntries && correctionAccess && shelfRows.writeAdmitted,
     locale,
@@ -943,6 +964,7 @@ function ShelfEntriesPage({
       return overflow;
     },
     clearSelection: () => {
+      setSelecting(false);
       setSelectionLimitReached(false);
       shelfRows.clearSelection();
     },

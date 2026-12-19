@@ -1,3 +1,4 @@
+import { inspectStudioDetails } from './studio-details.ts';
 import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, fromPlainText, serializeDocument } from '@rezics/document';
@@ -656,6 +657,7 @@ async function findCurrentCatalogue(client: KernelClient, subjectId: string, cat
 }
 
 async function selectReaderLanguage(page: Page, title: string, language: string) {
+  await page.locator('[data-slot="chapter-tools"] > summary').click();
   const languageControls = page.locator('[data-slot="book-language-controls"]');
   await languageControls.locator('summary').click();
   await languageControls.getByRole('button').filter({ hasText: title }).click();
@@ -864,11 +866,7 @@ async function associateChapterLanguage(
 }
 
 async function revealExactVersion(scope: Locator, version: Pick<JourneyPost, 'revisionId' | 'sha256'>) {
-  const details = scope.locator('details').filter({ hasText: 'Exact document version' });
-  if ((await details.getAttribute('open')) === null)
-    await details.getByText('Exact document version', { exact: true }).click();
-  await details.getByText(version.revisionId, { exact: true }).waitFor({ state: 'visible' });
-  await details.getByText(version.sha256, { exact: true }).waitFor({ state: 'visible' });
+  await inspectStudioDetails(scope, [version.revisionId, version.sha256]);
 }
 
 async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
@@ -887,7 +885,7 @@ async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
     })
     .check();
   await review.getByRole('button', { name: 'Publish reviewed article', exact: true }).click();
-  const acknowledged = publication.getByText(/^Published snapshot /u);
+  const acknowledged = publication.getByText(/^The reviewed versions were published/u);
   const retry = publication.getByRole('button', { name: 'Retry this publication', exact: true });
   await acknowledged.or(retry).first().waitFor({ state: 'visible' });
   if (await retry.isVisible()) await retry.click();
@@ -1109,11 +1107,8 @@ async function acknowledgeSelectedChapter(
   chapter: { title: string; occurrenceId: string; revisionId: string },
 ) {
   await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible' });
-  const row = selection.getByRole('listitem').filter({ hasText: chapter.occurrenceId });
-  await row.getByText(chapter.title, { exact: true }).waitFor({ state: 'visible' });
-  await row
-    .getByText(m.studio_book_pinned_version({ revision: chapter.revisionId }, { locale: 'en' }), { exact: true })
-    .waitFor({ state: 'visible' });
+  const row = selection.getByRole('listitem').filter({ has: selection.page().getByText(chapter.title, { exact: true }) });
+  await inspectStudioDetails(row, [chapter.occurrenceId, chapter.revisionId], 'Technical details');
   const checkbox = row.getByRole('checkbox');
   expect(await selection.getByRole('checkbox', { checked: true }).count()).toBe(0);
   await checkbox.click();
@@ -1718,7 +1713,8 @@ nativeTest(
             await page.getByRole('button', { name: 'Version history', exact: true }).click();
             const versions = page.getByRole('region', { name: 'Document versions', exact: true });
             await versions.waitFor({ state: 'visible' });
-            const original = versions.locator('li').filter({ hasText: seed!.chapterOne.revisionId });
+            const rows = versions.locator('.studio-version-list > li');
+            const original = rows.filter({ hasNotText: 'Current saved draft' });
             await original.getByRole('button', { name: /^Compare /u }).click();
             await versions.getByRole('heading', { name: 'Selected version', exact: true }).waitFor({
               state: 'visible',
@@ -1730,9 +1726,8 @@ nativeTest(
               state: 'visible',
             });
             await versions.getByText(oneText, { exact: true }).waitFor({ state: 'visible' });
-            for (const revision of [seed!.chapterOne, chapterOne!]) {
-              await revealExactVersion(versions.locator('li').filter({ hasText: revision.revisionId }), revision);
-            }
+            await revealExactVersion(original, seed!.chapterOne);
+            await revealExactVersion(rows.filter({ hasText: 'Current saved draft' }), chapterOne!);
             return {
               value: true,
               observation:
@@ -2543,6 +2538,7 @@ nativeTest(
                   .waitFor({ state: 'visible' });
                 await reader.goForward({ waitUntil: 'domcontentloaded' });
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
+                await reader.locator('[data-slot="chapter-tools"] > summary').click();
                 await reader.locator('[data-slot="book-language-controls"] summary').click();
                 await reader
                   .locator('[data-slot="book-language-controls"]')
@@ -2605,7 +2601,7 @@ nativeTest(
                 const anchor = reader.locator('article.book-reading-display [data-block-id]').first();
                 const blockId = await anchor.getAttribute('data-block-id');
                 if (!blockId) throw new Error('French body did not expose its authored block identity');
-                await reader.getByRole('button', { name: 'Save visible block', exact: true }).click();
+                await reader.getByRole('button', { name: 'Save position', exact: true }).click();
                 await reader.getByText('Reading position saved.', { exact: true }).waitFor({ state: 'visible' });
                 const current = await seed!.member.libraryHostedReading.metadata.get({
                   query: { subjectId: seed!.subjectId },
@@ -2634,6 +2630,7 @@ nativeTest(
                     return Reflect.apply(original, window, args);
                   }) as typeof window.scrollBy;
                 });
+                await reader.locator('[data-slot="chapter-tools"] > summary').click();
                 await reader.locator('[data-slot="book-language-controls"] summary').click();
                 await reader
                   .locator('[data-slot="book-language-controls"]')
@@ -3049,7 +3046,7 @@ nativeTest(
           const visibleBlock = memberPage.locator('[data-block-id]').filter({ visible: true }).first();
           const visibleBlockId = await visibleBlock.getAttribute('data-block-id');
           if (!visibleBlockId) throw new Error('The mounted chapter has no visible stable document block');
-          await memberPage.getByRole('button', { name: 'Save visible block', exact: true }).click();
+          await memberPage.getByRole('button', { name: 'Save position', exact: true }).click();
           await memberPage.getByText('Reading position saved.', { exact: true }).waitFor({ state: 'visible' });
           const checkpoint = await control!.member.libraryHostedReading.metadata.get({
             query: { subjectId: control!.subjectId },

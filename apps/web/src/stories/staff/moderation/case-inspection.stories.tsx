@@ -109,10 +109,8 @@ export const ReportedAndCurrent: Story = {
     await expect(thread).toHaveFocus();
     const back = canvas.getByRole('link', { name: m.moderation_workbench_history_return() });
     await expect(back).toHaveAttribute('href', localizeHref(queueHref));
-    const open = canvas.getByRole('button', { name: m.moderation_queue_review() });
-    open.focus();
-    await userEvent.keyboard('{Enter}');
     const review = within(await canvas.findByRole('form', { name: m.moderation_queue_review() }));
+    await expect(review.getByText(m.moderation_queue_dismiss_hint())).toBeVisible();
     await expect(review.getByText(report.target.id, { exact: true })).toBeVisible();
     await expect(review.getByText(`${m.moderation_queue_details_report_id()}: ${report.id}`)).toBeVisible();
     await expect(review.queryByRole('button', { name: m.moderation_take_down() })).toBeNull();
@@ -135,7 +133,7 @@ export const CurrentTargetWithheld: Story = {
     await expect(
       canvas.queryByText('I removed the shop link. Can we still meet by the station at six?'),
     ).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: m.moderation_queue_review() })).toBeNull();
+    await expect(canvas.queryByRole('form', { name: m.moderation_queue_review() })).toBeNull();
     await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
     await expect(
       canvas.queryByRole('navigation', { name: m.moderation_current_destination() }),
@@ -158,7 +156,7 @@ export const ResolvedCase: Story = {
     await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
     await expect(canvas.getByText(report.evidence!)).toBeVisible();
     await expect(canvas.getByText(m.moderation_target_withheld())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.moderation_queue_review() })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('form', { name: m.moderation_queue_review() })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByText(m.moderation_queue_details_reference(), { exact: true }));
     await expect(
       within(canvasElement.querySelector<HTMLElement>('article[aria-labelledby] details')!).getByText(report.id, {
@@ -214,9 +212,6 @@ export const CurrentRevisionReview: Story = {
       exactRevisionHref({ postId: report.target.id, revisionId: report.revisionId! }, getLocale()),
     );
     await expect(original).toHaveAttribute('target', '_blank');
-    const open = view.getByRole('button', { name: m.moderation_queue_review() });
-    open.focus();
-    await userEvent.keyboard('{Enter}');
     const form = within(await view.findByRole('form', { name: m.moderation_queue_review() }));
     await expect(form.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000206')).toBeVisible();
     await expect(form.queryByText(report.revisionId!)).toBeNull();

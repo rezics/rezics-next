@@ -1,3 +1,7 @@
+import { identifiableNodeNames } from '@rezics/document';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { coverSrc } from '../media/cover-src';
+import { searchContentSubjects } from '../threads/content-subject-search';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,7 +11,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   parseReferenceTarget,
-  referenceBlocks,
+  referenceComponent,
+  visitReferenceNodes,
   referenceIssues,
   referenceLabel,
   referenceLimit,
@@ -19,12 +24,12 @@ import {
   type ReferenceDraft,
 } from './reference-model';
 import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
+import { appendChapter, containsChapter, pastedChapter } from './chapter-source';
 import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
 import {
   ConversationTurnPreview,
   KnowledgeReferenceList,
-  ReferenceIdentity,
   referenceControl,
   referenceInput,
 } from './reference-view';
@@ -71,7 +76,9 @@ export function KnowledgeReferenceAuthoring({
   inspect,
   localSource,
   onEditingChange,
+  citation,
 }: {
+  citation?: string | undefined;
   draft: ReferenceDraft;
   locale: string;
   disabled: boolean;
@@ -85,7 +92,10 @@ export function KnowledgeReferenceAuthoring({
   const fields = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  const entryInputRef = useRef<HTMLInputElement>(null);
+  const manual = useRef<HTMLDetailsElement>(null);
+  const pasteField = useRef<HTMLTextAreaElement>(null);
+  const [selectedSubject, setSelectedSubject] = useState<EntityPickerSubject[]>([]);
+  const [sourceTitle, setSourceTitle] = useState('');
   const entryKindRef = useRef<HTMLButtonElement>(null);
   const sourceBlockRef = useRef<HTMLButtonElement>(null);
   const entryLegendRef = useRef<HTMLLegendElement>(null);
@@ -108,12 +118,32 @@ export function KnowledgeReferenceAuthoring({
     if (!canInspect) setAddress('');
     setPasteState('idle');
     setTurnPreview(null);
+    setSourceTitle('');
     return () => {
       pasteSequence.current++;
     };
   }, [locale, disabled, canInspect]);
   const issues = referenceIssues(draft);
-  const blocks = referenceBlocks(draft.body);
+  const addingSource = editing?.kind === 'revision' && !draft.references.some((item) => item.id === editing.id);
+  const chapter = addingSource && inspect && typeof window !== 'undefined'
+    ? pastedChapter(address, window.location.origin)
+    : undefined;
+  const blocks: { value: string; label: string }[] = [];
+  if (editing) {
+    visitReferenceNodes(draft.body.doc, (node) => {
+      if (!identifiableNodeNames.has(node.type) || referenceComponent(node)) return;
+      let text = '';
+      for (const child of node.content ?? []) {
+        if (text.length > 72) break;
+        if (child.text && !child.marks?.some((mark) => mark.type === 'spoiler')) text += child.text;
+      }
+      const excerpt = text.trim().replace(/\s+/g, ' ');
+      blocks.push({
+        value: node.attrs!.id as string,
+        label: `${blocks.length + 1}. ${excerpt.length > 72 ? excerpt.slice(0, 72) + '…' : excerpt || '—'}`,
+      });
+    });
+  }
   const cancelFocusRequest = useCallback(() => {
     if (pendingFocus.current) cancelAnimationFrame(pendingFocus.current.frame);
     pendingFocus.current = null;
@@ -168,7 +198,7 @@ export function KnowledgeReferenceAuthoring({
     if (disabled) cancelFocusRequest();
   }, [cancelFocusRequest, disabled]);
   function orientEntry() {
-    requestFocus(() => entryInputRef.current ?? entryKindRef.current ?? entryLegendRef.current);
+    requestFocus(() => pasteField.current ?? entryKindRef.current ?? entryLegendRef.current);
   }
   function returnFocusTarget(origin: HTMLElement | null) {
     if (focusable(origin)) return origin;
@@ -181,25 +211,27 @@ export function KnowledgeReferenceAuthoring({
     setAddress(value);
     setPasteState('idle');
     setTurnPreview(null);
+    setSourceTitle('');
   }
-  async function fillTarget() {
+  async function fillTarget(selected = editing, link = address) {
     if (
       !inspect ||
       disabled ||
-      (editing?.kind !== 'revision' && editing?.kind !== 'conversation') ||
+      (selected?.kind !== 'revision' && selected?.kind !== 'conversation') ||
       pasteState === 'loading'
     )
       return;
     const ticket = ++pasteSequence.current;
     setPasteState('loading');
-    const result = await inspectPastedReference(address, window.location.origin, locale, inspect, editing.kind);
+    const result = await inspectPastedReference(link, window.location.origin, locale, inspect, selected.kind);
     if (ticket !== pasteSequence.current || disabledRef.current) return;
     setPasteState(result.state);
     if (result.state !== 'ready') return;
     const { target } = result;
     if ('turn' in result) setTurnPreview(result.turn ?? null);
+    if ('title' in result) setSourceTitle(result.title ?? '');
     setEditing((current) =>
-      current?.id === editing.id && current.kind === target.kind
+      current?.id === selected.id && current.kind === target.kind
         ? { ...current, ...target, blockId: target.kind === 'revision' ? (target.blockId ?? '') : '' }
         : current,
     );
@@ -211,16 +243,20 @@ export function KnowledgeReferenceAuthoring({
     originAction.current = null;
     changeAddress('');
     setEditing(null);
+    setSelectedSubject([]);
     onEditingChange(false);
     setInvalid(false);
     if (event.detail === 0) requestFocus(() => returnFocusTarget(origin));
     else cancelFocusRequest();
   }
-  function beginAdd(event: MouseEvent<HTMLButtonElement>) {
+  function beginAdd(event: MouseEvent<HTMLButtonElement>, source = '') {
     originAction.current = event.currentTarget;
     onEditingChange(true);
     setInvalid(false);
-    setEditing({ ...entry({ id: crypto.randomUUID(), role: 'cites', target: null }, draft), kind: 'subject' });
+    changeAddress(source);
+    const next: Entry = { ...entry({ id: crypto.randomUUID(), role: 'cites', target: null }, draft), kind: 'revision' };
+    setEditing(next);
+    if (source) void fillTarget(next, source);
     if (event.detail === 0) orientEntry();
     else cancelFocusRequest();
   }
@@ -230,7 +266,7 @@ export function KnowledgeReferenceAuthoring({
     setInvalid(false);
     setEditing(entry(reference, draft));
     if (event.detail === 0) orientEntry();
-    else cancelFocusRequest();
+    else requestFocus(() => entryLegendRef.current);
   }
   function field(name: keyof Entry, title: string, maxLength = 256) {
     return (
@@ -238,7 +274,6 @@ export function KnowledgeReferenceAuthoring({
         <span className="block text-sm font-medium">{title}</span>
         <Input
           id={`${fields}-${name}`}
-          ref={name === 'subjectId' || name === 'documentId' || name === 'conversationId' ? entryInputRef : undefined}
           className={referenceInput}
           value={editing![name]}
           maxLength={maxLength}
@@ -247,6 +282,7 @@ export function KnowledgeReferenceAuthoring({
           onChange={(event) => {
             setInvalid(false);
             if (name !== 'label') changeAddress('');
+            if (name === 'subjectId') setSelectedSubject([]);
             setEditing({ ...editing!, [name]: event.currentTarget.value });
           }}
         />
@@ -318,6 +354,7 @@ export function KnowledgeReferenceAuthoring({
                 },
     );
     if (target === undefined) {
+      if (manual.current) manual.current.open = true;
       setInvalid(true);
       return;
     }
@@ -340,7 +377,7 @@ export function KnowledgeReferenceAuthoring({
     if (event.detail === 0) {
       requestFocus(() => {
         if (editing?.id === issue.id && issue.kind === 'source') return sourceBlockRef.current;
-        if (editing) return entryInputRef.current ?? entryKindRef.current ?? entryLegendRef.current;
+        if (editing) return pasteField.current ?? entryKindRef.current ?? entryLegendRef.current;
         return repairHeadingRef.current ?? headingRef.current;
       });
     } else cancelFocusRequest();
@@ -364,21 +401,31 @@ export function KnowledgeReferenceAuthoring({
     <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={heading}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 id={heading} ref={headingRef} tabIndex={-1} className="text-base font-semibold">
-          {copy.title} ({draft.references.length}/{referenceLimit})
+          {copy.title}{draft.references.length ? ` (${draft.references.length})` : null}
         </h2>
+        {citation && inspect && (
+          <Button
+            type="button"
+            className={referenceControl}
+            disabled={disabled || draft.references.length >= referenceLimit || !!editing}
+            onClick={(event) => beginAdd(event, citation)}
+          >
+            {copy.cite}
+          </Button>
+        )}
         <Button
           ref={addRef}
           type="button"
           variant="outline"
           className={referenceControl}
           disabled={disabled || draft.references.length >= referenceLimit || !!editing}
-          onClick={beginAdd}
+          onClick={(event) => beginAdd(event)}
         >
           {copy.add}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{copy.max}</p>
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      {draft.references.length >= referenceLimit && <p role="status">{copy.max}</p>}
+      <div className="min-w-0">
         <div className="min-w-0 space-y-6">
           {issues.length ? (
             <section className="min-w-0 space-y-3" role="alert" aria-labelledby={`${heading}-repairs`}>
@@ -413,13 +460,7 @@ export function KnowledgeReferenceAuthoring({
               <legend ref={entryLegendRef} tabIndex={-1} className="px-1 font-medium">
                 {copy.edit}
               </legend>
-              <details className="min-w-0">
-                <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
-                  {copy.inspect}
-                </NativeDisclosureSummary>
-                <p className="break-all pt-2 text-sm text-muted-foreground">{editing.id}</p>
-              </details>
-              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div className={chapter ? 'hidden' : 'grid min-w-0 gap-4 sm:grid-cols-2'}>
                 {select('kind', copy.kind, [
                   ...(editing.kind === 'unavailable' ? [{ value: 'unavailable', label: copy.unavailable }] : []),
                   { value: 'subject', label: copy.subject },
@@ -440,7 +481,8 @@ export function KnowledgeReferenceAuthoring({
                   source={localSource}
                   locale={locale}
                   inspect={inspect}
-                  onChoose={(target) => {
+                  onChoose={(target, title) => {
+                    setSourceTitle(title);
                     setPasteState('ready');
                     setInvalid(false);
                     setEditing((current) =>
@@ -455,6 +497,7 @@ export function KnowledgeReferenceAuthoring({
                 <Field className="min-w-0">
                   <FieldLabel htmlFor={`${fields}-address`}>{copy.paste}</FieldLabel>
                   <Textarea
+                    ref={pasteField}
                     id={`${fields}-address`}
                     value={address}
                     className={referenceInput}
@@ -467,156 +510,162 @@ export function KnowledgeReferenceAuthoring({
                     aria-invalid={pasteState === 'invalid'}
                     onChange={(event) => changeAddress(event.currentTarget.value)}
                   />
+                  {sourceTitle && <p className="font-medium [overflow-wrap:anywhere]"><bdi>{sourceTitle}</bdi></p>}
                   {turnPreview && <ConversationTurnPreview result={turnPreview} locale={locale} />}
                   <p id={`${fields}-paste-hint`} className="text-sm text-muted-foreground">
-                    {editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
+                    {chapter ? copy.chapterScope : addingSource ? copy.chapterHint :
+                      editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
                   </p>
                   {pasteState === 'invalid' && (
                     <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.pasteInvalid}</p>
                   )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={referenceControl}
-                    disabled={!address || disabled || pasteState === 'loading'}
-                    onClick={() => void fillTarget()}
-                  >
-                    {copy.pasteFill}
-                  </Button>
+                  {chapter ? (
+                    <a href={chapter} target="_blank" rel="noreferrer" className="underline">
+                      {copy.chapterOpen}
+                    </a>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={referenceControl}
+                      disabled={!address || disabled || pasteState === 'loading'}
+                      onClick={() => void fillTarget()}
+                    >
+                      {copy.pasteFill}
+                    </Button>
+                  )}
                   {pasteState === 'loading' && <p role="status">{copy.loading}</p>}
                   {pasteState === 'unavailable' && <p role="alert">{copy.pasteUnavailable}</p>}
                   {pasteState === 'ready' && <p role="status">{copy.pasteReview}</p>}
                 </Field>
               )}
-              {editing.kind === 'subject' ? (
-                field('subjectId', copy.subjectId, 36)
-              ) : editing.kind === 'conversation' ? (
+              {editing.kind === 'subject' && (
+                <EntityPicker
+                  label={copy.subject}
+                  value={selectedSubject}
+                  search={searchContentSubjects}
+                  src={coverSrc}
+                  disabled={disabled}
+                  onValueChange={(subjects) => {
+                    setInvalid(false);
+                    setSelectedSubject(subjects);
+                    setEditing({ ...editing, subjectId: subjects[0]?.id ?? '' });
+                  }}
+                />
+              )}
+              {!chapter && (
                 <>
-                  {field('conversationId', copy.conversationId, 36)}
-                  {field('revisionId', copy.revisionId, 36)}
-                  {field('messageId', copy.messageId, 80)}
+                  <details
+                    ref={manual}
+                    key={editing.kind}
+                    className="min-w-0 space-y-3"
+                    open={editing.kind === 'document' || !inspect || undefined}
+                  >
+                    <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
+                      {copy.manual}
+                    </NativeDisclosureSummary>
+                    {editing.kind === 'subject' ? (
+                      field('subjectId', copy.subjectId, 36)
+                    ) : editing.kind === 'conversation' ? (
+                      <>
+                        {field('conversationId', copy.conversationId, 36)}
+                        {field('revisionId', copy.revisionId, 36)}
+                        {field('messageId', copy.messageId, 80)}
+                      </>
+                    ) : editing.kind !== 'unavailable' ? (
+                      field('documentId', copy.documentId, 36)
+                    ) : null}
+                    {editing.kind === 'revision' ? (
+                      <>
+                        {field('revisionId', copy.revisionId, 36)}
+                        {field('sha256', copy.digest, 64)}
+                        {field('blockId', copy.blockId)}
+                      </>
+                    ) : null}
+                    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{editing.id}</p>
+                  </details>
+                  {select('sourceBlockId', copy.sourceBlock, [
+                    { value: '', label: copy.whole },
+                    ...(editing.sourceBlockId && !blocks.some((block) => block.value === editing.sourceBlockId)
+                      ? [{ value: editing.sourceBlockId, label: editing.sourceBlockId }]
+                      : []),
+                    ...blocks,
+                  ])}
+                  {field('label', copy.label, 512)}
+                  <p className="text-sm text-muted-foreground">
+                    {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}
+                  </p>
+                  {invalid ? <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.invalid}</p> : null}
                 </>
-              ) : editing.kind !== 'unavailable' ? (
-                field('documentId', copy.documentId, 36)
-              ) : null}
-              {editing.kind === 'revision' ? (
-                <>
-                  {field('revisionId', copy.revisionId, 36)}
-                  {field('sha256', copy.digest, 64)}
-                  {field('blockId', copy.blockId)}
-                </>
-              ) : null}
-              {select('sourceBlockId', copy.sourceBlock, [
-                { value: '', label: copy.whole },
-                ...(editing.sourceBlockId && !blocks.includes(editing.sourceBlockId)
-                  ? [{ value: editing.sourceBlockId, label: editing.sourceBlockId }]
-                  : []),
-                ...blocks.map((block) => ({ value: block, label: block })),
-              ])}
-              {field('label', copy.label, 512)}
-              <p className="text-sm text-muted-foreground">
-                {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}
-              </p>
-              {invalid ? <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.invalid}</p> : null}
+              )}
               <div className="flex flex-wrap gap-3">
-                <Button
-                  type="button"
-                  className={referenceControl}
-                  disabled={!!address || choosingLocal}
-                  onClick={apply}
-                >
-                  {copy.apply}
-                </Button>
+                {chapter ? (
+                  <Button
+                    type="button"
+                    className={referenceControl}
+                    disabled={containsChapter(draft.body, window.location.origin + chapter)}
+                    onClick={(event) => {
+                      const body = appendChapter(draft.body, chapter, window.location.origin, copy.chapterOpen);
+                      onChange({ ...draft, body });
+                      finishEntry(event);
+                    }}
+                  >
+                    {copy.chapterInsert}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    className={referenceControl}
+                    disabled={!!address || choosingLocal}
+                    onClick={apply}
+                  >
+                    {copy.apply}
+                  </Button>
+                )}
                 <Button type="button" variant="outline" className={referenceControl} onClick={finishEntry}>
                   {copy.cancel}
                 </Button>
               </div>
             </fieldset>
           ) : null}
-          {draft.references.length ? (
-            <ul role="list" className="min-w-0 divide-y divide-border" aria-label={copy.title}>
-              {draft.references.map((reference) => {
-                const label = referenceLabel(draft.body, reference.id);
-                const targetName =
-                  reference.target === null
-                    ? copy.unavailable
-                    : reference.target.kind === 'subject'
-                      ? copy.subject
-                      : reference.target.kind === 'conversation'
-                        ? copy.turn
-                        : reference.target.kind === 'document'
-                          ? copy.live
-                          : copy.exact;
-                return (
-                  <li key={reference.id} className="min-w-0 py-3">
-                    <div className="min-w-0 space-y-2">
-                      {label ? (
-                        <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                          <span className="font-medium">{copy.label}: </span>
-                          {label}
-                        </p>
-                      ) : null}
-                      <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                        <span className="font-medium">{copy.role}: </span>
-                        {copy.roles[reference.role]}
-                        <span aria-hidden="true"> · </span>
-                        <span className="font-medium">{copy.kind}: </span>
-                        {targetName}
-                      </p>
-                      <details className="min-w-0">
-                        <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
-                          {copy.inspect}
-                        </NativeDisclosureSummary>
-                        <div className="min-w-0 pt-3">
-                          <ReferenceIdentity reference={reference} locale={locale} />
-                        </div>
-                      </details>
-                    </div>
-                    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3">
-                      <Button
-                        ref={(button) => {
-                          if (button) editActions.current.set(reference.id, button);
-                          else editActions.current.delete(reference.id);
-                        }}
-                        type="button"
-                        variant="outline"
-                        className={referenceControl}
-                        disabled={disabled || !!editing}
-                        onClick={(event) => beginEdit(event, reference)}
-                      >
-                        {copy.edit}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={referenceControl}
-                        disabled={disabled || !!editing}
-                        onClick={(event) => remove(event, reference.id)}
-                      >
-                        {copy.remove}
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{copy.empty}</p>
-          )}
         </div>
-        {draft.references.length ? (
-          <aside className="min-w-0 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-            <KnowledgeReferenceList
-              openInNewTab
-              body={draft.body}
-              references={draft.references}
-              locale={locale}
-              inspect={inspect}
-              privateTargets={!!inspect}
-              embedded
-            />
-          </aside>
-        ) : null}
+        {draft.references.length > 0 && (
+          <KnowledgeReferenceList
+            openInNewTab
+            body={draft.body}
+            references={draft.references}
+            locale={locale}
+            inspect={inspect}
+            privateTargets={!!inspect}
+            embedded
+            actions={(reference) => (
+              <>
+                <Button
+                  ref={(button) => {
+                    if (button) editActions.current.set(reference.id, button);
+                    else editActions.current.delete(reference.id);
+                  }}
+                  type="button"
+                  variant="outline"
+                  className={referenceControl}
+                  disabled={disabled || !!editing}
+                  onClick={(event) => beginEdit(event, reference)}
+                >
+                  {copy.edit}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={referenceControl}
+                  disabled={disabled || !!editing}
+                  onClick={(event) => remove(event, reference.id)}
+                >
+                  {copy.remove}
+                </Button>
+              </>
+            )}
+          />
+        )}
       </div>
     </section>
   );

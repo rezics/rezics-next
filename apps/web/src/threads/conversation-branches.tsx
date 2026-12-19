@@ -318,7 +318,7 @@ export function ConversationBranches({
         size={showCount ? 'sm' : 'icon'}
         className={cn(
           'ui-touch-target pointer-events-auto min-h-11 rounded-full',
-          opening ? 'size-11 text-muted-foreground' : 'reply-toggle',
+          opening ? 'ms-auto size-11 text-muted-foreground' : 'reply-toggle',
         )}
         aria-label={label}
         title={label}
@@ -353,7 +353,7 @@ export function ConversationBranches({
     <li
       role="presentation"
       data-slot="conversation-comments"
-      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 border-t py-3"
+      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-t pt-2 pb-1"
     >
       {commentHeader}
       <div className="comment-tools">

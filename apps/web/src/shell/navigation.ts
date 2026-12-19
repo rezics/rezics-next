@@ -38,16 +38,25 @@ export type ResolvedNavigationEntry = Readonly<
 >;
 const groups = { primary: 0, personal: 1, create: 2 } as const;
 
-export type NavigationPlacement = 'global-sidebar' | 'utilities' | 'account-tools' | 'contextual';
-const shellEssentials = ['shell.home', 'shell.feeds', 'shell.library'];
-const utilities = [
-  'shell.browse',
-  'content.discussions',
-  'templates.gallery',
-  'atlas.gallery',
-  'benchmarks.directory',
-  'semantic.catalogue',
-];
+export type NavigationPlacement =
+  | 'global-sidebar'
+  | 'utilities'
+  | 'account-work'
+  | 'library-tools'
+  | 'account-tools'
+  | 'contextual';
+const shellEssentials = ['shell.home', 'shell.browse', 'content.discussions', 'shell.feeds', 'shell.library'];
+const work = ['shell.studio', 'shell.drafts', 'knowledge.owned'];
+
+function placementFor(entry: NavigationContribution) {
+  if (entry.kind !== 'navigation') return;
+  if (shellEssentials.includes(entry.id)) return 'global-sidebar';
+  if (entry.group === 'primary') return 'utilities';
+  if (work.includes(entry.id)) return 'account-work';
+  // Inbox and personal Collections already have dedicated controls.
+  if (entry.id === 'shell.inbox' || entry.id === 'shell.collections') return;
+  return typeof entry.href === 'string' && entry.href.startsWith('/library/') ? 'library-tools' : 'account-tools';
+}
 
 /** Placement is shell presentation, independent of native operation admission. */
 export function navigationForPlacement(
@@ -56,18 +65,12 @@ export function navigationForPlacement(
   session: NavigationSession,
 ): readonly NavigationContribution[] {
   if (placement === 'contextual') return entries;
-  if (placement === 'utilities') return entries.filter((entry) => utilities.includes(entry.id));
-  if (placement === 'account-tools')
-    return entries.filter(
-      (entry) =>
-        entry.kind === 'navigation' &&
-        !shellEssentials.includes(entry.id) &&
-        !utilities.includes(entry.id) &&
-        entry.id !== 'shell.inbox',
-    );
-  return entries
-    .filter((entry) => shellEssentials.includes(entry.id) && (!entry.signedIn || session === 'signed-in'))
-    .toSorted((a, b) => shellEssentials.indexOf(a.id) - shellEssentials.indexOf(b.id));
+  const placed = entries.filter((entry) => placementFor(entry) === placement);
+  if (placement === 'account-work') return placed.sort((a, b) => work.indexOf(a.id) - work.indexOf(b.id));
+  if (placement !== 'global-sidebar') return placed;
+  return placed
+    .filter((entry) => !entry.signedIn || session === 'signed-in')
+    .sort((a, b) => shellEssentials.indexOf(a.id) - shellEssentials.indexOf(b.id));
 }
 
 /** Copy static metadata into a snapshot; never register request or account state globally. */

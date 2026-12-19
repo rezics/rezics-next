@@ -11,7 +11,7 @@ const dom = installPostReadingDom();
 const { getByRole, waitFor } = await import('@testing-library/dom');
 const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('../../tests/helpers/authoring-mount');
 const { manuscriptNative } = await import('./manuscript-actions');
-const { ManuscriptBookTools } = await import('./manuscript-workspace');
+const { ManuscriptBookTools, ManuscriptOutlineEditor } = await import('./manuscript-workspace');
 afterAll(() => dom.restore());
 
 const id = (n: number) => '00000000-0000-8000-8000-' + String(n).padStart(12, '0');
@@ -102,6 +102,12 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, 'Thunder');
       field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
+    await act(async () => button('Preview').click());
+    const preview = getByRole(screen.host, 'region', { name: 'Private draft preview' });
+    expect(preview.textContent).toContain('Thunder');
+    expect(preview.textContent).toContain('A shower.');
+    await act(async () => button('Write').click());
+    expect(getByRole(screen.host, 'textbox', { name: 'Document title' })).toBe(field);
     await act(async () => button('Version history').click());
     const inspect = button('Inspect version');
     const version = screen.host.ownerDocument.getElementById(inspect.getAttribute('aria-describedby')!);
@@ -117,6 +123,8 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
       catalogueId,
     });
     expect(edit).not.toHaveBeenCalled();
+    await act(async () => button('Close history').click());
+    expect(getByRole(screen.host, 'textbox', { name: 'Document title' })).toBe(field);
     await act(async () => button('Close editor').click());
     await waitFor(() => getByRole(document.body, 'alertdialog'));
     await act(async () => getByRole(document.body, 'button', { name: 'Stay' }).click());
@@ -133,5 +141,59 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
     versions.mockRestore();
     read.mockRestore();
     edit.mockRestore();
+  }
+});
+
+test('a chapter link binds the exact occurrence and refuses a newer outline before opening any text', async () => {
+  setAuthoringFixtureLocale('en');
+  const client = new QueryClient();
+  client.setQueryData(['session'], { state: 'signed-in', subject: viewer.accountId, csrfToken: 'session-fixture' });
+  const source = historicalReaderSource(client);
+  const read = spyOn(manuscriptNative, 'readDocument').mockResolvedValue({ ok: true, value: head });
+  const structure = {
+    catalogueId,
+    revision: owner.item.headRevisionId,
+    canOrganize: true,
+    limits: { maxDepth: 16, maxPlacements: 512 },
+    placements: [head, prior].map((document, index) => ({
+      occurrenceId: id(20 + index),
+      parentOccurrenceId: null,
+      title: 'Same title',
+      target: { kind: 'chapter' as const, document },
+    })),
+  };
+  const open = (revision: string) =>
+    mountAuthoringFixture(
+      <ManuscriptOutlineEditor
+        owner={owner}
+        structure={structure}
+        current={() => true}
+        occurrenceId={id(21)}
+        revision={revision}
+        bookHref="/studio"
+        source={source}
+        csrfToken="session-fixture"
+        locale="en"
+      />,
+    );
+  try {
+    const stale = await open(id(30));
+    try {
+      expect(getByRole(stale.host, 'alert').textContent).toContain('outline changed');
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      await stale.close();
+    }
+    const exact = await open(structure.revision);
+    try {
+      await waitFor(() => getByRole(exact.host, 'button', { name: 'Review new pin' }));
+      expect(read.mock.calls[0]?.[0]).toMatchObject({ expectedViewer: viewer, catalogueId, documentId: head.documentId });
+      expect(exact.host.textContent).toContain('Pinned version: ' + prior.revisionId);
+    } finally {
+      await exact.close();
+    }
+  } finally {
+    read.mockRestore();
+    client.clear();
   }
 });

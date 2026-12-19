@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
+import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { PageStory, pageReady } from '../../page';
 
 const meta = {
@@ -10,6 +12,26 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const Reading: Story = {
+  name: 'Saved chapter and independent progress',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library/continue"
+      prepareFixture={() => {
+        const closeChapter = prepareLibraryChapter();
+        const closeSession = prepareIndependentSession();
+        return () => {
+          closeChapter();
+          closeSession();
+        };
+      }}
+    />
+  ),
+};
 
 export const Unavailable: Story = {
   parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },

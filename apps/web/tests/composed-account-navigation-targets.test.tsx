@@ -96,7 +96,13 @@ test('Account management actions follow the current reader and permissions throu
             'account.read_verification_request',
           ),
         ),
-      ['/en/settings', '/en/accounts', `/en/accounts/${recording.account}/verification`, 'https://auth.test/security'],
+      [
+        `/en/accounts/${recording.account}/profile`,
+        '/en/settings',
+        '/en/accounts',
+        `/en/accounts/${recording.account}/verification`,
+        'https://auth.test/security',
+      ],
     );
     const oldLink = host.querySelector('[data-slot="account-management-links"] a')!;
     let replace!: (value: ReturnType<typeof session>) => void;
@@ -115,7 +121,10 @@ test('Account management actions follow the current reader and permissions throu
     await step(() => replace(session('reader-b')));
     await settle(() => replies[1]!({ state: 'unavailable' }));
     await step(() => host.querySelector('button')!.click());
-    await step(() => replies[2]!(ready('account.update', 'account.read_editable_profile')), ['/en/accounts']);
+    await step(() => replies[2]!(ready('account.update', 'account.read_editable_profile')), [
+      `/en/accounts/${recording.account}/profile`,
+      '/en/accounts',
+    ]);
     await step(() => {
       void client.invalidateQueries({ queryKey: ['account-viewer-actions'] });
     });

@@ -107,7 +107,7 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
     <div
       ref={root}
       data-phone-navigation-clearance
-      className="contents [--shell-header-height:7.5rem] lg:[--shell-header-height:4rem]"
+      className="contents [--shell-header-height:3.5rem] md:[--shell-header-height:4rem]"
     >
       {children}
     </div>

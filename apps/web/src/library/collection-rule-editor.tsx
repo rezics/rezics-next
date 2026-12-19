@@ -868,7 +868,7 @@ function RuleForm({
               <header className="space-y-1 border-b pb-2">
                 <p className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
                   <LockKeyholeIcon aria-hidden="true" className="mt-1 size-4 shrink-0" />
-                  {m.library_rule_private()}
+                  {geo ? m.library_rule_geo_private() : m.library_rule_private()}
                 </p>
                 <div className="flex flex-wrap gap-x-5">
                   <a href="#rule-conditions" onClick={focusRuleSection} className={personalToolLink}>
@@ -883,7 +883,13 @@ function RuleForm({
               <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1">
                   <h2 className="break-words text-lg font-semibold">{base.title}</h2>
-                  <p className="text-sm text-muted-foreground">{m.library_rule_privacy_help()}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {geo
+                      ? m.library_rule_geo_private()
+                      : source.kind === 'catalogue'
+                        ? m.library_rule_private()
+                        : m.library_rule_privacy_help()}
+                  </p>
                 </div>
                 <ResourceDetails label={m.library_rule_details()} className="text-sm">
                   <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
@@ -958,9 +964,10 @@ function RuleForm({
                     <h2 id={`${metadataId}-conditions-heading`} className="text-lg font-semibold">
                       {m.library_rule_conditions()}
                     </h2>
-                    {base.state === 'ready' ? (
-                      <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_conditions_help()}</p>
-                    ) : !seed && !seedGeo ? (
+                    {source.kind === 'catalogue' && (
+                      <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_catalogue_scope()}</p>
+                    )}
+                    {base.state === 'new' && !seed && !seedGeo ? (
                       <p role="status" className="max-w-prose text-sm leading-relaxed text-muted-foreground">
                         {m.library_saved_query_reloaded()}
                       </p>

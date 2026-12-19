@@ -1,3 +1,4 @@
+import { inspectStudioDetails } from './studio-details.ts';
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
@@ -102,8 +103,9 @@ async function newChapter(page: Page, title: string, paragraphs: string[]) {
 }
 
 async function append(page: Page, title: string) {
+  await editor(page).locator('summary').filter({ hasText: 'Placement title' }).click();
   await editor(page).getByLabel('Placement title', { exact: true }).fill(title);
-  await button(editor(page), 'Review append').click();
+  await button(editor(page), 'Review addition to outline').click();
   await button(editor(page), 'Append this saved chapter').click();
   await openBook(page).waitFor();
 }
@@ -129,7 +131,7 @@ async function publish(region: Locator) {
   await button(region, 'Publish reviewed chapters').click();
   await region
     .getByRole('status')
-    .filter({ hasText: /^Published snapshot / })
+    .filter({ hasText: /^The reviewed versions were published/ })
     .waitFor();
 }
 
@@ -206,6 +208,7 @@ nativeTest(
       await chapterText(page).fill(replacement);
       await button(editor(page), 'Save draft').click();
       await button(editor(page), 'Review new pin').waitFor();
+      await editor(page).locator('summary').filter({ hasText: 'Draft actions' }).click();
       await editor(page).getByText(`Pinned version: ${revisionId}`, { exact: true }).waitFor();
       const newer = await read<ManuscriptView>(path);
       expect(newer).toMatchObject({ catalogueId: id, documentId, visibility: 'draft' });
@@ -235,8 +238,7 @@ nativeTest(
       const region = await review(page, title);
       const frozen = region.getByRole('navigation', { name: 'Frozen release table of contents', exact: true });
       expect(await frozen.getByRole('listitem').allTextContents()).toEqual([title]);
-      await region.getByText('Exact document version', { exact: true }).click();
-      for (const value of Object.values(pin)) await region.getByText(value, { exact: true }).waitFor();
+      await inspectStudioDetails(frozen, Object.values(pin));
       expect((await stack.kernel(catalogue(id))).status, 'Review cannot publish a chapter').toBe(404);
       await publish(region);
       const { revisionId: release, items } = await read<Outline>(`${catalogue(id)}/children`, 'anonymous');
@@ -322,9 +324,10 @@ nativeTest(
       );
       const { threadId, postId, revisionId, sha256 } = post;
       const target = { threadId, postId, revisionId, sha256 };
-      await page.getByRole('link', { name: 'Open hosted books', exact: true }).click();
+      await page.getByRole('link', { name: 'Works', exact: true }).click();
       const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: book.title, exact: true }) });
-      await row.getByRole('link', { name: 'Append a saved chapter', exact: true }).click();
+      await row.locator('summary').filter({ hasText: 'Organize' }).click();
+      await row.getByRole('link', { name: /Append a saved chapter.*Saved discussion opening/ }).click();
       await button(page, 'Open a saved account draft').click();
       const picker = page.getByRole('region', { name: 'Server-saved drafts', exact: true });
       const draft = button(picker, post.title);

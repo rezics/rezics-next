@@ -75,6 +75,11 @@ reads.
 
 Decision: The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
 
+Keep the title and body together. The optional related discussion check follows the Subject and poll controls
+so typing a title leaves the editor in place. A discussion writer can visit Drafts from the header through the
+same departure guard. The account draft choice stays beside Send and changes it to Save private draft.
+Polls and account draft saving remain mutually exclusive. Browser recovery stays separate.
+
 An author can check for related discussions before publishing an ordinary discussion or question. This
 explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
 openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
@@ -147,6 +152,9 @@ defines admission and moderation.
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
 both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
+Keep Start beside the heading and group the question finder and personal controls below it. Show opening
+search and question filters on demand. A filtered address always exposes its form and reset. Reply search
+has a separate scope and remains independently reachable. Show a single question state and a compact byline.
 Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
 two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
 when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
@@ -587,8 +595,10 @@ Use the canonical book link when there is no matching return destination. The po
 details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
 entry groups watches, notifications, thread saves, unread markers and saved discussions.
 
-Place the reply count and full-width reply action above the compact sort selector, search and navigation controls
-between the opening and replies. Name each tool for assistive technology and focus the search field when opened. Keep native reply
+Place the reply count and reply action together between the opening and replies, above order, search and
+navigation. On phones the reply action takes the full width. A selected parent changes the action to Continue
+reply. Guests see the admitted sign-in link here. An opening-only window reports no replies on this page.
+View after sending preserves the list return for ordinary and new-tab navigation. Copy uses the public locator. Name each tool for assistive technology and focus the search field when opened. Keep native reply
 order across cursors. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
 Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its
 draft when inspecting a post or navigating between reply targets.

@@ -2,7 +2,8 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExterna
 import { Button } from '@rezics/ui/shadcn/button';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
-import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
+import type { BookStructure } from './contract';
+import { hostedOpeningVisibility, sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
 import { ManuscriptEditor, ManuscriptEnded } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -19,9 +20,57 @@ export function ManuscriptCreateBook(props: ManuscriptBinding) {
   return <ManuscriptWorkspace {...props} />;
 }
 
-export function ManuscriptBookTools({ owner, ...props }: BookProps) {
+type BookEntry = { initial?: 'drafts' | 'new' | undefined; bookHref?: string | undefined };
+
+export function ManuscriptBookTools({ owner, ...props }: BookProps & BookEntry) {
   if (owner.item.threadId !== null) return null;
   return <ManuscriptWorkspace {...props} viewer={owner.viewer} owner={owner} />;
+}
+
+/** Resolve the occurrence only against the freshly admitted complete outline. Never substitute another pin. */
+export function ManuscriptOutlineEditor({
+  owner, structure, occurrenceId, revision, current, bookHref, ...binding
+}: BookProps & {
+  structure: BookStructure | null;
+  occurrenceId: string;
+  revision: string;
+  current: () => boolean;
+  bookHref: string;
+}) {
+  const { catalogueId } = owner.item;
+  const selection = useMemo<ManuscriptSelection | null>(() => {
+    if (
+      owner.item.threadId !== null ||
+      owner.item.headRevisionId !== revision ||
+      structure?.catalogueId !== catalogueId ||
+      structure.revision !== revision
+    ) return null;
+    const row = structure.placements.find((item) => item.occurrenceId === occurrenceId);
+    if (row?.target.kind !== 'chapter') return null;
+    const target = row.target.document;
+    if (!('documentId' in target) || target.catalogueId !== catalogueId || target.documentId === catalogueId)
+      return null;
+    return {
+      kind: 'chapter', catalogueId, documentId: target.documentId,
+      placement: { occurrenceId, title: row.title, target, revisionId: revision },
+    };
+  }, [catalogueId, owner.item, structure, occurrenceId, revision]);
+  if (!current()) return <ManuscriptEnded locale={binding.locale} />;
+  if (!selection) return (
+    <div className="studio-stack" role="alert">
+      <p>{manuscriptCopy[binding.locale].stale}</p>
+      <a className="studio-skip" href={bookHref}>{manuscriptCopy[binding.locale].openBook}</a>
+    </div>
+  );
+  return (
+    <ManuscriptWorkspace
+      {...binding}
+      viewer={owner.viewer}
+      owner={owner}
+      bookHref={bookHref}
+      point={{ selection, current, back: () => window.location.assign(bookHref) }}
+    />
+  );
 }
 
 export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...props }: PointProps) {
@@ -94,7 +143,7 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
   );
 }
 
-type WorkspaceProps = ManuscriptBinding & {
+type WorkspaceProps = ManuscriptBinding & BookEntry & {
   owner?: HostedOwnedBook;
   point?: { selection: ManuscriptSelection; current: () => boolean; back: (refresh: boolean) => void };
 };
@@ -117,15 +166,19 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
 }
 
 /** Only open a private chapter list or a document when the author chooses that task. */
-function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
+function ManuscriptTools({ owner, point, initial, bookHref, ...props }: WorkspaceProps) {
   const [binding] = useState<ManuscriptBinding>(props);
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
   const [current] = useState(() => manuscriptReaderCurrent(binding));
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
-  const [listing, setListing] = useState<{ returnTo?: ChapterReturn }>();
-  const [selection, setSelection] = useState<ManuscriptSelection>();
+  const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(
+    initial === 'drafts' ? {} : undefined,
+  );
+  const [selection, setSelection] = useState<ManuscriptSelection | undefined>(() =>
+    initial === 'new' && owner ? { kind: 'chapter', catalogueId: owner.item.catalogueId } : undefined,
+  );
   const start = useRef<HTMLButtonElement>(null);
   const opening = useRef<HTMLButtonElement>(null);
   const returning = useRef<ManuscriptSelection['kind'] | null>(null);
@@ -148,6 +201,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
           binding={binding}
           owner={owner}
           selection={active}
+          bookHref={bookHref}
           current={point?.current ?? current}
           onBack={
             point?.back ??
@@ -164,7 +218,14 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
         />
       ) : owner ? (
         <>
-          <h2>{copy.manuscript}</h2>
+          <div className="studio-section-heading">
+            <h1>{owner.item.title?.trim() || m.own_drafts_no_title({}, options)}</h1>
+            <span>
+              {copy.opening} · {hostedOpeningVisibility(owner.item) === 'published'
+                ? m.studio_books_published({}, options)
+                : m.studio_books_draft({}, options)}
+            </span>
+          </div>
           <div className="studio-action-row">
             <Button
               className="ui-control"

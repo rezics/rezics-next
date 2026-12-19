@@ -307,7 +307,7 @@ test(
       expect(new URL(href, frame).pathname).toMatch(/^\/en\/subjects\/[^/]+\/[^/]+\/reviews$/);
       await more.press('Enter');
       await atRoute(page, 'Signed In', href);
-      await page.getByRole('link', { name: m.subject_community_more({}, options), exact: true }).waitFor();
+      await page.getByRole('link', { name: m.work_reviews_more({}, options), exact: true }).waitFor();
       expect(page.url()).toBe(frame);
     });
   },
@@ -451,7 +451,9 @@ test(
             .waitFor();
           // The previous window may still be visible when the memory router starts a history traversal.
           const value = url === rating ? 'rating' : '';
-          await order.locator(`option[value="${value}"]:checked`).waitFor({ state: 'attached' });
+          await results
+            .locator(`[data-search-order] select[name="sort"] option[value="${value}"]:checked`)
+            .waitFor({ state: 'attached' });
           expect(await page.locator('[data-header-search] input[name="q"]').inputValue()).toBe('Mira');
           expect(await page.locator('main').count()).toBe(1);
           expect(page.url()).toBe(frame);
@@ -477,6 +479,7 @@ test(
         expect(await account.isChecked()).toBe(false);
         await input.press('Escape');
         await edit.and(page.locator(':focus')).waitFor();
+        await results.locator('[data-search-order] > summary').click();
         await order.selectOption('rating');
         await atRoute(page, 'Signed Out', relevance);
         await results.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();

@@ -376,7 +376,6 @@ export function SubjectChangesPage({
             )}
           </div>
         )}
-        {detail && !reading && <p className="text-sm text-muted-foreground">{m.changes_current_notice({}, o)}</p>}
         {detail && (
           <ChangeExplanation
             detail={detail}
@@ -388,6 +387,7 @@ export function SubjectChangesPage({
             onCorrectCurrent={onCorrectCurrent}
           />
         )}
+        {detail && !reading && <p className="text-sm text-muted-foreground">{m.changes_current_notice({}, o)}</p>}
       </ContentItemFrame>
     </section>
   );

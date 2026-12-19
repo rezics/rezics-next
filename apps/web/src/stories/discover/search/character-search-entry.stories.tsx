@@ -20,10 +20,15 @@ export const Closed: Story = {
       prepareFixture={prepareClosedCharacterSearch}
     />
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByRole('heading', { level: 1, name: m.character_person_heading() })).toBeVisible();
     const results = within(await canvas.findByRole('region', { name: m.character_person_results() }));
     await expect(await results.findByText(m.discovery_closed())).toBeVisible();
     await expect(results.queryByRole('listitem')).toBeNull();
+    const edit = canvas.getByText('Genji', { selector: 'summary bdi' }).closest('summary')!;
+    await expect(edit.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(edit);
+    await expect(canvas.getByRole('textbox', { name: m.character_person_name() })).toHaveValue('Genji');
+    await userEvent.click(edit);
   },
 };

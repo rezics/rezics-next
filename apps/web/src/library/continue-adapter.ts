@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../session/reading-policy';
+import { isNativeMeasure, PROGRESS_MEASURE_CAP } from './progress-reads';
 import { continueAddress } from './continue-address';
 import {
   CONTINUE_LIMIT,
@@ -60,6 +61,13 @@ const session = v.strictObject({
   revision: positiveInteger,
   startedAt: v.string(),
   completedAt: nullableText,
+  measures: v.exactOptional(
+    v.pipe(
+      v.array(v.custom<NonNullable<NativeSession['measures']>[number]>(isNativeMeasure)),
+      v.minLength(2),
+      v.maxLength(PROGRESS_MEASURE_CAP),
+    ),
+  ),
 }) satisfies v.GenericSchema<NativeSession>;
 const page = v.strictObject({
   subjects: v.pipe(
@@ -86,12 +94,15 @@ export function presentContinuePage(value: unknown): ContinueResult {
   const entries: ContinueEntry[] = [];
   for (const row of parsed.output.subjects) {
     if (!row.subject || row.subject.id !== row.subjectId) return { state: 'unavailable' };
+    const active = row.activeProgressSession;
+    // Keep the session's primary value. Only its own supplied meaning can label it.
+    const meaning = active?.measures?.find((measure) => measure.unit === active.unit)?.presentation;
     entries.push({
       subjectId: row.subjectId,
       label: row.subject.label?.value ?? '',
       ...(row.subject.label ? { language: row.subject.label.language } : {}),
       summary: row.subject,
-      progress: continueProgress(row.activeProgressSession),
+      progress: continueProgress(active && meaning?.meaning === 'known' ? { ...active, ...meaning } : active),
     });
   }
   return { state: 'loaded', entries, next: parsed.output.next };

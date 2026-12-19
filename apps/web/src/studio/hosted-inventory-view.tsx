@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
 import { hostedBookHref } from '../books/reader/address';
@@ -67,7 +68,9 @@ function BookRow({
     window.history.replaceState(window.history.state, '', address);
   }
   const title = useRef<HTMLAnchorElement>(null);
-  const label = book.title?.trim() ? book.title : m.studio_books_open({ id: book.catalogueId }, options);
+  const label = book.title?.trim()
+    ? book.title
+    : m.studio_books_open({ id: new Date(book.createdAt).toLocaleString(locale) }, options);
   const history = useMemo(
     () =>
       section === 'history' && historyNative
@@ -133,13 +136,35 @@ function BookRow({
               </span>
             </a>
           ) : null}
-          <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
-            {m.studio_root_append_entry({}, options)}
-            {book.threadId === null ? ` · ${m.studio_book_picker_saved({}, options)}` : null}
-          </a>
-          <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
-            {m.studio_draft_point_entry({}, options)}
-          </a>
+          {book.threadId === null ? (
+            <>
+              <a className={bookActionClass} href={editorHref + '&chapter=drafts'} onClick={preserveReturn}>
+                {manuscriptCopy[locale].chapters}
+              </a>
+              <a className={bookActionClass} href={editorHref + '&chapter=new'} onClick={preserveReturn}>
+                {manuscriptCopy[locale].newChapter}
+              </a>
+              <NativeDisclosure label={m.studio_book_organize({}, options)}>
+                <div className="grid gap-1">
+                  <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
+                    {m.studio_draft_point_entry({}, options)}
+                  </a>
+                  <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
+                    {m.studio_root_append_entry({}, options)} · {m.studio_book_picker_saved({}, options)}
+                  </a>
+                </div>
+              </NativeDisclosure>
+            </>
+          ) : (
+            <>
+              <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
+                {m.studio_root_append_entry({}, options)}
+              </a>
+              <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
+                {m.studio_draft_point_entry({}, options)}
+              </a>
+            </>
+          )}
           <a
             className={bookActionClass}
             href={localizeHref(`/insights/studio?catalogueId=${encodeURIComponent(book.catalogueId)}`, options)}

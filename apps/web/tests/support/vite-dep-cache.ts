@@ -242,6 +242,7 @@ const nestedCommonJsIncludes = [
   '@puckeditor/core > flat',
   '@puckeditor/core > object-hash',
   '@puckeditor/core > xss',
+  '@rezics/conversation-export > node-html-parser',
   '@rezics/distribution > semver',
 ] as const;
 

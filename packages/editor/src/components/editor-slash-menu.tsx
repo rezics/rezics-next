@@ -11,6 +11,7 @@ import {
   slashCommands,
   type EditorCommand,
 } from './editor-commands.ts';
+import { menuPlacement, suggestionKey, type MenuPlacement } from './editor-menu-helpers.ts';
 import type { RichTextEditorLabels } from './editor-labels.ts';
 import { CommandListItems, filterCommandGroups } from './editor-upstream/reactjs-tiptap-editor/command-list.tsx';
 import { canInsertSizedTable } from './editor-table-commands.ts';
@@ -106,7 +107,7 @@ export function slashExtension(handlers: RefObject<SlashHandlers>) {
           props: {
             handleKeyDown(view, event) {
               const current = slashPluginKey.getState(view.state);
-              if (!current?.active || event.isComposing || view.composing || event.keyCode === 229) return false;
+              if (!current?.active || view.composing || !suggestionKey(event)) return false;
               if (event.key === 'Escape') {
                 view.dispatch(view.state.tr.setMeta(slashPluginKey, { exit: true }).setMeta('addToHistory', false));
                 return true;
@@ -157,49 +158,13 @@ interface OpenMenu {
   visit: number;
 }
 
-interface MenuPlacement {
-  left: number;
-  top: number;
-  maxHeight: number;
-  maxWidth: number;
-}
-
-function menuPlacement(rect: DOMRect, menu: HTMLElement | null, minimumHeight: number): MenuPlacement {
-  const viewport = window.visualViewport;
-  const viewportLeft = viewport?.offsetLeft ?? 0;
-  const viewportTop = viewport?.offsetTop ?? 0;
-  const viewportWidth = Math.max(0, viewport?.width ?? window.innerWidth);
-  const viewportHeight = Math.max(0, viewport?.height ?? window.innerHeight);
-  const horizontalInset = Math.min(8, viewportWidth / 2);
-  const verticalInset = Math.min(8, viewportHeight / 2);
-  const maxWidth = Math.max(0, viewportWidth - horizontalInset * 2);
-  const width = Math.min(256, maxWidth);
-  const left = Math.min(
-    viewportLeft + viewportWidth - horizontalInset - width,
-    Math.max(viewportLeft + horizontalInset, rect.left),
-  );
-  const maxMenuHeight = Math.max(0, viewportHeight - verticalInset * 2);
-  const measuredHeight = menu?.getBoundingClientRect().height ?? 0;
-  const naturalHeight = Math.min(measuredHeight || minimumHeight, maxMenuHeight);
-  const availableBelow = Math.max(0, viewportTop + viewportHeight - verticalInset - rect.bottom - 4);
-  const availableAbove = Math.max(0, rect.top - 4 - (viewportTop + verticalInset));
-  const threshold = Math.min(minimumHeight, naturalHeight);
-  const below = availableBelow >= threshold || availableBelow >= availableAbove;
-  const maxHeight = Math.min(maxMenuHeight, below ? availableBelow : availableAbove);
-  const renderedHeight = Math.min(naturalHeight, maxHeight);
-  const minTop = viewportTop + verticalInset;
-  const maxTop = Math.max(minTop, viewportTop + viewportHeight - verticalInset - renderedHeight);
-  const desiredTop = below ? rect.bottom + 4 : rect.top - renderedHeight - 4;
-  const top = Math.min(maxTop, Math.max(minTop, desiredTop));
-  return { left, top, maxHeight, maxWidth };
-}
-
 /**
  * Lists insert and inline commands for the slash before the caret. Focus stays in the editor, so the list is a
  * `command` whose highlighted item the editor drives from its own key handler, with no search field of its own.
  */
 export const SlashMenu = memo(function SlashMenu({
   editor,
+  focused,
   labels,
   upload,
   handlers,
@@ -210,6 +175,7 @@ export const SlashMenu = memo(function SlashMenu({
   isCurrent,
 }: {
   editor: TiptapEditor;
+  focused: boolean;
   labels: RichTextEditorLabels;
   upload: boolean;
   handlers: RefObject<SlashHandlers>;
@@ -364,6 +330,7 @@ export const SlashMenu = memo(function SlashMenu({
   useLayoutEffect(() => {
     if (
       !isCurrent() ||
+      !focused ||
       openId === undefined ||
       openFrom === undefined ||
       openTo === undefined ||
@@ -421,12 +388,12 @@ export const SlashMenu = memo(function SlashMenu({
       viewport?.removeEventListener('scroll', updatePlacement);
       viewport?.removeEventListener('resize', updatePlacement);
     };
-  }, [editor, isCurrent, openFrom, openId, openQuery, openRectLeft, openRectTop, openTo, openVisit, visit]);
+  }, [editor, focused, isCurrent, openFrom, openId, openQuery, openRectLeft, openRectTop, openTo, openVisit, visit]);
 
   // The list names its options, so the editor points at whichever one carries the highlight.
   useLayoutEffect(() => {
     const dom = editor.view.dom;
-    if (!isCurrent() || !open || open.visit !== visit) return;
+    if (!focused || !isCurrent() || !open || open.visit !== visit) return;
     const option = list.current?.querySelector<HTMLElement>(`[role="option"][data-value="${active?.id}"]`);
     const listbox = list.current?.querySelector<HTMLElement>('[role="listbox"]');
     const owner = String(visit);
@@ -447,9 +414,9 @@ export const SlashMenu = memo(function SlashMenu({
         else dom.setAttribute(name, value);
       }
     };
-  }, [editor, isCurrent, open, active, items.length, visit]);
+  }, [editor, focused, isCurrent, open, active, items.length, visit]);
 
-  if (!isCurrent() || !open || open.visit !== visit) return null;
+  if (!focused || !isCurrent() || !open || open.visit !== visit) return null;
   return (
     <div
       ref={list}

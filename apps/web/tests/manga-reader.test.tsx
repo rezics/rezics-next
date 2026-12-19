@@ -425,8 +425,12 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     await act(async () => buttons[2]!.click());
     expect(host.querySelectorAll('[data-slot="manga-occurrence-evidence"]')).toHaveLength(1);
     expect(host.textContent).not.toContain('First citation');
-    await act(async () => buttons[2]!.click());
+    const panel = host.querySelector('[data-slot="manga-occurrence-evidence"]')!;
+    await act(async () => {
+      panel.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
     expect(host.querySelector('[data-slot="manga-occurrence-evidence"]')).toBeNull();
+    expect(browser.document.activeElement).toBe(buttons[2]);
   } finally {
     await act(async () => root.unmount());
     restoreDomGlobals2();

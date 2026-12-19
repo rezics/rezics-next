@@ -43,7 +43,7 @@ if the document content is identical.
 
 ## Edit one block as Markdown
 
-Writing and Knowledge workbenches expose **Edit block Markdown** for a single selected top-level paragraph,
+Writing and Knowledge expose **More tools** → **Edit block Markdown** for a single selected top-level paragraph,
 heading, or code block. The editor exposes an initial projection only when parsing it reconstructs the exact
 native node. Paragraphs and headings use one CommonMark line with plain text, bold, italic, or inline code
 when the combination round-trips. Code blocks use a complete backtick or tilde fence, an optional language
@@ -146,7 +146,10 @@ Source is not usable-journey acceptance. Web owns subsequent rich-document round
 media operations, keyboard/touch/IME/RTL/screen-reader use, native undo, two-editor isolation and caller save/publish
 continuity. Root owns publication and sampled review. Those checks are separately scheduled after the code-only window.
 
-shadcn menus and sheets render in a portal on the page, not inside the story canvas, so a story finds them with `screen`. A layer that takes focus must hand it back through Tiptap's frame-deferred restore (`returnFocus` in `editor-selection-menu.tsx`); wait for the editor to hold focus before sending the next key. A controlled echo of the same document keeps the current ProseMirror selection and an open link draft; the address field returns focus only when the editor does not already hold it, and never restores a retired visit's selection.
+Use `screen` for portaled menus and sheets. Wait for editor focus before sending the next key.
+The return helper in `editor-menu-helpers.ts` respects focus chosen after dismissal. A controlled echo
+keeps the ProseMirror selection and link draft. The address field owns initial focus once per opening.
+One link bubble serves selections and carets across toolbar modes.
 
 The touch bar derives its one Tab entry from currently rendered and enabled controls. If its remembered command disappears, Tab enters at the first available control without moving focus during recovery.
 
@@ -202,7 +205,12 @@ remain in those owner contracts and the [catalogue editing contract](../../docs/
 
 `RichTextEditor` also supplies optional `onSnapshotPending()` and `onSnapshotError(rawNodes)` callbacks. Pending is synchronous with a document update, before the existing debounced validated `onChange`. An update whose document is the one last published is an echo and reports no pending, so it keeps Send enabled. Error supplies only the live unnormalized editor node tree, for explicit local recovery; it is never a valid snapshot or a submission signal. The caller must retire its callback work with its existing visit. This adds no storage or second publication path.
 
-`RichTextEditor` accepts an optional `lookupMention(handle, signal)` source. After a 200 ms typing pause, `@handle` offers one exact account match; stale lookups are aborted, keyboard or pointer selection inserts an inline `mention` with only its `accountId`, and Escape keeps the typed text. Without a source, `@` stays plain text. `DocumentBody` accepts a `mentions` map of account ids to current handles and a `locale` (English by default); it renders localized agent links, or a plain `@` for unresolved accounts. Handles are rendered as text, never HTML.
+`RichTextEditor` accepts an optional `lookupMention(handle, signal)` source. After a 200 ms typing pause
+the editor requests one exact match. Stale lookups are aborted. A null result or failure permits an explicit
+retry while the same query and visit remain current. Choosing a match inserts an inline `mention` containing
+only its `accountId`. Without a source, `@` stays plain text. `DocumentBody` accepts a `mentions` map of
+account ids to current handles and a `locale` (English by default). It renders localized agent links or a
+plain `@` for unresolved accounts. Handles render as text.
 
 `DocumentBody` derives visit identity from sorted-key structural JSON, so renderer-supported snapshots remain readable,
 equivalent property-key orderings keep disclosure, and changed document content resets it before paint. A changed

@@ -1,3 +1,5 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import type { ReactNode } from 'react';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -20,10 +22,14 @@ function Reference({ label, value }: { label: string; value: string }) {
 export function WorkbenchTriageCase({
   item,
   identity,
+  action,
+  children,
   locale = getLocale(),
 }: {
   item: WorkbenchCase;
   identity: string;
+  action?: ReactNode;
+  children?: ReactNode;
   locale?: string;
 }) {
   const report = item.kind === 'report';
@@ -40,25 +46,40 @@ export function WorkbenchTriageCase({
           {text}
         </p>
       ) : null}
-      <ResourceDetails key={identity} label={m.moderation_workbench_triage_details()} locale={locale}>
-        <dl className="mt-3 grid gap-3 text-sm xl:grid-cols-2 xl:gap-x-6">
-          {text ? (
-            <div className="min-w-0 xl:col-span-2">
-              <dt className="text-muted-foreground">{textLabel}</dt>
-              <dd className="mt-1 max-w-prose leading-6 whitespace-pre-wrap wrap-anywhere">{text}</dd>
-            </div>
-          ) : null}
-          <Reference
-            label={report ? m.moderation_queue_details_report_id() : m.moderation_case_details_appeal_id()}
-            value={item.id}
-          />
-          <Reference label={m.moderation_case_details_target_id()} value={item.target.id} />
-          {!report && item.decisionId ? (
-            <Reference label={m.moderation_case_details_decision_id()} value={item.decisionId} />
-          ) : null}
-          {time ? <Reference label={m.moderation_workbench_triage_exact_time()} value={time.iso} /> : null}
-        </dl>
-      </ResourceDetails>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {action}
+        <ResourceDetails
+          key={identity}
+          label={m.moderation_workbench_triage_details()}
+          locale={locale}
+          renderMenu={([entry], triggerRef) =>
+            entry?.type === 'item' ? (
+              <Button ref={triggerRef} type="button" variant="ghost" className="ui-control" onClick={entry.onSelect}>
+                {entry.label}
+              </Button>
+            ) : null
+          }
+        >
+          <dl className="mt-3 grid gap-3 text-sm xl:grid-cols-2 xl:gap-x-6">
+            {text ? (
+              <div className="min-w-0 xl:col-span-2">
+                <dt className="text-muted-foreground">{textLabel}</dt>
+                <dd className="mt-1 max-w-prose leading-6 whitespace-pre-wrap wrap-anywhere">{text}</dd>
+              </div>
+            ) : null}
+            <Reference
+              label={report ? m.moderation_queue_details_report_id() : m.moderation_case_details_appeal_id()}
+              value={item.id}
+            />
+            <Reference label={m.moderation_case_details_target_id()} value={item.target.id} />
+            {!report && item.decisionId ? (
+              <Reference label={m.moderation_case_details_decision_id()} value={item.decisionId} />
+            ) : null}
+            {time ? <Reference label={m.moderation_workbench_triage_exact_time()} value={time.iso} /> : null}
+          </dl>
+        </ResourceDetails>
+        {children}
+      </div>
     </div>
   );
 }

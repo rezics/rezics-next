@@ -110,6 +110,31 @@ export const Writing: Story = {
   },
 };
 
+export const QuickReplyLink: Story = {
+  name: 'Link a selection without expanding the reply',
+  args: { preset: 'compact', label: 'Reply' },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const textbox = await canvas.findByRole('textbox', { name: 'Reply' });
+    const editor = editorFor(textbox);
+    const keyboard = await moveToEditorEnd(editor, textbox);
+    editor.commands.setTextSelection({ from: 3, to: 9 });
+    const before = editor.state.doc;
+    const selection = editor.state.selection;
+    await keyboard.keyboard('{Control>}k{/Control}');
+    const address = await canvas.findByRole('textbox', { name: 'URL' });
+    await waitForFocus(address);
+    await keyboard.keyboard('https://example.org/log{Enter}');
+    await waitForFocus(textbox);
+    expect(textbox.querySelector('a')).toHaveTextContent('voyage');
+    expect(editor.state.selection.eq(selection)).toBe(true);
+    expect(canvas.queryByRole('toolbar', { name: 'Formatting toolbar' })).toBeNull();
+    expect(canvas.getByLabelText('Saved drafts')).toHaveTextContent('0');
+    await keyboard.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(editor.state.doc.eq(before)).toBe(true));
+  },
+};
+
 export const Settings: Story = {
   name: 'Preferences preserve undo',
   args: { preset: 'writing' },
@@ -135,6 +160,10 @@ export const Settings: Story = {
     expect(editorFor(textbox)).toBe(instance);
     await waitFor(() => expect(window.getComputedStyle(textbox).fontSize).toBe('20px'));
     await expect(canvas.queryByRole('toolbar', { name: 'Formatting toolbar' })).not.toBeInTheDocument();
+    await keyboard.keyboard('{Alt>}{F10}{/Alt}');
+    await waitForFocus(canvas.getByRole('button', { name: 'Commands' }));
+    await keyboard.keyboard('{Escape}');
+    await waitForFocus(textbox);
     await keyboard.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(textbox).not.toHaveTextContent('A new sentence.'));
     expect(editorFor(textbox)).toBe(instance);
@@ -147,7 +176,7 @@ export const Knowledge: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('textbox', { name: 'Chapter draft' });
-    await userEvent.click(canvas.getByText('More tools', { exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await expect(canvas.getByRole('group', { name: 'Annotations' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: /^Block actions\b/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Commands' }));
@@ -217,6 +246,15 @@ export const CommandPaletteKeyboard: Story = {
       expect(bounds.left).toBeGreaterThanOrEqual(0);
       expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
     });
+    await events.keyboard('{Escape}');
+    await waitForFocus(textbox);
+
+    await events.click(commands);
+    const reopened = await screen.findByRole('dialog', { name: 'Commands' });
+    const query = within(reopened).getByRole('combobox', { name: 'Search available commands' });
+    await events.type(query, 'link');
+    await events.click(within(reopened).getByRole('option', { name: /^Link/ }));
+    await waitForFocus(await canvas.findByRole('textbox', { name: 'URL' }));
     await events.keyboard('{Escape}');
     await waitForFocus(textbox);
   },

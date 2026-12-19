@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.30"
+    "version": "1.0.31"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -356,6 +356,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -562,6 +563,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -686,6 +688,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -809,6 +812,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -1752,6 +1756,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -1871,6 +1876,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -2786,6 +2792,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -2909,6 +2916,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -3229,6 +3237,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -3558,6 +3567,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -3651,6 +3661,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -3733,6 +3744,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:background",
         "rezics:clientOf",
         "rezics:culturalImpact",
@@ -3863,6 +3875,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -3980,6 +3993,7 @@
         "schema:Thing"
       ],
       "properties": [
+        "rezics:aboutPost",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
         "rezics:artbookCounterpart",
@@ -9940,6 +9954,53 @@
         "ko": "소설처럼 작품의 형식을 나타내는 개념입니다. 장르나 목록 유형과 구별합니다.",
         "zh-Hans": "表明作品形式的概念，如小说；与题材及目录类型分开。",
         "zh-Hant": "表明作品形式的概念，例如小說；與題材及目錄類型分開。"
+      }
+    },
+    "rezics:aboutPost": {
+      "iri": "https://rezics.com/vocab/aboutPost",
+      "labels": {
+        "de": "Einführungsbeitrag",
+        "en": "Introduction post",
+        "es": "Publicación de introducción",
+        "fr": "Publication de présentation",
+        "ja": "紹介記事",
+        "ko": "소개 게시물",
+        "zh-Hans": "介绍帖",
+        "zh-Hant": "介紹文"
+      },
+      "mappings": [],
+      "datatype": "monolingualtext",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "text",
+          "language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500,
+            "pattern": "^/posts/[0-9a-f-]+/revisions/[0-9a-f-]+$"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+          }
+        }
+      },
+      "descriptions": {
+        "de": "Füge den Link zu einer veröffentlichten Version ein, die diesen Eintrag nennt. Wähle die Sprache des Beitrags.",
+        "en": "Paste the link to a published revision that names this subject. Choose the language of the post.",
+        "es": "Pega el enlace a una revisión publicada que mencione esta ficha. Elige el idioma de la publicación.",
+        "fr": "Collez le lien vers une version publiée qui cite cette fiche. Choisissez la langue de la publication.",
+        "ja": "この項目に言及している公開済みの版へのリンクを貼り付け、記事の言語を選んでください。",
+        "ko": "이 항목을 언급한 공개 버전의 링크를 붙여넣고 게시물 언어를 선택하세요.",
+        "zh-Hans": "粘贴提及此条目的已发布版本链接，选择帖子语言。",
+        "zh-Hant": "貼上提及此條目的已發佈版本連結，選擇文章語言。"
       }
     },
     "schema:abstract": {

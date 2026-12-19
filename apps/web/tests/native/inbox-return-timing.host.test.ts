@@ -199,7 +199,7 @@ async function visit(f: Fixture, seed: Seed, ordinal: number, [device, overlap]:
     const inbox = inboxAddress(page, f);
     await sameWindow(page, seed.first);
     await badge(page, total);
-    const more = page.getByRole('button', { name: 'Load more', exact: true });
+    const more = page.getByRole('button', { name: 'Next', exact: true });
     await view(more).toBeEnabled();
     await frame(page);
     mark('first');
@@ -277,7 +277,7 @@ async function controls(f: Fixture, seed: Seed) {
     await reveal(row);
     const baseline = (await stack.sampleKernelRequests()).length;
     const start = clock();
-    await row.getByRole('button', { name: 'Mark this notification as read', exact: true }).click();
+    await row.getByRole('button', { name: 'Mark as read', exact: true }).click();
     await view(row).toHaveAttribute('data-unread', 'false');
     const localMs = clock() - start;
     await badge(page, total - 1);
@@ -304,7 +304,7 @@ async function controls(f: Fixture, seed: Seed) {
     await page.getByText('This notification is no longer shown here. The page shows current results.', { exact: true }).waitFor();
     await frame(page);
     await view(page.getByRole('heading', { level: 1, name: 'Inbox', exact: true })).toBeFocused();
-    await view(page.getByRole('button', { name: 'Refresh from first page', exact: true })).toBeVisible();
+    await view(page.getByRole('button', { name: 'Back to latest', exact: true })).toBeVisible();
     expect(await origin.count()).toBe(0);
     expect(await page.locator('[data-notice-id][data-kind="reply"]').count()).toBe(0);
     const missingMs = clock() - back;

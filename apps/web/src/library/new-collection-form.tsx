@@ -5,7 +5,7 @@ import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { createCollection } from './collection-edit';
-import { VisibilityField } from './collection-visibility-field';
+import { VisibilityField, visibilityLabel } from './collection-visibility-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -88,7 +88,15 @@ export function NewCollectionForm({
         const title = String(form.get('title') ?? '');
         const description = String(form.get('description') ?? '');
         setTextSubmitted(true);
-        if (collectionTextIssue('title', title) || collectionTextIssue('description', description)) return;
+        const invalid = collectionTextIssue('title', title)
+          ? 'title'
+          : collectionTextIssue('description', description)
+            ? 'description'
+            : null;
+        if (invalid) {
+          event.currentTarget.querySelector<HTMLElement>(`[name="${invalid}"]`)?.focus();
+          return;
+        }
         current.intent = {
           sender,
           headers: { 'X-CSRF-Token': csrfToken },
@@ -144,13 +152,10 @@ export function NewCollectionForm({
       {draftNavigation}
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
       <fieldset
-        className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]"
+        className="min-w-0 space-y-4"
         disabled={retired || pending || uncertain}
       >
-        <section className="min-w-0 space-y-5" aria-labelledby="collection-create-details">
-          <h2 id="collection-create-details" className="text-lg font-semibold">
-            {m.library_collection_details()}
-          </h2>
+        <section className="min-w-0 space-y-4" aria-label={m.library_collection_details()}>
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor="collection-new-title">{m.library_collection_title()}</FieldLabel>
             <Input
@@ -172,9 +177,9 @@ export function NewCollectionForm({
             <FieldLabel htmlFor="collection-new-description">{m.library_collection_description()}</FieldLabel>
             <Textarea
               id="collection-new-description"
-              className="min-h-28"
+              className="min-h-20"
               name="description"
-              rows={4}
+              rows={3}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               {...collectionTextInputAttributes({
@@ -192,16 +197,10 @@ export function NewCollectionForm({
             />
           </Field>
           <VisibilityField onChange={setVisibility} value={visibility} disabled={retired || pending || uncertain} />
-          <div className="space-y-2 border-t border-border pt-4" data-collection-create-members>
-            <h3 className="font-medium">{m.library_collection_members()}</h3>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {m.collection_workbench_empty_help()}
-            </p>
-          </div>
         </section>
         <aside className="min-w-0 space-y-4" aria-label={m.library_collection_kind()}>
           <details
-            className="min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0"
+            className="min-w-0 border-t border-border pt-2"
             data-collection-presentation-settings
           >
             <NativeDisclosureSummary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -219,30 +218,26 @@ export function NewCollectionForm({
           </details>
         </aside>
       </fieldset>
-      {title.trim() ? (
-        <section
-          className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-4 [overflow-wrap:anywhere]"
-          data-collection-create-review
-        >
-          <h2 className="font-semibold">{m.collection_review_heading()}</h2>
-          <p className="whitespace-pre-wrap font-medium">{title}</p>
-          {description ? <p className="whitespace-pre-wrap text-muted-foreground">{description}</p> : null}
-          <CollectionPresentationSummary kind={kind} types={types} />
-        </section>
-      ) : null}
+      {kind ? <CollectionPresentationSummary kind={kind} types={types} /> : null}
       {failure ? <p role="alert">{failure}</p> : null}
-      <div className="sticky bottom-3 z-20 flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
+      <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
         <Button
           className="ui-control"
           disabled={retired || pending || visibility === ''}
           aria-busy={pending}
           type="submit"
         >
-          {uncertain ? m.library_publication_retry() : m.library_collection_create()}
+          {pending
+            ? m.library_collection_save_pending()
+            : uncertain
+              ? m.library_publication_retry()
+              : m.library_collection_create()}
         </Button>
-        <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-          {m.collection_workbench_save_help()}
-        </p>
+        {visibility && (
+          <span data-collection-create-review className="text-sm text-muted-foreground">
+            {visibilityLabel(visibility)}
+          </span>
+        )}
       </div>
     </form>
   );

@@ -76,6 +76,15 @@ The reading header identifies the Collection, curator and known extent. It can i
 visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
+Find on this page matches titles, original positions and disclosed curator notes on visible items. It jumps
+to the exact occurrence even when another item has the same title. Sorting and hiding completed books keep
+the original page numbers. Details leads with the full note before links and facts. Withheld items never
+contribute note text to the finder.
+
+Collection links use the canonical localized address and offer a manual copy field if clipboard access fails.
+Offer native sharing with the collection title only for known public or unlisted collections. Exact public
+occurrence links remain a separate action. Neither link carries filters, private facts or return state.
+
 Filters, layout choice, members and continuation precede Bulk actions. Closing the native disclosure keeps
 commands and drafts mounted. Bulk add, filtered Library removal, filtered status and the owner's filtered
 occurrence removal keep scope, review, confirmation, affected identity, warnings and outcomes together.
@@ -149,7 +158,16 @@ extra reads, lookup, refill or enrichment authority.
 
 ## Saved hosted Book chapters
 
-Decision: Continue mounts one compact Books window alongside independent Entry progress, replacing at most 20 native
+The unfiltered first shelf page and Continue each mount one private chapter window. The shelf previews the
+newest window as a horizontally scrollable row. Omit an exhausted preview unless a deliberate retry needs
+feedback. Keep the route to Continue on sparse previews. Continue owns full paging. Neither requires tracked entries or
+a progress session. Keep the saved language alongside the title and open the admitted chapter directly.
+Never join a chapter to a session based on work identity. An active session and a saved chapter can identify
+different versions, languages and positions. A session card opens its own record, and the Progress directory
+remains reachable even when Continue has no active works. For a multi-measure session the card uses the primary
+unit's supplied meaning and leaves the other measures in the record.
+
+Continue keeps chapter paging independent of active works, replacing at most 20 native
 checkpoint rows with at most eight accepted predecessor cursors. Books paging is local to the mounted visit and
 never changes the Entry cursor, URL, persistent storage or QueryClient page cache. Retry repeats the failed cursor;
 Refresh rereads the accepted page; opening the newest page deliberately starts without a cursor. A sparse or empty
@@ -214,9 +232,12 @@ authorization remains decisive when reading the inventory.
 [Library destinations](../../../../docs/library-and-collections.md#destinations-and-actions) share one set of
 localized links. Tracked entries, Continue and My collections use the shell workspace rail on desktop and one
 current-title selector in the phone header. The rail shows Tracked entries, Continue, All Collections, returned
-Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress, Insights, goals,
+Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress and History, Insights, goals,
 logs, private follow counts and the remaining supplied Collections. The phone selector promotes three pins
-and keeps the other supplied pins and tools in the same panel. Collection detail keeps its reader layout.
+and keeps the other supplied pins in a separate group from unpinned Collections in the same panel.
+Organize opens Labels, Copies, the asset shelf and admitted list imports. On an empty unfiltered shelf the
+import links appear beside Browse instead. Use the same registered preview operations for both placements.
+A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
 The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
@@ -240,7 +261,9 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Sort details and saved display preferences expand in place.
+Sort details and grid size expand in place. Select entries reveals individual checks and the page selection
+action. Entering this mode alone selects nothing. Retained cross-page targets keep their checks and review
+actions available. Clearing the selection also ends selection mode.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
@@ -257,13 +280,14 @@ Subject page owns the cover credit. A label shelf names the selection in its hea
 only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
 the clear action beside the result.
 
-Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
+On the unfiltered first page put saved chapters and active works before the tracked shelf. Keep summary counts
+with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered and later pages lead with their requested
+shelf and keep active works below it. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
 personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
 without a unit label keeps its exact amount, identifies unavailable unit meaning and omits the visual share.
-Main review stories mount the actual
-`/library` route with a coherent member population, first use and source-local recovery. Focused acceptance is authored for the deferred verifier;
-the source attempt runs only the final workspace typecheck under the closing verification instruction.
+Main review stories mount the actual `/library` route with a populated shelf, a saved chapter with no
+tracked entries, an independent active session, first use and separate recovery for each source.
 
 Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
@@ -584,6 +608,10 @@ commands, recovery and lifecycle remain with the existing Commerce contract.
 
 ## My Collections cursor windows
 
+Row and preview links to curated collections carry the admitted My collections layout and cursor.
+Use this same-locale return for the directory link and after deletion. Preserve it through member
+navigation and view changes. Omit it from saved search criteria and clipboard links.
+
 Decision: My Collections keeps at most eight admitted predecessor cursor coordinates plus the current coordinate in
 route-local visit state; only matching current-reader admissions commit movement, failed targets retry exactly, and
 reset or replacement retires coordinates without retaining Collection bodies. The visit stores only cursor
@@ -656,6 +684,10 @@ account, admission episode, address and fresh matching row before recovering foc
 focus keeps its current target. The session's explicit return uses its existing navigation context.
 
 ## Collection authoring workbench
+
+Expose Edit beside Add items when the current reader can edit. Keep deletion in More actions. Show
+the draft visibility beside Save, including the original audience when it changes. Each note stays beside
+its own item. The editor replaces its preview while open.
 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.

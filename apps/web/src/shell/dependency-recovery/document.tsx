@@ -139,14 +139,6 @@ function documentMarkup(
           'data-preferences': '',
           dangerouslySetInnerHTML: { __html: preferencesBootstrap },
         }),
-        retryDelay > 0
-          ? createElement('script', {
-              nonce,
-              dangerouslySetInnerHTML: {
-                __html: `(() => { const link = document.querySelector('[data-dependency-retry]'); if (!link) return; let ready = false; link.addEventListener('click', (event) => { if (!ready) event.preventDefault(); }); window.setTimeout(() => { ready = true; link.hidden = false; link.removeAttribute('aria-disabled'); link.removeAttribute('tabindex'); }, ${retryDelay * 1000}); })()`,
-              },
-            })
-          : null,
       ),
       createElement(
         'body',
@@ -163,6 +155,27 @@ function documentMarkup(
             ...(recovery ? { recovery } : {}),
           }),
         ),
+        // A parser-blocking script can only bind controls already present in the document.
+        retryDelay > 0
+          ? createElement('script', {
+              nonce,
+              dangerouslySetInnerHTML: {
+                __html: `(() => {
+                  const link = document.querySelector('[data-dependency-retry]');
+                  if (!link) return;
+                  const block = (event) => event.preventDefault();
+                  link.addEventListener('click', block);
+                  window.setTimeout(() => {
+                    link.removeEventListener('click', block);
+                    link.hidden = false;
+                    link.removeAttribute('aria-disabled');
+                    link.removeAttribute('tabindex');
+                    document.querySelector('[data-route-recovery]')?.remove();
+                  }, ${retryDelay * 1000});
+                })()`,
+              },
+            })
+          : null,
       ),
     ),
   )}`;

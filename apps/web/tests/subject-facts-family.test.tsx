@@ -642,7 +642,11 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
       const board = within(host).getByRole('region', { name: m.facts_result_board() });
       const label = language.getAttribute('aria-label')!;
       const target = `${label} · ${m.facts_selected_value({ number: 1 })}`;
-      expect(within(board).getAllByRole('button')).toHaveLength(scenario === 'partial' ? 1 : 2);
+      if (scenario === 'partial') {
+        await act(async () => button(board, m.facts_open_result({ field: date.getAttribute('aria-label')! })).click());
+        expect(host.ownerDocument.activeElement).toBe(date.querySelector('[data-fact-holder]'));
+        expect(commands).toEqual(submitted);
+      }
       await act(async () => button(board, m.rwfactboard_open({ field: target })).click());
       expect(host.ownerDocument.activeElement).toBe(language.querySelector('[data-fact-holder]'));
       const next = m.rwfactboard_next({ field: date.getAttribute('aria-label')! });

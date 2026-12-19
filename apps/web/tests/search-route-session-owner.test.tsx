@@ -294,6 +294,7 @@ test('mounted Search refresh retires its page and restores focus after a sparse 
   const refresh = [...host.querySelectorAll('button')].find(
     (button) => button.textContent === m.search_context_refresh(),
   )!;
+  await act(async () => user.click(host.querySelector('[data-search-coverage] summary')!));
   refresh.focus();
   await act(async () => user.keyboard('{Enter}'));
   expect(host.querySelector('[data-search-coverage]')).toBeNull();
@@ -498,12 +499,14 @@ test('an exact kind preserves repeated inputs and drops the result cursor until 
   const all = kindLink(m.search_kind_navigation_all());
   const nav = all.closest('nav')!;
   expect(nav.querySelector('[aria-current]')).toBeNull();
-  expect(kindLink('catalogue:Atlas').closest('details')).toBeNull();
+  const missing = `${m.search_constraint_identity_kind_unavailable()} · 2`;
+  expect(kindLink(missing).closest('details')).toBeNull();
+  expect(new URL(kindLink(missing).href).searchParams.getAll('kinds')).toEqual(['catalogue:Atlas']);
   const descriptions = nav
     .getAttribute('aria-describedby')!
     .split(' ')
     .map((id) => document.getElementById(id)!.textContent);
-  expect(descriptions).toContain(m.search_kind_navigation_selected({ kinds: 'Book, catalogue:Atlas' }));
+  expect(descriptions).toContain(m.search_kind_navigation_selected({ kinds: `Book, ${missing}` }));
   expect(descriptions).toContain(m.search_kind_navigation_more());
 
   const account = kindLink('Account');

@@ -113,10 +113,9 @@ function requestState(request: AgentVerificationRequest) {
   }[request.state]();
 }
 
-function Evidence({ request, showState = true }: { request: AgentVerificationRequest; showState?: boolean }) {
+function Evidence({ request }: { request: AgentVerificationRequest }) {
   return (
     <div className="space-y-4">
-      {showState && <p className="text-sm font-medium">{requestState(request)}</p>}
       <p className="max-w-prose leading-7 whitespace-pre-wrap break-words">{request.statement}</p>
       {request.links.length ? (
         <ul className="list-disc space-y-2 pl-5" aria-label={m.av_proof_links()}>
@@ -354,7 +353,7 @@ function ReviewPageViewContent({
                               <NativeDisclosureSummary className="ui-control cursor-pointer py-2.5 font-medium text-primary">
                                 {m.av_evidence()}
                               </NativeDisclosureSummary>
-                              <Evidence request={request} showState={false} />
+                              <Evidence request={request} />
                               {request.state === 'pending' && actions.length > 0 && (
                                 <OperationForm
                                   key={`${viewerId}:${request.id}:${actions.join(',')}`}
@@ -476,12 +475,11 @@ function AccountVerificationPageViewContent({
           <ContentSectionBody className="space-y-3">
             {publication.state === 'verified' ? (
               <>
-                <p>{m.av_verified({ subject: publication.subject.label })}</p>
                 <VerificationLink
                   className={linkClass}
                   href={subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale()).href}
                 >
-                  {publication.subject.label}
+                  {m.av_verified({ subject: publication.subject.label })}
                 </VerificationLink>
                 <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
               </>
@@ -509,9 +507,10 @@ function AccountVerificationPageViewContent({
           </ContentSectionHeader>
           <ContentSectionBody className="space-y-4">
             {latest.state !== 'ready' ? (
-              <PageState state={latest.state} retry={refresh} />
+              <PageState state={latest.state} />
             ) : request ? (
               <>
+                <p className="font-medium">{requestState(request)}</p>
                 <VerificationLink
                   className={linkClass}
                   href={

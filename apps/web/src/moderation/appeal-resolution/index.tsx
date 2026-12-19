@@ -359,7 +359,19 @@ function ResolutionForm({
       ) : (
         <p className="text-sm text-muted-foreground">{m.moderation_appeal_other_moderator()}</p>
       )}
-      {message ? <p role="alert">{message}</p> : null}
+      {pending ? <p role="status">{m.moderation_queue_pending()}</p> : null}
+      {message ? (
+        <div role="alert" className="space-y-1">
+          {uncertain && intent.command ? (
+            <p className="font-medium">
+              {intent.command.outcome === 'uphold'
+                ? m.moderation_appeal_uphold_action()
+                : m.moderation_appeal_reverse_action()}
+            </p>
+          ) : null}
+          <p>{message}</p>
+        </div>
+      ) : null}
       {uncertain ? (
         <Button
           className={moderationControl}

@@ -13,6 +13,7 @@ import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import type { SearchPageData } from '../search-query-contract';
 import type { SearchLoaderDeps } from '../search-params';
+import { languageDisplayName } from '../language-display-name';
 import { localizedLabel } from '../results';
 import { resultFreshness } from './observation';
 import { removeSearchResourceScope } from '../advanced-scope';
@@ -30,7 +31,7 @@ export function SearchCoverage({
   onRefresh,
   refreshRef,
   onFocus,
-  ratingHelp,
+  actions,
 }: {
   state: SearchLoaderDeps;
   data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
@@ -40,7 +41,7 @@ export function SearchCoverage({
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
-  ratingHelp?: ReactNode;
+  actions?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const unitMessages = {
@@ -56,7 +57,8 @@ export function SearchCoverage({
     const label = localizedLabel(labels ?? {}, locale);
     return <span lang={label.lang}>{label.text.trim() || id}</span>;
   };
-  const propertyName = (id: string) => localized(data.conditionMetadata?.properties[id]?.labels, id);
+  const propertyName = (id: string) =>
+    id === 'type' ? m.search_subject_types({}, options) : localized(data.conditionMetadata?.properties[id]?.labels, id);
   const unitText = (property: string, unit: string | undefined) => {
     const definition = data.conditionMetadata?.properties[property];
     return definition?.datatype === 'quantity'
@@ -72,6 +74,7 @@ export function SearchCoverage({
     return localized(labels, id);
   };
   const value = (propertyId: string, id: string) => {
+    if (propertyId === 'type' && data.conditionMetadata?.types[id]) return catalogueType(id);
     const label = data.selectedFacetLabels[propertyId]?.[id];
     return label?.text.trim() ? <span lang={label.lang}>{label.text}</span> : <span>{id}</span>;
   };
@@ -133,13 +136,6 @@ export function SearchCoverage({
         ? m.search_context_scope_filtered({}, options)
         : m.header_search_global({}, options);
   const technicalLanguages = languages.join(', ');
-  const languageName = (tag: string) => {
-    try {
-      return new Intl.DisplayNames([locale], { type: 'language' }).of(tag) ?? tag;
-    } catch {
-      return tag;
-    }
-  };
   const indexStatus = (
     <p role="status" className="w-full">
       {freshness.state === 'current'
@@ -153,7 +149,7 @@ export function SearchCoverage({
   return (
     <div
       data-search-coverage
-      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere] has-[>details[open]]:w-full"
     >
       {showStatus && indexStatus}
       <details className="min-w-0 open:w-full">
@@ -161,6 +157,27 @@ export function SearchCoverage({
           {m.search_context_about({}, options)}
         </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground">
+            {actions}
+            {onRefresh && !state.cursor ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={refreshClass}
+                ref={refreshRef}
+                onClick={(event) => {
+                  onFocus?.(event.currentTarget);
+                  onRefresh();
+                }}
+              >
+                {m.search_context_refresh({}, options)}
+              </Button>
+            ) : (
+              <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
+                {m.search_context_refresh({}, options)}
+              </a>
+            )}
+          </div>
           {!showStatus && indexStatus}
           {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
           <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
@@ -168,7 +185,7 @@ export function SearchCoverage({
             {m.search_context_languages(
               {
                 languages: languages.length
-                  ? languages.map(languageName).join(', ')
+                  ? languages.map((tag) => languageDisplayName(tag, locale)).join(', ')
                   : m.search_context_default_languages({}, options),
               },
               options,
@@ -228,12 +245,6 @@ export function SearchCoverage({
           )}
           {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
           {state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
-          {ratingHelp && (
-            <div>
-              <h3 className="font-medium">{m.search_reader_rating_help_title({}, options)}</h3>
-              {ratingHelp}
-            </div>
-          )}
           <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
             <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
               {state.type && (
@@ -285,24 +296,6 @@ export function SearchCoverage({
           </ResourceDetails>
         </div>
       </details>
-      {onRefresh && !state.cursor ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={refreshClass}
-          ref={refreshRef}
-          onClick={(event) => {
-            onFocus?.(event.currentTarget);
-            onRefresh();
-          }}
-        >
-          {m.search_context_refresh({}, options)}
-        </Button>
-      ) : (
-        <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
-          {m.search_context_refresh({}, options)}
-        </a>
-      )}
     </div>
   );
 }

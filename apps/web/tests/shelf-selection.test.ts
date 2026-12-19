@@ -256,6 +256,10 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   };
   const button = (text: string) =>
     Array.from(document.querySelectorAll('button')).find((node) => node.textContent === text)!;
+  const beginSelection = async () => {
+    const start = button(m.library_selection_start());
+    if (start) await act(async () => start.click());
+  };
   const openReview = async () => {
     if (!document.querySelector('[role="dialog"] [data-selection-review-entry]'))
       await act(async () => button(m.library_selection_review()).click());
@@ -288,6 +292,9 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     await render();
     expect(nativeCalls).toHaveLength(0);
     expect(host.querySelector('[aria-label="' + m.library_selection_heading() + '"]')).toBeNull();
+    expect(host.querySelector('[role="checkbox"][aria-label^="Work "]')).toBeNull();
+    expect(button(m.library_selection_page())).toBeUndefined();
+    await beginSelection();
     expect(host.querySelectorAll('[role="checkbox"][aria-label^="Work "]')).toHaveLength(5);
     expect(host.querySelectorAll('a[data-slot="cover-card-title"]')).toHaveLength(5);
     await act(async () => {
@@ -393,6 +400,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       layout = nextLayout;
       remount++;
       await render();
+      await beginSelection();
       await act(async () => {
         button(m.library_selection_page()).click();
       });
@@ -403,6 +411,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     layout = 'grid';
     remount++;
     await render();
+    await beginSelection();
     await act(async () => button(m.library_selection_page()).click());
     await choose();
     await apply();
@@ -430,6 +439,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       },
     }));
     await render();
+    await beginSelection();
     await act(async () => button(m.library_selection_page()).click());
     expect(host.textContent).toContain(m.library_selection_count({ count: 20 }));
     // Selection is capped independently of the loaded input size and never discovers another page.
@@ -443,6 +453,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       },
     }));
     await render();
+    await beginSelection();
     await act(async () => {
       button(m.library_selection_page()).click();
     });

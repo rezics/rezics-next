@@ -1,11 +1,12 @@
 import { SearchCoverage } from '../search-context/coverage';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { AccountActionDialog } from '../../session/account-action-dialog';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
-import { RatingOrderHelp, SearchSort } from '../sort.tsx';
+import { SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery } from '../empty-recovery';
@@ -18,7 +19,9 @@ import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 import { useSearchLibraryActionHost } from '../library-action-port';
 
-import { useId, type MouseEventHandler } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ArrowUpDown, ChevronDown } from 'lucide-react';
+import type { ReactNode, MouseEventHandler } from 'react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
 import type { useDiscoveryPersonalResults } from '../discovery-personal-host';
@@ -64,6 +67,8 @@ export type SearchResultsRegionProps = {
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
   formAction?: string | undefined;
   standalone?: boolean;
+  share?: ReactNode;
+  saveAccess?: 'pending' | 'signed-out' | 'host';
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
 };
@@ -97,10 +102,11 @@ export function SearchResultsRegion({
   hrefForState,
   formAction,
   standalone = false,
+  share,
+  saveAccess,
   onEditQuery,
 }: SearchResultsRegionProps) {
   const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
-  const helpId = useId();
   if (!result && !data?.discovery && !data?.recovery) return null;
   const options = messageOptions(locale);
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
@@ -112,7 +118,6 @@ export function SearchResultsRegion({
     data?.queryState && observation && (!data.recovery || data.recovery.status === 'ready')
       ? { state: retryState ?? data.queryState, data, observation }
       : undefined;
-  const coverageHelpId = standalone && coverage && !coverage.state.geo ? helpId : undefined;
   const terminalMiss = data?.discovery
     ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
     : result?.subjects.length === 0 && result.next === null;
@@ -151,15 +156,45 @@ export function SearchResultsRegion({
     executedState?.cursor === undefined
       ? observation?.emptyRecovery
       : undefined;
+  const sort = data?.sort ?? 'relevance';
+  const sortLabel = {
+    relevance: m.search_sort_relevance,
+    rating: m.search_sort_rating,
+    distance: m.search_sort_distance,
+  }[sort]({}, options);
+  const save = saveAccess !== 'pending' && savedQuery.state === 'admitted' && (
+    saveAccess === 'signed-out' && currentSearchHref ? (
+      <AccountActionDialog
+        returnTo={currentSearchHref}
+        trigger={
+          <Button type="button" variant="outline" className="ui-control">
+            {m.library_saved_query_create({}, options)}
+          </Button>
+        }
+      />
+    ) : (
+      <SaveQuery id="catalogue-search" selection={savedQuery} />
+    )
+  );
   return (
     <>
-      <div className="space-y-2">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">{m.search_results({}, options)}</p>
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            {savedQuery.state === 'admitted' ? <SaveQuery id="catalogue-search" selection={savedQuery} /> : null}
+      <div className="space-y-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <NativeDisclosure
+            data-search-order
+            className="open:w-full"
+            open={Boolean(retryState?.ratingPopulation)}
+            label={
+              <span className="inline-flex max-w-full items-center gap-1.5">
+                <ArrowUpDown aria-hidden className="size-4 shrink-0" />
+                <span className="sr-only">{m.search_sort_label({}, options)} </span>
+                {sortLabel}
+                <ChevronDown aria-hidden className="size-4 shrink-0 group-open/disclosure:rotate-180" />
+              </span>
+            }
+          >
             <SearchSort
-              sort={data?.sort ?? 'relevance'}
+              sort={sort}
               locale={locale}
               query={query}
               type={type}
@@ -168,31 +203,27 @@ export function SearchResultsRegion({
               ratingPopulations={data?.ratingPopulations}
               ratingPopulation={retryState?.ratingPopulation}
               ratingReadiness={data?.ratingReadiness}
-              coverageHelpId={coverageHelpId}
               disabled={invalid}
               formAction={formAction}
               {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
             />
-          </div>
+          </NativeDisclosure>
+          {coverage ? (
+            <SearchCoverage
+              actions={
+                <>
+                  {share}
+                  {save}
+                </>
+              }
+              {...coverage}
+              locale={locale}
+              refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
+              onRefresh={retryWithoutWaiting}
+              onFocus={retryFocus?.captureRetryFocus}
+            />
+          ) : null}
         </div>
-        {coverage && (
-          <SearchCoverage
-            {...coverage}
-            locale={locale}
-            refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
-            onRefresh={retryWithoutWaiting}
-            onFocus={retryFocus?.captureRetryFocus}
-            ratingHelp={
-              coverageHelpId && (
-                <RatingOrderHelp
-                  id={coverageHelpId}
-                  locale={locale}
-                  ratingPopulation={coverage.state.ratingPopulation}
-                />
-              )
-            }
-          />
-        )}
         {data?.queryState && !result && (
           <ResultKindNavigation
             kinds={discoveryPage?.kinds}

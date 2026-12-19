@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
 import {
   currentSoftwareRelease,
@@ -122,6 +123,12 @@ test('the history adapter keeps native order, bound and sparse continuation with
   expect(sparse).toEqual({ state: 'ready', rows: [], partial: true, next: 'opaque+/next' });
   const html = renderToStaticMarkup(<SoftwareReleaseHistory history={sparse} firstHref={firstHref} locale="en" />);
   expect(html).toContain('realm=drift&amp;cursor=opaque%2B%2Fnext');
+  expect(html).toContain(m.software_history_partial({}, { locale: 'en' }));
+  const releases = `/en/subjects/${app}/drift-ledger/releases?node=software-releases`;
+  const later = renderToStaticMarkup(
+    <SoftwareReleaseHistory history={first} firstHref={releases} cursor="opaque+/next" locale="en" />,
+  );
+  expect(later).toContain(`via=${encodeURIComponent(releases + '&cursor=opaque%2B%2Fnext#software-releases')}`);
   expect(html).not.toContain(newer.subject.id);
   expect(projectSoftwareReleaseHistory(history, { ...input, limit: 1 })).toEqual({ state: 'unavailable' });
   const withdrawn = { ...definitions, types: { ...definitions.types } };

@@ -8,10 +8,9 @@ import { Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceDetails } from '../../resource-details';
-import { getLocale } from '../../paraglide/runtime.js';
 import type { AccessSnapshot, Grant, Identity, Subject } from './data';
 import { grantReference } from './draft';
-import { PermissionExpansion } from './grant-review';
+import { PermissionExpansion, grantInterval } from './grant-review';
 import { transferableOwner } from './owner-transfer.ts';
 import { IdentityFacts } from './owner-transfer.tsx';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
@@ -35,14 +34,6 @@ export function subjectIdentity(page: AccessSnapshot, subject: Subject) {
   return subject.kind === 'account' || subject.kind === 'organization'
     ? page.identities.find((item) => item.id === subject.id)
     : undefined;
-}
-
-export function grantInterval(grant: Grant) {
-  const format = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-  return m.access_valid_interval({
-    start: grant.startsAt ? format.format(new Date(grant.startsAt)) : m.access_no_start(),
-    end: grant.endsAt ? format.format(new Date(grant.endsAt)) : m.access_no_end(),
-  });
 }
 
 export function mayChangeGrant(page: AccessSnapshot, grant: Grant) {
@@ -71,7 +62,9 @@ function GrantPermissions({ grant }: { grant: Grant }) {
     return (
       <div key={action} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="font-medium">{permission.label}</span>
-        <code className="break-all text-xs text-muted-foreground">{action}</code>
+        {permission.label === m.access_permission_unknown() && (
+          <code className="break-all text-xs text-muted-foreground">{action}</code>
+        )}
       </div>
     );
   });
@@ -226,6 +219,7 @@ export function GrantList({
                         ? [[m.access_identity_subject_id(), subject.id] as const]
                         : []),
                       ...(grant.role ? [[m.access_named_role(), grant.role] as const] : []),
+                      ...(grant.kind === 'direct' ? [[m.access_action(), grant.actions.join(', ')] as const] : []),
                       [m.access_identity_valid(), grant.valid],
                     ]}
                   />

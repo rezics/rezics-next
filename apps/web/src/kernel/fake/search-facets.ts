@@ -33,16 +33,23 @@ const storyValues: Record<string, { value: string; labels: Record<string, string
   'schema:datePublished': [],
 };
 
+// Header submissions can carry the same literal term through the operator parser.
+function literalQuery(text: unknown): string | undefined {
+  const value = isRecord(text) && text.kind === 'term' ? text.value : text;
+  return typeof value === 'string' ? value : undefined;
+}
+
 async function storySearch(
   request: Request,
   recordings: Record<string, KernelRecording>,
 ): Promise<KernelRecording | undefined> {
   const body = await requestBody(request);
   if (!body) return;
+  const text = literalQuery(body.text);
   const general = recordings.search;
   if (
     general?.query === generalSearch.query &&
-    body.text === generalSearch.query &&
+    text === generalSearch.query &&
     body.representation === 'discovery-v1'
   ) {
     // Only the recorded public query and its exact Book shortcut have this result set.
@@ -59,11 +66,11 @@ async function storySearch(
       return;
     const languages = languageList(body.languages);
     const recording =
-      languages.map((tag) => recordings[`search-${tag}`]).find((page) => page?.query === body.text) ?? general;
+      languages.map((tag) => recordings[`search-${tag}`]).find((page) => page?.query === text) ?? general;
     if (recording.status !== 200) return recording;
     return { status: 200, ...bookSearchDiscoveryExample(recording, languages) };
   }
-  if (body.text === typedSearch.query) {
+  if (text === typedSearch.query) {
     return body.representation === 'discovery-v1'
       ? {
           ...bookSearchDiscoveryExample(typedSearch, languageList(body.languages)),
@@ -72,7 +79,7 @@ async function storySearch(
         }
       : ({ ...typedSearch, status: 200 } as KernelRecording);
   }
-  if (body.text === emptySearch.query) {
+  if (text === emptySearch.query) {
     return body.representation === 'discovery-v1'
       ? { status: 200, hits: [], kinds: { values: [], next: null }, next: emptySearch.next, as_of: emptySearch.as_of }
       : (emptySearch as KernelRecording);
@@ -81,7 +88,7 @@ async function storySearch(
 
 function storyFacets(body: Record<string, unknown>): KernelRecording | undefined {
   const requested = Array.isArray(body.facets) ? body.facets.filter(isRecord) : [];
-  if (requested.some((facet) => facet.property === 'type') && body.text !== typedSearch.query) return;
+  if (requested.some((facet) => facet.property === 'type') && literalQuery(body.text) !== typedSearch.query) return;
   const languages = languageList(body.languages);
   return {
     status: 200,
@@ -194,7 +201,7 @@ function fixtureResponse(
   body: Record<string, unknown>,
 ): FacetsResponse {
   const languages = languageList(body.languages);
-  const query = typeof body.text === 'string' ? body.text.trim() : '';
+  const query = literalQuery(body.text)?.trim() ?? '';
   const type = requestType(body.filter);
   const matched = fixtures.subjects.filter(
     (subject) => (!type || subject.type === type) && queryMatches(subject, query),

@@ -224,7 +224,10 @@ The page read accepts 4,096 UTF-8 query bytes and returns at most 16 KiB: two fi
 viewer and one same-origin continuation, with one exact user-key identity read. It sends no credential inventory
 or entered email. Auth/Access failure offers Retry, never inferred sign-out or an empty method list.
 
-The sign-in form has labelled email and password fields with password-manager autocomplete. `src/sign-in.ts` holds the
+When credentials are available, place recovery by the password field and the session check after the sign-in
+methods. When authentication is uncertain, put the session check directly under the warning. Keep the recovery
+completion notice above the new sign-in choice. Sign-up shows one set of labelled fields, one security check
+and one submit action. The sign-in form has labelled email and password fields with password-manager autocomplete. `src/sign-in.ts` holds the
 provisional client id (`login`) and scope (`[]`). It uses the shared `src/api.ts` client to send JSON to same-origin
 `/signin` with same-origin credentials. The browser supplies the issuer `Origin`; redirects fail closed, and network
 failures become an unavailable result. Browser-unsupported passkeys, a missing native passkey method and an actual
@@ -239,7 +242,7 @@ cancelled at the server by changing browser presentation. Account-operation retu
 confirmation helpers; a page review cannot complete or replay them.
 
 When authentication has no confirmed response, the page clears the password, removes the old account label and offers
-Review current session. The email remains only in mounted component state until review. This makes exactly one bounded
+**Check who’s signed in**. The email remains only in mounted component state until review. This makes exactly one bounded
 `POST /signin/page` read with the original query. It does not resend authentication. The review explains a changed
 account, signed-out state or unavailable observation before another explicit choice. Even a matching account is not
 evidence that the uncertain request succeeded. The person may deliberately continue a supported current-session return

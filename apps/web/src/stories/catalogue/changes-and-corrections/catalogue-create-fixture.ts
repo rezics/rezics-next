@@ -36,7 +36,7 @@ export function catalogueIntakeFixture(
   scenario: CreateScenario,
   locale: string,
   refreshUnavailable = false,
-  guard?: 'gate' | 'outage' | 'long',
+  guard?: 'gate' | 'outage' | 'long' | 'matches',
 ) {
   const fixture = catalogueCreateFixture(scenario, locale);
   const directory = fixture.transport.typeDirectory!;
@@ -90,19 +90,28 @@ export function catalogueIntakeFixture(
     },
   };
   const read: typeof readIdentityIntake = async (input, generation) => {
+    const matches = guard === 'matches';
     const outage = guard === 'outage';
     return {
       binding: identityBinding(input, generation),
-      status: outage ? 'unavailable' : 'empty',
+      status: outage ? 'unavailable' : matches ? 'ready' : 'empty',
       viewer: { state: viewerState },
       actions: {
-        openExisting: false,
+        openExisting: matches,
         continueWithResults: !outage,
         continueUnverified: outage,
         retry: outage,
         createAuthority: authority,
       },
-      results: [],
+      results: matches
+        ? [{
+            id: '76ee75d2-5cd6-4203-9a46-4187230ca72a',
+            type: input.typeId,
+            typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+            labels: [{ language: 'en', value: 'Red bean paste' }, { language: 'ja', value: 'あんこ' }],
+            summary: { label: { language: 'en', value: 'Sweetened adzuki bean filling' }, creativeWork: false, types: [input.typeId] },
+          }]
+        : [],
     };
   };
   return {

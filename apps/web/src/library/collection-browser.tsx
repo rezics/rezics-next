@@ -23,6 +23,7 @@ export type CollectionPreviewData = MineCollectionPreview;
 
 export type CollectionBrowseRecord = MineCollection & {
   preview: CollectionPreviewData;
+  returnTo?: string;
 };
 
 export function browseCollectionTitle(
@@ -168,6 +169,14 @@ export function CollectionDirectoryRow({
   );
 }
 
+function useCollectionDestination({ id, returnTo }: CollectionBrowseRecord) {
+  return useLinkProps({
+    to: '/collections/$id',
+    params: { id },
+    ...(returnTo ? { search: { returnTo } } : {}),
+  }).href;
+}
+
 /** Resolve the ordinary browse destination and provide the applicable sign-in or open action. */
 export function CollectionBrowseRow({
   collection,
@@ -178,7 +187,7 @@ export function CollectionBrowseRow({
   readable?: boolean;
   menu?: ReactNode;
 }) {
-  const { href } = useLinkProps({ to: '/collections/$id', params: { id: collection.id } });
+  const href = useCollectionDestination(collection);
   const signInHref = `/${getLocale()}/auth/sign-in?return_to=${encodeURIComponent(collectionHref(collection.id))}`;
   return (
     <CollectionDirectoryRow
@@ -222,7 +231,7 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
   const title = browseCollectionTitle(collection);
   const members = collection.preview.state === 'loaded' ? collection.preview.members : [];
   const empty = collection.preview.state === 'loaded' && !members.length && collection.memberCount === 0;
-  const { href } = useLinkProps({ to: '/collections/$id', params: { id: collection.id } });
+  const href = useCollectionDestination(collection);
   return (
     <ContentItem
       title={title}

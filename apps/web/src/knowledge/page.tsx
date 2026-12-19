@@ -32,6 +32,7 @@ export type KnowledgeDocumentPageProps = {
   clipboard?: KnowledgeCitationClipboard | null;
   origin?: string;
   readComparison?: (request: KnowledgeReadRequest) => Promise<KnowledgeReadState>;
+  noteAction?: (subjectId: string, citation: string) => ReactNode;
   transfer?: (document: KnowledgePublicDocument, onSourceLost: () => void) => ReactNode;
 };
 
@@ -64,11 +65,13 @@ function controlClass(extra = '') {
 function KnowledgeCitation({
   href,
   block = false,
+  noteAction,
   origin,
   clipboard,
 }: {
   href: string;
   block?: boolean;
+  noteAction?: ((citation: string) => ReactNode) | undefined;
   origin?: string | undefined;
   clipboard?: KnowledgeCitationClipboard | null | undefined;
 }) {
@@ -109,6 +112,7 @@ function KnowledgeCitation({
         <Button type="button" variant="outline" className={controlClass()} onClick={() => void copy()}>
           {block ? m.knowledge_block_citation_copy() : m.knowledge_citation_copy()}
         </Button>
+        {noteAction?.(href)}
       </div>
       {result === 'success' ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -141,11 +145,13 @@ function KnowledgeCitation({
 
 function BlockCitation({
   region,
+  noteAction,
   document,
   locale,
   clipboard,
 }: {
   region: RefObject<HTMLDivElement | null>;
+  noteAction?: ((citation: string) => ReactNode) | undefined;
   document: KnowledgePublicDocument;
   locale: string;
   clipboard: KnowledgeCitationClipboard | null | undefined;
@@ -183,6 +189,7 @@ function BlockCitation({
           {blockId ? (
             <KnowledgeCitation
               key={blockId}
+              noteAction={noteAction}
               block
               href={knowledgeExactHref(locale, document.documentId, document.revisionId, {
                 sha256: document.sourceSha256,
@@ -214,6 +221,7 @@ export function KnowledgeDocumentPage({
   clipboard,
   origin,
   transfer,
+  noteAction,
   readComparison,
 }: KnowledgeDocumentPageProps) {
   const locale = getLocale();
@@ -254,6 +262,7 @@ export function KnowledgeDocumentPage({
     : request.revisionId
       ? knowledgeExactHref(locale, request.documentId, request.revisionId)
       : liveHref;
+  const cite = noteAction && document ? (href: string) => noteAction(document.subjectId, href) : undefined;
   const retry =
     (displayed.state === 'unavailable' || displayed.state === 'denied') && onRetry ? (
       <Button type="button" className={controlClass()} disabled={retrying} onClick={onRetry}>
@@ -363,10 +372,11 @@ export function KnowledgeDocumentPage({
             />
           )}
           <div className="min-w-0 border-t border-border pt-6">
-            <KnowledgeCitation href={exactHref} origin={origin} clipboard={clipboard} />
+            <KnowledgeCitation noteAction={cite} href={exactHref} origin={origin} clipboard={clipboard} />
             <BlockCitation
               key={JSON.stringify([exactHref, document.publicationId, document.sourceSha256, document.sha256])}
               region={body}
+              noteAction={cite}
               document={document}
               locale={locale}
               clipboard={clipboard}

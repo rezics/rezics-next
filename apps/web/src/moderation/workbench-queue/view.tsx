@@ -143,18 +143,14 @@ function CaseRow({
   return (
     <li
       id={item.kind === 'report' ? `workbench-case-${encodeURIComponent(item.id)}` : undefined}
-      className="min-w-0 space-y-3 py-4"
+      className="min-w-0 space-y-1 py-4"
     >
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-        <div className="min-w-0 space-y-3">
-          {selection && item.kind === 'report' ? (
-            <WorkbenchReportSelect controller={selection} reportId={item.id} number={number} />
-          ) : null}
-          {item.kind === 'report' && item.outcome === null ? <Assignment state={item.triage} viewer={viewer} /> : null}
-          <WorkbenchTriageCase item={item} identity={identity} />
-        </div>
-        {caseLink(item)}
-      </div>
+      <WorkbenchTriageCase item={item} identity={identity} action={caseLink(item)}>
+        {selection && item.kind === 'report' ? (
+          <WorkbenchReportSelect controller={selection} reportId={item.id} number={number} />
+        ) : null}
+        {item.kind === 'report' && item.outcome === null ? <Assignment state={item.triage} viewer={viewer} /> : null}
+      </WorkbenchTriageCase>
       {showRelated && (scope.kind === 'board' || scope.kind === 'container') ? (
         <RelatedReports
           reportId={item.id}
@@ -376,8 +372,8 @@ export function WorkbenchView({
         <div>{directoryReturn}</div>
       ) : null}
       {page.state === 'ready' && (scope.kind === 'none' || scope.kind === 'realm') ? (
-        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)] lg:items-start">
-          <div className="min-w-0">
+        <div className="min-w-0 space-y-3">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
             {scope.kind === 'realm' ? directoryReturn : null}
             <ManualModerationScope search={search} onSearch={onSearch} {...(isCurrent ? { isCurrent } : {})} />
           </div>
@@ -395,7 +391,7 @@ export function WorkbenchView({
       {(admitted || (search.history && page.state !== 'ready')) && queueScope ? (
         <section className="min-w-0 space-y-5" aria-labelledby={headingId}>
           {admitted && !search.history && !search.case && scope.kind !== 'catalogue' ? (
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-5">
+            <div className="flex min-w-0 flex-wrap items-end gap-3 sm:gap-5">
               {scope.kind === 'board' ? (
                 <div
                   role="group"
@@ -422,10 +418,10 @@ export function WorkbenchView({
                 </div>
               ) : null}
               {search.queue !== 'appeals' ? (
-                <fieldset className="flex min-w-0 flex-1 flex-wrap gap-3">
+                <fieldset className="flex min-w-0 flex-1 basis-64 flex-wrap gap-3">
                   <legend className="sr-only">{m.moderation_filter_label()}</legend>
                   {queueScope.kind === 'board' ? (
-                    <Field className="min-w-0 max-w-xs flex-1 basis-32 space-y-1 text-sm">
+                    <Field className="min-w-0 max-w-xs flex-1 basis-28 space-y-1 text-sm">
                       <FieldLabel htmlFor={`${filterId}-kind`}>{m.moderation_filter_kind()}</FieldLabel>
                       <Select
                         items={[
@@ -456,7 +452,7 @@ export function WorkbenchView({
                       </Select>
                     </Field>
                   ) : null}
-                  <Field className="min-w-0 max-w-xs flex-1 basis-32 space-y-1 text-sm">
+                  <Field className="min-w-0 max-w-xs flex-1 basis-28 space-y-1 text-sm">
                     <FieldLabel htmlFor={`${filterId}-order`}>{m.moderation_filter_order()}</FieldLabel>
                     <Select
                       items={[

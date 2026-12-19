@@ -139,6 +139,7 @@ export const PublicHome: Story = {
   play: async (context) => {
     const { canvas } = await directory(context);
     const main = within(canvas.getByRole('main'));
+    await expect(main.getByText(m.realm_directory_intro())).toBeVisible();
     await expect(await main.findByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
       'href',
       `/${getLocale()}${path}?view=all`,

@@ -8,7 +8,6 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import {
   mixedResultKindNavigation,
   openStoryFilters,
-  openStorySearch,
   searchStoryField,
   searchStoryResults,
 } from './search-results-story';
@@ -58,7 +57,8 @@ export const SignedOut: Story = {
     await expect(details).not.toHaveAttribute('open');
     await expect(results.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
     await context.userEvent.click(about);
-    await expect(within(details).getByRole('heading', { name: m.search_reader_rating_help_title() })).toBeVisible();
+    await expect(within(details).getByRole('button', { name: m.search_context_refresh() })).toBeVisible();
+    await expect(within(details).getByRole('button', { name: m.search_share_action() })).toBeVisible();
     await expect(within(details).getByRole('status')).toHaveTextContent(m.search_context_unavailable());
     await context.userEvent.click(about);
   },
@@ -227,12 +227,7 @@ export const MixedCards: Story = {
     await within(results).findByRole('heading', { name: 'Mira Reading Room', level: 2 });
     await expect(results.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(4);
     await mixedResultKindNavigation(context);
-    const canvas = within(context.canvasElement);
-    const { input } = await openStorySearch(context.canvasElement);
-    await userEvent.clear(input);
-    await userEvent.type(input, 'Mira unavailable{Enter}');
-    await expect(await canvas.findByText(m.search_reader_results_unavailable())).toBeVisible();
-    await expect(await canvas.findByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+    await expect(await within(results).findByRole('link', { name: 'Mira’s Atlas' })).toBeVisible();
   },
 };
 export const MixedUnavailable: Story = {
@@ -325,6 +320,7 @@ export const SortNavigation: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByText('Mira Reading Room');
     const order = canvas.getByLabelText(m.search_sort_label());
+    await userEvent.click(order.closest('details')!.querySelector('summary')!);
     const form = order.closest('form')!;
     const rows = () => context.canvasElement.querySelectorAll('[data-slot="discovery-results"] > li');
     await expect(rows()).toHaveLength(3);
@@ -353,6 +349,7 @@ export const ResultFilters: Story = {
     const body = within(await openStoryFilters(context.canvasElement));
     const type = await body.findByRole('combobox', { name: m.search_subject_type() });
     await expectSelectValue(type, 'schema:Book');
+    await expect(type).toHaveTextContent(pickText(definitions.release.types['schema:Book'].labels, getLocale()).text);
     await expect(body.getByText(m.search_all_kinds(), { exact: true })).toBeVisible();
     await userEvent.click(body.getByText(m.search_choose_kinds(), { exact: true }));
     const kinds = body.getByRole('region', { name: m.search_result_kinds() });

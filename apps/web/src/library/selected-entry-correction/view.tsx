@@ -360,7 +360,7 @@ export function CorrectionReview({ controller, lease }: { controller: SelectedCo
           disabled={state.busy}
           onClick={() => void run(() => controller.retry())}
         >
-          {m.library_selected_correction_retry()}
+          {state.command.kind === 'cancel' ? m.library_retry_cancellation() : m.library_selected_correction_retry()}
         </Button>
       ) : null}
       {state.command?.kind === 'create' && state.uncertain ? (

@@ -175,12 +175,12 @@ async function openCollectionChooser() {
   panel.open = true;
   return panel;
 }
-async function submit(selector: string) {
-  await act(async () => {
-    const form = window.document.querySelector(selector);
-    expect(form).not.toBeNull();
-    form!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  });
+async function selectDestination(title: string) {
+  const row = [...window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')].find(
+    (button) => button.firstElementChild?.textContent === title,
+  );
+  expect(row).toBeDefined();
+  await act(async () => (row as unknown as HTMLButtonElement).click());
 }
 
 beforeEach(async () => {
@@ -290,7 +290,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   await act(async () => publics[3]!.resolve(publicPage(1, null)));
   expect(publics).toHaveLength(4);
   panel.open = false;
-  await submit('form:has(input[name="slot"])');
+  expect(pickers).toHaveLength(1);
   expect(pickers[0]!.data).toEqual({ subjectId: subject.id });
   await act(async () =>
     pickers[0]!.resolve({
@@ -427,7 +427,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   await act(async () => publics[1]!.resolve(publicPage(1, null, 0, { kind: 'exact', value: 0 })));
   expect(panel.textContent).toContain(m.library_subject_no_public_collections());
   panel.open = false;
-  await submit('form:has(input[name="slot"])');
+  expect(pickers).toHaveLength(1);
   await act(async () =>
     pickers[0]!.resolve({
       state: 'loaded',
@@ -436,7 +436,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
       provenance: { viewer: 'A', csrfToken: 'csrf-A' },
     }),
   );
-  await click('Owned 12');
+  await selectDestination('Owned 1');
   await click(m.library_subject_continuation_next());
   await act(async () =>
     pickers[1]!.resolve({
@@ -448,18 +448,19 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   );
   expect(members).toHaveLength(0);
   await click(m.library_subject_add_confirm());
+  expect(button(m.library_collection_save_pending()).disabled).toBe(true);
   const original = members[0]!.data;
   expect(original.collectionId).toBe(id(101));
   await act(async () => members[0]!.reject(new Error('lost member')));
   expect(host.textContent).toContain(m.library_subject_unavailable());
   await act(async () => window.document.querySelector<HTMLButtonElement>('button[data-collection-inspect]')!.click());
-  await click(m.library_destination_choose());
+  expect(button(m.library_destination_choose()).disabled).toBe(true);
   expect(members).toHaveLength(1);
   await click(m.library_selection_retry());
   expect(members[1]!.data).toEqual(original);
   await act(async () => members[1]!.resolve({ result: 'dynamic' }));
   expect(host.textContent).toContain(m.library_subject_collection_dynamic());
-  await click('Owned 212');
+  await selectDestination('Owned 21');
   await click(m.library_subject_add_confirm());
   expect(members[2]!.data.collectionId).toBe(id(121));
   await act(async () => members[2]!.resolve({ result: 'collection-full' }));
@@ -476,7 +477,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
 test('sign-out and Subject replacement retire private chooser work and keep a public list', async () => {
   await paint();
   await openCollectionChooser();
-  await submit('form:has(input[name="slot"])');
+  expect(pickers).toHaveLength(1);
   await act(async () =>
     pickers[0]!.resolve({
       state: 'loaded',

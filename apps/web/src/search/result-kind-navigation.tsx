@@ -32,8 +32,15 @@ export function ResultKindNavigation({
   const selected = state.kinds ?? [];
   const messageLocale = { locale: locale as never };
   const choices = new Map((kinds?.values ?? []).map(({ id, labels }) => [id, localizedLabel(labels, locale)]));
-  // A selected type can be outside this page. Keep its exact address without guessing a label.
-  for (const id of selected) if (!choices.has(id)) choices.set(id, { text: id });
+  // Keep the exact address. The applied filter details expose missing directory identities.
+  const number = new Intl.NumberFormat(locale);
+  for (const [index, id] of [...new Set([...selected, ...choices.keys()])].entries()) {
+    const text = choices.get(id)?.text.trim();
+    if (!text || (text === id && id.includes(':')))
+      choices.set(id, {
+        text: `${m.search_constraint_identity_kind_unavailable({}, messageLocale)} · ${number.format(index + 1)}`,
+      });
+  }
   if (!choices.size) return null;
 
   const ids = [...new Set([...shortcuts.filter((id) => choices.has(id)), ...choices.keys()])];
@@ -101,7 +108,7 @@ export function ResultKindNavigation({
       aria-describedby={[selectedId, moreId].filter(Boolean).join(' ') || undefined}
       className="@container min-w-0 space-y-1 border-y py-2 text-sm"
     >
-      <p id={uid} className="font-medium wrap-anywhere">
+      <p id={uid} className="sr-only">
         {m.search_result_kinds({}, messageLocale)}
       </p>
       {selectedId && (

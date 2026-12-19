@@ -6,7 +6,11 @@ export type SourceKind = FeedDefinition['sources'][number];
 export type CollectionSource = NonNullable<FeedDefinition['collectionSources']>[number];
 export type EventKind = FeedDefinition['events'][number];
 
+type Credit = 'author' | 'publisher' | 'developer';
+
 export type FeedSource = {
+  roles?: SourceKind[];
+  credits?: Credit[];
   id: string;
   title: string;
   href: string;
@@ -15,6 +19,7 @@ export type FeedSource = {
   types?: readonly string[];
   accountId?: string;
   followedAt?: string;
+  via?: ('following' | 'collection')[];
 };
 
 export type FeedEntry = {
@@ -24,9 +29,10 @@ export type FeedEntry = {
   href: string;
   at: string;
   detail?: string;
+  credits?: Credit[];
 };
 
-export type Activity = FeedEntry & { source: FeedSource };
+export type Activity = Omit<FeedEntry, 'credits'> & { source: FeedSource; also?: FeedSource[] };
 export type Frontier = { follows?: string | null; organizations?: string | null; members?: string | null };
 export type FeedPage = {
   sources: FeedSource[];
@@ -121,20 +127,48 @@ export function scopedFeed(feed: FeedDefinition, members: boolean): FeedDefiniti
   return { ...feed, sources, events: feed.events.filter((kind) => allowed.includes(kind)) };
 }
 
-/** Multiple follows and duplicate curated occurrences can supply the very same activity. */
+function addSource(sources: Map<string, FeedSource>, source: FeedSource) {
+  const key = source.kind + ':' + source.id;
+  const prior = sources.get(key);
+  if (!prior) {
+    sources.set(key, source);
+    return;
+  }
+  const roles = new Set([...(prior.roles ?? []), ...(source.roles ?? [])]);
+  const via = new Set([...(prior.via ?? []), ...(source.via ?? [])]);
+  const credits = new Set([...(prior.credits ?? []), ...(source.credits ?? [])]);
+  sources.set(key, {
+    ...prior,
+    ...(roles.size ? { roles: [...roles] } : {}),
+    ...(via.size ? { via: [...via] } : {}),
+    ...(credits.size ? { credits: [...credits] } : {}),
+  });
+}
+
+/** Deduplicate the event, retaining its actual paths independently of the wider source directory. */
 export function mergePages(pages: FeedPage[]) {
   const sources = new Map<string, FeedSource>();
-  const entries = new Map<string, Activity>();
+  const entries = new Map<string, { latest: Activity; paths: Map<string, FeedSource> }>();
   for (const page of pages) {
-    for (const source of page.sources) sources.set(source.kind + ':' + source.id, source);
+    for (const source of page.sources) addSource(sources, source);
     for (const item of page.entries) {
-      const prior = entries.get(item.id);
-      if (!prior || Date.parse(item.at) > Date.parse(prior.at)) entries.set(item.id, item);
+      const match = entries.get(item.id) ?? { latest: item, paths: new Map<string, FeedSource>() };
+      if (Date.parse(item.at) > Date.parse(match.latest.at)) match.latest = item;
+      addSource(match.paths, item.source);
+      for (const source of item.also ?? []) addSource(match.paths, source);
+      entries.set(item.id, match);
     }
   }
+  const activities = Array.from(entries.values(), ({ latest, paths }) => {
+    const key = latest.source.kind + ':' + latest.source.id;
+    const source = paths.get(key)!;
+    paths.delete(key);
+    const { also: _also, ...entry } = latest;
+    return { ...entry, source, ...(paths.size ? { also: [...paths.values()] } : {}) };
+  });
   return {
     sources: [...sources.values()].sort((a, b) => (b.followedAt ?? '').localeCompare(a.followedAt ?? '')),
-    entries: [...entries.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.id.localeCompare(b.id)),
+    entries: activities.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.id.localeCompare(b.id)),
     partial: pages.some((page) => page.partial),
   };
 }

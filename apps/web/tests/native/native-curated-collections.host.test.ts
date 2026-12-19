@@ -124,8 +124,6 @@ async function addSubjectFromSubjectPage(
     await pageReady(page);
     await page.getByRole('button', { name: 'Add to collection', exact: true }).click();
     await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
-    const load = page.getByRole('button', { name: 'Load collections', exact: true });
-    if (await load.isVisible()) await load.click();
     await page
       .locator('[data-collection-rows]')
       .getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true })
@@ -744,10 +742,7 @@ async function editAndPublishCollections() {
 }
 
 async function openCollectionEditor(page: Page) {
-  // The public shell's menu can render before the owner's edit actions are admitted.
-  await browserExpect(page.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await browserExpect(page.getByRole('button', { name: 'Save collection', exact: true })).toBeEnabled();
 }
 
@@ -859,7 +854,7 @@ async function sharePublishedBookOccurrence() {
   );
   await expectNonindexable(sender);
   const shareRow = sender.locator(`#collection-member-${shared.id}`);
-  await shareRow.getByRole('button', { name: /^Inspect details:/ }).click();
+  await shareRow.getByRole('button', { name: /^Details:/ }).click();
   const detail = shareRow.getByRole('region', { name: `${book.label} (item 1 on this page)`, exact: true });
   await browserExpect(detail.getByText(sharedNote, { exact: true })).toBeVisible();
   await sender.bringToFront();

@@ -1,5 +1,6 @@
-import { ResultEmptyState } from '../search/result-empty-state';
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { BookOpenIcon, ChevronRightIcon } from 'lucide-react';
+import { personalToolLink } from './personal-tool-return';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,7 +13,7 @@ import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointR
 import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
 
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
-type Props = { locale: Locale; bookHref: HostedCheckpointHref };
+type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean };
 
 /** Mounted alongside Entry progress, with no shared address or cursor state. */
 export function HostedCheckpointBooks(props: Props) {
@@ -102,6 +103,7 @@ type FocusIntent = {
 export function HostedCheckpointBooksView({
   locale,
   bookHref,
+  preview = false,
   snapshot,
   actions,
   captureFocusScope,
@@ -117,6 +119,7 @@ export function HostedCheckpointBooksView({
   const section = useRef<HTMLElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
+  const [requested, setRequested] = useState(false);
   const message =
     result.state === 'loading'
       ? m.library_hosted_loading({}, options)
@@ -170,10 +173,14 @@ export function HostedCheckpointBooksView({
         event.detail === 0 && origin === origin.ownerDocument.activeElement && captureFocusScope
           ? { action, from: snapshot, origin, scope: captureFocusScope, current: captureFocusScope() }
           : null;
+      if (preview) setRequested(true);
       actions?.[action]();
     },
   });
 
+  // An explicit retry needs a visible result and a focus target even when the page is empty.
+  if (preview && empty && !continuation && !requested) return null;
+  const items = result.state === 'loaded' ? result.items : [];
   return (
     <section
       ref={section}
@@ -187,39 +194,65 @@ export function HostedCheckpointBooksView({
         )
           focusIntent.current = null;
       }}
-      className="space-y-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      className="min-w-0 space-y-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
-      <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
-      <p className="max-w-prose text-sm text-muted-foreground">{m.library_hosted_help({}, options)}</p>
-      <div aria-live="polite" aria-atomic="true">
-        {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
+        {preview && result.state === 'loaded' && (items.length > 3 || continuation) ? (
+          <a href={`/${locale}/library/continue`} className={personalToolLink}>
+            {m.library_more({}, options)}
+            <ChevronRightIcon className="size-4" aria-hidden />
+          </a>
+        ) : null}
       </div>
-      {empty ? (
-        <ResultEmptyState
-          locale={locale}
-          title={continuation ? m.library_hosted_empty_page({}, options) : m.library_hosted_empty({}, options)}
-        />
-      ) : null}
-      {result.state === 'loaded' && result.items.length > 0 ? (
-        <ul className="divide-y divide-border">
-          {result.items.map((item, index) => (
-            <li key={`${item.subjectId}:${item.revision}:${index}`} className="py-3 first:pt-0 last:pb-0">
+      <div aria-live="polite" aria-atomic="true" className="empty:hidden">
+        {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
+        {empty ? (
+          <p className="text-sm text-muted-foreground">
+            {continuation ? m.library_hosted_empty_page({}, options) : m.library_hosted_empty({}, options)}
+          </p>
+        ) : null}
+      </div>
+      {items.length ? (
+        <ul
+          className={
+            preview
+              ? 'flex snap-x gap-3 overflow-x-auto py-1'
+              : 'grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3'
+          }
+        >
+          {items.map((item, index) => (
+            <li
+              key={`${item.subjectId}:${item.revision}:${index}`}
+              className={preview ? 'min-w-0 flex-[1_0_min(85%,18rem)] snap-start' : 'min-w-0'}
+            >
               {item.availability === 'available' ? (
                 <a
                   href={hostedCheckpointHref(item, locale, bookHref)}
+                  hrefLang={item.bodyLanguage}
                   onClick={openChapter}
-                  className="inline-block max-w-full rounded-sm font-medium break-words text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="flex h-full min-w-0 items-center gap-3 rounded-lg border p-3 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
-                  {item.title}
+                  <BookOpenIcon aria-hidden className="size-5 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">
+                    <bdi className="block font-semibold" lang={item.bodyLanguage}>{item.title}</bdi>
+                    <span className="text-sm text-muted-foreground">
+                      {m.book_reader_checkpoint_resume({}, options)}
+                      {item.bodyLanguage ? <> · <bdi>{item.bodyLanguage}</bdi></> : null}
+                    </span>
+                  </span>
+                  <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
                 </a>
               ) : (
-                <p className="text-sm text-muted-foreground">{m.book_reader_checkpoint_withheld({}, options)}</p>
+                <p className="flex h-full items-center rounded-lg border p-3 text-sm wrap-anywhere text-muted-foreground">
+                  {m.book_reader_checkpoint_withheld({}, options)}
+                </p>
               )}
             </li>
           ))}
         </ul>
       ) : null}
-      {actions && recoverable ? (
+      {actions && recoverable && (!preview || result.state !== 'loaded') ? (
         <nav ref={navigation} aria-label={m.library_hosted_title({}, options)} className="flex flex-wrap gap-2">
           {snapshot.previous ? (
             <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('previous')}>

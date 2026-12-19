@@ -474,9 +474,9 @@ test(
             if (!cookie) return;
             await page.goto(`${origin}/en/collections/${night.id}`);
             await page.getByRole('button', { name: 'Follow', exact: true }).waitFor();
+            expect(await page.getByRole('button', { name: 'Edit', exact: true }).count()).toBe(0);
             await page.getByRole('button', { name: 'More actions' }).click();
             await page.getByRole('menu').waitFor();
-            expect(await page.getByRole('menuitem', { name: 'Edit', exact: true }).count()).toBe(0);
             expect(await page.getByRole('menuitem', { name: 'Delete', exact: true }).count()).toBe(0);
             expect(await page.getByRole('button', { name: 'Add items' }).count()).toBe(0);
             return;
@@ -503,7 +503,8 @@ test(
           await page.getByRole('button', { name: 'Add items' }).waitFor();
           await page.getByRole('button', { name: 'More actions' }).click();
           await page.getByRole('menuitem', { name: 'Delete', exact: true }).waitFor();
-          await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+          await page.keyboard.press('Escape');
+          await page.getByRole('button', { name: 'Edit', exact: true }).click();
           await page
             .locator('summary')
             .filter({ hasText: /^Collection details$/ })

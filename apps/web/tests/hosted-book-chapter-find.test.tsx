@@ -60,6 +60,8 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
   try {
     await render(await book.chapter());
     const launch = await waitFor(opener);
+    const tools = host.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]')!;
+    await act(async () => tools.querySelector('summary')!.click());
     const readCount = read.mock.calls.length;
     await act(async () => launch.click());
     const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
@@ -99,6 +101,12 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
     expect(window.location.href).toBe(originalAddress);
     expect(read).toHaveBeenCalledTimes(readCount);
 
+    await act(async () => tools.querySelector('summary')!.click());
+    await waitFor(() => (active() === null ? true : null));
+    await act(async () => tools.querySelector('summary')!.click());
+    await waitFor(active);
+    expect(input.value).toBe('SHUTTER');
+    input.focus();
     await key('Escape');
     expect(host.querySelector('[role="search"]')).toBeNull();
     expect(host.querySelector('article .document-spoiler-revealed')?.textContent).toBe('the lamp was already burning');

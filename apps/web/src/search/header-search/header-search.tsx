@@ -468,7 +468,7 @@ export function HeaderSearchView({
             ? buttonVariants({ variant: 'ghost', size: 'icon' })
             : cn(
                 buttonVariants({ variant: 'outline' }),
-                'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
+                '@container/search-trigger w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
               ),
           'transition-none',
           (expanded || nativeEntry || inlineField) && 'hidden',
@@ -479,7 +479,9 @@ export function HeaderSearchView({
         {!iconTrigger && keyboardShortcut && (
           <>
             {' '}
-            <Kbd className="ms-auto shrink-0 text-foreground">{shortcutLabel}</Kbd>
+            <Kbd className="ms-auto hidden shrink-0 text-foreground @min-[13rem]/search-trigger:inline-flex">
+              {shortcutLabel}
+            </Kbd>
           </>
         )}
       </button>

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { parseFilter } from '@rezics/filter';
 import { createSavedQueryHandoffStore } from '../src/library/save-query';
-import { admitSavedQuerySelection } from '../src/library/saved-query-editor/selection';
+import { admitSavedQuerySelection, collectionQuerySelection } from '../src/library/saved-query-editor/selection';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { submitCollectionRule } = await import('../src/library/collection-rule-actions');
@@ -34,10 +34,12 @@ const request = () =>
   new Request('https://web.test/action', { method: 'POST', headers: { authorization: 'Bearer current-viewer' } });
 
 test('the current representable filter reaches one private id-ordered create action unchanged', async () => {
-  const selection = admitSavedQuerySelection({
+  const directory = '?returnTo=%2Fen%2Flibrary%2Fcollections%3Fcursor%3Ddirectory';
+  expect(collectionQuerySelection({ search: directory })).toEqual({ state: 'empty' });
+  const selection = collectionQuerySelection({
     document: { statement: { property: 'schema:keywords', in: ['space opera'] } },
     type: 'schema:Book',
-    search: '?l.schema%3Akeywords=localized+label&cursor=next',
+    search: directory + '&l.schema%3Akeywords=localized+label&cursor=next',
   });
   expect(selection).toEqual({ state: 'admitted', filter, sort: 'id', source: { kind: 'owner' } });
   const calls: Request[] = [];

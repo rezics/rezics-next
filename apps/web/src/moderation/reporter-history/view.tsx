@@ -32,7 +32,7 @@ import { isManuscriptOpeningHref } from './manuscript';
 import { reporterHistoryStatusHref } from './navigation';
 import type { ReporterHistoryFocus } from './focus';
 import { ModerationReference } from '../presentation';
-import { ReportTime, submittedReason } from '../../report/submission';
+import { ReportTime, reportTargetKind, submittedReason } from '../../report/submission';
 import { browserObservation, sessionQueryKey } from '../../reader/lifetime/index';
 
 const idleSubscribe = () => () => {};
@@ -432,7 +432,7 @@ function ReporterHistoryResults({
           {m.reporter_history_ready()}
         </p>
       ) : null}
-      {page.entries.length > 0 ? (
+      {page.entries.some((entry) => entry.id !== page.selectedReportId) ? (
         <p id="reporter-history-actions" className="text-sm leading-6 text-muted-foreground">
           {m.reporter_history_actions_hint()}
         </p>
@@ -526,11 +526,13 @@ function HistoryEntry({
   const isChapter = entry.target.kind === 'manuscript' && entry.targetSummary.state === 'available' && !targetHref;
   const progress = chapter?.progress?.entry === entry ? chapter.progress.state : null;
   const targetLabel = historyTargetLabel(entry);
+  const kind = entry.targetSummary.state === 'available' ? reportTargetKind(entry.target.kind) : null;
   const statusHref = selected ? localizeHref(reporterHistoryStatusHref(entry.id, query.cursor)) : undefined;
   return (
     <ContentItem
       title={targetLabel}
       {...(targetHref ? { href: targetHref } : {})}
+      aria-current={selected || undefined}
       data-selected={selected || undefined}
       className="border-s-2 border-transparent ps-3 data-[selected=true]:border-primary"
       context={
@@ -541,6 +543,7 @@ function HistoryEntry({
           >
             {outcomeLabel(entry)}
           </Badge>
+          {kind && kind !== targetLabel ? <span className="text-muted-foreground">{kind}</span> : null}
           <span className="min-w-0 wrap-anywhere">
             <span className="sr-only">{m.moderation_reason_label()} </span>
             {submittedReason(entry.reason)}
@@ -571,38 +574,14 @@ function HistoryEntry({
           className="min-w-0 space-y-2"
           role="group"
           aria-label={targetLabel}
-          aria-describedby="reporter-history-actions"
+          aria-describedby={selected ? undefined : 'reporter-history-actions'}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={selected ? 'secondary' : 'outline'}
-              size="sm"
-              className={historyControl}
-              data-report-id={entry.id}
-              aria-pressed={selected}
-              onClick={() => void onSelect(entry.id)}
-            >
-              {selected ? m.reporter_history_selected() : m.reporter_history_select()}
-            </Button>
-            {isChapter ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={historyControl}
-                data-reporter-chapter
-                disabled={!chapter || chapter.progress?.state === 'pending'}
-                aria-busy={progress === 'pending'}
-                onClick={() => void chapter?.open(entry)}
-              >
-                {progress === 'pending' ? m.book_reader_loading() : m.book_reader_open_chapter()}
-              </Button>
-            ) : null}
             {statusHref ? (
               <a
                 href={statusHref}
                 data-reporter-status
+                data-report-id={entry.id}
                 className={buttonVariants({
                   variant: 'default',
                   size: 'sm',
@@ -625,6 +604,31 @@ function HistoryEntry({
               >
                 {m.reporter_status_view()}
               </a>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={historyControl}
+                data-report-id={entry.id}
+                onClick={() => void onSelect(entry.id)}
+              >
+                {m.reporter_history_select()}
+              </Button>
+            )}
+            {isChapter ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={historyControl}
+                data-reporter-chapter
+                disabled={!chapter || chapter.progress?.state === 'pending'}
+                aria-busy={progress === 'pending'}
+                onClick={() => void chapter?.open(entry)}
+              >
+                {progress === 'pending' ? m.book_reader_loading() : m.book_reader_open_chapter()}
+              </Button>
             ) : null}
           </div>
           {isChapter && progress === 'failed' ? (

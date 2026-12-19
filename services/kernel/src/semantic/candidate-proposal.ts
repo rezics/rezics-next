@@ -1,3 +1,4 @@
+import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
 import { jsonObjectParameter } from '../database/json.ts';
 import {
   beginSemanticRecordSourceSet,
@@ -152,6 +153,19 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
     options.source === undefined,
     selectedImage,
   );
+  if (input.property === ABOUT_POST) {
+    const target = aboutPostStatement(statement);
+    const observed = options.introduction;
+    if (
+      !target ||
+      !observed ||
+      observed.subject !== options.subject ||
+      observed.postId !== target.postId ||
+      observed.revisionId !== target.revisionId ||
+      observed.language !== target.language
+    )
+      throw new SubjectInputError([{ pointer: '/statement/value/content', code: 'unsupported' }]);
+  }
   if (selectedImage) {
     const reference = await contentLifecycleOf().checkCover(tx, selectedImage);
     if (reference?.containerId !== options.subject)

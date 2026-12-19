@@ -12,6 +12,7 @@ types:
   schema:Country: 'pays'
   schema:Event: 'événement'
 properties:
+  rezics:aboutPost: 'Publication de présentation'
   rezics:background: 'Contexte'
   rezics:history: 'Histoire'
   rezics:culturalImpact: 'Impact culturel'
@@ -169,6 +170,7 @@ typeDescriptions:
   schema:Country: 'Un pays nommé représenté comme une zone administrative.'
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
+  rezics:aboutPost: 'Collez le lien vers une version publiée qui cite cette fiche. Choisissez la langue de la publication.'
   rezics:background: 'Présentez les origines ou la création du sujet en citant vos sources.'
   rezics:history: 'Retracez son évolution dans le temps en citant vos sources.'
   rezics:culturalImpact: 'Décrivez son accueil et son influence en citant vos sources.'

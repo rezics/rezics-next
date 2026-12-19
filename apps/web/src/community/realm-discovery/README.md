@@ -23,10 +23,12 @@ without preloading private data. Unknown session state offers neither. No row pe
 
 ## Private destinations
 
-Your Realms displays the UTC start date of the supplied current membership in the reader's locale. It keeps
-the service's order and one page of at most 20 memberships. Entry, roster management and leaving retain
-[independent advice and return focus](../my-realms-lifetime.md). A date never supplies permission. A missing
-entry link leaves other admitted actions usable. The directory link starts a fresh public visit.
+Your Realms leads with the name and description, then displays the UTC start date of the supplied current
+membership in the reader's locale. It keeps the service's order and one page of at most 20 memberships.
+Entry, roster management and leaving retain [independent advice and return focus](../my-realms-lifetime.md).
+A date never supplies permission. If entry is unavailable, show the reason beside the row. Keep explanations
+of unavailable roster and leave actions in Membership. Admitted actions and the selected leave review stay
+outside that disclosure. The directory link starts a fresh public visit.
 
 Only a cursor change within the same reading keeps the inventory visit mounted through the shell. Each
 window still needs a fresh guarded read. Keyboard continuation focuses the admitted heading. Previous

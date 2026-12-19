@@ -8,8 +8,9 @@ invent queue counts.
 ## Rendered fields
 
 Each row keeps its selected-case link (`workbenchCaseHref`). The heading identifies the queue. Show the target kind, reason,
-resolution and UTC time once. Opening details replaces the three-line preview with the full submission
-and adds selectable references and the original timestamp. The reference list uses two columns from
+resolution and UTC time once. The row leads with the summary and a three-line preview.
+Open case navigates to the exact reader. Case details opens the full submission, selectable references
+and original timestamp in place. Selection stays beside those actions on eligible reports. The reference list uses two columns from
 `xl` (1280px) and one column below that.
 
 | Field              | Report                                                                                         | Appeal                                        | Missing value                  |

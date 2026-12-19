@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import { CalendarCheck } from 'lucide-react';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -78,13 +77,10 @@ export function MyRealmsPageView({
             {page.realms.map((realm) => (
               <li
                 key={realm.realmId}
-                className={cn(
-                  'min-w-0 space-y-2 py-5',
-                  realm.current.actions.enter.state === 'available' && '[&_header_p]:line-clamp-3',
-                )}
+                className="min-w-0 py-5"
               >
-                <MembershipDate row={realm} format={format} />
                 <MyRealmsCurrentRowView
+                  date={<MembershipDate row={realm} format={format} />}
                   row={realm}
                   onOpen={onOpen}
                   controller={currentController}

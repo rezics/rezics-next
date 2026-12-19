@@ -72,9 +72,11 @@ question point revalidation remain unchanged. Returning to a frozen Following do
 before displaying private rows again. The ordinary same-page navigation shortcut still applies to an unchanged public
 Home selection.
 
-A normal Following card activation keeps its existing thread or exact-reply URL. Within the same browser visit the
-Shell remembers the current history key, reader, selection, activity ID and viewport offset in memory. Back still
-reads the current private page. Only that same surviving card can regain focus and position. A changed reader,
+On Home and Following a primary card, Library, author or reviewed Subject link keeps its exact destination.
+Within the same browser visit the Shell remembers the current history key, reader, selection, row ID and
+viewport offset in memory. Home remembers the page order for this one entry. Back still reads the current
+private page. The anonymous seed cannot consume a member return. Only that same surviving card can regain
+focus and position through its primary link. A changed reader,
 selection, removed activity or deliberate interaction during loading prevents restoration. Modified clicks,
 downloads and navigation before hydration remain native links. No activity ID, offset or account is added to the
 history entry or URL.
@@ -122,7 +124,8 @@ its own author, excerpt, activity and reply destination where supplied. `homeFee
 
 The [2026-12-12 desktop review](../../../../../ref/web/reference-structure.md#outside-references) found that LINUX DO
 keeps directory choices distinct from its latest conversations. Home uses that separation for Books, Collections
-and Discussions. On phones those links wrap above the results. On wide screens they sit beside the stream, above
+and Discussions. Following uses this space for Manage follows and Feeds, including on an empty page.
+On phones those links wrap above the results. On wide screens they sit beside the stream, above
 a short index of the mounted page. The index skips the first row, offers up to five more admitted destinations in
 order and disappears when fewer than two remain. Choosing one focuses its primary link and scrolls the row into
 view. It changes neither the address nor history. Replacing the page or retiring its reader replaces the index.

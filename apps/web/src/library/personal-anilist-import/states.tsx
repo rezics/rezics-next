@@ -1,3 +1,4 @@
+import { ImportReturn } from '../personal-list-import/presentation';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -34,6 +35,7 @@ export function AniListUnavailable({ denied }: { denied?: boolean }) {
   return (
     <Shell>
       <p role="status">{denied ? m.library_anilist_denied() : m.library_anilist_unavailable()}</p>
+      <ImportReturn />
     </Shell>
   );
 }

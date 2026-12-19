@@ -341,7 +341,7 @@ function PersonFacts(reading: Reading) {
       )}
       {biography && <div className="min-w-0 max-w-prose">{renderGroup(biography)}</div>}
       {!!(professions.length || essentialFields.length) && (
-        <div className="grid min-w-0 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-3 lg:grid-cols-3">
           {professions.map(renderGroup)}
           {essentialFields.map((field) => (
             <PeopleFactField key={field.id} field={field} reading={reading} />

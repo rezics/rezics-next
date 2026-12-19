@@ -130,6 +130,7 @@ export const ConfigureHeaderMode: Story = {
   render: () => <EditorStory />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await userEvent.click(await view.findByText(m.zone_editor_appearance(), { selector: 'summary' }));
     const mode = await view.findByRole('combobox', { name: m.zone_editor_header_mode() });
     await expect(mode).toHaveValue('replace');
     await userEvent.selectOptions(mode, 'auto-hide');

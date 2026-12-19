@@ -7,10 +7,11 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { Button } from '@rezics/ui/shadcn/button';
 
-function dateLabel(value: string | null, fallback: string) {
-  return value
-    ? new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-    : fallback;
+export function grantInterval({ startsAt, endsAt }: Pick<Grant, 'startsAt' | 'endsAt'>) {
+  const format = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  if (!startsAt) return endsAt ? m.access_no_start({ end: format.format(new Date(endsAt)) }) : m.access_no_time_limit();
+  const start = format.format(new Date(startsAt));
+  return endsAt ? m.access_valid_interval({ start, end: format.format(new Date(endsAt)) }) : m.access_no_end({ start });
 }
 
 function nativeDate(value: string) {
@@ -91,12 +92,7 @@ function GrantValue({
       {state === 'scheduled' ? <p>{m.access_scheduled()}</p> : null}
       {state === 'expired' ? <p>{m.access_expired()}</p> : null}
       <GrantContents kind={kind} role={role} actions={actions} />
-      <p className="mt-2 text-sm text-muted-foreground">
-        {m.access_valid_interval({
-          start: dateLabel(startsAt, m.access_no_start()),
-          end: dateLabel(endsAt, m.access_no_end()),
-        })}
-      </p>
+      <p className="mt-2 text-sm text-muted-foreground">{grantInterval({ startsAt, endsAt })}</p>
       <ResourceDetails label={m.access_identity_valid()}>
         <code className="break-all">{valid}</code>
       </ResourceDetails>

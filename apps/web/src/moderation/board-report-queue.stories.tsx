@@ -38,7 +38,8 @@ async function submit(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   await userEvent.click(view.getByRole('button', { name: m.moderation_queue_review() }));
   await userEvent.type(view.getByRole('textbox', { name: m.moderation_reason_label() }), reason);
-  await userEvent.click(view.getByRole('button', { name: m.moderation_take_down() }));
+  view.getByRole('button', { name: m.moderation_take_down() }).focus();
+  await userEvent.keyboard('{Enter}');
   return view;
 }
 
@@ -48,17 +49,15 @@ export const Open: Story = {
     const view = within(canvasElement);
     await expect(view.getByText(currentText)).toBeVisible();
     await expect(view.getByText(revisionText)).toBeVisible();
-    await expect(view.getByText(postReport.evidence!, { exact: false })).toBeVisible();
-    const article = view.getByRole('article', {
-      name: new RegExp(`${m.moderation_reports_tab()}.*${m.moderation_queue_post()}`),
-    });
-    await expect(article.querySelector('h2')).toHaveTextContent(m.moderation_queue_post());
-    await expect(article).toHaveTextContent(postReport.target.id);
-    await expect(article.querySelector('a')).toBeNull();
+    const article = view.getByRole('article', { name: m.report_other() });
+    await userEvent.click(within(article).getByText(m.moderation_submitted_evidence_label()));
+    await expect(within(article).getByText(postReport.evidence!)).toBeVisible();
     await expect(view.getByRole('heading', { level: 3, name: m.moderation_reported_revision_label() })).toBeVisible();
     await expect(view.getByRole('heading', { level: 3, name: m.moderation_current_target_label() })).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.moderation_queue_review() }));
-    await expect(view.getAllByRole('textbox')).toHaveLength(1);
+    const form = within(article).getByRole('form', { name: m.moderation_queue_review() });
+    await expect(within(form).getByText(postReport.target.id)).toBeVisible();
+    await expect(within(form).getByText(m.moderation_queue_dismiss_hint())).toBeVisible();
     await userEvent.type(view.getByRole('textbox', { name: m.moderation_reason_label() }), reason);
     await expect(view.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
   },
@@ -297,7 +296,8 @@ export const ConfirmedTakedown: Story = {
     await expect(view.queryByText(revisionText)).toBeNull();
     await expect(view.queryByRole('textbox')).toBeNull();
     await expect(mocked(args.onAction).mock.calls[0]![0]).toMatchObject({ action: 'take-down', reason });
-    await expect(view.getByText(postReport.evidence!, { exact: false })).toBeVisible();
+    await userEvent.click(view.getByText(m.moderation_submitted_evidence_label()));
+    await expect(view.getByText(postReport.evidence!)).toBeVisible();
   },
 };
 export const ConfirmedDismissal: Story = {
@@ -430,9 +430,7 @@ export const IllustrativeReferenceAndPreciseDates = {
   },
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
-    const article = view.getByRole('article', {
-      name: new RegExp(`${m.moderation_reports_tab()}.*${m.moderation_queue_post()}`),
-    });
+    const article = view.getByRole('article', { name: m.report_other() });
     await expect(view.getByText(currentText)).toBeVisible();
     await expect(view.getByText(revisionText)).toBeVisible();
     await expect(article.textContent).toContain(referenceExample.evidence);

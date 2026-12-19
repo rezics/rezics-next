@@ -266,6 +266,11 @@ the reader's language preferences, place in the contents, linked Subject and ret
 opening link follows the current published introduction. The recipient needs their own access on every
 visit. The share sheet uses a generic label so it carries no private title or excerpt.
 
+Signed-in readers can choose **Write a private note** in the same menu when they can write and read
+private documents and either create a notebook or choose one they own and read its outline.
+The writer chooses a topic and can insert the exact chapter link into the draft. Only the canonical chapter
+destination travels to Knowledge. Neither a private bookmark nor the text of the chapter travels with it.
+
 ### Reporting an original chapter or opening
 
 A reader can choose **Report this chapter** from More actions after the online reader verifies the published
@@ -351,10 +356,13 @@ Content's existing multilingual prose measure, outline, wide blocks and anchor r
 can be pinned or unpinned without changing the body, focus or saved position. The choice persists as a device-local
 display preference, defaults to pinned when absent, and stays unchanged when typography is reset. The primary
 chapter navigation and display controls use larger targets on narrow screens. Unpinned navigation shows full neighbour
-titles; pinned navigation keeps their full accessible names. The pinned checkpoint panel stays below the app header
-so Save is reachable mid-chapter; unpinning lets it scroll away. When the checkpoint is pinned, the shared Outline
-and References tools remain in the chapter flow instead of pinning behind it. **Saved position** contains
-the chapter title and Clear. The same title describes **Continue reading**. A pending, uncertain or conflicting action shows the original
+titles. Pinned navigation keeps their full accessible names.
+
+Keep the first passage visible at 390 px. A single bar below the heading keeps **Save position** and
+**Continue reading** within reach when available. Its pinned placement below the app header also applies to
+anonymous and offline chapters. The shared Outline and References then stay in the document flow. Unpinning
+lets the bar scroll away. **Saved position** opens the chapter title and Clear in one step. The same title
+describes **Continue reading** and appears alongside it on the contents page. A pending, uncertain or conflicting action shows the original
 request and the last observed position together. A confirmed save or clear announces its result once.
 Progress extensions follow the body and fail independently.
 
@@ -366,11 +374,15 @@ retained position. Both preserve keyboard return to the selected row. Branch exp
 These are destinations and disclosures. The reader has no peer tab strip. Embedded controls, including authored
 tab lists and input methods, keep their own arrow keys.
 
-Reading appearance, the served language, chapter search, admitted discussion and pinning share a wrapping row.
-Escape returns from an open disclosure to its summary without erasing edits. Account passage bookmarks group the
+**Tools** groups reading appearance, language selection, chapter search, named bookmarks, pinning and
+available publication actions. Show the served language with the publication when supplied. Keep discussion,
+source Post, share and report actions beside the end of the text. **Library reading progress** follows the
+chapter only when the host supplies an action or recovery. Starting a session is a separate explicit choice.
+
+Escape returns from an open disclosure to its summary without erasing edits. Closing Tools suspends chapter
+search and closes nested panels. Reopening a bookmark list rechecks its source. Account bookmarks group the
 selected chapter separately from other bookmarks in this edition. Device bookmarks describe the book on this
-device. The pinned region scrolls within a bounded
-height so an open list leaves text visible. At short viewport heights the controls move into the document flow.
+device. The pinned region scrolls within a bounded height so an open list leaves text visible. At short viewport heights the controls move into the document flow.
 On narrow screens pinned chapter steps use arrows with full accessible names, and an unavailable step retains an
 explanation. The percentage describes the visible extent of this article. It changes neither the checkpoint nor
 Library progress.
@@ -494,7 +506,8 @@ occurrence and exact target, so a URL Subject never creates authority.
 Decision: explicit Save records the visible stable `data-block-id` within the admitted chapter article with offset
 `0`; native nonzero offsets are preserved on read and resume at their containing block. The shared checkpoint
 controls stay available while scrolling, and all eight locales label the block save. No character precision is
-inferred from geometry. If no visible anchor exists, Save retains the exact chapter with a null position. The shared
+inferred from geometry. Exclude concealed anchors and text behind pinned chapter navigation. If no visible
+anchor exists, Save retains the exact chapter with a null position and confirms a chapter-only save. The shared
 renderer keeps authored IDs on code and table defaults or caller-output wrappers, so a code-only chapter can save
 and restore its existing block identity together with its authored language and direction.
 
@@ -512,8 +525,11 @@ For a checkpoint saved without a language key, Library resolves the canonical la
 published occurrence. The reader only restores the position in that language, even if another translation
 uses identical bytes.
 
-Resume opens the same saved publication and occurrence through ordinary current Content admission. Library and
-Resume links contain only their existing public coordinates; private block IDs and offsets never enter a URL,
+On the currently admitted exact chapter, ordinary Resume can reveal the verified saved block in place.
+Keyboard activation focuses the block. A device conflict keeps its explicit comparison. Other chapters,
+languages, absent blocks and modified activations follow the exact link through normal Content admission.
+Reader Resume preserves the originating Book and publication chooser returns where supplied. Library and
+Resume links contain only their existing public coordinates. Private block IDs and offsets never enter a URL,
 history or a separate reading store. A withheld resume keeps the exact saved address and clear action without an
 actionable resume link. The browser receives availability and title, never the checkpoint operation's extra disclosed
 document bytes. The external-response boundary rejects a mismatched occurrence, source kind, ID, revision or digest
@@ -652,7 +668,7 @@ translation in [hosted-book-reader-fixtures.ts](../../stories/book/reader/hosted
 
 | Section or state                                                                                                                                     | Mounted example                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ChapterReadingTools` shows the long chapter and its host controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
+| Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ReadingChapter` shows the ordinary signed-in opening. `ChapterReadingTools` exercises its controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
 | Document headings, concealed text, links, wide content and original-language text                                                                    | The first chapter supplies the outline, spoiler and link examples. The harbor and night chapters supply the table, long prose and code examples in the same renderer. `IndependentToolRecovery` starts with the short first chapter and switches to a separately hashed short French body.                                          |
 | Reading language, account and device passage bookmarks, saved position, discussion action and progress review                                        | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel and follows its link to the exact repeated chapter. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |
 | Device download inventory                                                                                                                            | `DownloadedChapterRecovery` mounts the ordinary inventory against the installed host bridge interface with an original exact chapter. An unavailable list recovers on reopen. The ordinary browser Reader omits the inventory when `bridgeForNativeHost()` returns no bridge.                                                       |

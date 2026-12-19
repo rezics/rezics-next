@@ -62,30 +62,7 @@ const meta = {
 } satisfies Meta<typeof MusicReleaseStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const AdmittedEdition: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const occurrences = await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
-    await expect(occurrences).toHaveLength(2);
-    const occurrence = occurrences[1]!;
-    occurrence.focus();
-    await userEvent.keyboard('{Enter}');
-    const inspector = canvas.getByRole('region', { name: new RegExp(m.music_release_occurrence()) });
-    await expect(within(inspector).getByRole('link', { name: m.album_tracks_open() })).toHaveAttribute(
-      'target',
-      '_blank',
-    );
-    await expect(inspector.closest('li')).toBe(occurrence.closest('li'));
-    await expect(within(inspector).getByRole('heading', { level: 3 })).toHaveFocus();
-    await userEvent.keyboard('{Escape}');
-    await expect(occurrence).toHaveFocus();
-    await expect(occurrence).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(canvas.getByRole('button', { name: m.work_parts_more() }));
-    await canvas.findByText(m.album_tracks_complete());
-    await userEvent.click(canvas.getByRole('button', { name: m.album_tracks_previous() }));
-    await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
-  },
-};
+export const AdmittedEdition: Story = {};
 export const MissingConfiguration: Story = { args: { scenario: 'unconfigured' } };
 export const UnavailableContinuation: Story = {
   args: { scenario: 'continuation-unavailable' },

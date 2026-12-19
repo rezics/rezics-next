@@ -5,6 +5,7 @@ import { m } from '../paraglide/messages.js';
 export function NoticeAcknowledgement({
   state,
   message,
+  describedBy,
   waiting = false,
   disabled = false,
   focusableWhilePending = false,
@@ -12,6 +13,7 @@ export function NoticeAcknowledgement({
 }: {
   state: 'ready' | 'pending' | 'retry';
   message?: string | undefined;
+  describedBy?: string;
   waiting?: boolean;
   disabled?: boolean;
   focusableWhilePending?: boolean;
@@ -38,7 +40,8 @@ export function NoticeAcknowledgement({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
+        aria-describedby={describedBy}
+        className="h-auto min-h-11 min-w-11 max-w-full px-3 whitespace-normal wrap-anywhere"
         data-inbox-notice-action="true"
         disabled={disabled || waiting || state === 'pending' || !onActivate}
         focusableWhenDisabled={focusableWhilePending && state === 'pending'}

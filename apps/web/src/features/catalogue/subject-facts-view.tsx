@@ -1,5 +1,7 @@
 import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Link } from '@tanstack/react-router';
+import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -502,11 +504,6 @@ function FactField({
           >
             {label}
           </ContentItemHeading>
-          {draft && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {definition.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
-            </p>
-          )}
         </div>
         {(!!selected.length || draft) && <SelectedFacts property={property} read={read} locale={locale} />}
         {!draft ? (
@@ -591,7 +588,7 @@ function FactField({
               level={4}
               className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {m.facts_private({}, o)}
+              {draft.result?.ok ? label : m.facts_private({}, o)}
               {draft.source && (
                 <>
                   {' '}
@@ -988,6 +985,7 @@ function SubjectFactsLive({
         locale={locale}
         busy={busy}
         onJump={openResult}
+        comparing={!draft.result && changedReview.status === 'current' && changed.includes(draft)}
         onReturn={returnToReview}
       />
     );
@@ -1162,6 +1160,28 @@ function SubjectFactsLive({
   const groupLabels = { text: m.facts_text({}, o), time: m.facts_dates({}, o), quantity: m.facts_quantities({}, o) };
   const sections = (Object.keys(groups) as (keyof typeof groups)[]).filter((group) => groups[group].length > 0);
   if (!visible || !workspace.active()) return null;
+  const reviewFirst = !embedded && !profile && !!reviewing;
+  const editorIntro = (
+    <>
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+        {profile?.intro ?? m.facts_intro({}, o)} {m.correction_global({}, o)}
+      </p>
+      {profileIntro}
+      {subject && (
+        <DefinitionGuideLink
+          locale={locale}
+          address={{
+            type: subject.type,
+            returnTo:
+              editorHref ??
+              `${href}/edit${onlyProperty ? `?${new URLSearchParams({ property: onlyProperty })}` : ''}`,
+          }}
+        />
+      )}
+      {proposalAvailability === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
+      {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
+    </>
+  );
   return (
     <article
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere]"
@@ -1169,7 +1189,7 @@ function SubjectFactsLive({
     >
       {!embedded && (
         <SubjectEditHeading
-          title={profile?.title ?? m.facts_title({}, o)}
+          title={reviewFirst ? m.candidate_review({}, o) : (profile?.title ?? m.facts_title({}, o))}
           headingRef={profileHeadingRef}
           identity={
             subject
@@ -1182,26 +1202,20 @@ function SubjectFactsLive({
               : undefined
           }
         >
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {profile?.intro ?? m.facts_intro({}, o)} {m.correction_global({}, o)}
-          </p>
-          {profileIntro}
-          {subject && (
-            <DefinitionGuideLink
-              locale={locale}
-              address={{
-                type: subject.type,
-                returnTo:
-                  editorHref ??
-                  `${href}/edit${onlyProperty ? `?${new URLSearchParams({ property: onlyProperty })}` : ''}`,
-              }}
-            />
-          )}
-          {proposalAvailability === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
-          {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
+          {!reviewFirst && editorIntro}
         </SubjectEditHeading>
       )}
-      {!read.ok && <EditorFailure reason={read.reason} locale={locale} />}
+      {!read.ok && (
+        <>
+          <EditorFailure reason={read.reason} locale={locale} />
+          {reviewFirst && reviewing?.returnHref?.startsWith('/') && !reviewing.returnHref.startsWith('//') &&
+            !reviewing.returnHref.includes('\\') && reviewing.returnLabel && (
+            <Link className="inline-flex ui-control items-center underline" to={reviewing.returnHref as never}>
+              {reviewing.returnLabel}
+            </Link>
+          )}
+        </>
+      )}
       {current && (
         <>
           {reviewing && (!profile || admitted.has(reviewing.property)) && (
@@ -1229,15 +1243,23 @@ function SubjectFactsLive({
               />
             </div>
           )}
+          {reviewFirst && (
+            <div className="min-w-0 space-y-2">
+              <ContentItemHeading level={2} className="text-xl font-semibold">{m.facts_title({}, o)}</ContentItemHeading>
+              {editorIntro}
+            </div>
+          )}
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 border-y border-border/70">
             {ownsDrafts && (
               <SubjectFieldIndex
+                locale={locale}
                 label={m.candidate_choose_field({}, o)}
                 fields={sections.flatMap((group) =>
                   groups[group].map((property, index) => {
                     const field = pageText(current.release.properties[property]?.labels, locale);
                     return {
                       id: `${sectionId}-${group}-${index}`,
+                      property,
                       label: field.text || m.subject_value_unlabelled({}, o),
                       lang: field.lang,
                     };
@@ -1414,12 +1436,17 @@ function SubjectFactsLive({
                   {changed.length > 0 && changedReview.status === 'closed' && (
                     <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
                   )}
-                  {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
+                  {!!success && (
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                      <p role="status">{m.facts_results({ count: success }, o)}</p>
+                      {!profile && subject && <SubjectChangesLink id={subject.id} title={label} locale={locale} />}
+                    </div>
+                  )}
                   {busy && <p role="status">{m.correction_saving({}, o)}</p>}
-                  <div className="flex min-w-0 flex-wrap gap-2">
+                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
                     <Button
                       type="button"
-                      variant="outline"
+                      variant={changedReview.status === 'stale' ? 'default' : 'outline'}
                       className={factActionClassName}
                       disabled={busy || !changed.length}
                       onClick={() => {

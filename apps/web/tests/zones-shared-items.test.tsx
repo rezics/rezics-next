@@ -18,6 +18,7 @@ const restoreDomGlobals = installReactGlobals(window, {
 });
 
 const { createRoot } = await import('react-dom/client');
+const { MyZonesLink } = await import('../src/features/zones/manage/return-link');
 const { ZonesOwnerWorkspace } = await import('../src/features/zones/manage/workspace');
 const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
 const { m } = await import('../src/paraglide/messages.js');
@@ -32,11 +33,11 @@ test('active and trash supplied summaries share item semantics while keeping nat
     const options = { locale };
     const zone = { ...fixtureZone(), labels: { ja: '読書の記録' }, primaryLanguage: 'ja' as const };
     const host = document.createElement('div');
-    const render = (deleted: boolean, restoreUntil: string | null = null) => {
+    const render = (deleted: boolean, restoreUntil: string | null = null, cursor?: string) => {
       host.innerHTML = renderToStaticMarkup(
         <ZonesOwnerWorkspace
           locale={locale}
-          input={{ deleted }}
+          input={{ deleted, ...(cursor ? { cursor } : {}) }}
           outcome={{
             kind: 'ready',
             page: {
@@ -72,6 +73,18 @@ test('active and trash supplied summaries share item semantics while keeping nat
     expect(active.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(
       m.rw_curation_visible_pages({ count: new Intl.NumberFormat(locale).format(zone.navigation.length) }, options),
     );
+    const later = render(false, null, 'opaque+/cursor==');
+    const edit = later.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
+    const listCursor = new URL(edit.href).searchParams.get('listCursor')!;
+    expect(listCursor).toBe('opaque+/cursor==');
+    expect(later.querySelector('a[href*="/zones/"]:not([data-slot="list-row-link"])')?.getAttribute('href')).toBe(
+      `/${locale}/zones/${fixtureZoneId}`,
+    );
+    host.innerHTML = renderToStaticMarkup(<MyZonesLink locale={locale} listCursor={listCursor} />);
+    const back = new URL(host.querySelector('a')!.href);
+    expect(back.pathname).toBe(`/${locale}/my/zones`);
+    expect(back.searchParams.get('cursor')).toBe(listCursor);
+
     const deadline = '2099-03-04T12:30:00.000Z';
     const trash = render(true, deadline);
     expect(trash.querySelector('h2[data-content-item-slot="title"]')?.textContent).toBe('読書の記録');

@@ -25,7 +25,9 @@ On the Software Application Overview, place the explicit current release and app
 and link to the existing Subject view destination for Releases. Desktop uses the overview's normal reading
 column and compact license disclosures. Mobile uses the same sections with stacked release links and no
 horizontal scrolling. The Releases view lists one inverse window of exact release addresses in native
-order. It keeps sparse, preparing and failed pages recoverable. On an exact Software Release Overview, show
+order. Mark incomplete pages even when no row has a readable title. Keep continuation available.
+Opening a release carries the originating Releases node, Realm and opaque cursor for a fresh return.
+Keep sparse, preparing and failed pages recoverable. On an exact Software Release Overview, show
 the associated application, published version, date and this release's cited license. No package, download,
 installation or update claim follows from these catalogue facts.
 

@@ -365,7 +365,9 @@ test('sparse release windows continue, cursor refusal restarts, and withheld rea
     fixture.respond(fixture.last);
     await mounted.click(m.game_reader_refresh());
     expect(addresses.at(-1)).toEqual(fixture.address);
-    expect(mounted.host.textContent).toContain(m.game_reader_window_complete());
+    expect(mounted.host.textContent).toContain(m.game_reader_editions_empty());
+    expect(mounted.host.textContent).not.toContain(m.game_reader_compare_unavailable());
+    expect(mounted.host.querySelector('[data-slot="game-release-membership"]')).toBeNull();
     fixture.fail(404);
     await mounted.click(m.game_reader_refresh());
     expect(mounted.host.textContent).toContain(m.game_reader_withheld());
@@ -555,6 +557,19 @@ test('inspection keeps each native association and its rank, qualifier and refer
     expect(next.textContent).toContain(m.game_reader_no_references());
     expect(next.textContent).not.toContain('Trial 0.8');
     expect(next.textContent).not.toContain(first.statement);
+
+    const calls = fixture.calls.length;
+    const search = mounted.host.querySelector<HTMLInputElement>('[data-slot="game-editions"] input[type="search"]')!;
+    const input = search.ownerDocument.defaultView!.HTMLInputElement.prototype;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(input, 'value')!.set!.call(search, 'no matching release');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(mounted.host.querySelector('[data-slot="game-release-membership"]')).toBeNull();
+    await mounted.click(m.favorites_filter_clear());
+    expect(mounted.host.querySelectorAll('[data-slot="game-release-membership"]')).toHaveLength(2);
+    expect(mounted.host.querySelector('[data-slot="game-edition-inspection"]')).toBeNull();
+    expect(fixture.calls).toHaveLength(calls);
   } finally {
     await mounted.close();
   }

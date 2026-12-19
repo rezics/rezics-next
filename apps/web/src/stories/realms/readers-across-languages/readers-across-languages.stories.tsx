@@ -149,7 +149,13 @@ export const Guest: Story = {
     );
     await expect(discussionLinks.queryByRole('link', { name: m.realm_view_polls() })).toBeNull();
     await expect(discussionLinks.queryByRole('link', { name: m.realm_view_catalogue() })).toBeNull();
+    await expect(header.getByText(/Read slowly, compare translations/)).toBeVisible();
     const reading = within(view.getByRole('navigation', { name: m.rw_realm_public_reading() }));
+    const jump = header.queryByRole('button', { name: m.rw_realm_public_reading() });
+    if (jump) {
+      await userEvent.click(jump);
+      await expect(reading.getByRole('heading', { name: m.rw_realm_public_reading() })).toHaveFocus();
+    }
     await expect(reading.getByRole('link', { name: m.realm_view_catalogue() })).toHaveAttribute(
       'href',
       `${base}?view=catalogue`,
@@ -580,6 +586,15 @@ export const Member: Story = {
       'href',
       `/${getLocale()}/discussions/new/${interfaceRealmId}`,
     );
+    const guide = await view.findByText(m.gapwelcome_title(), { selector: 'summary' });
+    await userEvent.click(guide);
+    const welcome = within(guide.closest('details')!);
+    await expect(await welcome.findByRole('link', { name: m.gapwelcome_intro() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${realmAddressPath}?view=about#realm-about-heading`,
+    );
+    await expect(welcome.queryByText(/Read slowly, compare translations/)).toBeNull();
+    await userEvent.click(guide);
     const bell = await view.findByRole('button', { name: m.realm_follow_notifications() });
     const portal = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(bell);

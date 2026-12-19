@@ -403,12 +403,11 @@ test('selected result kinds keep the released description and language in the he
       const panel = window.document.createElement('main');
       panel.innerHTML = markup;
       const content = panel.querySelector('[data-search-constraints]');
-      expect(content?.textContent).toContain(expected!);
-      expect(
-        Array.from(content!.querySelectorAll('[lang]')).some(
-          (node) => node.getAttribute('lang') === locale && node.textContent === expected,
-        ),
-      ).toBe(true);
+      const description = content?.querySelector('a[aria-describedby]')?.getAttribute('aria-describedby');
+      expect(description).toBeTruthy();
+      const text = panel.querySelector(`[id="${description}"]`);
+      expect(text?.getAttribute('lang')).toBe(locale);
+      expect(text?.textContent).toBe(expected);
     }
   }
 });

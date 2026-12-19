@@ -56,10 +56,7 @@ export function ProgressSessionWorkspace({
   return (
     <article className="@container/session mx-auto min-w-0 max-w-6xl space-y-6 text-foreground [overflow-wrap:anywhere]">
       <header className="space-y-4">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 border-b pb-3">
-          <PageHeading className="text-xl sm:text-2xl">{m.library_progress_heading()}</PageHeading>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4">{returnControls}</div>
-        </div>
+        <PageHeading className="text-xl sm:text-2xl">{m.library_progress_heading()}</PageHeading>
         {identity}
         <section aria-labelledby={taskHeadingId} className="min-w-0 space-y-3">
           <h2 ref={taskHeadingRef} id={taskHeadingId} tabIndex={-1} className="sr-only focus:not-sr-only">
@@ -70,6 +67,7 @@ export function ProgressSessionWorkspace({
             {taskActions}
           </div>
         </section>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 border-t pt-2">{returnControls}</div>
       </header>
 
       <div className="grid min-w-0 items-start gap-7 @min-[56rem]/session:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">

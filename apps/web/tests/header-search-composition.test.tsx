@@ -386,9 +386,19 @@ async function keyboardJourney(page: Page, locale: string) {
       const trigger = owner.getByRole('button', { name: 'Keyboard draft Ctrl/⌘ K', exact: true });
       expect(await trigger.isVisible()).toBe(true);
       expect(await trigger.getAttribute('aria-label')).toBe('Keyboard draft Ctrl/⌘ K');
-      expect((await trigger.innerText()).replace(/\s+/gu, ' ').trim()).toBe('Keyboard draft Ctrl/⌘ K');
-      expect(await trigger.locator('kbd').isVisible()).toBe(true);
-      expect(await trigger.locator('kbd').innerText()).toBe('Ctrl/⌘ K');
+      const visibleName = (query: string, hint: boolean) => (hint ? `${query} Ctrl/⌘ K` : query);
+      const hint = trigger.locator('kbd');
+      expect(await hint.textContent()).toBe('Ctrl/⌘ K');
+      expect((await trigger.innerText()).replace(/\s+/gu, ' ').trim()).toBe(
+        visibleName('Keyboard draft', await hint.isVisible()),
+      );
+      await page.setViewportSize({ width: 320, height: 900 });
+      expect(await hint.isVisible()).toBe(false);
+      expect(await trigger.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      expect(await trigger.locator('span').first().evaluate((element) => element.clientWidth)).toBeGreaterThan(40);
+      await page.setViewportSize({ width: 700, height: 900 });
+      expect(await hint.isVisible()).toBe(true);
+      await page.setViewportSize({ width, height: 900 });
       expect(await trigger.getAttribute('aria-keyshortcuts')).toBe('Control+k Meta+k');
       expect(await trigger.getAttribute('aria-describedby')).toBe(await input.getAttribute('aria-describedby'));
 
@@ -400,7 +410,9 @@ async function keyboardJourney(page: Page, locale: string) {
       const quotedName = `${quotedDraft} Ctrl/⌘ K`;
       const quotedTrigger = owner.getByRole('button', { name: quotedName, exact: true });
       expect(await quotedTrigger.getAttribute('aria-label')).toBe(quotedName);
-      expect((await quotedTrigger.innerText()).replace(/\s+/gu, ' ').trim()).toBe(quotedName);
+      expect((await quotedTrigger.innerText()).replace(/\s+/gu, ' ').trim()).toBe(
+        visibleName(quotedDraft, await quotedTrigger.locator('kbd').isVisible()),
+      );
     }
   }
 

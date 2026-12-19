@@ -10,8 +10,8 @@ import { useId, useRef, type Ref } from 'react';
 import type { RichTextEditorLabels } from '../../editor-labels.ts';
 import { ActionButton } from './action-button.tsx';
 
-const wrappingAction = 'h-auto min-h-7 max-w-full min-w-0 shrink whitespace-normal text-start';
-const wrappingViewAction = 'h-auto min-h-7 max-w-full shrink whitespace-normal text-start';
+const wrappingAction = 'h-auto min-h-7 max-w-full pointer-coarse:min-h-11 min-w-0 shrink whitespace-normal text-start';
+const wrappingViewAction = 'h-auto min-h-7 max-w-full pointer-coarse:min-h-11 shrink whitespace-normal text-start';
 
 /** The URL form edits a captured range. Annotated document text stays with the schema owner. */
 export function LinkEditBlock({
@@ -74,10 +74,12 @@ export function LinkEditBlock({
               ref={inputRef}
               dir="ltr"
               inputMode="url"
+              enterKeyHint="done"
+              autoComplete="off"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="min-w-0 text-foreground"
+              className="min-w-0 text-foreground pointer-coarse:text-base"
               aria-invalid={Boolean(error)}
               aria-describedby={error ? `${id}-error` : undefined}
               value={url}
@@ -101,7 +103,6 @@ export function LinkEditBlock({
           </Button>
           <Button
             type="button"
-            variant="secondary"
             className={wrappingAction}
             onClick={() => {
               if (!composing.current) onApply();

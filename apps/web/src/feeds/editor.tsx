@@ -52,12 +52,21 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
       <div className="flex flex-wrap items-center gap-3 text-xs">
         {enabled && query.isPending && <span role="status">{m.candidate_loading()}</span>}
         {!enabled || query.isError ? <span role="alert">{m.feeds_unavailable()}</span> : null}
+        {enabled && query.isSuccess && !items.length && !query.hasNextPage && (
+          <span role="status">{m.library_collections_empty()}</span>
+        )}
         {query.isError && (
-          <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={query.isFetching}
+            onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+          >
             {m.library_follow_retry()}
           </Button>
         )}
-        {query.hasNextPage && (
+        {query.hasNextPage && !query.isError && (
           <Button
             type="button"
             variant="outline"
@@ -99,14 +108,16 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
   const [sources, setSources] = useState(feed.sources);
   const [events, setEvents] = useState(feed.events);
   const [members, setMembers] = useState(feed.collectionSources ?? []);
+  const [scopeOpen, setScopeOpen] = useState(!!feed.collectionId);
   const [collection, setCollection] = useState(feed.collectionId ?? '');
   const [pinned, setPinned] = useState(mode === 'edit' ? feed.pinned : true);
   const [confirm, setConfirm] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [original] = useState(() => JSON.stringify(settings.feeds?.find((item) => item.id === feed.id)));
   const existing = settings.feeds?.find((item) => item.id === feed.id);
   const stale = mode === 'edit' && original !== JSON.stringify(existing);
   const full = !existing && (settings.feeds?.length ?? 0) >= 32;
-  const missing = sources.some((kind) => !feedEventsBySource[kind].some((event) => events.includes(event)));
+  const missing = sources.filter((kind) => !feedEventsBySource[kind].some((event) => events.includes(event)));
   const next = saveDefinition(settings, feed.id, {
     id: feed.id,
     title: title.trim(),
@@ -119,7 +130,11 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
   const reset = isPreset(feed.id);
   async function commit(remove = false) {
     if (!save || busy || stale || (!remove && !valid)) return;
-    if (!(await save(remove ? saveDefinition(settings, feed.id) : next))) return;
+    setSaveFailed(false);
+    if (!(await save(remove ? saveDefinition(settings, feed.id) : next))) {
+      setSaveFailed(true);
+      return;
+    }
     close();
     if (remove && !reset) void navigate({ to: '/feeds', replace: true });
     else if (mode !== 'edit') void navigate({ to: '/feeds/$feedId', params: { feedId: feed.id } });
@@ -149,6 +164,7 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
           {confirm ? removeLabel : mode === 'edit' ? m.feeds_edit() : m.feeds_new()}
         </DialogTitle>
         {stale && <p role="alert">{m.feeds_changed()}</p>}
+        {!stale && saveFailed && <p role="alert">{m.sidebar_save_error()}</p>}
         {confirm ? (
           <div className="grid gap-5">
             <p className="wrap-anywhere">
@@ -166,6 +182,7 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
         ) : (
           <form
             className="grid min-w-0 gap-4"
+            aria-busy={busy}
             onSubmit={(event) => {
               event.preventDefault();
               void commit();
@@ -175,13 +192,14 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
               {m.library_label_name()}
               <Input
                 autoFocus
+                disabled={busy}
                 required
                 maxLength={80}
                 value={title}
                 onChange={(event) => setTitle(event.currentTarget.value)}
               />
             </label>
-            <fieldset>
+            <fieldset className="min-w-0" disabled={busy}>
               <legend className="font-medium">{m.feeds_sources()}</legend>
               <div className="grid grid-cols-2 gap-x-2 sm:grid-cols-3">
                 {kinds.map((kind) => (
@@ -192,26 +210,41 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
                 ))}
               </div>
             </fieldset>
+            {!sources.length && <p role="status" className="text-sm">{m.feeds_select_sources()}</p>}
             {options.length > 0 && (
-              <fieldset className="grid gap-1 border-s-2 ps-3">
-                <legend className="pb-1 font-medium">{m.feeds_choose_members()}</legend>
-                <p className="text-xs text-muted-foreground">{m.feeds_scope_hint()}</p>
-                <div className="flex flex-wrap gap-x-4">
-                  {options.map((kind) => (
-                    <label key={kind} className={check}>
-                      <Checkbox
-                        checked={members.includes(kind)}
-                        onCheckedChange={() => setMembers(toggle<CollectionSource>(members, kind))}
-                      />
-                      {sourceLabel(kind)}
-                    </label>
-                  ))}
-                </div>
-                {members.length > 0 && <CollectionPicker value={collection} change={setCollection} />}
-              </fieldset>
+              <details
+                open={scopeOpen}
+                onToggle={(event) => setScopeOpen(event.currentTarget.open)}
+                className="min-w-0 border-s-2 ps-3"
+              >
+                <summary className="cursor-pointer py-1 font-medium wrap-anywhere">
+                  {members.length
+                    ? m.feeds_from_collection({ sources: members.map(sourceLabel).join(' · ') })
+                    : m.feeds_choose_members()}
+                </summary>
+                <fieldset className="grid min-w-0 gap-1" disabled={busy}>
+                  <legend className="sr-only">{m.feeds_choose_members()}</legend>
+                  <p className="text-xs text-muted-foreground">{m.feeds_scope_hint()}</p>
+                  <div className="flex flex-wrap gap-x-4">
+                    {options.map((kind) => (
+                      <label key={kind} className={check}>
+                        <Checkbox
+                          checked={members.includes(kind)}
+                          onCheckedChange={() => setMembers(toggle<CollectionSource>(members, kind))}
+                        />
+                        {sourceLabel(kind)}
+                      </label>
+                    ))}
+                  </div>
+                  {members.length > 0 && <CollectionPicker value={collection} change={setCollection} />}
+                </fieldset>
+              </details>
+            )}
+            {members.length > 0 && !collection && (
+              <p role="status" className="text-sm text-destructive">{m.feeds_choose_collection()}</p>
             )}
             {sources.length > 0 && (
-              <fieldset>
+              <fieldset className="min-w-0" disabled={busy}>
                 <legend className="font-medium">{m.feeds_events()}</legend>
                 <div className="flex flex-wrap gap-x-4">
                   {eventsFor(sources).map((kind) => (
@@ -224,19 +257,19 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
                     </label>
                   ))}
                 </div>
-                {missing && (
+                {missing.length > 0 && (
                   <p role="status" className="text-xs text-destructive">
-                    {m.feeds_required()}
+                    {m.feeds_required()} {missing.map(sourceLabel).join(' · ')}
                   </p>
                 )}
               </fieldset>
             )}
             <label className={check}>
-              <Checkbox checked={pinned} onCheckedChange={setPinned} />
+              <Checkbox disabled={busy} checked={pinned} onCheckedChange={setPinned} />
               {m.feeds_pin()}
             </label>
             {full && <p role="alert">{m.feeds_limit()}</p>}
-            <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-background py-3">
               {mode === 'edit' && existing && (
                 <Button
                   type="button"
@@ -252,7 +285,7 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
                 {m.action_cancel()}
               </Button>
               <Button type="submit" disabled={!valid || !save || busy || stale}>
-                {m.library_copy_save()}
+                {busy ? m.library_collection_save_pending() : m.library_copy_save()}
               </Button>
             </div>
           </form>

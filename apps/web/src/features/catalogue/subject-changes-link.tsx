@@ -25,7 +25,7 @@ export function SubjectHistoryLink(address: Parameters<typeof subjectHistoryHref
 export function SubjectChangesLink({ id, title, locale }: { id: string; title: string; locale: string }) {
   const entry = catalogueEntries.changes({ id, title, locale });
   return (
-    <a className="text-sm text-primary underline underline-offset-4" href={entry.href}>
+    <a className="inline-flex ui-touch-target min-h-9 items-center text-sm text-primary underline underline-offset-4" href={entry.href}>
       {entry.label}
     </a>
   );

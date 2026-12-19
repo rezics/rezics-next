@@ -184,6 +184,10 @@ export const Owner: Story = {
     const management = await view.findByRole('navigation', { name: m.av_accounts() });
     await expect(management).toHaveAttribute('data-slot', 'account-management-links');
     await expect(management.closest('[data-slot="agent-actions"]')).toBeNull();
+    await expect(within(management).getByRole('link', { name: m.managed_actions_profile() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/settings#profile`,
+    );
     const settings = within(management).getByRole('link', { name: m.settings_heading() });
     await expect(within(management).getByRole('link', { name: m.av_accounts() })).toHaveAttribute(
       'href',

@@ -4,7 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { MetaLine } from '@rezics/ui/meta-line';
 import type { SelectedContext } from '@rezics/composition';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Reader } from '../../../subject/reader';
 import { ExactEditionLink } from '../../pages/cover-list';
@@ -122,7 +123,7 @@ function EditionColumn({
   };
 
   return (
-    <article className="min-w-0 space-y-3 border-t border-border pt-3">
+    <article className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
       <div className="min-w-0">
         <h4 lang={row.label.lang} className="break-words font-medium">
           {current ? (
@@ -140,8 +141,8 @@ function EditionColumn({
           {m.subject_relation_loading({}, o)}
         </p>
       ) : current ? (
-        <dl className="space-y-3">
-          {fields.map((property) => {
+        <dl className="row-start-2 -row-end-1 grid min-w-0 grid-rows-subgrid">
+          {fields.map((property, index) => {
             const definitions = catalogue.definitions;
             const descriptor = definitions?.properties[property];
             const label = fieldLabel(pageText(descriptor?.labels, locale), locale);
@@ -163,11 +164,11 @@ function EditionColumn({
                 )
               : [];
             return (
-              <div key={property} data-property={property}>
-                <dt className="text-sm font-medium" lang={label.lang}>
+              <div key={property} data-property={property} style={{ gridRow: index + 1 }} className="min-w-0 border-t pt-2">
+                <dt className="text-xs text-muted-foreground" lang={label.lang}>
                   {label.text || fallbackLabels[property]}
                 </dt>
-                <dd className="min-w-0 space-y-1 break-words text-sm text-muted-foreground">
+                <dd className="min-w-0 space-y-1 text-sm font-medium">
                   {statements.length
                     ? statements.map((statement) => (
                         <div key={statement.id}>
@@ -223,6 +224,14 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
   const id = useId();
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [compared, setCompared] = useState<readonly string[]>([]);
+  const picker = useRef<HTMLFieldSetElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const focus = useRef<'picker' | 'results' | null>(null);
+  useLayoutEffect(() => {
+    const target = focus.current === 'results' ? results.current : focus.current === 'picker' ? picker.current : null;
+    focus.current = null;
+    target?.focus();
+  }, [compared]);
   const unique = new Map<string, LiteraryRow>();
   for (const row of rows) {
     if (row.id !== work && !unique.has(row.id)) unique.set(row.id, row);
@@ -239,18 +248,25 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
     (titles.get(editionTitle(row, locale)) ?? 0) > 1 ? candidates.indexOf(row) + 1 : undefined;
   const chosen = candidates.filter((row) => selected.includes(row.id));
   const comparedRows = candidates.filter((row) => compared.includes(row.id));
+  const comparing = comparedRows.length >= 2;
   return (
     <details
       data-slot="literary-edition-comparison"
-      className="min-w-0 space-y-4 border-y border-border py-3"
+      className="group/compare min-w-0 space-y-3 border-y border-border pb-2"
       onToggle={(event) => {
         if (!event.currentTarget.open) setCompared([]);
       }}
     >
-      <NativeDisclosureSummary className={literaryStyle.disclosure}>
+      <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-semibold wrap-anywhere">
         {m.literary_reader_editions({}, o)}
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/compare:rotate-180" />
       </NativeDisclosureSummary>
-      <fieldset className="min-w-0 space-y-3">
+      <fieldset
+        ref={picker}
+        hidden={comparing}
+        tabIndex={-1}
+        className="min-w-0 scroll-mt-32 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+      >
         <legend className={literaryStyle.muted}>{m.literary_edition_compare_select({}, o)}</legend>
         <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
           {candidates.map((row, index) => {
@@ -259,7 +275,10 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
             const labelId = `${id}-label-${index}`;
             const attributesId = `${id}-attributes-${index}`;
             return (
-              <label key={row.id} className="flex min-w-0 items-start gap-2 rounded-md py-1 text-sm">
+              <label
+                key={row.id}
+                className="flex min-h-11 min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted/60 has-aria-checked:bg-muted has-disabled:cursor-default has-disabled:text-muted-foreground"
+              >
                 <Checkbox
                   className="mt-1"
                   checked={checked}
@@ -289,19 +308,45 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
           })}
         </div>
       </fieldset>
-      <Button
-        className="ui-control-sm"
-        type="button"
-        size="sm"
-        disabled={chosen.length < 2}
-        onClick={() => setCompared(chosen.map(({ id }) => id))}
-      >
-        {m.literary_reader_editions({}, o)}
-      </Button>
-      {comparedRows.length >= 2 && (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+        <Button
+          className="ui-control"
+          type="button"
+          variant={comparing ? 'outline' : 'default'}
+          aria-controls={comparing ? id : undefined}
+          disabled={chosen.length < 2}
+          onClick={() => {
+            focus.current = comparing ? 'picker' : 'results';
+            setCompared(comparing ? [] : chosen.map(({ id }) => id));
+          }}
+        >
+          {comparing ? m.literary_edition_compare_change({}, o) : m.literary_reader_editions({}, o)}
+        </Button>
+        <span role="status" className="text-sm text-muted-foreground tabular-nums">
+          {m.library_collection_selection_count({ count: chosen.length }, o)}
+        </span>
+        {!comparing && chosen.length > 0 && (
+          <Button
+            variant="ghost"
+            className="ui-control"
+            type="button"
+            onClick={() => {
+              setSelected([]);
+              picker.current?.focus();
+            }}
+          >
+            {m.collection_workbench_clear_selection({}, o)}
+          </Button>
+        )}
+      </div>
+      {comparing && (
         <div
+          id={id}
+          ref={results}
+          tabIndex={comparedRows.length === 3 ? 0 : -1}
           aria-label={m.literary_reader_editions({}, o)}
-          className="grid gap-5 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]"
+          className="grid min-w-0 snap-x scroll-mt-48 auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4 focus-visible:outline-2 focus-visible:outline-ring"
+          style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
           role="region"
         >
           {comparedRows.map((row) => (

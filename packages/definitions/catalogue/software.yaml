@@ -20,6 +20,7 @@ classes:
       - wd:Q166142
     slots:
       - clientOf
+      - aboutPost
       - galleryImage
       - galleryVideo
       - softwareLicense

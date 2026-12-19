@@ -72,7 +72,7 @@ export function HostedBookDiscussion({
         onClick={() => void open(work)}
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
-        <span className="book-tool-label">{label}</span>
+        <span>{label}</span>
       </Button>
     );
   }

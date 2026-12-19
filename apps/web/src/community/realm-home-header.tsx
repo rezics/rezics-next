@@ -64,7 +64,12 @@ export function RealmHomeHeader({
             >
               {renderName ? renderName(name) : name}
             </h1>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+            {current && !showDetails && description?.trim() ? (
+              <p dir="auto" className="mt-1 line-clamp-2 max-w-prose text-sm leading-5 text-muted-foreground">
+                {description}
+              </p>
+            ) : null}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3">
               <CommunityMemberCount members={community?.members} />
               {about}
               {management}

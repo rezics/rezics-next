@@ -25,14 +25,14 @@ export async function followAcknowledgedMention(
   await page.goto(new URL(filter, stack.web).href, { waitUntil: 'domcontentloaded' });
   const row = page.locator(`[data-notice-id="${notice.id}"]`);
   await browserExpect(row).toHaveAttribute('data-unread', 'true');
-  const details = row.getByRole('link', { name: 'Notice details', exact: true });
+  const details = row.getByRole('link', { name: 'Details', exact: true });
   await details.focus();
   await page.keyboard.press('Enter');
   const address = new URL('/en/inbox/notice', stack.web);
   address.search = new URLSearchParams({ noticeId: notice.id, selection: 'unread', kind: 'mention' }).toString();
   await browserExpect(page).toHaveURL(address.href);
   await browserExpect(page.getByRole('link', { name: 'Back to inbox', exact: true })).toHaveAttribute('href', filter);
-  const mark = page.getByRole('button', { name: 'Mark this notification as read', exact: true });
+  const mark = page.getByRole('button', { name: 'Mark as read', exact: true });
   await browserExpect(mark).toBeEnabled();
   expect(await unread()).toBe(true);
 
@@ -52,13 +52,13 @@ export async function followAcknowledgedMention(
     await mark.focus();
     await page.keyboard.press('Enter');
     await browserExpect.poll(() => received).toBe(true);
-    const pending = page.getByRole('button', { name: 'Marking this notification as read…', exact: true });
+    const pending = page.getByRole('button', { name: 'Marking as read…', exact: true });
     await browserExpect(pending).toBeFocused();
     await browserExpect(pending).toBeDisabled();
     expect(await unread()).toBe(false);
     await page.keyboard.press('Enter');
     release.resolve();
-    const destination = page.getByRole('link', { name: 'Open destination', exact: true });
+    const destination = page.getByRole('link', { name: 'Open post', exact: true });
     await browserExpect(destination).toBeFocused();
     await browserExpect(destination).toHaveAttribute('href', notice.href);
     await page.keyboard.press('Enter');

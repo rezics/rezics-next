@@ -107,7 +107,8 @@ export function FavoritesList({
         : target.postId
           ? 'post'
           : 'discussion';
-    return (filters.kind === 'all' || filters.kind === kind) && (!needle || (note && fold(note).includes(needle)));
+    if (filters.kind !== 'all' && filters.kind !== kind) return false;
+    return !needle || fold(target?.title ?? '').includes(needle) || fold(note ?? '').includes(needle);
   });
   const [selected, setSelected] = useState<string[]>([]);
   const progress = moves?.progress;
@@ -163,7 +164,7 @@ export function FavoritesList({
   }, [loading, updating, recovery, textId, visible]);
   const detached =
     editing && draft && !entries.some((entry) => entry.id === editor) ? (
-      <section className="mx-auto max-w-3xl space-y-2 py-4 text-sm">
+      <section className="mx-auto max-w-3xl space-y-1.5 py-3 text-sm">
         <p role="status">{m.favorites_draft_detached()}</p>
         {draft.text !== null && (
           <Textarea
@@ -202,8 +203,8 @@ export function FavoritesList({
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <PageHeading ref={heading} tabIndex={-1}>
             {m.favorites_heading()}
           </PageHeading>
@@ -234,10 +235,11 @@ export function FavoritesList({
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
           <legend className="font-medium">{m.favorites_filter_page()}</legend>
           <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1 basis-48 space-y-1">
-              <label htmlFor={textId}>{m.favorites_filter_note()}</label>
+            <div className="min-w-0 flex-1 basis-44">
+              <label className="sr-only" htmlFor={textId}>{m.favorites_filter_note()}</label>
               <Input
                 id={textId}
+                placeholder={m.favorites_filter_note()}
                 type="search"
                 autoComplete="off"
                 spellCheck={false}
@@ -247,7 +249,7 @@ export function FavoritesList({
               />
             </div>
             <div className="max-w-full space-y-1">
-              <label htmlFor={kindId}>{m.favorites_filter_kind()}</label>
+              <label className="sr-only" htmlFor={kindId}>{m.favorites_filter_kind()}</label>
               <NativeSelect
                 id={kindId}
                 className="max-w-full"
@@ -533,7 +535,7 @@ function FavoriteRow({
   const title =
     target?.title || (target && 'resourceKind' in target ? m.subject_value_unlabelled() : m.threads_untitled());
   return (
-    <li ref={rowRef} tabIndex={-1} className="min-w-0 space-y-2 py-4">
+    <li ref={rowRef} tabIndex={-1} className="min-w-0 space-y-1.5 py-3">
       {day && (
         <h2 className="pb-2 text-sm font-semibold">
           <time dateTime={entry.createdAt.slice(0, 10)}>{day}</time>
@@ -570,7 +572,7 @@ function FavoriteRow({
             onEdit(next ? (entry.note ?? '') : null);
           }}
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
             {selection && (
               <div className="inline-flex size-11 shrink-0 items-center justify-center">
                 <Checkbox

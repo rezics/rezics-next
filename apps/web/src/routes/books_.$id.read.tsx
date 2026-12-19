@@ -51,7 +51,6 @@ function BookReaderPending() {
               : m.book_reader_title()}
       </h1>
       <p role="status">{m.book_reader_loading()}</p>
-      {contents ? <p className="text-sm text-muted-foreground">{m.book_reader_contents_recovery()}</p> : null}
     </div>
   );
 }

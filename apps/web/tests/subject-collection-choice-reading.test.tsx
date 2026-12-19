@@ -139,6 +139,7 @@ test('received destination: exact supplied facts, missing projections and delibe
   await paint({ admitted: true, csrfToken: 'csrf-A' });
   await click(button(m.library_destination_choose(), details()));
   expect(props.onSelect).toHaveBeenCalledWith({ id: 'two', title: 'Same name' });
+  expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_visibility_unlisted());
   expect(props.onConfirm).not.toHaveBeenCalled();
   await click(button(m.library_subject_add_confirm()));
   expect(props.onConfirm).toHaveBeenCalledWith('two');

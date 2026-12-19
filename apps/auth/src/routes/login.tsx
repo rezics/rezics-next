@@ -518,6 +518,15 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     if (completion.finish()) finishPasswordOrFactor(result);
   }
 
+  const recoveryLink = (
+    <a
+      href={recoveryEntryHref(query, import.meta.env.PUBLIC_ORIGIN)}
+      onClick={navigate}
+      className="inline-flex min-h-11 w-fit items-center text-sm underline underline-offset-4"
+    >
+      {m.auth_login_recovery()}
+    </a>
+  );
   return (
     <>
       <LoginDeparture
@@ -531,16 +540,10 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
         }
       />
       <AuthTaskSection className="gap-6">
-        {!challenge ? (
-          <LoginAccountChoiceView
-            choice={choice}
-            pending={pending}
-            passkeyPending={passkeyPending}
-            allowContinue={!stepUp}
-            onContinue={continueCurrentAccount}
-            onSwitch={switchAccount}
-            onReview={reviewSession}
-          />
+        {recoveryComplete ? (
+          <div className="auth-login-alert" role="status">
+            {m.auth_login_recovery_success()}
+          </div>
         ) : null}
         {challenge ? (
           <AuthenticatorChallengeView
@@ -549,91 +552,99 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             onSubmit={(method, code) => void submitFactor(method, code)}
             onCancel={cancelChallenge}
           />
-        ) : showCredentials && pageData ? (
-          <AuthTaskSection>
-            <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>
-              {message ? (
-                <ErrorAlert tabIndex={-1} ref={alert}>
-                  {message}
-                </ErrorAlert>
-              ) : null}
-              <PasswordSignInFields
-                email={{
-                  ref: emailInput,
-                  id: emailId,
-                  name: 'email',
-                  autoComplete: passkeySupport === 'autofill' ? 'username webauthn' : 'username',
-                  value: email,
-                  onChange: (event) => {
-                    setEmail(event.target.value);
-                    setEmailError('');
-                  },
-                  readOnly: pending,
-                }}
-                password={{
-                  id: passwordId,
-                  name: 'password',
-                  value: password,
-                  onChange: (event) => {
-                    setPassword(event.target.value);
-                    setPasswordError('');
-                  },
-                  readOnly: pending,
-                }}
-                emailError={emailError}
-                passwordError={passwordError}
-              />
-              <div className="grid min-w-0 items-start gap-4 border-t border-border pt-4 sm:grid-cols-2">
-                <section aria-label={m.auth_login_password()} className="grid min-w-0 content-start gap-3">
-                  <AuthActions>
-                    <Button type="submit" size="lg" disabled={pending} aria-busy={pending && !passkeyPending}>
-                      {m.auth_login_heading()}
-                    </Button>
-                  </AuthActions>
-                </section>
-                <section
-                  aria-label={m.auth_login_passkey()}
-                  aria-busy={passkeySupport === 'checking' || (pending && passkeyPending)}
-                  className="grid min-w-0 content-start gap-3"
-                >
-                  {pageData.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport) ? (
+        ) : (
+          <LoginAccountChoiceView
+            choice={choice}
+            pending={pending}
+            passkeyPending={passkeyPending}
+            allowContinue={!stepUp}
+            onContinue={continueCurrentAccount}
+            onSwitch={switchAccount}
+            onReview={reviewSession}
+          >
+            {showCredentials && pageData ? (
+              <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>
+                {message ? (
+                  <ErrorAlert tabIndex={-1} ref={alert}>
+                    {message}
+                  </ErrorAlert>
+                ) : null}
+                <PasswordSignInFields
+                  email={{
+                    ref: emailInput,
+                    id: emailId,
+                    name: 'email',
+                    autoComplete: passkeySupport === 'autofill' ? 'username webauthn' : 'username',
+                    value: email,
+                    onChange: (event) => {
+                      setEmail(event.target.value);
+                      setEmailError('');
+                    },
+                    readOnly: pending,
+                  }}
+                  password={{
+                    id: passwordId,
+                    name: 'password',
+                    value: password,
+                    onChange: (event) => {
+                      setPassword(event.target.value);
+                      setPasswordError('');
+                    },
+                    readOnly: pending,
+                  }}
+                  emailError={emailError}
+                  passwordError={passwordError}
+                />
+                <div className="-mt-3">{recoveryLink}</div>
+                <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
+                  <section
+                    aria-label={m.auth_login_password()}
+                    className="grid min-w-0 content-start gap-3 [&_button]:w-full"
+                  >
                     <AuthActions>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={pending}
-                        aria-busy={passkeyPending}
-                        onClick={() => void submitPasskey()}
-                      >
-                        <KeyRound aria-hidden="true" />
-                        {m.auth_login_passkey()}
+                      <Button type="submit" size="lg" disabled={pending} aria-busy={pending && !passkeyPending}>
+                        {m.auth_login_heading()}
                       </Button>
                     </AuthActions>
-                  ) : null}
-                  {!pageData.methods.passkey ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {m.auth_login_passkey_method_unavailable()}
-                    </p>
-                  ) : passkeySupport === 'none' ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {m.auth_login_passkey_browser_unsupported()}
-                    </p>
-                  ) : null}
-                </section>
-              </div>
-            </form>
-          </AuthTaskSection>
-        ) : null}
+                  </section>
+                  <section
+                    aria-label={m.auth_login_passkey()}
+                    aria-busy={passkeySupport === 'checking' || (pending && passkeyPending)}
+                    className="grid min-w-0 content-start gap-3 [&_button]:w-full"
+                  >
+                    {pageData.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport) ? (
+                      <AuthActions>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="lg"
+                          disabled={pending}
+                          aria-busy={passkeyPending}
+                          onClick={() => void submitPasskey()}
+                        >
+                          <KeyRound aria-hidden="true" />
+                          {m.auth_login_passkey()}
+                        </Button>
+                      </AuthActions>
+                    ) : null}
+                    {!pageData.methods.passkey ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {m.auth_login_passkey_method_unavailable()}
+                      </p>
+                    ) : passkeySupport === 'none' ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {m.auth_login_passkey_browser_unsupported()}
+                      </p>
+                    ) : null}
+                  </section>
+                </div>
+              </form>
+            ) : null}
+          </LoginAccountChoiceView>
+        )}
         <div className="grid min-w-0 gap-3">
-          {recoveryComplete ? (
-            <div className="auth-login-alert" role="status">
-              {m.auth_login_recovery_success()}
-            </div>
-          ) : null}
           <AuthHelp aria-label={m.auth_login_help()}>
-            <a href={recoveryEntryHref(query, import.meta.env.PUBLIC_ORIGIN)} onClick={navigate}>
-              {m.auth_login_recovery()}
-            </a>
+            {challenge || !showCredentials || !pageData ? recoveryLink : null}
             <a href={`/signup${query}`} onClick={navigate}>
               {m.auth_login_signup()}
             </a>

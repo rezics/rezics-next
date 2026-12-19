@@ -377,27 +377,27 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
                 <p id={`${id}-security`} className="text-sm text-muted-foreground">
                   {m.settings_account_safety_text()}
                 </p>
-                <div className="grid min-w-0 gap-2">
-                  <a
-                    href={links.security}
-                    referrerPolicy="no-referrer"
-                    aria-describedby={`${id}-security`}
-                    className={cn(buttonVariants(), actionClass)}
-                  >
-                    <ShieldCheck aria-hidden="true" />
-                    {m.account_security_settings()}
-                  </a>
+                <a
+                  href={links.security}
+                  referrerPolicy="no-referrer"
+                  aria-describedby={`${id}-security`}
+                  className={cn(buttonVariants(), actionClass)}
+                >
+                  <ShieldCheck aria-hidden="true" />
+                  {m.account_security_settings()}
+                </a>
+                <div className="col-span-full flex min-w-0 flex-wrap gap-x-5 text-sm">
                   <a
                     href={new URL('/', links.security).href}
                     referrerPolicy="no-referrer"
-                    className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+                    className="inline-flex ui-control items-center font-medium text-primary underline underline-offset-4"
                   >
                     {m.account_home_rezics()}
                   </a>
                   <a
                     href={new URL('/developers', links.security).href}
                     referrerPolicy="no-referrer"
-                    className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+                    className="inline-flex ui-control items-center font-medium text-primary underline underline-offset-4"
                   >
                     {m.account_developer_console()}
                   </a>

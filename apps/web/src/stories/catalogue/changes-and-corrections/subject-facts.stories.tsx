@@ -107,6 +107,25 @@ async function submitFields(canvasElement: HTMLElement) {
   return canvas;
 }
 export const Current: Story = {};
+export const AdditionalLanguage: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const label = pickText(definitions.release.properties['schema:inLanguage'].labels, getLocale()).text;
+    const language = within(await canvas.findByRole('region', { name: label }));
+    await userEvent.click(language.getByRole('button', { name: m.facts_add_value() }));
+    await userEvent.type(language.getByRole('textbox', { name: m.correction_value() }), 'de');
+    language.getByRole('button', { name: m.correction_cite_url() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const url = language.getByRole('textbox', { name: m.correction_url() });
+    await expect(url).toHaveFocus();
+    await userEvent.type(url, 'https://example.org/editions/de{Enter}');
+    await userEvent.click(language.getByRole('button', { name: m.facts_compare() }));
+    const review = within(canvas.getByRole('region', { name: m.facts_review_title() }));
+    await expect(review.getByRole('region', { name: m.facts_review_current() })).toHaveTextContent('fr');
+    await expect(review.getByRole('region', { name: m.facts_addition() })).toHaveTextContent('https://example.org/editions/de');
+    await expect(review.getByRole('heading', { name: label, level: 3 })).toHaveFocus();
+  },
+};
 export const ExactCurrentValue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -173,6 +192,8 @@ export const Submitted: Story = {
     await userEvent.click(links[0]!);
     await expect(canvas.findByRole('heading', { name: m.candidate_proposed() })).resolves.toBeVisible();
     await expect(canvas.findByRole('heading', { name: m.candidate_title() })).resolves.toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 1, name: m.candidate_review() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 2, name: m.facts_title() })).toBeVisible();
   },
 };
 export const PartialResults: Story = {

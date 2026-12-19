@@ -213,13 +213,14 @@ nativeTest(
       await entry.getByRole('combobox', { name: field, exact: true }).click();
       await page.getByRole('option', { name: option, exact: true }).click();
     }
-    await choose(reader.kind, reader.exact);
+    await expect(entry.getByRole('combobox', { name: reader.kind })).toContainText(reader.exact);
     await choose(reader.role, reader.roles.uses);
-    await choose(reader.sourceBlock, 'learner-step');
-    await entry.getByLabel(reader.documentId, { exact: true }).fill(theoremCitation.documentId);
-    await entry.getByLabel(reader.revisionId, { exact: true }).fill(theoremCitation.revisionId);
-    await entry.getByLabel(reader.digest, { exact: true }).fill(theoremCitation.sha256);
-    await entry.getByLabel(reader.blockId, { exact: true }).fill(theoremCitation.blockId!);
+    await choose(reader.sourceBlock, '1. Why can the tail use the same bound?');
+    await entry.getByLabel(reader.paste, { exact: true }).fill(
+      knowledgeExactHref('en', theorem.documentId, theorem.revisionId, theoremCitation),
+    );
+    await entry.getByRole('button', { name: reader.pasteFill }).click();
+    await expect(entry.getByText(reader.pasteReview)).toBeVisible();
     await entry.getByLabel(reader.label, { exact: true }).fill('Use the original tail assumption');
     await entry.getByRole('button', { name: reader.apply, exact: true }).press('Enter');
     await page.getByRole('button', { name: workbench.save, exact: true }).press('Enter');

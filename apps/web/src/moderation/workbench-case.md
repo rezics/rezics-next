@@ -48,15 +48,18 @@ native settlement cannot update a successor visit.
 
 ## Decisions and recovery
 
-The existing `ReportReviewCard` is the single-case decision control. Dismissal sends `POST /v1/reports/{reportId}:dismiss`
+The exact case shows advised decisions immediately after the evidence. Board lists keep review behind each
+row’s disclosure. Both use `ReportReviewCard`. Dismissal closes only the selected report and sends no draft
+reason. Keep it separate from the current revision, required reason and takedown button.
+Dismissal sends `POST /v1/reports/{reportId}:dismiss`
 with the original idempotency key. A takedown sends `POST /v1/{threads|posts}/{targetId}:takeDown` with the
 reviewed current revision as `expectedRevisionId`, a required 1–1024 character reason and the command's
 idempotency key. Both commands use current credentials and repeat native authorization.
 
-The form shows its confirmed or uncertain result before the reviewer follows the scoped queue return link. An uncertain
-result permits only the existing exact retry, retaining the original sender, credentials, key and operands. Conflict,
-denied and definitive refusal require refresh or a fresh read; unavailable current or reported content remains visibly
-unavailable. Appeal resolution continues to use the existing minimal owner-scoped `AppealResolution` controls and native
+The form shows the result before the reviewer follows the scoped queue return link. When delivery is uncertain,
+name the attempted action next to recovery. Allow only the exact retry with the original sender, credentials,
+key and operands. After a conflict, denial or definitive refusal, refresh or open a fresh visit. Keep unavailable
+current or reported content visibly unavailable. Appeal resolution continues to use the existing minimal owner-scoped `AppealResolution` controls and native
 `POST /v1/moderation-appeals/{appealId}:resolve` command on the selected workbench appeal. The original decision,
 statement and target reference remain separate from the current destination. The selected presentation uses only the
 native allowlisted appellant display name and handle plus the current board/thread destination reference. It never

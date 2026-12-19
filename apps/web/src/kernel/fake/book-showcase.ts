@@ -10,12 +10,14 @@ import {
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
-import { fromPlainText } from '@rezics/document';
+import { authoredReadingPage } from './thread-reading-page';
+import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import { comparisonProperties, editionProperty } from '../../features/catalogue/work-release-cards';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
+  atlasIntroduction,
   atlasBiographyDocument,
   atlasBiographyDocumentId,
   atlasHistoryDocument,
@@ -72,6 +74,8 @@ export type BookScenario =
   | 'entry-history'
   | 'sparse'
   | 'failure'
+  | 'about-retry'
+  | 'about-withdrawn'
   | 'rating-retry'
   | 'limited'
   | 'long'
@@ -641,7 +645,61 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
+const base = communityThread('discussion', false, book);
+const article = {
+  ...base.firstPost,
+  id: atlasIntroduction.postId,
+  revisionId: atlasIntroduction.revisionId,
+  threadId: bookId(2130),
+  licence: 'CC0-1.0',
+  body: fromMarkdown(`Every morning at six, the harbour clock strikes thirteen. The extra bell gives the night crew time to set out a row of shallow trays before the tide turns.
+
+### The lost property office
+
+One tray is for keys, another for spectacles. A handful of letters dry under glass. Anything without a name goes to the map room upstairs, where Sora draws the street it washed up on.
+
+### Reading the margins
+
+Look near the fold of each map. A tiny ink boat marks the home of the person who lent that day. The boat moves a little closer to shore each time the street appears.`),
+};
+// The discussion has moved on. The catalogue still cites the previous text.
+const articleThread = {
+  ...base,
+  id: article.threadId,
+  title: 'A guide to the harbour',
+  licence: article.licence,
+  firstPost: {
+    ...article,
+    revisionId: bookId(2141),
+    sha256: 'b'.repeat(64),
+    body: fromPlainText('A new map of the east quay is now available.', 'blocks'),
+  },
+};
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/posts/${article.id}/revisions/${article.revisionId}`,
+    story: () => {
+      if (selected.scenario === 'about-withdrawn') return { status: 404, code: 'not_found' };
+      if (selected.scenario === 'about-retry' && !selected.failed) {
+        selected.failed = true;
+        return { status: 503, code: 'overloaded' };
+      }
+      return { status: 200, post: article };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/posts/${article.id}/revisions/${articleThread.firstPost.revisionId}`,
+    story: () => ({ status: 200, post: articleThread.firstPost }),
+  },
+  { method: 'GET', path: `/v1/threads/${articleThread.id}`, story: () => ({ status: 200, thread: articleThread }) },
+  {
+    method: 'GET',
+    path: `/v1/threads/${articleThread.id}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(articleThread) }),
+  },
   ...bookFollowRoutes(isBookShowcase, () => selected.follows),
   {
     method: 'GET',

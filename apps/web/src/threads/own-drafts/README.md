@@ -1,6 +1,7 @@
 # Server-saved drafts consumer
 
-This Web slice defines the bounded inventory and private inspection component. The inventory keeps one native page of
+This Web slice defines the bounded inventory and private inspection component. Lead each row with its title and group the destination and save time below. When both sources are available
+to edit, name the choice above the two previews. The inventory keeps one native page of
 metadata, indexes that page once, and requests one selected body only after an explicit selection. Previous, First and
 Continue each request one fresh page through the captured reader. The visit retains only the current cursor and up to
 eight admitted predecessors; a response changes that coordinate path only after viewer, epoch and page admission.

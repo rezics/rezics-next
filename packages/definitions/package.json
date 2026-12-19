@@ -38,6 +38,7 @@
     "./presentation/manga/zone.json": "./presentation/manga/zone.json",
     "./presentation/recipe/zone.json": "./presentation/recipe/zone.json",
     "./presentation/series/zone.json": "./presentation/series/zone.json",
+    "./about-post": "./src/about-post.ts",
     "./language": "./src/language.ts"
   },
   "scripts": {

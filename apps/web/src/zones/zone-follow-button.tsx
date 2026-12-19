@@ -17,14 +17,14 @@ export function ZoneFollowButton({
     <Button
       type="button"
       variant="ghost"
-      className="ui-control px-2"
+      className="ui-control px-2 text-start"
       disabled={disabled}
       title={label}
       aria-label={label}
       onClick={onSelect}
     >
       {following ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-      <span className="hidden @min-[36rem]:inline">{following ? m.library_following() : label}</span>
+      <span className="min-w-0 wrap-anywhere">{following ? m.library_following() : label}</span>
     </Button>
   );
 }

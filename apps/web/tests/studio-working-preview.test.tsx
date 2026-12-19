@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { installPostReadingDom } from './post-reading-dom';
@@ -65,8 +66,11 @@ test.each(['book', 'column'] as const)(
       expect(preview.textContent).toContain(m.studio_workspace_preview_unsaved());
       expect(preview.textContent).not.toContain(m.studio_workspace_preview_saved());
       const provenance = getByRole(preview, 'group', { name: m.studio_revision_current() });
-      expect(provenance.textContent).toContain(saved.exact.revisionId);
-      expect(provenance.textContent).toContain(saved.exact.sha256);
+      expect(provenance.textContent).not.toContain(saved.exact.revisionId);
+      const details = await openResourceDetails(provenance, m.studio_revision_exact());
+      expect(details.textContent).toContain(saved.exact.revisionId);
+      expect(details.textContent).toContain(saved.exact.sha256);
+      await closeResourceDetails(details);
       expect(provenance.querySelector('time')?.getAttribute('datetime')).toBe(saved.savedAt);
       expect(reader.mock.calls.at(-1)?.[0]).toBe(saved.exact);
       await act(async () => v.controller.uploadState(true));
@@ -232,7 +236,9 @@ test.each(['body', 'reload', 'post', 'save', 'locale', 'source', 'write'] as con
         expect(after.source.revision.exact.revisionId).not.toBe(before.source.revision.exact.revisionId);
         expect(serializeDocument(after.body)).toBe(serializeDocument(before.body));
         expect(v.preview().textContent).toContain(m.studio_workspace_preview_saved());
-        expect(v.preview().textContent).toContain(after.source.revision.exact.revisionId);
+        const details = await openResourceDetails(v.preview(), m.studio_revision_exact());
+        expect(details.textContent).toContain(after.source.revision.exact.revisionId);
+        await closeResourceDetails(details);
         await click(v.host, m.studio_workspace_write());
         expect(v.host.querySelector('.tiptap')).toBe(editor);
       }

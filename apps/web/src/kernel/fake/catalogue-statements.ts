@@ -28,8 +28,12 @@ export type StatementScenario =
   | 'unknown-field-once';
 
 /** Extend the existing review fake, retaining its native acceptance/adoption and public reader. */
-export function statementFixture(scenario: StatementScenario = 'ready', locale = 'en', property = candidateProperty) {
-  const base = candidateFixture(property === 'schema:inLanguage' ? 'multiple' : 'ready', locale);
+export function statementFixture(
+  scenario: StatementScenario = 'ready',
+  locale = 'en',
+  property = candidateProperty,
+  base = candidateFixture(property === 'schema:inLanguage' ? 'multiple' : 'ready', locale),
+) {
   const release = definitions.release as Release;
   const source = base.publicRead.subject.statements[property]![0]!;
   // The proposal stories start with a cited selection, reusing the review fixture's native citation.

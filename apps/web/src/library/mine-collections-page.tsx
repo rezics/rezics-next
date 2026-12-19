@@ -298,11 +298,19 @@ function MineCollectionsViewerRead({
   );
 }
 
-function browseRecords(collections: readonly MineCollection[], viewerId?: string | null): CollectionBrowseRecord[] {
+function browseRecords(
+  collections: readonly MineCollection[],
+  directory: string,
+  viewerId?: string | null,
+): CollectionBrowseRecord[] {
   const savedQueryIds = new Set(viewerId ? ownedSavedQueries(collections, viewerId).map(({ id }) => id) : []);
   return collections
     .filter(({ id }) => !savedQueryIds.has(id))
-    .map((collection) => ({ ...collection, preview: collection.preview ?? { state: 'unavailable' } }));
+    .map((collection) => ({
+      ...collection,
+      preview: collection.preview ?? { state: 'unavailable' },
+      ...(collection.builtinKind || collection.membershipKind === 'dynamic' ? {} : { returnTo: directory }),
+    }));
 }
 
 export function MineCollectionsPageView({
@@ -333,10 +341,10 @@ export function MineCollectionsPageView({
   onRetry?: (element: HTMLElement) => void;
 }) {
   const navigate = useNavigate();
-  const canCreate = useOperation('collection.create');
+  const savedQueryCapability = useOperationAdmission('collection.create');
+  const canCreate = savedQueryCapability === 'available';
   const canReadLibrary = useOperation('library_entry.list');
   const canEditRules = useOperation('collection.update');
-  const savedQueryCapability = useOperationAdmission('collection.create');
   const loaded = page.signedIn && (!page.state || page.state === 'loaded');
   const requestedAddress = admitMineCollectionsAddress({ cursor, layout, addressError: page.invalidAddress });
   const requestedCursor = requestedAddress.cursor;
@@ -372,20 +380,15 @@ export function MineCollectionsPageView({
     }
     if (windows.consumeFocus(windowAuthorityKey)) collectionRegion.current?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent]);
-  const collections = loaded ? browseRecords(page.collections, viewerId) : [];
+  const collections = loaded ? browseRecords(page.collections, currentHref, viewerId) : [];
   const navigationCollections = page.navigationCollections ?? page.collections;
   const firstPageEmpty = loaded && !page.collections.length && !currentCursor && !page.next;
   const createAction =
     loaded && canCreate ? (
-      <Exposure operation="collection.create">
-        <a
-          href={`/${getLocale()}/collections/new`}
-          className={buttonVariants({ className: 'ui-control' })}
-        >
-          <PlusIcon aria-hidden="true" />
-          {m.library_collection_new()}
-        </a>
-      </Exposure>
+      <a href={`/${getLocale()}/collections/new`} className={buttonVariants({ className: 'ui-control' })}>
+        <PlusIcon aria-hidden="true" />
+        {m.library_collection_new()}
+      </a>
     ) : null;
   if (requestedAddress.addressError) return <MineCollectionsAddressRecovery address={requestedAddress} />;
   const directory = (

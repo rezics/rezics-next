@@ -50,6 +50,8 @@ test('only the admitted online chapter can submit or recover its exact report un
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { HostedBookReader } = await import('../src/books/reader/hosted-book-reader');
   const { ChapterActions } = await import('../src/books/reader/reading-actions');
+  const { parseCanonicalChapterHref } = await import('../src/books/reader/address');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['session'], anonymous);
@@ -121,8 +123,18 @@ test('only the admitted online chapter can submit or recover its exact report un
     const node = await waitFor(find);
     await act(async () => node.click());
   };
-  const submit = async () => {
+  const submit = async (checkNote = false) => {
     await click(() => control(m.report_more()));
+    if (checkNote) {
+      const note = await waitFor(() => control(m.book_reader_chapter_note(), 'a'));
+      const url = new URL(note.getAttribute('href')!, 'https://example.org');
+      expect(url.pathname).toBe('/en/knowledge/new');
+      expect([...url.searchParams.keys()]).toEqual(['chapter']);
+      expect(parseCanonicalChapterHref(url.searchParams.get('chapter')!)).toMatchObject({
+        release: publication.releaseRevisionId,
+        selection,
+      });
+    }
     await click(() => control(m.report_chapter_title(), '[role=menuitem]'));
     await click(() =>
       [...document.querySelectorAll<HTMLElement>('[role=radio]')].find(
@@ -145,6 +157,7 @@ test('only the admitted online chapter can submit or recover its exact report un
     });
     await click(() => control(m.report_more()));
     await waitFor(() => control(m.report_copy(), '[role=menuitem]'));
+    expect(control(m.book_reader_chapter_note(), 'a')).toBeUndefined();
     expect(control(m.report_chapter_title(), '[role=menuitem]')).toBeUndefined();
     expect(control(m.report_action(), '[role=menuitem]')).toBeUndefined();
     await mount('anonymous', selection, false, 'fr');
@@ -187,8 +200,23 @@ test('only the admitted online chapter can submit or recover its exact report un
     });
     expect(control(m.report_more())).toBeUndefined();
     await mount('session');
+    const viewer = viewerExposureLifetime(client).getSnapshot();
+    if (viewer.state !== 'signed-in') throw new Error('Missing reader session');
+    const exposure = viewerExposureQuery(viewer.observation);
+    await act(async () => {
+      await client.cancelQueries({ queryKey: exposure.queryKey });
+      client.setQueryData(exposure.queryKey, {
+        subject: viewer.observation.subject,
+        admitted: [
+          'knowledge_notebook.owned_list',
+          'knowledge_notebook.outline',
+          'knowledge_document.create',
+          'knowledge_document.private_read',
+        ],
+      });
+    });
     uncertain = true;
-    await submit();
+    await submit(true);
     await waitFor(retry);
     expect(new Headers(calls[2]!.headers).get('x-csrf-token')).toBe(signedIn.csrfToken);
     await mount('session', { ...selection, occurrenceId: id(13) });

@@ -740,6 +740,7 @@ type PostComposerProps<T, Context> = {
   opening?: {
     review?: boolean;
     options: ReactNode;
+    draftChoice?: ReactNode;
     context: string;
     recovery: WritingScope | null;
     hasPollDraft: boolean;
@@ -1526,7 +1527,7 @@ function PostComposerContent<T, Context = undefined>({
   return (
     <div
       data-slot="conversation-composer"
-      className={`min-w-0 border-t border-border pt-5 sm:pt-6 [container-type:inline-size] [overflow-wrap:anywhere] ${opening ? '[&_[contenteditable]]:scroll-mb-28' : ''}`}
+      className={`min-w-0 border-t border-border pt-3 sm:pt-4 [container-type:inline-size] [overflow-wrap:anywhere] ${opening ? '[&_[contenteditable]]:scroll-mb-28' : ''}`}
     >
       {isReply ? <h2 className="sr-only">{m.conversation_write_reply()}</h2> : null}
       {replyContext}
@@ -1547,7 +1548,7 @@ function PostComposerContent<T, Context = undefined>({
         onSubmit={submit}
       >
         {titleRequired ? (
-          <div className="mb-5 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          <div className="mb-3 min-w-0 space-y-2 [overflow-wrap:anywhere]">
             <Label htmlFor="thread-title" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
               {m.thread_title_label()}
             </Label>
@@ -1564,9 +1565,6 @@ function PostComposerContent<T, Context = undefined>({
               autoComplete="off"
             />
             {title.length > threadTitleCodeUnitLimit ? <p role="alert">{m.thread_inspection_title_size()}</p> : null}
-            {!submitting && !replyIntent.current.unresolved && !acknowledged
-              ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
-              : null}
           </div>
         ) : null}
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
@@ -1628,11 +1626,17 @@ function PostComposerContent<T, Context = undefined>({
       </div>
       {opening ? (
         <>
-          <div className="mt-5 [&_:focus]:scroll-mb-28">{opening.options}</div>
+          <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
+            {opening.options}
+            {!submitting && !replyIntent.current.unresolved && !acknowledged
+              ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
+              : null}
+          </div>
           <div
             data-slot="publication-actions"
             className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
           >
+            {opening.draftChoice}
             {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
             {send}
           </div>
@@ -2372,13 +2376,21 @@ function InlinePostEditorContent({
           noteLiveHostInput();
       }}
       onInputCapture={captureEditorInput}
-      onKeyDownCapture={(event) => {
-        if (event.key !== 'Escape' || submittingRef.current) return;
+      onKeyDown={(event) => {
+        // Nested editor tools get the first chance to dismiss themselves.
+        if (
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229 ||
+          submittingRef.current
+        )
+          return;
         const target = event.target;
         if (
           target instanceof HTMLElement &&
           (target.closest('[data-slot="editor-mention"]') ||
-            // Portal events reach this React capture handler before the open preview can dismiss itself.
+            // Portal events can bubble through the composer even when the dialog lives outside its DOM.
             target.closest('[role="alertdialog"][data-open], [role="dialog"][data-open]') ||
             (target.closest('[role="combobox"][aria-expanded="true"]') &&
               event.currentTarget.querySelector('[data-slot="editor-mention"]')))

@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { LanguageTag } from '../features/pages/values';
 import type { AboutPlacement } from '../about-post';
+import { isPlatformClosedError } from '../kernel/platform-closed';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
@@ -59,8 +61,26 @@ function ArticleVisit({
     );
     return () => abort.abort();
   }, [client, postId, revisionId, locale, credentialMode, attempt]);
-  if (failure) throw failure;
-  if (!visit) return null;
+  const retryRead = () => {
+    setVisit(undefined);
+    setFailure(undefined);
+    retry((n) => n + 1);
+  };
+  if (failure && isPlatformClosedError(failure)) throw failure;
+  // A lost response may carry no usable provenance. Retry the same pin with a fresh reader binding.
+  if (failure || visit?.page.state === 'problem')
+    return (
+      <div className="min-w-0 space-y-3">
+        {children}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p role="status">{m.exact_revision_problem()}</p>
+          <Button type="button" className="ui-control" variant="outline" onClick={retryRead}>
+            {m.exact_revision_retry()}
+          </Button>
+        </div>
+      </div>
+    );
+  if (!visit) return children ?? null;
   const identity = { postId, revisionId };
   return (
     <ExactRevisionCaller
@@ -69,20 +89,8 @@ function ArticleVisit({
       locale={locale}
       credentialMode={credentialMode}
       loading={false}
-      onRetry={() => {
-        setVisit(undefined);
-        retry((n) => n + 1);
-      }}
-      render={(page, current, onRetry) => {
-        if (page.state === 'problem')
-          return (
-            <div className="space-y-2">
-              {children}
-              <Button variant="outline" onClick={onRetry}>
-                {m.exact_revision_retry()}
-              </Button>
-            </div>
-          );
+      onRetry={retryRead}
+      render={(page, current) => {
         if (
           page.state !== 'ready' ||
           page.revision.visibility !== 'published' ||
@@ -92,8 +100,13 @@ function ArticleVisit({
         )
           return children ?? null;
         return (
-          <article data-slot="about-post" className="min-w-0 space-y-4 wrap-anywhere">
-            {title && <h2 className="text-2xl font-semibold">{title}</h2>}
+          <article data-slot="about-post" className="min-w-0 max-w-prose space-y-4 wrap-anywhere">
+            {title && (
+              <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-2xl font-semibold">{title}</h2>
+                <LanguageTag lang={language} locale={locale} />
+              </header>
+            )}
             <RevisionArticle
               identity={identity}
               page={page}
@@ -102,7 +115,7 @@ function ArticleVisit({
               language={language}
             />
             <a
-              className="inline-flex ui-control text-sm text-primary underline-offset-4 hover:underline"
+              className="inline-flex ui-control text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               href={exactRevisionHref(identity, locale)}
             >
               {m.exact_revision_heading()}

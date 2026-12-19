@@ -16,7 +16,9 @@ Changing either filter restarts without a cursor. Previous and browser return re
 The page returns the current viewer, applied filters and owner-admitted page actions. Mention pages allow explicit
 individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
-whole page. Empty pages may still offer continuation. A sparse page can still have visible notices on later pages.
+whole page. Next replaces the displayed page, including when it is sparse. Only an empty first page of All without
+Mention or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
+when an older page fails. Retry stays in the same keyboard position as Next.
 
 In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
 Keep the definition, contribution references and exact times on the proof page. The link to all achievements
@@ -33,8 +35,12 @@ Unread-count returns are private, `no-store` and scoped to the immutable current
 for that viewer episode share one coalesced native count query, independently of page and acknowledgement custody.
 
 Reading the page or opening a destination does not acknowledge notices. A chosen unread notice has an explicit
-keyboard-reachable action which acknowledges only that notice. The existing bulk action still acknowledges through
-the owner-supplied displayed boundary when the page admits it. Each command uses its original account, identity and
+keyboard-reachable action which acknowledges only that notice. Use the native page action only when admitted.
+The cutoff is the newest displayed notice, including that notice and all older ones across pages. New arrivals
+stay unread. Offer Mark all as read only without a cursor. An older page, even on direct entry with no history,
+names the displayed notices and older ones. Mention never permits bulk acknowledgement. Unread with a next
+cursor permits individual actions only. Distinguish retrying the original range from retrying one notice or
+reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
 viewer-scoped native summary and a deliberate retry when that read fails. A valid Retry-After is stored once as an
@@ -57,6 +63,8 @@ or the viewer or credential changes. Opening a detail or its destination leaves 
 
 Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
 re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
+The header's general notification settings link uses the same private same-tab return path from a ready page.
+After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
 runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing
@@ -217,7 +225,9 @@ Keep the applied choice and existing rows visible while the first page of a new 
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
 detail with the pending address. A failed filter replacement drops those rows. A denial retires the page.
 
-The title opens only the admitted destination. Notice details and Mark as read remain separate controls.
+The title opens only the admitted destination. Keep Details and Mark as read directly reachable beside the
+message and describe each with the row title. In Details, pair the summary with its current context. Name the
+destination from the admitted action, including report status when the underlying content is withheld.
 A grouped discussion exposes its title and loaded unread state on the disclosure itself. Delivery options
 explain the reason, link to the exact preference and offer discussion controls when admitted. Expanding the
 reason does not read mute state. Returning from Settings reopens the group and delivery options before focus.

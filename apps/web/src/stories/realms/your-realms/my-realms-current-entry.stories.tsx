@@ -133,6 +133,9 @@ const meta = {
         await expect(open).toHaveAttribute('href', `/${getLocale()}/realms/${realm.realmId}`);
       } else await expect(open).toBeNull();
       await expect(row.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
+      const membership = row.getByText(m.realm_membership_label(), { selector: 'summary' });
+      await expect(membership.closest('details')).not.toHaveAttribute('open');
+      await userEvent.click(membership);
       await expect(row.getByText(m.my_realms_action_prohibited({ action: m.my_realms_manage() }))).toBeVisible();
     }
     if (args.currentController?.review?.phase === 'pending') {

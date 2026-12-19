@@ -137,6 +137,7 @@ export function EditorEmojiPickerButton({
     <Button
       type="button"
       variant="ghost"
+      className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
       aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
@@ -145,8 +146,8 @@ export function EditorEmojiPickerButton({
       onPointerDown={(event) => event.preventDefault()}
       onClick={open}
     >
-      <Smile aria-hidden="true" data-icon="inline-start" />
-      <span className="hidden md:inline">{label}</span>
+      <Smile aria-hidden="true" />
+      <span className="hidden @min-[44rem]/utilities:inline">{label}</span>
     </Button>
   );
 }

@@ -73,10 +73,10 @@ test.each([true, false])('empty Knowledge home presents the new-document entry w
         </QueryClientProvider>,
       ),
     );
-    expect(host.textContent).toContain('You have no owned notebooks yet.');
+    expect(host.textContent).toContain('Your notebooks will appear here.');
     const link = host.querySelector<HTMLAnchorElement>('a[href="/knowledge/new"]');
     if (admitted) {
-      expect(link?.textContent).toBe('Create a private document');
+      expect(link?.textContent).toBe('New private note');
       await act(async () => {
         link!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
       });

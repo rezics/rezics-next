@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ChefHat, Clock, MapPin, Users } from 'lucide-react';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
@@ -5,6 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import { CandidateValue } from './scalar-value';
 import { fieldLabel, pageText, type PageLink, type Related, type Subject } from './shared';
 import { publicPublicationStatements, type PublicationDefinitions } from './subject-metadata';
+import { withSubjectVisitReturn } from './subject-visit-navigation';
 import { SubjectListPreview } from './subject-list-preview';
 
 const properties: Record<string, string[]> = {
@@ -58,7 +60,12 @@ export function ReferenceFacts(
     returnHref?: string | undefined;
   },
 ) {
-  const { subject, related, locale, link, detailsHref } = props;
+  const { subject, related, locale, link: Link, detailsHref, returnHref } = props;
+  const referenceLink = useMemo<PageLink>(() => {
+    if (!returnHref || subject.type === 'wd:Q20631656') return Link;
+    const source = returnHref + '#subject-heading';
+    return (anchor) => <Link {...anchor} href={withSubjectVisitReturn(anchor.href, source, locale)} />;
+  }, [Link, locale, returnHref, subject.type]);
   const keys = properties[subject.type];
   if (!keys) return null;
   const place = subject.type === 'schema:Place' || subject.type === 'schema:AdministrativeArea';
@@ -75,10 +82,11 @@ export function ReferenceFacts(
       : undefined;
   const items = fields(props, keys);
   if (!items.length && !place && !concept) return null;
+  const dense = items.length > 3 && subject.type !== 'wd:Q20631656';
   return (
     <div className="min-w-0 space-y-3 empty:hidden" data-slot="reference-facts">
       {items.length > 0 && (
-        <dl className="flex min-w-0 flex-wrap gap-x-7 gap-y-3">
+        <dl className={dense ? 'min-w-0 divide-y divide-border/70' : 'flex min-w-0 flex-wrap gap-x-7 gap-y-3'}>
           {items.map(({ key, label, rows }) => {
             const Icon =
               key === 'schema:cookTime'
@@ -91,8 +99,15 @@ export function ReferenceFacts(
                       ? MapPin
                       : undefined;
             return (
-              <div key={key} className="min-w-0 space-y-0.5">
-                <dt lang={label.lang} className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <div
+                key={key}
+                className={
+                  dense
+                    ? 'grid min-w-0 items-baseline gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'
+                    : 'min-w-0 max-w-full space-y-0.5'
+                }
+              >
+                <dt lang={label.lang} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground wrap-anywhere">
                   {Icon && <Icon aria-hidden className="size-4" />}
                   {label.text}
                 </dt>
@@ -108,7 +123,7 @@ export function ReferenceFacts(
                       rows
                         .slice(0, n)
                         .map((row) => (
-                          <CandidateValue key={row.id} snak={row} related={related} locale={locale} link={link} />
+                          <CandidateValue key={row.id} snak={row} related={related} locale={locale} link={referenceLink} />
                         ))
                     }
                   </SubjectListPreview>

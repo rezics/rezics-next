@@ -1,36 +1,23 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { publicationReturnForPlace } from '../threads/publication-return';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { House, Inbox, Library, LogIn, Plus } from 'lucide-react';
+import { House, Inbox, LayoutGrid, Library, LogIn, MessagesSquare, Plus, UserPlus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
 import { UnreadBadgeView, useInboxUnreadCount, type UnreadCount } from '../inbox';
 import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { websiteSignUpHref } from '../session/return-target';
 import type { SessionState } from '../session/state';
-import { NavigationEntries } from './navigation-view';
+import { NavigationEntries, NavigationLink } from './navigation-view';
 import { navigationPathMatches, navigationPathname } from './navigation';
 import { ShellPathLink } from './path-link';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
 
 type Session = SessionState | 'unknown';
-function usePhoneUnread(session: Session) {
-  const query = useInboxUnreadCount();
-  return { ...query, data: session === 'signed-in' ? query.data : undefined };
-}
-export function PhoneUnreadDotView({ data, failed = false }: { data?: UnreadCount | undefined; failed?: boolean }) {
-  return !failed && data?.signedIn && data.state === 'ready' && (data.count > 0 || data.capped) ? (
-    <span
-      aria-label={m.shell_new_activity()}
-      className="absolute end-1 top-1 size-2 rounded-full bg-primary ring-2 ring-background"
-    />
-  ) : null;
-}
-export function PhoneUnreadDot({ session }: { session: Session }) {
-  const { data, isError } = usePhoneUnread(session);
-  return session === 'signed-in' ? <PhoneUnreadDotView data={data} failed={isError} /> : null;
-}
 export const phoneTabClass =
-  'ui-touch-target relative flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center text-xs leading-tight wrap-anywhere font-medium text-muted-foreground outline-none transition-colors duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
+  'ui-touch-target relative flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1 text-center text-xs leading-tight wrap-anywhere font-medium text-muted-foreground outline-none transition-colors duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
 type CreationMenuState = {
   pathname: string;
   session: Session;
@@ -63,31 +50,34 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
           <LogIn aria-hidden="true" />
           <span className="min-w-0">{m.account_sign_in()}</span>
         </a>
+        {session === 'signed-out' && returnTo && (
+          <a className="ui-menu-row" href={websiteSignUpHref(returnTo)}>
+            <UserPlus aria-hidden="true" />
+            <span className="min-w-0">{m.account_action_create_account()}</span>
+          </a>
+        )}
       </div>
     );
+  const locale = getLocale();
+  const searchStr = returnTo?.includes('?') ? returnTo.slice(returnTo.indexOf('?')) : '';
+  const discussionReturn = publicationReturnForPlace(returnTo, PAGE_GLOBAL_CONTEXT, locale) ?? `/${locale}/discussions`;
   return (
     <div className="ui-menu-list grid min-w-0 gap-1">
-      <NavigationEntries context={{ locale: getLocale(), pathname }} session={session} kind="creation">
+      <NavigationEntries context={{ locale, pathname, searchStr }} session={session} kind="creation">
         {(entry) => {
-          const Icon = entry.icon;
-          if (entry.unavailable)
+          if (entry.id === 'shell.global-discussion') {
+            const search = { returnTo: discussionReturn };
             return (
-              <span role="link" aria-disabled="true" className="ui-menu-row text-muted-foreground">
-                {Icon && <Icon aria-hidden="true" />}
-                <span className="min-w-0">{entry.label}</span>
-              </span>
+              <NavigationLink
+                entry={{ ...entry, href: `${entry.href}?${new URLSearchParams(search)}` }}
+                locale={locale}
+                clientRoute
+                search={search}
+                menu
+              />
             );
-          return (
-            <ShellPathLink
-              path={/[?#]/.test(entry.path) ? undefined : entry.path}
-              href={entry.href}
-              className="ui-menu-row"
-              aria-current={entry.current ? 'page' : undefined}
-            >
-              {Icon && <Icon aria-hidden="true" />}
-              <span className="min-w-0">{entry.label}</span>
-            </ShellPathLink>
-          );
+          }
+          return <NavigationLink entry={entry} locale={locale} clientRoute menu />;
         }}
       </NavigationEntries>
       <p className="hidden p-3 text-sm text-muted-foreground only:block">{m.shell_creation_unavailable()}</p>
@@ -105,18 +95,16 @@ export function shellSignInHref(pathname: string, returnTo?: string): string {
 /** Both responsive Inbox affordances share the localized destination and current-page policy. */
 export function ShellInboxLink({
   pathname,
-  signInHref,
   ...anchor
 }: Omit<ComponentProps<typeof ShellPathLink>, 'href' | 'path' | 'aria-current'> & {
   pathname: string;
-  signInHref?: string | undefined;
 }) {
   const locale = getLocale();
   return (
     <ShellPathLink
       {...anchor}
-      path={signInHref === undefined ? '/inbox' : undefined}
-      href={signInHref ?? `/${locale}/inbox`}
+      path="/inbox"
+      href={`/${locale}/inbox`}
       aria-current={navigationPathMatches({ locale, pathname }, '/inbox', 'prefix') ? 'page' : undefined}
     />
   );
@@ -143,25 +131,11 @@ export function PhoneNavigationView({
   const nonce = useShellStyleNonce();
   const navigationContext = { locale, pathname };
   const signedInSession = session === 'signed-in';
-  const signIn = shellSignInHref(pathname, returnTo);
-  const inboxContent = (
-    <>
-      <span className="relative">
-        <Inbox aria-hidden="true" className="size-3.5 shrink-0" />
-        {signedInSession && (
-          <span className="absolute -end-4 -top-2">
-            <UnreadBadgeView data={unread} failed={failed ?? false} />
-          </span>
-        )}
-      </span>
-      <span>{m.nav_inbox()}</span>
-    </>
-  );
   return (
     <nav
       data-phone-navigation
       aria-label={m.shell_phone_tabs()}
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-stretch gap-1 border-t border-border/60 bg-background/95 px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-stretch gap-0.5 border-t border-border/60 bg-background/95 px-1 pt-1 pb-[max(.25rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
     >
       <ShellPathLink
         className={phoneTabClass}
@@ -169,7 +143,7 @@ export function PhoneNavigationView({
         href={`/${locale}`}
         aria-current={navigationPathMatches(navigationContext, '/', 'exact') ? 'page' : undefined}
       >
-        <House aria-hidden="true" className="size-3.5 shrink-0" />
+        <House aria-hidden="true" className="size-4 shrink-0" />
         <span>{m.nav_home()}</span>
       </ShellPathLink>
       {signedInSession && library ? (
@@ -177,21 +151,21 @@ export function PhoneNavigationView({
           className={phoneTabClass}
           path="/library"
           href={`/${locale}/library`}
-          aria-current={
-            navigationPathMatches(navigationContext, '/library', 'prefix') ||
-            navigationPathMatches(navigationContext, '/collections', 'prefix')
-              ? 'page'
-              : undefined
-          }
+          aria-current={navigationPathMatches(navigationContext, '/library', 'prefix') ? 'page' : undefined}
         >
-          <Library aria-hidden="true" className="size-3.5 shrink-0" />
+          <Library aria-hidden="true" className="size-4 shrink-0" />
           <span>{m.nav_library()}</span>
         </ShellPathLink>
       ) : (
-        <span className={phoneTabClass} role="link" aria-disabled="true">
-          <Library aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{m.nav_library()}</span>
-        </span>
+        <ShellPathLink
+          className={phoneTabClass}
+          path="/discover"
+          href={`/${locale}/discover`}
+          aria-current={navigationPathMatches(navigationContext, '/discover', 'exact') ? 'page' : undefined}
+        >
+          <LayoutGrid aria-hidden="true" className="size-4 shrink-0" />
+          <span>{m.library_browse()}</span>
+        </ShellPathLink>
       )}
       <ShellCreationMenu
         pathname={pathname}
@@ -200,43 +174,44 @@ export function PhoneNavigationView({
         trigger={
           <Button
             type="button"
+            data-phone-create
             variant="ghost"
             className={`${phoneTabClass} h-auto shrink whitespace-normal`}
           >
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
-              <Plus aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
+              <Plus aria-hidden="true" className="size-4 shrink-0" />
             </span>
             <span>{m.shell_create()}</span>
           </Button>
         }
       />
-      {session === 'unknown' || session === 'unavailable' ? (
-        <span
-          data-phone-inbox-js
-          role="link"
-          aria-disabled="true"
-          aria-busy={session === 'unknown' || undefined}
-          className={phoneTabClass}
-        >
-          {inboxContent}
-          <span className="sr-only">
-            {session === 'unknown' ? m.candidate_loading() : m.shell_account_unavailable()}
+      {signedInSession ? (
+        <ShellInboxLink className={phoneTabClass} pathname={pathname}>
+          <span className="relative">
+            <Inbox aria-hidden="true" className="size-4 shrink-0" />
+            <span className="absolute -end-4 -top-2">
+              <UnreadBadgeView data={unread} failed={failed ?? false} />
+            </span>
           </span>
-        </span>
-      ) : (
-        <ShellInboxLink
-          data-phone-inbox-js
-          className={phoneTabClass}
-          pathname={pathname}
-          signInHref={signedInSession ? undefined : signIn}
-        >
-          {inboxContent}
+          <span>{m.nav_inbox()}</span>
         </ShellInboxLink>
+      ) : (
+        <ShellPathLink
+          className={phoneTabClass}
+          path="/discussions"
+          href={`/${locale}/discussions`}
+          aria-current={navigationPathMatches(navigationContext, '/discussions', 'prefix') ? 'page' : undefined}
+        >
+          <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
+          <span>{m.board_directory_discussion()}</span>
+        </ShellPathLink>
       )}
-      <a data-phone-inbox-fallback className={`${phoneTabClass} hidden`} href={`/${locale}/inbox`}>
-        <Inbox aria-hidden="true" className="size-3.5 shrink-0" />
-        <span>{m.nav_inbox()}</span>
-      </a>
+      {!signedInSession && (
+        <a data-phone-inbox-fallback className={`${phoneTabClass} hidden`} href={`/${locale}/inbox`}>
+          <Inbox aria-hidden="true" className="size-4 shrink-0" />
+          <span>{m.nav_inbox()}</span>
+        </a>
+      )}
       <div data-phone-you-js className="contents">
         {account}
       </div>
@@ -246,7 +221,7 @@ export function PhoneNavigationView({
       <noscript>
         <style nonce={nonce}>
           {
-            '[data-phone-you-js],[data-phone-inbox-js]{display:none!important}[data-phone-you-fallback],[data-phone-inbox-fallback]{display:flex!important}'
+            '[data-phone-you-js],[data-phone-create]{display:none!important}[data-phone-you-fallback],[data-phone-inbox-fallback]{display:flex!important}'
           }
         </style>
       </noscript>
@@ -265,7 +240,7 @@ export function PhoneNavigation({
   account: ReactNode;
 }) {
   const library = useOperation('library_entry.list');
-  const unread = usePhoneUnread(session);
+  const unread = useInboxUnreadCount();
   return (
     <PhoneNavigationView
       pathname={pathname}
