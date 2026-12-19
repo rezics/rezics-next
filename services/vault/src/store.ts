@@ -32,7 +32,14 @@ export class Query {
   }
 }
 
-export type Session = { tx: Query; actor: string; device: string; changed: Set<string>; revokedDevice?: string };
+export type Session = {
+  tx: Query;
+  actor: string;
+  device: string;
+  changed: Set<string>;
+  revokedDevice?: string;
+  delegated?: boolean;
+};
 export type Vault = Pick<Directory, 'id' | 'owner' | 'head' | 'epoch' | 'destroyKey'> & { destroyed: boolean };
 
 export async function enter(tx: Query, account: string, device: string, profile?: Profile) {
@@ -85,6 +92,7 @@ export async function rewrap({ tx, actor, changed }: Session, previous: string, 
     next,
   );
   requireThat(result, 409);
+  await tx.rows('DELETE FROM vault_recovery_requests WHERE profile=$1', actor);
   changed.add(actor);
   return { ok: true };
 }
@@ -95,6 +103,13 @@ export async function revokeDevice(s: Session, target: string) {
   requireThat(
     await tx.first('UPDATE vault_devices SET revoked=true WHERE profile=$1 AND id=$2 RETURNING id', actor, target),
     404,
+  );
+  await tx.rows('UPDATE vault_trust SET disabled=true WHERE profile=$1 AND device=$2', actor, target);
+  await tx.rows(
+    `DELETE FROM vault_recovery_requests WHERE profile=$1 AND (device=$2 OR authority IN
+    (SELECT id FROM vault_trust WHERE profile=$1 AND device=$2))`,
+    actor,
+    target,
   );
   await tx.rows(
     'DELETE FROM vault_pairing WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',

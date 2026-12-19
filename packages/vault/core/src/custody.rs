@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
 use super::Result;
+mod transfer;
 
 type Key = Zeroizing<[u8; 32]>;
 

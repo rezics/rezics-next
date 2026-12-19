@@ -388,7 +388,7 @@ export async function synchronize(
   // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
-  const { profile: identity, devices, directories: known } = await api.request<SyncOverview>('/sync');
+  const { profile: identity, devices, directories: known, recovery } = await api.request<SyncOverview>('/sync');
   await syncPassword(next, identity, api, unlocked);
   const publish = unlocked ? next.replicas.filter((r) => !r.published) : [];
   for (const r of publish) {
@@ -466,5 +466,5 @@ export async function synchronize(
         r.pending.length !== old.pending.length
       );
     });
-  return { next, devices, dirty, error: failures[0] };
+  return { next, devices, recovery, dirty, error: failures[0] };
 }

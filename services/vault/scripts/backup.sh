@@ -35,19 +35,20 @@ root=$(cd "$2" && pwd -P)
 snapshot=$(mktemp -d "$root/vault-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
 # A scheduler can copy a directory only after the checksum file appears. Never replace an older copy.
 set -- pg_dump --no-password --format=custom --no-owner --no-acl \
-    --exclude-table-data=public.vault_sessions --exclude-table-data=public.vault_pairing
+    --exclude-table-data=public.vault_sessions --exclude-table-data=public.vault_pairing \
+    --exclude-table-data=public.vault_recovery_requests
 if [ "$mode" = compose ]; then
     set -- "$@" -U vault -d vault
 fi
 postgres_tool "$@" >"$snapshot/vault.dump"
 postgres_tool pg_restore --list <"$snapshot/vault.dump" >"$snapshot/contents"
-for relation in vault_profiles vault_devices vaults vault_grants vault_commits vault_revisions vault_boxes vault_erasures vault_journal vault_audit; do
+for relation in vault_profiles vault_devices vaults vault_grants vault_commits vault_revisions vault_boxes vault_erasures vault_journal vault_audit vault_trust vault_emergency vault_emergency_audit vault_takeovers; do
     if ! grep -Fq " TABLE DATA public $relation " "$snapshot/contents"; then
         echo 'Missing a required Vault table in the archive.' >&2
         exit 1
     fi
 done
-if grep -Eq ' TABLE DATA public vault_(sessions|pairing) ' "$snapshot/contents"; then
+if grep -Eq ' TABLE DATA public vault_(sessions|pairing|recovery_requests) ' "$snapshot/contents"; then
     echo 'Unexpected session data in the archive.' >&2
     exit 1
 fi

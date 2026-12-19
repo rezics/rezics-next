@@ -90,6 +90,11 @@ export const input = {
     Compile(T.Object({ id: uuid, publicKey: key, signingKey: key, wrappedKey, recovery: bytes(72) }, closed)),
   ),
   key: validate(Compile(T.Object({ previous: wrappedKey, wrappedKey }, closed))),
+  trust: validate(Compile(T.Object({ id: uuid, device: uuid, verifier: key, proof: bytes(64) }, closed))),
+  requestKey: validate(Compile(T.Object({ id: uuid, publicKey: key }, closed))),
+  deviceApproval: validate(Compile(T.Object({ authority: uuid, box, proof: bytes(64) }, closed))),
+  delegation: validate(Compile(T.Object({ box, proof: bytes(64) }, closed))),
+  replacement: validate(Compile(T.Object({ previous: wrappedKey, wrappedKey, proof: bytes(64) }, closed))),
   label: validate(
     Compile(
       T.Object(

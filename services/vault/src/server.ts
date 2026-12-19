@@ -21,6 +21,8 @@ import { changes } from './changes.ts';
 import { commit, membership, push } from './history.ts';
 import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
+import * as trusted from './trusted.ts';
+import { delegatedAccount, releaseKey, resetByContact } from './takeover.ts';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
 pool.on('error', () => console.error('Vault lost an idle database connection.'));
@@ -75,7 +77,7 @@ function stop(): never {
 
 async function authorized<T>(
   request: Request,
-  work: (s: Session, identity: Identity) => T | Promise<T>,
+  work: (s: Session, identity: Identity, digest: string) => T | Promise<T>,
   body?: unknown,
   profile?: Profile,
 ): Promise<T> {
@@ -86,20 +88,33 @@ async function authorized<T>(
   let discard = false;
   try {
     await db.query('BEGIN');
+    const url = new URL(request.url);
+    const delegation = credentials.delegation;
+    if (delegation) requireThat(!profile && !/^\/v1\/(?:recovery|takeovers|emergency)(?:\/|$)/.test(url.pathname), 403);
+    const account = delegation
+      ? await delegatedAccount(tx, delegation, credentials.account, credentials.device)
+      : credentials.account;
     const { session, identity }: { session: Session; identity: Identity } = await enter(
       tx,
-      credentials.account,
+      account,
       credentials.device,
       profile,
     );
-    if (request.method !== 'GET') {
+    if (delegation) {
+      session.delegated = true;
+      identity.account = credentials.account;
+    }
+    // Both endpoints are scoped to this exact account-approved session. Neither
+    // can authorize a transfer or change any vault content or password.
+    const locked =
+      request.method === 'POST' && (url.pathname === '/v1/recovery/request' || url.pathname === '/v1/recovery/cancel');
+    if (request.method !== 'GET' && !locked) {
       const signature = request.headers.get('X-Vault-Proof');
       requireThat(signature && signature.length === 88, 403);
-      const url = new URL(request.url);
       const message = await mutationMessage(session.device, request.method, url.pathname + url.search, body);
       await verifySignature(identity.signingKey, signature, message);
     }
-    const result = await work(session, identity);
+    const result = await work(session, identity, credentials.digest);
     await db.query('COMMIT');
     for (const listener of subscribers) {
       if (!session.changed.has(listener.actor)) continue;
@@ -162,9 +177,38 @@ const app = new Elysia()
       profile,
       directories: await directories(s),
       devices: await devices(s),
+      recovery: s.delegated ? { trusted: [], requests: [] } : await trusted.recoveryInbox(s),
     })),
   )
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
+  .put('/v1/recovery/trust', ({ request, body }) => authorized(request, (s, i) => trusted.enroll(s, i, body), body))
+  .delete('/v1/recovery/trust/:id', ({ request, params }) =>
+    authorized(request, (s) => trusted.disable(s, input.id(params.id))),
+  )
+  .post('/v1/recovery/request', ({ request, body }) =>
+    authorized(request, (s, _, digest) => trusted.ask(s, digest, body), body),
+  )
+  .post('/v1/recovery/cancel', ({ request, body }) =>
+    authorized(request, (s, _, digest) => trusted.cancel(s, input.id((body as { id?: unknown })?.id), digest), body),
+  )
+  .get('/v1/recovery/request/:id', ({ request, params }) =>
+    authorized(request, async (s, _, digest) => ({ delivery: await trusted.delivery(s, input.id(params.id), digest) })),
+  )
+  .delete('/v1/recovery/request/:id', ({ request, params }) =>
+    authorized(request, (s) => trusted.cancel(s, input.id(params.id))),
+  )
+  .put('/v1/recovery/request/:id', ({ request, params, body }) =>
+    authorized(request, (s, i) => trusted.approve(s, i, input.id(params.id), body), body),
+  )
+  .post('/v1/recovery/request/:id/complete', ({ request, params, body }) =>
+    authorized(request, (s, _, digest) => trusted.complete(s, input.id(params.id), digest, body), body),
+  )
+  .post('/v1/takeovers/:id', ({ request, params, body }) =>
+    authorized(request, (s) => releaseKey(s, input.id(params.id)), body),
+  )
+  .put('/v1/takeovers/:id/key', ({ request, params, body }) =>
+    authorized(request, (s) => resetByContact(s, input.id(params.id), body), body),
+  )
   .put('/v1/profile', ({ request, body }) => authorized(request, (_, identity) => identity, body, input.profile(body)))
   .put('/v1/profile/key', ({ request, body }) =>
     authorized(
@@ -277,7 +321,8 @@ async function start() {
   if (process.env.VAULT_RECOVER === '1') {
     // A snapshot may predate both a device revocation and a change of sharing scope.
     await lease.query(`
-      TRUNCATE vault_sessions,vault_pairing;
+      TRUNCATE vault_sessions,vault_pairing,vault_recovery_requests;
+      UPDATE vault_trust SET disabled=true;
       DELETE FROM vault_grants g USING vaults v WHERE g.vault=v.id AND g.recipient<>v.owner;
       UPDATE vaults SET epoch=epoch+1 WHERE NOT destroyed;
     `);

@@ -105,3 +105,25 @@ CREATE TABLE IF NOT EXISTS vault_journal (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     installation uuid NOT NULL
 );
+
+-- Disabled ids remain spent. An old enrollment cannot reactivate after a revocation.
+CREATE TABLE IF NOT EXISTS vault_trust (
+    id uuid PRIMARY KEY,
+    profile uuid NOT NULL,
+    device uuid NOT NULL,
+    verifier text NOT NULL,
+    proof text NOT NULL,
+    disabled boolean NOT NULL DEFAULT false,
+    FOREIGN KEY (profile, device) REFERENCES vault_devices,
+    UNIQUE (profile, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS vault_one_trust ON vault_trust(profile,device) WHERE NOT disabled;
+
+-- The emergency invitation owns the transfer. Deleting it revokes future delegation.
+CREATE TABLE IF NOT EXISTS vault_takeovers (
+    emergency uuid PRIMARY KEY REFERENCES vault_emergency ON DELETE CASCADE,
+    envelope text,
+    proof text,
+    completed timestamptz,
+    CHECK ((completed IS NULL) = (envelope IS NOT NULL AND proof IS NOT NULL))
+);

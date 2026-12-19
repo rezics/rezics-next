@@ -13,6 +13,9 @@ export type Disk = {
   version: 1;
   profile?: Profile;
   device: string;
+  // Bound to this installation. Never included in portable archives.
+  trust?: { id: string; protected: string; server: string };
+  delegation?: string;
   replicas: Replica[];
   unsent?: { directory: Directory; batches: Batch[] }[];
   server?: string;

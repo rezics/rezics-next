@@ -1,5 +1,5 @@
 import type { Device, Directory, Member } from './protocol';
-import type { Profile } from './protocol';
+import type { Profile, RecoveryInbox } from './protocol';
 export * from './protocol';
 export type Recipient = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
 export const itemKinds = [
@@ -89,6 +89,10 @@ export type State = {
   transfer?: Transfer;
   pending: number;
   devices: KnownDevice[];
+  recovery?: RecoveryInbox;
+  enrolled?: string;
+  delegation?: string;
+  assistance?: { code: string; expires: string; device: string; server: string };
 };
 export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
 export interface Client {
@@ -104,7 +108,19 @@ export interface Client {
   forget(password: string): Promise<void>;
   lock(): Promise<void>;
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
-  startLogin(server: string, purpose?: 'refresh'): Promise<{ url: string; code: string }>;
+  startLogin(
+    server: string,
+    purpose?: 'refresh' | 'assist',
+    delegation?: string,
+  ): Promise<{ url: string; code: string }>;
+  enroll(master: string, passphrase: string): Promise<void>;
+  disableTrust(id: string): Promise<void>;
+  approveRequest(id: string, comparison: string, passphrase: string): Promise<void>;
+  denyRequest(id: string): Promise<void>;
+  checkAssistance(): Promise<boolean>;
+  finishAssistance(newPassword: string): Promise<void>;
+  cancelAssistance(): void;
+  takeOver(id: string, owner: string, current: string, next: string): Promise<'reset' | 'already-reset'>;
   cancelLogin(): void;
   finishLogin(): Promise<'pending' | 'unlock' | 'connected' | 'password'>;
   disconnect(): Promise<void>;

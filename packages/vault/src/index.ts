@@ -10,6 +10,17 @@ import { ExternalChange, Store, fresh, type Disk } from './storage';
 import { endpoint, path, Refused, Remote, synchronize } from './sync';
 import { project, at } from './history';
 import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
+import { identifier } from './content';
+import { takeOver } from './takeover';
+import {
+  askDevice,
+  approveDevice,
+  cancelRequest,
+  getApproval,
+  receiveDevice,
+  trustDevice,
+  type Assistance,
+} from './trusted';
 export * from './client';
 export { Refused } from './sync';
 export { restorable } from './operations';
@@ -41,10 +52,15 @@ export async function connect(host: Platform): Promise<Client> {
     api: Remote;
     ticket: string;
     refresh?: Disk;
+    assist?: boolean;
+    delegation?: string;
     approved?: { account: string; server: Remote };
     checking?: ReturnType<Client['finishLogin']>;
   };
   let pairing: Pairing | undefined;
+  let assistance: Assistance | undefined;
+  let recovery: State['recovery'];
+  let completing = false;
   let working: Promise<void> | undefined;
   let requested = false;
   let alarm: { at: number; timer: ReturnType<typeof setTimeout> } | undefined;
@@ -85,6 +101,12 @@ export async function connect(host: Platform): Promise<Client> {
       transfer: status === 'syncing' ? transfer : undefined,
       signedIn: !!api || !!store.state.ticket,
       devices: unlocked ? devices : [],
+      recovery: unlocked ? recovery : undefined,
+      delegation: store.state.delegation,
+      enrolled: unlocked && store.state.trust?.server === server ? store.state.trust?.id : undefined,
+      assistance: assistance
+        ? { code: assistance.code, expires: assistance.request.expires, device, server: assistance.server.server }
+        : undefined,
       pending: server ? pending : 0,
       status,
       error,
@@ -212,6 +234,7 @@ export async function connect(host: Platform): Promise<Client> {
     api?.controller.abort();
     api = undefined;
     devices = [];
+    recovery = undefined;
   }
   async function cycle() {
     const server = connection;
@@ -260,7 +283,10 @@ export async function connect(host: Platform): Promise<Client> {
         requested = true;
         return;
       }
-      if (entered === generation) devices = known;
+      if (entered === generation) {
+        devices = known;
+        recovery = unlocked ? result.recovery : undefined;
+      }
       if (result.dirty || store.resuming) {
         await write(source, result.next, true);
         await render();
@@ -414,7 +440,7 @@ export async function connect(host: Platform): Promise<Client> {
       const info = await attempt.api.request<{ pending: true } | { account: string; token: string }>(
         '/login/finish',
         'POST',
-        { ticket: attempt.ticket },
+        { ticket: attempt.ticket, delegation: attempt.delegation },
       );
       if ('pending' in info) return 'pending';
       const server = new Remote(attempt.api.server, attempt.api.device, info.token, host);
@@ -441,7 +467,8 @@ export async function connect(host: Platform): Promise<Client> {
       }
       if (!(e instanceof Refused && e.status === 404)) throw e;
       if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
-      if (!source.profile) throw Error('No synced Vault found. Check the server and sign in with the original account.');
+      if (!source.profile || attempt.assist || attempt.delegation)
+        throw Error('No synced Vault found. Check the server and sign in with the original account.');
       if (source.replicas.some((r) => r.published))
         throw Error('The original server profile is missing. Your local copy is safe.');
       await server.request('/profile', 'PUT', active());
@@ -451,9 +478,24 @@ export async function connect(host: Platform): Promise<Client> {
     if (account !== approvedAccount || (source.profile && !sameProfile(source.profile, profile)))
       throw Error('This account has a different Vault profile. Back up the local profile before switching.');
 
+    if (attempt.assist) {
+      if (unlocked || source.passwordChange || source.delegation || store.state !== source || pairing !== attempt)
+        throw Error('Start recovery again.');
+      const activeRequest = await askDevice(host, server, account, profile);
+      if (unlocked || store.state !== source || pairing !== attempt) {
+        void cancelRequest(activeRequest).catch(() => {});
+        throw Error('Start recovery again.');
+      }
+      detach();
+      pairing = undefined;
+      assistance = activeRequest;
+      emit();
+      return 'unlock';
+    }
     const next: Disk = {
       ...source,
       account,
+      delegation: attempt.delegation,
       profile: source.profile ?? profile,
       server: server.server,
       ticket: undefined,
@@ -529,6 +571,8 @@ export async function connect(host: Platform): Promise<Client> {
     async lock() {
       generation++;
       client.cancelLogin();
+      client.cancelAssistance();
+      recovery = undefined;
       unlocked = false;
       cache = new WeakMap();
       views = [];
@@ -552,16 +596,27 @@ export async function connect(host: Platform): Promise<Client> {
       emit();
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
-    async startLogin(address, purpose) {
+    async startLogin(address, purpose, delegation) {
       client.cancelLogin();
       const url = endpoint(address);
+      const d = store.state;
+      if (delegation && (!identifier(delegation) || d.profile || purpose))
+        throw Error('Enter the delegation ID on an empty installation.');
+      if (purpose === 'assist' && (unlocked || d.delegation || d.passwordChange || assistance || completing))
+        throw Error('Use your local password or recovery code before requesting help.');
       if (store.state.server && store.state.server !== url) throw Error('Disconnect the current server first.');
       const refresh = purpose === 'refresh' ? store.state : undefined;
       if (refresh) {
         if (url !== refreshServer()) throw Error('Use the original server to refresh this device.');
-      } else if (store.state.profile) active();
+      } else if (store.state.profile && purpose !== 'assist') active();
       const starter = new Remote(url, store.state.device);
-      pairing = { api: starter, ticket: '', refresh };
+      pairing = {
+        api: starter,
+        ticket: '',
+        refresh,
+        assist: purpose === 'assist',
+        delegation: d.delegation ?? delegation,
+      };
       const {
         url: approval,
         code,
@@ -583,6 +638,97 @@ export async function connect(host: Platform): Promise<Client> {
       return (attempt.checking ??= finishPairing(attempt).finally(() => {
         delete attempt.checking;
       }));
+    },
+    async enroll(master, passphrase) {
+      active();
+      checkPassword(passphrase);
+      const source = store.state,
+        server = remote(),
+        started = generation;
+      const trust = await trustDevice(host, server, source, master, passphrase);
+      try {
+        if (
+          started !== generation ||
+          server !== api ||
+          store.state.device !== source.device ||
+          store.state.profile?.id !== source.profile?.id
+        )
+          throw Error('The active installation changed. Enroll again.');
+        await persist(store.state, { ...store.state, trust });
+      } catch (error) {
+        await server.request('/recovery/trust/' + trust.id, 'DELETE').catch(() => {});
+        throw error;
+      }
+      await synchronizeNow();
+    },
+    async disableTrust(id) {
+      active();
+      await remote().request('/recovery/trust/' + encodeURIComponent(id), 'DELETE');
+      if (store.state.trust?.id === id) await persist(store.state, { ...store.state, trust: undefined });
+      await synchronizeNow();
+    },
+    async approveRequest(id, code, passphrase) {
+      active();
+      if (!recovery) throw Error('Sync and try again.');
+      await approveDevice(host, remote(), store.state, recovery, id, code, passphrase);
+      await synchronizeNow();
+    },
+    async denyRequest(id) {
+      active();
+      await remote().request('/recovery/request/' + encodeURIComponent(id), 'DELETE');
+      await synchronizeNow();
+    },
+    async checkAssistance() {
+      if (!assistance) throw Error('Start recovery again.');
+      return !!(await getApproval(assistance));
+    },
+    cancelAssistance() {
+      const a = assistance;
+      if (!a) return;
+      assistance = undefined;
+      void host.endTransfer().catch(() => {});
+      void cancelRequest(a)
+        .catch(() => {})
+        .finally(() => releaseApproval(a.server));
+      emit();
+      reconnect();
+    },
+    async finishAssistance(password) {
+      checkPassword(password);
+      const a = assistance,
+        before = store.state;
+      if (!a || unlocked || completing || before.passwordChange) throw Error('Start recovery again.');
+      completing = true;
+      const started = ++generation;
+      const valid = () => assistance === a && generation === started && store.state === before && !unlocked;
+      try {
+        const delivery = await getApproval(a);
+        if (!delivery) throw Error('Wait for approval on the other device.');
+        const profile = await receiveDevice(host, a, delivery, password, valid);
+        if (!valid()) throw Error('Vault changed. Sign in with the new password.');
+        for (const r of before.replicas) await verifyDirectory(host, profile, r.directory);
+        const next: Disk = { ...before, profile, account: a.account, server: a.server.server };
+        await saveTicket(a.server, next);
+        if (!valid()) throw Error('Vault changed. Sign in with the new password.');
+        await write(before, next);
+        if (generation !== started || assistance !== a) throw Error('Unlock with the new password.');
+        assistance = undefined;
+        unlocked = true;
+        await render();
+        if (generation === started) watch(a.server);
+      } catch (e) {
+        if (started === generation) await client.lock();
+        throw e;
+      } finally {
+        completing = false;
+      }
+    },
+    async takeOver(id, owner, current, next) {
+      checkPassword(next);
+      if (current === next) throw Error('Choose a different password for the recovered profile.');
+      const outcome = await takeOver(host, remote(), active(), id, owner, current, next);
+      await synchronizeNow();
+      return outcome;
     },
     async disconnect() {
       const prior = api;
