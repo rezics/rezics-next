@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -415,9 +416,9 @@ function ReadingPreview({ ids, draft, confirmed }: { ids: string; draft: Reading
   const draftPreview = !sameReading(draft, confirmed);
   const values = draftPreview ? draft : confirmed;
   return (
-    <figure className="min-w-0 max-w-full rounded-xl bg-muted/40 p-4 sm:p-5" aria-labelledby={`${ids}-preview`}>
-      <figcaption id={`${ids}-preview`} className="min-w-0 max-w-full text-base font-semibold wrap-anywhere">
-        {m.settings_reading_preview_legend()}
+    <figure className="min-w-0 max-w-full" aria-labelledby={`${ids}-preview`}>
+      <figcaption id={`${ids}-preview`} className="min-w-0 text-muted-foreground wrap-anywhere">
+        {m.settings_reading_text()}
       </figcaption>
       <p
         className={`mt-2 inline-flex max-w-full rounded-full px-2.5 py-1 text-sm font-medium wrap-anywhere ${
@@ -627,12 +628,7 @@ export function ReadingCard({
               {m.settings_reading_read_only_text()}
             </AlertDescription>
           </Alert>
-        ) : (
-          <ContentSectionDescription className="min-w-0 max-w-full wrap-anywhere">
-            {m.settings_reading_text()}
-          </ContentSectionDescription>
-        )}
-        {choicesReady && ownerMayChange ? (
+        ) : choicesReady ? (
           <ContentSectionDescription className="min-w-0 max-w-full wrap-anywhere">
             {m.settings_automatic_save_help()}
           </ContentSectionDescription>
@@ -640,142 +636,139 @@ export function ReadingCard({
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-5 sm:space-y-6">
         {choicesReady ? (
-          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(18rem,0.92fr)] lg:items-start lg:gap-6">
-            <div className="min-w-0 space-y-4">
-              <div className="min-w-0">
-                <FieldGroup className="min-w-0 gap-6">
-                  <FieldSet className="min-w-0">
-                    <FieldLegend id={`${ids}-spoilers`} className="max-w-full wrap-anywhere">
-                      {m.settings_spoiler_legend()}
-                    </FieldLegend>
-                    <FieldDescription className="min-w-0 max-w-full wrap-anywhere">
-                      {m.settings_spoiler_text()}
-                    </FieldDescription>
-                    <RadioGroup
-                      className="mt-3 grid min-w-0 gap-2"
-                      value={String(state.draft.spoilerLevel)}
-                      disabled={!mayWrite}
-                      onValueChange={(value) =>
-                        void editor.edit({
-                          spoilerLevel: Number(value) as SpoilerLevel,
-                        })
-                      }
-                      aria-labelledby={`${ids}-spoilers`}
-                    >
-                      {levels
-                        .filter((level) => offered.includes(level.value))
-                        .map((level) => (
-                          <FieldLabel
-                            key={level.value}
-                            htmlFor={`${ids}-level-${level.value}`}
-                            className="min-w-0 max-w-full rounded-lg border border-border bg-background p-3 transition-colors hover:bg-muted/50 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2"
-                          >
-                            <Field orientation="horizontal" className="min-w-0 items-start gap-3">
-                              <FieldContent className="min-w-0">
-                                <FieldTitle
-                                  id={`${ids}-level-${level.value}-title`}
-                                  className="max-w-full wrap-anywhere"
-                                >
-                                  {level.title()}
-                                </FieldTitle>
-                                <FieldDescription
-                                  id={`${ids}-level-${level.value}-text`}
-                                  className="min-w-0 max-w-full wrap-anywhere"
-                                >
-                                  {level.text()}
-                                </FieldDescription>
-                              </FieldContent>
-                              <RadioGroupItem
-                                className="mt-1 shrink-0"
-                                id={`${ids}-level-${level.value}`}
-                                value={String(level.value)}
-                                aria-labelledby={`${ids}-level-${level.value}-title`}
-                                aria-describedby={`${ids}-level-${level.value}-text`}
-                              />
-                            </Field>
-                          </FieldLabel>
-                        ))}
-                    </RadioGroup>
-                  </FieldSet>
-                  {suitabilityToggleOffered ? (
-                    <FieldLabel
-                      htmlFor={`${ids}-suitability`}
-                      className="min-w-0 max-w-full rounded-lg border border-border bg-background p-3 transition-colors hover:bg-muted/50 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2"
-                    >
-                      <Field orientation="horizontal" className="min-w-0 items-start gap-3">
-                        <FieldContent className="min-w-0">
-                          <FieldTitle id={`${ids}-suitability-title`} className="max-w-full wrap-anywhere">
-                            {m.settings_suitability_title()}
-                          </FieldTitle>
-                          <FieldDescription id={`${ids}-suitability-text`} className="min-w-0 max-w-full wrap-anywhere">
-                            {m.settings_suitability_text()}
-                          </FieldDescription>
-                        </FieldContent>
-                        <Switch
-                          className="mt-1 shrink-0"
-                          id={`${ids}-suitability`}
-                          checked={state.draft.suitability === 'show'}
-                          disabled={!mayWrite}
-                          onCheckedChange={(checked) => void editor.edit({ suitability: checked ? 'show' : 'blur' })}
-                          aria-labelledby={`${ids}-suitability-title`}
-                          aria-describedby={`${ids}-suitability-text`}
-                        />
-                      </Field>
-                    </FieldLabel>
-                  ) : (
-                    <FieldSet
-                      className="min-w-0"
-                      aria-describedby={`${ids}-suitability-text ${ids}-suitability-availability`}
-                    >
-                      <FieldLegend id={`${ids}-suitability-title`} className="max-w-full wrap-anywhere">
-                        {m.settings_suitability_title()}
-                      </FieldLegend>
-                      <FieldDescription id={`${ids}-suitability-text`} className="min-w-0 max-w-full wrap-anywhere">
-                        {m.settings_suitability_text()}
-                      </FieldDescription>
-                      <p
-                        id={`${ids}-suitability-availability`}
-                        className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere"
-                      >
-                        {m.settings_reading_suitability_single({ choice: suitabilityLabel(offeredImages[0]!) })}
-                      </p>
-                    </FieldSet>
-                  )}
-                </FieldGroup>
-              </div>
-              <div className="min-w-0 space-y-2">
-                {retainedChoices.map((choice, index) => (
-                  <p
-                    key={`${index}:${choice}`}
-                    className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere"
+          <div className="min-w-0 space-y-4">
+            <div className="min-w-0">
+              <FieldGroup className="min-w-0 gap-6">
+                <FieldSet className="min-w-0">
+                  <FieldLegend id={`${ids}-spoilers`} className="max-w-full wrap-anywhere">
+                    {m.settings_spoiler_legend()}
+                  </FieldLegend>
+                  <FieldDescription className="min-w-0 max-w-full wrap-anywhere">
+                    {m.settings_spoiler_text()}
+                  </FieldDescription>
+                  <RadioGroup
+                    className="grid min-w-0 gap-0 divide-y divide-border"
+                    value={String(state.draft.spoilerLevel)}
+                    disabled={!mayWrite}
+                    onValueChange={(value) =>
+                      void editor.edit({
+                        spoilerLevel: Number(value) as SpoilerLevel,
+                      })
+                    }
+                    aria-labelledby={`${ids}-spoilers`}
                   >
-                    {m.settings_reading_retained_choice({ choice })}
-                  </p>
-                ))}
-                {state.knownCurrent && defaults ? (
-                  <p className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere">
-                    {m.settings_reading_effective({
-                      ...readingLabel(state.advice!.reading.effective),
-                      defaultSpoilers: levels[defaults.spoilerLevel]!.title(),
-                      defaultImages:
-                        defaults.suitability === 'blur' ? m.settings_reading_blur() : m.settings_reading_show(),
-                    })}
-                  </p>
-                ) : null}
-              </div>
-              {ownerMayChange && reset && !recovery ? (
-                <Button
-                  className={`${preferenceActionClassName} w-full sm:w-auto`}
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !mayWrite || commandWaiting}
-                  onClick={() => void editor.resetToNativeDefaults()}
+                    {levels
+                      .filter((level) => offered.includes(level.value))
+                      .map((level) => (
+                        <FieldLabel
+                          key={level.value}
+                          htmlFor={`${ids}-level-${level.value}`}
+                          className="min-w-0 max-w-full rounded-sm px-2 py-3 hover:bg-muted/50 focus-within:ring-2 focus-within:ring-ring"
+                        >
+                          <Field orientation="horizontal" className="min-w-0 items-start gap-3">
+                            <FieldContent className="min-w-0">
+                              <FieldTitle
+                                id={`${ids}-level-${level.value}-title`}
+                                className="max-w-full wrap-anywhere"
+                              >
+                                {level.title()}
+                              </FieldTitle>
+                              <FieldDescription
+                                id={`${ids}-level-${level.value}-text`}
+                                className="min-w-0 max-w-full wrap-anywhere"
+                              >
+                                {level.text()}
+                              </FieldDescription>
+                            </FieldContent>
+                            <RadioGroupItem
+                              className="mt-1 shrink-0"
+                              id={`${ids}-level-${level.value}`}
+                              value={String(level.value)}
+                              aria-labelledby={`${ids}-level-${level.value}-title`}
+                              aria-describedby={`${ids}-level-${level.value}-text`}
+                            />
+                          </Field>
+                        </FieldLabel>
+                      ))}
+                  </RadioGroup>
+                </FieldSet>
+                {suitabilityToggleOffered ? (
+                  <FieldLabel
+                    htmlFor={`${ids}-suitability`}
+                    className="min-w-0 max-w-full rounded-sm px-2 py-3 hover:bg-muted/50 focus-within:ring-2 focus-within:ring-ring"
+                  >
+                    <Field orientation="horizontal" className="min-w-0 items-start gap-3">
+                      <FieldContent className="min-w-0">
+                        <FieldTitle id={`${ids}-suitability-title`} className="max-w-full wrap-anywhere">
+                          {m.settings_suitability_title()}
+                        </FieldTitle>
+                        <FieldDescription id={`${ids}-suitability-text`} className="min-w-0 max-w-full wrap-anywhere">
+                          {m.settings_suitability_text()}
+                        </FieldDescription>
+                      </FieldContent>
+                      <Switch
+                        className="mt-1 shrink-0"
+                        id={`${ids}-suitability`}
+                        checked={state.draft.suitability === 'show'}
+                        disabled={!mayWrite}
+                        onCheckedChange={(checked) => void editor.edit({ suitability: checked ? 'show' : 'blur' })}
+                        aria-labelledby={`${ids}-suitability-title`}
+                        aria-describedby={`${ids}-suitability-text`}
+                      />
+                    </Field>
+                  </FieldLabel>
+                ) : (
+                  <FieldSet
+                    className="min-w-0"
+                    aria-describedby={`${ids}-suitability-text ${ids}-suitability-availability`}
+                  >
+                    <FieldLegend id={`${ids}-suitability-title`} className="max-w-full wrap-anywhere">
+                      {m.settings_suitability_title()}
+                    </FieldLegend>
+                    <FieldDescription id={`${ids}-suitability-text`} className="min-w-0 max-w-full wrap-anywhere">
+                      {m.settings_suitability_text()}
+                    </FieldDescription>
+                    <p
+                      id={`${ids}-suitability-availability`}
+                      className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere"
+                    >
+                      {m.settings_reading_suitability_single({ choice: suitabilityLabel(offeredImages[0]!) })}
+                    </p>
+                  </FieldSet>
+                )}
+              </FieldGroup>
+            </div>
+            <div className="min-w-0 space-y-2">
+              {retainedChoices.map((choice, index) => (
+                <p
+                  key={`${index}:${choice}`}
+                  className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere"
                 >
-                  {m.settings_reading_reset()}
-                </Button>
+                  {m.settings_reading_retained_choice({ choice })}
+                </p>
+              ))}
+              {state.knownCurrent && defaults ? (
+                <p className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere">
+                  {m.settings_reading_effective({
+                    ...readingLabel(state.advice!.reading.effective),
+                    defaultSpoilers: levels[defaults.spoilerLevel]!.title(),
+                    defaultImages:
+                      defaults.suitability === 'blur' ? m.settings_reading_blur() : m.settings_reading_show(),
+                  })}
+                </p>
               ) : null}
             </div>
-            <ReadingPreview ids={ids} draft={state.draft} confirmed={state.known} />
+            {ownerMayChange && reset && !recovery ? (
+              <Button
+                className={`${preferenceActionClassName} w-full sm:w-auto`}
+                type="button"
+                variant="outline"
+                disabled={busy || !mayWrite || commandWaiting}
+                onClick={() => void editor.resetToNativeDefaults()}
+              >
+                {m.settings_reading_reset()}
+              </Button>
+            ) : null}
           </div>
         ) : !recovery ? (
           <Alert className="min-w-0 max-w-full">
@@ -794,10 +787,10 @@ export function ReadingCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        <div className="min-w-0 space-y-3 border-t border-border pt-4 sm:pt-5">
+        <div className="min-w-0 space-y-3">
           <div
             aria-live="polite"
-            className={`min-h-5 min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere ${
+            className={`min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere ${
               state.phase === 'saving' || state.phase === 'saved' ? 'rounded-md bg-muted/40 px-3 py-2' : ''
             }`}
           >
@@ -908,6 +901,11 @@ export function ReadingCard({
             </Alert>
           ) : null}
         </div>
+        {choicesReady ? (
+          <NativeDisclosure label={m.settings_reading_preview_legend()}>
+            <ReadingPreview ids={ids} draft={state.draft} confirmed={state.known} />
+          </NativeDisclosure>
+        ) : null}
       </ContentSectionBody>
     </ContentSection>
   );

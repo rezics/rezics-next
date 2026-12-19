@@ -49,6 +49,7 @@ function topics(id: Section, scope: Scope): string[] {
       return scope.personal
         ? [
             m.account_security_settings(),
+            m.settings_account_safety_text(),
             m.account_home_rezics(),
             m.account_developer_console(),
             m.account_sign_out(),
