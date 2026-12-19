@@ -98,7 +98,7 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
-  presentation?: 'book' | 'detail';
+  presentation?: 'book' | 'detail' | 'save';
 };
 
 // The reading or state action takes the primary treatment.
@@ -334,6 +334,7 @@ function SubjectLibrarySlotView({
   collectionLifetime: SlotLifetime;
 }) {
   const reading = useContext(BookReadActionContext);
+  const saveOnly = presentation === 'save';
   const bookLayout = !!presentation || reading !== null;
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
@@ -1772,7 +1773,8 @@ function SubjectLibrarySlotView({
       {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
     </a>
   );
-  const showChooser = data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
+  const showChooser =
+    !saveOnly && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const libraryOptions = (
     <>
       {data.session === 'signed-in' ? (
@@ -1850,7 +1852,7 @@ function SubjectLibrarySlotView({
         </div>
       ) : null}
       {data.restore ? <EntryRestoreFeedback restore={data.restore} locale={locale} /> : null}
-      {entry && data.session === 'signed-in' && data.csrfToken ? (
+      {!saveOnly && entry && data.session === 'signed-in' && data.csrfToken ? (
         <noscript>
           <EntryRemoveForm
             subjectId={subject.id}
@@ -1887,7 +1889,7 @@ function SubjectLibrarySlotView({
                 bookLayout={bookLayout}
                 readAction={readAction}
                 stateOptions={stateOptions}
-                canRemove={entryDeleteAdmitted && removalConflictObservation.current === null}
+                canRemove={!saveOnly && entryDeleteAdmitted && removalConflictObservation.current === null}
                 originKey={entryReviewOrigin}
                 lifetime={entryLifetime}
                 disabled={!hydrated || !data.csrfToken || !entryPutAdmitted}
@@ -2012,7 +2014,7 @@ function SubjectLibrarySlotView({
           <span data-library-entry-state className="min-w-0 break-words [overflow-wrap:anywhere]">
             {entryStateLabel}
           </span>
-          {entryDeleteAdmitted ? (
+          {!saveOnly && entryDeleteAdmitted ? (
             <Exposure operation="library_entry.delete">
               <Button
                 className="ui-control"
@@ -2039,6 +2041,7 @@ function SubjectLibrarySlotView({
       data.session === 'signed-in' &&
       data.entryAvailable &&
       entry &&
+      !saveOnly &&
       historyProvenance &&
       entryHistoryAdmissions.list &&
       entryLifetime.current('library_entry.get', 'library_entry_state_history.list') ? (
@@ -2107,15 +2110,15 @@ function SubjectLibrarySlotView({
         </Button>
       ) : null}
 
-      {!showChooser && libraryOptions}
-      {data.session === 'signed-in' && data.labels === null ? (
+      {!saveOnly && !showChooser && libraryOptions}
+      {!saveOnly && data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">
             {m.library_subject_label_unavailable()}
           </p>
         </Exposure>
       ) : null}
-      {data.session === 'signed-in' && data.labels !== null ? (
+      {!saveOnly && data.session === 'signed-in' && data.labels !== null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <div data-subject-labels className="min-w-0 max-w-full basis-full space-y-2">
             {hydrated && labelListAdmitted && data.provenance && (

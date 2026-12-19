@@ -70,9 +70,10 @@ export function subjectSlotReturnTo(
           if (key === 'node') return validatePageNode(value) !== undefined;
           if (key === 'cursor') return validateViewCursor(value) !== undefined;
         }
-        return path.length === 4 && key === 'slot' && value === 'collections';
+        return path.length === 4 && key === 'slot' && (value === 'collections' || value === 'save');
       });
     target.search = query.length ? `?${query.join('&')}` : '';
+    if (target.searchParams.get('slot') === 'save') target.search = '?slot=save';
     target.hash = '';
     // publicHref already includes the locale in production. Support unprefixed router locations as well.
     if (!isLocale(target.pathname.split('/')[1])) {
