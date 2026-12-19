@@ -12134,6 +12134,7 @@
   "report_unavailable": "檢舉功能暫時無法使用，請稍後再試。",
   "report_verification": "驗證",
   "report_verification_failed": "驗證失敗或已過期。",
+  "report_verification_loading": "正在載入驗證…",
   "report_verification_retry": "重新驗證",
   "reporter_history_actions_hint": "選取一則檢舉，再開啟檢舉狀態查看最新結果。",
   "reporter_history_continuation_unavailable": "無法載入下一頁，請重試。",

@@ -140,7 +140,7 @@ export function Verification({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [round, setRound] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
   const callbacks = useRef<VerificationCallbacks>({ onToken, onStart });
   const configKey = JSON.stringify([config.sitekey, config.scriptUrl, locale]);
   const latestConfigKey = useRef(configKey);
@@ -157,6 +157,7 @@ export function Verification({
     let live = true;
     let api: Turnstile | undefined;
     let widgetId: string | undefined;
+    let resetting = false;
     const lease = acquireScript(config.scriptUrl);
     const current = () =>
       live && activeWidget.current === widget && latestConfigKey.current === configKey && reset.current === resetWidget;
@@ -166,19 +167,22 @@ export function Verification({
     const fail = () => {
       if (!current()) return;
       publishToken('');
-      setFailed(true);
+      setPhase('failed');
     };
     const resetWidget = () => {
       if (!current() || !api || !widgetId) return;
       publishToken('');
       try {
+        resetting = true;
         api.reset(widgetId);
       } catch {
         fail();
+      } finally {
+        resetting = false;
       }
     };
 
-    setFailed(false);
+    setPhase('loading');
     reset.current = resetWidget;
     callbacks.current.onStart();
     publishToken('');
@@ -187,15 +191,19 @@ export function Verification({
       .then((loadedApi) => {
         if (!current() || !container.current) return;
         api = loadedApi;
+        setPhase('ready');
         const id = api.render(container.current, {
           sitekey: config.sitekey,
           language: locale,
           callback: (next) => {
             if (!current()) return;
-            setFailed(!next);
+            setPhase(next ? 'ready' : 'failed');
             publishToken(next);
           },
-          'expired-callback': fail,
+          'expired-callback': () => {
+            // A deliberate reset already cleared the proof. Only independent expiry needs recovery.
+            if (!resetting) fail();
+          },
           'error-callback': fail,
         });
         widgetId = id;
@@ -219,8 +227,11 @@ export function Verification({
 
   return (
     <>
-      <div ref={container} tabIndex={-1} role="group" aria-label={m.report_verification()} />
-      {failed ? (
+      <div ref={container} tabIndex={-1} aria-busy={phase === 'loading'} />
+      {phase === 'loading' ? (
+        <p role="status" className="text-sm text-muted-foreground">{m.report_verification_loading()}</p>
+      ) : null}
+      {phase === 'failed' ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="status">{m.report_verification_failed()}</p>
           <Button

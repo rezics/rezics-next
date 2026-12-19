@@ -12134,6 +12134,7 @@
   "report_unavailable": "举报功能暂时无法使用，请稍后重试。",
   "report_verification": "验证",
   "report_verification_failed": "验证失败或已过期。",
+  "report_verification_loading": "正在加载验证…",
   "report_verification_retry": "重新验证",
   "reporter_history_actions_hint": "选择一条举报，再打开举报状态查看最新结果。",
   "reporter_history_continuation_unavailable": "无法加载下一页，请重试。",

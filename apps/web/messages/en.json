@@ -12134,6 +12134,7 @@
   "report_unavailable": "Reports are temporarily unavailable. Please try again.",
   "report_verification": "Verification",
   "report_verification_failed": "Verification failed or expired.",
+  "report_verification_loading": "Loading verification…",
   "report_verification_retry": "Retry verification",
   "reporter_history_actions_hint": "Select a report, then open its status to check the latest outcome.",
   "reporter_history_continuation_unavailable": "The next page could not be loaded. Try again.",

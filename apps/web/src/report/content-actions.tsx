@@ -157,7 +157,11 @@ function reportLeaseId(lease: OperationLease<'report'> | undefined): number | nu
 function reportContext(kind: ResourceActionTarget['kind'], shareTitle?: string) {
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return m.report_description();
   const label = reportTargetKind(kind);
-  const title = shareTitle?.trim().replace(/^(.{100}).+$/su, '$1…');
+  // Keep long unbroken words from widening the shared dialog on phones.
+  const title = shareTitle
+    ?.trim()
+    .replace(/^(.{100}).+$/su, '$1…')
+    .replace(/([\p{Script=Latin}\d]{18})(?=[\p{Script=Latin}\d])/gu, '$1\u200b');
   const context = title ? `${label} · ${title}` : label;
   return `${context} — ${m.report_description()}`;
 }

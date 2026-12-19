@@ -12134,6 +12134,7 @@
   "report_unavailable": "Meldungen sind vorübergehend nicht verfügbar. Bitte versuche es erneut.",
   "report_verification": "Verifizierung",
   "report_verification_failed": "Die Überprüfung ist fehlgeschlagen oder abgelaufen.",
+  "report_verification_loading": "Überprüfung wird geladen…",
   "report_verification_retry": "Erneut überprüfen",
   "reporter_history_actions_hint": "Wähle eine Meldung aus und öffne ihren Status, um das neueste Ergebnis zu sehen.",
   "reporter_history_continuation_unavailable": "Die nächste Seite konnte nicht geladen werden. Bitte erneut versuchen.",

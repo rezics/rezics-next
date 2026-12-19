@@ -12134,6 +12134,7 @@
   "report_unavailable": "Les signalements sont temporairement indisponibles. Veuillez réessayer.",
   "report_verification": "Vérification",
   "report_verification_failed": "La vérification a échoué ou a expiré.",
+  "report_verification_loading": "Chargement de la vérification…",
   "report_verification_retry": "Relancer la vérification",
   "reporter_history_actions_hint": "Sélectionnez un signalement, puis ouvrez son statut pour consulter le dernier résultat.",
   "reporter_history_continuation_unavailable": "Impossible de charger la page suivante. Réessayez.",

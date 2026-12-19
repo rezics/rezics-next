@@ -12134,6 +12134,7 @@
   "report_unavailable": "일시적으로 신고를 접수할 수 없습니다. 나중에 다시 시도하세요.",
   "report_verification": "인증",
   "report_verification_failed": "인증에 실패했거나 인증이 만료되었습니다.",
+  "report_verification_loading": "인증을 불러오는 중…",
   "report_verification_retry": "다시 인증",
   "reporter_history_actions_hint": "신고를 선택하고 상태를 열어 최신 결과를 확인하세요.",
   "reporter_history_continuation_unavailable": "다음 페이지를 불러오지 못했습니다. 다시 시도해 주세요.",
