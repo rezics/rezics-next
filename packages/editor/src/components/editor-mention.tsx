@@ -1,10 +1,13 @@
 'use client';
 
+import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandItem, CommandList } from '@rezics/ui/shadcn/command';
 import { Extension, type Editor, type Extensions, type NodeViewRendererProps } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { behaviorControlLabels } from './editor-behavior-labels.ts';
+import { menuPlacement, suggestionKey, type MenuPlacement } from './editor-menu-helpers.ts';
 import type { RichTextEditorLabels } from './editor-labels.ts';
 
 export type MentionAccount = { accountId: string; handle: string; name?: string };
@@ -61,7 +64,7 @@ export function mentionExtension(handlers: RefObject<MentionHandlers>, enabled: 
           },
           props: {
             handleKeyDown(view, event) {
-              if (!key.getState(view.state)?.range || event.isComposing) return false;
+              if (!key.getState(view.state)?.range || view.composing || !suggestionKey(event)) return false;
               if (event.key === 'Escape') {
                 view.dispatch(view.state.tr.setMeta(key, { exit: true }).setMeta('addToHistory', false));
                 return true;
@@ -142,7 +145,6 @@ export function withMentionView(
 }
 
 type Open = { range: MentionRange; rect: DOMRect | null; visit: number };
-type MenuPlacement = { left: number; top: number; maxHeight: number; maxWidth: number };
 type LookupAttempt = {
   visit: number;
   range: MentionRange;
@@ -151,42 +153,13 @@ type LookupAttempt = {
   timer: ReturnType<typeof setTimeout> | null;
 };
 
-function menuPlacement(rect: DOMRect, menu: HTMLElement | null, minimumHeight: number): MenuPlacement {
-  const viewport = window.visualViewport;
-  const viewportLeft = viewport?.offsetLeft ?? 0;
-  const viewportTop = viewport?.offsetTop ?? 0;
-  const viewportWidth = Math.max(0, viewport?.width ?? window.innerWidth);
-  const viewportHeight = Math.max(0, viewport?.height ?? window.innerHeight);
-  const horizontalInset = Math.min(8, viewportWidth / 2);
-  const verticalInset = Math.min(8, viewportHeight / 2);
-  const maxWidth = Math.max(0, viewportWidth - horizontalInset * 2);
-  const width = Math.min(256, maxWidth);
-  const left = Math.min(
-    viewportLeft + viewportWidth - horizontalInset - width,
-    Math.max(viewportLeft + horizontalInset, rect.left),
-  );
-  const maxMenuHeight = Math.max(0, viewportHeight - verticalInset * 2);
-  const measuredHeight = menu?.getBoundingClientRect().height ?? 0;
-  const naturalHeight = Math.min(measuredHeight || minimumHeight, maxMenuHeight);
-  const availableBelow = Math.max(0, viewportTop + viewportHeight - verticalInset - rect.bottom - 4);
-  const availableAbove = Math.max(0, rect.top - 4 - (viewportTop + verticalInset));
-  const threshold = Math.min(minimumHeight, naturalHeight);
-  const below = availableBelow >= threshold || availableBelow >= availableAbove;
-  const maxHeight = Math.min(maxMenuHeight, below ? availableBelow : availableAbove);
-  const renderedHeight = Math.min(naturalHeight, maxHeight);
-  const minTop = viewportTop + verticalInset;
-  const maxTop = Math.max(minTop, viewportTop + viewportHeight - verticalInset - renderedHeight);
-  const desiredTop = below ? rect.bottom + 4 : rect.top - renderedHeight - 4;
-  const top = Math.min(maxTop, Math.max(minTop, desiredTop));
-  return { left, top, maxHeight, maxWidth };
-}
-
 function sameRange(left: MentionRange | null | undefined, right: MentionRange | null | undefined): boolean {
   return Boolean(left && right && left.from === right.from && left.to === right.to && left.query === right.query);
 }
 
 export function MentionMenu({
   editor,
+  focused,
   source,
   handlers,
   handles,
@@ -199,16 +172,19 @@ export function MentionMenu({
   source: MentionSource;
   handlers: RefObject<MentionHandlers>;
   handles: RefObject<Map<string, string>>;
+  focused: boolean;
   labels: RichTextEditorLabels;
   visit: number;
   isCurrent: () => boolean;
   registerRetirement: (retirement: MentionRetirement) => () => void;
 }) {
+  const [retryFocused, setRetryFocused] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
   const [account, setAccount] = useState<MentionAccount | null>(null);
   const [loading, setLoading] = useState(false);
   const [place, setPlace] = useState<MenuPlacement>({ left: 8, top: 8, maxHeight: 288, maxWidth: 256 });
   const list = useRef<HTMLDivElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
   const pending = useRef<LookupAttempt | null>(null);
   const latest = useRef({ open, account, loading, source, attempt: pending.current });
   latest.current = { open, account, loading, source, attempt: pending.current };
@@ -223,6 +199,7 @@ export function MentionMenu({
 
   const retire = useCallback(() => {
     cancel();
+    setRetryFocused(false);
     latest.current.open = null;
     latest.current.account = null;
     latest.current.loading = false;
@@ -256,6 +233,7 @@ export function MentionMenu({
       !current ||
       latest.current.account !== account ||
       !attemptIsCurrent(attempt) ||
+      editor.view.composing ||
       !sameRange(current, attempt.range)
     )
       return;
@@ -276,14 +254,7 @@ export function MentionMenu({
       return;
     }
     if (!isCurrent() || editor.isDestroyed || !editor.isEditable) return;
-    cancel();
-    latest.current.open = null;
-    latest.current.account = null;
-    latest.current.loading = false;
-    latest.current.attempt = null;
-    setOpen(null);
-    setAccount(null);
-    setLoading(false);
+    retire();
     editor.view.focus();
   }
 
@@ -300,11 +271,17 @@ export function MentionMenu({
         if (attempt && mappedContinuation) attempt.range = range;
         const next = { range, rect, visit };
         latest.current.open = next;
-        if (previous?.rect?.top !== rect?.top || previous?.rect?.left !== rect?.left) setOpen(next);
+        if (
+          !sameRange(previous?.range, range) ||
+          previous?.rect?.top !== rect?.top ||
+          previous?.rect?.left !== rect?.left
+        )
+          setOpen(next);
         return;
       }
 
       cancel();
+      setRetryFocused(false);
       const next = range ? { range, rect, visit } : null;
       latest.current.open = next;
       latest.current.account = null;
@@ -349,7 +326,12 @@ export function MentionMenu({
     key(event) {
       if (!isCurrent()) return false;
       const attempt = latest.current.attempt;
-      if (!latest.current.account || !attempt || !attemptIsCurrent(attempt)) return false;
+      if (!attempt || !attemptIsCurrent(attempt)) return false;
+      if (!latest.current.account) {
+        if (event.key !== 'Tab' || latest.current.loading || !retry.current) return false;
+        retry.current.focus();
+        return true;
+      }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return true;
       if (event.key === 'Enter' || event.key === 'Tab') {
         choose(attempt, latest.current.account);
@@ -384,6 +366,7 @@ export function MentionMenu({
     }
     handlers.current.update(range, rect, false);
   }, [editor, handlers, isCurrent, visit]);
+  const visible = focused || retryFocused;
   const openFrom = open?.range.from;
   const openTo = open?.range.to;
   const openQuery = open?.range.query;
@@ -393,6 +376,7 @@ export function MentionMenu({
   useLayoutEffect(() => {
     if (
       !isCurrent() ||
+      !visible ||
       openFrom === undefined ||
       openTo === undefined ||
       openQuery === undefined ||
@@ -444,9 +428,9 @@ export function MentionMenu({
       viewport?.removeEventListener('scroll', updatePlacement);
       viewport?.removeEventListener('resize', updatePlacement);
     };
-  }, [editor, isCurrent, openFrom, openQuery, openRectLeft, openRectTop, openTo, openVisit, visit]);
+  }, [editor, isCurrent, openFrom, openQuery, openRectLeft, openRectTop, openTo, openVisit, visit, visible, account, loading]);
   useLayoutEffect(() => {
-    if (!isCurrent() || open?.visit !== visit || !open.range.query || !account) return;
+    if (!visible || !isCurrent() || open?.visit !== visit || !open.range.query || !account) return;
     const dom = editor.view.dom;
     const listbox = list.current?.querySelector<HTMLElement>('[role="listbox"]');
     const option = list.current?.querySelector<HTMLElement>('[role="option"]:not([aria-disabled="true"])');
@@ -474,8 +458,8 @@ export function MentionMenu({
         else dom.setAttribute(name, value);
       }
     };
-  }, [account, editor, isCurrent, loading, open, visit]);
-  if (!isCurrent() || open?.visit !== visit || !open?.range.query || (!account && !loading)) return null;
+  }, [account, editor, isCurrent, loading, open, visible, visit]);
+  if (!visible || !isCurrent() || open?.visit !== visit || !open?.range.query) return null;
   const shownAttempt = latest.current.attempt;
   return (
     <div
@@ -483,17 +467,20 @@ export function MentionMenu({
       data-slot="editor-mention"
       onMouseDown={(event) => event.preventDefault()}
       style={{ position: 'fixed', ...place }}
-      className="z-50 w-64 max-w-[calc(100vw-1rem)]"
+      className="z-50 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-xl shadow-md"
     >
       {account ? (
         <Command
           shouldFilter={false}
           label={labels.mentionAccounts}
-          value={account?.accountId ?? ''}
-          className="shadow-md ring-1 ring-foreground/10"
+          value={account.accountId}
         >
           <CommandList label={labels.mentionAccounts} style={{ maxHeight: place.maxHeight }}>
-            <CommandItem value={account.accountId} onSelect={() => choose(shownAttempt, account)}>
+            <CommandItem
+              className="pointer-coarse:min-h-11"
+              value={account.accountId}
+              onSelect={() => choose(shownAttempt, account)}
+            >
               <span className="min-w-0 break-all">
                 @{account.handle}
                 {account.name ? (
@@ -507,12 +494,44 @@ export function MentionMenu({
           </CommandList>
         </Command>
       ) : (
-        <p
-          role="status"
-          className="rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"
-        >
-          {labels.mentionLoading}
-        </p>
+        <div className="flex flex-wrap items-center gap-1 bg-popover p-2 text-sm text-popover-foreground">
+          <p role="status" className="min-w-0 flex-1 basis-28">
+            {loading ? labels.mentionLoading : (labels.mentionUnavailable ?? behaviorControlLabels.mentionUnavailable)}
+          </p>
+          {!loading ? (
+            <Button
+              ref={retry}
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="max-w-full whitespace-normal pointer-coarse:min-h-11"
+              onFocus={() => setRetryFocused(true)}
+              onBlur={() => setRetryFocused(false)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== 'Escape' ||
+                  !suggestionKey(event.nativeEvent) ||
+                  !shownAttempt ||
+                  !attemptIsCurrent(shownAttempt)
+                )
+                  return;
+                event.preventDefault();
+                event.stopPropagation();
+                editor.view.dispatch(editor.state.tr.setMeta(key, { exit: true }).setMeta('addToHistory', false));
+                editor.view.focus();
+              }}
+              onClick={() => {
+                if (!shownAttempt || !attemptIsCurrent(shownAttempt) || editor.view.composing) return;
+                setRetryFocused(false);
+                latest.current.open = null;
+                handlers.current.update(shownAttempt.range, open.rect, false);
+                editor.view.focus();
+              }}
+            >
+              {labels.mentionRetry ?? behaviorControlLabels.mentionRetry}
+            </Button>
+          ) : null}
+        </div>
       )}
     </div>
   );

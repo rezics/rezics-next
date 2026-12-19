@@ -38,6 +38,8 @@ export const behaviorControlLabels = {
   invalidFootnote: 'Use a unique label containing letters, numbers, dots, underscores, colons or hyphens.',
   unavailableAnnotation: 'Select text or place the cursor in an editable text block.',
   blockActions: 'Block actions',
+  mentionRetry: 'Retry lookup',
+  mentionUnavailable: 'Mention unavailable. Kept as text.',
   moveBlockUp: 'Move block up',
   moveBlockDown: 'Move block down',
   duplicateBlock: 'Duplicate block',

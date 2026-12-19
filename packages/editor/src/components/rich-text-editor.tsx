@@ -1659,6 +1659,7 @@ export function RichTextEditor({
             <MentionMenu
               key={`mention-${visit}`}
               editor={editor}
+              focused={editorFocused}
               source={lookupMention}
               handlers={mentionHandlers}
               handles={mentionHandles}
@@ -1673,6 +1674,7 @@ export function RichTextEditor({
             editor={editor}
             labels={resolvedLabels}
             upload={hasUpload}
+            focused={editorFocused}
             handlers={slashHandlers}
             onLink={openLink}
             onImage={openImage}
