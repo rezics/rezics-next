@@ -71,10 +71,12 @@ export async function mixedResultKindNavigation(context: { canvasElement: HTMLEl
     expect(within(main).queryByRole('link', { name: 'Mira’s Atlas' })).toBeNull();
   });
   await userEvent.click((await currentLinks()).getByRole('link', { name: m.search_kind_navigation_all() }));
-  await waitFor(async () =>
+  await waitFor(async () => {
     expect((await currentLinks()).getByRole('link', { name: m.search_kind_navigation_all() })).toHaveAttribute(
       'aria-current',
       'page',
-    ),
-  );
+    );
+    const page = await searchStoryResults(context.canvasElement);
+    expect(page.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(4);
+  });
 }

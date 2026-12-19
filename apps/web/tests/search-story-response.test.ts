@@ -140,7 +140,7 @@ test('connected typed and selected-facet story requests return the recorded Prin
     for (const locale of ['en', 'zh-Hans']) {
       const state = stateFor(path);
       const { client, calls } = storyClient();
-      const request = discoveryRequest(state, [locale]);
+      const request = discoveryRequest(locale === 'en' ? { ...state, syntax: 'advanced' } : state, [locale]);
       const outcome = await readSearchOutcome(request, (body) => client.subjects.$search.post(body));
       expect(outcome.recovery.status).toBe('ready');
       expect(outcome.result).toBeUndefined();
@@ -169,7 +169,7 @@ test('connected typed and selected-facet story requests return the recorded Prin
         .filter((entry) => entry.mode === 'values' || entry.mode === 'types')
         .map(({ property }) => ({ property, size: 10 }));
       expect(requested).toContainEqual({ property: 'type', size: 10 });
-      const facets = facetRequest({ text: state.query, languages: [locale], filter: request.filter }, requested);
+      const facets = facetRequest({ text: request.text!, languages: [locale], filter: request.filter }, requested);
       const refinement = await readFacetPage(facets, (body) => client.subjects.$facets.post(body));
       expect(refinement.status).toBe('ready');
       if (refinement.status !== 'ready') throw new Error('The connected story lost its facet values.');
