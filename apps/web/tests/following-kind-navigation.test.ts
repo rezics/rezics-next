@@ -107,7 +107,8 @@ test('an empty Realm list keeps Browse available and follows creation admission'
     expect(create()?.textContent).toBe(m.realm_setup_create_realm());
     await view.admit();
     expect(create()).toBeNull();
-    expect(view.host.textContent).toContain(m.library_following_empty());
+    expect(view.host.textContent).toContain(m.following_empty_kind({ kind: m.following_kind_realm() }));
+    expect(view.host.textContent).not.toContain(m.library_following_empty());
   } finally {
     await view.dispose();
   }

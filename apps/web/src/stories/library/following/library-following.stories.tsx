@@ -77,7 +77,13 @@ async function followMenu(canvasElement: HTMLElement, title: string) {
 }
 
 export const SignedIn: Story = {
-  name: 'Signed In',
+  name: 'Following across kinds',
+  render: () => FollowingStory(),
+};
+
+export const InspectSubject: Story = {
+  tags: ['interaction'],
+  name: 'Inspect a followed book and return',
   play: async (context) => {
     await libraryFollowingReady(context);
     const rows = context.canvasElement.querySelectorAll('[data-follow-target-type]');
@@ -98,6 +104,7 @@ export const SignedIn: Story = {
     ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
     const title = 'Kokoro';
     const row = within(await followRow(context.canvasElement, title));
+    await expect(row.getByText(m.library_follow_reason_library())).toBeVisible();
     const inspect = row.getByRole('button', { name: m.following_reading_inspect_target({ title }) });
     const entry = row.getByRole('link', { name: title }).getAttribute('href');
     inspect.focus();

@@ -1,8 +1,8 @@
-import type { MouseEvent as ReactMouseEvent, ReactNode, Ref } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
-import { RefreshCwIcon } from 'lucide-react';
+import { RefreshCwIcon, Rss } from 'lucide-react';
 import { PersonalToolReturn, personalToolLink } from '../personal-tool-return';
 import { PageHeading } from '../../shell/page-heading';
 import { followingKinds, type FollowingKind } from '../following-kind-navigation/address';
@@ -10,7 +10,7 @@ import { FollowingDirectoryLinks } from '../following-kind-navigation/directory'
 import { followingHeading, followingKindLabel } from '../following-kind-navigation/labels';
 import type { FollowingMovement, FollowingWindow } from '../following-kind-navigation/window-history';
 
-const filterClass = 'ui-control';
+const filterClass = 'ui-control shrink-0';
 
 /** Presentation frame for the admitted directory and its one current selection. */
 export function FollowingWorkspace({
@@ -42,34 +42,51 @@ export function FollowingWorkspace({
   locale: string;
   showLinks: boolean;
 }) {
+  const kinds = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const strip = kinds.current;
+    const active = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!strip || !active || strip.scrollWidth <= strip.clientWidth) return;
+    const { left, right } = strip.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    if (tab.left < left || tab.right > right) {
+      strip.scrollLeft += tab.left - left - (strip.clientWidth - tab.width) / 2;
+    }
+  }, [kind, locale]);
   return (
     <article ref={articleRef} className="mx-auto min-w-0 max-w-5xl text-foreground wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <PersonalToolReturn locale={locale} />
         {showLinks ? (
-          <div className="flex flex-wrap gap-x-4">
-            <Link className={personalToolLink} to="/feeds">
-              {m.feeds_title()}
-            </Link>
-            <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
-              {m.library_follow_counts_heading()}
-            </a>
-          </div>
+          <Link className={personalToolLink} to="/feeds">
+            <Rss className="size-4" aria-hidden />
+            {m.feeds_title()}
+          </Link>
         ) : null}
       </div>
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1 pb-4">
+      <header className="flex min-w-0 flex-wrap items-center gap-2 pt-1 pb-3">
         <PageHeading ref={headingRef} tabIndex={-1}>
           {followingHeading(kind)}
         </PageHeading>
         {showLinks ? <FollowingDirectoryLinks kind={kind} locale={locale} /> : null}
         {onRefresh ? (
-          <Button className={filterClass} variant="ghost" disabled={refreshDisabled} onClick={onRefresh}>
+          <Button
+            className="ui-control ms-auto"
+            variant="ghost"
+            disabled={refreshDisabled}
+            title={m.following_reading_refresh()}
+            onClick={onRefresh}
+          >
             <RefreshCwIcon aria-hidden="true" />
-            {m.following_reading_refresh()}
+            <span className="sr-only sm:not-sr-only">{m.following_reading_refresh()}</span>
           </Button>
         ) : null}
       </header>
-      <nav aria-label={m.following_kind_label()} className="flex min-w-0 flex-wrap gap-1 border-b pb-3">
+      <nav
+        ref={kinds}
+        aria-label={m.following_kind_label()}
+        className="mb-3 flex min-w-0 gap-1 overflow-x-auto border-b p-1 pb-2 [scrollbar-width:thin] lg:flex-wrap"
+      >
         {followingKinds.map((value) => {
           const label = followingKindLabel(value);
           const variant = kind === value ? 'secondary' : 'ghost';
@@ -111,6 +128,13 @@ export function FollowingWorkspace({
           {windowNavigation}
         </div>
       </div>
+      {showLinks && (
+        <footer className="mt-6 border-t pt-2 text-muted-foreground">
+          <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
+            {m.library_follow_counts_heading()}
+          </a>
+        </footer>
+      )}
     </article>
   );
 }

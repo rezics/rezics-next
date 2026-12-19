@@ -1,4 +1,5 @@
 import { ResultEmptyState } from '../search/result-empty-state';
+import { followingKindLabel } from './following-kind-navigation/labels';
 import type { FollowingKind } from './following-kind-navigation/address';
 import {
   acceptFollowingWindow,
@@ -42,6 +43,7 @@ import { FollowingInspection, type FollowingRealmReader } from './following-read
 import { useFollowingReturn } from './following-reading/return';
 import {
   clearFollowingReturn,
+  followingListHref,
   followingReturnFrontier,
   followingReturnMatchesWindow,
   followingReturnTrigger,
@@ -445,7 +447,10 @@ export function CurrentViewerMineFollowingPage({
                 : m.library_follow_loading()}
           </p>
           {unavailable ? (
-            <a href={`/${locale}/library/following`} className={buttonVariants({ variant: 'outline' })}>
+            <a
+              href={followingListHref(locale, address.cursor, kind) ?? `/${locale}/library/following`}
+              className={buttonVariants({ variant: 'outline' })}
+            >
               {m.library_follow_retry()}
             </a>
           ) : null}
@@ -863,9 +868,18 @@ function MineFollowingPageState({
                         onReview={onReview ? () => onReview(follow.targetId) : undefined}
                         onRemoved={() => {
                           if (!origin.isCurrent()) return;
-                          if (reading.selection?.row.follow.targetId === follow.targetId) {
-                            reading.close(false);
-                            listHeading.current?.focus();
+                          const selected = reading.selection?.row.follow.targetId === follow.targetId;
+                          if (selected) reading.close(false);
+                          const focused = document.activeElement;
+                          if (
+                            focused === document.body ||
+                            focused?.closest<HTMLElement>('[data-follow-target]')?.dataset.followTarget === follow.targetId ||
+                            (selected && focused?.closest('#following-inspection'))
+                          ) {
+                            const index = displayed.indexOf(row);
+                            const neighbor = displayed[index + 1] ?? displayed[index - 1];
+                            const trigger = neighbor && followingReturnTrigger(article.current, neighbor.follow.targetId);
+                            (trigger || listHeading.current)?.focus();
                           }
                           setFollows((items) => items.filter((item) => item.targetId !== follow.targetId));
                           setRemoved(true);
@@ -883,7 +897,13 @@ function MineFollowingPageState({
       <ResultEmptyState
         locale={locale}
         headingLevel={2}
-        title={firstPageEmpty ? m.library_following_empty() : m.library_following_page_empty()}
+        title={
+          !firstPageEmpty
+            ? m.library_following_page_empty()
+            : kind === 'all'
+              ? m.library_following_empty()
+              : m.following_empty_kind({ kind: followingKindLabel(kind) })
+        }
         actions={
           <a href={`/${locale}/search`} className={buttonVariants({ variant: 'outline' })}>
             {m.search_heading()}

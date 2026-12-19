@@ -29,7 +29,7 @@ export function FollowingPageTools({
           autoComplete="off"
           spellCheck={false}
           maxLength={128}
-          className="ui-touch-target min-w-0 flex-[1_1_16rem]"
+          className="ui-touch-target min-w-0 flex-[1_1_10rem]"
           aria-label={m.following_search_page()}
           placeholder={m.following_search_page()}
           disabled={disabled}
@@ -37,6 +37,7 @@ export function FollowingPageTools({
           onChange={(event) => change({ ...view, query: event.currentTarget.value })}
         />
         <PageOrderSelect
+          compact
           label={m.rw_collections_page_order()}
           value={view.order}
           orders={[

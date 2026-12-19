@@ -4612,6 +4612,7 @@
   "file_source_title": "ファイルの入手先",
   "file_source_use_url": "この URL を使用",
   "following_browse_accounts": "アカウントを探す",
+  "following_empty_kind": "「{kind}」にフォロー中の項目はありません。",
   "following_kind_all": "すべての種類",
   "following_kind_collection": "コレクション",
   "following_kind_label": "対象の種類",

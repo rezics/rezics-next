@@ -30,7 +30,7 @@ export function HomeExplore({
         { href: publicCollectionDirectoryHref(locale), label: m.library_collections({}, options), Icon: LibraryBig },
         { href: `/${locale}/discussions`, label: m.board_directory_discussion({}, options), Icon: MessagesSquare },
       ];
-  const heading = following ? m.home_feed_following({}, options) : m.rw_home_explore({}, options);
+  const heading = following ? m.feeds_sources({}, options) : m.rw_home_explore({}, options);
   return (
     <nav
       aria-label={heading}

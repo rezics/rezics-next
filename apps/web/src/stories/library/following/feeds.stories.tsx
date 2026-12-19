@@ -161,9 +161,13 @@ export const BookClub: StoryObj<typeof meta> = {
     await expect(within(release).getByRole('link', { name: author.label })).toBeVisible();
     await expect(release).toHaveTextContent(m.realm_question_author());
     await userEvent.click(await main.findByRole('tab', { name: m.feeds_sources() }));
+    const tab = within(await main.findByRole('tabpanel', { name: m.feeds_sources() }));
     for (const { label, id } of [author, book]) {
-      const link = await main.findByRole('link', { name: label });
-      expect(link.getAttribute('href')).toContain('/subjects/' + id + '/');
+      const link = await tab.findByRole('link', { name: new RegExp(label) });
+      await expect(link).toHaveTextContent(
+        id === author.id ? m.feeds_selected_collection() : m.library_following_heading(),
+      );
+      await expect(link.getAttribute('href')).toContain('/subjects/' + id + '/');
     }
   },
 };

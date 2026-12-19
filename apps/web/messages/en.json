@@ -4612,6 +4612,7 @@
   "file_source_title": "File sources",
   "file_source_use_url": "Use this URL",
   "following_browse_accounts": "Browse accounts",
+  "following_empty_kind": "No active follows in “{kind}”.",
   "following_kind_all": "All kinds",
   "following_kind_collection": "Collections",
   "following_kind_label": "Target kind",

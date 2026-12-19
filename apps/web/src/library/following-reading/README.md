@@ -1,7 +1,9 @@
 # Following target reading
 
 The title opens the supplied destination. Inspection, removal and page refresh stay independent. Native kind
-stays visible. Missing identity, Collection
+stays visible. A named follow from the Library or a membership shows its origin beside the kind.
+Direct follows keep that detail in inspection. A missing identity gets no extra origin line.
+Missing identity, Collection
 exposure withdrawal and return suspension explain why opening is unavailable without changing the follow. Inspection
 groups exact references, follow source and command meaning in a disclosure. The installed FULL target has no
 description field; only a deliberate current Realm read supplies its summary. No row enrichment is added.
@@ -67,7 +69,10 @@ Illustrative stories do not establish native admission or browser acceptance.
 
 Following keeps the current kind above the matching rows, applying the
 [2026-12-12 GitHub Discussions observation](../../../../../ref/web/reference-structure.md#outside-references)
-so narrowing the list leaves the active choice in view. One inspection precedes the list on phones and sits
+so narrowing the list leaves the active choice in view. A narrow page scrolls the kind links horizontally
+without moving the page. The first terminal empty page names the selected kind. An empty continuation or
+local removal speaks only for that page. After removal, focus in the removed row moves to the next or prior
+visible Inspect control, falling back to the heading. One inspection precedes the list on phones and sits
 beside it on wide screens. Closing it restores the surviving row's Inspect control.
 
 For an agent Subject, FULL may supply a live account name and kind. Show that attribution but open the followed

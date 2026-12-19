@@ -25,6 +25,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useOperationAdmission, useReaderCurrentOrigin } from '../session/reader';
+import { websiteSignInHref } from '../session/return-target';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
@@ -178,6 +179,16 @@ function Entry({ item }: { item: Activity }) {
     dateStyle: 'medium',
     ...(dateOnly ? { timeZone: 'UTC' } : { timeStyle: 'short' }),
   });
+  const paths = [item.source, ...(item.also ?? [])].map((source) => (
+    <div className="flex flex-wrap items-baseline gap-x-2 text-sm" key={source.kind + source.id}>
+      {item.href !== source.href && (
+        <a className="font-medium hover:underline" href={source.href}>
+          <bdi>{source.title}</bdi>
+        </a>
+      )}
+      <SourceContext source={source} />
+    </div>
+  ));
   return (
     <li data-entry={item.id} className="grid min-w-0 gap-1.5 py-4 wrap-anywhere">
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
@@ -201,16 +212,15 @@ function Entry({ item }: { item: Activity }) {
           <bdi>{item.title}</bdi>
         </a>
       </h2>
-      {[item.source, ...(item.also ?? [])].map((source) => (
-        <div className="flex flex-wrap items-baseline gap-x-2 text-sm" key={source.kind + source.id}>
-          {item.href !== source.href && (
-            <a className="font-medium hover:underline" href={source.href}>
-              <bdi>{source.title}</bdi>
-            </a>
-          )}
-          <SourceContext source={source} />
-        </div>
-      ))}
+      {paths.slice(0, 2)}
+      {paths.length > 2 && (
+        <details className="space-y-1">
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            {m.feeds_sources()} (+{paths.length - 2})
+          </summary>
+          {paths.slice(2)}
+        </details>
+      )}
       {item.detail && (
         <p className="line-clamp-3 text-sm leading-relaxed" dir="auto">
           {item.detail}
@@ -235,6 +245,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   useLayoutEffect(() => {
     const root = list.current;
     if (!root || !data || !resume || !active()) return;
+    if (feedReturns.get(router) === resume) feedReturns.delete(router);
     restoreHistoryReturnFocus(router, 'home-feed', root, owner, (id) =>
       Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-entry] a')).find(
         (link) => link.closest<HTMLElement>('[data-entry]')?.dataset.entry === id,
@@ -328,13 +339,13 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           )}
         </div>
       ) : null}
-      {enabled && query.isPending && <p role="status">{m.candidate_loading()}</p>}
+      {enabled && (query.isPending || query.isRefetching) && <p role="status">{m.candidate_loading()}</p>}
       {data && (
         <>
           <TabsContent value="activity">
-            {query.hasNextPage && (
+            {query.hasNextPage && !query.isFetchNextPageError && (
               <p className="py-2 text-sm text-muted-foreground" role="status">
-                {data.entries.length || data.partial || query.isError ? m.feeds_window() : m.feeds_more_activity()}
+                {data.entries.length || data.partial || query.isFetching ? m.feeds_window() : m.feeds_more_activity()}
               </p>
             )}
             {!!data.entries.length && (
@@ -370,7 +381,6 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
                 <li key={source.kind + source.id} data-entry={source.kind + source.id}>
                   <a
                     href={source.href}
-                    aria-label={source.title}
                     className="flex items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
                   >
                     <span className="grid min-w-0 gap-1">
@@ -382,9 +392,15 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
                 </li>
               ))}
             </ul>
-            {!data.sources.length && empty && <p className="py-8 text-muted-foreground" role="status">{empty}</p>}
-            {query.hasNextPage && !data.sources.length && !data.partial && !query.isError && (
-              <p role="status" className="py-3 text-muted-foreground">{m.feeds_sparse()}</p>
+            {!data.sources.length && empty && (
+              <p className="py-8 text-muted-foreground" role="status">
+                {empty}
+              </p>
+            )}
+            {query.hasNextPage && !data.sources.length && !data.partial && !query.isError && !query.isFetching && (
+              <p role="status" className="py-3 text-muted-foreground">
+                {m.feeds_sparse()}
+              </p>
             )}
           </TabsContent>
           {query.hasNextPage && !query.isFetchNextPageError && (
@@ -484,17 +500,41 @@ export function FeedsPage(props: { id?: string; sources?: boolean }) {
   const origin = useReaderCurrentOrigin('feeds-page', operations);
   const admission = useOperationAdmission('follow.list');
   const { enabled, failed, pending, retry } = useContext(SidebarContext);
+  const path = props.id ? feedPath(props.id) + (props.sources ? '?view=sources' : '') : '/feeds';
+  const href = '/' + getLocale() + path;
+  const session = origin.session.state;
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-      {!origin.hydrated || pending || admission === 'unknown' ? (
+      {!origin.hydrated || session === 'unknown' ? (
         <p role="status">{m.candidate_loading()}</p>
-      ) : !enabled || failed || !origin.current(0, false) ? (
+      ) : session !== 'signed-in' ? (
+        <div className="grid justify-items-start gap-3">
+          <PageHeading>{m.feeds_title()}</PageHeading>
+          {session === 'unavailable' && <p role="alert">{m.feeds_unavailable()}</p>}
+          <a className="underline" href={websiteSignInHref(href)}>
+            {m.account_sign_in()}
+          </a>
+          {session === 'unavailable' && (
+            <a className="underline" href={href}>
+              {m.library_follow_retry()}
+            </a>
+          )}
+        </div>
+      ) : pending || admission === 'unknown' ? (
+        <p role="status">{m.candidate_loading()}</p>
+      ) : admission === 'denied' ? (
+        <p role="status">{m.public_account_denied()}</p>
+      ) : admission === 'unavailable' || !enabled || failed || !origin.current(0, false) ? (
         <div className="grid justify-items-start gap-3" role="alert">
           {m.feeds_unavailable()}
-          {failed && (
+          {failed && admission === 'available' ? (
             <Button variant="outline" onClick={retry}>
               {m.library_follow_retry()}
             </Button>
+          ) : (
+            <a className="underline" href={href}>
+              {m.library_follow_retry()}
+            </a>
           )}
         </div>
       ) : (

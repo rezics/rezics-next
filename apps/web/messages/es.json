@@ -4612,6 +4612,7 @@
   "file_source_title": "Fuentes del archivo",
   "file_source_use_url": "Usar esta URL",
   "following_browse_accounts": "Explorar cuentas",
+  "following_empty_kind": "No sigues nada en «{kind}».",
   "following_kind_all": "Todos los tipos",
   "following_kind_collection": "Colecciones",
   "following_kind_label": "Tipo de destino",

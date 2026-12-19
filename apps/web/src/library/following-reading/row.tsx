@@ -47,7 +47,7 @@ export function FollowingReadingRow({
       data-follow-target={follow.targetId || undefined}
       data-follow-target-type={follow.targetType}
       data-following-selected={selected || undefined}
-      className={`px-1 sm:px-3 ${selected ? 'bg-muted/60' : ''}`}
+      className={`scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 sm:px-3 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
       {...(destination?.kind === 'realm_category' ? { primaryLinkLabel: actionTitle } : {})}
       {...(title.lang ? { titleLang: title.lang } : {})}
@@ -61,6 +61,9 @@ export function FollowingReadingRow({
         <>
           <span className="font-medium text-foreground/80">{targetKind}</span>
           {kind !== targetKind ? <span>{kind}</span> : null}
+          {follow.target && !suspended && (follow.reason === 'library' || follow.reason === 'membership') ? (
+            <span>{row.reason}</span>
+          ) : null}
         </>
       }
       preview={
@@ -82,7 +85,7 @@ export function FollowingReadingRow({
           ) : null}
           <Button
             data-following-inspect=""
-            className="ui-control"
+            className="ui-control max-w-full whitespace-normal"
             variant={selected ? 'secondary' : 'ghost'}
             disabled={disabled}
             aria-disabled={suspended || undefined}

@@ -362,6 +362,7 @@ export function HomeFeed({
                 );
                 const href = link?.getAttribute('href');
                 if (!link || !href || link.origin !== browser.location.origin || !presentation.href) return;
+                if (link.dataset.contentItemLink === 'home-activity' && href !== presentation.href) return;
                 const key = router.history.location.state.__TSR_key;
                 if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id }))
                   return;

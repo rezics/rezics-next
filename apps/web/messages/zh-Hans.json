@@ -4612,6 +4612,7 @@
   "file_source_title": "文件来源",
   "file_source_use_url": "使用此网址",
   "following_browse_accounts": "浏览账号",
+  "following_empty_kind": "“{kind}”中暂无关注项。",
   "following_kind_all": "所有类型",
   "following_kind_collection": "收藏集",
   "following_kind_label": "目标类型",

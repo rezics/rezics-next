@@ -32,7 +32,7 @@ export type FeedEntry = {
   credits?: Credit[];
 };
 
-export type Activity = FeedEntry & { source: FeedSource; also?: FeedSource[] };
+export type Activity = Omit<FeedEntry, 'credits'> & { source: FeedSource; also?: FeedSource[] };
 export type Frontier = { follows?: string | null; organizations?: string | null; members?: string | null };
 export type FeedPage = {
   sources: FeedSource[];
