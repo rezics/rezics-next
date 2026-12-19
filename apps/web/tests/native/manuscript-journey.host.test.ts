@@ -102,8 +102,9 @@ async function newChapter(page: Page, title: string, paragraphs: string[]) {
 }
 
 async function append(page: Page, title: string) {
+  await editor(page).locator('summary').filter({ hasText: 'Placement title' }).click();
   await editor(page).getByLabel('Placement title', { exact: true }).fill(title);
-  await button(editor(page), 'Review append').click();
+  await button(editor(page), 'Review addition to outline').click();
   await button(editor(page), 'Append this saved chapter').click();
   await openBook(page).waitFor();
 }
@@ -206,6 +207,7 @@ nativeTest(
       await chapterText(page).fill(replacement);
       await button(editor(page), 'Save draft').click();
       await button(editor(page), 'Review new pin').waitFor();
+      await editor(page).locator('summary').filter({ hasText: 'Draft actions' }).click();
       await editor(page).getByText(`Pinned version: ${revisionId}`, { exact: true }).waitFor();
       const newer = await read<ManuscriptView>(path);
       expect(newer).toMatchObject({ catalogueId: id, documentId, visibility: 'draft' });

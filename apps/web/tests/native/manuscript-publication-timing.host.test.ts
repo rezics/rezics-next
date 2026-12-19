@@ -162,8 +162,9 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
     await hydrate(page);
     await edit();
   });
+  await form.locator('summary').filter({ hasText: 'Placement title' }).click();
   await form.getByLabel('Placement title', { exact: true }).fill(title);
-  await button(form, 'Review append').click();
+  await button(form, 'Review addition to outline').click();
   await measure('append', async () => {
     await button(form, 'Append this saved chapter').click();
     await open.waitFor();

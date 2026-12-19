@@ -146,6 +146,17 @@
   padding-block: 0.5rem;
   gap: 0.5rem;
 }
+.studio-manuscript-toolbar {
+  border-block-start: 0;
+}
+.studio-manuscript-toolbar > [role='status'] {
+  flex: 1 1 13rem;
+}
+@media (max-height: 32rem) {
+  .studio-document-toolbar {
+    position: static;
+  }
+}
 .studio-workspace .studio-toolbar-current {
   min-inline-size: 0;
   display: -webkit-box;

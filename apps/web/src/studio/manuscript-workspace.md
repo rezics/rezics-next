@@ -24,9 +24,13 @@ Closing the editor reloads the page you came from and finds the same document, e
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 
-**Review append** shows the saved text, licence and proposed chapter title. Expand **Exact document version**
-to compare the revision and digest before adding a new occurrence at the end of the outline. The placement title
-can differ from the private working title. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
+**Preview** reads the current text before or after saving. Choose **Write** or press Escape to return
+to the same editor. The preview uses images available for the exact saved source. New local images
+remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
+
+**Review addition to outline** uses the saved title by default. Expand **Placement title** to give the
+chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
+to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
 
 To change an existing placement, open its chapter from the outline. The editor shows the destination Book
 and the original placement title while you edit and review the latest working version. It identifies the version
@@ -39,7 +43,7 @@ If another session has saved a newer version, **Copy title and plain text** pres
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
 licence or Subject references. Paste the copy somewhere safe before closing the editor.
 
-To recover structured text, reopen the latest private draft and choose **Paste body JSON** before
+To recover structured text, reopen the latest private draft and choose **Draft actions** → **Paste body JSON** before
 editing. Preview the copy and choose **Use as unsaved body**. This replaces the working text and
 images, keeping the current title, licence and Subject references. Review the result before saving.
 Use a plain text copy for bodies over 1 MiB or with unsupported links, media or references.
@@ -118,7 +122,7 @@ background cleanup. For a single placement, remove the entry from the outline in
   translation and release using any of its versions loses access to that text. Other chapters keep
   their own identities.
 
-Finish edits and uploads first. Choose the erasure review link, check the Book, document and current
+Finish edits and uploads first. Expand **Draft actions**, choose the erasure review link, check the Book, document and current
 version, then acknowledge the consequences and confirm. Opening a review link or refreshing it
 cannot erase anything. A changed document requires a fresh review. If the result is unknown,
 stay on the review page and retry the same request to recover its receipt. A missing document

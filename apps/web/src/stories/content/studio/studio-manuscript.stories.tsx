@@ -93,13 +93,13 @@ async function openChapter(canvasElement: HTMLElement) {
   const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
   await waitFor(() => expect(editor).toHaveTextContent(chapter.text));
   await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
-  await expect(workspace.getByRole('button', { name: m.studio_root_append_review() })).toBeEnabled();
+  await expect(workspace.getByRole('button', { name: copy().reviewAddition })).toBeEnabled();
   return workspace;
 }
 
 async function reviewAppend(workspace: Workspace) {
-  await click(workspace, m.studio_root_append_review());
-  const review = within(await workspace.findByRole('region', { name: m.studio_root_append_review() }));
+  await click(workspace, copy().reviewAddition);
+  const review = within(await workspace.findByRole('region', { name: copy().reviewAddition }));
   await expect(review.getByText(copy().pinHelp)).toBeVisible();
   await expect(review.getByRole('heading', { name: chapter.title })).toBeVisible();
   await expect(review.getByRole('article')).toHaveTextContent(chapter.text);
@@ -146,6 +146,21 @@ export const SavedChapter: Story = {
   },
 };
 
+export const ChapterPreview: Story = {
+  name: 'Read a chapter before saving changes',
+  play: async ({ canvasElement }) => {
+    const workspace = await openChapter(canvasElement);
+    const title = workspace.getByRole('textbox', { name: m.studio_workspace_title() });
+    await userEvent.type(title, ' · II');
+    await click(workspace, m.studio_workspace_preview());
+    const preview = await workspace.findByRole('region', { name: m.studio_workspace_preview_region() });
+    await expect(preview).toHaveTextContent(chapter.title + ' · II');
+    await expect(preview).toHaveTextContent(chapter.text);
+    await expect(preview).toHaveTextContent(m.studio_workspace_preview_unsaved());
+    await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
+  },
+};
+
 export const AppendReview: Story = {
   name: 'Review a saved chapter for placement',
   play: async ({ canvasElement }) => {
@@ -162,7 +177,7 @@ export const ChangedOutline: Story = {
     await click(review, m.studio_root_append_submit());
     await expect(await workspace.findByRole('alert')).toHaveTextContent(copy().stale);
     await expect(workspace.getByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
-    await expect(workspace.queryByRole('button', { name: m.studio_root_append_review() })).toBeNull();
+    await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
     await expect(workspace.queryByText(m.studio_workspace_organized())).toBeNull();
   },
 };

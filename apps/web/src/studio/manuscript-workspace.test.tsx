@@ -102,6 +102,12 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, 'Thunder');
       field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
+    await act(async () => button('Preview').click());
+    const preview = getByRole(screen.host, 'region', { name: 'Private draft preview' });
+    expect(preview.textContent).toContain('Thunder');
+    expect(preview.textContent).toContain('A shower.');
+    await act(async () => button('Write').click());
+    expect(getByRole(screen.host, 'textbox', { name: 'Document title' })).toBe(field);
     await act(async () => button('Version history').click());
     const inspect = button('Inspect version');
     const version = screen.host.ownerDocument.getElementById(inspect.getAttribute('aria-describedby')!);
