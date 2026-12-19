@@ -29,14 +29,24 @@ export function ChapterFind({
   const opener = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<FindIndex | null>(null);
   const [selected, setSelected] = useState<HTMLElement | null>(null);
   const normalized = normalizeChapterFindText(query);
-  const searching = open && normalized !== '';
+  const searching = open && visible && normalized !== '';
   const matches = useMemo(() => (index ? matchChapterFindBlocks(index.text, normalized) : []), [index, normalized]);
   const position = selected === null ? -1 : matches.indexOf(selected);
   const active = position === -1 ? null : selected;
+
+  useLayoutEffect(() => {
+    const tools = opener.current?.closest<HTMLDetailsElement>('[data-slot="chapter-tools"]');
+    if (!tools) return;
+    const sync = () => setVisible(tools.open);
+    sync();
+    tools.addEventListener('toggle', sync);
+    return () => tools.removeEventListener('toggle', sync);
+  }, []);
 
   useLayoutEffect(() => {
     if (open) input.current?.focus();
@@ -90,6 +100,12 @@ export function ChapterFind({
     if (!canJumpToChapterFindBlock(index.body, target, normalized)) return;
     setSelected(target);
     target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    // A tall pinned search can cover the middle of a phone screen.
+    const panel = opener.current?.closest<HTMLElement>('[data-slot="reading-position"]');
+    const viewport = target.ownerDocument.defaultView;
+    if (!panel || !viewport || viewport.getComputedStyle(panel).position !== 'sticky') return;
+    const overlap = panel.getBoundingClientRect().bottom + 12 - target.getBoundingClientRect().top;
+    if (overlap > 0) viewport.scrollBy({ top: -overlap, behavior: 'instant' });
   }
 
   const status =
@@ -115,7 +131,7 @@ export function ChapterFind({
         onClick={() => (open ? close() : setOpen(true))}
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />
-        <span className="book-tool-label">{m.reader_find_open({}, options)}</span>
+        <span>{m.reader_find_open({}, options)}</span>
       </Button>
       {open ? (
         <form

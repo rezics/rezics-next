@@ -146,7 +146,7 @@ nativeTest(
         ),
     ).toEqual([]);
 
-    await page.getByText('Review reading progress', { exact: true }).click();
+    await page.getByText('Library reading progress', { exact: true }).click();
     await page.getByRole('button', { name: 'Start tracking', exact: true }).click();
     await page.waitForURL(/\/en\/library\/progress\/[0-9a-f-]{36}$/);
     const sessionId = new URL(page.url()).pathname.split('/').at(-1)!;

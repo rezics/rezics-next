@@ -154,7 +154,6 @@
 }
 
 @container book-reader (max-width: 39rem) {
-  [data-book-reader-tools] .book-tool-label,
   [data-reading-mode='pinned'] .book-step-label {
     position: absolute;
     inline-size: 1px;

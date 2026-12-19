@@ -1,4 +1,4 @@
-import { closeResourceDetails, openResourceDetails } from './support/resource-details';
+import { closeResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense } from 'react';
@@ -134,7 +134,9 @@ async function click(element: HTMLElement) {
   });
 }
 async function clearControl() {
-  const panel = await openResourceDetails(host, m.book_reader_checkpoint_details());
+  const { within } = await import('@testing-library/dom');
+  await click(button(m.book_reader_checkpoint_details()));
+  const panel = await within(host.ownerDocument.body).findByRole('dialog', { name: m.book_reader_checkpoint_details() });
   expect(panel.textContent).toContain(m.book_reader_checkpoint_clear_scope());
   const clear = [...panel.querySelectorAll('button')].find((control) => control.textContent === m.book_reader_checkpoint_clear())!;
   return { clear, panel };
@@ -142,6 +144,29 @@ async function clearControl() {
 async function clearCheckpoint() {
   await click((await clearControl()).clear);
 }
+
+test('resume reveals the admitted block in place, keeping the link and its public return for other tabs', async () => {
+  const write = mock(async () => ({ state: 'uncertain' as const }));
+  await mount({ read: async () => observation(), write });
+  await render({ catalogueReturn: { subjectId: id(7), cursor: 'origin' } });
+  const resume = host.querySelector('a')!;
+  const href = new URL(resume.href);
+  expect(href.searchParams.get('catalogueCursor')).toBe('origin');
+  expect(href.searchParams.has('blockId')).toBe(false);
+  await click(resume);
+  expect(props.position.reveal).toHaveBeenCalledWith(saved.address.documentPosition, host.querySelector('section'), {
+    focus: true,
+  });
+  expect(write).not.toHaveBeenCalled();
+});
+
+test('a chapter-only save never claims to have saved a passage', async () => {
+  await mount({ read: async () => observation(none), write: async (request) => acknowledgement(request) });
+  props.position.capture = () => null;
+  await click(button(m.book_reader_checkpoint_save()));
+  expect(host.textContent).toContain(m.book_reader_checkpoint_chapter_only());
+  expect(host.textContent).not.toContain(m.book_reader_checkpoint_saved());
+});
 
 test('a suspended chapter replacement leaves Save available on the committed chapter', async () => {
   const recovered: CheckpointView = {

@@ -1,4 +1,3 @@
-import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -255,47 +254,46 @@ function BookJourney({
     },
     [runtime],
   );
-  const renderCheckpoint: NonNullable<HostedBookReaderProps['renderCheckpoint']> = (page, current, position) => {
-    const chapter = chapterTools && page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+  const renderCheckpoint: NonNullable<HostedBookReaderProps['renderCheckpoint']> = (page, current) => (
+    <IllustrativeCheckpoint
+      page={page}
+      current={current}
+      initialState={checkpoint}
+      saved={saved}
+      setSaved={setSaved}
+      open={(target) => {
+        setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
+        setAddress(target);
+      }}
+    />
+  );
+  const renderBookmarks: NonNullable<HostedBookReaderProps['renderBookmarks']> = (page, current, position) => {
+    const chapter = passageBookmarkChapterOf(page);
+    if (!chapter) return null;
     return (
       <>
-        <IllustrativeCheckpoint
+        <AccountPassageBookmarks
+          chapter={chapter}
+          reopen={() => {
+            /* This fixture starts within the current exact chapter. */
+          }}
+          transport={runtime.bookmarks}
+          viewer={storyReader}
+          locale={getLocale()}
+          isCurrent={current}
+          position={position}
+        />
+        <DevicePassageBookmarks
+          chapter={chapter}
           page={page}
-          current={current}
-          initialState={checkpoint}
-          saved={saved}
-          setSaved={setSaved}
-          open={(target) => {
-            setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
-            setAddress(target);
+          viewer={storyReader}
+          locale={getLocale()}
+          isCurrent={current}
+          position={position}
+          reopen={() => {
+            /* This fixture starts within the current exact chapter. */
           }}
         />
-        {chapter && page.kind === 'chapter' ? (
-          <>
-            <AccountPassageBookmarks
-              chapter={chapter}
-              reopen={() => {
-                /* This fixture starts within the current exact chapter. */
-              }}
-              transport={runtime.bookmarks}
-              viewer={storyReader}
-              locale={getLocale()}
-              isCurrent={current}
-              position={position}
-            />
-            <DevicePassageBookmarks
-              chapter={chapter}
-              page={page}
-              viewer={storyReader}
-              locale={getLocale()}
-              isCurrent={current}
-              position={position}
-              reopen={() => {
-                /* This fixture starts within the current exact chapter. */
-              }}
-            />
-          </>
-        ) : null}
       </>
     );
   };
@@ -351,6 +349,7 @@ function BookJourney({
                     }
                   : {})}
                 {...(signedIn ? { renderCheckpoint } : {})}
+                {...(chapterTools ? { renderBookmarks } : {})}
               />
             ) : (
               <p role="status">{m.book_reader_loading()}</p>
@@ -445,6 +444,7 @@ export const ExactChapter: Story = {
   play: async ({ canvasElement, parameters }) => {
     if (!parameters.readerJourney) return;
     const canvas = within(canvasElement);
+    await userEvent.click(await summaryFor(canvasElement, m.book_reader_tools()));
     await userEvent.click(await canvas.findByText(m.book_reader_display_settings()));
     const article = canvasElement.querySelector('article')!;
     const document = article.querySelector('.post-reading-document');
@@ -474,7 +474,9 @@ export const SavedContinue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
-    const details = await openResourceDetails(canvasElement, m.book_reader_checkpoint_details());
+    const name = m.book_reader_checkpoint_details();
+    await userEvent.click(canvas.getByRole('button', { name }));
+    const details = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
     await expect(details.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect(resume).toBeVisible();
@@ -486,8 +488,25 @@ export const SavedContinue: Story = {
 
 function summaryFor(canvas: HTMLElement, label: string) {
   const withinCanvas = within(canvas);
-  return withinCanvas.findByText(label).then((text) => text.closest('summary')!);
+  return withinCanvas.findByText(label, { selector: 'summary, summary span' }).then((text) => text.closest('summary')!);
 }
+
+export const ReadingChapter: Story = {
+  args: { chapter: true, chapterTools: 'complete', checkpoint: 'saved' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const article = await canvas.findByRole('article');
+    await expect(article).toHaveTextContent('The keeper opened the eastern shutters.');
+    await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_save() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.reader_find_open() })).toBeNull();
+    const navigation = canvas.getByRole('navigation', { name: m.book_reader_navigation() });
+    const first = article.querySelector<HTMLElement>('[data-block-id]')!;
+    const view = canvasElement.ownerDocument.defaultView!;
+    if (view.innerWidth === 390 && view.innerHeight >= 800) {
+      await expect(first.getBoundingClientRect().top + 72).toBeLessThan(navigation.getBoundingClientRect().top);
+    }
+  },
+};
 
 export const ChapterReadingTools: Story = {
   args: { chapter: true, chapterTools: 'complete', checkpoint: 'saved' },
@@ -496,6 +515,9 @@ export const ChapterReadingTools: Story = {
     await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
     const article = canvas.getByRole('article');
     await expect(article).toHaveTextContent('Before leaving');
+    const tools = await summaryFor(canvasElement, m.book_reader_tools());
+    await expect(tools.parentElement).not.toHaveAttribute('open');
+    await userEvent.click(tools);
     const find = canvas.getByRole('button', { name: m.reader_find_open() });
     await expect(find).toBeVisible();
     find.focus();
@@ -513,7 +535,7 @@ export const ChapterReadingTools: Story = {
     const language = await summaryFor(canvasElement, m.book_reader_language_heading());
     const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
     const device = await summaryFor(canvasElement, m.book_reader_bookmarks_device_only());
-    const progress = await summaryFor(canvasElement, m.book_reader_progress_review());
+    const progress = await summaryFor(canvasElement, m.book_reader_library_progress());
     for (const summary of [settings, language, account, device, progress]) {
       await expect(summary).toBeVisible();
       await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
@@ -550,6 +572,7 @@ export const ChapterReadingTools: Story = {
     await userEvent.click(progress);
     await expect(amount).toHaveValue('16');
     await userEvent.click(progress);
+    await userEvent.click(tools);
     await expect(canvas.getByRole('article')).toBe(article);
   },
 };
@@ -562,6 +585,7 @@ export const IndependentToolRecovery: Story = {
     await expect(shortChapter).toHaveTextContent('The keeper opened the eastern shutters.');
     await expect(canvas.getByText(m.book_reader_checkpoint_withheld())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeNull();
+    await userEvent.click(await summaryFor(canvasElement, m.book_reader_tools()));
     const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
     await userEvent.click(account);
     const accountPanel = within(account.parentElement!);

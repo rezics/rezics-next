@@ -3,6 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
 import { bodySearch, hostedBookHref, hostedBookLanguageSearch } from './address';
+import { withBookCatalogueReturn, type BookCatalogueReturn } from './catalogue-navigation';
 import { HostedBookCheckpointControls } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
@@ -64,6 +65,8 @@ export type HostedBookCheckpointProps = {
   reload: () => void;
   navigate?: (href: string) => void;
   position: CheckpointPosition;
+  catalogueReturn?: BookCatalogueReturn | null | undefined;
+  workReturn?: string | undefined;
   /** Stories and acceptance use this component with installed native response shapes. */
   transport?: CheckpointTransport;
 };
@@ -78,6 +81,8 @@ export function HostedBookCheckpoint({
   reload,
   navigate,
   position,
+  catalogueReturn,
+  workReturn,
   transport = nativeTransport,
 }: HostedBookCheckpointProps) {
   const [reading, setReading] = useState<Reading | null>(null);
@@ -298,15 +303,24 @@ export function HostedBookCheckpoint({
   const resume =
     value?.state === 'saved' && value.resume.availability === 'available'
       ? {
-          href: hostedBookHref(value.address.catalogueId, locale, {
-            subject: subjectId,
-            release: value.address.publicationRevisionId,
-            occurrence: value.address.occurrenceId,
-            ...(value.address.bodyLanguage === undefined ? {} : { bodyLanguage: value.address.bodyLanguage }),
-            ...bodySearch(checkpointBody(value.address)),
-            ...hostedBookLanguageSearch(page.address, value.address.catalogueId),
-            view: 'chapter',
-          }),
+          href: withBookCatalogueReturn(
+            hostedBookHref(value.address.catalogueId, locale, {
+              subject: subjectId,
+              release: value.address.publicationRevisionId,
+              occurrence: value.address.occurrenceId,
+              ...(value.address.bodyLanguage === undefined ? {} : { bodyLanguage: value.address.bodyLanguage }),
+              ...bodySearch(checkpointBody(value.address)),
+              ...hostedBookLanguageSearch(page.address, value.address.catalogueId),
+              view: 'chapter',
+              workReturn,
+            }),
+            catalogueReturn ?? null,
+          ),
+          reveal: (keyboard: boolean) =>
+            !comparison &&
+            matchesResolvedCheckpoint(value, page) &&
+            !!value.address.documentPosition &&
+            position.reveal(value.address.documentPosition, controls.current, { focus: keyboard }),
           title: value.resume.title,
         }
       : null;
@@ -342,13 +356,16 @@ export function HostedBookCheckpoint({
         setReading((previous) => (previous?.owner === owner ? { ...previous, keepingServer: false } : previous));
     }
   };
+  const command = outcome?.intent.request.data.command;
   const message =
     outcome?.state === 'sending'
       ? outcome.intent.context.kind === 'save'
         ? m.book_reader_checkpoint_saving({}, options)
         : m.book_reader_checkpoint_clearing({}, options)
       : outcome?.state === 'saved'
-        ? m.book_reader_checkpoint_saved({}, options)
+        ? command?.kind === 'save' && !command.address.documentPosition
+          ? m.book_reader_checkpoint_chapter_only({}, options)
+          : m.book_reader_checkpoint_saved({}, options)
         : outcome?.state === 'cleared'
           ? m.book_reader_checkpoint_cleared({}, options)
           : outcome?.state === 'uncertain'

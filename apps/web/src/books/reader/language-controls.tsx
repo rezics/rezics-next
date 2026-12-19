@@ -56,7 +56,7 @@ export function BookLanguageControls({
         className="ui-control-sm flex min-w-8 w-fit items-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
       >
         <Languages aria-hidden="true" className="size-4 shrink-0" />
-        <span className="book-tool-label">{m.book_reader_language_heading({}, options)}</span>
+        <span>{m.book_reader_language_heading({}, options)}</span>
         {differentChoice ? (
           <span className="min-w-0 font-normal">
             {reading} · {m.arc_language_preferred({ language: differentChoice }, options)}

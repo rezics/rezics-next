@@ -69,14 +69,14 @@ export function ReaderWorkspace({
             {contents}
           </div>
         ) : null}
-        <div className="grid min-w-0 grid-cols-1 gap-1 py-2 sm:py-4">
+        <div className="grid min-w-0 grid-cols-1 gap-1 py-1 sm:py-3">
           {titleLabel}
           <h1
             ref={headingRef}
             id={headingId}
             aria-describedby={titleNoteId}
             tabIndex={-1}
-            className="min-w-0 max-w-[34ch] scroll-mt-[var(--shell-header-height,0px)] rounded-sm font-work-title text-[1.75rem] text-balance font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-4xl"
+            className="min-w-0 max-w-[34ch] scroll-mt-[var(--shell-header-height,0px)] rounded-sm font-work-title text-[1.625rem] text-balance font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-4xl"
           >
             {title}
           </h1>
@@ -96,9 +96,9 @@ export function ReaderWorkspace({
           data-slot="reading-position"
           data-pinned={pinReadingPosition}
           onKeyDown={dismissReadingDisclosure}
-          className={`mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-start gap-x-3 border-b bg-background px-1 py-1 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
+          className={`mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center sm:gap-x-1 border-y bg-background py-0.5 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
             pinReadingPosition
-              ? 'sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto'
+              ? 'sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto overscroll-contain'
               : ''
           }`}
         >

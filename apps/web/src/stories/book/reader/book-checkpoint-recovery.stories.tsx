@@ -1,4 +1,3 @@
-import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -198,7 +197,9 @@ export const Saved: Story = {
     await expect(resume).toHaveAttribute('href', expect.stringContaining(`release=${ids.release}`));
     const chapter = 'Dawn / 黎明 · The observatory and the long journey home';
     await expect(resume).toHaveAccessibleDescription(chapter);
-    const details = await openResourceDetails(canvasElement, m.book_reader_checkpoint_details());
+    const name = m.book_reader_checkpoint_details();
+    await userEvent.click(canvas.getByRole('button', { name }));
+    const details = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
     await expect(details.getByText(chapter)).toBeVisible();
     await expect(details.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeEnabled();
   },
@@ -221,7 +222,9 @@ export const UnknownClear: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
-    const details = await openResourceDetails(canvasElement, m.book_reader_checkpoint_details());
+    const name = m.book_reader_checkpoint_details();
+    await userEvent.click(canvas.getByRole('button', { name }));
+    const details = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
     await userEvent.click(details.getByRole('button', { name: m.book_reader_checkpoint_clear() }));
     const replay = await canvas.findByRole('button', { name: m.book_reader_checkpoint_retry_clear() });
     await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_save() })).toBeDisabled();

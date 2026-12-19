@@ -65,8 +65,9 @@ nativeTest(
       .evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
     if (!selectedBlock) throw new Error('The second quotation needs a stable reading block');
     const admittedHref = page.url();
-    const deviceSummary = panel.locator('summary').filter({ hasText: /^Saved on this device\.$/ });
+    const deviceSummary = panel.locator('summary').filter({ hasText: /^Device bookmarks$/ });
     const device = deviceSummary.locator('xpath=..');
+    await panel.locator('[data-slot="chapter-tools"] > summary').click();
     await deviceSummary.click();
     await device.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
     await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
@@ -101,7 +102,7 @@ nativeTest(
     expect(initial.status, 'Installed Library list for the signed-in fixture member').toBe(200);
     expect(await initial.json()).toEqual({ state: 'ready', rows: [] });
 
-    const summary = panel.locator('summary').filter({ hasText: /^Passage bookmarks$/ });
+    const summary = panel.locator('summary').filter({ hasText: /^Account bookmarks$/ });
     const account = summary.locator('xpath=..');
     const name = account.getByRole('textbox', { name: 'Bookmark name' });
     const save = account.getByRole('button', { name: 'Save current passage' });
@@ -266,7 +267,7 @@ nativeTest(
 
       const summary = page
         .locator('[data-slot="reading-position"] summary')
-        .filter({ hasText: /^Saved on this device\.$/ });
+        .filter({ hasText: /^Device bookmarks$/ });
       const device = summary.locator('xpath=..');
       const bookmark = 'Second evening quote';
       const saved = device.getByRole('button', { name: bookmark, exact: true });
@@ -313,6 +314,8 @@ nativeTest(
         }
       };
 
+      const tools = page.locator('[data-slot="chapter-tools"] > summary');
+      await tap(tools);
       await tap(summary);
       await device.getByRole('textbox', { name: 'Bookmark name' }).fill(bookmark);
       await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
@@ -339,6 +342,7 @@ nativeTest(
       expect(new URL(page.url()).searchParams.get('bodyRevision')).toBe(next.post.revisionId);
       expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('');
 
+      await enter(tools);
       if (!(await device.evaluate((element) => (element as HTMLDetailsElement).open))) await enter(summary);
       await saved.waitFor();
       await enter(saved);

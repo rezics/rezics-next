@@ -922,6 +922,9 @@ test('a progress owner rendering failure leaves exact reading available; all eig
       m.book_reader_checkpoint_save,
       m.book_reader_checkpoint_clear,
       m.book_reader_checkpoint_resume,
+      m.book_reader_checkpoint_chapter_only,
+      m.book_reader_tools,
+      m.book_reader_library_progress,
       m.book_reader_checkpoint_none,
       m.book_reader_checkpoint_saved,
       m.book_reader_checkpoint_cleared,
@@ -1341,7 +1344,10 @@ test('the chapter toolbar returns to the exact selection, keeps local adjustment
   });
   const body = await waitForChapter('The keeper opened the eastern shutters.');
   expect(host.querySelector('[role="tablist"]')).toBeNull();
-  const toolbar = host.querySelector('[data-slot="book-display-settings"]')!.parentElement!;
+  const toolbar = host.querySelector('[data-slot="reading-position"]')!;
+  const tools = toolbar.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]')!;
+  expect(tools.open).toBe(false);
+  await click(tools.querySelector('summary')!);
   const contents = toolbar.querySelector<HTMLAnchorElement>('a')!;
   expect(contents.textContent).toBe(m.book_reader_contents());
   expect(Object.fromEntries(new URL(contents.href).searchParams)).toEqual(
@@ -1713,12 +1719,11 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
       ),
     );
     await waitForChapter('The keeper opened the eastern shutters.');
-    const summaries = [...host.querySelectorAll('[data-slot="reading-position"] details > summary')];
-    expect(summaries.map((summary) => summary.textContent)).toEqual([
-      m.book_reader_bookmarks(),
-      m.book_reader_bookmarks_device_only(),
-    ]);
-    for (const summary of summaries) {
+    const tools = host.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]')!;
+    expect(tools.open).toBe(false);
+    await click(tools.querySelector('summary')!);
+    for (const label of [m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]) {
+      const summary = [...tools.querySelectorAll('details > summary')].find((item) => item.textContent === label)!;
       expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
       expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
       expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
@@ -2281,7 +2286,10 @@ test('checkpoint save and restore use the authored anchor in a code-only chapter
     expect([...host.querySelectorAll('a')].some((link) => link.textContent === m.book_reader_checkpoint_resume())).toBe(
       false,
     );
-    await click(button(m.book_reader_checkpoint_clear()));
+    await click(button(m.book_reader_checkpoint_details()));
+    const { within } = await import('@testing-library/dom');
+    const dialog = await within(document.body).findByRole('dialog', { name: m.book_reader_checkpoint_details() });
+    await click(within(dialog).getByRole('button', { name: m.book_reader_checkpoint_clear() }));
     expect(host.textContent).toContain(m.book_reader_changed());
     expect(writes.mock.calls[2]![0].data.command).toEqual({
       kind: 'clear',
@@ -2325,6 +2333,7 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
   frame.dataset.slot = 'reading-position';
   frame.dataset.pinned = 'true';
   frame.style.scrollMarginTop = '72px';
+  frame.style.position = 'sticky';
   frame.append(controls);
   document.body.append(frame, article);
   const add = (id: string, top: number, parent = article) => {
@@ -2336,9 +2345,18 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
   };
   add('outside', 100, document.body);
   add('above', -200);
+  const covered = add('covered', 96);
+  covered.setAttribute('aria-hidden', 'true');
   add('visible', 100);
   const savedBlock = add('saved', 600);
   expect(captureCheckpointBlock(article, controls)).toEqual({ blockId: 'visible', offset: 0 });
+  const footer = document.createElement('nav');
+  footer.dataset.slot = 'chapter-footer';
+  footer.style.position = 'sticky';
+  footer.getBoundingClientRect = () => new window.DOMRect(0, 100, 390, 44) as DOMRect;
+  article.after(footer);
+  expect(captureCheckpointBlock(article, controls)).toBeNull();
+  footer.remove();
   const address = {
     catalogueId: chapter.publication.id,
     publicationRevisionId: chapter.publication.releaseRevisionId!,
@@ -3002,16 +3020,18 @@ test('Book reading display persists locally without replacing exact content or r
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);
 });
 
-test('a pinned Book checkpoint is the only sticky panel above the chapter', async () => {
+test('the chapter tools share one sticky panel with or without a checkpoint', async () => {
   const book = createIllustrativeHostedBook();
   const source = observed(book.source);
   const render = await mount(source, await book.chapter());
   const article = await waitForChapter('The keeper opened the eastern shutters.');
   const documentTools = article.querySelector('[data-slot="post-reading-controls"]')!;
-  expect(documentTools.classList.contains('sticky')).toBe(true);
+  expect(documentTools.classList.contains('sticky')).toBe(false);
+  expect(host.querySelector('[data-slot="reading-position"]')?.classList.contains('sticky')).toBe(true);
 
   await render({ renderCheckpoint: () => <button type="button">Save reading position</button> });
   const checkpointPanel = host.querySelector('[data-slot="reading-position"]')!;
+  await click(checkpointPanel.querySelector<HTMLElement>('[data-slot="chapter-tools"] > summary')!);
   expect(checkpointPanel.classList.contains('sticky')).toBe(true);
   expect(documentTools.classList.contains('sticky')).toBe(false);
 

@@ -544,7 +544,7 @@ function anchor(page: Page, action: Action) {
 }
 
 const article = (page: Page) => page.locator('article.book-reading-display');
-const save = (page: Page) => page.getByRole('button', { name: 'Save visible block', exact: true });
+const save = (page: Page) => page.getByRole('button', { name: 'Save position', exact: true });
 
 async function settled(page: Page, f: Fixture, chapter: Chapter, version: string) {
   await page.getByRole('heading', { name: chapter.title, exact: true }).waitFor();
@@ -587,6 +587,8 @@ async function turn(
   try {
     let click: Locator | undefined;
     if (action === 'language') {
+      const tools = page.locator('[data-slot="chapter-tools"]');
+      if ((await tools.getAttribute('open')) === null) await tools.locator(':scope > summary').click();
       const panel = page.locator('[data-slot="book-language-controls"]');
       const summary = panel.locator('summary');
       if (!(await summary.evaluate((e) => e.parentElement?.hasAttribute('open')))) await summary.click();

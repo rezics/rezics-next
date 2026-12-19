@@ -1,6 +1,6 @@
-import { ResourceDetails } from '../../resource-details';
+import { ResourceDetailsDialog } from '../../resource-details';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { MapPin } from 'lucide-react';
+import { Info, MapPin } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -12,7 +12,7 @@ export type HostedBookCheckpointControlsProps = {
   message: string | null;
   saved: boolean;
   withheld: boolean;
-  resume: { href: string; title: string } | null;
+  resume: { href: string; title: string; reveal?: (keyboard: boolean) => boolean } | null;
   publicContentsHref?: string | undefined;
   busy: boolean;
   blocked: boolean;
@@ -53,8 +53,10 @@ export function HostedBookCheckpointControls({
   recoverCurrent,
 }: HostedBookCheckpointControlsProps) {
   const options = { locale };
+  const quiet = chapter && message === m.book_reader_checkpoint_none({}, options);
   const resultId = useId();
   const [inspecting, setInspecting] = useState(false);
+  const details = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement | null>(null);
   const activate = (run: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
@@ -95,24 +97,48 @@ export function HostedBookCheckpointControls({
     <section
       ref={controlsRef}
       aria-labelledby={`${resultId}-heading`}
-      className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2"
+      className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1"
     >
       <h2 id={`${resultId}-heading`} className="sr-only">
         {m.book_reader_checkpoint_title({}, options)}
       </h2>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1" aria-busy={busy}>
+      <div className="flex min-w-0 flex-wrap items-center gap-y-1 sm:gap-x-1" aria-busy={busy}>
+        {save ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className={`${control} gap-1 px-2`}
+            disabled={blocked}
+            onClick={activate(save)}
+          >
+            <MapPin aria-hidden="true" className="size-4 shrink-0" />
+            {m.book_reader_checkpoint_save({}, options)}
+          </Button>
+        ) : null}
         {resume ? (
           <a
             href={resume.href}
             aria-description={resume.title}
+            title={chapter ? `${m.book_reader_checkpoint_resume({}, options)} · ${resume.title}` : resume.title}
             className={buttonVariants({ size: 'sm', variant: chapter ? 'ghost' : 'outline', className: control })}
             onClick={(event) => {
-              if (!isCurrent()) event.preventDefault();
+              if (!isCurrent()) return event.preventDefault();
+              if (
+                !event.defaultPrevented &&
+                event.button === 0 &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey &&
+                resume.reveal?.(event.detail === 0)
+              )
+                event.preventDefault();
             }}
           >
             {m.book_reader_checkpoint_resume({}, options)}
           </a>
         ) : null}
+        {!chapter && resume ? <bdi className="min-w-0 text-sm">{resume.title}</bdi> : null}
         {withheld && publicContentsHref ? (
           <a
             href={publicContentsHref}
@@ -124,46 +150,56 @@ export function HostedBookCheckpointControls({
             {m.book_reader_root({}, options)}
           </a>
         ) : null}
-        {save ? (
-          <Button size="sm" variant="outline" className={`${control} gap-2`} disabled={blocked} onClick={activate(save)}>
-            <MapPin aria-hidden="true" className="size-4 shrink-0" />
-            {m.book_reader_checkpoint_save({}, options)}
-          </Button>
-        ) : null}
-        {saved ? (
-          <ResourceDetails
-            label={m.book_reader_checkpoint_details({}, options)}
-            locale={locale}
-            open={inspecting}
-            onOpenChange={setInspecting}
-          >
-            <div className="grid min-w-0 justify-items-start gap-2">
-              {resume ? (
-                <p className="max-w-prose leading-relaxed">
-                  <bdi>{resume.title}</bdi>
-                </p>
-              ) : null}
-              {clear ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={`${control} text-muted-foreground`}
-                    disabled={blocked}
-                    onClick={activate(() => {
-                      setInspecting(false);
-                      clear();
-                    })}
-                  >
-                    {m.book_reader_checkpoint_clear({}, options)}
-                  </Button>
-                  <p className="max-w-prose text-muted-foreground leading-relaxed">
-                    {m.book_reader_checkpoint_clear_scope({}, options)}
+        {saved && (resume || clear) ? (
+          <>
+            <Button
+              ref={details}
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-haspopup="dialog"
+              title={m.book_reader_checkpoint_details({}, options)}
+              className="ui-touch-target text-muted-foreground"
+              onClick={() => isCurrent() && setInspecting(true)}
+            >
+              <Info aria-hidden="true" className="size-4" />
+              <span className="sr-only">{m.book_reader_checkpoint_details({}, options)}</span>
+            </Button>
+            <ResourceDetailsDialog
+              triggerRef={details}
+              label={m.book_reader_checkpoint_details({}, options)}
+              locale={locale}
+              open={inspecting}
+              onOpenChange={setInspecting}
+            >
+              <div className="grid min-w-0 justify-items-start gap-2">
+                {resume ? (
+                  <p className="max-w-prose leading-relaxed">
+                    <bdi>{resume.title}</bdi>
                   </p>
-                </>
-              ) : null}
-            </div>
-          </ResourceDetails>
+                ) : null}
+                {clear ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className={`${control} text-muted-foreground`}
+                      disabled={blocked}
+                      onClick={activate(() => {
+                        setInspecting(false);
+                        clear();
+                      })}
+                    >
+                      {m.book_reader_checkpoint_clear({}, options)}
+                    </Button>
+                    <p className="max-w-prose text-muted-foreground leading-relaxed">
+                      {m.book_reader_checkpoint_clear_scope({}, options)}
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            </ResourceDetailsDialog>
+          </>
         ) : null}
         {replay ? (
           <Button
@@ -203,9 +239,9 @@ export function HostedBookCheckpointControls({
         role="status"
         aria-atomic="true"
         tabIndex={-1}
-        className="max-w-prose rounded-md px-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="group max-w-prose rounded-md text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {message ? <p className="py-1">{message}</p> : null}
+        {message ? <p className={quiet ? 'sr-only group-focus:not-sr-only' : 'py-1'}>{message}</p> : null}
         {originalAction ? (
           <p className="py-1">
             <bdi>{originalAction}</bdi>

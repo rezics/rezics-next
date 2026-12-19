@@ -50,12 +50,15 @@ export function ChapterProgress({ article, label, pinned }: ChapterProgressProps
   }, [article, pinned]);
 
   return (
-    <div ref={track} className="col-span-full" data-slot="chapter-scroll-progress">
+    <div ref={track} className="col-span-full flex min-w-0 items-center gap-3 border-t pt-1" data-slot="chapter-scroll-progress">
+      <span className="max-w-[45%] text-xs text-muted-foreground" aria-hidden="true">
+        {label}
+      </span>
       <Progress
         aria-label={label}
         aria-hidden={value === null}
         value={value ?? 0}
-        className="flex-nowrap items-center gap-2 pt-1 [&>[data-slot=progress-track]]:h-1 [&_[data-slot=progress-indicator]]:transition-none"
+        className="min-w-0 flex-1 flex-nowrap items-center gap-2 [&>[data-slot=progress-track]]:h-1 [&_[data-slot=progress-indicator]]:transition-none"
       >
         {value !== null ? <ProgressValue className="order-last ms-0 min-w-[5ch] text-end text-xs" /> : null}
       </Progress>
