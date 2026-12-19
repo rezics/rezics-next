@@ -3,6 +3,8 @@ import { dependencyUnavailable } from '../media/kernel.ts';
 import type { SessionStore } from './store.ts';
 
 export type SessionEnv = {
+  VAULT_ORIGIN?: string;
+  VAULT_PAIRING_SECRET?: string;
   SITE_ORIGINS?: string;
   /** This exact HTTPS Website origin is registered as the native app's verified return origin. */
   NATIVE_SIGN_IN_ORIGIN?: string;

@@ -1,3 +1,5 @@
+import { mutationMessage } from '@rezics/vault/protocol';
+import { verifySignature } from './store.ts';
 import { Elysia, NotFound, ParseError, ValidationError } from 'elysia';
 import { Pool } from 'pg';
 import type { Device, Identity, Profile } from '@rezics/vault/protocol';
@@ -73,6 +75,7 @@ function stop(): never {
 async function authorized<T>(
   request: Request,
   work: (s: Session, identity: Identity) => T | Promise<T>,
+  body?: unknown,
   profile?: Profile,
 ): Promise<T> {
   const credentials = await authenticate(request);
@@ -88,6 +91,13 @@ async function authorized<T>(
       credentials.device,
       profile,
     );
+    if (request.method !== 'GET') {
+      const signature = request.headers.get('X-Vault-Proof');
+      requireThat(signature && signature.length === 88, 403);
+      const url = new URL(request.url);
+      const message = await mutationMessage(session.device, request.method, url.pathname + url.search, body);
+      await verifySignature(identity.signingKey, signature, message);
+    }
     const result = await work(session, identity);
     await db.query('COMMIT');
     for (const listener of subscribers) {
@@ -117,7 +127,7 @@ const app = new Elysia()
     if (origin && origins.has(origin)) {
       set.headers['access-control-allow-origin'] = origin;
       set.headers['access-control-allow-methods'] = 'GET, PUT, POST, DELETE, OPTIONS';
-      set.headers['access-control-allow-headers'] = 'Authorization, Content-Type, X-Vault-Device';
+      set.headers['access-control-allow-headers'] = 'Authorization, Content-Type, X-Vault-Device, X-Vault-Proof';
     }
   })
   .onError('global', ({ error }) => {
@@ -140,12 +150,16 @@ const app = new Elysia()
   })
   .use(identityRoutes)
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
-  .put('/v1/profile', ({ request, body }) => authorized(request, (_, identity) => identity, input.profile(body)))
+  .put('/v1/profile', ({ request, body }) => authorized(request, (_, identity) => identity, body, input.profile(body)))
   .put('/v1/profile/key', ({ request, body }) =>
-    authorized(request, (s) => {
-      const { previous, wrappedKey } = input.key(body);
-      return rewrap(s, previous, wrappedKey);
-    }),
+    authorized(
+      request,
+      (s) => {
+        const { previous, wrappedKey } = input.key(body);
+        return rewrap(s, previous, wrappedKey);
+      },
+      body,
+    ),
   )
   .get('/v1/people/:id', ({ request, params }) => authorized(request, (s) => person(s.tx, input.id(params.id))))
   .get('/v1/devices', ({ request }) =>
@@ -163,7 +177,7 @@ const app = new Elysia()
   })
   .get('/v1/vaults', ({ request }) => authorized(request, (s) => directories(s)))
   .put('/v1/vaults/:id', ({ request, params, body }) =>
-    authorized(request, (s) => create(s, input.id(params.id), input.vault(body).destroyKey)),
+    authorized(request, (s) => create(s, input.id(params.id), input.vault(body).destroyKey), body),
   )
   .get('/v1/vaults/:id/audit', ({ request, params, query }) =>
     authorized(request, (s) => events(s, input.id(params.id), input.count(query.after ?? '0'))),
@@ -172,16 +186,24 @@ const app = new Elysia()
     authorized(request, (s) => changes(s, input.id(params.id), input.count(query.after), input.count(query.epoch))),
   )
   .post('/v1/vaults/:id/commits', ({ request, params, body }) =>
-    authorized(request, (s) => {
-      const { batch, epoch } = input.commit(body);
-      return commit(s, input.id(params.id), epoch, batch);
-    }),
+    authorized(
+      request,
+      (s) => {
+        const { batch, epoch } = input.commit(body);
+        return commit(s, input.id(params.id), epoch, batch);
+      },
+      body,
+    ),
   )
   .post('/v1/vaults/:id/grants', ({ request, params, body }) =>
-    authorized(request, (s) => {
-      const grant = input.grant(body);
-      return membership(s, input.id(params.id), grant.epoch, grant.member.id, grant.member.item, grant);
-    }),
+    authorized(
+      request,
+      (s) => {
+        const grant = input.grant(body);
+        return membership(s, input.id(params.id), grant.epoch, grant.member.id, grant.member.item, grant);
+      },
+      body,
+    ),
   )
   .delete('/v1/vaults/:id/grants/:recipient', ({ request, params, query }) =>
     authorized(request, (s) =>
@@ -195,10 +217,14 @@ const app = new Elysia()
     ),
   )
   .post('/v1/vaults/:id/destroy', ({ request, params, body }) =>
-    authorized(request, (s) => {
-      const signed = input.destroy(body);
-      return destroy(s, input.id(params.id), signed.request, signed.signature);
-    }),
+    authorized(
+      request,
+      (s) => {
+        const signed = input.destroy(body);
+        return destroy(s, input.id(params.id), signed.request, signed.signature);
+      },
+      body,
+    ),
   );
 
 async function start() {

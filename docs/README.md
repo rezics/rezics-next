@@ -247,6 +247,10 @@ The [desktop Launcher](launcher.md) manages local games, Minecraft instances, mo
 Players can add support for another game, share the extension through GitHub and optionally link games to
 REZICS Subjects. [Building a game extension](launcher/extension-sdk.md) · [Cloud sync](launcher/cloud-sync.md)
 
+## Private credentials
+
+[REZICS Vault](vault.md) keeps personal and shared credentials on the user’s devices. People can use it offline, connect a sync server, or share selected items. Main-site sign-in and Vault unlock are independent.
+
 ## For contributors
 
 - [First release scope](scope.md#public-systems) and [Goals](goals/README.md) explain which work is in scope and how it is verified.

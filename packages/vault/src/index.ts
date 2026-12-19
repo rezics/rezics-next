@@ -1,0 +1,576 @@
+import { verifyDirectory } from './attestation';
+import { authorization, type Destruction, type Device, type Directory, type Identity, type Profile } from './protocol';
+import type { Client, Entry, State, View, Recipient } from './client';
+import type { Platform } from './ports';
+import { platform } from './platform';
+import { backup, recoverCopy } from './archive';
+import { Store, fresh, type Disk } from './storage';
+import { endpoint, path, Refused, Remote, synchronize } from './sync';
+import { project, at } from './history';
+import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
+export * from './client';
+
+function binding(d: Disk) {
+  return JSON.stringify(['vault-sync-v1', d.server, d.account, d.device, d.profile!.id]);
+}
+function checkPassword(password: string) {
+  if (password.length < 12) throw Error('Choose a passphrase of at least 12 characters.');
+}
+export async function createClient(): Promise<Client> {
+  return connect(await platform());
+}
+
+export async function connect(host: Platform): Promise<Client> {
+  const store = new Store(host);
+  await store.load();
+  const listeners = new Set<() => void>();
+  const channel =
+    typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel('rezics-vault')
+      : undefined;
+  let unlocked = false,
+    generation = 0;
+  let api: Remote | undefined;
+  let pairing: { api: Remote; ticket: string } | undefined;
+  let working: Promise<void> | undefined;
+  let requested = false;
+  let alarm: ReturnType<typeof setTimeout> | undefined;
+  let failures = 0;
+  let observedSync: string | undefined;
+  let cache = new Map<string, Entry>();
+  let views: View[] = [];
+  let devices: Device[] = [];
+  let status: State['status'] = store.state.server ? 'sign-in' : 'local';
+  let error: string | undefined;
+  let state: State;
+  function emit() {
+    const { device, profile, server, lastSync, replicas } = store.state;
+    const pending = replicas.reduce((n, r) => n + r.pending.length, 0);
+    state = {
+      ready: true,
+      unsent: store.state.unsent?.reduce((n, g) => n + g.batches.length, 0) ?? 0,
+      locked: !unlocked,
+      profileId: profile?.id,
+      publicKey: profile?.publicKey,
+      signingKey: profile?.signingKey,
+      device,
+      vaults: views,
+      server,
+      lastSync: observedSync ?? lastSync,
+      signedIn: !!api || !!store.state.ticket,
+      devices: unlocked ? devices : [],
+      pending: server ? pending : 0,
+      status,
+      error,
+    };
+    for (const notify of listeners) notify();
+  }
+  function active() {
+    if (!unlocked || !store.state.profile) throw Error('Unlock Vault first.');
+    return store.state.profile;
+  }
+  function view(id: string) {
+    active();
+    const v = views.find((v) => v.directory.id === id);
+    if (!v) throw Error('Vault unavailable.');
+    return v;
+  }
+  function remote() {
+    if (!api) throw Error('Sign in to sync.');
+    return api;
+  }
+  async function render() {
+    const d = store.state;
+    const started = generation;
+    if (unlocked) {
+      const next = [];
+      for (const r of d.replicas) next.push(await project(host, d.profile!.id, r, cache));
+      if (started !== generation || store.state !== d) return;
+      views = next;
+    }
+    emit();
+  }
+  async function persist(before: Disk, next: Disk) {
+    await store.put(before, next);
+    channel?.postMessage('update');
+    await render();
+  }
+  async function saveTicket(server: Remote, next: Disk) {
+    const { ciphertext, keys } = await host.seal(binding(next), server.token!, [next.profile!]);
+    next.ticket = { ciphertext, box: keys[0]!.box };
+  }
+  function watch(server: Remote) {
+    if (api !== server) api?.controller.abort();
+    api = server;
+    failures = 0;
+    void api.listen(() => {
+      if (api === server) schedule(75);
+    });
+    schedule(0);
+  }
+  function schedule(ms: number) {
+    if (!api) return;
+    clearTimeout(alarm);
+    alarm = setTimeout(() => {
+      void client.sync().catch(() => {});
+    }, ms);
+  }
+  function stop() {
+    clearTimeout(alarm);
+    api?.controller.abort();
+    api = undefined;
+    devices = [];
+    requested = false;
+  }
+  async function cycle() {
+    const server = remote();
+    let source = store.state;
+    status = 'syncing';
+    error = undefined;
+    emit();
+    try {
+      if (unlocked && source.replicas.some((r) => !r.published && !r.publishing)) {
+        const next = {
+          ...source,
+          replicas: source.replicas.map((r) => (r.published ? r : { ...r, publishing: true })),
+        };
+        await persist(source, next);
+        source = next;
+      }
+      const result = await synchronize(host, server, source, unlocked);
+      if (api !== server) return;
+      if (store.state !== source) {
+        requested = true;
+        return;
+      }
+      const changed = result.next.replicas.some(
+        (r) => source.replicas.find((s) => s.directory.id === r.directory.id)?.directory.epoch !== r.directory.epoch,
+      );
+      if (changed || source.replicas.length !== result.next.replicas.length) {
+        cache = new Map();
+      }
+      devices = result.devices;
+      if (unlocked && result.dirty) {
+        for (const replica of result.next.replicas) await project(host, result.next.profile!.id, replica, cache);
+      }
+      if (source !== store.state) {
+        requested = true;
+        return;
+      }
+      if (result.dirty) await persist(source, result.next);
+      observedSync = result.next.lastSync;
+      if (result.error) throw result.error;
+      failures = 0;
+      status = result.next.replicas.some((r) => r.pending.length) ? 'pending' : 'synced';
+      if (result.next.unsent?.length) {
+        error = 'An access change left unpublished edits in your encrypted backup.';
+        status = 'error';
+      }
+    } catch (e) {
+      if (server !== api) return;
+      failures++;
+      if (e instanceof Refused && (e.status === 401 || e.status === 403)) {
+        stop();
+        status = 'sign-in';
+        const d = store.state;
+        await persist(d, { ...d, ticket: undefined });
+      } else if (e instanceof Refused && e.status === 409 && failures === 1) {
+        requested = true;
+        return;
+      } else status = e instanceof TypeError || e instanceof DOMException ? 'offline' : 'error';
+      error =
+        status === 'offline'
+          ? 'Offline. Local changes are saved and will retry.'
+          : e instanceof Error
+            ? e.message
+            : 'Sync unavailable.';
+      throw e;
+    } finally {
+      emit();
+    }
+  }
+  async function synchronizeNow() {
+    if (!api) return;
+    if (working) {
+      requested = true;
+      return working;
+    }
+    const run = async () => {
+      try {
+        do {
+          requested = false;
+          await cycle();
+        } while (requested && api);
+      } finally {
+        working = undefined;
+        schedule(requested ? 100 : failures ? Math.min(60000, 1000 * 2 ** Math.min(6, failures)) : 60000);
+      }
+    };
+    working = run();
+    return working;
+  }
+  async function mutate(id: string, changes: Parameters<typeof encryptEdits>[3]) {
+    const current = view(id);
+    await verifyDirectory(host, active(), current.directory);
+    if (view(id) !== current) throw Error('The preview changed. Review your edit again.');
+    const source = store.state;
+    if (changes.some((c) => c.item === id)) throw Error('Reserved item identifier.');
+    const batch = await encryptEdits(host, active().id, current.directory, changes, current);
+    const next = {
+      ...source,
+      replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r, pending: [...r.pending, batch] } : r)),
+    };
+    if (api) status = 'pending';
+    await persist(source, next);
+    schedule(0);
+  }
+  async function open(password: string, recovery: boolean, newPassword?: string) {
+    const source = store.state;
+    if (!source.profile) throw Error('Create or connect a profile first.');
+    if (newPassword !== undefined) checkPassword(newPassword);
+    const entered = ++generation;
+    try {
+      await host.unlock(source.profile, password, recovery);
+      for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
+      if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
+      const next = structuredClone(source);
+      if (newPassword !== undefined) {
+        if (source.account || source.replicas.some((r) => r.published)) next.previousKey ??= source.profile.wrappedKey;
+        next.profile!.wrappedKey = await host.rewrap(newPassword);
+      }
+      if (api && !next.ticket) await saveTicket(api, next);
+      let resumed: Remote | undefined;
+      if (!api && source.server && source.ticket) {
+        const token = await host.open(binding(source), source.ticket.ciphertext, source.ticket.box);
+        resumed = new Remote(endpoint(source.server), source.device, token, host);
+      }
+      if (entered !== generation) throw Error('Vault locked.');
+      if (newPassword !== undefined || (next.ticket && !source.ticket)) {
+        await store.put(source, next);
+        channel?.postMessage('update');
+      }
+      if (entered !== generation) throw Error('Vault locked.');
+      unlocked = true;
+      await render();
+      if (resumed) watch(resumed);
+      else if (api && !source.ticket) watch(api);
+      schedule(0);
+    } catch (e) {
+      await client.lock();
+      throw e;
+    }
+  }
+  function owned(id: string) {
+    if (view(id).directory.owner !== active().id) throw Error('Only the vault owner can do that.');
+    const r = store.state.replicas.find((r) => r.directory.id === id)!;
+    if (r.publishing || (r.published && r.pending.length)) throw Error('Sync pending changes first.');
+    return r;
+  }
+  const client: Client = {
+    snapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async create(password) {
+      const source = store.state;
+      if (source.profile) throw Error('This device already has a profile.');
+      checkPassword(password);
+      const { profile: created, recoveryCode } = await host.create(crypto.randomUUID(), password);
+      try {
+        await store.put(source, { ...source, profile: { ...created, signingKey: await host.signingKey() } });
+        unlocked = true;
+        emit();
+        return recoveryCode;
+      } catch (e) {
+        await client.lock();
+        throw e;
+      }
+    },
+    unlock: (password) => open(password, false),
+    recover: (code, password) => open(code, true, password),
+    setPassword: (old, password) => open(old, false, password),
+    async lock() {
+      generation++;
+      unlocked = false;
+      cache = new Map();
+      views = [];
+      emit();
+      await host.lock();
+    },
+    async forget(password) {
+      const source = store.state;
+      await host.unlock(active(), password, false).catch(async (e) => {
+        await client.lock();
+        throw e;
+      });
+      const prior = api;
+      stop();
+      await client.lock();
+      await persist(source, fresh());
+      observedSync = undefined;
+      status = 'local';
+      error = undefined;
+      emit();
+      if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
+    },
+    async startLogin(address) {
+      pairing = undefined;
+      const url = endpoint(address);
+      if (store.state.server && store.state.server !== url) throw Error('Disconnect the current server first.');
+      if (store.state.profile) active();
+      const starter = new Remote(url, store.state.device);
+      const {
+        url: approval,
+        code,
+        ticket,
+      } = await starter.request<{ url: string; code: string; ticket: string }>('/login/start', 'POST', {});
+      pairing = { api: starter, ticket };
+      return { url: approval, code };
+    },
+    async finishLogin() {
+      if (!pairing) throw Error('Start sign-in again.');
+      const attempt = pairing;
+      const info = await attempt.api.request<{ pending: true } | { account: string; token: string }>(
+        '/login/finish',
+        'POST',
+        { ticket: attempt.ticket },
+      );
+      if ('pending' in info) return 'pending';
+      const source = store.state;
+      const server = new Remote(attempt.api.server, source.device, info.token, host);
+      if (source.account && source.account !== info.account) throw Error('Sign in with the original account.');
+      let identity: Identity;
+      try {
+        identity = await server.request<Identity>('/profile');
+      } catch (e) {
+        if (!(e instanceof Refused && e.status === 404)) throw e;
+        if (!source.profile) throw Error('This account has no Vault yet. Create a local profile, then connect it.');
+        if (source.replicas.some((r) => r.published))
+          throw Error('The original server profile is missing. Your local copy is safe.');
+        await server.request('/profile', 'PUT', active());
+        identity = await server.request<Identity>('/profile');
+      }
+      const { account, ...profile } = identity;
+      if (
+        account !== info.account ||
+        (source.profile && (profile.id !== source.profile.id || profile.publicKey !== source.profile.publicKey))
+      )
+        throw Error('This account has a different Vault profile. Back up the local profile before switching.');
+      if (attempt !== pairing || source.device !== attempt.api.device) throw Error('Start sign-in again.');
+      pairing = undefined;
+      const next: Disk = {
+        ...source,
+        account,
+        profile: source.profile ?? profile,
+        server: server.server,
+        ticket: undefined,
+      };
+      if (unlocked) await saveTicket(server, next);
+      await persist(source, next);
+      if (unlocked) watch(server);
+      else api = server;
+      emit();
+      return unlocked ? 'connected' : 'unlock';
+    },
+    async disconnect() {
+      const prior = api;
+      stop();
+      const d = store.state;
+      observedSync = undefined;
+      status = 'local';
+      error = undefined;
+      await persist(d, { ...d, ticket: undefined, server: undefined, lastSync: undefined });
+      if (prior)
+        await new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {
+          throw Error('Disconnected locally. Revoke this device from another signed-in device to end server access.');
+        });
+    },
+    sync: synchronizeNow,
+    async revokeDevice(id) {
+      active();
+      await remote().request('/devices/' + encodeURIComponent(id), 'DELETE');
+      if (id === store.state.device) {
+        await client.disconnect();
+        await client.lock();
+      } else await synchronizeNow();
+    },
+    async audit(id, after) {
+      owned(id);
+      return remote().request<import('./client').AuditPage>(path(id) + '/audit?after=' + after);
+    },
+    async recoverUnsent() {
+      const p = active(),
+        source = store.state;
+      if (!source.unsent?.length) throw Error('No unpublished edits.');
+      const id = crypto.randomUUID();
+      const { publicKey, code } = await host.destruction();
+      const directory: Directory = {
+        id,
+        owner: p.id,
+        head: 0,
+        epoch: 1,
+        destroyKey: publicKey,
+        members: [
+          { id: p.id, publicKey: p.publicKey, signingKey: p.signingKey, item: null, write: true, history: true },
+        ],
+      };
+      const pending = [
+        await encryptEdits(host, p.id, directory, [
+          { item: id, parents: [], value: { kind: 'note', title: 'Recovered edits' } },
+        ]),
+      ];
+      for (const group of source.unsent) {
+        const original = await project(
+          host,
+          p.id,
+          { directory: group.directory, cursor: 0, published: false, commits: [], pending: group.batches },
+          new Map(),
+          true,
+        );
+        for (const moment of original.history) {
+          for (const entry of moment.entries) {
+            const value = entry.deleted
+              ? { kind: 'note' as const, title: 'Unpublished deletion', notes: entry.item }
+              : entry.value;
+            pending.push(
+              await encryptEdits(host, p.id, directory, [{ item: crypto.randomUUID(), parents: [], value }]),
+            );
+          }
+        }
+      }
+      await persist(source, {
+        ...source,
+        unsent: [],
+        replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: [], pending }],
+      });
+      schedule(0);
+      return { id, code };
+    },
+    async createVault(name) {
+      const p = active(),
+        source = store.state;
+      const id = crypto.randomUUID();
+      const { publicKey, code } = await host.destruction();
+      const directory: Directory = {
+        id,
+        owner: p.id,
+        head: 0,
+        epoch: 1,
+        destroyKey: publicKey,
+        members: [
+          { id: p.id, publicKey: p.publicKey, signingKey: p.signingKey, item: null, write: true, history: true },
+        ],
+      };
+      const batch = await encryptEdits(host, p.id, directory, [
+        { item: id, parents: [], value: { kind: 'note', title: name } },
+      ]);
+      await persist(source, {
+        ...source,
+        replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: [], pending: [batch] }],
+      });
+      schedule(0);
+      return { id, code };
+    },
+    save: mutate,
+    at: (id, moment) => at(view(id), moment),
+    async restore(id, moment, expected, items) {
+      await mutate(id, restorePlan(view(id), moment, expected, items));
+    },
+    async person(id) {
+      active();
+      return remote().request<Recipient>('/people/' + encodeURIComponent(id));
+    },
+    async grant(id, member) {
+      const r = owned(id);
+      if (!r.published) throw Error('Sync this vault first.');
+      if (view(id).history.some((h) => h.entries.some((e) => e.invalid && (!member.item || e.item === member.item))))
+        throw Error('Cannot share unverified revisions.');
+      const grant = await makeGrant(host, r, member);
+      await remote().request(path(id) + '/grants', 'POST', grant);
+      await synchronizeNow();
+    },
+    async revoke(id, recipient, item) {
+      const { directory } = owned(id);
+      const params = new URLSearchParams({ epoch: String(directory.epoch) });
+      if (item) params.set('item', item);
+      await remote().request(path(id) + '/grants/' + encodeURIComponent(recipient) + '?' + params, 'DELETE');
+      await synchronizeNow();
+    },
+    async destroy(id, kind, target, code) {
+      const source = store.state;
+      const { directory, published } = owned(id);
+      const request: Destruction = { id: crypto.randomUUID(), vault: id, head: directory.head, kind, target };
+      if (kind === 'vault' ? target !== id : target === id) throw Error('Invalid destruction target.');
+      const signature = await host.sign(code, authorization(request), directory.destroyKey);
+      if (published) {
+        await remote().request(path(id) + '/destroy', 'POST', { request, signature });
+        await synchronizeNow();
+      } else {
+        const next = structuredClone(source);
+        if (kind === 'vault') next.replicas = next.replicas.filter((r) => r.directory.id !== id);
+        else
+          await purgeLocal(
+            host,
+            next.replicas.find((r) => r.directory.id === id)!,
+            kind,
+            target,
+          );
+        cache.clear();
+        await persist(source, next);
+      }
+    },
+    otp(value) {
+      active();
+      const { algorithm = 'SHA1', digits = 6, period = 30 } = value.otp ?? {};
+      return host.otp(value.secret ?? '', Date.now(), algorithm, digits, period);
+    },
+    async backup() {
+      active();
+      return backup(host, store.state);
+    },
+    async importBackup(json, password, recovery = false) {
+      const source = store.state;
+      if (source.profile) throw Error('Import into an empty profile.');
+      try {
+        const next = await recoverCopy(host, json, password, recovery);
+        await store.put(source, next);
+        unlocked = true;
+        await render();
+      } catch (e) {
+        await client.lock();
+        throw e;
+      }
+    },
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => schedule(0));
+    window.addEventListener('focus', () => schedule(0));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) schedule(0);
+    });
+    channel?.addEventListener('message', () => {
+      const previous = store.state;
+      void store
+        .load()
+        .then(async (changed) => {
+          if (!changed) return;
+          if (
+            previous.profile?.id !== store.state.profile?.id ||
+            previous.server !== store.state.server ||
+            previous.ticket?.ciphertext !== store.state.ticket?.ciphertext
+          ) {
+            stop();
+            await client.lock();
+          }
+          cache.clear();
+          await render();
+        })
+        .catch(() => client.lock());
+    });
+  }
+  emit();
+  return client;
+}
