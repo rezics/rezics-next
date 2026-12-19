@@ -3865,6 +3865,21 @@ bindings keep the R2 binding. Media configuration does not expand session or con
 The ordinary host constructs its service through the internal service factory. The package entry point only
 re-exports that factory; deployment composition does not feed back through the package entry point.
 
+## Recent security activity
+
+`POST /security-activity` accepts only `{}` with an exact-origin interactive first-party human session.
+Use the existing inventory admission and session recheck around one owner lookup. The private response
+contains `account_id` and up to 20 entries of `kind` and UTC `at`. Existing owners start without history.
+
+Database triggers append successful password and email changes, interactive session establishments,
+passkey additions and removals, authenticator setup, replacement or removal, and changes to Connect
+grants in the original transaction. A sign-in entry can include step-up establishing a fresh session.
+Device renewals and code issuance do not append events. Each change locks one activity row and prepends
+a fixed projection, retaining at most 19 previous entries. No IP, user agent, credential, contact, app
+name, session identifier or third-party identifier enters the history. Actor erasure fences the read
+and the native user cascade drops its one row. Credential cleanup cannot recreate an erased history.
+This feed is private user guidance. It does not provide comprehensive audit, alerting or failed-login data.
+
 ## Developer clients and Sign in with REZICS
 
 [Product behavior](../../docs/accounts.md#sign-in-with-rezics) · [Console](../../apps/auth/developers.md) ·

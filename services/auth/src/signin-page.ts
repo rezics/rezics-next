@@ -12,7 +12,7 @@ export const SIGN_IN_PAGE_RESPONSE_LIMIT_BYTES = 16384;
 
 const methods = Object.freeze({ password: true as const, passkey: true as const });
 const authorizationDrop = ['sig', 'exp', 'prompt', 'return_to'] as const;
-const stepUpReturnPaths = ['/security', '/account/delete', '/organizations/new', '/device'] as const;
+const stepUpReturnPaths = ['/security', '/account/delete', '/organizations/new', '/device', '/activity'] as const;
 const defaultReturnPath = '/security';
 const encoder = new TextEncoder();
 

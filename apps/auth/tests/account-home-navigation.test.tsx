@@ -37,6 +37,7 @@ test('the account shell and signed-out guide disclose only fixed destinations wi
       expect(destinations.sort()).toEqual([
         '/account/delete',
         '/account/rename',
+        '/activity',
         '/automated/new',
         '/developers',
         '/device',

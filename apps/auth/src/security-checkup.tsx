@@ -1,4 +1,5 @@
-import { ArrowLeft, Fingerprint, KeyRound, Laptop, Link2, Mail, PanelsTopLeft, ScanLine } from 'lucide-react';
+import { activityMessages } from './activity-messages';
+import { ArrowLeft, Fingerprint, History, KeyRound, Laptop, Link2, Mail, PanelsTopLeft, ScanLine } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { AccountTaskLink } from './account-task-link';
 import { m } from './paraglide/messages.js';
@@ -56,6 +57,7 @@ export function SecurityCheckup({
         </a>
       </div>
       <nav aria-labelledby="security-checkup-heading" className="grid gap-1 rounded-xl border p-2 sm:grid-cols-2">
+        <AccountTaskLink href="/activity" icon={History} title={activityMessages().heading} />
         <AccountTaskLink
           href="#devices"
           icon={Laptop}

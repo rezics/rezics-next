@@ -1,3 +1,4 @@
+import { activityMessages } from './activity-messages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   AtSign,
@@ -6,6 +7,7 @@ import {
   CodeXml,
   FileText,
   Fingerprint,
+  History,
   KeyRound,
   Laptop,
   Link2,
@@ -39,6 +41,7 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
           title={m.auth_security_checkup()}
           description={m.auth_home_security_description()}
         />
+        <AccountTaskLink href="/activity" icon={History} title={activityMessages(locale).heading} />
         <AccountTaskLink href="/security#email" icon={Mail} title={m.auth_security_email_change_heading()} />
         <AccountTaskLink href="/security#password" icon={KeyRound} title={m.auth_security_change_password()} />
         <AccountTaskLink href="/security#passkeys" icon={Fingerprint} title={m.auth_security_passkeys_heading()} />

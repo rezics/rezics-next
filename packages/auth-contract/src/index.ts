@@ -778,3 +778,16 @@ export * from './account-operation-response-bounds.ts';
 export * from './registration-response-bounds.ts';
 export * from './sign-in-response-bounds.ts';
 export * from './developer.ts';
+
+export const securityActivityKinds = [
+  'sign_in',
+  'passkey_added',
+  'passkey_removed',
+  'password_changed',
+  'email_changed',
+  'authenticator_enabled',
+  'authenticator_replaced',
+  'authenticator_disabled',
+  'app_connected',
+  'app_disconnected',
+] as const;

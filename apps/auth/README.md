@@ -605,6 +605,15 @@ use native C-independent budgets, while inventory and session retain the same tr
 its native 16,384-byte allowance, five-second full-call bound and request count: zero extra requests. Browser
 parsing/migration and native journey qualification remain separate work.
 
+## Recent security activity
+
+Account and Security open `/activity`. An interactive human session can see up to 20 recent events
+for their signed-in account grouped by local day. Follow the links to check devices and connections,
+change a password or open recovery. No entry makes a risk or device-identity claim. Sign-in can return
+to the fixed activity page. One private `POST /security-activity` with an empty object on entry, manual
+refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
+private rows and in-flight callbacks. Malformed or unavailable history never renders as no activity.
+
 ## Security
 
 Security opens with the current identity and a checkup. The checkup shows session and passkey counts only for

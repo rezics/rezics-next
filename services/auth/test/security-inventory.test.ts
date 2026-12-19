@@ -371,6 +371,15 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   expect((await post('/consent', { client_id, scope: [] }, otherCookie)).status).toBe(200);
   expect((await info()).status).toBe(401);
   expect((await request('/session', otherCookie)).status).toBe(200);
+  const history = await post('/security-activity', {}, otherCookie);
+  expect(history.headers.get('cache-control')).toBe('private, no-store');
+  expect(await history.json()).toMatchObject({
+    account_id: other,
+    events: [{ kind: 'app_disconnected' }, { kind: 'app_connected' }, { kind: 'sign_in' }],
+  });
+  expect((await post('/security-activity', { account_id: other })).status).toBe(400);
+  const owner = await (await post('/security-activity', {})).json();
+  expect(owner.events.some((event: { kind: string }) => event.kind === 'app_connected')).toBe(false);
   expect((await post('/connect/decision', decision, otherCookie)).status).toBe(409);
   expect((await post('/developer/apps', { action: 'retire', account_id: person, client_id })).status).toBe(200);
   expect((await post('/connect/review', { query }, otherCookie)).status).toBe(403);

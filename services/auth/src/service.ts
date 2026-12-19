@@ -61,6 +61,7 @@ import { deviceAuthorization } from './device-authorization.ts';
 import type { DeviceTokens } from './device-grants.ts';
 import { createAuthenticatorStore } from './authenticator.ts';
 import { securityInventory, type SecurityInventoryInput } from './security-inventory.ts';
+import { securityActivity } from './security-activity.ts';
 import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
 import { normalizeConsentRequestedScopes, parseConsentRequestedScopes, projectConsentPage } from './consent-page.ts';
@@ -1969,7 +1970,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       if (active.automated || (epoch !== undefined && active.authnEpoch > epoch)) throw new Denied();
     },
   });
-  async function developerViewer(headers: Headers) {
+  async function interactiveViewer(headers: Headers) {
     const proof = await humanProof(headers);
     if (!isInteractiveAuthenticationMethods(proof.amr) || proof.client_id === DEVICE_AUTHORIZATION_CLIENT_ID)
       throw new Denied(403);
@@ -2928,6 +2929,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const url = new URL(request.url);
       const inventoryRead = request.method === 'GET' && (url.pathname === '/clients' || url.pathname === '/consents');
       const consentRead = request.method === 'GET' && /^\/consent\/[^/]+$/.test(url.pathname);
+      const activityRead = url.pathname === '/security-activity';
       const identityRead = url.pathname === '/account-identity';
       const signInPageRead = url.pathname === '/signin/page';
       const recoveryPageRead = url.pathname === '/recovery/page';
@@ -2938,6 +2940,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           inventoryRead ||
           consentRead ||
           identityRead ||
+          activityRead ||
           signInPageRead ||
           recoveryPageRead ||
           securityRead ||
@@ -3009,9 +3012,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           )
             throw new Denied(403);
           const body = await bodyOf(request);
-          const viewer = await developerViewer(request.headers);
+          const viewer = await interactiveViewer(request.headers);
           const recheck = async () => {
-            const next = await developerViewer(request.headers);
+            const next = await interactiveViewer(request.headers);
             if (
               viewer.id !== next.id ||
               viewer.proof.account_id !== next.proof.account_id ||
@@ -3039,7 +3042,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const protocol = await website.handler(request, deadline);
         if (protocol) return protocol;
         if (url.origin !== options.issuer || (url.search && !inventoryRead && !consentRead)) throw new Denied(400);
-        if (identityRead) {
+        if (identityRead || activityRead) {
           if (
             request.method !== 'POST' ||
             request.headers.get('origin') !== options.issuer ||
@@ -3048,6 +3051,16 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           )
             throw new Denied(403);
           fields(await bodyOf(request), []);
+          if (activityRead) {
+            return respond(
+              await readSecurityInventory({ headers: request.headers }, async (binding) => {
+                const viewer = await interactiveViewer(request.headers);
+                if (viewer.id !== binding.sessionId || viewer.proof.account_id !== binding.accountId)
+                  throw new Denied();
+                return securityActivity(database, binding.accountId);
+              }),
+            );
+          }
           return respond(await readAccountIdentity(request.headers));
         }
         if (signInPageRead || recoveryPageRead) {
@@ -3817,7 +3830,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               (reviewedScopes && !sameScopeSet(reviewedScopes, ['openid']))
             )
               throw new Denied(400);
-            await connect.disconnect(await developerViewer(request.headers), clientId);
+            await connect.disconnect(await interactiveViewer(request.headers), clientId);
             return json({ client_id: clientId, scope: [] });
           }
           const outcome = await withIssuance(clientId, async () => {
