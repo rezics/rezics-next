@@ -723,22 +723,20 @@ Prepared revision-history stories exercise loaded, inspected, removed, partial-f
 
 ## Document image inspection
 
-An available inline document image can open one image inspector from its own localized **Inspect image** control.
-The inspector uses only the supplied presentation and one of its admitted `coverSrc` derivative URLs. It starts
-fitted to the viewport; **Actual pixels** displays the selected delivered derivative at its stated pixel dimensions.
-Both modes keep the image's aspect ratio truthful. The dialog keeps Close and both scale controls reachable, lets
-keyboard users focus and scroll the image region, and returns focus to the inline control when that visit closes.
-Alternative text and the existing admitted rights holder, source link and licence wrap in a separate scrollable
-metadata region.
+Select an inline photo to open the shared media viewer. The photo itself is the keyboard-accessible
+**Inspect image** control. A post, reply or revision groups its own revealed, loaded photos in reading order
+when the viewer opens. Repeated uses of the same photo keep their own title and alternative text. Changing
+photos updates the credit, source link and licence with the selection. Readers can use arrow keys to browse
+the fitted photos. Closing returns focus to the photo that opened the viewer.
 
-Inspection mounts no second image surface until explicitly opened, and it never reads the media map, calls a native
-producer, resolves an original, preloads another document image, retries in the background or stores private image
-metadata. The selected derivative's failure retires the dialog and all inspector metadata through the existing inline
-failure/retry state. The current post and immutable-revision body already own disclosure, spoiler reveal and reader
-lifetime; replacing or withdrawing that presentation removes the inspector with it. Callers without those guarantees
-can disable the optional affordance with `inspectable={false}`.
+The viewer starts in Fit mode and preserves the aspect ratio. **Actual pixels** shows the admitted derivative
+with the largest pixel area at its delivered dimensions. The inline picture remains lazy and the viewer mounts
+only the selected derivative. Browsing never requests new presentations, resolves originals, preloads neighbours
+or persists private metadata.
 
-Decision: Inspection opens in Fit view; Actual pixels uses the admitted variant with the largest pixel area and shows its exact delivered dimensions.
+Removing the selected photo or the opening control ends the visit. Other withdrawn photos leave the sequence.
+A derivative failure closes the viewer, withdraws that image's credit and offers Retry beside the inline fallback.
+Only a successful retry restores inspection. Readers without a disclosure lifetime can use `inspectable={false}`.
 
 ## Following reply branches
 

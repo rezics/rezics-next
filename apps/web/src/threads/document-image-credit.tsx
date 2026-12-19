@@ -1,14 +1,8 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
-import { ImageCreditText } from '@rezics/ui/cover';
 import { createPortal } from 'react-dom';
 import { m } from '../paraglide/messages.js';
-import type { DocumentImagePresentation } from './document-media';
-
-type CreditProps = { credit: NonNullable<DocumentImagePresentation['credit']>; locale: string };
-
-export function DocumentImageCredit({ credit, locale }: CreditProps) {
-  return <ImageCreditText credit={credit} via={m.document_image_via({}, { locale: locale as never })} ugc />;
-}
+import { DocumentImageCredit, type CreditProps } from './document-image-credit-text';
+import { PostImageViewerProvider } from './post-image-viewer-provider';
 
 const PostSources = createContext<HTMLUListElement | null>(null);
 const RequestSources = createContext<((requested: boolean) => void) | null>(null);
@@ -50,7 +44,9 @@ export function PostImageSources({
   const Heading = `h${headingLevel}` as const;
   return (
     <PostSources.Provider value={list}>
-      <RequestSources.Provider value={request}>{children}</RequestSources.Provider>
+      <RequestSources.Provider value={request}>
+        <PostImageViewerProvider locale={locale}>{children}</PostImageViewerProvider>
+      </RequestSources.Provider>
       {enabled || requested ? (
         <section
           aria-labelledby={heading}
