@@ -182,7 +182,17 @@ function Approval({
   );
 }
 
-export function SignIn({ server, refresh = false, done }: { server?: string; refresh?: boolean; done: () => void }) {
+export function SignIn({
+  server,
+  refresh = false,
+  headingLevel = 2,
+  done,
+}: {
+  server?: string;
+  refresh?: boolean;
+  headingLevel?: 1 | 2;
+  done: () => void;
+}) {
   const client = useClient();
   const [address, setAddress] = useState(server ?? '');
   const [request, setRequest] = useState<Challenge>();
@@ -192,6 +202,7 @@ export function SignIn({ server, refresh = false, done }: { server?: string; ref
   useEffect(() => () => client.cancelLogin(), [client]);
   return (
     <FormSection
+      headingLevel={headingLevel}
       title={refresh ? text.refreshTitle : text.connect}
       description={confirm ? text.refreshApproved : request ? undefined : refresh ? text.refreshHelp : text.serverHelp}
     >

@@ -194,6 +194,7 @@ export function Browse({
       >
         {rows ? (
           <>
+            <h1 className="sr-only lg:hidden">{title}</h1>
             <Button
               variant="outline"
               className="mb-5 lg:hidden"

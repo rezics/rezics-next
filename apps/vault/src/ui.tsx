@@ -91,11 +91,14 @@ export function Prompt({
   children: ReactNode;
 }) {
   const [trigger] = useState(() => document.activeElement);
+  // Give the dialog its closing render so it can restore keyboard focus.
+  const [open, setOpen] = useState(true);
   return (
     <ResponsiveDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(visible) => {
+        if (!visible) close();
       }}
       title={title}
       description={description}

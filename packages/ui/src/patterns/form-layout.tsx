@@ -4,7 +4,7 @@ import { cn } from '../utils';
 type FormSectionProps = Omit<ComponentProps<'section'>, 'title'> & {
   title?: ReactNode;
   description?: ReactNode;
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: 1 | 2 | 3 | 4;
 };
 
 /** A labelled form section with space for fields, instructions, and a local action row. */

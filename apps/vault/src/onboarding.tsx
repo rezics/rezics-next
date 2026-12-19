@@ -21,6 +21,7 @@ export function SaveCode({ code, recovery, done }: { code: string; recovery: boo
   return (
     <Center>
       <FormSection
+        headingLevel={1}
         title={recovery ? text.keepRecovery : text.keepDestruction}
         description={recovery ? text.recoveryHelp : text.destructionHelp}
       >
@@ -52,7 +53,7 @@ export function Gate({
   if (mode === 'connect')
     return (
       <Center>
-        <SignIn done={back} server={refreshServer} refresh={existing} />
+        <SignIn headingLevel={1} done={back} server={refreshServer} refresh={existing} />
       </Center>
     );
   const creating = mode === 'create' || mode === 'recover';
