@@ -79,3 +79,34 @@ export type BenchmarkBattle = Static<typeof battle>;
 export type BenchmarkTarget = Static<typeof target>;
 export type BenchmarkAnswer = Static<typeof supplied>;
 export type BenchmarkEvidence = NonNullable<BenchmarkBattle['reveal']>['left'];
+
+export type BenchmarkRanking = BenchmarkDetail['rankings'][number];
+type Cohort = Pick<BenchmarkRanking,'releaseId'|'provider'|'origin'|'settings'>;
+export function cohortKey(row:Cohort) {
+  return JSON.stringify([row.releaseId,row.provider,row.origin,row.settings?.temperature,row.settings?.maxTokens]);
+}
+
+/** Never reward an absent result by silently renormalizing the weights. */
+export function compareBenchmarks(selected: Array<{detail:BenchmarkDetail,weight:number}>) {
+  const rows=new Map<string,Cohort & {score:number|null,versions:number,scores:(number|null)[]}>();
+  const seen=new Set<string>();
+  let total=0;
+  selected.forEach(({detail,weight},index)=>{
+    if(detail.mode==='reported'||seen.has(detail.id)||!Number.isFinite(weight)||weight<=0)return;
+    seen.add(detail.id);
+    total+=weight;
+    for(const ranking of detail.rankings){
+      const {releaseId,provider,origin,settings,score}=ranking;
+      const key=cohortKey(ranking);
+      const row=rows.get(key)??{releaseId,provider,origin,...(settings?{settings}:{}),score:0,versions:0,scores:Array<number|null>(selected.length).fill(null)};
+      row.scores[index]=score;
+      if(score!==null&&ranking.tasks===detail.taskCount){
+        row.versions++;
+        row.score=(row.score??0)+score*weight;
+      }
+      rows.set(key,row);
+    }
+  });
+  for(const row of rows.values())row.score=row.versions===seen.size&&total>0&&Number.isFinite(total)?row.score!/total:null;
+  return [...rows.values()].sort((a,b)=>(b.score??-1)-(a.score??-1));
+}
