@@ -3,7 +3,7 @@ import { useLocale } from '@rezics/ui/locale';
 import type { EditorEmojiPickerOptions } from '../../components/editor-emoji-picker.tsx';
 import type { RichTextEditorProps } from '../../components/rich-text-editor.tsx';
 
-type EditorCopy = Pick<RichTextEditorProps, 'labels' | 'preferencesLabels' | 'workbenchLabels'> & {
+type EditorCopy = Required<Pick<RichTextEditorProps, 'labels' | 'preferencesLabels' | 'workbenchLabels'>> & {
   emoji: EditorEmojiPickerOptions['labels'];
 };
 

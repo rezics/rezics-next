@@ -193,6 +193,8 @@ export const KeepsFocus: Story = {
     await waitFor(() => expect(checked(keepsFocus.latest.current)?.content?.[0]?.marks?.[0]?.type).toBe('italic'));
     expect(textbox).toHaveFocus();
     expect(window.getSelection()?.toString()).toBe('Touch formatting');
+    const editor = (textbox as HTMLElement & { editor: Editor }).editor;
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     await userEvent.click(toolbar.getByRole('button', { name: 'Insert' }));
     const menu = within(await within(document.body).findByRole('dialog', { name: 'Insert' }));
     expect(menu.queryByRole('combobox')).toBeNull();

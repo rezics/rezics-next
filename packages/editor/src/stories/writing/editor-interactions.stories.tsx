@@ -248,6 +248,15 @@ export const CommandPaletteKeyboard: Story = {
     });
     await events.keyboard('{Escape}');
     await waitForFocus(textbox);
+
+    await events.click(commands);
+    const reopened = await screen.findByRole('dialog', { name: 'Commands' });
+    const query = within(reopened).getByRole('combobox', { name: 'Search available commands' });
+    await events.type(query, 'link');
+    await events.click(within(reopened).getByRole('option', { name: /^Link/ }));
+    await waitForFocus(await canvas.findByRole('textbox', { name: 'URL' }));
+    await events.keyboard('{Escape}');
+    await waitForFocus(textbox);
   },
 };
 
