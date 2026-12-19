@@ -33,6 +33,7 @@ await fixture(async (ctx) => {
   await click(owner, 'Settings');
   await pair(owner, ctx, account);
   await shown(owner, 'Synced');
+  await click(owner, 'All items');
 
   let pages = 0;
   let uploads = 0;
