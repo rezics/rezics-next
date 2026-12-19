@@ -149,7 +149,13 @@ export const Guest: Story = {
     );
     await expect(discussionLinks.queryByRole('link', { name: m.realm_view_polls() })).toBeNull();
     await expect(discussionLinks.queryByRole('link', { name: m.realm_view_catalogue() })).toBeNull();
+    await expect(header.getByText(/Read slowly, compare translations/)).toBeVisible();
     const reading = within(view.getByRole('navigation', { name: m.rw_realm_public_reading() }));
+    const jump = header.queryByRole('button', { name: m.rw_realm_public_reading() });
+    if (jump) {
+      await userEvent.click(jump);
+      await expect(reading.getByRole('heading', { name: m.rw_realm_public_reading() })).toHaveFocus();
+    }
     await expect(reading.getByRole('link', { name: m.realm_view_catalogue() })).toHaveAttribute(
       'href',
       `${base}?view=catalogue`,

@@ -13,6 +13,7 @@
   }
 
   & [data-slot='my-realms-leave-review'] {
+    width: 100%;
     border-inline-start: 2px solid var(--border);
   }
 

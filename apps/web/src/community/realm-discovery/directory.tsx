@@ -30,7 +30,7 @@ function DirectoryActions({ locale }: { locale: Locale }) {
     return (
       <AccountActionDialog
         returnTo={`/${locale}/realms/new`}
-        trigger={<Button className={actionClass}>{create}</Button>}
+        trigger={<Button variant="ghost" className={actionClass}>{create}</Button>}
       />
     );
   if (state !== 'signed-in') return null;
@@ -45,7 +45,7 @@ function DirectoryActions({ locale }: { locale: Locale }) {
         <UsersRound aria-hidden="true" />
         {m.realms_heading({}, options)}
       </Link>
-      <Link to="/realms/new" preload={false} className={cn(buttonVariants(), actionClass)}>
+      <Link to="/realms/new" preload={false} className={cn(buttonVariants({ variant: 'ghost' }), actionClass)}>
         {create}
       </Link>
     </div>
@@ -85,7 +85,11 @@ export function RealmDirectory({
       <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 pb-5">
         <div className="min-w-0">
           <PageHeading>{title}</PageHeading>
-          {!home && <DiscoveryHomeLink kind="realms" locale={locale} zoneId={zoneId} />}
+          {home ? (
+            <p className="mt-1 max-w-prose text-sm text-muted-foreground">{m.realm_directory_intro({}, options)}</p>
+          ) : (
+            <DiscoveryHomeLink kind="realms" locale={locale} zoneId={zoneId} />
+          )}
         </div>
         <DirectoryActions locale={locale} />
       </header>

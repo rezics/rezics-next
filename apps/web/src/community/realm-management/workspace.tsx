@@ -405,11 +405,17 @@ export function RealmManagement({
                   </ListRow>
                 )}
                 {manage && <ListRow>{sectionLink('settings', visibility)}</ListRow>}
-                {manage &&
-                  community?.rules.state === 'none' &&
-                  realm.nativeSource?.realm.presentation?.rules === null && (
-                    <ListRow>{sectionLink('appearance', m.realm_appearance_no_rules())}</ListRow>
-                  )}
+                {manage && (
+                  <ListRow>
+                    {sectionLink(
+                      'appearance',
+                      community?.rules.state === 'none' && realm.nativeSource?.realm.presentation?.rules === null
+                        ? m.realm_appearance_no_rules()
+                        : undefined,
+                    )}
+                  </ListRow>
+                )}
+                {allowed.includes('publishing') && <ListRow>{sectionLink('publishing')}</ListRow>}
                 {bans && !manage && <ListRow>{sectionLink('bans')}</ListRow>}
               </ul>
             </div>

@@ -1,5 +1,6 @@
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MediaImage } from '@rezics/ui/media-image';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -57,6 +58,7 @@ function Avatar({ row }: { row: MyRealmsCurrentRow }) {
 /** Current identity and each independent action come from the admitted inventory page. */
 export function MyRealmsCurrentRowView({
   row,
+  date,
   controller,
   onLeaveSelect,
   onOpen,
@@ -64,6 +66,7 @@ export function MyRealmsCurrentRowView({
   review,
 }: {
   row: MyRealmsCurrentRow;
+  date?: ReactNode;
   reviewId?: string | undefined;
   controller?: MyRealmsCurrentController | undefined;
   onOpen?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
@@ -88,10 +91,17 @@ export function MyRealmsCurrentRowView({
             {row.name}
           </h2>
           {row.current.description ? (
-            <p className="max-w-prose text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+            <p
+              dir="auto"
+              className={cn(
+                'max-w-prose text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground',
+                actions.enter.state === 'available' && 'line-clamp-3',
+              )}
+            >
               {row.current.description}
             </p>
           ) : null}
+          {date}
         </header>
       </div>
       <div className="min-w-0 space-y-1">
@@ -104,7 +114,7 @@ export function MyRealmsCurrentRowView({
               <Link
                 to="/realms/$id"
                 params={{ id: row.realmId }}
-                className={cn(buttonVariants(), entryLinkClass)}
+                className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
                 data-history-return-key={`${row.realmId}:enter`}
                 onClick={onOpen}
               >
@@ -115,7 +125,7 @@ export function MyRealmsCurrentRowView({
               <Link
                 to="/realms/$id/members"
                 params={{ id: row.realmId }}
-                className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
+                className={cn(buttonVariants({ variant: 'ghost' }), entryLinkClass)}
                 data-history-return-key={`${row.realmId}:manage`}
                 onClick={onOpen}
               >
@@ -124,12 +134,15 @@ export function MyRealmsCurrentRowView({
             ) : null}
           </nav>
         ) : null}
-        <div className="space-y-1 empty:hidden">
-          <AdviceStatus action="enter" advice={actions.enter} />
-          <AdviceStatus action="manage" advice={actions.manage} />
-        </div>
+        <AdviceStatus action="enter" advice={actions.enter} />
       </div>
-      <footer className="min-w-0 space-y-3 text-sm">
+      <footer className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 text-sm empty:hidden">
+        {actions.manage.state !== 'available' || actions.leave.state !== 'available' ? (
+          <NativeDisclosure label={m.realm_membership_label()} className="text-muted-foreground">
+            <AdviceStatus action="manage" advice={actions.manage} />
+            <AdviceStatus action="leave" advice={actions.leave} />
+          </NativeDisclosure>
+        ) : null}
         {actions.leave.state === 'available' && controller?.ready ? (
           <Button
             type="button"
@@ -146,9 +159,7 @@ export function MyRealmsCurrentRowView({
           </Button>
         ) : actions.leave.state === 'available' ? (
           <p className="text-sm text-muted-foreground">{m.my_realms_read_only()}</p>
-        ) : (
-          <AdviceStatus action="leave" advice={actions.leave} />
-        )}
+        ) : null}
         {review}
       </footer>
       {banner.state === 'available' ? (
