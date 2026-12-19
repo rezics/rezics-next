@@ -217,7 +217,9 @@ and standalone displays use zero clearance, and standalone hides phone navigatio
 
 Decision: Standalone display mode hides phone navigation and uses zero selection clearance; ordinary phone pages use measured navigation height with a 5rem SSR fallback.
 
-Decision: Create uses the primary color in both bars, phone destination selection uses ink blue, and followed communities use one non-collapsible section without empty category headings.
+Create uses the primary color. A phone shows one unread indicator, attached to Inbox. Whenever Library
+is unavailable, Browse opens the public directory. Visitors and readers awaiting session recovery can open
+Discussions in place of Inbox. Without JavaScript the public links stay live and Inbox replaces Create.
 Unknown sessions reserve account-control space with reduced-motion-aware skeletons; failed sessions show a visible
 unavailable message rather than an indefinite loading placeholder.
 
@@ -230,7 +232,7 @@ header while the server-rendered session is unknown.
 The member header and phone Create menus use the same site navigation entries. The Library contribution
 supplies Create collection once. The phone menu shows progress during session preparation, sign-in for guests
 and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.
-The phone Inbox waits while preparation is pending or unavailable. Shell sign-in links receive the router's existing
+Shell sign-in links receive the router's existing
 localized public URL, including its admitted query and excluding its fragment; they do not rebuild it from pathname.
 Account and unread queries retain their existing owners, private exposure and viewer retirement.
 
@@ -274,14 +276,15 @@ authority. Preparing, signed-out and unavailable phone Create stories supplement
 
 ## Responsive header and shared recovery
 
-The platform header gives guests Sign up, Sign in and an account menu opened with an ellipsis. Both links
-retain the localized return address. Members get Create, admitted messages, notifications and the account
-avatar. Language, appearance and contrast live in both account menus, including the phone sheet. These
-controls remain reachable on standalone phones with hidden bottom tabs. Session recovery keeps its text
-visible beside the sign-in anchor.
+On phones the drawer button, search and admitted Messages or guest Sign in share one row. The bottom
+tabs own Create, Inbox and You. You opens account actions, language, appearance, contrast and guest Sign up.
+The session failure message keeps a separate row with its recovery link so the text can wrap.
 
-Below 1024px, the platform header gives identity and account controls the first row and search the full second
-row. The single desktop row is at least 64px high including its divider. Search centers its 36px control in
+Desktop and standalone windows retain account actions in the header. Members have Create, admitted
+Messages, Inbox and an account menu. Guests have Sign up, Sign in and an account menu. Standalone phones
+place search below that row and retain the home mark even inside a workspace. Tablets use one row.
+
+The single desktop row is at least 64px high including its divider. Search centers its 36px control in
 a 40px slot and keeps that centerline when suggestions open. The adjacent actions use the same 36px height
 with a 32px portrait inside the account trigger. Labels may wrap and grow the row. The [Zone header](#zone-navigation)
 reserves room for both its overflow button and the compact search trigger.
@@ -293,8 +296,7 @@ Escape returns focus to the opener. Following a link hands focus to its destinat
 
 The shell measures both header and phone navigation. `--shell-header-height` offsets heading and recovery anchors.
 The desktop rail sticks to the visible header and scrolls within the remaining viewport height. The phone bar
-measurement includes the safe area exactly once. Before hydration the header reserves 7.5rem below 1024px and 4rem
-above it. Loading uses `PageHeading` like
+measurement includes the safe area exactly once. Before hydration the header reserves 3.5rem on phones, 7.5rem on standalone phones and 4rem at 768px and above. Loading uses `PageHeading` like
 ready pages. Route recovery stays in the page's content column with shared Empty slots and wrapping actions,
 without imposing a card around route content. The shell does not change private reads, session/exposure admission,
 account internals or navigation destinations. All control copy uses the existing eight-locale messages.
@@ -325,7 +327,7 @@ hero replaces the platform layout with one row. The REZICS home link always uses
 in place. The Zone identity sits beside it. Local destinations get priority after reserving the search button
 and session controls. The scoped search field takes the remaining space and becomes an icon only when the
 input and scope chip no longer fit. Both presentations keep the same composer, scope and draft. Sign in for
-guests, notifications for members and the account menu remain available. Admitted messages move to the account menu. Scrolling back restores the
+guests, notifications for members and the account menu remain available through the header or phone tabs. Admitted messages move to the account menu. Scrolling back restores the
 platform layout and the menu beneath the Zone title. Open and keyboard-focused controls hold the presentation.
 In `auto-hide`, the header and hero slide out on downward scroll and return on upward scroll. Both modes
 honor reduced motion.

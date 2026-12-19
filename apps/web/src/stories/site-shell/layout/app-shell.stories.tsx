@@ -7,7 +7,9 @@ import { AppShell } from '../../../shell/app-shell';
 import { ShellContextNavigation } from '../../../shell/contextual-navigation';
 import { PageHeading } from '../../../shell/page-heading';
 import { SideNav } from '../../../shell/side-nav';
-import { NotificationsLink } from '../../../shell/top-bar';
+import { useInboxAmbient } from '../../../inbox/adapters/ambient-view';
+import { currentInboxViewer } from '../../../inbox/inbox-viewer';
+import { unreadCountQueryFor } from '../../../inbox/inbox-query';
 import type { NavigationSession } from '../../../shell/navigation';
 import { sessionQuery } from '../../../session/query';
 import { directoryZoneFixtureIds } from '../../../kernel/fake/directory-zone-identity';
@@ -15,7 +17,6 @@ import { siteNavigation } from '../../../shell/site-navigation';
 import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { subjectHref } from '../../../subject/subject-href';
 import { BookCard } from '../../../books/book-card';
-import { UnreadBadgeView } from '../../../inbox/unread-badge';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pageReady } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -48,6 +49,7 @@ function PreparedShellPreview({
   workspace = false,
 }: PreviewProps) {
   const client = useQueryClient();
+  const { now } = useInboxAmbient();
   // Each PatternStory owns this cache. Pending has no timer, global fixture or network completion.
   useState(() => {
     if (session === 'unknown') {
@@ -60,6 +62,16 @@ function PreparedShellPreview({
         state: session,
         subject: session === 'signed-in' ? 'shell-preview-member' : null,
         csrfToken: null,
+      });
+    }
+    if (count) {
+      client.setQueryData(unreadCountQueryFor(currentInboxViewer(client), now).queryKey, {
+        signedIn: true,
+        state: 'ready',
+        count: 23,
+        capped: false,
+        basis: 'current-visible-unread',
+        witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
       });
     }
   });
@@ -94,25 +106,6 @@ function PreparedShellPreview({
             ]}
           />
         ) : null
-      }
-      notifications={
-        count ? (
-          <NotificationsLink
-            pathname="/books"
-            badge={
-              <UnreadBadgeView
-                data={{
-                  signedIn: true,
-                  state: 'ready',
-                  count: 23,
-                  capped: false,
-                  basis: 'current-visible-unread',
-                  witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
-                }}
-              />
-            }
-          />
-        ) : undefined
       }
     >
       <PageHeading>{workspace ? m.studio_title() : m.books_catalogue_title()}</PageHeading>
@@ -197,7 +190,11 @@ async function shellReady(context: { canvasElement: HTMLElement }) {
   const root = context.canvasElement.querySelector<HTMLElement>('[data-phone-navigation-clearance]')!;
   await waitFor(() => {
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth + 1);
-    expect(search.getBoundingClientRect().width).toBeGreaterThanOrEqual(180);
+    expect(search.getBoundingClientRect().width).toBeGreaterThanOrEqual(compactPhone() ? 144 : 180);
+    if (compactPhone() && !header.querySelector('[data-account-unavailable]')) {
+      const opener = header.querySelector<HTMLElement>('[data-open-navigation]')!;
+      expect(search.getBoundingClientRect().top).toBeLessThan(opener.getBoundingClientRect().bottom);
+    }
     expect(main.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth + 1);
     expect(parseFloat(getComputedStyle(root).getPropertyValue('--shell-header-height'))).toBe(
       Math.ceil(header.getBoundingClientRect().height),
@@ -241,15 +238,18 @@ export const Navigation: Story = {
 export const SignedIn: Story = {
   play: async (context) => {
     const { canvas, header } = await shellReady(context);
-    const account = await header.findByRole('button', { name: m.account_menu() });
-    const touch = compactPhone() || window.matchMedia('(pointer: coarse)').matches;
-    const target = touch ? 44 : 36;
-    expect(account.offsetHeight).toBe(target);
-    expect(account.offsetWidth).toBe(target);
-    expect(account.querySelector<HTMLElement>('[data-slot="avatar"]')?.offsetHeight).toBe(32);
-    expect(header.getByRole('button', { name: m.shell_create() }).offsetHeight).toBeGreaterThanOrEqual(target);
+    const target = compactPhone() || window.matchMedia('(pointer: coarse)').matches ? 44 : 36;
     const name = compactPhone() ? m.shell_you() : m.account_menu();
-    const trigger = compactPhone() ? canvas.getByRole('button', { name }) : account;
+    const trigger = await canvas.findByRole('button', { name });
+    expect(trigger.offsetHeight).toBeGreaterThanOrEqual(target);
+    expect(trigger.offsetWidth).toBeGreaterThanOrEqual(target);
+    if (compactPhone()) {
+      expect(header.queryByRole('button', { name: m.account_menu() })).toBeNull();
+      expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
+    } else {
+      expect(trigger.querySelector<HTMLElement>('[data-slot="avatar"]')?.offsetHeight).toBe(32);
+    }
+    expect(creationTrigger(context.canvasElement).offsetHeight).toBeGreaterThanOrEqual(target);
     await userEvent.click(trigger);
     const menu = within(await within(document.body).findByRole('dialog', { name }));
     await expect(menu.getByRole('link', { name: m.settings_heading() })).toHaveAttribute(
@@ -269,28 +269,26 @@ export const SignedIn: Story = {
 export const SignedOut: Story = {
   render: () => <ShellPreview visitor="Signed Out" />,
   play: async (context) => {
-    const { header } = await shellReady(context);
+    const { canvas, header } = await shellReady(context);
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`;
     await expect(await header.findByRole('link', { name: m.account_sign_in() })).toHaveAttribute('href', signIn);
-    await expect(header.getByRole('link', { name: m.shell_sign_up() })).toHaveAttribute(
-      'href',
-      `${signIn}&screen=signup`,
-    );
     await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
-    await expect(header.queryByRole('button', { name: m.shell_theme() })).toBeNull();
-    const trigger = header.getByRole('button', { name: m.account_menu() });
+    const name = compactPhone() ? m.shell_you() : m.account_menu();
+    const trigger = canvas.getByRole('button', { name });
     await userEvent.click(trigger);
-    const menu = within(await within(document.body).findByRole('dialog', { name: m.account_menu() }));
+    const menu = within(await within(document.body).findByRole('dialog', { name }));
+    await expect(menu.getByRole('link', { name: m.shell_sign_up() })).toHaveAttribute('href', `${signIn}&screen=signup`);
     await expect(menu.getByRole('button', { name: m.shell_theme() })).toBeVisible();
     await expect(menu.getByRole('button', { name: new RegExp(m.shell_language()) })).toBeVisible();
     await closeToTrigger(trigger);
   },
 };
 export const NotificationCount: Story = {
-  render: () => <ShellPreview count />,
+  render: () => <ShellPreview session="signed-in" count />,
   play: async (context) => {
-    const { header } = await shellReady(context);
-    await expect(await header.findByLabelText(m.inbox_unread_count({ count: '23' }))).toBeVisible();
+    const { canvas, header } = await shellReady(context);
+    const surface = compactPhone() ? within(canvas.getByRole('navigation', { name: m.shell_phone_tabs() })) : header;
+    await expect(await surface.findByLabelText(m.inbox_unread_count({ count: '23' }))).toBeVisible();
   },
 };
 

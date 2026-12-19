@@ -307,17 +307,17 @@ test('Create gives the same session feedback on phone and desktop and preserves 
         session={session}
         returnTo={destination}
         library
-
         account={null}
       />,
     );
-    if (session === 'signed-out') expect(phone).toContain(`href="${signIn}"`);
-    if (session === 'unknown' || session === 'unavailable')
-      expect(phone).toMatch(/data-phone-inbox-js[^>]*aria-disabled="true"/);
+    if (session !== 'signed-in') {
+      expect(phone).toContain('href="/en/discover"');
+      expect(phone).toContain('href="/en/discussions"');
+      expect(phone).not.toContain('href="/en/library"');
+    }
   }
   const home = html(<PhoneNavigationView pathname="/en" session="signed-out" library={false} account={null} />);
   expect(home).toContain('href="/en" aria-current="page"');
-  expect(home).toContain('/auth/sign-in?return_to=%2Fen');
 });
 
 test('separate native FULL pages supply only Zone and Realm navigation without point reads', async () => {

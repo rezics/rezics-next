@@ -4,7 +4,7 @@ import './detail-layout.css';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
-import { PhoneNavigation, PhoneUnreadDot, phoneTabClass, shellSignInHref } from './phone-navigation';
+import { PhoneNavigation, phoneTabClass, shellSignInHref } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
@@ -115,7 +115,7 @@ function Logo() {
       aria-label="REZICS"
       className={cn(
         'ui-touch-target size-9 shrink-0 items-center justify-center rounded-sm md:flex',
-        zone ? 'flex' : 'hidden',
+        zone ? 'flex' : 'hidden [@media(display-mode:standalone)]:flex [[data-standalone]_&]:flex',
       )}
     >
       <RezicsMark />
@@ -273,7 +273,6 @@ export function NavigationToggle({
           aria-label={m.shell_open_navigation()}
         >
           <MenuIcon aria-hidden="true" className="size-5" />
-          <PhoneUnreadDot session={session} />
         </Button>
       }
     />
@@ -340,8 +339,8 @@ export function AccountMenu({
           : undefined
       }
     >
-      <span aria-hidden="true" className="grid size-7 place-items-center rounded-md bg-muted">
-        <UserRound className="size-3.5" />
+      <span aria-hidden="true" className="grid size-6 place-items-center rounded-md bg-muted">
+        <UserRound className="size-4" />
       </span>
       <span>{m.shell_you()}</span>
       {session !== 'signed-in' && (
@@ -710,7 +709,7 @@ function ShellContent({
               <SidebarInset
                 id="main-content"
                 tabIndex={-1}
-                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 py-6 pb-[calc(var(--bottom-nav-height)+1.5rem)] outline-none md:p-6"
+                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 pt-4 pb-[calc(var(--bottom-nav-height)+1rem)] outline-none md:p-6"
               >
                 <div
                   data-shell-page

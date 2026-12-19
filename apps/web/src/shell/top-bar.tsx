@@ -12,6 +12,7 @@ import { navigationPathMatches, type NavigationSession } from './navigation';
 import { ShellPathLink } from './path-link';
 import { ShellSearch } from '../search/header-search/shell-search';
 import { useShellZoneHeader, ZoneHeaderBrand, ZoneHeaderTitle } from './zone-header';
+import './top-bar.css';
 import { useMessagingAdmission } from '../messaging/admission';
 
 /** Reserve room for the scoped chip and editable text after the local menu has taken its share. */
@@ -84,11 +85,12 @@ export function TopBar({
     >
       {skipNavigation}
       <div
+        data-platform-bar
         className={cn(
           'min-h-[calc(4rem-1px)] w-full items-center py-2',
           compactZone
             ? 'flex gap-x-[clamp(.25rem,1vw,1rem)] px-[clamp(.375rem,1vw,1rem)]'
-            : 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-3 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_42rem),40rem)_minmax(0,1fr)] lg:gap-x-4',
+            : 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-3 md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_42rem),40rem)_minmax(0,1fr)] lg:gap-x-4',
         )}
       >
         <div
@@ -135,7 +137,7 @@ export function TopBar({
               className={cn(
                 'relative min-h-10',
                 icon ? 'ui-touch-target ms-auto w-10' : 'min-w-0 w-full',
-                !compactZone && 'col-span-2 col-start-1 row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1',
+                !compactZone && 'col-span-2 col-start-1 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1',
               )}
             >
               {search ?? <ShellSearch presentation={searchPresentation} />}
@@ -149,7 +151,7 @@ export function TopBar({
             compactZone
               ? 'shrink-0 [&_[data-account-unavailable]]:max-w-[min(35vw,18rem)]'
               : cn(
-                  'col-start-2 flex-wrap md:max-w-80 lg:col-start-3',
+                  'col-start-2 flex-wrap md:max-w-80 md:col-start-3',
                   zone ? 'max-w-[calc(100vw-7rem)]' : 'max-w-[calc(100vw-4.5rem)]',
                 ),
           )}
@@ -235,7 +237,7 @@ export function ShellTopActions({
     <>
       {session === 'signed-in' ? (
         <>
-          {!compact && (
+          <div data-tab-action className={compact ? 'hidden md:contents' : 'contents'}>
             <ShellCreationMenu
               pathname={pathname}
               session={session}
@@ -247,16 +249,18 @@ export function ShellTopActions({
                 </Button>
               }
             />
-          )}
+          </div>
           {!compact && <MessagesLink pathname={pathname} />}
-          {notifications ?? (
-            <NotificationsLink
-              pathname={pathname}
-              badge={unread ? <UnreadBadgeView data={unread} /> : <UnreadBadge />}
-            />
-          )}
-          <div data-session-slot className="flex">
-            {account}
+          <div data-tab-action className="contents">
+            {notifications ?? (
+              <NotificationsLink
+                pathname={pathname}
+                badge={unread ? <UnreadBadgeView data={unread} /> : <UnreadBadge />}
+              />
+            )}
+            <div data-session-slot className="flex">
+              {account}
+            </div>
           </div>
         </>
       ) : session === 'signed-out' ? (
@@ -264,6 +268,7 @@ export function ShellTopActions({
           {!compact && (
             <a
               href={websiteSignUpHref(returnTo)}
+              data-tab-action
               data-shell-sign-up
               className={cn(buttonVariants({ variant: 'secondary' }), 'ui-control max-sm:px-2.5')}
             >
@@ -274,12 +279,16 @@ export function ShellTopActions({
             href={signIn}
             aria-label={m.account_sign_in()}
             data-shell-sign-in
-            className={cn(buttonVariants(), 'ui-control max-sm:px-2.5', compact && 'max-md:w-9 max-md:p-0')}
+            className={cn(buttonVariants(), 'ui-control max-w-full max-sm:px-2.5', compact && 'max-md:w-9 max-md:p-0')}
           >
             {compact && <LogIn aria-hidden="true" className="md:hidden" />}
-            <span className={compact ? 'hidden md:inline' : undefined}>{m.account_sign_in()}</span>
+            <span className={cn('min-w-0 wrap-anywhere whitespace-normal', compact && 'hidden md:inline')}>
+              {m.account_sign_in()}
+            </span>
           </a>
-          {account}
+          <div data-tab-action className="contents">
+            {account}
+          </div>
         </div>
       ) : session === 'unknown' ? (
         <>
