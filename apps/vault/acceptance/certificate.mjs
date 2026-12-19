@@ -11,7 +11,7 @@ const click = (scope, name) => scope.getByRole('button', { name, exact: true }).
 const field = (scope, name) => scope.getByLabel(name, { exact: true });
 const heading = (scope, name) => scope.getByRole('heading', { name, exact: true });
 
-// Only public certificate bytes enter the browser. Both leaves use the same disposable key.
+// Both leaves use a disposable key. The mixed-bundle rejection uses this fixture key offline.
 function issue(workspace) {
   const openssl = (...args) => execFileSync('openssl', args, { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] });
   const request = ['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-sha256'];
@@ -68,7 +68,9 @@ async function inspectVersion(scope, cert, now, issuer) {
   assert.equal(await rows.count(), issuer ? 2 : 1);
   assert.equal(await leaf.locator('time').getAttribute('datetime'), new Date(cert.validTo).toISOString());
   const days = Math.ceil((Date.parse(cert.validTo) - now) / 86400000);
-  assert.ok((await leaf.innerText()).includes(now > Date.parse(cert.validTo) ? 'Expired' : 'Expires in ' + days + ' days'));
+  assert.ok(
+    (await leaf.innerText()).includes(now > Date.parse(cert.validTo) ? 'Expired' : 'Expires in ' + days + ' days'),
+  );
   await leaf.getByText('Certificate details', { exact: true }).click();
   await leaf.getByText(cert.fingerprint256, { exact: true }).waitFor();
   await leaf.getByText(publicKeyFingerprint(cert), { exact: true }).waitFor();
@@ -133,7 +135,7 @@ await fixture(async ({ browser, workspace, url }) => {
   await upload.setInputFiles({
     name: 'mixed.pem',
     mimeType: 'application/x-pem-file',
-    buffer: Buffer.from(original.toString() + '\n-----BEGIN PRIVATE KEY-----\nZmFrZQ==\n-----END PRIVATE KEY-----\n'),
+    buffer: Buffer.concat([Buffer.from(original.toString() + '\n'), readFileSync(join(workspace, 'leaf.key'))]),
   });
   await dialog.getByRole('alert').filter({ hasText: 'Keep private keys in a separate Key item' }).waitFor();
   assert.equal(await field(dialog, 'Certificate PEM').inputValue(), '');
