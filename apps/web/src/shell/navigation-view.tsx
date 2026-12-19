@@ -1,6 +1,7 @@
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BookOpen,
+  ChartNoAxesColumn,
   FilePenLine,
   FileText,
   Folders,
@@ -83,6 +84,15 @@ export const defaultNavigation = createNavigation([
     signedIn: true,
     icon: MapPinned,
     label: ({ locale }) => m.atlas_gallery_new({}, { locale }),
+  },
+  {
+    id: 'benchmarks.directory',
+    kind: 'navigation',
+    group: 'primary',
+    order: 24,
+    href: '/benchmarks',
+    icon: ChartNoAxesColumn,
+    label: ({ locale }) => m.benchmark_title({}, { locale }),
   },
   {
     id: 'semantic.catalogue',

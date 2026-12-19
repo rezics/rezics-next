@@ -40,7 +40,14 @@ const groups = { primary: 0, personal: 1, create: 2 } as const;
 
 export type NavigationPlacement = 'global-sidebar' | 'utilities' | 'account-tools' | 'contextual';
 const shellEssentials = ['shell.home', 'shell.feeds', 'shell.library'];
-const utilities = ['shell.browse', 'content.discussions', 'templates.gallery', 'atlas.gallery', 'semantic.catalogue'];
+const utilities = [
+  'shell.browse',
+  'content.discussions',
+  'templates.gallery',
+  'atlas.gallery',
+  'benchmarks.directory',
+  'semantic.catalogue',
+];
 
 /** Placement is shell presentation, independent of native operation admission. */
 export function navigationForPlacement(
