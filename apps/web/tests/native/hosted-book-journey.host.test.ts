@@ -247,10 +247,6 @@ async function saveBookAndFindReadAction(
   const library = page.getByRole('region', { name: m.library_subject_heading({}, options), exact: true });
   await library.getByRole('combobox', { name: m.library_subject_entry({}, options), exact: true }).click();
   await page.getByRole('option', { name: plannedLabel, exact: true }).click();
-  const review = library.getByRole('region', { name: m.library_entry_review_heading({}, options), exact: true });
-  await review.getByText(control.subjectId, { exact: true }).waitFor({ state: 'visible' });
-  await review.getByText(m.library_entry_review_absent({}, options), { exact: true }).waitFor({ state: 'visible' });
-  await review.getByRole('button', { name: m.library_entry_review_save({}, options), exact: true }).click();
   const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
   await receipt.waitFor({ state: 'visible' });
   expect(await receipt.innerText()).toBe(m.library_subject_state_saved({ state: plannedLabel }, options));

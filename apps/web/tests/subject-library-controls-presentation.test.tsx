@@ -1,4 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useState, type ComponentProps } from 'react';
 import type {
@@ -392,7 +393,7 @@ test('Book reading follows the active role and stays separate from editing the s
 });
 
 test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
-  'Book shelf continuation retires after %s',
+  'Book save confirmation retires after %s',
   async (replacement) => {
     props = { ...props, presentation: 'book' };
     const start = {
@@ -403,52 +404,50 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
         { id: 'completed', label: { text: 'Completed', lang: 'en' } },
       ],
     };
-    const result = () => host.querySelector('[data-slot="book-library-save-result"]');
-    const link = () => result()?.querySelector('a');
-    async function confirm(state: string) {
-      await act(async () => retained(host.querySelector('[data-entry-state-trigger]')).click());
-      const option = [...window.document.querySelectorAll('[role="option"]')].find((node) =>
-        node.textContent?.trim().includes(state),
-      );
-      expect(option).toBeDefined();
-      await act(async () => retained(option).click());
-      await click(m.library_entry_review_save());
-    }
-
+    const result = () => host.querySelector('[data-slot="book-library-save-result"] [role="status"]');
     await ready(start);
-    expect(link()).toBeUndefined();
-    await confirm('Planned');
+    expect(result()).toBeNull();
+    await chooseSelect(selectTrigger(host), 'Planned');
+    expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(entries).toHaveLength(1);
     expect(entries[0]!.data).toMatchObject({ subjectId: subject.id, action: 'save', state: 'planned' });
-    expect(link()).toBeUndefined();
+    expect(result()).toBeNull();
     await act(async () =>
       entries[0]!.resolve({
         result: 'saved',
         entry: { subjectId: subject.id, state: 'planned', revision: 1, incarnationId: id(10) },
       }),
     );
-    expect(result()?.querySelector('[role="status"]')?.textContent).toBe('Saved as Planned.');
-    expect(link()?.getAttribute('href')).toBe('/en/library?state=planned');
-    expect(link()?.textContent).toBe('Tracked entries · Planned');
+    expect(result()?.textContent).toBe(m.library_subject_state_saved({ state: 'Planned' }));
     expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
-    const successfulLink = link()!;
 
     if (replacement === 'uncertain save') {
-      await confirm('Completed');
-      expect(link()).toBeUndefined();
+      await chooseSelect(selectTrigger(host), 'Completed');
+      expect(result()).toBeNull();
+      const original = entries[1]!.data;
+      expect(original).toMatchObject({ action: 'save', state: 'completed', revision: 1, incarnationId: id(10) });
       await act(async () => entries[1]!.resolve({ result: 'unavailable' }));
-      expect(link()).toBeUndefined();
+      expect(result()).toBeNull();
+      expect(selectTrigger(host).disabled).toBe(true);
+      await click(m.library_entry_review_retry());
+      expect(entries[2]!.data).toEqual(original);
+      expect(entries[2]!.csrf).toBe(entries[1]!.csrf);
+      await act(async () =>
+        entries[2]!.resolve({
+          result: 'saved',
+          entry: { subjectId: subject.id, state: 'completed', revision: 2, incarnationId: id(10) },
+        }),
+      );
+      expect(result()?.textContent).toBe(m.library_subject_state_saved({ state: 'Completed' }));
     } else if (replacement === 'lost permission') {
       const key = scopedKey();
       await act(async () => client.setQueryData(key, { subject: 'A', admitted: ['collections'] }));
-      expect(successfulLink.isConnected).toBe(false);
-      expect(link()).toBeUndefined();
+      expect(result()).toBeNull();
     } else {
       await observe('B', baseline('B'));
-      expect(successfulLink.isConnected).toBe(false);
-      expect(link()).toBeUndefined();
+      expect(result()).toBeNull();
       await observe('A', baseline());
-      expect(link()).toBeUndefined();
+      expect(result()).toBeNull();
     }
   },
 );
