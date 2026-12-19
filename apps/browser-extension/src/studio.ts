@@ -1,5 +1,7 @@
 import type { Conversation } from '@rezics/document/conversation';
 
+export const studioAccessDeclined = 'Site access declined. You can import the downloaded JSON in Studio instead.';
+
 const origin: string = import.meta.env.REZICS_WEB_ORIGIN;
 const destination = origin + '/en/studio/conversations?create=1';
 
@@ -21,7 +23,7 @@ function deliver(url: string, raw: string) {
 export async function sendToStudio(record: Conversation) {
   const web = new URL(origin);
   if (!(await chrome.permissions.request({ origins: [web.protocol + '//' + web.hostname + '/*'] })))
-    throw new Error('Site access declined. You can import the downloaded JSON in Studio instead.');
+    throw new Error(studioAccessDeclined);
   const { id } = await chrome.tabs.create({ url: destination, active: false });
   if (id === undefined) throw new Error('Could not open Studio.');
   // Never leave a pending transfer in storage or follow a login redirect with private material.

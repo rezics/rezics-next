@@ -10,7 +10,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ArrowLeft, Copy, Download } from 'lucide-react';
 import { Check, Choice } from './controls';
 import { comparison } from './compare';
-import { download } from './files';
+import { useConversations } from './conversation-services';
 
 export function speaker(record: Conversation, message: ConversationMessage) {
   return record.participants.find((p) => p.id === message.participantId)!.displayName;
@@ -24,6 +24,7 @@ function turnLabels(record: Conversation) {
   );
 }
 export function CopyText({ text, label }: { text: string; label: string }) {
+  const { copy } = useConversations();
   const [status, say] = useState('');
   return (
     <div className="row">
@@ -31,7 +32,7 @@ export function CopyText({ text, label }: { text: string; label: string }) {
         variant="outline"
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(text);
+            await copy(text);
             say('Copied.');
           } catch {
             say('Copy denied. Select the text manually.');
@@ -56,7 +57,15 @@ export function KnowledgeCopy({ text }: { text: string }) {
   );
 }
 
-export function Context({ record, current }: { record: Conversation; current?: string }) {
+export function Context({
+  record,
+  current,
+  open,
+}: {
+  record: Conversation;
+  current?: string;
+  open?: boolean;
+}) {
   const [turn, select] = useState(current ?? record.messages.at(-1)!.id);
   const [budget, setBudget] = useState(16000);
   const [agents, include] = useState(false);
@@ -88,7 +97,7 @@ export function Context({ record, current }: { record: Conversation; current?: s
     })
     .join('\n\n');
   return (
-    <NativeDisclosure label="Continue in another AI">
+    <NativeDisclosure label="Continue in another AI" open={open}>
       <div className="stack">
         <Choice label="Continue from" value={id} set={select} options={turnLabels(record)} />
         <label className="field">
@@ -126,6 +135,7 @@ export function Compare({
   back: () => void;
   review: (item: ConversationImport) => void;
 }) {
+  const { download } = useConversations();
   const [problem, fail] = useState('');
   const [ids, set] = useState(() =>
     items.map(({ conversation: c }, i) => {
