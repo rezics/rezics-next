@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
-
 import {
   pass,
   secret,
@@ -19,12 +18,38 @@ import {
   pair,
   restored,
 } from './actors.mjs';
+
+// Represent a browser that previously chose the fallback before OPFS was available.
+// Pin only the backend. The client writes the entire profile and all encrypted records.
+function fallback(origin) {
+  const store = { name: 'records', autoIncrement: false, indexes: [], records: [{ key: 0, value: 'indexeddb' }] };
+  const indexedDB = [{ name: 'rezics-vault', version: 1, stores: [store] }];
+  return { cookies: [], origins: [{ origin, localStorage: [], indexedDB }] };
+}
+
+async function backend(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('rezics-vault');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db.transaction('records').objectStore('records').get(0);
+          read.onsuccess = () => resolve(read.result);
+          read.onerror = () => reject(read.error);
+          db.close();
+        };
+      }),
+  );
+}
+
 await fixture(async (ctx) => {
   const { browser, url, workspace, sql } = ctx;
   const leaks = [];
   const errors = [];
-  async function device() {
-    const page = await browser.newPage({ timezoneId: 'UTC' });
+  async function device(storageState) {
+    const page = await browser.newPage({ timezoneId: 'UTC', storageState });
     page.setDefaultTimeout(9000);
     page.on('pageerror', (error) => errors.push(error.name));
     page.on('request', (request) => {
@@ -56,7 +81,8 @@ await fixture(async (ctx) => {
   await (await downloading).saveAs(file);
   const archive = readFileSync(file, 'utf8');
   assert.ok(![title, secret, pass, destroy, recovery].some((value) => archive.includes(value)));
-  const copy = await device();
+  assert.equal(await backend(a), 'sqlite');
+  const copy = await device(fallback(url));
   await copy.context().setOffline(true);
   await click(copy, 'Import backup');
   await copy.locator('input[type=file]').setInputFiles(file);
@@ -64,6 +90,29 @@ await fixture(async (ctx) => {
   await field(copy, 'Recovery code').fill(recovery);
   await click(copy, 'Import backup');
   await restored(copy);
+  await copy.reload();
+  await unlock(copy);
+  assert.equal(await backend(copy), 'indexeddb');
+  await restored(copy);
+  await click(copy, 'Settings');
+  const returning = copy.waitForEvent('download');
+  await click(copy, 'Export backup');
+  const back = join(workspace, 'return.json');
+  await (await returning).saveAs(back);
+  await click(copy, 'Settings');
+  const returned = await device();
+  await returned.context().setOffline(true);
+  await click(returned, 'Import backup');
+  await returned.locator('input[type=file]').setInputFiles(back);
+  await field(returned, 'Master password').fill(pass);
+  await click(returned, 'Import backup');
+  await restored(returned);
+  await returned.reload();
+  await unlock(returned);
+  assert.equal(await backend(returned), 'sqlite');
+  await restored(returned);
+  await returned.context().close();
+  console.info('Passed · offline SQLite to IndexedDB and back, each reopened from disk');
   // RFC 6238 Appendix B, SHA-1 at 59 seconds. Exercise the narrow navigation path.
   await copy.setViewportSize({ width: 390, height: 844 });
   await copy.clock.setFixedTime(new Date(59000));
