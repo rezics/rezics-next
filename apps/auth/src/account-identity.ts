@@ -6,33 +6,45 @@ import { readJsonBounded } from './private-auth-json';
 // bytes each + the required one-byte `@` and `.`.
 const ACCOUNT_IDENTITY_MAX_BYTES = 1_578;
 
-export type AccountIdentityResult =
-  | { kind: 'ready'; accountId: string; email: string | null }
-  | { kind: 'signed-out' | 'denied' | 'unavailable' };
+const HOME_IDENTITY_MAX_BYTES = ACCOUNT_IDENTITY_MAX_BYTES + ',"unreviewed":false'.length;
+
+type Identity = { kind: 'ready'; accountId: string; email: string | null };
+type IdentityFailure = { kind: 'signed-out' | 'denied' | 'unavailable' };
+export type AccountIdentityResult = Identity | IdentityFailure;
 export type AccountIdentitySource = (signal: AbortSignal) => Promise<AccountIdentityResult>;
 export type AccountIdentityState = AccountIdentityResult | { kind: 'loading' };
 
-/** No account selector, continuation, cache, or mutation authority enters this read. */
-export const loadAccountIdentity: AccountIdentitySource = async (signal) => {
+export type HomeIdentityResult = (Identity & { unreviewed: boolean | null }) | IdentityFailure;
+export type HomeIdentitySource = (signal: AbortSignal) => Promise<HomeIdentityResult>;
+export type HomeIdentityState = HomeIdentityResult | { kind: 'loading' };
+
+/** Only Home requests the activity flag. Other identity callers retain the original projection and byte bound. */
+export const loadAccountIdentity: AccountIdentitySource = (signal) => readIdentity(signal, false);
+export const loadHomeIdentity: HomeIdentitySource = (signal) => readIdentity(signal, true);
+
+function readIdentity(signal: AbortSignal, activity: true): Promise<HomeIdentityResult>;
+function readIdentity(signal: AbortSignal, activity: false): Promise<AccountIdentityResult>;
+async function readIdentity(signal: AbortSignal, activity: boolean): Promise<AccountIdentityResult | HomeIdentityResult> {
   try {
-    return await privateAuthRead(async (readSignal): Promise<AccountIdentityResult> => {
+    return await privateAuthRead(async (readSignal): Promise<AccountIdentityResult | HomeIdentityResult> => {
       const response = await fetch('/account-identity', {
         method: 'POST',
         credentials: 'same-origin',
         redirect: 'error',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: '{}',
+        body: activity ? '{"activity":true}' : '{}',
         signal: readSignal,
       });
       if (response.status === 401) return { kind: 'signed-out' };
       if (response.status === 403) return { kind: 'denied' };
       if (response.status !== 200) return { kind: 'unavailable' };
-      const body = await readJsonBounded(response, ACCOUNT_IDENTITY_MAX_BYTES, readSignal);
+      const limit = activity ? HOME_IDENTITY_MAX_BYTES : ACCOUNT_IDENTITY_MAX_BYTES;
+      const body = await readJsonBounded(response, limit, readSignal);
       if (!body || typeof body !== 'object' || Array.isArray(body)) return { kind: 'unavailable' };
       const value = body as Record<string, unknown>;
       if (
-        Object.keys(value).sort().join(',') !== 'account_id,email' ||
+        Object.keys(value).sort().join(',') !== (activity ? 'account_id,email,unreviewed' : 'account_id,email') ||
         typeof value.account_id !== 'string' ||
         !value.account_id ||
         (value.email !== null &&
@@ -41,12 +53,16 @@ export const loadAccountIdentity: AccountIdentitySource = async (signal) => {
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value.email)))
       )
         return { kind: 'unavailable' };
-      return { kind: 'ready', accountId: value.account_id, email: value.email };
+      const identity: Identity = { kind: 'ready', accountId: value.account_id, email: value.email };
+      if (!activity) return identity;
+      const { unreviewed } = value;
+      if (typeof unreviewed !== 'boolean' && unreviewed !== null) return { kind: 'unavailable' };
+      return { ...identity, unreviewed };
     }, signal);
   } catch {
     return { kind: 'unavailable' };
   }
-};
+}
 
 /** Owns only private display data. The page still owns its original authority and
  * mutation binding. A result must match both that account and that page generation.

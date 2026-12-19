@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
-import { loadAccountIdentity, type AccountIdentityResult } from '../src/account-identity';
+import { loadAccountIdentity, loadHomeIdentity, type AccountIdentityResult } from '../src/account-identity';
 
 const originalFetch = globalThis.fetch;
 const accountId = '00000000-0000-4000-8000-000000000001';
@@ -56,6 +56,26 @@ test('the admitted identity read keeps its closed result states and same-origin 
   expect(
     requests.every(({ init }) => init?.cache === 'no-store' && init.redirect === 'error' && init.body === '{}'),
   ).toBe(true);
+});
+
+test('only the Home request admits the bounded activity flag, never event detail or a missing flag', async () => {
+  const basic = { account_id: accountId, email: null };
+  const home = { ...basic, unreviewed: null };
+  const maximumEmail = `\u000e@\u000e.${'\u000e'.repeat(250)}`;
+  const replies = [
+    home,
+    home,
+    { ...basic, email: maximumEmail, unreviewed: false },
+    basic,
+    { ...basic, unreviewed: 1 },
+    { ...basic, unreviewed: true, events: [] },
+  ];
+  globalThis.fetch = (async () => Response.json(replies.shift())) as typeof fetch;
+  const signal = new AbortController().signal;
+  expect(await loadAccountIdentity(signal)).toEqual({ kind: 'unavailable' });
+  expect(await loadHomeIdentity(signal)).toEqual({ ...identity(accountId, null), unreviewed: null });
+  expect(await loadHomeIdentity(signal)).toEqual({ ...identity(accountId, maximumEmail), unreviewed: false });
+  for (let i = 0; i < 3; i++) expect(await loadHomeIdentity(signal)).toEqual({ kind: 'unavailable' });
 });
 
 test('the contract maximum and a UTF-8 code point split across chunks remain ready', async () => {

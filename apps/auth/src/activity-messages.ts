@@ -3,6 +3,12 @@ import { getLocale, type Locale } from './paraglide/runtime.js';
 
 type ActivityMessages = Record<ActivityKind, string> & {
   heading: string;
+  unreviewed: string;
+  reviewActivity: string;
+  markReviewed: string;
+  reviewed: string;
+  changed: string;
+  unconfirmed: string;
   description: string;
   empty: string;
   unavailable: string;
@@ -14,6 +20,12 @@ type ActivityMessages = Record<ActivityKind, string> & {
 const messages: Record<Locale, ActivityMessages> = {
   en: {
     heading: 'Recent security activity',
+    unreviewed: 'You have new security activity to review.',
+    reviewActivity: 'Review activity',
+    markReviewed: 'Mark reviewed',
+    reviewed: 'These events have been marked as reviewed.',
+    changed: 'The account or activity changed. Reload to check the latest events.',
+    unconfirmed: 'We couldn’t confirm the review. Reload to check its status.',
     description: 'Up to 20 events, newest first. Times are shown in your local time zone.',
     empty: 'No recent security events to show',
     unavailable: 'Recent activity could not be loaded.',
@@ -33,6 +45,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   de: {
     heading: 'Letzte Sicherheitsaktivitäten',
+    unreviewed: 'Es gibt neue Sicherheitsaktivitäten, die du prüfen solltest.',
+    reviewActivity: 'Aktivitäten prüfen',
+    markReviewed: 'Als geprüft markieren',
+    reviewed: 'Diese Ereignisse wurden als geprüft markiert.',
+    changed: 'Das Konto oder die Aktivitäten haben sich geändert. Lade die Seite neu, um die neuesten Ereignisse zu prüfen.',
+    unconfirmed: 'Die Prüfung konnte nicht bestätigt werden. Lade die Seite neu, um den Status zu sehen.',
     description: 'Bis zu 20 Ereignisse, die neuesten zuerst. Zeiten werden in deiner lokalen Zeitzone angezeigt.',
     empty: 'Keine aktuellen Sicherheitsereignisse vorhanden',
     unavailable: 'Die letzten Aktivitäten konnten nicht geladen werden.',
@@ -52,6 +70,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   es: {
     heading: 'Actividad de seguridad reciente',
+    unreviewed: 'Tienes actividad de seguridad nueva por revisar.',
+    reviewActivity: 'Revisar actividad',
+    markReviewed: 'Marcar como revisada',
+    reviewed: 'Estos eventos se han marcado como revisados.',
+    changed: 'La cuenta o la actividad han cambiado. Vuelve a cargar la página para ver los últimos eventos.',
+    unconfirmed: 'No se pudo confirmar la revisión. Vuelve a cargar la página para comprobar su estado.',
     description: 'Hasta 20 eventos, del más reciente al más antiguo. Se muestra la hora local.',
     empty: 'No hay eventos de seguridad recientes que mostrar',
     unavailable: 'No se ha podido cargar la actividad reciente.',
@@ -71,6 +95,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   fr: {
     heading: 'Activité de sécurité récente',
+    unreviewed: 'Vous avez de nouvelles activités de sécurité à vérifier.',
+    reviewActivity: 'Vérifier les activités',
+    markReviewed: 'Marquer comme vérifiées',
+    reviewed: 'Ces activités ont été marquées comme vérifiées.',
+    changed: 'Le compte ou les activités ont changé. Actualisez la page pour vérifier les derniers événements.',
+    unconfirmed: 'La vérification n’a pas pu être confirmée. Actualisez la page pour consulter son statut.',
     description:
       'Jusqu’à 20 événements, du plus récent au plus ancien. Les heures correspondent à votre fuseau horaire.',
     empty: 'Aucun événement de sécurité récent à afficher',
@@ -91,6 +121,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   ja: {
     heading: '最近のセキュリティ履歴',
+    unreviewed: '新しいセキュリティ履歴があります。内容をご確認ください。',
+    reviewActivity: '履歴を確認',
+    markReviewed: '確認済みにする',
+    reviewed: 'これらの履歴は確認済みです。',
+    changed: 'アカウントまたは履歴が変わりました。再読み込みして最新の履歴を確認してください。',
+    unconfirmed: '確認状況が不明です。再読み込みして現在の状態を確認してください。',
     description: '最新のイベントから順に最大 20 件を、お使いの端末の現地時間で表示します。',
     empty: '表示できる最近のセキュリティイベントはありません',
     unavailable: '最近の履歴を読み込めませんでした。',
@@ -110,6 +146,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   ko: {
     heading: '최근 보안 활동',
+    unreviewed: '검토할 새로운 보안 활동이 있습니다.',
+    reviewActivity: '활동 검토',
+    markReviewed: '검토 완료로 표시',
+    reviewed: '이 활동은 검토 완료로 표시되었습니다.',
+    changed: '계정 또는 활동이 변경되었습니다. 새로고침하여 최신 활동을 확인하세요.',
+    unconfirmed: '검토 완료 여부를 확인할 수 없습니다. 새로고침하여 상태를 확인하세요.',
     description: '최신순으로 최대 20건을 표시합니다. 시간은 기기의 현지 시간대를 따릅니다.',
     empty: '표시할 최근 보안 활동이 없습니다',
     unavailable: '최근 활동을 불러오지 못했습니다.',
@@ -129,6 +171,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   'zh-Hans': {
     heading: '近期安全活动',
+    unreviewed: '有新的安全活动需要你查看。',
+    reviewActivity: '查看安全活动',
+    markReviewed: '标为已查看',
+    reviewed: '已查看这些安全活动。',
+    changed: '账号或活动已更改。请重新加载以查看最新活动。',
+    unconfirmed: '目前无法确认查看状态。请重新加载。',
     description: '按时间从新到旧显示最多 20 条记录，时间以设备所在时区为准。',
     empty: '暂无可显示的近期安全活动',
     unavailable: '无法加载近期安全活动。',
@@ -148,6 +196,12 @@ const messages: Record<Locale, ActivityMessages> = {
   },
   'zh-Hant': {
     heading: '近期安全性活動',
+    unreviewed: '有新的安全性活動需要你查看。',
+    reviewActivity: '查看安全性活動',
+    markReviewed: '標為已查看',
+    reviewed: '已查看這些安全性活動。',
+    changed: '帳號或活動已變更。請重新載入以查看最新活動。',
+    unconfirmed: '目前無法確認查看狀態。請重新載入。',
     description: '按時間由新到舊顯示最多 20 筆紀錄，時間以裝置所在的時區為準。',
     empty: '沒有可顯示的近期安全性活動',
     unavailable: '無法載入近期安全性活動。',

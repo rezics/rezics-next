@@ -20,8 +20,14 @@ import {
 } from 'lucide-react';
 import { AccountTaskLink } from './account-task-link';
 import { activityMessages } from './activity-messages';
-import { useActivity, type ActivityKind, type ActivitySource, type SecurityEvent } from './activity-read';
-import { authFocusClass } from './auth-task-view';
+import {
+  useActivity,
+  type ActivityKind,
+  type ActivityReview,
+  type ActivitySource,
+  type SecurityEvent,
+} from './activity-read';
+import { AuthNotice, authFocusClass } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
 import { AuthPage } from './frame';
 import { useInterfaceLocale } from './locale-observation';
@@ -43,10 +49,10 @@ const icons: Record<ActivityKind, LucideIcon> = {
 };
 const login = '/login?return_to=%2Factivity';
 
-export function SecurityActivity({ source }: { source?: ActivitySource }) {
+export function SecurityActivity({ source, review }: { source?: ActivitySource; review?: ActivityReview }) {
   const locale = useInterfaceLocale();
   const t = activityMessages(locale);
-  const { view, pending, reload } = useActivity(source);
+  const { view, pending, reload, markReviewed } = useActivity(source, review);
   const requiresSignIn = view.kind === 'signedOut' || view.kind === 'denied';
   return (
     <AuthPage heading={t.heading}>
@@ -64,11 +70,11 @@ export function SecurityActivity({ source }: { source?: ActivitySource }) {
               <AuthButton
                 variant="outline"
                 size="sm"
-                disabled={pending || view.kind === 'loading'}
-                aria-busy={pending}
+                disabled={pending !== null || view.kind === 'loading'}
+                aria-busy={pending === 'read'}
                 onClick={reload}
               >
-                {pending ? null : <RefreshCw aria-hidden="true" size={16} />}
+                {pending === 'read' ? null : <RefreshCw aria-hidden="true" size={16} />}
                 {view.kind === 'unavailable' ? m.auth_route_failure_retry() : m.auth_inventory_reload()}
               </AuthButton>
             </>
@@ -98,7 +104,7 @@ export function SecurityActivity({ source }: { source?: ActivitySource }) {
           />
         ) : (
           <div className="activity-workspace">
-            <div className="grid gap-5" aria-busy={pending}>
+            <div className="grid gap-5" aria-busy={pending !== null}>
               {view.kind === 'loading' ? (
                 <div role="status" className="grid gap-4">
                   <p className="text-sm text-muted-foreground">{m.auth_inventory_loading()}</p>
@@ -106,8 +112,8 @@ export function SecurityActivity({ source }: { source?: ActivitySource }) {
                   <Skeleton className="h-12 w-full" />
                   <Skeleton className="h-12 w-full" />
                 </div>
-              ) : view.kind === 'unavailable' ? (
-                <EmptyState role="alert" tone="attention" title={t.unavailable} icon={<History />} />
+              ) : view.kind === 'unavailable' || view.kind === 'changed' || view.kind === 'unconfirmed' ? (
+                <EmptyState role="alert" tone="attention" title={t[view.kind]} icon={<History />} />
               ) : view.kind === 'ready' ? (
                 <div key={view.accountId} className="grid gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
@@ -122,7 +128,23 @@ export function SecurityActivity({ source }: { source?: ActivitySource }) {
                     </details>
                   </div>
                   {view.events.length ? (
-                    <EventList events={view.events} locale={locale} />
+                    <>
+                      <AuthNotice role="status" id="activity-review-status" className="font-medium">
+                        {view.unreviewed ? t.unreviewed : t.reviewed}
+                      </AuthNotice>
+                      <EventList events={view.events} locale={locale} />
+                      {view.unreviewed && view.revision ? (
+                        <AuthButton
+                          className="w-full sm:w-fit"
+                          aria-describedby="activity-review-status"
+                          disabled={pending !== null}
+                          aria-busy={pending === 'review'}
+                          onClick={markReviewed}
+                        >
+                          {t.markReviewed}
+                        </AuthButton>
+                      ) : null}
+                    </>
                   ) : (
                     <EmptyState role="status" title={t.empty} icon={<History />} />
                   )}

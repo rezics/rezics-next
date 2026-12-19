@@ -1,17 +1,17 @@
 import { flushSync } from 'react-dom';
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  loadAccountIdentity,
-  type AccountIdentityResult,
-  type AccountIdentitySource,
-  type AccountIdentityState,
+  loadHomeIdentity,
+  type HomeIdentityResult,
+  type HomeIdentitySource,
+  type HomeIdentityState,
 } from './account-identity';
 
-const loading: AccountIdentityState = { kind: 'loading' };
+const loading: HomeIdentityState = { kind: 'loading' };
 
 /** A page-local observation. No selected account or command authority is accepted here. */
-export function useAccountHomeIdentity(source: AccountIdentitySource = loadAccountIdentity) {
-  const [snapshot, setSnapshot] = useState<{ source: AccountIdentitySource; state: AccountIdentityState }>({
+export function useAccountHomeIdentity(source: HomeIdentitySource = loadHomeIdentity) {
+  const [snapshot, setSnapshot] = useState<{ source: HomeIdentitySource; state: HomeIdentityState }>({
     source,
     state: loading,
   });
@@ -32,14 +32,14 @@ export function useAccountHomeIdentity(source: AccountIdentitySource = loadAccou
       if (clearSynchronously) flushSync(showLoading);
       else showLoading();
 
-      let pending: Promise<AccountIdentityResult>;
+      let pending: Promise<HomeIdentityResult>;
       try {
         pending = source(request.signal);
       } catch {
         pending = Promise.resolve({ kind: 'unavailable' });
       }
       void pending
-        .catch((): AccountIdentityResult => ({ kind: 'unavailable' }))
+        .catch((): HomeIdentityResult => ({ kind: 'unavailable' }))
         .then((result) => {
           if (!active || requestGeneration !== generation || request.signal.aborted) return;
           setSnapshot({ source, state: result });

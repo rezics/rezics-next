@@ -6,30 +6,36 @@ import { authPostBounded } from './api';
 export type ActivityKind = (typeof securityActivityKinds)[number];
 export type SecurityEvent = { kind: ActivityKind; at: string };
 export type Activity =
-  | { kind: 'ready'; accountId: string; events: SecurityEvent[] }
+  | { kind: 'ready'; accountId: string; events: SecurityEvent[]; revision: string | null; unreviewed: boolean }
   | { kind: 'signedOut' | 'denied' | 'unavailable' };
 export type ActivitySource = (signal: AbortSignal) => Promise<Activity>;
 
-function pair(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2;
+const revisionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function record(value: unknown, size: number): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === size;
 }
 
 // Accept the issuer's complete projection only. A missing or unreadable row must not look like an empty history.
 function parseActivity(body: unknown): Activity {
   const failure = { kind: 'unavailable' } as const;
-  if (!pair(body)) return failure;
-  const { account_id, events } = body;
+  if (!record(body, 4)) return failure;
+  const { account_id, events, revision, unreviewed } = body;
   if (
     typeof account_id !== 'string' ||
     !account_id.trim() ||
     account_id.length > 128 ||
     !Array.isArray(events) ||
-    events.length > 20
+    events.length > 20 ||
+    typeof unreviewed !== 'boolean' ||
+    (revision !== null && (typeof revision !== 'string' || !revisionId.test(revision))) ||
+    (revision === null) !== (events.length === 0) ||
+    (unreviewed && revision === null)
   )
     return failure;
   const rows: SecurityEvent[] = [];
   for (const event of events) {
-    if (!pair(event)) return failure;
+    if (!record(event, 2)) return failure;
     const kind = securityActivityKinds.find((candidate) => event.kind === candidate);
     const { at } = event;
     if (
@@ -44,7 +50,7 @@ function parseActivity(body: unknown): Activity {
     if (previous && at > previous.at) return failure;
     rows.push({ kind, at });
   }
-  return { kind: 'ready', accountId: account_id, events: rows };
+  return { kind: 'ready', accountId: account_id, events: rows, revision, unreviewed };
 }
 
 export const loadActivity: ActivitySource = async (signal) => {
@@ -55,12 +61,30 @@ export const loadActivity: ActivitySource = async (signal) => {
   return { kind: 'unavailable' };
 };
 
-type View = Activity | { kind: 'loading' };
+type ReviewResult = 'reviewed' | 'changed' | 'unconfirmed' | 'signedOut' | 'denied';
+export type ActivityReview = (accountId: string, revision: string, signal: AbortSignal) => Promise<ReviewResult>;
+
+const reviewActivity: ActivityReview = async (accountId, revision, signal) => {
+  const response = await authPostBounded('/security-activity/review', { account_id: accountId, revision }, 1024, signal);
+  if (!response.ok) {
+    if (response.status === 401) return 'signedOut';
+    if (response.status === 403) return 'denied';
+    if (response.status === 409) return 'changed';
+    return 'unconfirmed';
+  }
+  const { body } = response;
+  if (!record(body, 3) || body.account_id !== accountId || body.revision !== revision || body.unreviewed !== false)
+    return 'unconfirmed';
+  return 'reviewed';
+};
+
+type View = Activity | { kind: 'loading' | 'changed' | 'unconfirmed' };
 const loading = { kind: 'loading' } as const;
 
-export function useActivity(source: ActivitySource = loadActivity) {
+export function useActivity(source: ActivitySource = loadActivity, review: ActivityReview = reviewActivity) {
   const [view, setView] = useState<View>(loading);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<'read' | 'review' | null>(null);
+  const reviewable = useRef<Activity | null>(null);
   const active = useRef<AbortController | null>(null);
   const visible = useRef(false);
 
@@ -68,13 +92,38 @@ export function useActivity(source: ActivitySource = loadActivity) {
     if (!visible.current || active.current) return;
     const controller = new AbortController();
     active.current = controller;
-    setPending(true);
+    reviewable.current = null;
+    setPending('read');
     const result = await source(controller.signal).catch((): Activity => ({ kind: 'unavailable' }));
     if (active.current !== controller) return;
     active.current = null;
+    reviewable.current = result.kind === 'ready' && result.unreviewed ? result : null;
     setView(result);
-    setPending(false);
+    setPending(null);
   }, [source]);
+
+  async function markReviewed() {
+    if (
+      !visible.current ||
+      active.current ||
+      view.kind !== 'ready' ||
+      view !== reviewable.current ||
+      !view.revision ||
+      !view.events.length
+    )
+      return;
+
+    // Spend this read once. An uncertain or stale acknowledgement needs a new, explicit read.
+    reviewable.current = null;
+    const controller = new AbortController();
+    active.current = controller;
+    setPending('review');
+    const result = await review(view.accountId, view.revision, controller.signal).catch(() => 'unconfirmed' as const);
+    if (active.current !== controller) return;
+    active.current = null;
+    setView(result === 'reviewed' ? { ...view, unreviewed: false } : { kind: result });
+    setPending(null);
+  }
 
   useLayoutEffect(() => {
     function open() {
@@ -84,6 +133,7 @@ export function useActivity(source: ActivitySource = loadActivity) {
     }
     function retire() {
       visible.current = false;
+      reviewable.current = null;
       active.current?.abort();
       active.current = null;
     }
@@ -91,7 +141,7 @@ export function useActivity(source: ActivitySource = loadActivity) {
       retire();
       flushSync(() => {
         setView(loading);
-        setPending(false);
+        setPending(null);
       });
     }
     function restore(event: PageTransitionEvent) {
@@ -107,5 +157,5 @@ export function useActivity(source: ActivitySource = loadActivity) {
     };
   }, [reload]);
 
-  return { view, reload, pending };
+  return { view, reload, pending, markReviewed };
 }

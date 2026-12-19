@@ -1,7 +1,7 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
-import type { AccountIdentityResult, AccountIdentitySource } from '../src/account-identity';
+import type { HomeIdentityResult, HomeIdentitySource } from '../src/account-identity';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', `${import.meta.dir}/../../web`)))
 );
@@ -30,7 +30,7 @@ overwriteGetLocale(() => 'en');
 
 type Mounted = {
   host: HTMLDivElement;
-  render: (source?: AccountIdentitySource) => Promise<void>;
+  render: (source?: HomeIdentitySource) => Promise<void>;
 };
 const mounted: Array<{ root: ReturnType<typeof createRoot>; host: HTMLDivElement }> = [];
 const originalFetch = globalThis.fetch;
@@ -44,7 +44,7 @@ async function flush(action: () => void = () => {}) {
   });
 }
 
-async function mount(source?: AccountIdentitySource): Promise<Mounted> {
+async function mount(source?: HomeIdentitySource): Promise<Mounted> {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -64,8 +64,8 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function identity(accountId: string, email: string | null): AccountIdentityResult {
-  return { kind: 'ready', accountId, email };
+function identity(accountId: string, email: string | null): HomeIdentityResult {
+  return { kind: 'ready', accountId, email, unreviewed: false };
 }
 
 afterEach(async () => {
@@ -99,12 +99,13 @@ test('signed-out, denied, unavailable and missing-email states stay distinct', a
 
   const missingEmail = await mount(async () => identity('sample-account', null));
   expect(missingEmail.host.textContent).toContain(m.auth_home_identity_missing_email());
+  expect(missingEmail.host.querySelector('.auth-account-identity [role="alert"]')).toBeNull();
   expect(missingEmail.host.querySelector('.auth-account-identity details')?.textContent).toContain('sample-account');
   expect(missingEmail.host.querySelector('a[href="/login"]')?.textContent).toBe(m.auth_login_switch_account());
 });
 
 test('independent home instances own separate reads and displayed identities', async () => {
-  const firstRead = deferred<AccountIdentityResult>();
+  const firstRead = deferred<HomeIdentityResult>();
   const first = await mount(() => firstRead.promise);
   const second = await mount(async () => identity('second-account', 'second@example.test'));
   expect(first.host.querySelector('[role="status"]')?.textContent).toContain(m.auth_home_identity_loading());
@@ -118,7 +119,7 @@ test('independent home instances own separate reads and displayed identities', a
 });
 
 test('replacing a source aborts its read and ignores a late result', async () => {
-  const previousRead = deferred<AccountIdentityResult>();
+  const previousRead = deferred<HomeIdentityResult>();
   let previousSignal: AbortSignal | undefined;
   const page = await mount((signal) => {
     previousSignal = signal;
@@ -145,7 +146,7 @@ test('Retry focuses status, and pagehide/return clears and renews the observatio
   expect(retryPage.host.textContent).toContain('retry@example.test');
 
   let reads = 0;
-  const renewed = deferred<AccountIdentityResult>();
+  const renewed = deferred<HomeIdentityResult>();
   const returning = await mount(async () =>
     reads++ === 0 ? identity('before-return', 'before@example.test') : renewed.promise,
   );
@@ -175,9 +176,11 @@ test('one installed identity observation, public tasks and read Retry never prep
   const timeout = spyOn(globalThis, 'setTimeout');
   globalThis.fetch = (async (input, init) => {
     calls.push(String(input));
-    expect(init?.body).toBe('{}');
+    expect(init?.body).toBe('{"activity":true}');
     expect(init?.method).toBe('POST');
-    return calls.length === 1 ? late.promise : Response.json({ account_id: 'current', email: 'current@example.test' });
+    return calls.length === 1
+      ? late.promise
+      : Response.json({ account_id: 'current', email: 'current@example.test', unreviewed: true });
   }) as typeof fetch;
   const page = await mount();
   const deadline = timeout.mock.calls.findIndex(([, delay]) => delay === 5000);
@@ -204,8 +207,9 @@ test('one installed identity observation, public tasks and read Retry never prep
   expect(window.location.pathname).toBe('/');
   expect(page.host.textContent).toContain('current@example.test');
   task.focus();
-  await flush(() => late.resolve(Response.json({ account_id: 'old', email: 'old@example.test' })));
+  await flush(() => late.resolve(Response.json({ account_id: 'old', email: 'old@example.test', unreviewed: false })));
   expect(page.host.textContent).not.toContain('old@example.test');
+  expect(page.host.querySelector('.auth-account-identity [role="alert"] a[href="/activity"]')).not.toBeNull();
   expect(page.host.textContent).toContain('current@example.test');
   expect(document.activeElement).toBe(task);
   await page.render();
@@ -216,8 +220,8 @@ test('one installed identity observation, public tasks and read Retry never prep
 
 test('replacement hides a ready identity while pending, and unrelated renders keep task focus', async () => {
   const page = await mount(async () => identity('former-id', 'former@example.test'));
-  const replacement = deferred<AccountIdentityResult>();
-  const source: AccountIdentitySource = () => replacement.promise;
+  const replacement = deferred<HomeIdentityResult>();
+  const source: HomeIdentitySource = () => replacement.promise;
   await page.render(source);
   expect(page.host.textContent).not.toContain('former@example.test');
   expect(page.host.textContent).not.toContain('former-id');

@@ -1,15 +1,17 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { CircleUserRound } from 'lucide-react';
+import { Bell, CircleUserRound } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
-import type { AccountIdentitySource, AccountIdentityState } from './account-identity';
+import type { HomeIdentitySource, HomeIdentityState } from './account-identity';
 import { useAccountHomeIdentity } from './account-home';
 import { AccountHomeGuide } from './account-home-guide';
+import { activityMessages } from './activity-messages';
+import { AuthNotice, authFocusClass } from './auth-task-view';
 import { useInterfaceLocale } from './locale-observation';
 import { AuthButton, authLinkClass } from './button';
 import { AuthPage } from './frame';
 import { m } from './paraglide/messages.js';
 
-export function AccountHome({ source }: { source?: AccountIdentitySource }) {
+export function AccountHome({ source }: { source?: HomeIdentitySource | undefined }) {
   const identity = useAccountHomeIdentity(source);
   return <AccountHomeView {...identity} />;
 }
@@ -19,11 +21,12 @@ export function AccountHomeView({
   retry,
   retryFocusVersion,
 }: {
-  state: AccountIdentityState;
+  state: HomeIdentityState;
   retry: () => void;
   retryFocusVersion: number;
 }) {
   const locale = useInterfaceLocale();
+  const activity = activityMessages(locale);
   const status = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (retryFocusVersion > 0) status.current?.focus({ preventScroll: true });
@@ -70,6 +73,17 @@ export function AccountHomeView({
                 </NativeDisclosureSummary>
                 <code dir="ltr">{state.accountId}</code>
               </details>
+              {state.unreviewed === true ? (
+                <AuthNotice role="alert" className="gap-2 border border-primary/30 bg-primary/5">
+                  <p className="flex items-start gap-2 font-medium">
+                    <Bell size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {activity.unreviewed}
+                  </p>
+                  <a href="/activity" className={authFocusClass + ' w-fit underline underline-offset-4'}>
+                    {activity.reviewActivity}
+                  </a>
+                </AuthNotice>
+              ) : null}
               <a className={authLinkClass('outline', 'w-full')} href="/login">
                 {m.auth_login_switch_account()}
               </a>
