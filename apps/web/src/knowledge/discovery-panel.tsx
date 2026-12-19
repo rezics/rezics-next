@@ -7,7 +7,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
 import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from './discovery';
 import { readKnowledgeDiscoveryPage } from './discovery-read';
-import { KnowledgeNavigationRoute } from './navigation-route';
+import { KnowledgeNavigationRoute, KnowledgeSubjectNoteAction } from './navigation-route';
 import {
   canRestartKnowledgeDiscovery,
   KnowledgeDiscoveryReading,
@@ -74,10 +74,10 @@ function DiscoveryRow({
 }) {
   const options = localeOptions(locale);
   return (
-    <li className="min-w-0 space-y-2 border-t border-border pt-4">
+    <li className="min-w-0 border-t border-border pt-2">
       <a
         href={knowledgeDiscoveryExactHref(locale, document, returnTo)}
-        className={`${linkClass} font-medium text-foreground`}
+        className={`${linkClass} min-h-11 font-medium text-foreground`}
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{document.title}</span>
       </a>
@@ -101,6 +101,7 @@ export type KnowledgeDiscoveryPanelProps = {
   locale: string;
   returnTo: string;
   snapshot: KnowledgeDiscoverySnapshot;
+  noteAction?: ReactNode;
   onMore?: (() => void) | undefined;
   onContinue?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
@@ -112,6 +113,7 @@ export function KnowledgeDiscoveryPanel({
   locale,
   returnTo,
   snapshot,
+  noteAction,
   onMore,
   onContinue,
   onRetry,
@@ -312,9 +314,12 @@ export function KnowledgeDiscoveryPanel({
       aria-describedby={hasStateDescription ? descriptionId : undefined}
       aria-busy={snapshot.busy || initialPreparing}
     >
-      <h2 id={headingId} className="text-base font-semibold">
-        {m.knowledge_discovery_heading({}, options)}
-      </h2>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id={headingId} className="text-base font-semibold">
+          {m.knowledge_discovery_heading({}, options)}
+        </h2>
+        {noteAction}
+      </div>
       {initialPreparing ? (
         <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
           {m.knowledge_discovery_preparing({}, options)}
@@ -426,7 +431,9 @@ export function KnowledgeDiscoveryCaller({
   returnTo,
   read,
   current,
+  noteAction,
 }: {
+  noteAction?: ReactNode;
   binding: KnowledgeDiscoveryBinding;
   returnTo: string;
   read: KnowledgeDiscoveryReader;
@@ -473,6 +480,7 @@ export function KnowledgeDiscoveryCaller({
       locale={binding.locale}
       returnTo={returnTo}
       snapshot={snapshot}
+      noteAction={noteAction}
       onMore={actions?.more}
       onContinue={actions?.continuePreparation}
       onRetry={actions?.retry}
@@ -512,6 +520,9 @@ export function KnowledgeDiscoverySlot({ subjectId, locale, visitHref }: Knowled
       <KnowledgeDiscoveryCaller
         key={`${subjectId}:${locale}:${returnTo}:${sessionRevision}`}
         binding={binding}
+        noteAction={session.state === 'signed-in' && session.subject && csrfToken
+          ? <KnowledgeSubjectNoteAction subjectId={subjectId} locale={locale} />
+          : null}
         returnTo={returnTo}
         current={current}
         read={(request) =>

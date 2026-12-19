@@ -44,6 +44,7 @@ const session: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   createNotebook: 'available',
   listNotebooks: 'available',
   readOutline: 'available',
+  metadata: 'available',
   createDocument: 'available',
   revise: 'available',
   publication: 'denied',
@@ -128,6 +129,10 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
       head: savedHead(scenario === 'nested' ? 'Saved scene' : 'Saved inspiration'),
     }),
     createNotebook: async () => ({ state: 'unavailable', status: 503 }),
+    readNotebook: async () => ({
+      state: 'ready',
+      metadata: { notebookId, subjectId: notebookSubjectId, title: 'The last ferry', metadataRevisionId: knowledgeRevisionId },
+    }),
     listNotebooks: async () => ({ state: 'ready', page: { notebooks: [ownedNotebook], next: null } }),
     readOutline: async (input) => {
       outlineReads += 1;
@@ -165,7 +170,9 @@ function KnowledgePrivateAuthoringExample({ scenario, locale = getLocale() }: { 
     function Visit() {
       return (
         <KnowledgePrivateAccessEntry
-          address={{ kind: 'create', subjectId: knowledgeSubjectId }}
+          address={scenario === 'root'
+            ? { kind: 'create', rootNotebookId: notebookId }
+            : { kind: 'create', subjectId: knowledgeSubjectId }}
           access={session}
           locale={locale}
           operations={operations}
@@ -233,18 +240,22 @@ async function chooseExisting(canvas: ReturnType<typeof within>) {
   targetSize(existing);
   await userEvent.click(existing);
   await expect(existing).toHaveAttribute('aria-pressed', 'true');
-  const openNotebooks = await canvas.findByRole('button', { name: m.knowledge_private_open_notebooks() });
-  targetSize(openNotebooks);
-  await tabTo(openNotebooks);
-  await userEvent.keyboard('{Enter}');
   const selectNotebook = await canvas.findByRole('button', { name: m.knowledge_private_select_notebook() });
   targetSize(selectNotebook);
-  await userEvent.click(selectNotebook);
-  const openOutline = await canvas.findByRole('button', { name: m.knowledge_private_open_outline() });
-  targetSize(openOutline);
-  await tabTo(openOutline);
+  await tabTo(selectNotebook);
   await userEvent.keyboard('{Enter}');
 }
+
+export const NewNoteInOpenNotebook: Story = {
+  args: { scenario: 'root' },
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText('The last ferry')).toBeVisible();
+    const title = await canvas.findByLabelText(m.knowledge_private_document_title());
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Why does Mara wait for the foghorn?');
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_create_document() })).toBeEnabled();
+  },
+};
 
 export const ExistingNotebook: Story = {
   name: 'Existing notebook root (illustrative)',
@@ -302,6 +313,7 @@ export const StructureChanged: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: m.knowledge_private_place_here() })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_place_here() }));
     const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
+    await userEvent.click(review.getByText(m.knowledge_workspace_notebook_details()));
     await expect(review.getByText(nextStructureRevisionId)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();

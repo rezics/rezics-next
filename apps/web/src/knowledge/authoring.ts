@@ -61,7 +61,7 @@ export function knowledgeAuthoringNotebookSelection(row: KnowledgeOwnedNotebook)
 
 /** Destination identity comes from the last observed outline page plus the selected notebook row. */
 export function knowledgeAuthoringDestination(
-  notebook: KnowledgeOwnedNotebook,
+  notebook: Pick<KnowledgeOwnedNotebook, 'notebookId' | 'title' | 'subjectId'>,
   outline: KnowledgeOutlinePage,
   parentTitle: string | null,
 ): KnowledgeAuthoringDestination | null {

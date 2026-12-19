@@ -43,7 +43,9 @@ async function expectPrivateTextsAbsent(page: Page, extra: string[] = []): Promi
 
 async function submitReuseSeed(page: Page, accountId: string, notebookId: string): Promise<void> {
   const main = page.getByRole('main');
-  const review = main.getByRole('region', { name: m.knowledge_private_review(), exact: true });
+  const preview = main.getByText(m.knowledge_private_review(), { exact: true });
+  await preview.click();
+  const review = preview.locator('xpath=ancestor::details[1]');
   const pending = main.getByRole('button', { name: m.knowledge_private_creating_document(), exact: true });
   const status = main.getByRole('status');
   const acknowledged = status.and(main.getByText(copy.documentAcknowledged, { exact: true }));
@@ -270,7 +272,6 @@ nativeTest(
     const existingNotebook = page.getByRole('button', { name: copy.existingNotebook, exact: true });
     await existingNotebook.click();
     await expect(existingNotebook).toHaveAttribute('aria-pressed', 'true');
-    await knowledgeJourneyClick(page, copy.openNotebooks);
     const notebookPicker = page.getByRole('region', { name: copy.chooseNotebook, exact: true });
     const notebookRow = notebookPicker
       .getByRole('listitem')
@@ -283,7 +284,6 @@ nativeTest(
     await page.keyboard.press('Escape');
     await expect(notebookDetails).toBeHidden();
     await notebookRow.getByRole('button', { name: copy.useNotebook, exact: true }).click();
-    await knowledgeJourneyClick(page, copy.openOutline);
     const outline = page.getByRole('region', { name: copy.outlineDestination, exact: true });
     const parentPlacement = outline
       .getByRole('listitem')
@@ -292,6 +292,7 @@ nativeTest(
     await knowledgeJourneyClick(page, copy.placeHere);
     const placementReview = page.getByRole('region', { name: copy.reviewPlacement, exact: true });
     await expect(placementReview.getByText(text.parentTitle, { exact: true })).toBeVisible();
+    await placementReview.getByText(copy.notebookDetails, { exact: true }).click();
     await expect(placementReview.getByText(sourceNotebookId, { exact: true })).toBeVisible();
     await fixture.fillTitle(page, copy.documentTitle, text.firstTitle);
     await fixture.fillBody(page, text.firstBody);

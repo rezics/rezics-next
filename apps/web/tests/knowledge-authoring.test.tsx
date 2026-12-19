@@ -143,10 +143,8 @@ test('existing notebook root creation uses the inventory row subject and observe
   try {
     const view = await page.mount({ kind: 'create', subjectId: knowledgeSubjectId }, operations);
     await view.click(view.button('Existing notebook'));
-    await view.click(view.button('Open your notebooks'));
     await view.findText('Owned field notebook');
     await view.click(view.button('Use this notebook'));
-    await view.click(view.button('Open this outline'));
     await view.findText('Character arc');
     await view.click(view.button('Place the new document here'));
     await view.findText('Notebook root');
@@ -164,6 +162,43 @@ test('existing notebook root creation uses the inventory row subject and observe
       title: 'Inspiration',
     });
     expect(documents[0]!.subjectId).not.toBe(knowledgeSubjectId);
+  } finally {
+    await page.close();
+  }
+});
+
+test('a top-level note takes its topic and structure from the opened notebook and refuses another outline', async () => {
+  const page = await harness();
+  const documents: Array<Parameters<KnowledgePrivateOperations['createDocument']>[0]> = [];
+  let mismatch = true;
+  const operations = baseOperations({
+    readNotebook: async () => ({
+      state: 'ready',
+      metadata: { notebookId, subjectId: notebookSubjectId, title: ownedNotebook.title, metadataRevisionId: savedRevisionId },
+    }),
+    readOutline: async () => ({
+      state: 'ready',
+      page: { ...rootOutline(), notebookId: mismatch ? knowledgeDocumentId : notebookId },
+    }),
+    createDocument: async (intent) => {
+      documents.push(intent);
+      return acknowledgedReceipt();
+    },
+    read: async () => ({ state: 'ready', viewer, csrfToken, credential, head: savedHead() }),
+  });
+  try {
+    const view = await page.mount({ kind: 'create', rootNotebookId: notebookId }, operations, {
+      ...access, metadata: 'available', createNotebook: 'denied', listNotebooks: 'denied',
+    });
+    await view.findText(m.knowledge_private_unavailable());
+    view.expectMissingText(ownedNotebook.title);
+    mismatch = false;
+    await view.click(view.button(m.knowledge_private_retry()));
+    await view.findText(ownedNotebook.title);
+    await view.click(view.button(m.knowledge_private_place_here()));
+    await view.click(view.button(m.knowledge_private_create_document()));
+    expect(documents).toHaveLength(1);
+    expect(documents[0]).toMatchObject({ notebookId, structureRevisionId, parentPlacementId: null, subjectId: notebookSubjectId });
   } finally {
     await page.close();
   }
@@ -414,12 +449,11 @@ test('new-notebook creation remains the default after leaving an existing placem
   try {
     const view = await page.mount({ kind: 'create', subjectId: knowledgeSubjectId, chapter }, operations);
     await view.click(view.button('Existing notebook'));
-    await view.click(view.button('Open your notebooks'));
     await view.click(view.button('Use this notebook'));
     await view.click(view.button('New notebook'));
     view.expectMissingText('Owned field notebook');
     await view.click(view.button('Create notebook'));
-    await view.findText('The notebook action was accepted. The acceptance is kept for document creation.');
+    await view.findText(m.knowledge_private_notebook_acknowledged());
     expect(view.button(m.knowledge_chapter_insert()).disabled).toBe(false);
     await view.click(view.button(m.knowledge_chapter_insert()));
     expect(view.button(m.knowledge_chapter_insert()).disabled).toBe(true);
@@ -461,9 +495,7 @@ test('the notebook title becomes editable on the admitted visit and is submitted
 
 async function openExistingRoot(view: Awaited<ReturnType<Awaited<ReturnType<typeof harness>>['mount']>>) {
   await view.click(view.button('Existing notebook'));
-  await view.click(view.button('Open your notebooks'));
   await view.click(view.button('Use this notebook'));
-  await view.click(view.button('Open this outline'));
 }
 
 function baseOperations(overrides: Partial<KnowledgePrivateOperations>): KnowledgePrivateOperations {

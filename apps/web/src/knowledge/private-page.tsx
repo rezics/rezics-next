@@ -86,6 +86,7 @@ import {
   prepareKnowledgePrivateVisit,
   readKnowledgeBacklinksVisit,
   readKnowledgeNavigationVisit,
+  readKnowledgeNotebookMetadataVisit,
   readKnowledgeOutlineRequest,
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
@@ -129,10 +130,12 @@ const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
 
 export type KnowledgePrivateNewAddress =
-  | Readonly<{ kind: 'create'; subjectId: string; chapter?: string; child?: never }>
-  | Readonly<{ kind: 'create'; subjectId?: never; child: KnowledgeChildNoteAddress }>;
+  | Readonly<{ kind: 'create'; subjectId: string; chapter?: string; child?: never; rootNotebookId?: never }>
+  | Readonly<{ kind: 'create'; subjectId?: never; child?: never; rootNotebookId: string }>
+  | Readonly<{ kind: 'create'; subjectId?: never; rootNotebookId?: never; child: KnowledgeChildNoteAddress }>;
 
 function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress): string {
+  if (address.rootNotebookId !== undefined) return path + '?' + new URLSearchParams({ rootNotebookId: address.rootNotebookId });
   const search = address.child
     ? new URLSearchParams(address.child)
     : new URLSearchParams({ subjectId: address.subjectId });
@@ -142,6 +145,8 @@ function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress)
 function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
   if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new'))
     return referenceRepairNavigationContext({ pathname, search });
+  if (isKnowledgeId(search.rootNotebookId))
+    return knowledgeNewNotePath(pathname, { kind: 'create', rootNotebookId: search.rootNotebookId });
   const child = parseKnowledgeChildNoteAddress(search);
   if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
   const subject = parseKnowledgePrivateSubjectSearch(search);
@@ -165,6 +170,7 @@ export type KnowledgePrivatePageAccess =
       createNotebook: KnowledgePrivateAdmission;
       listNotebooks: KnowledgePrivateAdmission;
       readOutline: KnowledgePrivateAdmission;
+      metadata?: KnowledgePrivateAdmission;
       createDocument: KnowledgePrivateAdmission;
       revise: KnowledgePrivateAdmission;
       publication: KnowledgePrivateAdmission;
@@ -236,6 +242,8 @@ export type KnowledgePrivateOperations = KnowledgePublicationOperations &
       input: Parameters<ReferenceInspector>[0],
       expected: Pick<Binding, 'viewer' | 'csrfToken'>,
     ) => ReturnType<ReferenceInspector>;
+    readNotebook?: (notebookId: string, expected: Pick<Binding, 'viewer' | 'csrfToken'>) =>
+      Promise<import('./notebook-rename-panel').NotebookRenameReadResult>;
     prepare: (subjectId: string, expectedViewer: string) => Promise<KnowledgePrivatePreparation>;
     createNotebook: (intent: NotebookIntent) => Promise<PrivateOperationResult<KnowledgeNotebookReceipt>>;
     listNotebooks: (
@@ -324,6 +332,12 @@ const nativeOperations: KnowledgePrivateOperations = {
     return selectKnowledgePublicationRequest({
       data: { ...intent, ...intent.binding },
       headers: { 'X-CSRF-Token': intent.binding.csrfToken },
+    });
+  },
+  readNotebook(notebookId, expected) {
+    return readKnowledgeNotebookMetadataVisit({
+      data: { notebookId, expected },
+      headers: { 'X-CSRF-Token': expected.csrfToken },
     });
   },
   prepare(subjectId, expectedViewer) {
@@ -553,7 +567,7 @@ function AccessNotice({
   if (state === 'signed-out') {
     // Only a fresh Subject handoff can carry search parameters through sign-in.
     const signInHref =
-      entry?.kind === 'create' && !entry.child
+      entry?.kind === 'create' && entry.subjectId !== undefined
         ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
         : sessionRecoverySignInHref(returnPath);
     return (
@@ -723,7 +737,9 @@ function PrivateKnowledgeEditor({
   const [preparationAttempt, setPreparationAttempt] = useState(0);
   const [refreshChildStructure, setRefreshChildStructure] = useState(false);
   const childAddress = address.kind === 'create' ? address.child : undefined;
-  const chapter = address.kind === 'create' && !address.child ? chapterSource(address.chapter) : undefined;
+  const rootNotebookId = address.kind === 'create' ? address.rootNotebookId : undefined;
+  const fixedNotebookId = rootNotebookId ?? childAddress?.notebookId;
+  const chapter = address.kind === 'create' && address.subjectId !== undefined ? chapterSource(address.chapter) : undefined;
   const chapterReturn = chapter && (
     <a href={chapter} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
       {m.book_reader_return_chapter({}, options)}
@@ -824,8 +840,10 @@ function PrivateKnowledgeEditor({
     target.focus();
   }, [transferSelection]);
   const [retirementState, setRetirementState] = useState<'retired' | 'denied' | 'signed-out'>('retired');
+  const canChooseExisting = access.listNotebooks === 'available' && access.readOutline === 'available';
+  const existingOnly = canChooseExisting && (access.createNotebook === 'denied' || access.createNotebook === 'unavailable');
   const [placementChoice, setPlacementChoice] = useState<KnowledgePlacementChoice>(
-    childAddress ? 'existing-notebook' : 'new-notebook',
+    fixedNotebookId || existingOnly ? 'existing-notebook' : 'new-notebook',
   );
   const [notebooksPage, setNotebooksPage] = useState<KnowledgeOwnedNotebooksPage | null>(null);
   const [notebooksState, setNotebooksState] = useState('idle');
@@ -1087,10 +1105,44 @@ function PrivateKnowledgeEditor({
         setPreparationState('ready');
         return;
       }
-      const result = await operations.prepare(address.subjectId, access.viewer);
+      let subjectId = address.subjectId;
+      let root: KnowledgeAuthoringDestination | null = null;
+      if (address.rootNotebookId !== undefined) {
+        const notebookId = address.rootNotebookId;
+        if (access.metadata !== 'available' || access.readOutline !== 'available' ||
+          access.createDocument !== 'available' || access.read !== 'available' || !operations.readNotebook) {
+          setPreparationState([access.metadata, access.readOutline, access.createDocument, access.read]
+            .find((grant) => grant !== 'available') ?? 'unavailable');
+          return;
+        }
+        const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
+        const info = await operations.readNotebook(notebookId, expected);
+        if (!current()) return;
+        if (info.state === 'denied' || info.state === 'retired' || info.state === 'signed-out') return retire(info.state);
+        if (info.state !== 'ready' || info.metadata.notebookId !== notebookId) {
+          setPreparationState(info.state === 'ready' ? 'unavailable' : info.state);
+          return;
+        }
+        const outline = await operations.readOutline({ notebookId, parentPlacementId: null, cursor: null }, expected);
+        if (!current()) return;
+        if (outline.state === 'denied' || outline.state === 'retired' || outline.state === 'signed-out')
+          return retire(outline.state);
+        if (outline.state !== 'ready' || outline.page.notebookId !== notebookId || outline.page.parentPlacementId !== null) {
+          setPreparationState(outline.state === 'ready' ? 'unavailable' : outline.state);
+          return;
+        }
+        subjectId = info.metadata.subjectId;
+        root = knowledgeAuthoringDestination(info.metadata, outline.page, null);
+      }
+      if (subjectId === undefined) return;
+      const result = await operations.prepare(subjectId, access.viewer);
       if (!current()) return;
       const next = bindingFromPreparation(result, access);
       if (next) {
+        if (root) {
+          setDestination(root);
+          setDestinationReviewed(preparationAttempt === 0);
+        }
         setBinding(next);
         setPreparationState('ready');
       } else {
@@ -1113,6 +1165,7 @@ function PrivateKnowledgeEditor({
     address.kind,
     address.kind === 'create' ? address.subjectId : '',
     childAddress,
+    rootNotebookId,
     access.read,
     operations.prepare,
     operations.read,
@@ -1232,6 +1285,11 @@ function PrivateKnowledgeEditor({
     else setOutlineState(result.state);
   }
 
+  useEffect(() => {
+    if (address.kind === 'create' && !retired && !fixedNotebookId && binding && existingOnly && notebooksState === 'idle')
+      void loadNotebooks(null);
+  }, [binding, existingOnly, fixedNotebookId, address.kind, notebooksState, retired]);
+
   async function loadNotebooks(cursor: string | null) {
     if (!binding || access.listNotebooks !== 'available' || !active.current) return;
     const sequence = ++notebooksSequence.current;
@@ -1252,8 +1310,8 @@ function PrivateKnowledgeEditor({
     }
   }
 
-  async function loadOutline(parentPlacementId: string | null, cursor: string | null) {
-    if (!binding || !selectedNotebook || access.readOutline !== 'available' || !active.current) return;
+  async function loadOutline(parentPlacementId: string | null, cursor: string | null, notebook = selectedNotebook) {
+    if (!binding || !notebook || access.readOutline !== 'available' || !active.current) return;
     const sequence = ++outlineSequence.current;
     setOutlineParent(parentPlacementId);
     setOutlineCursor(cursor);
@@ -1261,16 +1319,16 @@ function PrivateKnowledgeEditor({
     setOutlineState('preparing');
     try {
       const result = await operations.readOutline(
-        { notebookId: selectedNotebook.notebookId, parentPlacementId, cursor },
+        { notebookId: notebook.notebookId, parentPlacementId, cursor },
         { viewer: access.viewer, csrfToken: access.csrfToken },
       );
       if (!active.current || outlineSequence.current !== sequence) return;
-      if (result.state === 'ready' && result.page.notebookId === selectedNotebook.notebookId) {
+      if (result.state === 'ready' && result.page.notebookId === notebook.notebookId && result.page.parentPlacementId === parentPlacementId) {
         setOutlinePage(result.page);
         setOutlineState('ready');
         setDestination(null);
         setDestinationReviewed(false);
-      } else closeNavigation(result, 'outline');
+      } else closeNavigation(result.state === 'ready' ? { state: 'unavailable' } : result, 'outline');
     } catch {
       if (active.current && outlineSequence.current === sequence) setOutlineState('unavailable');
     } finally {
@@ -1301,6 +1359,7 @@ function PrivateKnowledgeEditor({
     if (next === placementChoice || !!documentIntent || !!documentReceipt) return;
     setPlacementChoice(next);
     if (next === 'new-notebook') resetExistingPlacement();
+    else void loadNotebooks(null);
   }
 
   function selectExistingNotebook(row: KnowledgeOwnedNotebook) {
@@ -1315,6 +1374,7 @@ function PrivateKnowledgeEditor({
     setBreadcrumbs([]);
     setDestination(null);
     setDestinationReviewed(false);
+    void loadOutline(null, null, row);
   }
 
   function placeAtObservedOutline() {
@@ -1363,7 +1423,7 @@ function PrivateKnowledgeEditor({
 
   function startNotebookIntent(): NotebookIntent | null {
     if (notebookIntentRef.current) return notebookIntentRef.current;
-    if (address.kind !== 'create' || address.child || !binding || access.createNotebook !== 'available') return null;
+    if (address.kind !== 'create' || address.subjectId === undefined || !binding || access.createNotebook !== 'available') return null;
     const next = immutable({
       subjectId: address.subjectId,
       title: notebookTitle,
@@ -1481,7 +1541,7 @@ function PrivateKnowledgeEditor({
         setDocumentCreateState('conflict');
         setDestinationReviewed(false);
         setUnresolved(false);
-        if (childAddress) {
+        if (fixedNotebookId) {
           setDestination(null);
           setPreparationState('stale');
         } else if (placementChoice === 'existing-notebook' && selectedNotebook) {
@@ -1750,7 +1810,7 @@ function PrivateKnowledgeEditor({
     const notebookFailure = !['idle', 'pending', 'acknowledged'].includes(notebookState);
     const documentFailure = !['idle', 'pending', 'acknowledged'].includes(documentCreateState);
     const documentFrozen = !!documentIntent;
-    const anchorSubjectId = existing && destination ? destination.subjectId : address.subjectId;
+    const anchorSubjectId = existing ? destination?.subjectId ?? selectedNotebook?.subjectId : address.subjectId;
     const subjectIds = [
       ...new Set(anchorSubjectId ? [anchorSubjectId, ...documentDraft.subjectIds] : documentDraft.subjectIds),
     ];
@@ -1801,16 +1861,7 @@ function PrivateKnowledgeEditor({
           }
           {...(anchorSubjectId === undefined ? {} : { anchorSubjectId })}
         />
-        {destination && existing ? (
-          <KnowledgeDestinationReview locale={locale} destination={destination} subjectIds={subjectIds} />
-        ) : null}
-        <section
-          className="min-w-0 space-y-3 border-t border-border pt-5"
-          aria-labelledby="knowledge-private-document-review"
-        >
-          <h3 id="knowledge-private-document-review" className="font-medium">
-            {m.knowledge_private_review({}, options)}
-          </h3>
+        <KnowledgeDetails label={m.knowledge_private_review({}, options)}>
           <ReviewMetadata draft={documentDraft} subjectIds={subjectIds} locale={locale} />
           <div className="min-w-0 border-t border-border pt-3">
             <KnowledgeReferenceBody
@@ -1821,7 +1872,7 @@ function PrivateKnowledgeEditor({
               locale={locale}
             />
           </div>
-        </section>
+        </KnowledgeDetails>
         {documentCreateState === 'conflict' ? (
           <FailureNotice state="conflict" locale={locale} />
         ) : documentFailure ? (
@@ -1869,7 +1920,7 @@ function PrivateKnowledgeEditor({
             {access.createDocument !== 'available' ? (
               <FailureNotice state={access.createDocument} locale={locale} />
             ) : null}
-            {existing && !destinationReviewed ? (
+            {existing && !destination && !fixedNotebookId ? (
               <p role="status" className="break-words text-sm">
                 {m.knowledge_private_review_destination({}, options)}
               </p>
@@ -1898,11 +1949,11 @@ function PrivateKnowledgeEditor({
     return (
       <PrivatePageFrame
         returnLink={
-          address.child ? (
+          address.subjectId === undefined ? (
             <Link
               to="/knowledge/notebooks/$notebookId"
               activeOptions={{ exact: true }}
-              params={{ notebookId: address.child.notebookId }}
+              params={{ notebookId: fixedNotebookId! }}
               preload={false}
               className={`${knowledgeActionLink} gap-2 text-sm`}
             >
@@ -1936,17 +1987,20 @@ function PrivateKnowledgeEditor({
           />
         ) : null}
         <section className="min-w-0 space-y-6">
-          {!childAddress ? (
+          {!fixedNotebookId && !notebookReceipt && !existingOnly && canChooseExisting ? (
             <KnowledgePlacementChoiceBar
               locale={locale}
               choice={placementChoice}
-              disabled={placementLocked}
+              disabled={placementLocked || editorPending}
               onChange={choosePlacement}
             />
           ) : null}
-          {address.child ? (
+          {existing && destination && binding && preparationState === 'ready' && (
+            <KnowledgeDestinationReview locale={locale} destination={destination} subjectIds={subjectIds} />
+          )}
+          {address.subjectId === undefined ? (
             <div className="min-w-0 space-y-5">
-              {destination && !destinationReviewed ? (
+              {binding && preparationState === 'ready' && destination && !destinationReviewed ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -1956,8 +2010,20 @@ function PrivateKnowledgeEditor({
                   {m.knowledge_private_place_here({}, options)}
                 </Button>
               ) : null}
-              {binding ? documentForm : null}
             </div>
+          ) : existing && destinationReviewed ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={controlClass}
+              disabled={placementLocked || editorPending}
+              onClick={() => {
+                setDestinationReviewed(false);
+                setDestination(null);
+              }}
+            >
+              {m.knowledge_change_destination({}, options)}
+            </Button>
           ) : existing ? (
             <div className="min-w-0 space-y-5">
               {access.listNotebooks !== 'available' ? (
@@ -1967,9 +2033,8 @@ function PrivateKnowledgeEditor({
                   locale={locale}
                   state={notebooksState}
                   page={notebooksPage}
-                  busy={notebooksBusy}
+                  busy={notebooksBusy || placementLocked || editorPending}
                   selectedId={selectedNotebook?.notebookId ?? null}
-                  onOpen={() => void loadNotebooks(null)}
                   onMore={() => void loadNotebooks(notebooksPage?.next ?? null)}
                   onRetry={() => void loadNotebooks(notebooksCursor)}
                   onSelect={selectExistingNotebook}
@@ -2002,9 +2067,8 @@ function PrivateKnowledgeEditor({
                       locale={locale}
                       state={outlineState}
                       page={outlinePage}
-                      busy={outlineBusy}
+                      busy={outlineBusy || placementLocked || editorPending}
                       trail={breadcrumbs}
-                      onOpen={() => void loadOutline(outlineParent, null)}
                       onMore={() => void loadOutline(outlineParent, outlinePage?.next ?? null)}
                       onRetry={() => void loadOutline(outlineParent, outlineCursor)}
                       onOpenParent={openNestedParent}
@@ -2012,7 +2076,6 @@ function PrivateKnowledgeEditor({
                       onPlaceHere={placeAtObservedOutline}
                     />
                   )}
-                  {documentForm}
                 </div>
               ) : null}
             </div>
@@ -2023,36 +2086,39 @@ function PrivateKnowledgeEditor({
                   <IdentityValue label={m.knowledge_private_subject({}, options)} value={address.subjectId} exact />
                 </dl>
               </ResourceDetails>
-              <form className="min-w-0 space-y-5" onSubmit={(event) => void submitNotebook(event)}>
-                <Field id={ids.notebookTitle} label={m.knowledge_private_notebook_title({}, options)}>
-                  <Input
-                    id={ids.notebookTitle}
-                    className={inputClass}
-                    value={notebookTitle}
-                    maxLength={256}
-                    autoComplete="off"
-                    disabled={!canCreateNotebook || !!notebookIntent}
-                    onChange={(event) => setNotebookTitle(event.currentTarget.value)}
-                  />
-                </Field>
-                {access.createNotebook !== 'available' && !notebookReceipt ? (
-                  <FailureNotice state={access.createNotebook} locale={locale} />
-                ) : null}
-                {notebookFailure ? <FailureNotice command state={notebookState} locale={locale} /> : null}
-                <Button
-                  type="submit"
-                  className={controlClass}
-                  disabled={!canCreateNotebook || notebookBusy || !notebookTitle.trim()}
-                >
-                  {notebookBusy
-                    ? m.knowledge_private_creating_notebook({}, options)
-                    : notebookRetry
-                      ? m.knowledge_private_retry_exact({}, options)
-                      : m.knowledge_private_create_notebook({}, options)}
-                </Button>
-              </form>
+              {!notebookReceipt && (
+                <form className="min-w-0 space-y-5" onSubmit={(event) => void submitNotebook(event)}>
+                  <Field id={ids.notebookTitle} label={m.knowledge_private_notebook_title({}, options)}>
+                    <Input
+                      id={ids.notebookTitle}
+                      className={inputClass}
+                      value={notebookTitle}
+                      maxLength={256}
+                      autoComplete="off"
+                      disabled={!canCreateNotebook || !!notebookIntent}
+                      onChange={(event) => setNotebookTitle(event.currentTarget.value)}
+                    />
+                  </Field>
+                  {access.createNotebook !== 'available' && !notebookReceipt ? (
+                    <FailureNotice state={access.createNotebook} locale={locale} />
+                  ) : null}
+                  {notebookFailure ? <FailureNotice command state={notebookState} locale={locale} /> : null}
+                  <Button
+                    type="submit"
+                    className={controlClass}
+                    disabled={!canCreateNotebook || notebookBusy || !notebookTitle.trim()}
+                  >
+                    {notebookBusy
+                      ? m.knowledge_private_creating_notebook({}, options)
+                      : notebookRetry
+                        ? m.knowledge_private_retry_exact({}, options)
+                        : m.knowledge_private_create_notebook({}, options)}
+                  </Button>
+                </form>
+              )}
               {notebookReceipt ? (
                 <div className="min-w-0 space-y-5 border-t border-border pt-5">
+                  <h2 className="text-lg font-semibold">{notebookTitle}</h2>
                   <p role="status" className="break-words">
                     {m.knowledge_private_notebook_acknowledged({}, options)}
                   </p>
@@ -2068,11 +2134,11 @@ function PrivateKnowledgeEditor({
                       />
                     </dl>
                   </ResourceDetails>
-                  {documentForm}
                 </div>
               ) : null}
             </>
           )}
+          {binding && (fixedNotebookId || notebookReceipt || selectedNotebook) ? documentForm : null}
         </section>
       </PrivatePageFrame>
     );
@@ -2965,6 +3031,7 @@ export function KnowledgePrivatePage({
   const createNotebook = useOperationAdmission('knowledge_notebook.create');
   const listNotebooks = useOperationAdmission('knowledge_notebook.owned_list');
   const readOutline = useOperationAdmission('knowledge_notebook.outline');
+  const metadata = useOperationAdmission('knowledge_notebook.metadata');
   const createDocument = useOperationAdmission('knowledge_document.create');
   const revise = useOperationAdmission('knowledge_document.revise');
   const publication = useOperationAdmission('knowledge_document.select_publication');
@@ -3009,6 +3076,7 @@ export function KnowledgePrivatePage({
         createNotebook,
         listNotebooks,
         readOutline,
+        metadata,
         createDocument,
         revise,
         publication,
@@ -3025,6 +3093,7 @@ export function KnowledgePrivatePage({
       createNotebook,
       listNotebooks,
       readOutline,
+      metadata,
       createDocument,
       revise,
       publication,

@@ -218,10 +218,9 @@ export function KnowledgeNavigationRoute({
   const renameCurrent = metadata === 'available' && rename === 'available' ? operations.current : undefined;
   const canStartDocument =
     !attached &&
-    notebookId === undefined &&
     access === 'available' &&
     canCreateChild &&
-    (create === 'available' || outline === 'available');
+    (notebookId ? metadata === 'available' : create === 'available' || outline === 'available');
   const notebookActions =
     !attached && notebookId && access === 'available' && (renameCurrent || trashOperations || restoreOperations) ? (
       <div className="min-w-0 space-y-3">
@@ -283,14 +282,20 @@ export function KnowledgeNavigationRoute({
       embedded={attached}
       notebookTitle={renamed?.source === operations ? renamed.title : notebookTitle}
       primaryAction={
-        canStartDocument ? (
-          <Link to="/knowledge/new" preload={false} className={buttonVariants({ className: knowledgeControl })}>
-            <Plus aria-hidden />
-            {m.knowledge_private_create_kind({}, { locale })}
-          </Link>
-        ) : (
-          collaborationActions
-        )
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {canStartDocument && (
+            <Link
+              to="/knowledge/new"
+              search={notebookId ? { rootNotebookId: notebookId } : {}}
+              preload={false}
+              className={buttonVariants({ className: knowledgeControl })}
+            >
+              <Plus aria-hidden />
+              {m.knowledge_private_create_kind({}, { locale })}
+            </Link>
+          )}
+          {collaborationActions}
+        </div>
       }
       actions={
         notebookActions ? (
@@ -312,13 +317,24 @@ export function KnowledgeNavigationRoute({
   if (!attached) return navigation;
   return (
     <section className="min-w-0 space-y-3" aria-label={m.knowledge_navigation_heading({}, { locale })}>
-      <h2 className="text-base font-semibold">{m.knowledge_navigation_heading({}, { locale })}</h2>
-      {create === 'available' ? (
-        <Link to="/knowledge/new" search={{ subjectId }} preload={false} className={knowledgeLink}>
-          {m.knowledge_private_create_kind({}, { locale })}
-        </Link>
-      ) : null}
+      <h2 className="text-base font-semibold">{m.rw_knowledge_notebooks({}, { locale })}</h2>
       {navigation}
     </section>
+  );
+}
+
+export function KnowledgeSubjectNoteAction({ subjectId, locale }: { subjectId: string; locale: string }) {
+  const create = useOperationAdmission('knowledge_notebook.create');
+  const list = useOperationAdmission('knowledge_notebook.owned_list');
+  const outline = useOperationAdmission('knowledge_notebook.outline');
+  const write = useOperationAdmission('knowledge_document.create');
+  const read = useOperationAdmission('knowledge_document.private_read');
+  if (write !== 'available' || read !== 'available' || !isKnowledgeId(subjectId)) return null;
+  if (create !== 'available' && !(list === 'available' && outline === 'available')) return null;
+  return (
+    <Link to="/knowledge/new" search={{ subjectId }} preload={false} className={`${knowledgeLink} min-h-11 gap-1`}>
+      <Plus aria-hidden className="size-4" />
+      {m.knowledge_private_create_kind({}, { locale: locale as never })}
+    </Link>
   );
 }
