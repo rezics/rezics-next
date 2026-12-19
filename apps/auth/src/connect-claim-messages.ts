@@ -2,6 +2,7 @@ import { getLocale, type Locale } from './paraglide/runtime.js';
 
 const en = {
   test: 'Test client · Owner only',
+  organizationTest: 'Test client · Current organization members only',
   identity: 'When you sign in, REZICS gives this app its own identifier for you. Your Library stays private.',
   plain: 'This sign-in leaves earlier optional access unchanged.',
   optional: 'Optional details',
@@ -23,6 +24,7 @@ const messages: Record<Locale, typeof en> = {
   en,
   de: {
     test: 'Testzugang · Nur für Eigentümer',
+    organizationTest: 'Testzugang · Nur für aktuelle Mitglieder der Organisation',
     identity: 'Bei der Anmeldung erhält die App eine nur für sie geltende Kennung. Deine Bibliothek bleibt privat.',
     plain: 'Die Anmeldung ändert nichts an früheren freiwilligen Freigaben.',
     optional: 'Freiwillige Angaben',
@@ -43,6 +45,7 @@ const messages: Record<Locale, typeof en> = {
   },
   es: {
     test: 'En pruebas · Solo el propietario',
+    organizationTest: 'En pruebas · Solo los miembros actuales de la organización',
     identity:
       'Al iniciar sesión, la aplicación recibe un identificador exclusivo para ella. Tu biblioteca sigue siendo privada.',
     plain: 'Este inicio de sesión conserva los permisos opcionales anteriores.',
@@ -63,6 +66,7 @@ const messages: Record<Locale, typeof en> = {
   },
   fr: {
     test: 'Test · Propriétaire uniquement',
+    organizationTest: 'Test · Réservé aux membres actuels de l’organisation',
     identity:
       'À la connexion, l’application reçoit un identifiant qui lui est propre. Votre bibliothèque reste privée.',
     plain: 'Cette connexion conserve les autorisations facultatives précédentes.',
@@ -84,6 +88,7 @@ const messages: Record<Locale, typeof en> = {
   },
   ja: {
     test: 'テスト中 · 所有者のみ',
+    organizationTest: 'テスト中 · 組織の現メンバーのみ',
     identity: 'ログインすると、アプリにこのアプリ専用の識別子が渡されます。ライブラリは非公開のままです。',
     plain: '今回のログインでは、以前に許可した任意のアクセス権は変わりません。',
     optional: '共有する情報（任意）',
@@ -102,6 +107,7 @@ const messages: Record<Locale, typeof en> = {
   },
   ko: {
     test: '테스트 중 · 소유자만',
+    organizationTest: '테스트 중 · 현재 조직 구성원만',
     identity: '로그인하면 앱에 해당 앱 전용 식별자가 전달됩니다. 라이브러리는 비공개로 유지됩니다.',
     plain: '이번 로그인으로 기존의 선택 정보 접근 권한은 변경되지 않습니다.',
     optional: '공유할 정보 선택',
@@ -120,6 +126,7 @@ const messages: Record<Locale, typeof en> = {
   },
   'zh-Hans': {
     test: '测试中 · 仅限所有者',
+    organizationTest: '测试中 · 仅限该组织的现有成员',
     identity: '登录时，应用会收到该应用专用的标识符。你的资料库仍为私密内容。',
     plain: '此次登录不会更改之前授予的可选权限。',
     optional: '可选共享信息',
@@ -137,6 +144,7 @@ const messages: Record<Locale, typeof en> = {
   },
   'zh-Hant': {
     test: '測試中 · 僅限擁有者',
+    organizationTest: '測試中 · 僅限該組織的現有成員',
     identity: '登入時，應用程式會收到該程式專用的識別碼。你的資料庫仍為私人內容。',
     plain: '這次登入不會變更先前授予的選用權限。',
     optional: '選擇性分享資訊',

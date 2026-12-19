@@ -5,7 +5,9 @@ import {
   validConnectProfile,
   validDeveloperClaims,
   validDeveloperName,
+  validDeveloperOrganization,
   type ConnectClaimPreview,
+  type DeveloperOrganization,
   type DeveloperPublication,
 } from '@rezics/auth-contract';
 
@@ -16,6 +18,7 @@ export type ConnectReview = {
   email: string | null;
   redirect_uri: string;
   testing: boolean;
+  organization: DeveloperOrganization | null;
   publication: DeveloperPublication | null;
   connected: boolean;
   until: number;
@@ -49,8 +52,9 @@ function preview(value: unknown, params: URLSearchParams, email: string | null):
 
 export function parseConnectReview(value: unknown, query: string): ConnectReview {
   const params = new URLSearchParams(query);
-  if (!record(value, 11)) throw new Error();
-  const { client_id, account_id, name, email, redirect_uri, testing, connected, until, review, claims } = value;
+  if (!record(value, 12)) throw new Error();
+  const { client_id, account_id, name, email, redirect_uri, testing, organization, connected, until, review, claims } =
+    value;
   if (
     typeof client_id !== 'string' ||
     !isDeveloperClientId(client_id) ||
@@ -70,6 +74,7 @@ export function parseConnectReview(value: unknown, query: string): ConnectReview
     redirect_uri !== params.get('redirect_uri') ||
     developerRedirectUri(redirect_uri) !== redirect_uri ||
     typeof testing !== 'boolean' ||
+    (organization !== null && !validDeveloperOrganization(organization)) ||
     typeof connected !== 'boolean' ||
     typeof until !== 'number' ||
     !Number.isSafeInteger(until) ||
@@ -81,5 +86,18 @@ export function parseConnectReview(value: unknown, query: string): ConnectReview
     throw new Error();
   const publication = testing ? null : developerPublication(value.publication, redirect_uri);
   if (testing ? value.publication !== null : !publication) throw new Error();
-  return { client_id, account_id, name, email, redirect_uri, testing, publication, connected, until, review, claims };
+  return {
+    client_id,
+    account_id,
+    name,
+    email,
+    redirect_uri,
+    testing,
+    organization,
+    publication,
+    connected,
+    until,
+    review,
+    claims,
+  };
 }

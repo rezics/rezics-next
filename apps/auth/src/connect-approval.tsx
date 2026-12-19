@@ -5,6 +5,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ArrowUpRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { appDirectoryMessages } from './app-directory-messages';
+import { AppPublisher } from './app-directory-publisher';
 import { AuthActions, authFocusClass, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
 import { connectClaimMessages } from './connect-claim-messages';
@@ -71,6 +72,7 @@ export function ConnectApproval({ review, busy, login, decide }: Props) {
         <h2>
           <bdi className="wrap-anywhere">{review.name}</bdi>
         </h2>
+        <AppPublisher organization={review.organization} locale={locale} />
         {publication ? (
           <>
             <bdi dir="ltr" className="wrap-anywhere text-sm font-semibold">
@@ -96,7 +98,9 @@ export function ConnectApproval({ review, busy, login, decide }: Props) {
         <p dir="ltr" className="wrap-anywhere font-mono text-sm">
           {review.redirect_uri}
         </p>
-        {review.testing ? <p className="text-sm font-medium">{t.test}</p> : null}
+        {review.testing ? (
+          <p className="text-sm font-medium">{review.organization ? t.organizationTest : t.test}</p>
+        ) : null}
       </AuthTaskSection>
 
       <AuthNotice className="gap-1">

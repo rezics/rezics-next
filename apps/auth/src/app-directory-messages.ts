@@ -2,6 +2,7 @@ import { getLocale, type Locale } from './paraglide/runtime.js';
 
 const en = {
   heading: 'App directory',
+  publisher: 'Publishing organization',
   about:
     'Find apps that support Sign in with REZICS. Only apps reviewed by REZICS and listed by their developers appear here.',
   visit: 'Visiting an app’s website gives it no access to your account.',
@@ -19,6 +20,7 @@ const messages: Record<Locale, typeof en> = {
   en,
   de: {
     heading: 'App-Verzeichnis',
+    publisher: 'Herausgebende Organisation',
     about:
       'Hier findest du Apps, bei denen du dich mit REZICS anmelden kannst. Wir zeigen nur Apps, die REZICS geprüft und deren Entwickler für das Verzeichnis freigegeben haben.',
     visit: 'Wenn du die Website einer App besuchst, erhält die App dadurch keinen Zugriff auf dein Konto.',
@@ -33,6 +35,7 @@ const messages: Record<Locale, typeof en> = {
   },
   es: {
     heading: 'Directorio de aplicaciones',
+    publisher: 'Organización editora',
     about:
       'Descubre aplicaciones que permiten iniciar sesión con REZICS. Solo aparecen las que REZICS ha revisado y cuyos desarrolladores han elegido incluir aquí.',
     visit: 'Visitar el sitio web de una aplicación no le da acceso a tu cuenta.',
@@ -47,6 +50,7 @@ const messages: Record<Locale, typeof en> = {
   },
   fr: {
     heading: 'Répertoire des applications',
+    publisher: 'Organisation éditrice',
     about:
       'Découvrez des applications auxquelles vous pouvez vous connecter avec REZICS. Seules les applications examinées par REZICS et inscrites par leurs développeurs figurent ici.',
     visit: 'Visiter le site d’une application ne lui donne aucun accès à votre compte.',
@@ -61,6 +65,7 @@ const messages: Record<Locale, typeof en> = {
   },
   ja: {
     heading: 'アプリ一覧',
+    publisher: '提供元の組織',
     about:
       '「REZICS でログイン」に対応するアプリを探せます。REZICS の審査を通過し、開発者が掲載を希望したアプリのみを表示しています。',
     visit: 'アプリのウェブサイトを開くだけで、アプリにアカウントへのアクセス権が付与されることはありません。',
@@ -75,6 +80,7 @@ const messages: Record<Locale, typeof en> = {
   },
   ko: {
     heading: '앱 디렉터리',
+    publisher: '게시 조직',
     about: 'REZICS로 로그인할 수 있는 앱을 찾아보세요. REZICS 심사를 통과하고 개발자가 공개를 선택한 앱만 표시됩니다.',
     visit: '앱 웹사이트를 방문하는 것만으로는 앱에 계정 접근 권한이 부여되지 않습니다.',
     homepage: '홈페이지',
@@ -88,6 +94,7 @@ const messages: Record<Locale, typeof en> = {
   },
   'zh-Hans': {
     heading: '应用目录',
+    publisher: '发布组织',
     about: '查找支持使用 REZICS 登录的应用。这里只列出已通过 REZICS 审核且开发者自愿公开的应用。',
     visit: '仅访问应用网站不会授予该应用访问你账户的权限。',
     homepage: '主页',
@@ -101,6 +108,7 @@ const messages: Record<Locale, typeof en> = {
   },
   'zh-Hant': {
     heading: '應用程式目錄',
+    publisher: '發佈組織',
     about: '尋找支援使用 REZICS 登入的應用程式。這裡只列出已通過 REZICS 審核且開發者自願公開的應用程式。',
     visit: '只瀏覽應用程式的網站並不會授予該程式存取你帳戶的權限。',
     homepage: '首頁',

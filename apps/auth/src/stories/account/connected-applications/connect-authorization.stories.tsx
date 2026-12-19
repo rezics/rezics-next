@@ -13,6 +13,7 @@ const published: ConnectReview = {
   client_id: 'app-224d88ef-8a7c-4582-bfe7-66a0771bc511',
   account_id: 'sample-account',
   name: 'Reading companion',
+  organization: { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' },
   email: address,
   redirect_uri: 'https://reader.example.com/auth/callback',
   testing: false,
@@ -33,14 +34,21 @@ const published: ConnectReview = {
 
 const scenarios = {
   both: published,
-  plain: { ...published, claims: {} },
+  plain: { ...published, organization: null, claims: {} },
   unavailable: { ...published, claims: { profile: null, email: { email: address, email_verified: false } } },
   testing: {
     ...published,
+    organization: null,
     publication: null,
     testing: true,
     connected: false,
     claims: { profile: { name: 'مكتبة القمر', preferred_username: null } },
+  },
+  organizationTesting: {
+    ...published,
+    publication: null,
+    testing: true,
+    connected: false,
   },
 } satisfies Record<string, ConnectReview>;
 
@@ -91,3 +99,4 @@ export const OptionalProfileAndEmail = { args: { scenario: 'both' } };
 export const SignInOnly = { args: { scenario: 'plain' } };
 export const UnavailableProfile = { args: { scenario: 'unavailable' } };
 export const OwnerTesting = { args: { scenario: 'testing' } };
+export const OrganizationTesting = { args: { scenario: 'organizationTesting' } };

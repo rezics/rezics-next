@@ -1,5 +1,6 @@
 import { click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
 import { afterEach, expect, test } from 'bun:test';
+import { ConnectApproval } from '../src/connect-approval';
 import { connectClaimMessages } from '../src/connect-claim-messages';
 import { ConnectRequest } from '../src/connect-request';
 import { parseConnectReview, type ConnectReview } from '../src/connect-review';
@@ -17,6 +18,7 @@ const review = {
   client_id: 'app-224d88ef-8a7c-4582-bfe7-66a0771bc511',
   account_id: 'sample-account',
   name: 'Reading companion',
+  organization: null,
   email,
   redirect_uri: 'https://reader.example.com/auth/callback',
   testing: false,
@@ -101,6 +103,32 @@ test('plain sign-in discloses that earlier access continues and offers no option
   expect(host.querySelector('[role=checkbox]')).toBeNull();
   await click(m.auth_home_sign_in());
   expect(decisions).toEqual([{ ...expected, allow: true, claims: [] }]);
+});
+
+test('an organization test client identifies its publisher separately from the member signing in', async () => {
+  const organization = { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' };
+  const search = query('openid');
+  const client = { ...review, claims: {}, testing: true, publication: null };
+  const show = (value: unknown) =>
+    render(
+      <ConnectApproval review={parseConnectReview(value, search)} login="/login" busy={false} decide={() => {}} />,
+    );
+  await show({ ...client, organization });
+  const website = new URL(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com').origin;
+  const link = host.querySelector<HTMLAnchorElement>(`a[href="${website}/en/@reader-studio"]`)!;
+  expect(link.textContent).toContain('@reader-studio');
+  expect(link.getAttribute('referrerpolicy')).toBe('no-referrer');
+  expect(link.relList.contains('noreferrer')).toBe(true);
+  expect(host.innerHTML).not.toContain(organization.organization_id);
+  expect(text()).toContain(email);
+  expect(text()).toContain(t.organizationTest);
+  expect(text()).not.toContain(t.test);
+  await show(client);
+  expect(text()).toContain(t.test);
+  expect(text()).not.toContain(t.organizationTest);
+  expect(text()).not.toContain('@reader-studio');
+  for (const invalid of [undefined, { ...organization, handle: 'bad?query' }, { ...organization, email }])
+    expect(() => parseConnectReview({ ...client, organization: invalid }, search)).toThrow();
 });
 
 test('an unavailable claim cannot be selected and a cached return cannot disclose the preview or replay approval', async () => {
