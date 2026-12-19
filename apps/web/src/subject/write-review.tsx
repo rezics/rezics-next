@@ -1,7 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { readMyRealmsPageForReview } from '../community/realm-actions';
 import type { RealmLink } from '../community/realm-page-model';
 import { m } from '../paraglide/messages.js';
@@ -32,10 +32,12 @@ function WriteReviewVisitView({
   navigate: (href: string) => void;
   visit: ReturnType<typeof useWriteReviewVisit>;
 }) {
+  const panel = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [realms, setRealms] = useState<RealmReadState>({ state: 'idle' });
   const pending = useRef<ReviewEntryReadTicket | null>(null);
-  const realmHeading = useRef<HTMLHeadingElement>(null);
 
   function openChooser() {
     if (!reviewEntryVisitIsCurrent(visit)) return;
@@ -44,7 +46,9 @@ function WriteReviewVisitView({
   }
 
   async function readRealms(cursor: string | undefined) {
-    if (realms.state !== 'idle') realmHeading.current?.focus();
+    if (!reviewEntryVisitIsCurrent(visit)) return;
+    // The paging button disappears while its replacement page is loading.
+    if (expanded) heading.current?.focus();
     if (pending.current) cancelReviewEntryRead(pending.current);
     const ticket = beginReviewEntryRead(visit);
     if (!ticket) {
@@ -100,8 +104,20 @@ function WriteReviewVisitView({
   if (!visit.ready) return <p role="alert">{m.thread_review_unavailable()}</p>;
 
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+    <div
+      className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]"
+      onKeyDown={(event) => {
+        if (expanded && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          setExpanded(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
       <Button
+        ref={toggle}
+        aria-controls={expanded ? panel : undefined}
         type="button"
         variant="link"
         size="sm"
@@ -112,18 +128,24 @@ function WriteReviewVisitView({
         {m.thread_review_change_place()}
       </Button>
       {expanded ? (
-        <div className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
+        <div id={panel} className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
           <Button
             className="ui-control"
             type="button"
             variant="outline"
+            aria-current={visit.target.placeId === PAGE_GLOBAL_CONTEXT ? 'true' : undefined}
             disabled={visit.target.placeId === PAGE_GLOBAL_CONTEXT}
             onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT)}
           >
             {m.rating_population_source_global()}
           </Button>
           <section aria-labelledby="review-realm-heading" className="min-w-0 space-y-3">
-            <h3 ref={realmHeading} tabIndex={-1} id="review-realm-heading" className="scroll-mt-32 text-base font-semibold">
+            <h3
+              ref={heading}
+              tabIndex={-1}
+              id="review-realm-heading"
+              className="scroll-mt-32 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {m.thread_review_choose_realm()}
             </h3>
             {realms.state === 'idle' || realms.state === 'loading' ? (
@@ -156,6 +178,7 @@ function WriteReviewVisitView({
                       type="button"
                       variant="outline"
                       className="ui-control h-auto min-h-11 w-full justify-start text-start whitespace-normal wrap-anywhere"
+                      aria-current={visit.target.placeId === realm.realmId ? 'true' : undefined}
                       disabled={visit.target.placeId === realm.realmId}
                       onClick={() => choosePlace(realm.realmId)}
                     >

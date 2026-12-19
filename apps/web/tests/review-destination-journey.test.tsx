@@ -335,6 +335,28 @@ test('Book authoring preserves the mounted review region through Global publicat
   }
 });
 
+test('an empty membership page keeps its continuation and a way back without switching destination', async () => {
+  reset();
+  await setLocale('en', { reload: false });
+  const ready = realmRead;
+  realmRead = (cursor) => cursor ? ready(cursor) : Promise.resolve(Response.json({ items: [], next: 'later-page' }));
+  const view = await surface();
+  try {
+    await view.click(m.thread_review_change_place());
+    await view.click(m.realms_more());
+    await until(() => view.host.textContent?.includes(laterRealm.name) === true);
+    await view.click(m.realms_first_page());
+    await until(() => view.host.textContent?.includes(m.realms_more()) === true);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.query).not.toContain('cursor=');
+    expect(calls[2]!.query).toBe(calls[0]!.query);
+    expect(calls[1]?.query).toContain('cursor=later-page');
+    expect(navigations).toHaveLength(0);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('an account replacement retires a pending membership page and its later Realm choices', async () => {
   reset();
   await setLocale('en', { reload: false });

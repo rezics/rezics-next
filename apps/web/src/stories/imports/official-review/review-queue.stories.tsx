@@ -236,7 +236,12 @@ export const Decision: Story = {
     expect(dialog).toHaveTextContent(
       pickText(fixture.native.publicRead.related['schema:inLanguage']!.labels, getLocale()).text,
     );
-    expect(dialog).toHaveTextContent(languageName('de', getLocale())!);
+    const before = within(dialog).getByRole('region', { name: m.context_selected_values() });
+    expect(before).toHaveTextContent(languageName('fr', getLocale())!);
+    expect(before).toHaveTextContent(languageName('en', getLocale())!);
+    const proposed = within(dialog).getByRole('region', { name: m.candidate_proposed() });
+    expect(proposed).toHaveTextContent(languageName('de', getLocale())!);
+    expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);
     expect(dialog).toHaveTextContent('Q25338');
     expect(dialog).toHaveTextContent('2026-10-31');
     expect(dialog).toHaveTextContent('wikidata-2');
@@ -277,7 +282,8 @@ export const NamedCurrentContext: Story = {
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
     const canvas = within(canvasElement);
     const label = pickText(fixture.editorial.labels, getLocale()).text;
-    await userEvent.type(canvas.getByRole('combobox', { name: m.prq_source() }), 'wikidata');
+    await userEvent.click(canvas.getByRole('button', { name: 'Wikidata' }));
+    await expect(canvas.getByRole('combobox', { name: m.prq_source() })).toHaveValue('wikidata');
     const search = canvas.getByRole('textbox', { name: m.provider_scope_search() });
     await userEvent.type(search, 'Book');
     await userEvent.keyboard('{Enter}');
