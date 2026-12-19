@@ -1,0 +1,72 @@
+import type { Commit, Page } from '@rezics/vault/protocol';
+import { lockVault, requireThat, type Session } from './store.ts';
+
+const pageBytes = 2 * 1024 * 1024;
+
+type Change = Omit<Commit, 'revisions'> & {
+  next: number;
+  revision: string;
+  item: string;
+  parents: string[];
+  restoredFrom: string | null;
+  ciphertext: string | null;
+  box: string | null;
+};
+
+export async function changes(s: Session, id: string, after: number, epoch: number): Promise<Page> {
+  const v = await lockVault(s, id, 'read');
+  requireThat(epoch === v.epoch && after <= v.head, 409);
+  // Hidden revisions cost no bytes. Even a completely filtered range advances by up to 64.
+  const end = Math.min(after + 64, v.head);
+  // Measure stored base64 without fetching the payload. Reserve space for the page header,
+  // each commit and revision's JSON fields, and each parent UUID. Always fit one visible commit.
+  const rows = await s.tx.rows<Change>(
+    `WITH visible AS MATERIALIZED (
+       SELECT r.id, r.seq, mine.box,
+              320 + 40::bigint * cardinality(r.parents)
+                + COALESCE(octet_length(r.ciphertext),0) + COALESCE(octet_length(mine.box),0) AS bytes
+       FROM vault_revisions r
+       CROSS JOIN LATERAL (
+         SELECT b.box FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id
+         WHERE b.vault=r.vault AND b.revision=r.id AND g.recipient=$2 ORDER BY g.id DESC LIMIT 1
+       ) mine
+       WHERE r.vault=$1 AND r.seq>$3 AND r.seq<=$4
+     ), sizes AS (
+       SELECT seq, row_number() OVER (ORDER BY seq) AS visible_index,
+              sum(sum(bytes) + 320) OVER (ORDER BY seq) AS total
+       FROM visible GROUP BY seq
+     ), boundary AS (
+       SELECT COALESCE(min(seq) - 1, $4::bigint) AS last_seq FROM sizes WHERE visible_index>1 AND total>$5
+     )
+     SELECT boundary.last_seq::float8 AS next, c.seq::float8, c.id, c.actor, c.device, c.created,
+            c.recorded, r.id AS revision, r.item, r.parents, r.restored_from AS "restoredFrom",
+            r.ciphertext, visible.box
+     FROM boundary JOIN visible ON visible.seq<=boundary.last_seq
+     JOIN vault_commits c ON c.vault=$1 AND c.seq=visible.seq
+     JOIN vault_revisions r ON r.vault=$1 AND r.id=visible.id
+     ORDER BY c.seq,r.ordinal`,
+    id,
+    s.actor,
+    after,
+    end,
+    pageBytes - 128,
+  );
+  const commits: Commit[] = [];
+  for (const row of rows) {
+    let current = commits.at(-1);
+    if (current?.seq !== row.seq) {
+      const { id, seq, recorded, created, actor, device } = row;
+      current = { id, seq, recorded, created, actor, device, revisions: [] };
+      commits.push(current);
+    }
+    current.revisions.push({
+      id: row.revision,
+      item: row.item,
+      parents: row.parents,
+      ...(row.restoredFrom ? { restoredFrom: row.restoredFrom } : {}),
+      ciphertext: row.ciphertext ?? '',
+      keys: row.box ? [{ recipient: s.actor, box: row.box }] : [],
+    });
+  }
+  return { commits, next: rows[0]?.next ?? end, head: v.head, epoch };
+}
