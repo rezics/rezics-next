@@ -118,10 +118,25 @@ await fixture(
       await shown(phone, 'Synced');
       await click(phone, 'Settings');
       await phone.getByRole('button', { name: /After export/ }).waitFor();
-      await save(phone, 'New phone reply');
-      await source.getByRole('button', { name: /New phone reply/ }).waitFor();
+      const delivery = [];
+      for (let i = 0; i < 6; i++) {
+        const [writer, reader] = i % 2 === 0 ? [phone, source] : [source, phone];
+        await click(writer, 'New item');
+        const label = 'Handset update ' + (i + 1);
+        await field(dialog(writer), 'Title').fill(label);
+        await field(dialog(writer), 'Secret').fill(secret);
+        const start = performance.now();
+        await click(dialog(writer), 'Save');
+        await reader.getByRole('button', { name: new RegExp(label) }).waitFor();
+        await shown(writer, 'Synced');
+        delivery.push(Math.round(performance.now() - start));
+      }
       assert.equal(ctx.sql('SELECT count(DISTINCT device) FROM vault_commits'), '2');
-      console.info('Passed · fresh approval caught up both Android devices without duplicating restored commits');
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '10');
+      console.info(
+        'Passed · fresh approval, no duplicate commits, alternating Android saves delivered in ms',
+        delivery,
+      );
 
       await click(source, 'Settings');
       await click(phone, 'Settings');
@@ -132,7 +147,7 @@ await fixture(
       await save(phone, 'After revocation');
       await shown(phone, 'Synced');
       assert.equal(ctx.sql('SELECT count(*) FROM vault_devices WHERE revoked'), '1');
-      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '6');
+      assert.equal(ctx.sql('SELECT count(*) FROM vault_commits'), '11');
       console.info('Passed · revoking the first Android installation left the replacement connected');
     }),
   undefined,
