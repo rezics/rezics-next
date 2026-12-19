@@ -339,6 +339,10 @@
   position: relative;
 }
 
+.comment-tools:empty {
+  display: none;
+}
+
 .reply-search {
   flex: 1;
   min-width: 0;
@@ -490,7 +494,7 @@
 @container conversation (width < 28rem) {
   [data-conversation-part='reply'] {
     --reply-gutter: calc(var(--avatar-diameter) + 0.75rem);
-    --reply-step: clamp(1.125rem, (100cqi - 16.5rem) / var(--branch-columns), 1.625rem);
+    --reply-step: clamp(0.5rem, (100cqi - 16.5rem) / var(--branch-columns), 1.625rem);
   }
 
   [data-conversation-part='reply'] [data-slot='post-conversation-actions'] {
@@ -521,8 +525,8 @@
 }
 
 [data-conversation-part='reply'] .post-reading-body > .post-reading-document.rezics-document {
-  font-size: 0.875rem;
-  line-height: 1.45;
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
 [data-conversation-part='reply'] [data-slot='post-conversation-actions'] {

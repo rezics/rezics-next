@@ -273,6 +273,7 @@ async function mountRoute({
   threadId,
   cursor,
   post,
+  placeReturn,
   mode = 'anonymous',
   session = signedOut,
   strict = true,
@@ -283,6 +284,7 @@ async function mountRoute({
   threadId: string;
   cursor?: string;
   post?: string;
+  placeReturn?: string;
   mode?: Mode;
   session?: Session | Promise<Session>;
   strict?: boolean;
@@ -304,6 +306,7 @@ async function mountRoute({
   const search = new URLSearchParams();
   if (cursor !== undefined) search.set('cursor', cursor);
   if (post !== undefined) search.set('post', post);
+  if (placeReturn) search.set('placeReturn', placeReturn);
   const parent = createRootRouteWithContext<{
     queryClient: InstanceType<typeof QueryClient>;
     credentialMode: Mode;
@@ -2181,7 +2184,8 @@ test.each([
     commands.push({ idempotencyKey: data.idempotencyKey, parentId: data.parentId });
     return (commands.length === 1 ? { ok: true, post: first } : await secondReceipt.promise) as never;
   });
-  const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
+  const placeReturn = `/en/realms/${realmRecording.realm.realmId}/discussions?sort=hot&cursor=list`;
+  const page = await mountRoute({ threadId, mode: 'session', session: signedIn(), placeReturn });
   const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   const row = (postId: string) => page.host.querySelector(`#post-${postId}`);
@@ -2215,6 +2219,10 @@ test.each([
     await submitReply('First mounted reply');
     await until(() => pageReads.length === 2 && personalReads.length === 2, 'the first reply refresh');
     expect(readingBody(first.id)).toContain('First mounted reply');
+    const view = page.host.querySelector('[data-slot="thread-reply-receipt"] a');
+    expect(view?.getAttribute('href')).toBe(
+      `/en/threads/${threadId}/${slug}?post=${first.id}&placeReturn=${encodeURIComponent(placeReturn)}#post-${first.id}`,
+    );
 
     // Hold the first page read until the second reply is already in flight.
     await page.settlePersonal(1, personalFor(threadId, first.id));

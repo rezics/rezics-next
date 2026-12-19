@@ -204,16 +204,13 @@ export function ReplyContext({
           href={`#post-${parent.id}`}
           aria-label={label}
           title={excerpt || label}
-          className="inline-flex min-w-0 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="ui-touch-target inline-flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ReplyIcon aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">
-            {author?.state !== 'deleted' && author?.handle ? (
-              `@${author.handle}`
-            ) : (
-              <ParentAuthor author={author} link={false} />
-            )}
+          <span className="max-w-[50%] shrink-0 truncate font-medium text-primary">
+            <ParentAuthor author={author} link={false} />
           </span>
+          {excerpt ? <bdi className="truncate">{excerpt}</bdi> : null}
         </a>
       </div>
     );
@@ -339,15 +336,16 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
 export function OpeningPostReply({ disabled, onReply }: { disabled: boolean; onReply: () => void }) {
   return (
     <Button
-      className="ui-touch-target"
+      className="ui-control-sm rounded-full"
       type="button"
       variant="ghost"
-      size="icon-sm"
+      size="sm"
       aria-label={m.thread_reply_to_post()}
       disabled={disabled}
       onClick={onReply}
     >
       <ReplyIcon aria-hidden className="size-4" />
+      {m.thread_reply_label()}
     </Button>
   );
 }

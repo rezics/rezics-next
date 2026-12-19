@@ -63,7 +63,8 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(html).toContain(m.thread_reading_share());
   expect(html).not.toContain(m.thread_history_show());
   expect(html).toContain(m.report_more());
-  expect(html).toContain('Sign in to reply');
+  const guest = renderedDocument(html).querySelector('[data-slot="conversation-comments"]');
+  expect(guest?.textContent).toContain('Sign in to reply');
   expect(html).not.toContain('name="idempotency_key"');
   expect(html).not.toContain('thread-community-heading');
   for (const post of page.posts.posts) expect(html).toContain(`id="post-${post.id}"`);
@@ -92,6 +93,13 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
       for (const text of documentText(post.body).split('\n').filter(Boolean)) expect(removed).not.toContain(text);
     }
   }
+  const openingOnly = await render({
+    ...page,
+    posts: { ...page.posts, posts: [page.posts.posts[0]!], next: 'later-replies' },
+  });
+  expect(openingOnly).toContain(m.rw_discussion_no_replies());
+  expect(openingOnly).not.toContain(m.thread_reading_empty_page());
+  expect(openingOnly).toContain('cursor=later-replies');
   const empty = await render({ ...page, posts: { ...page.posts, posts: [], next: 'signed-continuation' } });
   expect(empty).toContain(m.thread_reading_empty_page());
   expect(empty).toContain('cursor=signed-continuation');

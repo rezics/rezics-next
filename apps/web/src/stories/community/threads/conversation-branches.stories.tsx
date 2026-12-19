@@ -226,7 +226,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(box.width).toBeGreaterThanOrEqual(44);
   await expect(box.height).toBeGreaterThanOrEqual(44);
   await expect(canvasElement.querySelectorAll('[data-conversation-row]')).toHaveLength(12);
-  canvas.getByRole('button', { name: m.conversation_write_reply() }).scrollIntoView({ block: 'start' });
+  canvas.getByRole('button', { name: m.conversation_resume_reply() }).scrollIntoView({ block: 'start' });
 }
 export const BranchJourney: Story = {};
 export const BranchInteraction: Story = { tags: ['interaction'], play: journey };

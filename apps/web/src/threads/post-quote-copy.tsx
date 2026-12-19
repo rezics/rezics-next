@@ -122,6 +122,18 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
   if (state === 'hidden') return null;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      {onQuoteReply && !manual && state !== 'pending' ? (
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          className="ui-control-sm"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={quoteInReply}
+        >
+          {m.post_quote_reply()}
+        </Button>
+      ) : null}
       <Button
         type="button"
         variant="outline"
@@ -133,18 +145,6 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
       >
         {m.post_quote_copy()}
       </Button>
-      {onQuoteReply && !manual && state !== 'pending' ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="ui-control-sm"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={quoteInReply}
-        >
-          {m.post_quote_reply()}
-        </Button>
-      ) : null}
       <span role="status">
         {state === 'pending' ? m.post_quote_copy_pending() : null}
         {state === 'copied' ? m.post_quote_copied() : null}

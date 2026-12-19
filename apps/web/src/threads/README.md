@@ -590,8 +590,10 @@ Use the canonical book link when there is no matching return destination. The po
 details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
 entry groups watches, notifications, thread saves, unread markers and saved discussions.
 
-Place the reply count and full-width reply action above the compact sort selector, search and navigation controls
-between the opening and replies. Name each tool for assistive technology and focus the search field when opened. Keep native reply
+Place the reply count and reply action together between the opening and replies, above order, search and
+navigation. On phones the reply action takes the full width. A selected parent changes the action to Continue
+reply. Guests see the admitted sign-in link here. An opening-only window reports no replies on this page.
+View after sending preserves the list return for ordinary and new-tab navigation. Copy uses the public locator. Name each tool for assistive technology and focus the search field when opened. Keep native reply
 order across cursors. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
 Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its
 draft when inspecting a post or navigating between reply targets.
