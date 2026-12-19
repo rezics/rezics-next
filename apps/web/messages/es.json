@@ -5715,6 +5715,7 @@
   "knowledge_reference_cite": "Citar esta fuente",
   "knowledge_reference_note": "Citar en una nota privada",
   "knowledge_publication_details": "Detalles de publicación",
+  "knowledge_reference_chapterHint": "Pega el enlace de una cita o un pasaje de una nota publicada, o el enlace de un capítulo del lector.",
   "knowledge_private_body": "Contenido",
   "knowledge_private_breadcrumb": "Destino visitado",
   "knowledge_private_choose_notebook": "Elegir un cuaderno",

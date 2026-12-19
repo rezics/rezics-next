@@ -5715,6 +5715,7 @@
   "knowledge_reference_cite": "Cite this source",
   "knowledge_reference_note": "Cite in a private note",
   "knowledge_publication_details": "Publication details",
+  "knowledge_reference_chapterHint": "Paste a citation or passage link from a published note, or a chapter link from the reader.",
   "knowledge_private_body": "Body",
   "knowledge_private_breadcrumb": "Visited destination",
   "knowledge_private_choose_notebook": "Choose a notebook",

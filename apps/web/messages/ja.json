@@ -5715,6 +5715,7 @@
   "knowledge_reference_cite": "この出典を引用",
   "knowledge_reference_note": "非公開ノートに引用",
   "knowledge_publication_details": "公開情報の詳細",
+  "knowledge_reference_chapterHint": "公開ノートの引用リンクや段落リンク、またはリーダーの章リンクを貼り付けてください。",
   "knowledge_private_body": "本文",
   "knowledge_private_breadcrumb": "訪れた配置先",
   "knowledge_private_choose_notebook": "ノートを選ぶ",

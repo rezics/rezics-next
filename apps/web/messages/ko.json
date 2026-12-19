@@ -5715,6 +5715,7 @@
   "knowledge_reference_cite": "이 출처 인용",
   "knowledge_reference_note": "비공개 노트에 인용",
   "knowledge_publication_details": "공개 정보",
+  "knowledge_reference_chapterHint": "공개된 노트의 인용 또는 구절 링크나 리더에서 복사한 장 링크를 붙여넣으세요.",
   "knowledge_private_body": "본문",
   "knowledge_private_breadcrumb": "방문한 위치",
   "knowledge_private_choose_notebook": "노트북 선택",
