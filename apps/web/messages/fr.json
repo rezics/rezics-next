@@ -5684,6 +5684,7 @@
   "knowledge_reference_cite": "Citer cette source",
   "knowledge_reference_note": "Citer dans une note privée",
   "knowledge_publication_details": "Détails de la publication",
+  "knowledge_reference_chapterHint": "Collez le lien d’une citation ou d’un passage d’une note publiée, ou celui d’un chapitre depuis la liseuse.",
   "knowledge_private_body": "Corps",
   "knowledge_private_breadcrumb": "Destination visitée",
   "knowledge_private_choose_notebook": "Choisir un carnet",

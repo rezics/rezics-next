@@ -5684,6 +5684,7 @@
   "knowledge_reference_cite": "引用此来源",
   "knowledge_reference_note": "在私人笔记中引用",
   "knowledge_publication_details": "发布详情",
+  "knowledge_reference_chapterHint": "粘贴已发布笔记的引用或段落链接，也可以粘贴阅读器中的章节链接。",
   "knowledge_private_body": "正文",
   "knowledge_private_breadcrumb": "已访问的位置",
   "knowledge_private_choose_notebook": "选择笔记本",

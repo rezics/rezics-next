@@ -19,7 +19,8 @@ requires another read and confirmation. Neither root nor child coordinates trave
 A Book reader can open `/knowledge/new` with a URL-encoded `chapter` and optional public `subjectId`. Only
 the reader's relative [exact chapter address](../books/reader/address.ts) can pass through topic selection and
 sign-in. Child placement and chapter handoffs are separate. The author can reopen the chapter without leaving
-the draft. Insert chapter link appends an ordinary hyperlink to that exact version after explicit selection.
+the draft. Authors can also paste the reader’s same-site chapter link when adding a source.
+Insert chapter link appends an ordinary hyperlink to that exact version after explicit selection.
 The chapter is neither a managed Knowledge revision nor a passage selection. Never include a private bookmark,
 position, return cursor or excerpt. Readers of a saved or published note can see the inserted link and the Book
 reader checks access on opening it. Starting text is available only before the writer adds a title or content.

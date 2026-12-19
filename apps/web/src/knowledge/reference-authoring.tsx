@@ -24,6 +24,7 @@ import {
   type ReferenceDraft,
 } from './reference-model';
 import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
+import { appendChapter, containsChapter, pastedChapter } from './chapter-source';
 import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
 import {
@@ -123,6 +124,10 @@ export function KnowledgeReferenceAuthoring({
     };
   }, [locale, disabled, canInspect]);
   const issues = referenceIssues(draft);
+  const addingSource = editing?.kind === 'revision' && !draft.references.some((item) => item.id === editing.id);
+  const chapter = addingSource && inspect && typeof window !== 'undefined'
+    ? pastedChapter(address, window.location.origin)
+    : undefined;
   const blocks: { value: string; label: string }[] = [];
   if (editing) {
     visitReferenceNodes(draft.body.doc, (node) => {
@@ -455,7 +460,7 @@ export function KnowledgeReferenceAuthoring({
               <legend ref={entryLegendRef} tabIndex={-1} className="px-1 font-medium">
                 {copy.edit}
               </legend>
-              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div className={chapter ? 'hidden' : 'grid min-w-0 gap-4 sm:grid-cols-2'}>
                 {select('kind', copy.kind, [
                   ...(editing.kind === 'unavailable' ? [{ value: 'unavailable', label: copy.unavailable }] : []),
                   { value: 'subject', label: copy.subject },
@@ -508,20 +513,27 @@ export function KnowledgeReferenceAuthoring({
                   {sourceTitle && <p className="font-medium [overflow-wrap:anywhere]"><bdi>{sourceTitle}</bdi></p>}
                   {turnPreview && <ConversationTurnPreview result={turnPreview} locale={locale} />}
                   <p id={`${fields}-paste-hint`} className="text-sm text-muted-foreground">
-                    {editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
+                    {chapter ? copy.chapterScope : addingSource ? copy.chapterHint :
+                      editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
                   </p>
                   {pasteState === 'invalid' && (
                     <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.pasteInvalid}</p>
                   )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={referenceControl}
-                    disabled={!address || disabled || pasteState === 'loading'}
-                    onClick={() => void fillTarget()}
-                  >
-                    {copy.pasteFill}
-                  </Button>
+                  {chapter ? (
+                    <a href={chapter} target="_blank" rel="noreferrer" className="underline">
+                      {copy.chapterOpen}
+                    </a>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={referenceControl}
+                      disabled={!address || disabled || pasteState === 'loading'}
+                      onClick={() => void fillTarget()}
+                    >
+                      {copy.pasteFill}
+                    </Button>
+                  )}
                   {pasteState === 'loading' && <p role="status">{copy.loading}</p>}
                   {pasteState === 'unavailable' && <p role="alert">{copy.pasteUnavailable}</p>}
                   {pasteState === 'ready' && <p role="status">{copy.pasteReview}</p>}
@@ -541,56 +553,75 @@ export function KnowledgeReferenceAuthoring({
                   }}
                 />
               )}
-              <details
-                ref={manual}
-                key={editing.kind}
-                className="min-w-0 space-y-3"
-                open={editing.kind === 'document' || !inspect || undefined}
-              >
-                <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
-                  {copy.manual}
-                </NativeDisclosureSummary>
-                {editing.kind === 'subject' ? (
-                  field('subjectId', copy.subjectId, 36)
-                ) : editing.kind === 'conversation' ? (
-                  <>
-                    {field('conversationId', copy.conversationId, 36)}
-                    {field('revisionId', copy.revisionId, 36)}
-                    {field('messageId', copy.messageId, 80)}
-                  </>
-                ) : editing.kind !== 'unavailable' ? (
-                  field('documentId', copy.documentId, 36)
-                ) : null}
-                {editing.kind === 'revision' ? (
-                  <>
-                    {field('revisionId', copy.revisionId, 36)}
-                    {field('sha256', copy.digest, 64)}
-                    {field('blockId', copy.blockId)}
-                  </>
-                ) : null}
-                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{editing.id}</p>
-              </details>
-              {select('sourceBlockId', copy.sourceBlock, [
-                { value: '', label: copy.whole },
-                ...(editing.sourceBlockId && !blocks.some((block) => block.value === editing.sourceBlockId)
-                  ? [{ value: editing.sourceBlockId, label: editing.sourceBlockId }]
-                  : []),
-                ...blocks,
-              ])}
-              {field('label', copy.label, 512)}
-              <p className="text-sm text-muted-foreground">
-                {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}
-              </p>
-              {invalid ? <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.invalid}</p> : null}
+              {!chapter && (
+                <>
+                  <details
+                    ref={manual}
+                    key={editing.kind}
+                    className="min-w-0 space-y-3"
+                    open={editing.kind === 'document' || !inspect || undefined}
+                  >
+                    <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
+                      {copy.manual}
+                    </NativeDisclosureSummary>
+                    {editing.kind === 'subject' ? (
+                      field('subjectId', copy.subjectId, 36)
+                    ) : editing.kind === 'conversation' ? (
+                      <>
+                        {field('conversationId', copy.conversationId, 36)}
+                        {field('revisionId', copy.revisionId, 36)}
+                        {field('messageId', copy.messageId, 80)}
+                      </>
+                    ) : editing.kind !== 'unavailable' ? (
+                      field('documentId', copy.documentId, 36)
+                    ) : null}
+                    {editing.kind === 'revision' ? (
+                      <>
+                        {field('revisionId', copy.revisionId, 36)}
+                        {field('sha256', copy.digest, 64)}
+                        {field('blockId', copy.blockId)}
+                      </>
+                    ) : null}
+                    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{editing.id}</p>
+                  </details>
+                  {select('sourceBlockId', copy.sourceBlock, [
+                    { value: '', label: copy.whole },
+                    ...(editing.sourceBlockId && !blocks.some((block) => block.value === editing.sourceBlockId)
+                      ? [{ value: editing.sourceBlockId, label: editing.sourceBlockId }]
+                      : []),
+                    ...blocks,
+                  ])}
+                  {field('label', copy.label, 512)}
+                  <p className="text-sm text-muted-foreground">
+                    {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}
+                  </p>
+                  {invalid ? <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.invalid}</p> : null}
+                </>
+              )}
               <div className="flex flex-wrap gap-3">
-                <Button
-                  type="button"
-                  className={referenceControl}
-                  disabled={!!address || choosingLocal}
-                  onClick={apply}
-                >
-                  {copy.apply}
-                </Button>
+                {chapter ? (
+                  <Button
+                    type="button"
+                    className={referenceControl}
+                    disabled={containsChapter(draft.body, window.location.origin + chapter)}
+                    onClick={(event) => {
+                      const body = appendChapter(draft.body, chapter, window.location.origin, copy.chapterOpen);
+                      onChange({ ...draft, body });
+                      finishEntry(event);
+                    }}
+                  >
+                    {copy.chapterInsert}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    className={referenceControl}
+                    disabled={!!address || choosingLocal}
+                    onClick={apply}
+                  >
+                    {copy.apply}
+                  </Button>
+                )}
                 <Button type="button" variant="outline" className={referenceControl} onClick={finishEntry}>
                   {copy.cancel}
                 </Button>
