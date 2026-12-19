@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useRef, useState } from 'react';
-import { ArrowUpRight, Globe2, Newspaper, PencilLine, Star, UsersRound, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Globe2, Newspaper, Star, UsersRound, type LucideIcon } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { cn } from '@rezics/ui/utils';
@@ -77,7 +77,6 @@ export function WorkRatings({
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   const publicAggregate = sources?.global.kind === 'ready' ? sources.global.value : undefined;
   const personal = !realmPage && control?.subjectId === subjectId ? control : null;
-  const reviewEntry = personal?.session === 'signed-in' || personal?.session === 'signed-out';
   const { retryHref } = useRatingNavigation(subjectId, locale);
   const owned = featured?.subjectId === subjectId ? featured : undefined;
   const press = owned?.press;
@@ -135,17 +134,16 @@ export function WorkRatings({
       id={anchor}
       data-slot="work-ratings"
       headingId="work-ratings-title"
-      title={m.work_ratings_title({}, options)}
+      title={m.subject_ratings({}, options)}
       headingClassName="leading-tight sm:text-3xl"
       className="@container/ratings flex scroll-mt-24 flex-col gap-5 space-y-0 border-t border-border pt-7 sm:gap-6 sm:pt-9"
       action={
         reviewsHref && (
           <a
-            href={reviewEntry ? reviewsHref + '#write-review' : reviewsHref}
+            href={reviewsHref}
             className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm text-start')}
           >
-            {reviewEntry && <PencilLine aria-hidden="true" data-icon="inline-start" />}
-            {reviewEntry ? m.thread_review_write({}, options) : m.subject_ratings_reviews({}, options)}
+            {m.subject_ratings_reviews({}, options)}
           </a>
         )
       }

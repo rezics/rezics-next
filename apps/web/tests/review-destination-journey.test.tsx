@@ -138,20 +138,16 @@ const restoreDomGlobals = installReactGlobals(window, {
 });
 const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
-const { WriteReviewAction } = await import('../src/subject/write-review');
+const { ReviewPlaceChooser } = await import('../src/subject/write-review');
 const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
-const { BookRatingsAuthoring } = await import('../src/features/pages/book-ratings-authoring');
+const { ReadingDomainContext } = await import('../src/features/pages/reading-overview');
 const { RatingControlContext } = await import('../src/features/pages/subject-ratings-view');
-const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
+const { SubjectCommunityContext, SubjectCommunityRegion } = await import('../src/features/pages/subject-community-view');
 const { GLOBAL } = await import('../src/features/pages/subject-ratings');
 const { threadLocation, threadSearch } = await import('../src/threads/thread-href');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const navigations: string[] = [];
-Object.defineProperty(window.location, 'assign', {
-  configurable: true,
-  value: (href: string) => navigations.push(href),
-});
 const signedIn = (subject = reader) => ({ state: 'signed-in', subject, csrfToken: csrf });
 const settle = () => act(async () => new Promise<void>((done) => window.setTimeout(done, 0)));
 
@@ -163,17 +159,17 @@ async function until(ready: () => boolean) {
   throw new Error('Review destination journey did not settle');
 }
 
-async function surface(
-  session: 'signed-in' | 'signed-out' | 'unavailable' = 'signed-in',
-  book?: { href: string; node: string },
-) {
+async function surface(book?: { href: string; node: string; session: 'signed-in' | 'signed-out' | 'unavailable' }) {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  query.setQueryData(sessionQuery.queryKey, signedIn());
+  query.setQueryData(
+    sessionQuery.queryKey,
+    book && book.session !== 'signed-in' ? { state: book.session, subject: null, csrfToken: null } : signedIn(),
+  );
   const host = window.document.createElement('main');
   host.dir = 'rtl';
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
-  let target = { subjectId, subjectTitle, locale: 'en', returnTo, session };
+  let target = { subjectId, subjectTitle, locale: 'en', returnTo };
   async function render(next: Partial<typeof target> = {}) {
     target = { ...target, ...next };
     const review: NonNullable<SubjectCommunity['regions']['review']> = {
@@ -195,7 +191,7 @@ async function surface(
           {
             value: {
               now: '2026-12-03T00:00:00Z',
-              reader,
+              reader: book.session === 'signed-in' ? reader : null,
               authors: {},
               regions: { review },
               nodes: { [book.node]: review },
@@ -203,11 +199,26 @@ async function surface(
           },
           h(
             RatingControlContext.Provider,
-            { value: { ...target, returnTo: book.href, session: 'signed-in', own: undefined } },
-            h(BookRatingsAuthoring, { ...target, returnTo: book.href, reviewNode: book.node }),
+            { value: { ...target, returnTo: book.href, session: book.session, own: undefined } },
+            h(
+              ReadingDomainContext.Provider,
+              { value: 'book' },
+              h(SubjectCommunityRegion, {
+                id: book.node,
+                subject: { id: target.subjectId, label: target.subjectTitle },
+                locale: target.locale,
+                kind: 'review',
+                region: review,
+                href: book.href + '/reviews',
+                currentHref: book.href,
+                authors: {},
+                now: '2026-12-03T00:00:00Z',
+                previewLimit: 10,
+              }),
+            ),
           ),
         )
-      : h(WriteReviewAction, target);
+      : h(ReviewPlaceChooser, { ...target, placeId: GLOBAL, navigate: (href) => navigations.push(href) });
     await act(async () => root.render(h(QueryClientProvider, { client: query }, h(StrictMode, null, action))));
   }
   async function click(text: string) {
@@ -249,14 +260,22 @@ afterAll(async () => {
 test('sign-in and unavailable states do not read private Realm or Board data', async () => {
   reset();
   await setLocale('en', { reload: false });
-  const signedOut = await surface('signed-out');
-  const unavailable = await surface('unavailable');
+  const href = `/en/subjects/${subjectId}/work`;
+  const node = 'readers-reviews';
+  const signedOut = await surface({ href, node, session: 'signed-out' });
+  const unavailable = await surface({ href, node, session: 'unavailable' });
   try {
-    expect(signedOut.host.querySelector('a')?.textContent).toBe(m.thread_review_sign_in());
-    expect(signedOut.host.querySelector('a')?.getAttribute('href')).toBe(
-      `/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`,
+    const composer = subjectPublicationHref({
+      locale: 'en',
+      subjectId,
+      placeId: GLOBAL,
+      kind: 'review',
+      returnTo: href + '#subject-community-' + node,
+    });
+    expect(signedOut.host.querySelector('#write-review')?.getAttribute('href')).toBe(
+      `/auth/sign-in?return_to=${encodeURIComponent(composer)}`,
     );
-    expect(unavailable.host.childElementCount).toBe(0);
+    expect(unavailable.host.querySelector('#write-review')).toBeNull();
     expect(calls).toHaveLength(0);
   } finally {
     await signedOut.unmount();
@@ -269,7 +288,7 @@ test('selecting a Realm from a later membership page opens the scoped review com
   await setLocale('en', { reload: false });
   const view = await surface();
   try {
-    await view.click(m.thread_review_write());
+    await view.click(m.thread_review_change_place());
     await view.click(m.realms_more());
     await view.click(laterRealm.name);
     expect(calls.map(({ path }) => path)).toEqual(['/v1/me/realms', '/v1/me/realms']);
@@ -291,7 +310,7 @@ test('Book authoring preserves the mounted review region through Global publicat
   const href = `/en/subjects/${subjectId}/work`;
   const node = 'readers-reviews';
   const expectedReturn = `${href}#subject-community-${node}`;
-  const view = await surface('signed-in', { href, node });
+  const view = await surface({ href, node, session: 'signed-in' });
   try {
     const link = view.host.querySelector('a[data-slot="book-write-review"]')!;
     expect(link.textContent).toBe(m.subject_book_review_write());
@@ -322,7 +341,7 @@ test('an account replacement retires a pending membership page and its later Rea
   realmRead = (cursor) => (cursor ? pending.promise : ready(cursor));
   const view = await surface();
   try {
-    await view.click(m.thread_review_write());
+    await view.click(m.thread_review_change_place());
     await view.click(m.realms_more());
     await until(() => calls.length === 2);
     await act(async () => view.query.setQueryData(sessionQuery.queryKey, signedIn(otherReader)));
@@ -350,7 +369,7 @@ test('an unavailable Realm page retries only the exact failed membership cursor'
     cursor && ++attempts === 1 ? Promise.resolve(Response.json({}, { status: 503 })) : ready(cursor);
   const view = await surface();
   try {
-    await view.click(m.thread_review_write());
+    await view.click(m.thread_review_change_place());
     await view.click(m.realms_more());
     await view.click(m.subject_view_retry());
     await until(() => view.host.textContent?.includes(laterRealm.name) === true);

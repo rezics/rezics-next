@@ -22,8 +22,6 @@ const { SubjectCommunityRegion } = await import('../src/features/pages/subject-c
 const { SubjectLibraryLeaf } = await import('../src/features/pages/subject-library-leaf');
 const { subjectPageMessages, viewTabLabels } = await import('../src/features/pages/route-support');
 const { subjectTabs } = await import('../src/features/pages/views');
-const { WriteReviewAction } = await import('../src/subject/write-review');
-const { sessionQuery } = await import('../src/session/query');
 
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
@@ -57,7 +55,6 @@ async function mount({
   streams = 'none',
   realm,
   missing = false,
-  session = 'signed-out',
   embedded = false,
   streamTitle,
   withPreview = false,
@@ -66,7 +63,6 @@ async function mount({
   streams?: 'none' | 'one' | 'many';
   realm?: string;
   missing?: boolean;
-  session?: 'signed-out' | 'unavailable';
   embedded?: boolean;
   streamTitle?: string;
   withPreview?: boolean;
@@ -111,14 +107,6 @@ async function mount({
       label={heading}
       nextHref={input.next}
       renderJsonLd={false}
-      actions={
-        <WriteReviewAction
-          subjectId={input.frame.id}
-          subjectTitle={input.frame.title.text}
-          locale="en"
-          session={session}
-        />
-      }
       frame={
         <SubjectFrame
           frame={input.frame}
@@ -167,34 +155,7 @@ const region = (html: string, tag: string, slot: string) =>
 const hrefs = (html: string) =>
   [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll('&amp;', '&'));
 
-test('the review deep link targets the current action without exposing an unavailable action', () => {
-  const client = new QueryClient();
-  const returnTo = `/en/subjects/${recordedIdentity.id}/reviews#write-review`;
-  const render = (session: ComponentProps<typeof WriteReviewAction>['session']) =>
-    renderToStaticMarkup(
-      <QueryClientProvider client={client}>
-        <WriteReviewAction
-          subjectId={recordedIdentity.id}
-          subjectTitle={recordedIdentity.title.text}
-          locale="en"
-          returnTo={returnTo}
-          session={session}
-        />
-      </QueryClientProvider>,
-    );
-  const guest = render('signed-out');
-  expect(guest).toMatch(/^<div id="write-review"[^>]*><a\b/);
-  expect(hrefs(guest)).toEqual([`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`]);
-
-  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader', csrfToken: 'csrf' });
-  const reader = render('signed-in');
-  expect(reader).toMatch(/^<div id="write-review"[^>]*>[\s\S]*<button\b/);
-  expect(reader).toContain(m.thread_review_write());
-  expect(render('unavailable')).toBe('');
-  client.clear();
-});
-
-describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width with secondary navigation, gated actions and Library access.', () => {
+describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width with secondary navigation and Library access.', () => {
   test('the mounted frame keeps all identity text, languages, metadata and the actual view heading', async () => {
     const { html, frame, base } = await mount();
     const header = region(html, 'header', 'subject-header');
@@ -216,8 +177,8 @@ describe('Companion Subject views retain the complete supplied title, original t
     expect(html).toContain('data-ratio="5:7"');
   });
 
-  test('the exact fallback cursor and Realm survive once, with independent supplied Library and action regions in order', async () => {
-    const { html, visitor, base, next, frame } = await mount({ realm: qualifiedRealm, withVisitor: true });
+  test('the exact fallback cursor and Realm survive once, with the supplied Library and navigation in order', async () => {
+    const { html, visitor, base, next } = await mount({ realm: qualifiedRealm, withVisitor: true });
     const tabs = region(html, 'nav', 'view-tabs');
     expect(hrefs(tabs)).toContain(contextHref(`${base}/credits`, qualifiedRealm));
     expect(tabs.match(/aria-current="page"/g)).toHaveLength(1);
@@ -243,7 +204,6 @@ describe('Companion Subject views retain the complete supplied title, original t
     expect(html.indexOf('data-slot="view-tabs"')).toBeLessThan(html.indexOf('data-slot="subject-library"'));
     expect(html.indexOf('data-slot="subject-library"')).toBeLessThan(html.indexOf('<h1'));
     expect(html).not.toContain('data-slot="subject-contribute"');
-    expect(hrefs(html)).toContain(`/auth/sign-in?return_to=${encodeURIComponent(`/en/subjects/${frame.id}/reviews`)}`);
   });
 
   test('one real stream owns its heading and continuation; the wrapper adds neither', async () => {
@@ -340,7 +300,7 @@ describe('Companion Subject views retain the complete supplied title, original t
   });
 
   test('missing cover and label use the disclosed fallback without adding an original title or exposing the id as text', async () => {
-    const { html, base } = await mount({ missing: true, session: 'unavailable', realm: qualifiedRealm });
+    const { html, base } = await mount({ missing: true, realm: qualifiedRealm });
     const header = region(html, 'header', 'subject-header');
     expect(header).toContain(`${escaped(m.subject_value_unlabelled({}, { locale: 'en' }))}</span></a>`);
     expect(header).toContain('data-state="placeholder"');
@@ -348,7 +308,6 @@ describe('Companion Subject views retain the complete supplied title, original t
     expect(header).not.toContain(original);
     expect(header).not.toContain('<img');
     expect(hrefs(header)).toEqual([contextHref(base, qualifiedRealm)]);
-    expect(html).not.toContain(m.thread_review_sign_in({}, { locale: 'en' }));
   });
 
   test('global editorial entry and standalone ViewHeading count remain independent', async () => {

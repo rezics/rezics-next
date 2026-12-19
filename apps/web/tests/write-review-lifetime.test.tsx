@@ -132,7 +132,9 @@ const restoreDomGlobals = installReactGlobals(window, {
 const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
 const { fingerprintReviewCsrf } = await import('../src/subject/write-review-lifetime');
-const { WriteReviewAction } = await import('../src/subject/write-review');
+const { ReviewPlaceChooser } = await import('../src/subject/write-review');
+const { GLOBAL } = await import('../src/features/pages/subject-ratings');
+const navigations: string[] = [];
 const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
 const { readMyRealmsPageForReview } = await import('../src/community/realm-actions');
 const { m } = await import('../src/paraglide/messages.js');
@@ -190,9 +192,10 @@ async function createSurface(options: { strict?: boolean; session?: Session } = 
   const root = createRoot(host as unknown as HTMLElement);
   let target = { subjectId: subjectA, subjectTitle: 'Original title', locale: 'en', returnTo: returnToA };
   const action = () =>
-    createElement(WriteReviewAction, {
+    createElement(ReviewPlaceChooser, {
       ...target,
-      session: 'signed-in',
+      placeId: GLOBAL,
+      navigate: (href) => navigations.push(href),
     });
   const tree = () =>
     createElement(
@@ -213,7 +216,7 @@ async function createSurface(options: { strict?: boolean; session?: Session } = 
     if (!button) throw new Error(`The button is missing: ${label}`);
     await act(async () => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
   };
-  const clickWrite = () => clickText(m.thread_review_write());
+  const changePlace = () => clickText(m.thread_review_change_place());
   const clickRealm = async (name: string) => {
     await until(() => [...host.querySelectorAll('li')].some((item) => item.textContent?.trim() === name), name);
     const item = [...host.querySelectorAll('li')].find((entry) => entry.textContent?.trim() === name);
@@ -227,7 +230,7 @@ async function createSurface(options: { strict?: boolean; session?: Session } = 
     client.clear();
   };
   await render();
-  return { client, host, render, clickText, clickWrite, clickRealm, unmount };
+  return { client, host, render, clickText, changePlace, clickRealm, unmount };
 }
 
 afterAll(async () => {
@@ -280,19 +283,13 @@ test('one connected review-entry preparation and chooser admits only same-prepar
   expect(serverCalls.every(({ data }) => !JSON.stringify(data).includes('access-'))).toBe(true);
   expect(serverCalls.every(({ data }) => !JSON.stringify(data).includes('csrfToken'))).toBe(true);
 
-  const navigations: string[] = [];
-  Object.defineProperty(window.location, 'assign', {
-    configurable: true,
-    value: (href: string) => navigations.push(href),
-  });
-
   const pending = deferred<Response>();
   membershipPlans.push(() => pending.promise);
   const before = membershipCalls().length;
   const surface = await createSurface({ strict: true, session: signedIn(readerA, null) });
   try {
     expect(membershipCalls()).toHaveLength(before);
-    await surface.clickWrite();
+    await surface.changePlace();
     await until(() => membershipCalls().length === before + 1, 'the pending membership read');
 
     const observer = new QueryObserver(surface.client, { ...sessionQuery, enabled: false });
@@ -317,7 +314,7 @@ test('one connected review-entry preparation and chooser admits only same-prepar
     const stale = deferred<Response>();
     membershipPlans.push(() => stale.promise);
     await act(async () => surface.client.setQueryData(sessionQuery.queryKey, signedIn(readerA, null)));
-    await surface.clickWrite();
+    await surface.changePlace();
     await until(() => membershipCalls().length === before + 2, 'the pending replacement membership read');
     await act(async () =>
       notifyManager.batch(() => {
@@ -332,7 +329,7 @@ test('one connected review-entry preparation and chooser admits only same-prepar
       returnTo: returnToB,
     });
     realmItems = Array.from({ length: 20 }, (_, index) => realm(index + 1));
-    await surface.clickWrite();
+    await surface.changePlace();
     await until(
       () => surface.host.querySelectorAll('section[aria-labelledby="review-realm-heading"] li').length === 20,
       'the bounded fresh membership page',

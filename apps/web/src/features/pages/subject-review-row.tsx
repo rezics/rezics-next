@@ -226,7 +226,6 @@ export function SubjectReviewRow({
   locale,
   now,
   actions,
-  book = false,
   headingLevel,
 }: {
   thread: CommunityThread;
@@ -235,7 +234,6 @@ export function SubjectReviewRow({
   locale: string;
   now: string;
   actions: ReactNode;
-  book?: boolean;
   headingLevel: 2 | 3;
 }) {
   const actionEnd = useRef<HTMLDivElement>(null);
@@ -288,7 +286,7 @@ export function SubjectReviewRow({
           data-slot="subject-review-metadata"
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
-          <SubjectReviewScore thread={thread} locale={locale} book={book} />
+          <SubjectReviewScore thread={thread} locale={locale} />
           <time
             className="ms-auto text-sm text-muted-foreground"
             dateTime={thread.createdAt}
@@ -303,7 +301,7 @@ export function SubjectReviewRow({
             className="min-w-0 text-base leading-snug font-semibold wrap-anywhere"
           >
             <ContentItemTitleLink
-              data-book-review-return={book ? '' : undefined}
+              data-book-review-return=""
               stretch={false}
               className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
               href={href}
@@ -346,12 +344,11 @@ export function SubjectReviewRow({
   );
 }
 
-function SubjectReviewScore({ thread, locale, book }: { thread: CommunityThread; locale: string; book: boolean }) {
+function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  if (book) {
-    const stars = thread.bookRating ?? standardBookReviewRating(thread.voteCitation);
-    if (stars === undefined) return null;
+  const stars = thread.bookRating ?? standardBookReviewRating(thread.voteCitation);
+  if (stars !== undefined) {
     return (
       <span data-slot="review-score" title={`${number.format(stars)} / ${number.format(5)}`}>
         <BookRatingMarks value={stars} className="text-lg" />

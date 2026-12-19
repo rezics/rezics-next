@@ -5,6 +5,7 @@ import {
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
+  type SubjectReviewQuery,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -37,7 +38,8 @@ import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import filmMedia from '../fixtures/anime-film-media.json';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
-import { communityFeedRecording, communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { communityFeedRecording, communityAuthor, communityThread } from './subject-community';
+import { bookFixtureReviewQuery, showcaseThreadPage } from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyViewerId } from './identities';
@@ -243,7 +245,14 @@ function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string) {
 export function animeShowcasePage(
   id = anime.id,
   view: View = 'overview',
-  options: { locale?: string; realm?: string; continuation?: PageContinuation; stream?: string; member?: boolean } = {},
+  options: {
+    locale?: string;
+    realm?: string;
+    continuation?: PageContinuation;
+    stream?: string;
+    member?: boolean;
+    reviewQuery?: SubjectReviewQuery;
+  } = {},
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = animeSubjectMap.get(id)!;
@@ -259,6 +268,7 @@ export function animeShowcasePage(
       subject: id,
       context,
       ...(options.continuation ? { continuation: options.continuation } : {}),
+      ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
     },
     options.stream,
   );
@@ -297,20 +307,20 @@ export function animeShowcasePage(
       const summary = reactionSummary(read.id);
       if (summary) reads[key] = { status: 200, body: summary };
     } else if (read.kind === 'subjectThreads') {
-      const page = windowOf(
-        read.place === GLOBAL ? threads(read.threadKind, id, options.member ?? false) : [],
-        read.limit,
-        node,
-        read.cursor,
-      );
+      const member = options.member ?? false;
       reads[key] = {
         status: 200,
-        body: {
-          ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.items, page.next, read.place),
-          ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
-            ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
-            : {}),
-        },
+        body: showcaseThreadPage({
+          subject: { id, label: item.labels.en! },
+          kind: read.threadKind,
+          place: read.place,
+          member,
+          limit: read.limit,
+          cursor: read.cursor,
+          prefix: `anime:${node}`,
+          population: threads(read.threadKind, id, member),
+          reviewQuery: read.reviewQuery,
+        }),
       };
     } else if (read.kind === 'collections') {
       const page = windowOf(collections(id), read.limit, node);
@@ -332,7 +342,7 @@ export function animeShowcasePage(
 }
 
 type PageInput = {
-  target: { subject?: string; view?: View; realm?: string };
+  target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
   stream?: string;
@@ -350,6 +360,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       locale: input.languages?.[0] ?? language(request),
       member: request.headers.has('authorization'),
       ...(input.target.realm ? { realm: input.target.realm } : {}),
+      ...(input.target.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
       ...(input.stream ? { stream: input.stream } : {}),
     }),
@@ -668,27 +679,21 @@ export const routes: FakeRoute[] = [
       if (!isAnimeShowcase(id)) return;
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
-      const page = windowOf(
-        (query.get('place') ?? GLOBAL) === GLOBAL ? threads(kind, id, request.headers.has('authorization')) : [],
-        6,
-        kind,
-        query.get('cursor') ?? undefined,
-      );
+      const member = request.headers.has('authorization');
       return {
         status: 200,
-        ...communityThreadPage(
+        ...showcaseThreadPage({
+          subject: { id, label: animeSubjectMap.get(id)!.labels.en! },
           kind,
-          { id, label: animeSubjectMap.get(id)!.labels.en! },
-          page.items,
-          page.next,
-          query.get('place') ?? GLOBAL,
-        ),
-        ...(kind === 'review' &&
-        query.get('reviewTotal') === '1' &&
-        !query.get('cursor') &&
-        (query.get('place') ?? GLOBAL) === GLOBAL
-          ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
-          : {}),
+          place: query.get('place') ?? GLOBAL,
+          member,
+          limit: Number(query.get('limit') ?? 6),
+          cursor: query.get('cursor') ?? undefined,
+          prefix: `anime:${kind}`,
+          population: threads(kind, id, member),
+          reviewQuery: bookFixtureReviewQuery(kind, query),
+          includeTotal: query.get('reviewTotal') === '1',
+        }),
       };
     },
   },

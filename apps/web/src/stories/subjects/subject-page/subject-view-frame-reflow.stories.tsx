@@ -12,7 +12,6 @@ import recording from '../../../kernel/recorded/subject-page.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
-import { WriteReviewAction } from '../../../subject/write-review';
 import { expectSubjectPointerTarget } from '../subject-pointer-target';
 import { toggleSubjectDisclosure } from '../open-view';
 import { PatternStory } from '../../page';
@@ -29,12 +28,11 @@ type ExampleProps = {
   missing: boolean;
   largeText: boolean;
   rtl: boolean;
-  actionSession: 'signed-out' | 'unavailable';
   longStreamTitle: boolean;
 };
 
 /** Only the existing supplied fixture bodies are used; these samples establish no native access or read outcome. */
-function CompanionPage({ streams, realm, missing, largeText, rtl, actionSession, longStreamTitle }: ExampleProps) {
+function CompanionPage({ streams, realm, missing, largeText, rtl, longStreamTitle }: ExampleProps) {
   const locale = getLocale();
   useEffect(() => {
     if (!largeText) return;
@@ -85,14 +83,6 @@ function CompanionPage({ streams, realm, missing, largeText, rtl, actionSession,
           label={label}
           nextHref={nextHref}
           renderJsonLd={false}
-          actions={
-            <WriteReviewAction
-              subjectId={frame.id}
-              subjectTitle={frame.title.text}
-              locale={locale}
-              session={actionSession}
-            />
-          }
           frame={
             <SubjectFrame
               frame={frame}
@@ -127,7 +117,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Whole 320px companion compositions mount SubjectFrame, SubjectViewPage, the native views and actions disclosure, the shared signed-out Library leaf and WriteReviewAction. Existing qualified-relations fixture bodies supply rows and cursors; changing only paged presentation flags exercises the fallback. The full work identity remains accessible in the two-line header and expands with the disclosure. LargeText doubles the document root text size. A single stream owns h1; groups remain h2 beneath the page heading. Plays cover layout, keyboard focus and exact destinations without invoking readers or continuation callbacks. Browser, native and visual acceptance remain deferred.',
+          'Whole 320px companion compositions mount SubjectFrame, SubjectViewPage, the native views and actions disclosure and the shared signed-out Library leaf. Existing qualified-relations fixtures supply rows and cursors. Changing the pagination flags exercises the fallback. The full work identity remains accessible in the two-line header and expands with the disclosure. LargeText doubles the document root text size. A single stream owns h1. Groups remain h2 beneath the page heading. Plays cover layout, keyboard focus and exact destinations without invoking readers or continuation callbacks. Browser, native and visual acceptance remain deferred.',
       },
     },
   },
@@ -137,7 +127,6 @@ const meta = {
     missing: false,
     largeText: false,
     rtl: false,
-    actionSession: 'signed-out',
     longStreamTitle: false,
   },
   play: async ({ canvasElement, args }) => {
@@ -209,13 +198,6 @@ const meta = {
       await expect(streamHeading.scrollWidth).toBeLessThanOrEqual(streamHeading.clientWidth + 1);
       if (args.longStreamTitle) await expect(streamHeading).toHaveAttribute('lang', 'de');
     }
-    const action = canvas.queryByRole('link', { name: m.thread_review_sign_in() });
-    if (args.actionSession === 'signed-out') {
-      await expect(action).toHaveAttribute(
-        'href',
-        `/auth/sign-in?return_to=${encodeURIComponent(`/${locale}/subjects/${qualifiedSubject.id}/reviews`)}`,
-      );
-    } else await expect(action).toBeNull();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await expect(titleLink.scrollWidth).toBeLessThanOrEqual(titleLink.clientWidth + 1);
     const focusTarget = async (target: HTMLElement) => {
@@ -272,7 +254,6 @@ const meta = {
     await expect(toggle).toHaveFocus();
     await expect(tools).not.toHaveAttribute('open');
     await waitFor(() => expect(titleLink.getBoundingClientRect().height).toBeCloseTo(collapsed));
-    if (action) await focusTarget(action);
     for (const target of fallback ? [fallback] : groupLinks) await focusTarget(target);
     if (tools.open) await toggleSubjectDisclosure(toggle, false);
   },
@@ -283,7 +264,7 @@ type Story = StoryObj<typeof meta>;
 export const Fallback: Story = {};
 export const LargeText: Story = { args: { largeText: true } };
 export const Rtl: Story = { args: { rtl: true } };
-export const MissingLabelAndCover: Story = { args: { missing: true, actionSession: 'unavailable' } };
+export const MissingLabelAndCover: Story = { args: { missing: true } };
 export const GlobalActions: Story = { args: { realm: false } };
 export const StreamOwned: Story = { args: { streams: 'one' } };
 export const MultipleStreamGroups: Story = { args: { streams: 'many' } };

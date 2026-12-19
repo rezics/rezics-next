@@ -173,7 +173,7 @@ test('incomplete edition counts, concealed community reads and a restricted temp
   expect(lead.querySelector('[data-view="editions"] [data-slot="count"]')?.textContent).toBe('12+');
   expect(nav.querySelector('[data-view="reviews"], [data-view="discussion"]')).toBeNull();
   expect(nav.querySelector('[role="tab"][data-view="classification"]')?.textContent).toBe(m.subject_classification());
-  expect(document.querySelector('a[href*="/questions"], a[href*="#write-review"]')).toBeNull();
+  expect(document.querySelector('a[href*="/questions"], a#write-review')).toBeNull();
   const closed = new Set(['RatingSummary', 'ReviewList', 'ThreadList']);
   const restricted = await renderPage({
     ...page,

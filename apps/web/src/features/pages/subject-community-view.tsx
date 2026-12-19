@@ -44,6 +44,7 @@ import { StreamHeading, useStreamHeadingLevel } from './view-heading';
 import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
+import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
 import { SubjectReviewRow } from './subject-review-row';
 import { rememberBookReviewReturn, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { FeedCardHeader } from '../feed/thread-card-menu';
@@ -58,12 +59,14 @@ import {
 import { bookReviewBandLabel, WorkRatingDistribution, type BookReviewStarFilter } from './work-rating-distribution';
 import { subjectRatingQuery } from './subject-queries';
 import {
+  RatingControlContext,
   RatingsContext,
   RatingsPreviewContext,
   RatingsRecoveryContext,
   RatingSourceStatus,
 } from './subject-ratings-view';
 import { ReadingDomainContext } from './reading-overview';
+import { OverviewContext } from './overview-context';
 import { BookRatingAverage } from './book-rating-stars';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 
@@ -225,28 +228,28 @@ function CommunityEntryPanel({
   );
 }
 
-function useBookReviewRatingSources() {
+function useReviewRatingSources() {
   const native = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
   const data = preview === undefined ? native : preview;
   return data && ('figures' in data ? suppliedRatingSources(data) : data);
 }
 
-type BookReviewRatingsProps = {
+type ReviewRatingsProps = {
   locale: string;
   reviewTotal: number | undefined;
   starFilter: BookReviewStarFilter;
 };
 
 type ReviewRatingSource = 'figure' | 'question' | 'global';
-type BookRatingProps = BookReviewRatingsProps & {
+type ReviewRatingSourcesProps = ReviewRatingsProps & {
   subjectId: string;
   sources: Pick<RatingSources, ReviewRatingSource> | null | undefined;
   retryPage?: (source: ReviewRatingSource) => void;
   overviewHref?: string | undefined;
 };
 
-function BookReviewRatings({
+function ReviewRatings({
   subjectId,
   locale,
   reviewTotal,
@@ -254,7 +257,7 @@ function BookReviewRatings({
   sources,
   retryPage,
   overviewHref,
-}: BookRatingProps) {
+}: ReviewRatingSourcesProps) {
   const retryOverview = useContext(RatingsRecoveryContext);
   const retry = retryPage ?? retryOverview;
   if (!sources) return null;
@@ -334,14 +337,14 @@ function BookReviewRatings({
 }
 
 /** The dedicated Reviews route shares the public rating cache with the Overview. */
-function BookReviewPageRatings({ subjectId, ...props }: BookReviewRatingsProps & { subjectId: string }) {
+function ReviewPageRatings({ subjectId, ...props }: ReviewRatingsProps & { subjectId: string }) {
   const figure = useQuery(subjectRatingQuery(subjectId, props.locale, 'figure'));
   const global = useQuery(subjectRatingQuery(subjectId, props.locale, 'global'));
   const question = useQuery(subjectRatingQuery(subjectId, props.locale, 'question'));
   const queries = { figure, global, question };
   const idle = { kind: 'idle' } as const;
   return (
-    <BookReviewRatings
+    <ReviewRatings
       {...props}
       subjectId={subjectId}
       sources={{
@@ -356,7 +359,7 @@ function BookReviewPageRatings({ subjectId, ...props }: BookReviewRatingsProps &
   );
 }
 
-function followBookReviewLink(
+function followReviewLink(
   router: AnyRouter | undefined,
   resetScroll: boolean,
   event: MouseEvent<HTMLAnchorElement>,
@@ -379,7 +382,7 @@ function followBookReviewLink(
 
 // The shared Global page reads reviews anonymously, even for signed-in readers.
 // This link only starts a visit. The composer checks the current account's publication advice.
-export function bookReviewEntry(region: CommunityRegion, reader: string | null | undefined, signedIn: boolean) {
+function reviewEntry(region: CommunityRegion, reader: string | null | undefined, signedIn: boolean) {
   if (region.state !== 'ready' || region.entry?.state !== 'current') return;
   const { action } = region.entry;
   if (action !== 'allowed' && action !== 'sign-in') return;
@@ -388,7 +391,7 @@ export function bookReviewEntry(region: CommunityRegion, reader: string | null |
   return { placeId: place.id, guest: !memberOnPublicPage && (action === 'sign-in' || reader === null) };
 }
 
-export function BookWriteReviewLink({
+function WriteReviewLink({
   subjectId,
   locale,
   placeId,
@@ -419,10 +422,10 @@ export function BookWriteReviewLink({
       data-slot="book-write-review"
       href={guest ? websiteSignInHref(composer) : composer}
       aria-label={guest ? m.thread_review_sign_in({}, options) : undefined}
-      className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg px-7 text-base font-semibold')}
+      className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg scroll-mt-32 px-7 text-base font-semibold')}
       onClick={(event) => {
         if (!current()) event.preventDefault();
-        else if (!guest) followBookReviewLink(router, true, event);
+        else if (!guest) followReviewLink(router, true, event);
       }}
     >
       {literary ? m.subject_book_review_write({}, options) : m.subject_community_review({}, options)}
@@ -430,7 +433,7 @@ export function BookWriteReviewLink({
   );
 }
 
-function BookReviewSearch({
+function ReviewSearch({
   href,
   currentHref,
   request,
@@ -451,6 +454,7 @@ function BookReviewSearch({
 }) {
   const queryClient = useContext(QueryClientContext);
   const router = useRouter({ warn: false });
+  const page = useContext(OverviewContext);
   const base = new URL(href, 'https://rezics.invalid');
   const current = new URL(currentHref ?? href, base);
   const params = new URLSearchParams();
@@ -475,8 +479,8 @@ function BookReviewSearch({
     return queryHref(next);
   };
   const navigate = (destination: string) => router?.navigate({ href: destination, resetScroll: !paged });
-  const followFilter = (event: MouseEvent<HTMLAnchorElement>) => followBookReviewLink(router, !paged, event);
-  const ratingProps: BookReviewRatingsProps = {
+  const followFilter = (event: MouseEvent<HTMLAnchorElement>) => followReviewLink(router, !paged, event);
+  const ratingProps: ReviewRatingsProps = {
     locale,
     reviewTotal: active ? undefined : reviewTotal,
     starFilter: {
@@ -489,10 +493,10 @@ function BookReviewSearch({
   const label = m.subject_book_review_search({}, options);
   const ratings =
     request?.place === PAGE_GLOBAL_CONTEXT &&
-    (paged && queryClient && sources === undefined ? (
-      <BookReviewPageRatings {...ratingProps} subjectId={request.id} />
+    (paged && page?.readingView === 'reviews' && queryClient && sources === undefined ? (
+      <ReviewPageRatings {...ratingProps} subjectId={request.id} />
     ) : (
-      <BookReviewRatings
+      <ReviewRatings
         {...ratingProps}
         subjectId={request.id}
         sources={sources}
@@ -629,7 +633,6 @@ export function SubjectCommunityRegion({
   preparedTransport,
   preparedWatch,
   previewLimit,
-  bookReviews = false,
 }: {
   id: string;
   kind: CommunityKind;
@@ -647,16 +650,17 @@ export function SubjectCommunityRegion({
   preparedWatch?: ThreadWatchProps['native'];
   /** Presentation bound after admission; full routes retain their ordinary native window. */
   previewLimit?: number;
-  bookReviews?: boolean;
 }) {
   const options = { locale: locale as never };
   const community = useContext(SubjectCommunityContext);
   const { FollowTarget } = useSearchLibraryActionHost();
   const verification = useContext(SubjectCommunityVerificationContext);
-  const ratingSources = useBookReviewRatingSources();
+  const ratingSources = useReviewRatingSources();
   const updatingReading = useContext(ReadingUpdateContext);
   const queryClient = useContext(QueryClientContext);
-  const bookReviewPending = updatingReading && bookReviews;
+  const review = kind === 'review';
+  const subjectReviews = review && (paged || previewLimit !== undefined);
+  const control = useContext(RatingControlContext);
   const headingLevel = useStreamHeadingLevel(paged ? id : undefined);
   const rowHeadingLevel = headingLevel === 1 ? 2 : 3;
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
@@ -719,7 +723,7 @@ export function SubjectCommunityRegion({
       heading.current?.focus();
   }, [reading.key, reading.available]);
   useLayoutEffect(() => {
-    if (!bookReviews || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
+    if (!subjectReviews || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
     if (!paged && !currentHref.endsWith('#' + section.current.id)) return;
     const target = restoreBookReviewReturn(currentHref, section.current, heading.current);
     if (!target || !router) return;
@@ -729,13 +733,14 @@ export function SubjectCommunityRegion({
       if (reading.isCurrent()) revealBookReviewReturn(target);
     });
     return stop;
-  }, [bookReviews, paged, currentHref, reading.key, reading.available, router]);
-  const review = kind === 'review';
+  }, [subjectReviews, paged, currentHref, reading.key, reading.available, router]);
   // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
   const literary = useLiteraryReviews();
-  const bookEntry = bookReviews ? bookReviewEntry(region, community?.reader, reading.signedIn) : undefined;
+  const personal = control?.subjectId === subject.id && control.locale === locale ? control : undefined;
+  const signedIn = personal ? personal.session === 'signed-in' : reading.signedIn;
+  const entry = subjectReviews ? reviewEntry(region, community?.reader, signedIn) : undefined;
   const title =
-    bookReviews && !paged
+    subjectReviews && !paged
       ? literary
         ? m.subject_book_community_reviews({}, options)
         : m.work_reviews_heading({}, options)
@@ -746,7 +751,7 @@ export function SubjectCommunityRegion({
   const empty = region.state === 'ready' && threads.length === 0;
   const next = region.state === 'ready' ? region.next : null;
   const pageQuestion =
-    !bookReviews || region.request?.place !== PAGE_GLOBAL_CONTEXT
+    !subjectReviews || region.request?.place !== PAGE_GLOBAL_CONTEXT
       ? undefined
       : ratingSources?.question.kind === 'ready'
         ? ratingSources.question.value
@@ -754,7 +759,7 @@ export function SubjectCommunityRegion({
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
   const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
   const total =
-    bookReviews && region.state === 'ready' && !region.request?.cursor
+    subjectReviews && region.state === 'ready' && !region.request?.cursor
       ? communityWindowCount(threads.length, next, region.reviewTotal)
       : undefined;
   const knownReviewTotal = total?.relation === 'exact' ? total.value : undefined;
@@ -768,9 +773,10 @@ export function SubjectCommunityRegion({
       ? m.prq_global({}, options)
       : `${m.realm_resource_label({}, options)} · ${currentContext.place.title}`
     : undefined;
-  const returnTo = currentHref
+  const visit = currentHref ?? (subjectReviews && !paged ? personal?.returnTo : undefined);
+  const returnTo = visit
     ? communityRegionReturnTo({
-        currentHref,
+        currentHref: visit,
         locale,
         id,
         subjectId: subject.id,
@@ -780,6 +786,20 @@ export function SubjectCommunityRegion({
         region,
       })
     : undefined;
+  const invitation =
+    entry &&
+    reading.available &&
+    currentContext?.subjectId === subject.id &&
+    (paged || signedIn || (personal?.session === 'signed-out' && !community?.reader)) && (
+      <WriteReviewLink
+        locale={locale}
+        subjectId={subject.id}
+        placeId={entry.placeId}
+        returnTo={returnTo}
+        guest={entry.guest}
+        current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
+      />
+    );
   const state = empty ? (next ? 'continuation' : 'empty') : region.state === 'ready' ? 'populated' : region.state;
   const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region });
   const retryHref = links.retry;
@@ -792,15 +812,15 @@ export function SubjectCommunityRegion({
     occurrences.set(thread.id, occurrence + 1);
     return { thread, key: thread.rowKey ?? `${thread.id}:${occurrence}` };
   });
-  return (
+  const list = (
     <section
       ref={section}
       id={communityRegionAnchor(id)}
       data-slot={review ? 'review-list' : 'thread-list'}
       data-state={state}
       aria-labelledby={`${id}-title`}
-      aria-busy={bookReviewPending || retainPublicRows || undefined}
-      className={cn('min-w-0', bookReviews && 'scroll-mt-44', review ? 'space-y-5' : 'space-y-4')}
+      aria-busy={(updatingReading && subjectReviews) || retainPublicRows || undefined}
+      className={cn('min-w-0', subjectReviews && 'scroll-mt-44', review ? 'space-y-5' : 'space-y-4')}
       onClickCapture={(event) => {
         // A queued private command cannot outlive its observation; public body links remain usable.
         const target = event.target;
@@ -815,7 +835,7 @@ export function SubjectCommunityRegion({
           event.stopPropagation();
           return;
         }
-        if (bookReviews && paged && currentHref && isDomElement(target)) {
+        if (subjectReviews && paged && currentHref && isDomElement(target)) {
           const link = target.closest<HTMLAnchorElement>('a[data-book-review-return][href]');
           if (link) rememberBookReviewReturn(currentHref, link, event.nativeEvent);
         }
@@ -828,17 +848,8 @@ export function SubjectCommunityRegion({
         <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
           {title}
         </StreamHeading>
-        {bookEntry && paged && (
-          <BookWriteReviewLink
-            locale={locale}
-            subjectId={subject.id}
-            placeId={bookEntry.placeId}
-            returnTo={returnTo}
-            guest={bookEntry.guest}
-            current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
-          />
-        )}
-        {!bookReviews && !paged && region.state === 'ready' && (
+        {paged && invitation}
+        {!subjectReviews && !paged && region.state === 'ready' && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 [&_a]:min-h-11">
             {!review && questionsHref && (
               <a className={actionClass} href={questionsHref}>
@@ -851,8 +862,8 @@ export function SubjectCommunityRegion({
           </div>
         )}
       </div>
-      {bookReviews && region.state === 'ready' && (
-        <BookReviewSearch
+      {subjectReviews && region.state === 'ready' && (
+        <ReviewSearch
           key={region.request?.reviewQuery?.q ?? ''}
           href={href}
           currentHref={currentHref}
@@ -864,7 +875,7 @@ export function SubjectCommunityRegion({
           sources={ratingSources}
         />
       )}
-      {bookReviews && count && (
+      {subjectReviews && count && (
         <p data-slot="book-review-window" className="text-sm text-muted-foreground tabular-nums">
           {(literary ? m.subject_book_review_window : m.work_review_window)(
             {
@@ -884,7 +895,7 @@ export function SubjectCommunityRegion({
           data-context-place-id={currentContext.place.id}
           className={cn(
             'break-words text-sm text-muted-foreground [overflow-wrap:anywhere]',
-            bookReviews && currentContext.place.kind === 'global' && 'sr-only',
+            subjectReviews && currentContext.place.kind === 'global' && 'sr-only',
           )}
         >
           {m.subject_community_context_current({ subject: currentSubject, place: currentPlace }, options)}
@@ -935,13 +946,11 @@ export function SubjectCommunityRegion({
         </div>
       )}
       {empty && (
-        <div
-          className={!compact ? 'space-y-2 text-sm text-muted-foreground' : 'space-y-2 text-sm text-muted-foreground'}
-        >
+        <div className="space-y-2 text-sm text-muted-foreground">
           <p>
             {next
               ? m.subject_community_continue({}, options)
-              : bookReviews && region.request?.reviewQuery
+              : subjectReviews && region.request?.reviewQuery
                 ? m.search_no_results({}, options)
                 : review
                   ? m.subject_reviews_empty({}, options)
@@ -992,7 +1001,6 @@ export function SubjectCommunityRegion({
                         locale={locale}
                         now={now}
                         actions={actions}
-                        book={bookReviews}
                         headingLevel={rowHeadingLevel}
                       />
                     </li>
@@ -1057,7 +1065,7 @@ export function SubjectCommunityRegion({
           })}
         </FeedRows>
       )}
-      {region.state === 'ready' && !realmDiscussion && !bookEntry && (
+      {region.state === 'ready' && !realmDiscussion && !entry && (
         <CommunityEntryPanel
           entry={region.entry}
           subject={subject}
@@ -1068,12 +1076,12 @@ export function SubjectCommunityRegion({
           retryHref={retryHref}
         />
       )}
-      {bookReviews && !paged && region.state === 'ready' && (
+      {subjectReviews && !paged && region.state === 'ready' && (
         <a
           data-slot="see-all"
           className={actionClass}
           href={href}
-          onClick={(event) => followBookReviewLink(router, true, event)}
+          onClick={(event) => followReviewLink(router, true, event)}
         >
           {next
             ? literary
@@ -1087,12 +1095,24 @@ export function SubjectCommunityRegion({
           data-slot="community-next"
           className={actionClass}
           href={nextHref}
-          onClick={bookReviews ? (event) => followBookReviewLink(router, !paged, event) : undefined}
+          onClick={subjectReviews ? (event) => followReviewLink(router, !paged, event) : undefined}
         >
           {m.subject_community_more({}, options)}
         </a>
       )}
     </section>
+  );
+  if (!subjectReviews || paged) return list;
+  const author = invitation && community?.reader ? authors?.[community.reader] : undefined;
+  return (
+    <SubjectRatingsAndReviews
+      subjectId={subject.id}
+      locale={locale}
+      invitation={invitation}
+      author={author && author.state !== 'deleted' && author.id === community?.reader ? author : undefined}
+    >
+      {list}
+    </SubjectRatingsAndReviews>
   );
 }
 

@@ -142,15 +142,16 @@ test('the rich catalogue publishes the Gallery and work/exact Requirements views
   expect(readGameReleaseRequirements(gameSubjectRead(sparse!.id), gameDefinitions, 'en')).toEqual([]);
 });
 
-test('the rich review population has a bounded last page and a matching rating histogram', async () => {
+test('Game reviews preserve publication advice and paginate independently of the rating population', async () => {
   const client = kernel();
   const endpoint = client.subjects({ id: game.id });
   const request = { kind: 'review' as const, place: GLOBAL, limit: 12 };
-  const first = await endpoint.threads.get({ query: request });
+  const first = await endpoint.threads.get({ query: request, headers });
+  expect(first.data?.entry).toMatchObject({ state: 'current', actions: { createThread: 'allowed' } });
   expect(first.data?.threads).toHaveLength(12);
   expect(first.data?.next).toBe('game:review:12');
-  const last = await endpoint.threads.get({ query: { ...request, cursor: 'game:review:4256' } });
-  expect(last.data?.threads).toHaveLength(1);
+  const last = await endpoint.threads.get({ query: { ...request, cursor: 'game:review:120' } });
+  expect(last.data?.threads).toHaveLength(8);
   expect(last.data?.next).toBeNull();
   const exact = last.data?.threads[0]!;
   expect((await client.threads({ id: exact.id }).get()).data?.thread.id).toBe(exact.id);

@@ -48,7 +48,6 @@ import {
 } from '../../features/pages/view-cursor';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { WriteReviewAction } from '../../subject/write-review';
 import { subjectHead } from '../../features/pages/subject-head';
 import { pageHeadContext } from '../../shell/head-context';
 import { subjectRouteSearchLimit, subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
@@ -550,7 +549,6 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
     currentHref: readingHref,
   } = data;
   const browserSession = useSession();
-  const { state: session } = browserSession;
   const search = Route.useSearch();
   const readerKey = subjectReaderPartition(realm ?? page.requestedBoard, initialReader, browserSession);
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
@@ -564,7 +562,6 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
   const reader = personal.reader;
   const location = useLocation();
   const currentHref = useContext(ReadingUpdateContext) ? readingHref : location.publicHref;
-  const reviewSession = session === 'unknown' ? 'unavailable' : session;
   const bookReviews = view === 'reviews' && literaryReaderType(frame.type, frame.summary?.types);
   const navigate = Route.useNavigate();
   const nonce = useRouter().options.ssr?.nonce;
@@ -638,19 +635,6 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       bookReviews={bookReviews}
       label={subjectViewLabel(view)}
       {...(nextHref ? { nextHref } : {})}
-      {...(view === 'reviews' && !bookReviews
-        ? {
-            actions: (
-              <WriteReviewAction
-                subjectId={frame.id}
-                subjectTitle={frame.title.text}
-                session={reviewSession}
-                locale={locale}
-                returnTo={currentHref}
-              />
-            ),
-          }
-        : {})}
       frame={
         <SubjectFrame
           frame={frame}

@@ -2,8 +2,10 @@ import { expect, mock, test } from 'bun:test';
 import { renderedDocument } from './support/rendered-document';
 import { renderSubject } from './helpers/subject-render';
 import { createKernelClient } from '@rezics/client';
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { createRecordedKernelFetch } from '../src/kernel/fake';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { createRecordedKernelFetch, createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { gameShowcasePage } from '../src/kernel/fake/game-showcase';
+import { withComposedCommunity } from '../src/features/pages/subject-community';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { PageReadError } from '../src/features/pages/page-read-failure';
 import { m } from '../src/paraglide/messages.js';
@@ -38,7 +40,11 @@ function overviewHref(page: SubjectPageData) {
   return subjectHref({ id: page.subject!, label: subjectPageTitle(page, 'en') }, 'en').href;
 }
 
-async function renderPage(page: SubjectPageData, rating?: typeof sources) {
+async function renderPage(
+  page: SubjectPageData,
+  rating?: typeof sources,
+  session: 'signed-in' | 'signed-out' = 'signed-out',
+) {
   const returnTo = overviewHref(page);
   const reading = (
     <SubjectPage
@@ -56,7 +62,7 @@ async function renderPage(page: SubjectPageData, rating?: typeof sources) {
     <RatingsPreviewContext.Provider value={rating}>
       <RatingsRecoveryContext.Provider value={() => {}}>
         <RatingControlContext.Provider
-          value={{ subjectId: page.subject!, locale: 'en', returnTo, session: 'signed-out', own: undefined }}
+          value={{ subjectId: page.subject!, locale: 'en', returnTo, session, own: undefined }}
         >
           {reading}
         </RatingControlContext.Provider>
@@ -117,6 +123,21 @@ test('the Book overview offers review creation once, while retaining denied advi
   expect(denied.querySelector('[data-slot=review-list] [data-slot=community-entry-denied]')).not.toBeNull();
 });
 
+test('the Game overview pairs the signed-in review action with its public preview and exact return', async () => {
+  const client = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+  const result = await withComposedCommunity(client, { kind: 'page', page: gameShowcasePage() });
+  if (result.kind !== 'page') throw new Error('Expected the Game overview');
+  const { page } = result;
+  const document = await renderPage(page, sources, 'signed-in');
+  const link = document.querySelector('[data-slot=book-ratings-actions] a#write-review')!;
+  const composer = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+  expect(composer.pathname).toBe(`/en/subjects/${page.subject}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
+  const reviews = document.querySelector('[data-slot=review-list]')!;
+  expect(composer.searchParams.get('returnTo')).toBe(`${overviewHref(page)}#${reviews.id}`);
+  expect(reviews.querySelector('[data-slot=subject-review]')).not.toBeNull();
+  expect(document.querySelectorAll('a[href*="/publish/"][href*="/review"]')).toHaveLength(1);
+});
+
 for (const domain of ['book', 'game', 'anime'] as const) {
   test(`${domain} keeps public ratings and the signed-out rating action independent when a source fails`, async () => {
     const { page } = readingOverviewExample(domain);
@@ -131,7 +152,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const action = '[data-slot="rating-control-reserved"] a[href^="/auth/sign-in?"]';
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(overviewHref(page))}`;
     expect(ratings.querySelector(action)?.getAttribute('href')).toBe(signIn);
-    expect(read.querySelector(`[data-slot="subject-primary-actions"] ${action}`)?.getAttribute('href')).toBe(signIn);
+    const heroRating = read.querySelector(`[data-slot="subject-primary-actions"] ${action}`);
+    if (domain === 'game') expect(heroRating).toBeNull();
+    else expect(heroRating?.getAttribute('href')).toBe(signIn);
     const expectedScore = '4.20';
     const publicScore = '[data-slot="review-list"] #work-ratings';
     expect(read.querySelector(publicScore)?.textContent).toContain(expectedScore);
@@ -152,9 +175,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       expect(empty.querySelector(action)?.getAttribute('href')).toBe(signIn);
       const noDistribution = await renderPage(page, { ...sources, global: { kind: 'failed' } });
       expect(noDistribution.querySelector(publicScore)?.textContent).toContain(expectedScore);
-      expect(noDistribution.querySelector('[data-source="global"] button')?.textContent).toBe(
-        m.subject_section_retry(),
-      );
+      expect(noDistribution.querySelector('[data-source="global"]')).toBeNull();
       expect(noDistribution.querySelector('[data-slot="work-rating-distribution"]')).toBeNull();
     }
     const unknown = await renderPage(page, { ...sources, question: { kind: 'unavailable' } });
