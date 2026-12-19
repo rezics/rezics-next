@@ -10,18 +10,21 @@ test('ChatGPT preserves competing answers across hidden nodes and keeps model ev
   });
   const source = JSON.stringify({
     title: 'Sound',
+    current_node: 'result',
     mapping: {
       a: turn('assistant', 'First **answer**', 'user', {
         model_slug: 'model-one',
         citations: [{ metadata: { title: 'Reference', url: 'https://example.org' } }],
       }),
       b: turn('assistant', 'Second answer', 'internal'),
+      result: turn('tool', 'Private tool output', 'a'),
       internal: turn('assistant', 'Private setup', 'user', { is_visually_hidden_from_conversation: true }),
       user: turn('user', 'Where does the echo come from?', 'root'),
       root: turn('system', 'Private instructions', null),
     },
   });
-  const { conversation, warnings } = importConversation(source);
+  const { conversation, warnings, currentId } = importConversation(source);
+  expect(currentId).toBe('m2');
   expect(conversation.messages.map((item) => [item.parentId, item.generation?.sourceModelName])).toEqual([
     [undefined, undefined],
     ['m1', 'model-one'],
