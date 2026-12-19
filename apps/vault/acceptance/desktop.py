@@ -14,7 +14,7 @@ from pathlib import Path
 import gi
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi
+from gi.repository import Atspi, GLib
 
 
 @contextmanager
@@ -37,21 +37,32 @@ def nodes(node):
         yield from nodes(node.get_child_at_index(index))
 
 
-def control(label, role, prefix=False):
+def find_accessible(label, roles, matches):
     deadline = time.monotonic() + 15
-    roles = (role,) if isinstance(role, str) else role
+    last_error = None
     while time.monotonic() < deadline:
-        for item in nodes(Atspi.get_desktop(0)):
-            if item.get_role_name() not in roles:
-                continue
-            name = item.get_name() or ""
-            if not name and item.get_role_name() in ("paragraph", "static", "status bar"):
-                if item.get_text_iface():
-                    name = Atspi.Text.get_text(item, 0, -1)
-            if name == label or (prefix and name.startswith(label)):
-                return item
+        try:
+            for item in nodes(Atspi.get_desktop(0)):
+                role = item.get_role_name()
+                if role not in roles:
+                    continue
+                name = item.get_name() or ""
+                if not name and role in ("paragraph", "static", "status bar") and item.get_text_iface():
+                    name = Atspi.Text.get_text(item, 0, -1) or ""
+                if matches(name):
+                    return item, name
+        except GLib.Error as error:
+            # An invalidated AT-SPI object may raise instead of returning None.
+            # Repeat only the read. Never repeat the action on the control.
+            last_error = error
         time.sleep(0.2)
-    raise RuntimeError("Missing control " + label)
+    raise RuntimeError("Missing control " + label) from last_error
+
+
+def control(label, role, prefix=False):
+    roles = (role,) if isinstance(role, str) else role
+    item, _ = find_accessible(label, roles, lambda name: name.startswith(label) if prefix else name == label)
+    return item
 
 
 def fill(label, value, role="password text"):
@@ -80,15 +91,10 @@ def click(label):
 
 def pairing_code():
     control("Continue in browser", "button")
-    for node in nodes(Atspi.get_desktop(0)):
-        if node.get_role_name() not in ("static", "paragraph", "text"):
-            continue
-        text = node.get_name() or ""
-        if not text and node.get_role_name() == "paragraph":
-            text = Atspi.Text.get_text(node, 0, -1)
-        if re.fullmatch("[A-F0-9]{12}", text.strip()):
-            return text.strip()
-    raise RuntimeError("Missing device code")
+    _, text = find_accessible(
+        "device code", ("static", "paragraph", "text"), lambda name: re.fullmatch("[A-F0-9]{12}", name.strip())
+    )
+    return text.strip()
 
 
 def pair_with_web(vault):
