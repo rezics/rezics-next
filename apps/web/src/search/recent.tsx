@@ -9,6 +9,7 @@ import { useCallback, useState } from 'react';
 import type { RecentHistory, RecentHistoryOwner, RecentEntry as HistoryEntry } from './recent-history';
 import { useRecentHistory, useRecentSearches } from './recent-history-hook';
 import { useHistoryRemovalFocus } from './history-removal-focus';
+import { languageDisplayName } from './language-display-name';
 import { useHistoryRetryFocus } from './history-retry-focus';
 import { admitRecentRetryHeaders, type RecentRetryAdmission } from './recent-retry-admission';
 import { createServerFn } from '@tanstack/react-start';
@@ -224,7 +225,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
               focus.requestClear(event.currentTarget, m.search_history_management_cleared());
               onClear();
             }}
-            disabled={!entries.length}
+            disabled={!entries.length || !onClear}
           >
             {m.search_history_clear()}
           </Button>
@@ -256,8 +257,18 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
           )}
         </p>
       )}
-      {!entries.length && status !== 'loading' && (
-        <p className="text-sm text-muted-foreground">{m.search_history_empty()}</p>
+      {local?.persistence === 'unavailable' && !local.failure && (
+        <p role="status" className="text-sm text-muted-foreground">{m.shell_account_unavailable()}</p>
+      )}
+      {!entries.length && (status === 'ready' || status === 'local') && local?.persistence !== 'unavailable' && (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{m.search_history_empty()}</p>
+          {history && (
+            <a href={`/${locale}/discover`} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+              {m.discover_by_type()}
+            </a>
+          )}
+        </div>
       )}
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
@@ -273,14 +284,21 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
           const action = recentItemAction(item);
           const href = action ? recentBrowserHref(locale, action) : undefined;
           const Tag = href ? 'a' : 'span';
+          const context = item.entry.kind === 'query'
+            ? [
+                item.entry.scope && (item.display?.name || m.search_history_unavailable()),
+                history && item.entry.languages?.map((tag) => languageDisplayName(tag, locale)).join(' → '),
+                history && item.entry.syntax === 'advanced' && m.search_text_operators(),
+              ].filter(Boolean).join(' · ')
+            : '';
           return (
-            <li key={item.id} className="flex min-w-0 items-center gap-1 rounded-xl hover:bg-accent">
+            <li key={item.id} className={`flex min-w-0 items-center gap-1 ${href ? 'rounded-xl hover:bg-accent' : 'text-muted-foreground'}`}>
               <Tag
                 href={href}
                 onClick={(event) => {
                   if (props.owner && !props.owner()) event.preventDefault();
                 }}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-muted">
                   {item.display?.avatar ? (
@@ -297,12 +315,8 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
                   )}
                 </span>
                 <span className="min-w-0 text-sm">
-                  <span className="block truncate">{name}</span>
-                  {item.entry.kind === 'query' && item.entry.scope && (
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {item.display?.name || m.search_history_unavailable()}
-                    </span>
-                  )}
+                  <bdi className={history ? 'block whitespace-pre-wrap wrap-anywhere' : 'block truncate'}>{name}</bdi>
+                  {context && <span className="block text-xs text-muted-foreground wrap-anywhere">{context}</span>}
                 </span>
               </Tag>
               <Button

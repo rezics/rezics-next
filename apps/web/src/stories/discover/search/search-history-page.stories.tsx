@@ -52,6 +52,7 @@ export const Empty: Story = {
     await waitFor(() => expect(history.queryByText(m.header_search_loading())).toBeNull());
     await expect(await history.findByText(m.search_history_empty())).toBeVisible();
     await expect(history.getByRole('button', { name: m.search_history_clear() })).toBeDisabled();
+    await expect(history.getByRole('link', { name: m.discover_by_type() })).toBeVisible();
   },
 };
 

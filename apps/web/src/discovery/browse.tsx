@@ -50,13 +50,19 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
   return (
     <section className="min-w-0">
       <h2 className="mb-2 text-xl font-semibold tracking-tight">{heading}</h2>
-      <ul className="divide-y border-y">
+      <ul
+        className={
+          items.length > 1 && !items.some((item) => item.all)
+            ? 'grid grid-cols-2 gap-x-4 border-y @min-[40rem]:grid-cols-1 @min-[40rem]:divide-y'
+            : 'divide-y border-y'
+        }
+      >
         {items.map(({ title, href, icon: Icon, all }) => (
           <li key={href} className="flex flex-wrap items-center justify-between gap-x-3">
             <a
               href={href}
               onClick={open}
-              className="inline-flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere underline-offset-4 hover:underline"
+              className="inline-flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 font-medium wrap-anywhere underline-offset-4 hover:underline"
             >
               <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
               {title}
@@ -94,29 +100,9 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
     return search('schema:Person', concept ? { 'f.wdt:P106': concept } : { q: keyword });
   };
   return (
-    <div className="@container mx-auto max-w-6xl py-6">
+    <div className="@container mx-auto max-w-6xl py-3">
       <PageHeading>{heading ?? m.discover_by_type()}</PageHeading>
-      <div className="mt-8 grid items-start gap-x-10 gap-y-8 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
-        <Group
-          heading={m.literary_reader_explore()}
-          items={[
-            {
-              title: m.following_kind_zone(),
-              icon: Compass,
-              href: root + '/zones',
-              all: { label: m.zone_directory_heading(), href: root + '/zones?view=all' },
-            },
-            {
-              title: m.following_kind_realm(),
-              icon: Boxes,
-              href: root + '/realms/directory',
-              all: { label: m.realm_directory_heading(), href: root + '/realms/directory?view=all' },
-            },
-            { title: m.board_directory_discussion(), icon: MessagesSquare, href: root + '/discussions' },
-            { title: m.following_kind_collection(), icon: Folders, href: root + '/collections' },
-            { title: m.wikidesk_title(), icon: LibraryBig, href: root + '/catalogue' },
-          ]}
-        />
+      <div className="mt-4 grid items-start gap-x-10 gap-y-6 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
         <Group
           heading={m.discover_works()}
           items={[
@@ -141,6 +127,21 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
             { title: m.discover_tv(), icon: Clapperboard, href: search('schema:TVSeries') },
           ]}
         />
+        <div className="space-y-6">
+          <Group
+            heading={m.character_person_people()}
+            items={[{ title: m.discover_all_people(), icon: Users, href: search('schema:Person') }]}
+          />
+          <Group
+            heading={m.discover_creators()}
+            items={[
+              { title: m.discover_writers(), icon: PenLine, href: creators('writers', m.discover_writer()) },
+              { title: m.discover_video_creators(), icon: Video, href: creators('video', m.discover_video_creator()) },
+              { title: m.discover_artists(), icon: Palette, href: creators('artists', m.discover_artist()) },
+              { title: m.discover_developers(), icon: CodeXml, href: creators('developers', m.discover_developer()) },
+            ]}
+          />
+        </div>
         <Group
           heading={m.rw_catalogue_assets()}
           items={[
@@ -161,21 +162,26 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
             },
           ]}
         />
-        <div className="space-y-6">
-          <Group
-            heading={m.character_person_people()}
-            items={[{ title: m.discover_all_people(), icon: Users, href: search('schema:Person') }]}
-          />
-          <Group
-            heading={m.discover_creators()}
-            items={[
-              { title: m.discover_writers(), icon: PenLine, href: creators('writers', m.discover_writer()) },
-              { title: m.discover_video_creators(), icon: Video, href: creators('video', m.discover_video_creator()) },
-              { title: m.discover_artists(), icon: Palette, href: creators('artists', m.discover_artist()) },
-              { title: m.discover_developers(), icon: CodeXml, href: creators('developers', m.discover_developer()) },
-            ]}
-          />
-        </div>
+        <Group
+          heading={m.literary_reader_explore()}
+          items={[
+            {
+              title: m.following_kind_zone(),
+              icon: Compass,
+              href: root + '/zones',
+              all: { label: m.zone_directory_heading(), href: root + '/zones?view=all' },
+            },
+            {
+              title: m.following_kind_realm(),
+              icon: Boxes,
+              href: root + '/realms/directory',
+              all: { label: m.realm_directory_heading(), href: root + '/realms/directory?view=all' },
+            },
+            { title: m.board_directory_discussion(), icon: MessagesSquare, href: root + '/discussions' },
+            { title: m.following_kind_collection(), icon: Folders, href: root + '/collections' },
+            { title: m.wikidesk_title(), icon: LibraryBig, href: root + '/catalogue' },
+          ]}
+        />
       </div>
     </div>
   );
