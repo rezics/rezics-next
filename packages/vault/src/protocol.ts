@@ -29,6 +29,7 @@ export type Revision = {
   keys: Envelope[];
 };
 export type Batch = { id: string; created: string; revisions: Revision[] };
+export const pushLimit = 32;
 export type Commit = Batch & { seq: number; recorded: string; actor: string; device: string };
 export type Page = { commits: Commit[]; next: number; head: number; epoch: number };
 export type Grant = { member: Member; head: number; epoch: number; boxes: { revision: string; box: string }[] };
@@ -43,6 +44,7 @@ export const authorization = (d: Destruction) =>
   JSON.stringify(['rezics-vault-destroy-v1', d.id, d.vault, d.head, d.kind, d.target]);
 export type DeviceLabel = { ciphertext: string; box: string };
 export type Device = { id: string; lastSeen: string; revoked: boolean; label: DeviceLabel | null };
+export type SyncOverview = { profile: Identity; directories: Directory[]; devices: Device[] };
 export function grantMessage(vault: string, owner: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>, member: Member) {
   return JSON.stringify([
     'rezics-vault-grant-v1',

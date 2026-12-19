@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { grantMessage, type Batch, type Commit, type Grant, type Page, type Revision } from '@rezics/vault/protocol';
+import {
+  grantMessage,
+  type Batch,
+  type Commit,
+  type Directory,
+  type Grant,
+  type Page,
+  type Revision,
+} from '@rezics/vault/protocol';
 import { audit, directories, lockVault, person, requireThat, verifySignature, type Session } from './store.ts';
 
 type Change = Omit<Commit, 'revisions'> & {
@@ -57,21 +65,23 @@ function exactSet(expected: Set<string>, supplied: string[]) {
 // Offline edits can name a non-head parent, but cannot displace an unseen or unrelated version.
 async function validateLineage(s: Session, id: string, revisions: Revision[]) {
   const requested = revisions.flatMap((r) => (r.restoredFrom ? [...r.parents, r.restoredFrom] : r.parents));
-  const visible = await s.tx.rows<{ id: string; item: string }>(
-    `SELECT r.id, r.item FROM vault_revisions r WHERE r.vault=$1 AND r.id=ANY($2::uuid[])
-       AND EXISTS (SELECT 1 FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id
-         WHERE b.vault=r.vault AND b.revision=r.id AND g.recipient=$3 AND b.box IS NOT NULL)`,
-    id,
-    requested,
-    s.actor,
-  );
-  const items = new Map(visible.map((r) => [r.id, r.item]));
-  // Access and epoch are current. Retrying cannot make a hidden parent or restore source
-  // readable. Treat absent and unrelated references identically to avoid revealing history.
-  for (const r of revisions) {
-    requireThat(new Set(r.parents).size === r.parents.length);
-    for (const parent of r.parents) requireThat(items.get(parent) === r.item, 403);
-    if (r.restoredFrom) requireThat(items.get(r.restoredFrom) === r.item, 403);
+  if (requested.length) {
+    const visible = await s.tx.rows<{ id: string; item: string }>(
+      `SELECT r.id, r.item FROM vault_revisions r WHERE r.vault=$1 AND r.id=ANY($2::uuid[])
+         AND EXISTS (SELECT 1 FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id
+           WHERE b.vault=r.vault AND b.revision=r.id AND g.recipient=$3 AND b.box IS NOT NULL)`,
+      id,
+      requested,
+      s.actor,
+    );
+    const items = new Map(visible.map((r) => [r.id, r.item]));
+    // Access and epoch are current. Retrying cannot make a hidden parent or restore source
+    // readable. Treat absent and unrelated references identically to avoid revealing history.
+    for (const r of revisions) {
+      requireThat(new Set(r.parents).size === r.parents.length);
+      for (const parent of r.parents) requireThat(items.get(parent) === r.item, 403);
+      if (r.restoredFrom) requireThat(items.get(r.restoredFrom) === r.item, 403);
+    }
   }
   const roots = revisions.filter((r) => !r.parents.length).map((r) => r.item);
   if (roots.length) {
@@ -86,10 +96,30 @@ async function validateLineage(s: Session, id: string, revisions: Revision[]) {
   }
 }
 
-export async function commit(s: Session, id: string, epoch: number, batch: Batch) {
-  const v = await lockVault(s, id);
+async function lockedDirectory(s: Session, id: string) {
+  await lockVault(s, id);
   const [directory] = await directories(s, id);
   requireThat(directory, 403);
+  return directory;
+}
+
+export async function commit(s: Session, id: string, epoch: number, batch: Batch) {
+  return append(s, await lockedDirectory(s, id), epoch, batch);
+}
+
+export async function push(s: Session, id: string, epoch: number, batches: Batch[]) {
+  const directory = await lockedDirectory(s, id);
+  const receipts = [];
+  // Later edits can name earlier revisions in this transaction. A failure rolls back the whole group.
+  for (const batch of batches) {
+    const { seq } = await append(s, directory, epoch, batch);
+    receipts.push({ id: batch.id, seq });
+  }
+  return { receipts };
+}
+
+async function append(s: Session, directory: Directory, epoch: number, batch: Batch) {
+  const { id } = directory;
   const { revisions } = batch;
   requireThat(new Set(revisions.map((r) => r.id)).size === revisions.length);
   const refs = revisions.flatMap((r) => [r.id, ...r.parents, ...(r.restoredFrom ? [r.restoredFrom] : [])]);
@@ -120,9 +150,9 @@ export async function commit(s: Session, id: string, epoch: number, batch: Batch
     return { seq: existing.seq };
   }
 
-  requireThat(v.epoch === epoch, 409);
+  requireThat(directory.epoch === epoch, 409);
   for (const revision of revisions) {
-    requireThat(revision.item !== id || s.actor === v.owner, 403);
+    requireThat(revision.item !== id || s.actor === directory.owner, 403);
     const applicable = directory.members.filter((m) => !m.item || m.item === revision.item);
     requireThat(
       applicable.some((m) => m.id === s.actor && m.write),
@@ -137,15 +167,14 @@ export async function commit(s: Session, id: string, epoch: number, batch: Batch
     );
   }
   await validateLineage(s, id, revisions);
-  const seq = v.head + 1;
-  await s.tx.rows(
+  const inserted = await s.tx.first<{ seq: number }>(
     `WITH tick AS (
        UPDATE vaults SET head=head+1,
          recorded=GREATEST(clock_timestamp()::timestamptz(3), recorded + interval '1 millisecond')
        WHERE id=$1 RETURNING head,recorded
      )
      INSERT INTO vault_commits (vault,seq,id,actor,device,recorded,created,digest)
-     SELECT $1,head,$2,$3,$4,recorded,$5,$6 FROM tick`,
+     SELECT $1,head,$2,$3,$4,recorded,$5,$6 FROM tick RETURNING seq::float8`,
     id,
     batch.id,
     s.actor,
@@ -153,11 +182,15 @@ export async function commit(s: Session, id: string, epoch: number, batch: Batch
     batch.created,
     digest,
   );
-  await s.tx.rows(
-    'UPDATE vault_revisions SET is_head=false WHERE vault=$1 AND id=ANY($2::uuid[]) AND is_head',
-    id,
-    revisions.flatMap((r) => r.parents),
-  );
+  requireThat(inserted, 409);
+  const { seq } = inserted;
+  const parents = revisions.flatMap((r) => r.parents);
+  if (parents.length)
+    await s.tx.rows(
+      'UPDATE vault_revisions SET is_head=false WHERE vault=$1 AND id=ANY($2::uuid[]) AND is_head',
+      id,
+      parents,
+    );
   await s.tx.rows(
     `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext)
      SELECT $1,(r->>'id')::uuid,$2,ord,(r->>'item')::uuid,

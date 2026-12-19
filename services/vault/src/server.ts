@@ -2,7 +2,7 @@ import { mutationMessage } from '@rezics/vault/protocol';
 import { verifySignature } from './store.ts';
 import { Elysia, NotFound, ParseError, ValidationError } from 'elysia';
 import { Pool } from 'pg';
-import type { Device, Identity, Profile } from '@rezics/vault/protocol';
+import type { Device, Identity, Profile, SyncOverview } from '@rezics/vault/protocol';
 import { authenticate, identityRoutes } from './identity.ts';
 import {
   create,
@@ -17,7 +17,7 @@ import {
   rewrap,
   type Session,
 } from './store.ts';
-import { changes, commit, membership } from './history.ts';
+import { changes, commit, membership, push } from './history.ts';
 import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
 
@@ -119,6 +119,13 @@ async function authorized<T>(
   }
 }
 
+function devices(s: Session) {
+  return s.tx.rows<Device>(
+    'SELECT id,label,last_seen AS "lastSeen",revoked FROM vault_devices WHERE profile=$1 ORDER BY last_seen DESC',
+    s.actor,
+  );
+}
+
 const app = new Elysia()
   .onRequest(({ request, set }) => {
     const origin = request.headers.get('origin');
@@ -149,6 +156,13 @@ const app = new Elysia()
     return { ok: true };
   })
   .use(identityRoutes)
+  .get('/v1/sync', ({ request }) =>
+    authorized<SyncOverview>(request, async (s, profile) => ({
+      profile,
+      directories: await directories(s),
+      devices: await devices(s),
+    })),
+  )
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
   .put('/v1/profile', ({ request, body }) => authorized(request, (_, identity) => identity, body, input.profile(body)))
   .put('/v1/profile/key', ({ request, body }) =>
@@ -162,14 +176,7 @@ const app = new Elysia()
     ),
   )
   .get('/v1/people/:id', ({ request, params }) => authorized(request, (s) => person(s.tx, input.id(params.id))))
-  .get('/v1/devices', ({ request }) =>
-    authorized(request, (s) =>
-      s.tx.rows<Device>(
-        'SELECT id,label,last_seen AS "lastSeen",revoked FROM vault_devices WHERE profile=$1 ORDER BY last_seen DESC',
-        s.actor,
-      ),
-    ),
-  )
+  .get('/v1/devices', ({ request }) => authorized(request, devices))
   .put('/v1/devices/:id/label', ({ request, params, body }) =>
     authorized(
       request,
@@ -209,6 +216,16 @@ const app = new Elysia()
       (s) => {
         const { batch, epoch } = input.commit(body);
         return commit(s, input.id(params.id), epoch, batch);
+      },
+      body,
+    ),
+  )
+  .post('/v1/vaults/:id/push', ({ request, params, body }) =>
+    authorized(
+      request,
+      (s) => {
+        const { batches, epoch } = input.push(body);
+        return push(s, input.id(params.id), epoch, batches);
       },
       body,
     ),

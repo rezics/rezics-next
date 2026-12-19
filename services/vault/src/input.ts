@@ -1,3 +1,4 @@
+import { pushLimit, type Batch } from '@rezics/vault/protocol';
 import T from 'typebox';
 import { Compile } from 'typebox/compile';
 import { requireThat } from './store.ts';
@@ -65,7 +66,20 @@ function validate<V>(check: { Check(value: unknown): value is V }) {
   };
 }
 
+function validateBatch({ created, revisions }: Batch) {
+  // The exact timestamp is part of the authenticated message.
+  const timestamp = new Date(created);
+  requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === created);
+  for (const { ciphertext } of revisions) {
+    const buffer = Buffer.from(ciphertext, 'base64');
+    requireThat(buffer.length >= 40 && buffer.toString('base64') === ciphertext);
+  }
+}
+
 const commit = validate(Compile(T.Object({ epoch: counter, batch }, closed)));
+const push = validate(
+  Compile(T.Object({ epoch: counter, batches: T.Array(batch, { minItems: 2, maxItems: pushLimit }) }, closed)),
+);
 export const input = {
   id: validate(Compile(uuid)),
   count(value: unknown) {
@@ -90,13 +104,13 @@ export const input = {
   vault: validate(Compile(T.Object({ destroyKey: key }, closed))),
   commit(value: unknown) {
     const result = commit(value);
-    // The exact timestamp is part of the authenticated message.
-    const timestamp = new Date(result.batch.created);
-    requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === result.batch.created);
-    for (const { ciphertext } of result.batch.revisions) {
-      const buffer = Buffer.from(ciphertext, 'base64');
-      requireThat(buffer.length >= 40 && buffer.toString('base64') === ciphertext);
-    }
+    validateBatch(result.batch);
+    return result;
+  },
+  push(value: unknown) {
+    const result = push(value);
+    requireThat(new Set(result.batches.map((b) => b.id)).size === result.batches.length);
+    for (const batch of result.batches) validateBatch(batch);
     return result;
   },
   grant: validate(
