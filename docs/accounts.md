@@ -497,7 +497,9 @@ authentication floor. Other account-wide reductions keep the barrier rules below
 Public identity, personal data access, installation into an organization or Realm and autonomous operation
 are independent decisions. The developer client does not create an automated account. Future data products
 must admit explicit actions, exact resources, duration and revocation before their permissions appear in
-a review. No automatic conversion of a sign-in into a data grant is permitted.
+a review. No automatic conversion of a sign-in into a data grant is permitted. A reader can also choose
+to [export one book’s status](../apps/web/src/library/README.md#export-one-books-reading-status) without
+an app connection. A file alone cannot establish which REZICS account supplied it.
 
 ### Launcher device authorization
 

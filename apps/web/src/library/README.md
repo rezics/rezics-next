@@ -1,5 +1,22 @@
 # Saved Library views
 
+## Export one book’s reading status
+
+On a Book or edition, open **Export this book’s reading status** in Library. Check the title and the
+last saved state shown. **Check the file contents** reveals the exact JSON. **Download JSON** offers one
+file named `rezics-reading-status.json`. **Share file** appears when the device accepts that type of
+file. The reader chooses the destination. REZICS cannot retrieve copies from other apps.
+
+[ReadingStatusTransfer](reading-status-transfer.tsx) uses the Subject’s existing private Entry observation
+and matching released label. A different Subject, a missing or ambiguous state, a pending or uncertain
+Entry change, a retired reader or the external save review cannot start a handoff. Previewing the file
+makes no request. Changing the received entry or leaving closes the preview. The normal public book link
+and poster omit personal status.
+
+The editable [file format and local reader](../../../../examples/connect/README.md) carry no app authority,
+proof of reading, account identifier or link to a Connect subject. The complete Library export remains
+the path for private notes, source information and history.
+
 ## Current Library after VNDB import
 
 The import results acknowledgement and current Library are independent sections. A completed, partial or uncertain

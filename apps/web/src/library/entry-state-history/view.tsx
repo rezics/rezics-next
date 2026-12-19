@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { SlotLifetime } from '../subject-library-current-origin';
 import type { LibraryStateChoice } from '../profiles';
@@ -29,6 +29,7 @@ function basisOf(entry: SubjectSlotEntry) {
 }
 
 export function EntryStateHistory({
+  currentEntryActions,
   entry,
   stateOptions,
   provenance,
@@ -38,6 +39,7 @@ export function EntryStateHistory({
   onReadback,
   onRefresh,
 }: {
+  currentEntryActions?: ReactNode;
   entry: SubjectSlotEntry;
   stateOptions: readonly LibraryStateChoice[];
   provenance: SubjectLibraryReadProvenance;
@@ -214,7 +216,7 @@ export function EntryStateHistory({
       : visibleReceipt?.readback;
   const retryCurrent =
     !!activeAttempt && attemptStatus === 'uncertain' && current('library_entry_state_history.restore') && canRestore;
-  return (
+  const history = (
     <section
       aria-label={m.library_entry_history_title()}
       className="h-auto basis-full min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
@@ -274,6 +276,17 @@ export function EntryStateHistory({
         </div>
       ) : null}
     </section>
+  );
+  // A restore can supersede the displayed state before the native readback arrives.
+  const settled =
+    !activeAttempt &&
+    !restoreNotice &&
+    (!visibleReceipt || visibleReadback?.kind === 'ready' || entry.revision > visibleReceipt.entry.revision);
+  return (
+    <>
+      {settled ? currentEntryActions : null}
+      {history}
+    </>
   );
 }
 
