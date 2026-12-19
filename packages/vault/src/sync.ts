@@ -2,7 +2,7 @@ import { mutationMessage } from './protocol';
 import { verifyDirectory } from './attestation';
 import type { Batch, Directory, Page, Revision, Device, Profile } from './protocol';
 import type { Transfer } from './client';
-import type { Disk, Replica } from './storage';
+import type { Checkpoints, Disk, Replica } from './storage';
 import type { Platform } from './ports';
 import { context, ownBox } from './history';
 
@@ -60,18 +60,31 @@ export class Remote {
       const message = await mutationMessage(this.device, method, '/v1' + path, body);
       headers.set('X-Vault-Proof', await this.signer.attest(message));
     }
-    const res = await fetch(this.server + '/v1' + path, {
-      method,
-      headers,
-      body: JSON.stringify(body),
-      credentials: 'omit',
-      cache: 'no-store',
-      redirect: 'error',
-      referrerPolicy: 'no-referrer',
-      signal: AbortSignal.any([this.controller.signal, AbortSignal.timeout(30000)]),
-    });
-    if (!res.ok) throw new Refused(res.status);
-    return res.json();
+    // Older mobile webviews support AbortController before AbortSignal.any. Keep the
+    // cancellation link alive while the response body is still being downloaded.
+    const signal = this.controller.signal;
+    const attempt = new AbortController();
+    const cancel = () => attempt.abort();
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+    const timeout = setTimeout(cancel, 30000);
+    try {
+      const res = await fetch(this.server + '/v1' + path, {
+        method,
+        headers,
+        body: JSON.stringify(body),
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        signal: attempt.signal,
+      });
+      if (!res.ok) throw new Refused(res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', cancel);
+    }
   }
   async listen(changed: () => void) {
     const signal = this.controller.signal;
@@ -143,8 +156,20 @@ async function prepare(host: Platform, profile: Profile, d: Directory, b: Batch)
 }
 
 type Progress = (transfer: Transfer) => void;
-async function pull(api: Remote, replica: Replica, goal: number, progress: Progress) {
+async function pull(api: Remote, replica: Replica, goal: number, progress: Progress, checkpoints?: Checkpoints) {
   const start = replica.cursor;
+  const part = checkpoints?.resume(replica.directory.id);
+  if (part && part.directory.epoch === replica.directory.epoch) {
+    if (part.base !== start || part.cursor > goal)
+      throw Error('Server history changed during download. Local copy retained.');
+    const accepted = new Set<string>();
+    for (const commit of part.commits) {
+      replica.commits.push(commit);
+      accepted.add(commit.id);
+    }
+    replica.pending = replica.pending.filter((b) => !accepted.has(b.id));
+    replica.cursor = part.cursor;
+  }
   const { directory: d } = replica;
   while (replica.cursor < goal) {
     progress({ phase: 'download', completed: replica.cursor - start, total: goal - start });
@@ -158,16 +183,26 @@ async function pull(api: Remote, replica: Replica, goal: number, progress: Progr
       throw error;
     }
     if (page.epoch !== d.epoch) throw new Refused(409);
-    if (page.next <= replica.cursor || page.next > page.head || page.head < goal)
+    if (
+      !Number.isSafeInteger(page.next) ||
+      !Number.isSafeInteger(page.head) ||
+      page.next <= replica.cursor ||
+      page.next > page.head ||
+      page.head < goal
+    )
       throw Error('Sync cursor moved backwards. Local history retained.');
+    const after = replica.cursor;
     for (const c of page.commits) {
-      if (c.seq <= replica.cursor || c.seq > page.next) throw Error('Invalid commit sequence.');
+      if (!Number.isSafeInteger(c.seq) || c.seq <= replica.cursor || c.seq > page.next)
+        throw Error('Invalid commit sequence.');
       replica.commits.push(c);
       replica.cursor = c.seq;
     }
     const accepted = new Set(page.commits.map((c) => c.id));
     replica.pending = replica.pending.filter((b) => !accepted.has(b.id));
     replica.cursor = page.next;
+    // Keep the last page in the same transaction as promotion and queue acknowledgement.
+    if (page.next < goal) await checkpoints?.append(d, after, page);
     // Do not allow owner decisions at a server head beyond the contents actually reviewed.
     d.head = page.next;
   }
@@ -181,6 +216,7 @@ export async function synchronize(
   source: Disk,
   unlocked: boolean,
   progress: Progress = () => {},
+  checkpoints?: Checkpoints,
 ) {
   // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
@@ -215,7 +251,13 @@ export async function synchronize(
         old.directory.epoch > d.epoch)
     )
       throw Error('Server history changed unexpectedly. Local copy retained.');
-    await verifyDirectory(host, profile, d, old?.directory);
+    const part = checkpoints?.resume(d.id);
+    if (
+      part &&
+      (part.directory.owner !== d.owner || part.directory.destroyKey !== d.destroyKey || part.directory.epoch > d.epoch)
+    )
+      throw Error('The vault identity changed during download.');
+    await verifyDirectory(host, profile, d, old?.directory ?? part?.directory);
     const rescan = !old || old.directory.epoch !== d.epoch;
     const r: Replica = {
       directory: d,
@@ -224,7 +266,7 @@ export async function synchronize(
       commits: rescan ? [] : old.commits.slice(),
       pending: old?.pending.slice() ?? [],
     };
-    await pull(api, r, d.head, progress);
+    await pull(api, r, d.head, progress, checkpoints);
     replicas.push(r);
     if (!unlocked) continue;
     let goal = r.cursor;
