@@ -1,3 +1,4 @@
+import { accountStatus } from './status';
 import { ResourceDetails } from '../../resource-details';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import {
@@ -50,21 +51,6 @@ const actionLabel = (action: Action) => (action === 'suspend' ? m.lifecycle_susp
 const reviewButton = 'ui-control w-full sm:w-fit';
 const focusTarget =
   'scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
-
-function accountStatus(page: Extract<Page, { status: 'ready' }>) {
-  switch (page.currentState) {
-    case 'active':
-      return m.rwaccountstop_active();
-    case 'suspended':
-      return m.rwaccountstop_suspended();
-    case 'pending':
-      return m.rwaccountstop_pending();
-    case 'deleted':
-      return m.rwaccountstop_deleted();
-    default:
-      return m.lifecycle_state_unavailable();
-  }
-}
 
 function statusText(status: Page['status'] | Outcome['status']) {
   switch (status) {
@@ -369,7 +355,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
           >
             <h2 className="text-sm font-medium text-muted-foreground">{m.rwaccountstop_current()}</h2>
             <p id={`${statusId}-value`} role="status" aria-busy={busy} className="font-medium">
-              {page.status === 'ready' ? accountStatus(page) : statusText(page.status)}
+              {page.status === 'ready' ? accountStatus(page.currentState) : statusText(page.status)}
             </p>
             <Button
               className={`${reviewButton} mt-2`}

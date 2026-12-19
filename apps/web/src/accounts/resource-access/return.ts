@@ -31,6 +31,8 @@ export function accessSource(value: unknown, resource: Resource, locale: string)
 }
 
 export function accessDestination(resource: Resource | undefined, from: unknown, locale: string) {
+  if (resource && from === `/${locale}/platform/staff?view=permissions`)
+    return { kind: 'staff', href: from } as const;
   const source = resource && accessSource(from, resource, locale);
   if (resource?.type === 'community.realm') {
     return source

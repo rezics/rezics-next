@@ -9,6 +9,9 @@ const reading = `/en/collections/${resourceId}?cursor=opaque%2Bnext&layout=grid&
 
 test('review returns to the exact reading window or Community section, keeping the nested public return', () => {
   const workspace = `${community}&from=${encodeURIComponent('/en/realms/by-address/readers?view=about')}`;
+  const staff = '/en/platform/staff?view=permissions';
+  expect(accessDestination(realm, staff, 'en')).toEqual({ kind: 'staff', href: staff });
+  expect(accessDestination(undefined, staff, 'en').kind).toBe('accounts');
   expect(accessDestination(realm, workspace, 'en')).toEqual({ kind: 'management', href: workspace });
   expect(accessDestination(collection, reading, 'en')).toEqual({ kind: 'collection', href: reading });
   expect(accessDestination(realm, undefined, 'en')).toEqual({ kind: 'realm', href: `/en/realms/${resourceId}` });
@@ -18,6 +21,8 @@ test('review returns to the exact reading window or Community section, keeping t
 
 test('a handoff cannot change the resource, section, origin or language or turn denial into a management link', () => {
   for (const candidate of [
+    '/fr/platform/staff?view=permissions',
+    '/en/platform/staff?view=permissions&from=foreign',
     community.replace(resourceId, readerId),
     community.replace('community', 'bans'),
     community.replace('/en/', '/fr/'),

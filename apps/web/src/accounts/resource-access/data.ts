@@ -1,3 +1,4 @@
+import { accountSelector, resolveAccount, routedId } from '../identity-lookup';
 import { reviewWithin } from './request';
 import { grantAcknowledged, accessPreparing } from './response';
 import type { OwnerTransfer, TransferResult } from './owner-transfer.ts';
@@ -34,11 +35,7 @@ export type AccessIO = {
   transfer?(input: OwnerTransfer, signal?: AbortSignal): Promise<TransferResult>;
 };
 
-export function routedId(value: unknown): value is string {
-  return (
-    typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
-  );
-}
+export { routedId } from '../identity-lookup';
 
 export function parseChange(value: unknown): Change | null {
   if (!value || typeof value !== 'object') return null;
@@ -128,11 +125,11 @@ export async function loadAccess(
         client.grants.get({
           query: { resourceId, ...(cursor ? { cursor } : {}) },
           headers: { authorization, ...(session ? { 'rezics-session-token': session } : {}) },
-          fetch: { signal },
+          fetch: { signal, cache: 'no-store' },
         }),
       caller,
     );
-    if (!result.error && result.data) {
+    if (result.status === 200 && !result.error && result.data) {
       if (result.data.resource.id !== resourceId) return { status: 'denied' };
       return { status: 'ready', page: result.data };
     }
@@ -225,20 +222,10 @@ export async function lookupIdentity(
   handle: string,
   caller?: AbortSignal,
 ): Promise<Identity | null> {
-  const result = await reviewWithin(
-    (signal) =>
-      client.accounts.get({
-        query: { handle: handle.replace(/^@/, '').trim() },
-        headers: { authorization },
-        fetch: { signal },
-      }),
-    caller,
-  );
-  // Only a successful native read can establish an empty or ineligible result.
-  // Leave transport rejections intact so both forms retain their draft and offer lookup again.
-  if (result.error || result.status >= 300 || !result.data) {
-    throw new Error('Identity lookup unavailable');
-  }
-  const account = result.data?.accounts[0];
-  return account?.state === 'active' ? account : null;
+  const query = accountSelector(handle);
+  if (!query) return null;
+  const account = await resolveAccount(client, authorization, query, caller);
+  if (account?.state !== 'active') return null;
+  const { id, kind, displayName, state, automated, operatorId } = account;
+  return { id, kind, displayName, state, automated, operatorId, handle: account.handle };
 }

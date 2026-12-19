@@ -82,14 +82,16 @@ export function GrantList({
   locked,
   transfers,
   onAction,
+  initialFilter = '',
 }: {
+  initialFilter?: string | undefined;
   page: AccessSnapshot;
   locked: boolean;
   transfers: boolean;
   onAction(grant: Grant, action: 'edit' | 'transfer' | 'revoke', opener: HTMLButtonElement | null): void;
 }) {
   const prefix = useId();
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState(initialFilter);
   const query = filter.trim().toLocaleLowerCase();
   const rows = page.grants.map((grant) => {
     const identity = subjectIdentity(page, grant.subject);
@@ -106,6 +108,7 @@ export function GrantList({
           handle,
           label,
           status,
+          grant.subject.kind === 'active_accounts' ? null : grant.subject.id,
           grant.role,
           ...grant.actions.flatMap((id) => [id, permissionPresentation(id).label]),
         ].some((part) => part?.toLocaleLowerCase().includes(query)),
@@ -186,31 +189,33 @@ export function GrantList({
                         />
                       }
                       entries={
-                        editable ? [
-                          {
-                            type: 'item',
-                            icon: <Pencil aria-hidden="true" />,
-                            label: m.access_edit_grant(),
-                            onSelect: () => onAction(grant, 'edit', triggerRef.current),
-                          },
-                          ...(transfers && transferableOwner(page, grant)
-                            ? [
-                                {
-                                  type: 'item' as const,
-                                  icon: <ArrowRightLeft aria-hidden="true" />,
-                                  label: m.access_transfer_owner(),
-                                  onSelect: () => onAction(grant, 'transfer', triggerRef.current),
-                                },
-                              ]
-                            : []),
-                          ...details,
-                          {
-                            type: 'destructive',
-                            icon: <UserRoundMinus aria-hidden="true" />,
-                            label: m.access_revoke(),
-                            onSelect: () => onAction(grant, 'revoke', triggerRef.current),
-                          },
-                        ] : details
+                        editable
+                          ? [
+                              {
+                                type: 'item',
+                                icon: <Pencil aria-hidden="true" />,
+                                label: m.access_edit_grant(),
+                                onSelect: () => onAction(grant, 'edit', triggerRef.current),
+                              },
+                              ...(transfers && transferableOwner(page, grant)
+                                ? [
+                                    {
+                                      type: 'item' as const,
+                                      icon: <ArrowRightLeft aria-hidden="true" />,
+                                      label: m.access_transfer_owner(),
+                                      onSelect: () => onAction(grant, 'transfer', triggerRef.current),
+                                    },
+                                  ]
+                                : []),
+                              ...details,
+                              {
+                                type: 'destructive',
+                                icon: <UserRoundMinus aria-hidden="true" />,
+                                label: m.access_revoke(),
+                                onSelect: () => onAction(grant, 'revoke', triggerRef.current),
+                              },
+                            ]
+                          : details
                       }
                     />
                   )}

@@ -36,6 +36,17 @@ const controlClass = 'ui-control min-w-0';
 const selectClass =
   'max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
 
+type DutyTemplate = { label: string; actions: readonly string[] };
+export type StaffGrantOptions = { recipient: string; templates: readonly DutyTemplate[] };
+
+function canOffer(page: AccessSnapshot, template: DutyTemplate) {
+  return (
+    page.mutationState === 'ready' &&
+    template.actions.length > 0 &&
+    template.actions.every((action) => page.actions.includes(action))
+  );
+}
+
 function canAdd(page: AccessSnapshot) {
   return page.mutationState === 'ready' && (page.actions.length > 0 || page.roles.some((item) => item.delegable));
 }
@@ -50,7 +61,7 @@ function localDate(value: string | null) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
 }
 
-function useRecipientLookup(io: AccessIO, draft?: { recipient: string; handle: string }) {
+function useRecipientLookup(io: AccessIO, draft?: { recipient: string; handle: string }, actorOnly = false) {
   const [recipient, setRecipient] = useState(draft?.recipient ?? 'account');
   const [handle, setHandle] = useState(draft?.handle ?? '');
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -84,7 +95,12 @@ function useRecipientLookup(io: AccessIO, draft?: { recipient: string; handle: s
     try {
       const found = await recipientRequest((signal) => io.lookup(handle, signal), caller.signal);
       if (request !== generation.current) return;
-      if (!found || found.state !== 'active' || (recipient === 'organization' && found.kind !== 'organization')) {
+      if (
+        !found ||
+        found.state !== 'active' ||
+        (actorOnly && found.kind !== 'actor') ||
+        (recipient === 'organization' && found.kind !== 'organization')
+      ) {
         setError(m.access_lookup_failed());
       } else {
         setIdentity(found);
@@ -125,7 +141,11 @@ function GrantForm({
   onSubmit,
   onCancel,
   drafts,
+  staff,
+  template,
 }: {
+  staff?: StaffGrantOptions | undefined;
+  template: DutyTemplate | null;
   drafts: AccessDraftStore;
   page: AccessSnapshot;
   grant: Grant | null;
@@ -136,14 +156,20 @@ function GrantForm({
   const heading = useRef<HTMLHeadingElement>(null);
   const [retained] = useState(() => drafts.readGrant(page, grant));
   const [kind, setKind] = useState<'role' | 'direct'>(
-    retained?.kind ?? grant?.kind ?? (page.roles.some((item) => item.delegable) ? 'role' : 'direct'),
+    template
+      ? 'direct'
+      : (retained?.kind ?? grant?.kind ?? (!staff && page.roles.some((item) => item.delegable) ? 'role' : 'direct')),
   );
   const [role, setRole] = useState(
-    retained?.role ?? grant?.role ?? page.roles.find((role) => role.delegable)?.id ?? '',
+    retained?.role ?? grant?.role ?? (staff ? '' : (page.roles.find((role) => role.delegable)?.id ?? '')),
   );
-  const [action, setAction] = useState(retained?.action ?? grant?.actions[0] ?? page.actions[0] ?? '');
+  const [action, setAction] = useState(retained?.action ?? grant?.actions[0] ?? (staff ? '' : (page.actions[0] ?? '')));
   const { recipient, handle, identity, finding, error, setError, lookup, retire, changeHandle, changeRecipient } =
-    useRecipientLookup(io, retained);
+    useRecipientLookup(
+      io,
+      retained ?? (staff ? { recipient: 'account', handle: staff.recipient } : undefined),
+      !!staff,
+    );
   const [groupRole, setGroupRole] = useState<'owner' | 'member'>(retained?.groupRole ?? 'member');
   const [startsAt, setStartsAt] = useState(retained?.startsAt ?? localDate(grant?.startsAt ?? null));
   const [endsAt, setEndsAt] = useState(retained?.endsAt ?? localDate(grant?.endsAt ?? null));
@@ -153,7 +179,18 @@ function GrantForm({
     advice: string;
     change: Omit<Change, 'key'>;
   } | null>(null);
-  const signature = JSON.stringify([kind, role, action, recipient, handle, identity, groupRole, startsAt, endsAt]);
+  const signature = JSON.stringify([
+    kind,
+    role,
+    action,
+    template?.actions,
+    recipient,
+    handle,
+    identity,
+    groupRole,
+    startsAt,
+    endsAt,
+  ]);
   const advice = JSON.stringify([
     page.resource,
     page.authority,
@@ -238,9 +275,12 @@ function GrantForm({
       !valid ||
       !subject ||
       subject.kind === 'realm' ||
-      (kind === 'role'
-        ? !page.roles.some((item) => item.id === role && item.delegable)
-        : !page.actions.includes(action))
+      (staff && !grant && (subject.kind !== 'account' || identity?.kind !== 'actor')) ||
+      (template
+        ? !canOffer(page, template)
+        : kind === 'role'
+          ? !page.roles.some((item) => item.id === role && item.delegable)
+          : !page.actions.includes(action))
     ) {
       setError(m.access_form_invalid());
       return;
@@ -251,7 +291,7 @@ function GrantForm({
       kind,
       subject,
       role: kind === 'role' ? role : null,
-      actions: kind === 'direct' ? [action] : [],
+      actions: template ? [...template.actions] : kind === 'direct' ? [action] : [],
       valid,
       ...(grant ? { previous: { role: grant.role, actions: grant.actions, valid: grant.valid } } : {}),
     };
@@ -321,33 +361,37 @@ function GrantForm({
               </div>
             ) : (
               <>
-                <Field>
-                  <FieldLabel htmlFor="access-recipient">{m.access_recipient()}</FieldLabel>
-                  <Select
-                    items={[
-                      { value: 'account', label: m.access_account() },
-                      { value: 'organization', label: m.access_organization_group() },
-                      { value: 'active_accounts', label: m.access_active_accounts() },
-                    ]}
-                    value={recipient}
-                    onValueChange={(value) => changeRecipient(value!)}
-                  >
-                    <SelectTrigger id="access-recipient" className={selectClass}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="account">{m.access_account()}</SelectItem>
-                        <SelectItem value="organization">{m.access_organization_group()}</SelectItem>
-                        <SelectItem value="active_accounts">{m.access_active_accounts()}</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
+                {!staff && (
+                  <Field>
+                    <FieldLabel htmlFor="access-recipient">{m.access_recipient()}</FieldLabel>
+                    <Select
+                      items={[
+                        { value: 'account', label: m.access_account() },
+                        { value: 'organization', label: m.access_organization_group() },
+                        { value: 'active_accounts', label: m.access_active_accounts() },
+                      ]}
+                      value={recipient}
+                      onValueChange={(value) => changeRecipient(value!)}
+                    >
+                      <SelectTrigger id="access-recipient" className={selectClass}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="account">{m.access_account()}</SelectItem>
+                          <SelectItem value="organization">{m.access_organization_group()}</SelectItem>
+                          <SelectItem value="active_accounts">{m.access_active_accounts()}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
                 {recipient !== 'active_accounts' ? (
                   <>
                     <Field>
-                      <FieldLabel htmlFor="access-handle">{m.access_handle()}</FieldLabel>
+                      <FieldLabel htmlFor="access-handle">
+                        {staff ? m.staff_accounts_query() : m.access_handle()}
+                      </FieldLabel>
                       <div className="flex flex-wrap items-center gap-2">
                         <Input
                           id="access-handle"
@@ -360,7 +404,7 @@ function GrantForm({
                             if (!finding && handle.trim()) void lookup();
                           }}
                           autoComplete="off"
-                          maxLength={64}
+                          maxLength={65}
                         />
                         <Button
                           type="button"
@@ -407,135 +451,144 @@ function GrantForm({
             )}
           </section>
           <section className="space-y-4 border-t border-border pt-4">
-            <div className="grid min-w-0 items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-              <Field>
-                <FieldLabel htmlFor="access-kind">{m.access_grant_kind()}</FieldLabel>
-                <Select
-                  items={[
-                    { value: 'role', label: m.access_named_role() },
-                    { value: 'direct', label: m.access_direct_action() },
-                  ]}
-                  value={kind}
-                  disabled={grant !== null}
-                  onValueChange={(value) => {
-                    setKind(value! as 'role' | 'direct');
-                    setPermissionFilter('');
-                  }}
-                >
-                  <SelectTrigger id="access-kind" className={selectClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="role">{m.access_named_role()}</SelectItem>
-                      <SelectItem value="direct">{m.access_direct_action()}</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="access-permission-filter">{m.access_search_permissions()}</FieldLabel>
-                <Input
-                  id="access-permission-filter"
-                  type="search"
-                  value={permissionFilter}
-                  onChange={(event) => setPermissionFilter(event.target.value)}
-                  aria-label={m.access_search_permissions()}
-                  placeholder={m.access_search_permissions()}
-                />
-                <FieldDescription>{m.access_filter_help()}</FieldDescription>
-                <FieldLabel htmlFor="access-role">{kind === 'role' ? m.access_role() : m.access_action()}</FieldLabel>
-                <Select
-                  items={[
-                    { value: '', label: m.access_choose() },
-                    ...(kind === 'role'
-                      ? page.roles.map((item) => {
-                          const presented = rolePresentation(item.id);
-                          return {
-                            value: item.id,
-                            label: `${presented.label} · ${presented.identifier}${item.delegable ? '' : ` — ${m.access_selection_unavailable()}`}`,
-                          };
-                        })
-                      : page.actions.map((value) => {
-                          const presented = permissionPresentation(value);
-                          return { value, label: `${presented.label} · ${presented.identifier}` };
-                        })),
-                  ]}
-                  value={kind === 'role' ? role : action}
-                  onValueChange={(value) => (kind === 'role' ? setRole(value!) : setAction(value!))}
-                  required
-                >
-                  <SelectTrigger id="access-role" className={selectClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="" disabled>
-                        {m.access_choose()}
-                      </SelectItem>
-                      {kind === 'role'
-                        ? roles.map((item) => {
+            {template ? (
+              <div className="space-y-3">
+                <h3 className="font-semibold">{template.label}</h3>
+                <PermissionExpansion actions={template.actions} />
+              </div>
+            ) : (
+              <div className="grid min-w-0 items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <Field>
+                  <FieldLabel htmlFor="access-kind">{m.access_grant_kind()}</FieldLabel>
+                  <Select
+                    items={[
+                      { value: 'role', label: m.access_named_role() },
+                      { value: 'direct', label: m.access_direct_action() },
+                    ]}
+                    value={kind}
+                    disabled={grant !== null}
+                    onValueChange={(value) => {
+                      setKind(value! as 'role' | 'direct');
+                      setPermissionFilter('');
+                    }}
+                  >
+                    <SelectTrigger id="access-kind" className={selectClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="role">{m.access_named_role()}</SelectItem>
+                        <SelectItem value="direct">{m.access_direct_action()}</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="access-permission-filter">{m.access_search_permissions()}</FieldLabel>
+                  <Input
+                    id="access-permission-filter"
+                    type="search"
+                    value={permissionFilter}
+                    onChange={(event) => setPermissionFilter(event.target.value)}
+                    aria-label={m.access_search_permissions()}
+                    placeholder={m.access_search_permissions()}
+                  />
+                  <FieldDescription>{m.access_filter_help()}</FieldDescription>
+                  <FieldLabel htmlFor="access-role">{kind === 'role' ? m.access_role() : m.access_action()}</FieldLabel>
+                  <Select
+                    items={[
+                      { value: '', label: m.access_choose() },
+                      ...(kind === 'role'
+                        ? page.roles.map((item) => {
                             const presented = rolePresentation(item.id);
-                            return (
-                              <SelectItem key={item.id} value={item.id} disabled={!item.delegable}>
-                                {`${presented.label} · ${presented.identifier}${item.delegable ? '' : ` — ${m.access_selection_unavailable()}`}`}
-                              </SelectItem>
-                            );
+                            return {
+                              value: item.id,
+                              label: `${presented.label} · ${presented.identifier}${item.delegable ? '' : ` — ${m.access_selection_unavailable()}`}`,
+                            };
                           })
-                        : actions.map((item) => {
-                            const presented = permissionPresentation(item);
-                            return (
-                              <SelectItem key={item} value={item}>
-                                {`${presented.label} · ${presented.identifier}`}
-                              </SelectItem>
-                            );
-                          })}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {(kind === 'role' ? matchedRoles : matchedActions) === 0 ? (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {m.access_no_permission_matches()}
-                  </p>
-                ) : null}
-                {kind === 'role' ? (
-                  <div className="space-y-2">
-                    {roleActions.length ? <PermissionExpansion actions={roleActions} /> : null}
-                    {selectedRole && !selectedRole.delegable ? (
-                      <p className="text-sm text-muted-foreground">{m.access_selection_unavailable()}</p>
-                    ) : null}
-                    {roles.some((item) => item.id !== role) ? (
-                      <details className="max-h-64 overflow-y-auto border-t border-border pt-3">
-                        <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
-                          {m.access_review_expansion()}
-                        </NativeDisclosureSummary>
-                        <ul className="mt-3 grid gap-4">
-                          {roles
-                            .filter((item) => item.id !== role)
-                            .map((item) => {
+                        : page.actions.map((value) => {
+                            const presented = permissionPresentation(value);
+                            return { value, label: `${presented.label} · ${presented.identifier}` };
+                          })),
+                    ]}
+                    value={kind === 'role' ? role : action}
+                    onValueChange={(value) => (kind === 'role' ? setRole(value!) : setAction(value!))}
+                    required
+                  >
+                    <SelectTrigger id="access-role" className={selectClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="" disabled>
+                          {m.access_choose()}
+                        </SelectItem>
+                        {kind === 'role'
+                          ? roles.map((item) => {
                               const presented = rolePresentation(item.id);
                               return (
-                                <li key={item.id} className="min-w-0">
-                                  <p className="font-medium">{presented.label}</p>
-                                  <code className="break-all text-xs text-muted-foreground">
-                                    {presented.identifier}
-                                  </code>
-                                  {!item.delegable ? (
-                                    <p className="text-sm text-muted-foreground">{m.access_selection_unavailable()}</p>
-                                  ) : null}
-                                  <PermissionExpansion actions={item.actions} />
-                                </li>
+                                <SelectItem key={item.id} value={item.id} disabled={!item.delegable}>
+                                  {`${presented.label} · ${presented.identifier}${item.delegable ? '' : ` — ${m.access_selection_unavailable()}`}`}
+                                </SelectItem>
+                              );
+                            })
+                          : actions.map((item) => {
+                              const presented = permissionPresentation(item);
+                              return (
+                                <SelectItem key={item} value={item}>
+                                  {`${presented.label} · ${presented.identifier}`}
+                                </SelectItem>
                               );
                             })}
-                        </ul>
-                      </details>
-                    ) : null}
-                  </div>
-                ) : selectedActionIsAvailable ? (
-                  <PermissionExpansion actions={[action]} />
-                ) : null}
-              </Field>
-            </div>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {(kind === 'role' ? matchedRoles : matchedActions) === 0 ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {m.access_no_permission_matches()}
+                    </p>
+                  ) : null}
+                  {kind === 'role' ? (
+                    <div className="space-y-2">
+                      {roleActions.length ? <PermissionExpansion actions={roleActions} /> : null}
+                      {selectedRole && !selectedRole.delegable ? (
+                        <p className="text-sm text-muted-foreground">{m.access_selection_unavailable()}</p>
+                      ) : null}
+                      {roles.some((item) => item.id !== role) ? (
+                        <details className="max-h-64 overflow-y-auto border-t border-border pt-3">
+                          <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
+                            {m.access_review_expansion()}
+                          </NativeDisclosureSummary>
+                          <ul className="mt-3 grid gap-4">
+                            {roles
+                              .filter((item) => item.id !== role)
+                              .map((item) => {
+                                const presented = rolePresentation(item.id);
+                                return (
+                                  <li key={item.id} className="min-w-0">
+                                    <p className="font-medium">{presented.label}</p>
+                                    <code className="break-all text-xs text-muted-foreground">
+                                      {presented.identifier}
+                                    </code>
+                                    {!item.delegable ? (
+                                      <p className="text-sm text-muted-foreground">
+                                        {m.access_selection_unavailable()}
+                                      </p>
+                                    ) : null}
+                                    <PermissionExpansion actions={item.actions} />
+                                  </li>
+                                );
+                              })}
+                          </ul>
+                        </details>
+                      ) : null}
+                    </div>
+                  ) : selectedActionIsAvailable ? (
+                    <PermissionExpansion actions={[action]} />
+                  ) : null}
+                </Field>
+              </div>
+            )}
           </section>
           <section aria-label={m.access_interval_help()} className="space-y-4 border-t border-border pt-4">
             <p className="text-sm text-muted-foreground">{m.access_interval_help()}</p>
@@ -590,7 +643,9 @@ export function ResourceAccessPage({
   io,
   recovery,
   from,
+  staff,
 }: {
+  staff?: StaffGrantOptions | undefined;
   initial: AccessState;
   io: AccessIO;
   recovery?: AccessRecovery;
@@ -619,6 +674,7 @@ export function ResourceAccessPage({
       <ResourceAccessEditor
         key={lifetime.version}
         from={from}
+        staff={staff}
         initial={initial}
         io={io}
         {...(recovery ? { recovery } : {})}
@@ -632,7 +688,9 @@ function ResourceAccessEditor({
   io,
   recovery,
   from,
+  staff,
 }: {
+  staff?: StaffGrantOptions | undefined;
   initial: AccessState;
   io: AccessIO;
   recovery?: AccessRecovery;
@@ -661,6 +719,7 @@ function ResourceAccessEditor({
   useSyncExternalStore(drafts.subscribe, drafts.snapshot, drafts.snapshot);
   const [editorVisit, setEditorVisit] = useState(0);
   const [grantWindow, setGrantWindow] = useState(0);
+  const [duty, setDuty] = useState<DutyTemplate | null>(null);
   const [form, setForm] = useState<Grant | 'new' | null>(null);
   const [revoke, setRevoke] = useState<{ grant: Grant; advice: string } | null>(null);
   const [transfer, setTransfer] = useState<Grant | null>(null);
@@ -675,7 +734,8 @@ function ResourceAccessEditor({
     page && transfer
       ? page.grants.find((item) => transferableOwner(page, item) && grantReference(item) === grantReference(transfer))
       : null;
-  const editing = !!page && (form === 'new' ? canAdd(page) : !!editingGrant);
+  const templates = page && staff ? staff.templates.filter((item) => canOffer(page, item)) : [];
+  const editing = !!page && (form === 'new' ? canAdd(page) && (!duty || canOffer(page, duty)) : !!editingGrant);
   const sameScope = !!page && admittedScope === accessAuthority(page);
   const restoreFocus = () => {
     const target = opener.current;
@@ -726,6 +786,19 @@ function ResourceAccessEditor({
       abandon={controller.abandon}
     >
       {(move) => {
+        const addGrant = (target: HTMLButtonElement, template: DutyTemplate | null) => {
+          move(() => {
+            const current = controller.snapshot();
+            if (!controller.isCurrentLifetime() || current.page !== state.page || current.busy || current.pending)
+              return;
+            opener.current = target;
+            drafts.clear();
+            setTransfer(null);
+            setDuty(template);
+            setEditorVisit((value) => value + 1);
+            setForm('new');
+          });
+        };
         const requestPageMove = (keyboard: boolean, initiatingControl: HTMLElement, read: () => Promise<boolean>) => {
           if (state.busy || state.pending) return;
           releaseFocusWatch.current?.();
@@ -766,7 +839,7 @@ function ResourceAccessEditor({
         };
         return (
           <article className="@container mx-auto min-w-0 w-full max-w-5xl space-y-4 pb-8 wrap-anywhere">
-            <AccessScope page={page} from={from} />
+            <AccessScope page={page} from={from} embedded={!!staff} />
             {notice && !(state.phase === 'denied' && state.page.status === 'denied') ? (
               <p role="status" className="border-s-2 border-primary ps-3 text-sm font-medium">
                 {notice}
@@ -835,16 +908,7 @@ function ResourceAccessEditor({
                         type="button"
                         className={controlClass}
                         disabled={state.busy || !!state.pending}
-                        onClick={(event) => {
-                          const target = event.currentTarget;
-                          move(() => {
-                            opener.current = target;
-                            drafts.clear();
-                            setTransfer(null);
-                            setEditorVisit((value) => value + 1);
-                            setForm('new');
-                          });
-                        }}
+                        onClick={(event) => addGrant(event.currentTarget, null)}
                       >
                         <Plus aria-hidden="true" />
                         {m.access_add_grant()}
@@ -855,6 +919,27 @@ function ResourceAccessEditor({
               </div>
               {page && sameScope && !state.busy && !state.pending && (
                 <>
+                  {templates.length > 0 && !editing && !transferringGrant && (
+                    <section aria-labelledby="staff-duty-templates" className="space-y-2">
+                      <h3 id="staff-duty-templates" className="font-semibold">
+                        {m.staff_permissions_templates()}
+                      </h3>
+                      <p className="max-w-prose text-sm text-muted-foreground">{m.staff_permissions_template_help()}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {templates.map((template) => (
+                          <Button
+                            key={template.actions.join(',')}
+                            type="button"
+                            variant="outline"
+                            className="ui-control h-auto whitespace-normal"
+                            onClick={(event) => addGrant(event.currentTarget, template)}
+                          >
+                            {template.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                   {transferringGrant && (
                     <OwnerTransferForm
                       key={editorVisit}
@@ -877,6 +962,8 @@ function ResourceAccessEditor({
                       page={page}
                       drafts={drafts}
                       grant={editingGrant ?? null}
+                      staff={staff}
+                      template={form === 'new' ? duty : null}
                       io={io}
                       onCancel={() => move(closeEditor)}
                       onSubmit={(change) => {
@@ -924,6 +1011,7 @@ function ResourceAccessEditor({
                   <GrantList
                     key={JSON.stringify([accessAuthority(page), grantWindow])}
                     page={page}
+                    initialFilter={staff?.recipient}
                     locked={state.busy || !!state.pending}
                     transfers={!!io.transfer}
                     onAction={(grant, action, target) => {
