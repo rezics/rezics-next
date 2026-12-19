@@ -32,6 +32,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { SecurityPage } = await import('../src/routes/security');
 const { ConnectedApplicationReview } = await import('../src/connected-application-review-view');
+const { sharingMessages } = await import('../src/sharing-messages');
 const { m } = await import('../src/paraglide/messages.js');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 overwriteGetLocale(() => 'en');
@@ -205,7 +206,8 @@ test('removing sign-in-only access keeps the session and rechecks just the curre
   await flush(() => click(m.auth_inventory_cancel()));
   await flush(() => click(m.auth_inventory_next()));
   await waitText(name);
-  expect(consentSection()?.textContent).toContain(m.auth_inventory_signin_only());
+  expect(consentSection()?.querySelector('a[href="/sharing"]')?.textContent).toBe(sharingMessages().heading);
+  expect(consentSection()?.textContent).toContain(sharingMessages().connection);
   await flush(() => click(m.auth_inventory_remove_named({ name })));
   expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_signin_confirm({ name }));
   expect(consentSection()?.textContent).not.toContain(m.auth_inventory_remove_confirm({ name }));

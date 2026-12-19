@@ -1,0 +1,225 @@
+import { EmptyState } from '@rezics/ui/empty-state';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
+import { ArrowLeft, LockKeyhole, Mail, Share2, UserRound } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
+import { AuthActions, authFocusClass, AuthNotice, AuthTask } from './auth-task-view';
+import { AuthButton, authLinkClass } from './button';
+import { AuthPage } from './frame';
+import { useInterfaceLocale } from './locale-observation';
+import { m } from './paraglide/messages.js';
+import { sharingMessages } from './sharing-messages';
+import type { SharingGrant, SharingTransport } from './sharing-request';
+import { useSharing } from './sharing-session';
+import './sharing-view.css';
+
+const login = '/login?return_to=%2Fsharing';
+
+export function Sharing({ transport }: { transport?: SharingTransport }) {
+  const locale = useInterfaceLocale();
+  const t = sharingMessages(locale);
+  const session = useSharing(transport);
+  const { view, heading, review, reload, previous, next } = session;
+  const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  const restricted = view.kind === 'signedOut' || view.kind === 'denied';
+  return (
+    <AuthPage heading={t.heading} headingRef={heading} headingTabIndex={-1}>
+      <AuthTask className="auth-sharing">
+        <nav className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <a href="/" className={authFocusClass + ' inline-flex items-center gap-2 font-medium hover:underline'}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {m.auth_security_rezics_account()}
+          </a>
+          {!restricted ? (
+            <AuthButton variant="outline" size="sm" disabled={!!review || view.kind === 'loading'} onClick={reload}>
+              {view.kind === 'ready' && view.position.at(-1) ? m.auth_connected_first_page() : m.auth_inventory_reload()}
+            </AuthButton>
+          ) : null}
+        </nav>
+        {restricted ? (
+          <EmptyState
+            title={view.kind === 'signedOut' ? m.auth_account_operation_sign_in_required() : m.auth_inventory_denied()}
+            role="alert"
+            icon={<LockKeyhole />}
+            actions={
+              view.kind === 'signedOut' ? (
+                <a className={authLinkClass('default')} href={login}>
+                  {m.auth_home_sign_in()}
+                </a>
+              ) : (
+                <a className={authLinkClass('default')} href={login + '&prompt=select_account'}>
+                  {m.auth_login_switch_account()}
+                </a>
+              )
+            }
+          />
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">{t.about}</p>
+            <AuthNotice>
+              <p>{t.limits}</p>
+              <a href="/security#connections" className={authFocusClass + ' w-fit underline underline-offset-4'}>
+                {t.disconnect}
+              </a>
+            </AuthNotice>
+            {view.kind === 'loading' ? (
+              <p role="status">{m.auth_inventory_loading()}</p>
+            ) : view.kind === 'ready' ? (
+              <>
+                {view.updated && !review ? <AuthNotice role="status">{t.updated}</AuthNotice> : null}
+                <details key={view.account_id} className="text-sm">
+                  <NativeDisclosureSummary className="auth-disclosure">
+                    {m.auth_home_account_id()}
+                  </NativeDisclosureSummary>
+                  <code dir="ltr" className="select-all">
+                    {view.account_id}
+                  </code>
+                </details>
+                {view.grants.length ? (
+                  <ItemGroup className="auth-inventory-rows" aria-label={t.heading}>
+                    {view.grants.map((grant) => (
+                      <Grant key={grant.client_id} grant={grant} time={time} session={session} t={t} />
+                    ))}
+                  </ItemGroup>
+                ) : (
+                  <EmptyState title={view.position.at(-1) ? t.emptyPage : t.empty} role="status" icon={<Share2 />} />
+                )}
+                {previous || next ? (
+                  <AuthActions>
+                    {previous ? (
+                      <AuthButton variant="outline" disabled={!!review} onClick={previous}>
+                        {m.auth_inventory_previous()}
+                      </AuthButton>
+                    ) : null}
+                    {next ? (
+                      <AuthButton variant="outline" disabled={!!review} onClick={next}>
+                        {m.auth_inventory_next()}
+                      </AuthButton>
+                    ) : null}
+                  </AuthActions>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState role="alert" tone="attention" title={t[view.kind]} icon={<Share2 />} />
+            )}
+          </>
+        )}
+      </AuthTask>
+    </AuthPage>
+  );
+}
+
+function Grant({
+  grant,
+  session,
+  time,
+  t,
+}: {
+  grant: SharingGrant;
+  session: ReturnType<typeof useSharing>;
+  time: Intl.DateTimeFormat;
+  t: ReturnType<typeof sharingMessages>;
+}) {
+  const { select, review, confirm, cancel } = session;
+  const selected = review?.client_id === grant.client_id;
+  const trigger = useRef<HTMLElement | null>(null);
+  const summary = useRef<HTMLHeadingElement>(null);
+  const title = 'sharing-' + grant.client_id;
+  useLayoutEffect(() => {
+    if (selected) summary.current?.focus();
+    else if (trigger.current) {
+      trigger.current.focus();
+      trigger.current = null;
+    }
+  }, [selected]);
+  return (
+    <Item role="listitem" aria-labelledby={title}>
+      <ItemContent className="min-w-0 gap-3">
+        <div>
+          <h2 id={title}>
+            <bdi dir="auto">{grant.name}</bdi>
+          </h2>
+          <code dir="ltr" className="select-all text-xs text-muted-foreground">
+            {grant.client_id}
+          </code>
+          <p className="text-sm">
+            {t.until} <time dateTime={grant.expires_at}>{time.format(new Date(grant.expires_at))}</time>
+          </p>
+        </div>
+        <ul className="grid gap-3">
+          {grant.claims.map((claim) => {
+            const Icon = claim === 'profile' ? UserRound : Mail;
+            return (
+              <li key={claim} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm">
+                  <Icon aria-hidden="true" size={16} className="shrink-0" />
+                  {t[claim]}
+                </span>
+                {grant.claims.length > 1 ? (
+                  <AuthButton
+                    variant="outline"
+                    size="sm"
+                    aria-describedby={title}
+                    disabled={!!review}
+                    onClick={(event) => {
+                      trigger.current = event.currentTarget;
+                      select(grant, claim);
+                    }}
+                  >
+                    {claim === 'profile' ? t.stopProfile : t.stopEmail}
+                  </AuthButton>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        <AuthButton
+          variant="outline"
+          aria-describedby={title}
+          className="sm:self-start"
+          disabled={!!review}
+          onClick={(event) => {
+            trigger.current = event.currentTarget;
+            select(grant);
+          }}
+        >
+          {t.stopAll}
+        </AuthButton>
+        {selected && review ? (
+          <AuthNotice className="gap-3">
+            <div>
+              <h3 ref={summary} tabIndex={-1} className="font-medium" aria-describedby={title}>
+                {m.auth_inventory_removed()}
+              </h3>
+              {grant.claims
+                .filter((claim) => !review.retain.includes(claim))
+                .map((claim) => (
+                  <p key={claim}>{t[claim]}</p>
+                ))}
+            </div>
+            {review.retain.length ? (
+              <div>
+                <h3 className="font-medium">{m.auth_inventory_retained()}</h3>
+                {review.retain.map((claim) => (
+                  <p key={claim}>{t[claim]}</p>
+                ))}
+              </div>
+            ) : null}
+            <p>
+              {m.auth_account_identity_heading()} <code dir="ltr">{review.account_id}</code>
+            </p>
+            <p>{t.limits}</p>
+            <AuthActions>
+              <AuthButton onClick={confirm} aria-describedby={title}>
+                {t.confirm}
+              </AuthButton>
+              <AuthButton variant="outline" onClick={cancel}>
+                {m.auth_inventory_cancel()}
+              </AuthButton>
+            </AuthActions>
+          </AuthNotice>
+        ) : null}
+      </ItemContent>
+    </Item>
+  );
+}

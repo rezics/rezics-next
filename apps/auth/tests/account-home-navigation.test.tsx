@@ -55,6 +55,7 @@ test('the account shell and signed-out guide disclose only fixed destinations wi
         '/security#email',
         '/security#passkeys',
         '/security#password',
+        '/sharing',
         '/signup',
         `${website}/${locale}/accounts`,
         `${website}/${locale}/settings#account`,
