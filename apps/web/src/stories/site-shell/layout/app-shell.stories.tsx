@@ -423,9 +423,11 @@ export const CreationMenuSignedOut: Story = {
       return;
     }
     const { trigger, menu } = await openCreate(context);
-    await expect(menu.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+    const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`;
+    await expect(menu.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute('href', signIn);
+    await expect(menu.getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
       'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`,
+      `${signIn}&screen=signup`,
     );
     await closeToTrigger(trigger);
   },

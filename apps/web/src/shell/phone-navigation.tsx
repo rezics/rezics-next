@@ -1,13 +1,14 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { publicationReturnForPlace } from '../threads/publication-return';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { House, Inbox, LayoutGrid, Library, LogIn, MessagesSquare, Plus } from 'lucide-react';
+import { House, Inbox, LayoutGrid, Library, LogIn, MessagesSquare, Plus, UserPlus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
 import { UnreadBadgeView, useInboxUnreadCount, type UnreadCount } from '../inbox';
 import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { websiteSignUpHref } from '../session/return-target';
 import type { SessionState } from '../session/state';
 import { NavigationEntries, NavigationLink } from './navigation-view';
 import { navigationPathMatches, navigationPathname } from './navigation';
@@ -49,6 +50,12 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
           <LogIn aria-hidden="true" />
           <span className="min-w-0">{m.account_sign_in()}</span>
         </a>
+        {session === 'signed-out' && returnTo && (
+          <a className="ui-menu-row" href={websiteSignUpHref(returnTo)}>
+            <UserPlus aria-hidden="true" />
+            <span className="min-w-0">{m.account_action_create_account()}</span>
+          </a>
+        )}
       </div>
     );
   const locale = getLocale();

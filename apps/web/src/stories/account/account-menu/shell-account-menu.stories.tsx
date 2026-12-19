@@ -84,11 +84,11 @@ export const TrustedIssuer: Story = {
     );
     await expect(menu.getByRole('link', { name: m.av_accounts() })).toHaveAttribute('href', `/${getLocale()}/accounts`);
     await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
-    await userEvent.click(menu.getByText(m.shell_account_tools()));
     await expect(await menu.findByRole('link', { name: m.nav_drafts() })).toHaveAttribute(
       'href',
       `/${getLocale()}/drafts`,
     );
+    await userEvent.click(menu.getByText(m.shell_account_tools()));
     await expect(menu.getByRole('link', { name: m.staff_tools_title() })).toHaveAttribute(
       'href',
       `/${getLocale()}/platform/staff`,
@@ -114,8 +114,12 @@ export const UnresolvedIssuer: Story = {
   },
   render: () => <Example readIssuer={unresolved} />,
   play: async (context) => {
-    await unavailable(context);
+    await expect(unresolved).not.toHaveBeenCalled();
+    const menu = await open(context);
     await waitFor(() => expect(unresolved).toHaveBeenCalledTimes(1));
+    await expect(menu.getByText(m.account_security_settings())).toHaveAttribute('aria-busy', 'true');
+    await expect(menu.queryByRole('link', { name: m.account_security_settings() })).toBeNull();
+    await expect(menu.getByRole('button', { name: m.account_sign_out() })).toBeEnabled();
   },
 };
 export const MissingIssuer: Story = {
