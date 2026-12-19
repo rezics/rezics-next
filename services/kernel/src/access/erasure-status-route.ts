@@ -5,6 +5,7 @@ import { ProblemError, problemSchema } from '../http/problem.ts';
 import type { Access } from '../request/access.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { readManagedErasureStatus, type ManagedErasureStatus } from './erasure-status-read.ts';
+import { GLOBAL_CONTEXT } from './gates/catalogue.ts';
 import { ERASURE_PARTICIPANTS } from './erasure.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -56,6 +57,8 @@ export function erasureStatusRoutes(
       detail: {
         operationId: 'account.read_erasure_status',
         'x-action': 'account:read_erasure',
+        'x-authority-resource-types': ['semantic.context'],
+        'x-authority-resource-id': GLOBAL_CONTEXT.id,
         'x-exposure': 'gate:account_erasure',
         security: [{ bearerAuth: [] }],
       },

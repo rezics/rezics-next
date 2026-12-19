@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import { readLifecycleReview } from './lifecycle-review.ts';
 import { lifecycleReviewSchema } from './lifecycle-review-schema.ts';
 import { createManagementRead, managedAccountsSchema, accountManagementSchema } from './account-management.ts';
@@ -1664,7 +1665,12 @@ export function accessRoutes(
           ),
           ...failures(),
         },
-        detail: { ...detail(suspensionDeclaration.operationId), 'x-action': suspensionDeclaration.action },
+        detail: {
+          ...detail(suspensionDeclaration.operationId),
+          'x-action': suspensionDeclaration.action,
+          'x-authority-resource-types': ['semantic.context'],
+          'x-authority-resource-id': PLATFORM_RESOURCE.id,
+        },
       },
       async ({ params, body, headers, actor, admission, job, session }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -1711,7 +1717,12 @@ export function accessRoutes(
           ...failures(),
           409: problemSchema('conflict'),
         },
-        detail: { ...detail(reinstatementDeclaration.operationId), 'x-action': reinstatementDeclaration.action },
+        detail: {
+          ...detail(reinstatementDeclaration.operationId),
+          'x-action': reinstatementDeclaration.action,
+          'x-authority-resource-types': ['semantic.context'],
+          'x-authority-resource-id': PLATFORM_RESOURCE.id,
+        },
       },
       async ({ params, body, headers, actor, admission, job, session }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');

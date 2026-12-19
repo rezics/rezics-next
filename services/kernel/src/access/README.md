@@ -458,8 +458,9 @@ live authoritative time to the owner read. The canonical Global Context has its 
 independently of ordinary resource-creation enrollment; the real native Context reader still establishes its
 existence, lifecycle and current disclosure. Other resources require their existing initialization marker.
 
-For Global only, the action picker additionally receives `gate:any` and sorted gate actions from the immutable
-mounted exposure catalogue. Current native actor/client/principal checks decide each exact action. A current
+On Global, the picker also considers the mounted permissions in `platform.governance`, `gate:any` and the
+individual mounted gate actions. The bootstrap role itself stays out of the assignable role list.
+Current native actor/client/principal checks decide each exact action. A current
 `gate:any` covers delegation advice for those mounted groups, matching the ordinary grant writer's existing
 exception; it grants no other action or resource. The grant page's current rows use that same advice for revoke.
 The exposure page links to this ordinary screen; configuration-read and open/close authority never imply grant
@@ -472,9 +473,10 @@ authorization, resource initialization and its read-only repeatable-read snapsho
 before native owner preparation, and unresolved I/O or uncertain `BEGIN`/`COMMIT` results discard the client without
 queueing rollback after expiry.
 
-Cost: preparation adds one existing owner preparation for the exact target before checkout. Gate advice adds at
-most G+1 ordinary native checks for the fixed mounted group count G, with the existing K<=1,000 formula bound;
-no members, grant history or route-derived resource rows are enumerated. The existing twenty-row page and
+Preparation runs once for the exact target before checkout. Platform advice adds at most G+1+A ordinary
+native checks for G installed groups and A mounted governance actions, with the existing K<=1,000 formula bound.
+Duplicate actions share a check. The reader never enumerates members, grant history or route-derived resources.
+The existing twenty-row page and
 keyset cursor remain unchanged. Native Global grant/readback coverage lives in `test/access/realm-claim.test.ts`.
 
 ### Platform governance reach
@@ -716,6 +718,10 @@ that reversal.
 Page and subject receipts make crash recovery and replay idempotent.
 
 ### Private exact-target lifecycle review
+
+The mounted suspension, reinstatement and erasure-status operations advertise their fixed Global Context
+authority to `viewerActions`. This lets Web offer account search before a target has been chosen. A local Context
+cannot advertise those duties. The exact account readers independently check their permissions on every visit.
 
 `POST /v1/accounts/{accountId}/lifecycleReview` (`account.lifecycle_review`) is a bearer-authenticated,
 private/no-store read on the real account route composition. Its empty body reviews exactly one selected account,
@@ -2236,26 +2242,7 @@ Start at route 0 and the zero UUID; release the caller's client between pages an
 - Bound: `O((1 + K) log G + P log R)` with page size `P <= 100` and the existing admitted-key and catalogue caps; statement count is independent of page size for fixed actor evidence. Per id, each key matches at most one current grant and three denial reasons. No ACL enumeration.
 - Growth check: `test/access/growth-resource-authorization-page.test.ts`, two `checkGrowth` series at [1, 8, 64] with warm-ups: growing page size, including the explicit operand, has constant statements and linear rows; growing unrelated accounts, grants and resources at fixed page size has constant rows/statements and logarithmic buffers.
 
-### Installed Global grant review
-
-The ordinary `GET /v1/grants` reader prepares its native owner before the target checkout and forwards the same
-live authoritative time to the owner read. The canonical Global Context has its known `semantic.context` type
-independently of ordinary resource-creation enrollment; the real native Context reader still establishes its
-existence, lifecycle and current disclosure. Other resources require their existing initialization marker.
-
-For Global only, the action picker additionally receives `gate:any` and sorted gate actions from the immutable
-mounted exposure catalogue. Current native actor/client/principal checks decide each exact action. A current
-`gate:any` covers delegation advice for those mounted groups, matching the ordinary grant writer's existing
-exception; it grants no other action or resource. The grant page's current rows use that same advice for revoke.
-The exposure page links to this ordinary screen; configuration-read and open/close authority never imply grant
-authority. Every write retains the original native authorization, anti-amplification, currentness and replay.
-Live Realm grant and account-Realm reads take `realmReadEligibility` through Community's `access-capabilities`
-public entry.
-
-Cost: preparation adds one existing owner preparation for the exact target before checkout. Gate advice adds at
-most G+1 ordinary native checks for the fixed mounted group count G, with the existing K<=1,000 formula bound;
-no members, grant history or route-derived resource rows are enumerated. The existing twenty-row page and
-keyset cursor remain unchanged. Native Global grant/readback coverage lives in `test/access/realm-claim.test.ts`.
+Use the [Global grant review bounds](#installed-global-grant-review) for installed actions and gate checks.
 
 ### Platform governance reach
 

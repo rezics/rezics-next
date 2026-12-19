@@ -409,6 +409,7 @@ test('the mounted Global grant review receives installed gates, covers group del
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   const page = (await response.json()) as { actions: string[]; resource: { id: string; type: string } };
   expect(page.resource).toMatchObject({ id: PLATFORM_RESOURCE.id, type: 'semantic.context' });
+  expect(page.actions).toContain('realm:approve_claim');
   expect(page.actions).toContain('gate:any');
   expect(page.actions).toContain(action);
   const body = {

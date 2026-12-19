@@ -10,7 +10,7 @@ import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { readPublicIdentities, type PublicIdentity } from './account-data.ts';
-import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
+import { PLATFORM_GOVERNANCE_ROLE, PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import { mountedExposureCatalogue } from './gates/visibility.ts';
 import { DEVICE_AUTHORIZATION_GATE, studioFeatureGates } from './gates/catalogue.ts';
 import { createResourcePublicEligibility } from './eligibility.ts';
@@ -123,7 +123,8 @@ export async function readResourceGrants(
     const actionIds = [
       ...new Set([
         ...roleIds.flatMap((id) => [...(catalogue.roles.get(id) ?? [])]),
-        ...(global ? ['gate:any', ...gateActions] : []),
+        // Platform duties are direct permissions on Global. Never offer the bootstrap role as a template.
+        ...(global ? [...(catalogue.roles.get(PLATFORM_GOVERNANCE_ROLE) ?? []), 'gate:any', ...gateActions] : []),
       ]),
     ].sort();
     const checks = new Map(
