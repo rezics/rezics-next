@@ -36,7 +36,7 @@ snapshot=$(mktemp -d "$root/vault-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
 # A scheduler can copy a directory only after the checksum file appears. Never replace an older copy.
 set -- pg_dump --no-password --format=custom --no-owner --no-acl \
     --exclude-table-data=public.vault_sessions --exclude-table-data=public.vault_pairing \
-    --exclude-table-data=public.vault_recovery_requests
+    --exclude-table-data=public.vault_recovery_requests --exclude-table-data=public.vault_emergency_alerts
 if [ "$mode" = compose ]; then
     set -- "$@" -U vault -d vault
 fi
@@ -48,7 +48,7 @@ for relation in vault_profiles vault_devices vaults vault_grants vault_commits v
         exit 1
     fi
 done
-if grep -Eq ' TABLE DATA public vault_(sessions|pairing|recovery_requests) ' "$snapshot/contents"; then
+if grep -Eq ' TABLE DATA public vault_(sessions|pairing|recovery_requests|emergency_alerts) ' "$snapshot/contents"; then
     echo 'Unexpected session data in the archive.' >&2
     exit 1
 fi

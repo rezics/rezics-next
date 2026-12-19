@@ -1,6 +1,7 @@
 import type { Emergency, EmergencyEvent } from '@rezics/vault/protocol';
 import type { input } from './input.ts';
 import { membership } from './history.ts';
+import { queueAlerts } from './alerts.ts';
 import { saveTakeover } from './takeover.ts';
 import { audit, lockVault, person, requireThat, type Query, type Session } from './store.ts';
 
@@ -176,6 +177,8 @@ export async function emergency(s: Session, cmd: Command) {
       }
       break;
   }
+  if (action === 'request' || action === 'claim' || action === 'deny' || action === 'cancel')
+    await queueAlerts(tx, id, action);
   await record(s, row, action);
   return { ok: true };
 }

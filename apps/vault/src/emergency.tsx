@@ -326,6 +326,7 @@ export function EmergencyNotice({ state, settings }: { state: State; settings: (
       if (row.status === 'accepted') return [words.accepted];
     } else {
       if (row.status === 'invited') return [words.invitation];
+      if (row.status === 'granted' && row.role === 'takeover' && !row.completed) return [words.granted];
       if (row.ready) return [words.ready];
     }
     return [];

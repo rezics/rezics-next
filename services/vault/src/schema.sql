@@ -155,9 +155,9 @@ CREATE TABLE IF NOT EXISTS vault_trust (
     device uuid NOT NULL,
     verifier text NOT NULL,
     device_wrap text,
-    CHECK (disabled = (device_wrap IS NULL)),
     proof text NOT NULL,
     disabled boolean NOT NULL DEFAULT false,
+    CHECK (disabled = (device_wrap IS NULL)),
     FOREIGN KEY (profile, device) REFERENCES vault_devices,
     UNIQUE (profile, id)
 );
@@ -169,5 +169,16 @@ CREATE TABLE IF NOT EXISTS vault_takeovers (
     envelope text,
     proof text,
     completed timestamptz,
-    CHECK ((completed IS NULL) = (envelope IS NOT NULL AND proof IS NOT NULL))
+    CHECK ((completed IS NULL) = (envelope IS NOT NULL) AND (envelope IS NULL) = (proof IS NULL))
 );
+
+-- Pending notifications are disposable. A canceled request loses its reminders.
+CREATE TABLE IF NOT EXISTS vault_emergency_alerts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    emergency uuid NOT NULL REFERENCES vault_emergency ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('request','reminder','claim','takeover')),
+    due timestamptz NOT NULL,
+    attempts integer NOT NULL DEFAULT 0,
+    UNIQUE (emergency, kind)
+);
+CREATE INDEX IF NOT EXISTS vault_emergency_alert_due ON vault_emergency_alerts (due);

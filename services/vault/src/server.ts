@@ -23,6 +23,7 @@ import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
 import * as trusted from './trusted.ts';
 import { delegatedAccount, releaseKey, resetByContact } from './takeover.ts';
+import { alertAfterCommit, startAlerts } from './alerts.ts';
 import { clearEmergency, emergency, emergencyAudit, emergencyList } from './emergency.ts';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
@@ -80,7 +81,7 @@ async function authorized<T>(
   request: Request,
   work: (s: Session, identity: Identity, digest: string) => T | Promise<T>,
   body?: unknown,
-  profile?: Profile,
+  scope: 'vault' | 'recovery' | 'request' | Profile = 'vault',
 ): Promise<T> {
   const credentials = await authenticate(request);
   requireThat(credentials, 401);
@@ -91,7 +92,8 @@ async function authorized<T>(
     await db.query('BEGIN');
     const url = new URL(request.url);
     const delegation = credentials.delegation;
-    if (delegation) requireThat(!profile && !/^\/v1\/(?:recovery|takeovers|emergency)(?:\/|$)/.test(url.pathname), 403);
+    if (delegation) requireThat(scope === 'vault', 403);
+    const profile = typeof scope === 'object' ? scope : undefined;
     const account = delegation
       ? await delegatedAccount(tx, delegation, credentials.account, credentials.device)
       : credentials.account;
@@ -105,11 +107,9 @@ async function authorized<T>(
       session.delegated = true;
       identity.account = credentials.account;
     }
-    // Both endpoints are scoped to this exact account-approved session. Neither
-    // can authorize a transfer or change any vault content or password.
-    const locked =
-      request.method === 'POST' && (url.pathname === '/v1/recovery/request' || url.pathname === '/v1/recovery/cancel');
-    if (request.method !== 'GET' && !locked) {
+    // Only the two session-bound calls that create or cancel a request can
+    // run while locked. Authority follows the handler, independently of URL spelling.
+    if (request.method !== 'GET' && scope !== 'request') {
       const signature = request.headers.get('X-Vault-Proof');
       requireThat(signature && signature.length === 88, 403);
       const message = await mutationMessage(session.device, request.method, url.pathname + url.search, body);
@@ -117,6 +117,7 @@ async function authorized<T>(
     }
     const result = await work(session, identity, credentials.digest);
     await db.query('COMMIT');
+    if (scope === 'recovery' && session.changed.size) alertAfterCommit();
     for (const listener of subscribers) {
       if (!session.changed.has(listener.actor)) continue;
       if (session.revokedDevice === listener.device) listener.close();
@@ -134,6 +135,14 @@ async function authorized<T>(
   } finally {
     db.release(discard);
   }
+}
+
+function recoveryCall<T>(
+  request: Request,
+  work: (s: Session, identity: Identity, digest: string) => T | Promise<T>,
+  body?: unknown,
+) {
+  return authorized(request, work, body, 'recovery');
 }
 
 function devices(s: Session) {
@@ -182,41 +191,48 @@ const app = new Elysia()
       emergency: s.delegated ? [] : await emergencyList(s),
     })),
   )
-  .post('/v1/emergency', ({ request, body }) => authorized(request, (s) => emergency(s, input.emergency(body)), body))
+  .post('/v1/emergency', ({ request, body }) => recoveryCall(request, (s) => emergency(s, input.emergency(body)), body))
   .get('/v1/emergency/audit', ({ request, query }) =>
-    authorized(request, (s) => emergencyAudit(s, query.before === undefined ? null : input.count(query.before))),
+    recoveryCall(request, (s) => emergencyAudit(s, query.before === undefined ? null : input.count(query.before))),
   )
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
   .get('/v1/recovery/trust/:id', ({ request, params }) =>
-    authorized(request, (s, _, digest) => trusted.deviceWrap(s, input.id(params.id), digest)),
+    recoveryCall(request, (s, _, digest) => trusted.deviceWrap(s, input.id(params.id), digest)),
   )
-  .put('/v1/recovery/trust', ({ request, body }) => authorized(request, (s, i) => trusted.enroll(s, i, body), body))
+  .put('/v1/recovery/trust', ({ request, body }) => recoveryCall(request, (s, i) => trusted.enroll(s, i, body), body))
   .delete('/v1/recovery/trust/:id', ({ request, params }) =>
-    authorized(request, (s) => trusted.disable(s, input.id(params.id))),
+    recoveryCall(request, (s) => trusted.disable(s, input.id(params.id))),
   )
   .post('/v1/recovery/request', ({ request, body }) =>
-    authorized(request, (s, _, digest) => trusted.ask(s, digest, body), body),
+    authorized(request, (s, _, digest) => trusted.ask(s, digest, body), body, 'request'),
   )
   .post('/v1/recovery/cancel', ({ request, body }) =>
-    authorized(request, (s, _, digest) => trusted.cancel(s, input.id((body as { id?: unknown })?.id), digest), body),
+    authorized(
+      request,
+      (s, _, digest) => trusted.cancel(s, input.id((body as { id?: unknown })?.id), digest),
+      body,
+      'request',
+    ),
   )
   .get('/v1/recovery/request/:id', ({ request, params }) =>
-    authorized(request, async (s, _, digest) => ({ delivery: await trusted.delivery(s, input.id(params.id), digest) })),
+    recoveryCall(request, async (s, _, digest) => ({
+      delivery: await trusted.delivery(s, input.id(params.id), digest),
+    })),
   )
   .delete('/v1/recovery/request/:id', ({ request, params }) =>
-    authorized(request, (s) => trusted.cancel(s, input.id(params.id))),
+    recoveryCall(request, (s) => trusted.cancel(s, input.id(params.id))),
   )
   .put('/v1/recovery/request/:id', ({ request, params, body }) =>
-    authorized(request, (s, i) => trusted.approve(s, i, input.id(params.id), body), body),
+    recoveryCall(request, (s, i) => trusted.approve(s, i, input.id(params.id), body), body),
   )
   .post('/v1/recovery/request/:id/complete', ({ request, params, body }) =>
-    authorized(request, (s, _, digest) => trusted.complete(s, input.id(params.id), digest, body), body),
+    recoveryCall(request, (s, _, digest) => trusted.complete(s, input.id(params.id), digest, body), body),
   )
   .post('/v1/takeovers/:id', ({ request, params, body }) =>
-    authorized(request, (s) => releaseKey(s, input.id(params.id)), body),
+    recoveryCall(request, (s) => releaseKey(s, input.id(params.id)), body),
   )
   .put('/v1/takeovers/:id/key', ({ request, params, body }) =>
-    authorized(request, (s) => resetByContact(s, input.id(params.id), body), body),
+    recoveryCall(request, (s) => resetByContact(s, input.id(params.id), body), body),
   )
   .put('/v1/profile', ({ request, body }) => authorized(request, (_, identity) => identity, body, input.profile(body)))
   .put('/v1/profile/key', ({ request, body }) =>
@@ -343,6 +359,7 @@ async function start() {
     return;
   }
   await lease.query('COMMIT');
+  startAlerts(pool);
   app.listen({
     hostname: process.env.VAULT_HOST ?? '127.0.0.1',
     port: Number(process.env.PORT ?? 8080),

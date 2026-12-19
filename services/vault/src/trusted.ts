@@ -154,6 +154,9 @@ export async function delivery(s: Session, id: string, digest: string): Promise<
 
 export async function complete(s: Session, id: string, digest: string, body: unknown) {
   const { previous, wrappedKey } = input.key(body);
+  // Serialize competing completions before locking one request. A password
+  // update invalidates every outstanding request in the same transaction.
+  await s.tx.rows('SELECT id FROM vault_profiles WHERE id=$1 FOR NO KEY UPDATE', s.actor);
   requireThat(await delivery(s, id, digest), 409);
   // Locking the approving enrollment above serializes this decision with revocation.
   requireThat(

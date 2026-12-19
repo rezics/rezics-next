@@ -389,8 +389,19 @@ export async function synchronize(
   // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
-  const { profile: identity, devices, directories: known, recovery, emergency } = await api.request<SyncOverview>('/sync');
+  const {
+    profile: identity,
+    devices,
+    directories: known,
+    recovery,
+    emergency,
+  } = await api.request<SyncOverview>('/sync');
   await syncPassword(next, identity, api, unlocked);
+  if (
+    next.trust?.server === api.server &&
+    !recovery.trusted.some((t) => t.device === next.device && t.id === next.trust!.id)
+  )
+    delete next.trust;
   next.emergency = emergency;
   const noticesChanged = JSON.stringify(source.emergency ?? []) !== JSON.stringify(emergency ?? []);
   // Surface requests even when a later vault download stalls or fails.
@@ -460,6 +471,7 @@ export async function synchronize(
   if (!failures.length) next.lastSync = new Date().toISOString();
   const dirty =
     (noticesChanged && !onEmergency) ||
+    source.trust !== next.trust ||
     source.passwordChange !== next.passwordChange ||
     source.profile?.wrappedKey !== profile.wrappedKey ||
     next.replicas.length !== source.replicas.length ||

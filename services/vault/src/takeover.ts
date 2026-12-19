@@ -1,4 +1,5 @@
 import { delegationProof, replacementProof, takeoverContext, type Profile } from '@rezics/vault/protocol';
+import { queueAlerts } from './alerts.ts';
 import { input } from './input.ts';
 import { person, requireThat, rewrap, verifySignature, type Session, type Query } from './store.ts';
 
@@ -80,6 +81,7 @@ export async function resetByContact(s: Session, id: string, body: unknown) {
     'UPDATE vault_takeovers SET completed=clock_timestamp(), envelope=NULL,proof=NULL WHERE emergency=$1',
     id,
   );
+  await queueAlerts(s.tx, id, 'takeover');
   await audit(s, id, 'takeover');
   s.changed.add(s.actor);
   return { ok: true };

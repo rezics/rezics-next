@@ -29,7 +29,7 @@ async function listen(listener) {
 
 export const browserOptions = { executablePath: process.env.VAULT_CHROMIUM, headless: true };
 
-export async function fixture(run, startAuthority, origins = []) {
+export async function fixture(run, startAuthority, origins = [], alerts) {
   const base = join(root, '.temp');
   mkdirSync(base, { recursive: true });
   const workspace = mkdtempSync(join(base, 'vault-'));
@@ -47,6 +47,7 @@ export async function fixture(run, startAuthority, origins = []) {
   const exec = (bin, ...args) =>
     execFileSync(bin, args, { env, cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const sql = (command) => exec('psql', '-XAt', '--set=ON_ERROR_STOP=1', '-c', command).trim();
+  const relayKey = randomBytes(32).toString('base64url');
   const key = randomBytes(32).toString('base64url');
   let api,
     site,
@@ -86,6 +87,19 @@ export async function fixture(run, startAuthority, origins = []) {
     database = true;
     site = await listen((req, res) => {
       const path = new URL(req.url, 'http://localhost').pathname;
+      if (alerts && path === '/notify' && req.headers.authorization === 'Bearer ' + relayKey) {
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+        });
+        req.on('end', () => {
+          const event = JSON.parse(body);
+          assert.equal(req.headers['idempotency-key'], event.id);
+          alerts.push(event);
+          res.writeHead(204).end();
+        });
+        return;
+      }
       const asset = path === '/' ? '/index.html' : path;
       if (!/^\/(index\.html|sw\.js|assets\/[a-zA-Z0-9_.-]+)$/.test(asset)) return res.writeHead(404).end();
       try {
@@ -108,6 +122,7 @@ export async function fixture(run, startAuthority, origins = []) {
       PORT: port,
       VAULT_ORIGINS: [url, ...origins].join(','),
       ...(authority?.env ?? { VAULT_WEBSITE: url, VAULT_PAIRING_SECRET: key }),
+      ...(alerts ? { VAULT_ALERT_URL: url + '/notify', VAULT_ALERT_SECRET: relayKey } : {}),
       VAULT_JOURNAL: journal,
       DATABASE_URL: 'postgresql://fixture@localhost/' + env.PGDATABASE + '?host=' + encodeURIComponent(workspace),
     });
@@ -139,7 +154,7 @@ export async function fixture(run, startAuthority, origins = []) {
     function backup() {
       return exec(join(server, 'scripts/backup.sh'), 'postgres', workspace).trim();
     }
-    async function recover(snapshot) {
+    async function recover(snapshot, inspect) {
       await stop();
       exec('createdb', 'recovered');
       env.PGDATABASE = 'recovered';
@@ -153,14 +168,19 @@ export async function fixture(run, startAuthority, origins = []) {
         env.PGDATABASE,
         join(snapshot, 'vault.dump'),
       );
-      // Prove this snapshot still contains the item and sharing grant before replay.
-      assert.equal(sql('SELECT count(*) FROM vault_erasures'), '0');
-      assert.equal(sql('SELECT count(*) FROM vault_grants'), '2');
-      assert.equal(
-        sql('SELECT count(*) FROM vault_revisions WHERE is_head AND ciphertext IS NOT NULL AND vault<>item'),
-        '1',
-      );
+      if (inspect) inspect(sql);
+      else {
+        // Prove this snapshot still contains the item and sharing grant before replay.
+        assert.equal(sql('SELECT count(*) FROM vault_erasures'), '0');
+        assert.equal(sql('SELECT count(*) FROM vault_grants'), '2');
+        assert.equal(
+          sql('SELECT count(*) FROM vault_revisions WHERE is_head AND ciphertext IS NOT NULL AND vault<>item'),
+          '1',
+        );
+      }
       assert.equal(sql('SELECT count(*) FROM vault_sessions'), '0');
+      assert.equal(sql('SELECT count(*) FROM vault_emergency_alerts'), '0');
+      assert.equal(sql('SELECT count(*) FROM vault_recovery_requests'), '0');
       const result = execFileSync('bun', [join(server, 'src/server.ts')], {
         cwd: workspace,
         env: { ...apiEnv(), VAULT_RECOVER: '1' },

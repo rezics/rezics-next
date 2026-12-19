@@ -29,6 +29,6 @@ CREATE TABLE IF NOT EXISTS vault_recovery_requests (
     FOREIGN KEY (profile,device) REFERENCES vault_devices,
     FOREIGN KEY (profile,authority) REFERENCES vault_trust(profile,id),
     UNIQUE (profile,device),
-    CHECK ((authority IS NULL) = (envelope IS NULL AND proof IS NULL))
+    CHECK ((authority IS NULL) = (envelope IS NULL) AND (envelope IS NULL) = (proof IS NULL))
 );
 CREATE INDEX IF NOT EXISTS vault_session_expiry ON vault_sessions (expires);
