@@ -438,7 +438,6 @@ type ClientApp = Elysia<
           | 'hostedCatalogues'
           | 'knowledge'
           | 'accounts'
-          | 'platform'
           | 'paymentMethods'
           | 'realms'
         > & {
@@ -454,7 +453,6 @@ type ClientApp = Elysia<
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
           accounts: ConversationAccounts<KnowledgePortabilityAccounts<InstalledPreferenceRoutes>>;
-          platform: import('./staff-audit.ts').StaffAuditRoutes<Routes['platform']>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

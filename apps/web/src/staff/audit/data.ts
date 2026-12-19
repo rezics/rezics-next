@@ -92,7 +92,7 @@ export async function loadAudit(
       response.status !== 200 ||
       response.error ||
       !v.is(pageSchema, page) ||
-      page.items.length > (query.limit ?? 20) ||
+      page.items.length > Number(query.limit ?? 20) ||
       page.next === query.cursor ||
       page.items.some(
         (item) =>
