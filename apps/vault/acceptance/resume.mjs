@@ -105,17 +105,25 @@ await fixture(async (ctx) => {
   }
 
   const previous = arrivals;
-  await session.send('Page.setWebLifecycleState', { state: 'frozen' });
+  // Playwright keeps its pages active. Drive the document events directly and verify
+  // that the client cancels the real HTTP stream before the remote write.
+  const cancelled = Promise.withResolvers();
+  const oldStream = stream;
+  session.on('Network.loadingFailed', ({ requestId, canceled }) => {
+    if (requestId === oldStream && canceled) cancelled.resolve();
+  });
+  await peer.evaluate(() => document.dispatchEvent(new Event('freeze')));
   try {
+    await bounded(cancelled.promise, 'The client left its stream open during freeze');
     await edit('Edited while frozen');
+    assert.equal(arrivals, previous);
   } finally {
-    await session.send('Page.setWebLifecycleState', { state: 'active' });
+    await peer.evaluate(() => document.dispatchEvent(new Event('resume')));
   }
-  await peer.bringToFront();
   await row('Edited while frozen').click();
   await shown(peer, 'Synced');
   assert.ok(arrivals > previous);
-  console.info('Passed · browser freeze and resume replaced the stream and caught up');
+  console.info('Passed · document freeze and resume events replaced the stream and caught up');
 
   const suspend = async () => {
     assert.ok(
@@ -146,8 +154,8 @@ await fixture(async (ctx) => {
 
   await peer.context().setOffline(true);
   await click(dialog(peer), 'Save');
-  await row(draft).waitFor();
-  await click(peer, 'History');
+  await peer.getByRole('heading', { name: draft, exact: true }).waitFor();
+  await peer.getByRole('combobox', { name: 'View' }).selectOption('history');
   const commits = peer.locator('select').filter({ has: peer.locator('option', { hasText: '#5 ·' }) });
   const cutoff = await peer.evaluate(() =>
     new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, -1),

@@ -32,14 +32,16 @@ await withExtension(async ({ context, url, origin, restart }) => {
       const web = await ctx.browser.newPage();
       web.setDefaultTimeout(15000);
       await web.goto(ctx.url);
-      await web.waitForFunction(
-        async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
-      );
+      await field(web, 'New master password').waitFor();
+      await web.evaluate(() => navigator.serviceWorker.ready.then(() => true));
       await web.context().setOffline(true);
-      const shell = await web.reload();
-      assert.ok(shell?.fromServiceWorker(), 'The web client must open from its installed shell.');
       await onboard(web);
       await save(web, title);
+      await click(web, 'Lock');
+      const shell = await web.reload();
+      assert.ok(shell?.fromServiceWorker(), 'The web client must open from its installed shell.');
+      await unlock(web);
+      await read(web, { name: title, value: secret });
       await web.context().setOffline(false);
       await click(web, 'Settings');
       await pair(web, ctx, account);
