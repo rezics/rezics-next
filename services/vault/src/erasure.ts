@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { authorization, type Destruction } from '@rezics/vault/protocol';
+import { clearEmergency } from './emergency.ts';
 import { audit, lockVault, requireThat, verifySignature, type Query, type Session } from './store.ts';
 
 type Receipt = { request: Destruction; signature: string; owner: string; device: string; destroyKey: string };
@@ -47,6 +48,7 @@ async function apply(s: Session, entry: Receipt) {
   );
   await audit(s, vault, 'destroy-' + kind, target);
   if (kind === 'vault') {
+    await clearEmergency(s.tx, { ...s, vault });
     await s.tx.rows('DELETE FROM vault_commits WHERE vault=$1', vault);
     await s.tx.rows('DELETE FROM vault_grants WHERE vault=$1', vault);
     await s.tx.rows('UPDATE vaults SET destroyed=true,epoch=epoch+1 WHERE id=$1', vault);

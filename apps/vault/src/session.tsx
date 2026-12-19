@@ -25,6 +25,7 @@ import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
+import { EmergencyNotice } from './emergency';
 import { group } from './model';
 import { access, items, syncLabel, text, timeline } from './messages';
 
@@ -142,6 +143,7 @@ function Manager({ state, initialPage }: { state: State; initialPage: Page }) {
         </div>
         <Failure message={state.error || error} />
         {state.passwordChange && <PasswordNotice state={state} />}
+        <EmergencyNotice state={state} settings={() => setPage('settings')} />
         <Autofill state={state} />
       </header>
       <div className="grid min-h-0 min-w-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
@@ -206,7 +208,7 @@ function Manager({ state, initialPage }: { state: State; initialPage: Page }) {
         </aside>
         <main key={view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
           {active === 'settings' ? (
-            <Settings state={state} />
+            <Settings state={state} openVault={switchVault} />
           ) : !view && state.signedIn && !state.lastSync ? (
             <EmptyState
               title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}

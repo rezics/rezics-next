@@ -17,15 +17,40 @@ function bytes(size: number) {
 const key = bytes(32);
 const wrappedKey = bytes(88);
 const box = bytes(112);
+const person = {
+  id: uuid,
+  publicKey: key,
+  signingKey: key,
+};
 const member = T.Object(
   {
-    id: uuid,
-    publicKey: key,
-    signingKey: key,
+    ...person,
     proof: bytes(64),
     item: T.Union([uuid, T.Null()]),
     write: T.Boolean(),
     history: T.Boolean(),
+  },
+  closed,
+);
+const envelopes = {
+  head: counter,
+  epoch: counter,
+  boxes: T.Array(T.Object({ revision: uuid, box }, closed)),
+};
+const emergencyGrant = T.Object(
+  {
+    member: T.Object(
+      {
+        ...person,
+        proof: bytes(64),
+        emergency: uuid,
+        item: T.Null(),
+        write: T.Literal(false),
+        history: T.Literal(false),
+      },
+      closed,
+    ),
+    ...envelopes,
   },
   closed,
 );
@@ -113,17 +138,48 @@ export const input = {
     for (const batch of result.batches) validateBatch(batch);
     return result;
   },
-  grant: validate(
+  grant: validate(Compile(T.Object({ member, ...envelopes }, closed))),
+  emergency: validate(
     Compile(
-      T.Object(
-        {
-          member,
-          head: counter,
-          epoch: counter,
-          boxes: T.Array(T.Object({ revision: uuid, box }, closed)),
-        },
-        closed,
-      ),
+      T.Union([
+        T.Object(
+          {
+            id: uuid,
+            action: T.Literal('invite'),
+            role: T.Union([T.Literal('read'), T.Literal('takeover')]),
+            contact: T.Object(person, closed),
+            vault: T.Union([uuid, T.Null()]),
+            delay: T.Union([T.Literal(7), T.Literal(14), T.Literal(30)]),
+          },
+          closed,
+        ),
+        T.Object(
+          {
+            id: uuid,
+            version: counter,
+            action: T.Literal('confirm'),
+            grant: T.Optional(emergencyGrant),
+            transfer: T.Optional(T.Object({ box, proof: bytes(64) }, closed)),
+          },
+          closed,
+        ),
+        T.Object(
+          {
+            id: uuid,
+            version: counter,
+            action: T.Union([
+              T.Literal('accept'),
+              T.Literal('decline'),
+              T.Literal('revoke'),
+              T.Literal('request'),
+              T.Literal('cancel'),
+              T.Literal('deny'),
+              T.Literal('claim'),
+            ]),
+          },
+          closed,
+        ),
+      ]),
     ),
   ),
   destroy: validate(Compile(T.Object({ request: destruction, signature: bytes(64) }, closed))),

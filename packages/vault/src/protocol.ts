@@ -3,6 +3,7 @@
 export type Profile = { signingKey: string; id: string; publicKey: string; wrappedKey: string; recovery: string };
 export type Identity = Profile & { account: string };
 export type Member = {
+  emergency?: string;
   signingKey: string;
   proof?: string;
   id: string;
@@ -17,6 +18,8 @@ export type Directory = {
   epoch: number;
   head: number;
   members: Member[];
+  // Writers include these owner-signed recipients when sealing future edits. They have no access yet.
+  standby?: Member[];
   destroyKey: string;
 };
 export type Envelope = { recipient: string; box: string };
@@ -47,10 +50,35 @@ export const authorization = (d: Destruction) =>
   JSON.stringify(['rezics-vault-destroy-v1', d.id, d.vault, d.head, d.kind, d.target]);
 export type DeviceLabel = { ciphertext: string; box: string };
 export type Device = { id: string; lastSeen: string; revoked: boolean; label: DeviceLabel | null };
-export type SyncOverview = { profile: Identity; directories: Directory[]; devices: Device[] };
+export type EmergencyTerms = {
+  role: 'read' | 'takeover';
+  vault: string | null;
+  delay: number;
+};
+export type Emergency = EmergencyTerms & {
+  id: string;
+  owner: string;
+  contact: string;
+  peer: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
+  status: 'invited' | 'accepted' | 'confirmed' | 'requested' | 'granted';
+  version: number;
+  requested: string | null;
+  deadline: string | null;
+  ready: boolean;
+};
+export type EmergencyAction = 'accept' | 'confirm' | 'request' | 'cancel' | 'deny' | 'claim' | 'revoke' | 'decline';
+export type EmergencyEvent = Pick<Emergency, 'owner' | 'contact' | 'delay' | 'vault'> & {
+  seq: number;
+  emergency: string;
+  action: string;
+  actor: string | null;
+  device: string | null;
+  recorded: string;
+};
+export type SyncOverview = { profile: Identity; directories: Directory[]; devices: Device[]; emergency: Emergency[] };
 export function grantMessage(vault: string, owner: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>, member: Member) {
   return JSON.stringify([
-    'rezics-vault-grant-v1',
+    ...(member.emergency ? ['rezics-vault-emergency-grant-v1', member.emergency] : ['rezics-vault-grant-v1']),
     vault,
     owner.id,
     owner.publicKey,

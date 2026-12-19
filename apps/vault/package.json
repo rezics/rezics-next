@@ -24,6 +24,7 @@
     "acceptance:history": "node acceptance/history.mjs",
     "acceptance:transfer": "node acceptance/transfer.mjs",
     "acceptance:team": "node acceptance/team.mjs",
+    "acceptance:emergency": "node acceptance/emergency.mjs",
     "acceptance:certificate": "node acceptance/certificate.mjs",
     "acceptance:extension-sync": "xvfb-run -a node acceptance/extension-sync.mjs",
     "acceptance:extension": "xvfb-run -a node acceptance/extension.mjs",

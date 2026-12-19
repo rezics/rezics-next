@@ -1,4 +1,4 @@
-import type { Device, Directory, Member } from './protocol';
+import type { Device, Directory, Emergency, EmergencyAction, EmergencyEvent, EmergencyTerms, Member } from './protocol';
 import type { Profile } from './protocol';
 export * from './protocol';
 export type Recipient = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
@@ -89,6 +89,7 @@ export type State = {
   transfer?: Transfer;
   pending: number;
   devices: KnownDevice[];
+  emergency?: Emergency[];
 };
 export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
 export interface Client {
@@ -121,6 +122,9 @@ export interface Client {
   // undefined items -> restore entire vault. pass observed current head ids for stale preview guard
   restore(vault: string, momentId: string, expected: string[], items?: string[]): Promise<void>;
   person(id: string): Promise<Recipient>;
+  inviteEmergency(contact: Recipient, terms: EmergencyTerms): Promise<void>;
+  emergency(row: Emergency, action: EmergencyAction, password?: string): Promise<void>;
+  emergencyAudit(before?: number): Promise<EmergencyEvent[]>;
   grant(vault: string, member: Member): Promise<void>;
   revoke(vault: string, recipient: string, item: string | null): Promise<void>;
   destroy(vault: string, kind: 'revision' | 'item' | 'vault', target: string, code: string): Promise<void>;

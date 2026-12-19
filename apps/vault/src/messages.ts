@@ -139,6 +139,76 @@ export const access = {
   targetChanged: 'The vault changed. Close this window and review the latest version.',
 };
 
+export const emergency = {
+  title: 'Emergency access',
+  introduction:
+    'Optional. Choose someone on this server, wait for them to accept, then confirm with your master password.',
+  inactive: 'No emergency contacts set up.',
+  offline: 'Connect to the same server as your contact to manage emergency access.',
+  notice: 'Vault shows requests here when you sync. Check this app regularly. Disconnecting won’t stop the timer.',
+  invite: 'Invite emergency contact',
+  recipient: 'Contact profile ID',
+  owner: 'Owner profile ID',
+  self: 'Choose someone other than yourself.',
+  role: 'Emergency role',
+  read: 'Read one vault',
+  takeover: 'Take over entire profile',
+  delay: 'Waiting period',
+  days: (n: number) => n + ' days',
+  select: 'Choose a vault you own',
+  review: 'Review invitation',
+  send: 'Send invitation',
+  compare: 'Compare both keys with the other person through a separate channel.',
+  caution: {
+    read: 'After release, the contact can view and copy current and future items in this vault. Emergency access gives no editing rights. Other shares stay in effect.',
+    takeover:
+      'After release, the contact can reset the master password and act as the owner across the entire synced profile. This includes private vaults, shared items and history. Revocation cannot recall a released profile key.',
+  },
+  status: {
+    invited: 'Awaiting acceptance',
+    accepted: 'Awaiting owner confirmation',
+    confirmed: 'Ready for requests',
+    requested: 'Access requested',
+    granted: 'Access granted',
+  },
+  action: {
+    accept: 'Accept invitation',
+    confirm: 'Confirm contact',
+    request: 'Request access',
+    cancel: 'Cancel request',
+    deny: 'Deny request',
+    claim: 'Claim access',
+    revoke: 'Revoke emergency access',
+    decline: 'Decline invitation',
+  },
+  help: {
+    accept: 'The owner must confirm before you can request access.',
+    confirm:
+      'This enables requests. The server holds encrypted keys until the contact claims access after the waiting period.',
+    request: 'The owner will see your request in Vault and can deny it or revoke access.',
+    cancel: 'This stops the timer. A new request starts a full waiting period.',
+    deny: 'This stops the timer. Revoke emergency access to prevent a new request.',
+    claim: 'This releases access now. The owner will see the change in Vault.',
+    revoke:
+      'This ends the arrangement and stops future delivery through it. Anything already copied stays with the contact.',
+    decline: 'This removes the arrangement. Only a new invitation can start it again.',
+  },
+  leave: 'Remove myself',
+  requested: 'Requested',
+  available: 'Earliest release',
+  ready: 'Ready to claim',
+  open: 'Open vault',
+  pending: 'Emergency access requested',
+  granted: 'Emergency access granted',
+  takeoverGranted: 'A contact can now take over your entire profile.',
+  invitation: 'Emergency contact invitation',
+  accepted: 'Confirm your emergency contact',
+  manage: 'Review emergency access',
+  log: 'Emergency activity',
+  load: 'Load emergency activity',
+  settings: 'Emergency access · Manage in Settings',
+};
+
 export const items = {
   all: 'All items',
   otp: 'Authenticator',
