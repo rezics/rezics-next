@@ -35,14 +35,16 @@ after the family has checked the document identity and spoiler threshold. Detail
 source controls and the full facts destination. The profile never opens a second copy below the tabs.
 
 Overview previews six qualified credits per group. More expands the current group and Sources exposes its
-inspection controls. Works retains exact credit visits and keyboard return. The Character page leaves
+inspection controls. See all opens the matching inverse Works role, including voice performances.
+Credit returns use that role's native node and validate the original assertion in the fresh window.
+Works retains exact credit visits and keyboard return. The Character page leaves
 appearance lists and contextual performances with the work previews and shared connections window.
 Discussion follows the native work groups. The Subject projection keeps the original read plans, stream
 order, Context, qualifiers, counts and continuation.
 
 Person leads with biography, occupations and working languages; Character keeps admitted identity and traits
 separate from appearances and qualified cast credits; Organization leads with authored history and partial dates
-before its directed organizational relations. Measurements, identifiers, supplied names, editorial destinations
+beside the first directed relationship with readable, disclosed targets. Other relationships remain in Details. Measurements, identifiers, supplied names, editorial destinations
 and provenance remain mounted in Details. Returning from a native fact inspection reopens a collapsed ancestor
 before restoring its surviving opener. Missing or withheld biographies never borrow supplied prose from
 another record. Sparse optional groups stay out of primary reading; requested unsupported Person fields remain named in Details.

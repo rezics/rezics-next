@@ -97,6 +97,13 @@ test('all eight locales read identity, context, one native biography, works and 
       expect(positions).toEqual([...positions].sort((a, b) => a - b));
       expect(html.split(biography[family])).toHaveLength(2);
       expect(html).toContain('The Harbour Letters');
+      if (family === 'person') {
+        expect(html).toContain('/works?node=credit-schema-director#credit-schema-director');
+        expect(html).toContain('/works?node=credit-wdt-P725#credit-wdt-P725');
+        expect(html).toContain(`/subjects/${peopleReadingIds.character}/`);
+      }
+      if (family === 'organization')
+        expect(html).toContain('/works?node=credit-schema-productionCompany#credit-schema-productionCompany');
       expect(html).toContain('How do the harbour stories connect?');
       expect(html).toContain('data-slot="people-profile-details"');
       expect(html).toContain(`/media/${peopleReadingPortraitIds[family]}/webp-`);

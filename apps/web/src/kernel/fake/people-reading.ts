@@ -387,7 +387,13 @@ function relationWindow(
           summary: current ? summary(current, locale) : null,
           statement: inverse ? row.id : row,
           assertion: row,
-          related: owner.related,
+          related: Object.fromEntries(
+            [row, ...row.qualifiers].flatMap((part) => {
+              const key = part.value.type === 'value' ? part.value.content : undefined;
+              const subject = typeof key === 'string' && Object.hasOwn(owner.related, key) && fixture.subjects.get(key);
+              return subject ? [[subject.subject.id, summary(subject, locale)]] : [];
+            }),
+          ),
         },
       ];
     });

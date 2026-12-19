@@ -49,7 +49,8 @@ import { CreditList } from './credit-directory';
 import { CoverCarousel } from '@rezics/ui/cover-carousel';
 import { CoverList, ItemCard } from './cover-list';
 import { creditAssertion, creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
-import { listView, readerViewLabel } from './views';
+import { listView, profileWorkStream, readerViewLabel } from './views';
+import { subjectStreamHref } from './subject-streams';
 import { RelationStream } from './relation-stream';
 import { qualifiedNotes, type QualifiedNote } from '../../subject/qualified-relations';
 import { relationPreviewCount } from './subject-relations-preview';
@@ -599,7 +600,17 @@ function LinkSection(
         isRecord(section.body.subject.statements) &&
         typeof props.property === 'string' &&
         Object.hasOwn(section.body.subject.statements, props.property));
-  const currentCreditVisit = creditVisit(value, id, section, view);
+  const workStream =
+    value.readingView === 'overview' &&
+    !value.account &&
+    !forward &&
+    section.read.kind === 'links' &&
+    section.read.property === props.property
+      ? profileWorkStream(value.subjectType, section.read.property)
+      : undefined;
+  const destination = workStream ? 'works' : view;
+  const href = viewHref(value, destination, propertyView);
+  const currentCreditVisit = creditVisit(value, workStream ?? id, section, destination);
   return (
     <Preview
       slot={slot}
@@ -608,7 +619,7 @@ function LinkSection(
       titleLang={text.text ? text.lang : undefined}
       count={listed.count}
       more={props.paged !== true && (listed.more ?? hasMore(listed.count, listed.items.length))}
-      href={viewHref(value, view, propertyView)}
+      href={workStream && href ? subjectStreamHref(href, workStream) : href}
       locale={value.locale}
     >
       {listed.items.length === 0 && (

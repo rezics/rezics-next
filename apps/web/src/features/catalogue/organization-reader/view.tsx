@@ -568,6 +568,22 @@ function OrganizationFacts({
           .filter((field) => read.release.properties[field.id]?.datatype === 'document' && field.facts.length)
           .slice(0, 1),
         ...fields.filter((field) => field.kind === 'dates' && field.facts.length).slice(0, 3),
+        ...fields
+          .filter(
+            (field) =>
+              field.kind === 'relations' &&
+              field.facts.length > 0 &&
+              field.facts.every((fact) => {
+                const id = fact.value.type === 'value' ? fact.value.content : undefined;
+                return (
+                  typeof id === 'string' &&
+                  Object.hasOwn(read.public.related, id) &&
+                  pickText(read.public.related[id]?.labels ?? {}, locale).text.trim() &&
+                  spoilerLevel(fact) <= preferences.spoilerLevel
+                );
+              }),
+          )
+          .slice(0, 1),
       ]
     : fields.filter(
         (field) =>
@@ -706,7 +722,7 @@ function OrganizationFacts({
     <ReadingOverviewContext.Provider value={page}>
       {primary.filter((field) => field.kind === 'history').map(renderField)}
       {primary.some((field) => field.kind !== 'history') && (
-        <div className="grid min-w-0 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-3 lg:grid-cols-3">
           {primary.filter((field) => field.kind === 'dates').map(renderField)}
           {primary.filter((field) => field.kind === 'relations').map(renderField)}
         </div>
