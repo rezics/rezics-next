@@ -27,6 +27,7 @@ export function RealmLeaveRecovery({
   onRetry: () => void;
 }) {
   const headingId = useId();
+  const checkHintId = useId();
   const [reviewAccess, setReviewAccess] = useState(false);
   const refused = recovery.kind === 'refused';
   return (
@@ -57,6 +58,7 @@ export function RealmLeaveRecovery({
           <Button
             type="button"
             variant={refused ? 'default' : 'outline'}
+            aria-describedby={refused ? checkHintId : undefined}
             className="ui-control text-start"
             disabled={busy}
             onClick={onCheck}
@@ -82,6 +84,7 @@ export function RealmLeaveRecovery({
               {recovery.ownerReason === 'last-owner' ? m.realm_leave_owner_required() : m.realm_leave_owner_policy()}
             </p>
           ) : null}
+          {refused ? <p id={checkHintId}>{m.realm_leave_check_before_retry_help()}</p> : null}
           {check ? (
             <p role="status">
               {check === 'checking'

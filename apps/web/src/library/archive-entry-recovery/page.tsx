@@ -7,7 +7,7 @@ import { ImportBatchItem, ImportBatchList } from '../../features/import-review/b
 import { ImportFileField } from '../../features/import-review/file-field';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
@@ -123,6 +123,8 @@ export function ArchiveEntryRecoveryView({
 }) {
   const [, render] = useState(0);
   const workspace = useRef<HTMLElement>(null);
+  const pruneHelpId = useId();
+  const cancelHelpId = useId();
   const focusSequence = useRef(0);
   const [confirmation, setConfirmation] = useState<unknown>(null);
   const [focusIntent, setFocusIntent] = useState<FocusIntent | null>(null);
@@ -271,15 +273,16 @@ export function ArchiveEntryRecoveryView({
           ) : null}
         </>
       ) : null}
-      <p>{m.library_archive_entry_cancel_help()}</p>
+      <p id={cancelHelpId}>{m.library_archive_entry_cancel_help()}</p>
       <Button
         type="button"
         variant="outline"
         className={control}
         disabled={phase === 'cancelling' && busy}
+        aria-describedby={cancelHelpId}
         onClick={() => act(journey!.cancel())}
       >
-        {m.library_archive_entry_cancel()}
+        {phase === 'cancelling' && !busy ? m.library_retry_cancellation() : m.library_archive_entry_cancel()}
       </Button>
     </section>
   );
@@ -937,15 +940,19 @@ export function ArchiveEntryRecoveryView({
     <>
       {(hasUpload || state?.results) && !terminal && !locked ? operation : null}
       {phase === 'expired' && (
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={busy}
-          onClick={() => act(journey!.prune())}
-        >
-          {m.library_archive_entry_prune()}
-        </Button>
+        <div className="min-w-0 space-y-2">
+          <p id={pruneHelpId} className="text-sm">{m.library_archive_entry_prune_help()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            aria-describedby={pruneHelpId}
+            disabled={busy}
+            onClick={() => act(journey!.prune())}
+          >
+            {m.library_archive_entry_prune()}
+          </Button>
+        </div>
       )}
       {(phase === 'complete' || phase === 'cancelled' || phase === 'expired') && live ? (
         <Button

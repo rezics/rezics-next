@@ -54,7 +54,7 @@ editing. Preview the copy and choose **Use as unsaved body**. This replaces the 
 images, keeping the current title, licence and Subject references. Review the result before saving.
 Use a plain text copy for bodies over 1 MiB or with unsupported links, media or references.
 
-After changing a placement, **Find the last edited chapter in this draft** looks up that occurrence
+After changing a placement, **Find last edited chapter** looks up that occurrence
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
 Confirming removes just that occurrence from the draft. Earlier releases keep their original outlines.
 

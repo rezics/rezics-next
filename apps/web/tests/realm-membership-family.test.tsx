@@ -81,6 +81,7 @@ test('membership gates actions and distinguishes pending, refused and uncertain 
   expect(refused).toContain(m.realm_leave_refused());
   expect(refused).toContain(m.realm_leave_owner_policy());
   expect(refused).toContain(m.realm_leave_check_before_retry());
+  expect(refused).toContain(m.realm_leave_check_before_retry_help());
   expect(refused).toContain(m.realm_leave_review_access());
   expect(refused).not.toContain(m.realm_leave_owner_required());
   expect(refused).not.toContain(m.realm_leave_retry_same());
@@ -91,6 +92,7 @@ test('membership gates actions and distinguishes pending, refused and uncertain 
   expect(owner).not.toContain(m.realm_leave_owner_policy());
   const uncertain = leave({ recovery: { kind: 'uncertain', ownerReason: 'unavailable' } });
   expect(uncertain).toContain(m.realm_leave_uncertain());
+  expect(uncertain).not.toContain(m.realm_leave_check_before_retry_help());
   expect(uncertain).toContain(m.realm_leave_retry_same());
   expect(uncertain).not.toContain(m.realm_leave_review_access());
   expect(uncertain).not.toContain(m.realm_leave_owner_required());

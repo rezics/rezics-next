@@ -184,7 +184,7 @@ test('Work Parts stages a bounded page, reviews changed positions and submits in
     expect(host.querySelector('[data-ordering-results]')!.textContent).toContain('Uncertain');
     const posts = fixture.calls.filter((call) => call.method === 'POST');
     expect(posts).toHaveLength(1);
-    await click(m.work_parts_order_submit());
+    await click(m.work_parts_order_retry());
     await until(() => fixture.calls.filter((call) => call.method === 'POST').length === 2);
     expect(
       fixture.calls
