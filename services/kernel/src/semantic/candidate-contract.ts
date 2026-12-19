@@ -20,7 +20,11 @@ export type EditorialWriteOptions = {
   routeKey?: Uint8Array;
 };
 
+type Introduction = { subject: string; postId: string; revisionId: string; language: string };
+
 export type ProposalStatementOptions = {
+  /** Server-only observation under ordinary Content disclosure. */
+  introduction?: Introduction;
   subject: string;
   statement: unknown;
   actor: AccountActor;
@@ -37,7 +41,10 @@ export type ProposalStatementOptions = {
   expectedRevision?: number;
 };
 
-export type ProposalWriteOptions = Pick<ProposalStatementOptions, 'subject' | 'statement' | 'release'> & {
+export type ProposalWriteOptions = Pick<
+  ProposalStatementOptions,
+  'subject' | 'statement' | 'release' | 'introduction'
+> & {
   expectedRevision?: number;
   selectedArtwork?: ReadonlySet<string>;
   source?: Source | AgentSelfSource;

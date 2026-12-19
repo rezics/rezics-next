@@ -1,3 +1,4 @@
+import { canCiteIntroduction } from '../content/about-post.ts';
 import { initializeEventTypes } from '../events/catalogue.ts';
 import {
   ensureContentApplication,
@@ -140,6 +141,19 @@ export function prepareKernel(dependencies: KernelDependencies) {
       clock,
       tokens,
       access: () => resolveAccess({ actions: actionCatalogue(mounted), realmRoleReader }),
+      checkIntroduction: (subject, target, context) =>
+        canCiteIntroduction(
+          {
+            pool: dependencies.pool,
+            access: realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(mounted), realmRoleReader })),
+            tokens,
+            clock,
+            deadlineNow: communityAmbient.deadlineNow,
+          },
+          subject,
+          target,
+          context,
+        ),
       viewerActionBindings: () => {
         if (!viewerBindings) throw new ProblemError('dependency_unavailable');
         return viewerBindings;

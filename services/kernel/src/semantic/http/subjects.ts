@@ -1,3 +1,4 @@
+import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
 import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
 import { runSubjectCreation } from './create-admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
@@ -710,6 +711,11 @@ type SubjectRouteDependencies = {
   clock: () => Date;
   viewerActionBindings?: () => ViewerActionBindings;
   reading?: SubjectReadingApplication;
+  checkIntroduction: (
+    subject: string,
+    target: { postId: string; revisionId: string },
+    context: { actor: Actor; deadline: number },
+  ) => Promise<boolean>;
 };
 function invalidSubjectInput(error: SubjectInputError): ProblemError {
   return new ProblemError('invalid_request', { errors: error.violations });
@@ -770,7 +776,7 @@ function moderationError(error: unknown): never {
 
 function subjectRoutes(
   app: ReturnType<typeof createApp>,
-  { pool, routeKey, tokens, access, clock, viewerActionBindings, reading }: SubjectRouteDependencies,
+  { pool, routeKey, tokens, access, clock, viewerActionBindings, reading, checkIntroduction }: SubjectRouteDependencies,
 ) {
   const subjectReading = reading ?? nativeSubjectReadingApplication();
   const writeSlots = httpWriteSessions(pool);
@@ -1949,7 +1955,13 @@ function subjectRoutes(
                 await read.verify();
                 for (const choice of artwork.get(params.id)?.artwork ?? []) selectedArtwork.add(choice.cover.media);
               }
+              // Do this before opening the Subject transaction. Only the command body consumes the
+              // observation so an uncertain retry can still resolve its receipt after withdrawal.
+              const introduction = property === ABOUT_POST ? aboutPostStatement(body.statement) : undefined;
+              const cited =
+                introduction && (await checkIntroduction(params.id, introduction, { actor, deadline: job.deadline }));
               return proposeStatement(pool, {
+                ...(introduction && cited ? { introduction: { subject: params.id, ...introduction } } : {}),
                 subject: params.id,
                 statement: body.statement,
                 actor,

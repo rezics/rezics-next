@@ -12,6 +12,7 @@ types:
   schema:Country: 'Land'
   schema:Event: 'Ereignis'
 properties:
+  rezics:aboutPost: 'Einführungsbeitrag'
   rezics:background: 'Hintergrund'
   rezics:history: 'Geschichte'
   rezics:culturalImpact: 'Kultureller Einfluss'
@@ -169,6 +170,7 @@ typeDescriptions:
   schema:Country: 'Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.'
   schema:Event: 'Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.'
 propertyDescriptions:
+  rezics:aboutPost: 'Füge den Link zu einer veröffentlichten Version ein, die diesen Eintrag nennt. Wähle die Sprache des Beitrags.'
   rezics:background: 'Beschreibe die Entstehung oder den Ursprung und nenne die Quellen.'
   rezics:history: 'Beschreibe die Entwicklung im Lauf der Zeit und nenne die Quellen.'
   rezics:culturalImpact: 'Beschreibe die Rezeption und den Einfluss anhand von Quellen.'

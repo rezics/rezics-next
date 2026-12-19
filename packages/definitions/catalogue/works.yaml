@@ -17,6 +17,7 @@ classes:
     abstract: true
     is_a: DistributableWork
     slots:
+      - aboutPost
       - background
       - history
       - culturalImpact
