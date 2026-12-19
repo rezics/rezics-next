@@ -339,6 +339,8 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.report-target.projected.v1': EventClassification;
     'com.rezics.content.report.created.v1': EventClassification;
     'com.rezics.content.report.evidence-erased.v1': EventClassification;
+    'com.rezics.content.report-assignment.projected.v1': EventClassification;
+    'com.rezics.content.report.triaged.v1': EventClassification;
     'com.rezics.content.report.resolved.v1': EventClassification;
     'com.rezics.content.report.withdrawn.v1': EventClassification;
     'com.rezics.content.revision.created.v1': EventClassification;

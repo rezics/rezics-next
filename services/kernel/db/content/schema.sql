@@ -6116,6 +6116,21 @@ END),
 
 
 --
+-- Name: report_assignment; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.report_assignment (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    report_id uuid NOT NULL,
+    revision bigint NOT NULL,
+    active boolean NOT NULL,
+    CONSTRAINT report_assignment_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT report_assignment_revision_check CHECK ((revision > 0))
+);
+
+
+--
 -- Name: report_locator_coverage; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -6240,6 +6255,26 @@ CREATE TABLE content.report_target (
     CONSTRAINT report_target_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
     CONSTRAINT report_target_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT report_target_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'realm'::text, 'account'::text, 'manuscript'::text])))
+);
+
+
+--
+-- Name: report_triage; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.report_triage (
+    route integer NOT NULL,
+    report_id uuid NOT NULL,
+    revision integer NOT NULL,
+    actor_id uuid NOT NULL,
+    changed_at timestamp with time zone NOT NULL,
+    assignee_id uuid,
+    offered_to uuid,
+    urgent boolean NOT NULL,
+    note text,
+    CONSTRAINT report_triage_check CHECK (((offered_to IS NULL) OR ((assignee_id IS NOT NULL) AND (assignee_id <> offered_to)))),
+    CONSTRAINT report_triage_note_check CHECK (((char_length(btrim(note)) >= 1) AND (char_length(btrim(note)) <= 1000))),
+    CONSTRAINT report_triage_revision_check CHECK ((revision > 0))
 );
 
 
@@ -8306,6 +8341,14 @@ ALTER TABLE ONLY content.realm_subject_thread_fence
 
 
 --
+-- Name: report_assignment report_assignment_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.report_assignment
+    ADD CONSTRAINT report_assignment_pkey PRIMARY KEY (route, account_id, report_id);
+
+
+--
 -- Name: report_locator_coverage report_locator_coverage_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8375,6 +8418,14 @@ ALTER TABLE ONLY content.report_reporter
 
 ALTER TABLE ONLY content.report_target
     ADD CONSTRAINT report_target_pkey PRIMARY KEY (route, target_kind, target_id, report_route, report_id);
+
+
+--
+-- Name: report_triage report_triage_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.report_triage
+    ADD CONSTRAINT report_triage_pkey PRIMARY KEY (route, report_id, revision);
 
 
 --
@@ -9704,6 +9755,13 @@ CREATE INDEX realm_thread_tag_selection ON content.realm_subject_candidate USING
 
 
 --
+-- Name: report_assignment_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_assignment_page ON content.report_assignment USING btree (route, account_id, report_id) WHERE active;
+
+
+--
 -- Name: report_reporter_received_page; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -9715,6 +9773,13 @@ CREATE INDEX report_reporter_received_page ON content.report_reporter USING btre
 --
 
 CREATE INDEX report_target_page_idx ON content.report_target USING btree (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
+
+
+--
+-- Name: report_triage_notes; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_triage_notes ON content.report_triage USING btree (route, report_id, revision DESC) WHERE (note IS NOT NULL);
 
 
 --
@@ -12078,6 +12143,14 @@ ALTER TABLE ONLY content.protected_work_release_source_consent
 
 ALTER TABLE ONLY content.realm_discovery_contribution
     ADD CONSTRAINT realm_discovery_contribution_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.thread(route, thread_id);
+
+
+--
+-- Name: report_triage report_triage_route_report_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.report_triage
+    ADD CONSTRAINT report_triage_route_report_id_fkey FOREIGN KEY (route, report_id) REFERENCES content.report(route, report_id);
 
 
 --
