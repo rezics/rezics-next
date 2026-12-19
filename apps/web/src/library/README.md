@@ -666,6 +666,10 @@ focus keeps its current target. The session's explicit return uses its existing 
 
 ## Collection authoring workbench
 
+Expose Edit beside Add items when the current reader can edit. Keep deletion in More actions. Show
+the draft visibility beside Save, including the original audience when it changes. Each note stays beside
+its own item. The editor replaces its preview while open.
+
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.

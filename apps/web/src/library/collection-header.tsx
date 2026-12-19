@@ -104,7 +104,7 @@ export function CollectionHeader({
             items={[
               memberCount == null ? null : m.library_member_count({ count: memberCount }),
               kindLabel,
-              visibility ? visibilityLabel(visibility) : null,
+              visibility ? <span data-visibility={visibility}>{visibilityLabel(visibility)}</span> : null,
               updatedAt ? (
                 <span>
                   {m.library_collection_updated()} <RelativeTime value={updatedAt} locale={getLocale()} />

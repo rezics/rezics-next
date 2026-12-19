@@ -327,12 +327,7 @@ test('current native actions govern create/add/reorder; review precedes sending 
     expect(adds).toHaveBeenCalledTimes(1);
     expect(adds.mock.calls[0]![0].data.subjectId).toBe(members[0]!.subject!.id);
     expect(refreshes).toBe(1);
-    await click(button(m.library_collection_actions()));
-    await click(
-      [...document.querySelectorAll('[role=menuitem], button')].find(
-        (node) => node.textContent?.trim() === m.library_collection_edit(),
-      ),
-    );
+    await click(button(m.library_collection_edit()));
     const down = host.querySelector<HTMLButtonElement>(
       `[data-member="${members[0]!.id}"] button[aria-label^="${m.library_member_move_down()}"]`,
     );

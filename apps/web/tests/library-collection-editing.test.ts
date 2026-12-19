@@ -631,8 +631,7 @@ test(
       expect(await page.locator('[data-member] textarea').count()).toBe(0);
       expect(await page.locator('[data-member] input[type=checkbox]').count()).toBe(0);
       expect(await mainText(page)).toContain('A saved note remains visible.');
-      await page.getByRole('button', { name: 'More actions' }).click();
-      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
       expect(await page.getByRole('button', { name: 'Move up' }).count()).toBeGreaterThan(0);
       expect(await page.locator('[data-member] textarea').count()).toBe(3);
       const canceledNote = memberRow(page, 'Alpha story');
@@ -643,10 +642,11 @@ test(
       expect(writes()).toHaveLength(0);
       expect(await page.getByRole('button', { name: 'Move up' }).count()).toBe(0);
       expect(await page.locator('[data-member] textarea').count()).toBe(0);
-      await page.getByRole('button', { name: 'More actions' }).click();
-      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      await page.locator('[data-collection-details] > summary').click();
       await page.getByRole('textbox', { name: 'Title' }).fill('Revised night');
       await page.getByRole('textbox', { name: 'Description' }).fill('Revised description');
+      await page.locator('[data-collection-advanced-settings] > summary').click();
       await page
         .getByRole('radio', {
           name: /Anyone with the link can see this collection/,
@@ -678,8 +678,8 @@ test(
       });
       expect(await page.locator('[data-visibility="unlisted"]').count()).toBe(1);
 
-      await page.getByRole('button', { name: 'More actions' }).click();
-      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      await page.locator('[data-collection-details] > summary').click();
       await page.getByRole('textbox', { name: 'Title' }).fill('Lost title');
       const conflictedNote = memberRow(page, 'Gamma story');
       await conflictedNote.locator('[data-collection-note-editor] summary').click();
@@ -760,8 +760,7 @@ test(
     const scripted = await open(`/en/collections/${shelf.id}`);
     try {
       const page = scripted.page;
-      await page.getByRole('button', { name: 'More actions' }).click();
-      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
       await memberRow(page, 'Gamma story').getByRole('button', { name: 'Move up' }).click();
       let order = await mainText(page);
       expect(order.indexOf('Alpha story')).toBeLessThan(order.indexOf('Gamma story'));
@@ -853,8 +852,7 @@ test(
     const dragging = await open(`/en/collections/${shelf.id}`);
     try {
       const page = dragging.page;
-      await page.getByRole('button', { name: 'More actions' }).click();
-      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
       const source = page.locator(`[data-member="${gamma.id}"] [data-drag-handle]`);
       const target = page.locator(`[data-member="${alpha.id}"]`);
       await page.evaluate(() => {
@@ -941,7 +939,7 @@ test(
       for (const name of ['More actions', 'Move up', 'Move down', 'Move to top', 'Save note', 'Remove member']) {
         expect(await page.getByRole('button', { name, exact: true }).count(), name).toBe(0);
       }
-      expect(await page.getByRole('menuitem', { name: 'Edit' }).count()).toBe(0);
+      expect(await page.getByRole('button', { name: 'Edit', exact: true }).count()).toBe(0);
       expect(await page.getByRole('menuitem', { name: 'Delete' }).count()).toBe(0);
       const followRead = calls.find((call) => call.method === 'GET' && call.path === `/v1/follows/${shelf.id}`);
       expect(followRead).toMatchObject({

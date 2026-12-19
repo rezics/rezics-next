@@ -216,9 +216,8 @@ async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
 }
 type UI = Awaited<ReturnType<typeof mounted>>;
 function editCallback() {
-  const entry = menu?.entries?.find((entry) => 'label' in entry && entry.label === m.library_collection_edit());
-  if (!entry || !('onSelect' in entry)) return undefined;
-  return entry.onSelect!;
+  const button = window.document.querySelector<HTMLButtonElement>('[data-collection-edit]');
+  return button?.click.bind(button);
 }
 async function begin(ui: UI) {
   const edit = editCallback()!;
@@ -422,9 +421,7 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
       expect(closed.host.querySelector('#collection-edit-form')).toBeNull();
       await closed.expose();
       await closed.show({ page: page('alice', ['collection_member.create']) });
-      expect(menu!.entries!.some((entry) => 'label' in entry && entry.label === m.library_collection_edit())).toBe(
-        false,
-      );
+      expect(editCallback()).toBeUndefined();
       await closed.show({ page: page(), isCurrent: () => false });
       expect(editCallback()).toBeUndefined();
       expect(closed.host.querySelector('#collection-edit-form')).toBeNull();
