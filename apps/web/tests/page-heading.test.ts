@@ -109,7 +109,7 @@ test(
       {
         path: `/en/realms/${errorId}`,
         heading: 'Something went wrong',
-        message: 'We could not load this page. You can try again or choose another destination.',
+        message: 'We couldn’t load this page.',
       },
       {
         path: `/en/realms/${closedId}`,

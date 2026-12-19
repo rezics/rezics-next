@@ -308,6 +308,19 @@ ready pages. Route recovery stays in the page's content column with shared Empty
 without imposing a card around route content. The destination owns authorization for each read and command.
 All control copy uses the eight launch locales.
 
+## Route recovery
+
+Loading announces one heading and shows a bounded skeleton chosen from the route ID. A missing page
+emphasizes Search. A failed visit offers its own retry, sign-in or known return when available. Home
+and Search stay available once each. An uncertain submission keeps its warning and never offers replay.
+Only a current visit and reader can finish a retry. If the reader moves to another control, leave focus
+there. Otherwise a failed retry can return focus to the retry button.
+
+For standalone sign-in failures, install the timed retry after the recovery links exist. A bounded
+Retry-After releases the hidden link and clears the wait message without sending a request. Longer
+delays leave the reader with the other destinations. Keep recovery URLs under the session owner's
+pathname-only policy.
+
 ## Zone navigation
 
 `ZoneShell` supplies `SecondaryNavigation` with an optional local trail and the disclosed route tree. A Zone can supply

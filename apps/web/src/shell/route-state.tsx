@@ -58,37 +58,49 @@ export function RouteState({
         : kind === 'unavailable'
           ? m.dependency_unavailable_message({}, { locale })
           : m.route_error_description({}, { locale }));
-  const section = useRef<HTMLElement>(null);
-  // Replacing a focused route control must not leave focus on body. Existing chrome focus stays put.
+  const home = `/${locale}`;
+  const search = `${home}/search`;
+  const previous = returnHref !== home && returnHref !== search ? returnHref : undefined;
+  const hasRetry = Boolean(retryHref || onRetry);
+  const primary = hasRetry ? 'retry' : signInHref ? 'sign-in' : previous ? 'return' : kind === 'missing' ? 'search' : 'home';
+  const action = (name: 'sign-in' | 'return' | 'home' | 'search') =>
+    cn(buttonVariants({ variant: primary === name ? 'default' : 'outline' }), routeStateControl);
+  const retry = useRef<HTMLButtonElement>(null);
+  // A retry can replace the outlet. Never take focus back from another destination.
   useEffect(() => {
-    if (document.activeElement === document.body)
-      document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, []);
-  useEffect(() => {
-    if (retryFailed && section.current?.contains(document.activeElement))
-      section.current.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
-  }, [retryFailed]);
+    const main = document.getElementById('main-content');
+    const active = document.activeElement;
+    if (active !== document.body && active !== main) return;
+    if (retryFailed && retry.current && !retry.current.disabled) retry.current.focus({ preventScroll: true });
+    else if (active === document.body) main?.focus({ preventScroll: true });
+  }, [retryFailed, retrying]);
   return (
-    <section ref={section} data-route-state={kind} className="mx-auto w-full min-w-0 py-4 md:py-10">
-      <Empty className="min-h-72 rounded-none px-0 py-6 md:min-h-80 md:px-6 md:py-10">
-        <EmptyHeader className="max-w-xl gap-4">
+    <section data-route-state={kind} className="mx-auto w-full min-w-0 py-4 md:py-10">
+      <Empty className="rounded-none p-0 md:min-h-72 md:p-6">
+        <EmptyHeader className="max-w-xl gap-2">
           <EmptyMedia variant="icon">
             <Icon aria-hidden="true" />
           </EmptyMedia>
           <PageHeading className="max-w-full break-words text-2xl sm:text-3xl">{title}</PageHeading>
-          <EmptyDescription className="max-w-prose break-words text-base leading-7">{description}</EmptyDescription>
+          {description && description !== title && (!retryFailed || message) && (
+            <EmptyDescription className="max-w-prose break-words text-base leading-6">{description}</EmptyDescription>
+          )}
         </EmptyHeader>
-        <EmptyContent className="max-w-xl gap-4">
-          {recovery ? <p className="max-w-prose break-words text-sm text-muted-foreground">{recovery}</p> : null}
+        <EmptyContent className="max-w-xl gap-2">
+          {recovery ? (
+            <p data-route-recovery className="max-w-prose break-words text-sm text-muted-foreground">
+              {recovery}
+            </p>
+          ) : null}
           <p
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className={retrying || retryFailed ? 'text-sm text-muted-foreground' : 'sr-only'}
+            className={retryFailed && !retrying ? 'text-sm text-muted-foreground' : 'sr-only'}
           >
             {retrying ? m.status_retrying({}, { locale }) : retryFailed ? m.route_retry_failed({}, { locale }) : ''}
           </p>
-          <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
+          <div className="mt-2 flex w-full flex-wrap justify-center gap-2">
             {retryHref ? (
               <a
                 data-slot="button"
@@ -105,6 +117,8 @@ export function RouteState({
             ) : null}
             {onRetry ? (
               <Button
+                ref={retry}
+                data-route-retry
                 className={routeStateControl}
                 onClick={onRetry}
                 disabled={retrying || retryDisabled}
@@ -118,43 +132,20 @@ export function RouteState({
               </Button>
             ) : null}
             {signInHref ? (
-              <a
-                data-slot="button"
-                data-session-sign-in=""
-                className={cn(buttonVariants({ variant: 'outline' }), routeStateControl)}
-                href={signInHref}
-              >
+              <a data-slot="button" data-session-sign-in="" className={action('sign-in')} href={signInHref}>
                 {m.account_sign_in({}, { locale })}
               </a>
             ) : null}
-            {returnHref ? (
-              <a
-                data-slot="button"
-                className={cn(
-                  buttonVariants({ variant: retryHref || onRetry ? 'outline' : 'default' }),
-                  routeStateControl,
-                )}
-                href={returnHref}
-              >
+            {previous ? (
+              <a data-slot="button" className={action('return')} href={previous}>
                 {m.dependency_unavailable_return({}, { locale })}
               </a>
             ) : null}
-            <a
-              data-slot="button"
-              className={cn(
-                buttonVariants({ variant: onRetry || retryHref || returnHref ? 'outline' : 'default' }),
-                routeStateControl,
-              )}
-              href={`/${locale}`}
-            >
+            <a data-slot="button" className={action('home')} href={home}>
               <House aria-hidden="true" />
               {m.status_home({}, { locale })}
             </a>
-            <a
-              data-slot="button"
-              className={cn(buttonVariants({ variant: 'outline' }), routeStateControl)}
-              href={`/${locale}/search`}
-            >
+            <a data-slot="button" className={action('search')} href={search}>
               <Search aria-hidden="true" />
               {m.status_search({}, { locale })}
             </a>
