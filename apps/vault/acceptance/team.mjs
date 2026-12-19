@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { fixture } from './fixture.mjs';
-import { account, button, click, dialog, field, onboard, pair, pass, save, secret, shown } from './actors.mjs';
+import { account, button, click, createProfile, dialog, field, onboard, pair, save, secret, shown } from './actors.mjs';
 
 const row = (page, name) => page.getByRole('button', { name: new RegExp(name) });
 const recipient = 'writer@example.invalid';
@@ -33,10 +33,7 @@ await fixture(async (ctx) => {
   const source = sql('SELECT id FROM vaults');
   assert.ok(source);
   const b = await device();
-  await field(b, 'New master password').fill(pass);
-  await field(b, 'Repeat master password').fill(pass);
-  await click(b, 'Create a local profile');
-  await click(b, 'I saved the code');
+  await createProfile(b);
   await click(b, 'Settings');
   await pair(b, ctx, recipient);
   await shown(b, 'Synced');

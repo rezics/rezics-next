@@ -29,19 +29,41 @@ export const text = {
   recovery: 'Recovery code',
   recover: 'Reset master password',
   useRecovery: 'Use a recovery code',
+  returning: 'Already have a Vault?',
+  recoverSynced: 'Recover synced Vault',
+  recoverServer:
+    'Use your original sync server. Approve this device with the account you used for sync. Then enter your saved Vault recovery code here and choose a new master password.',
+  recoverAccount:
+    'Lost access to your REZICS Account? Choose “Forgot your password?” at sign-in and follow the email link. Return to the approval page and sign in again. Email alone cannot unlock Vault.',
+  approved: 'Device approved. Use your Vault master password or recovery code to download your latest synced items.',
+  recoverApproved:
+    'Device approved. Reset your Vault master password here to download your latest synced items. Your account password stays the same.',
+  recoverLocal:
+    'Reset the master password on this device, even offline. If you use sync, other devices will update when they reconnect.',
+  whichCode:
+    'Use the RV1- code saved when you created your profile. A device approval or destruction code cannot unlock Vault.',
+  invalidRecovery: 'Your Vault recovery code starts with RV1- and is case-sensitive.',
   keepRecovery: 'Save your recovery code',
   recoveryHelp:
-    'You’ll need this code to reset a forgotten password. Store it separately from the device and the encrypted backup.',
+    'Store this code away from this device and your encrypted backup. It can reset your Vault master password. Email cannot replace it. You’ll need to confirm your copy now.',
+  checkRecovery: 'Check your recovery code',
+  checkHelp: 'Use your saved copy. Letters are case-sensitive. Once confirmed, the code won’t appear again.',
+  lastFour: 'Last four characters',
+  codeMismatch: 'Those characters don’t match. Check your saved copy or show the code again.',
+  showAgain: 'Show code again',
+  confirmRecovery: 'Confirm recovery code',
   destructionCode: 'Destruction code',
   keepDestruction: 'Save the destruction code for this vault',
   destructionHelp:
-    'This code authorizes permanent erasure. Keep it separate from your recovery code. You won’t see it again.',
+    'This DV1- code authorizes permanent erasure for this vault. It cannot unlock Vault. Store it separately from your recovery code. You won’t see it again.',
   kept: 'I saved the code',
   backup: 'Encrypted backup',
   backupDetail:
     'Save an encrypted copy with history outside this device. To restore it, open Vault on an empty device and choose Import backup.',
   export: 'Export backup',
   import: 'Import backup',
+  importHelp:
+    'Restore offline with the master password used at export. If you forgot it, use your Vault recovery code and set a new master password for this copy.',
   connect: 'Connect to a server',
   server: 'Vault server URL',
   serverHelp: 'Enter the address of a Vault server you trust. You’ll sign in to your account in a browser.',
@@ -54,7 +76,7 @@ export const text = {
   refreshApproved: 'Enter the new master password. Vault checks it on this device before updating your local copy.',
   waiting: 'Waiting for approval…',
   pairingInstructions: 'Enter this code only on the approval page at',
-  pairingReturn: 'Return to Vault after approving this device.',
+  pairingReturn: 'Return here after approval. Only enter your master password or Vault recovery code in this app.',
   pairingChecking: 'Checking approval…',
   pairingExpires: 'Expires at',
   pairingOffline: 'You’re offline. Vault will check for approval when you reconnect.',

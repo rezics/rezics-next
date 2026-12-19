@@ -11,6 +11,7 @@ export type Scenario =
   | 'conflict'
   | 'reader'
   | 'locked'
+  | 'approved'
   | 'empty'
   | 'new';
 const id = (n: number) => n.toString(16).padStart(8, '0') + '-15ce-4000-8000-000000000000';
@@ -118,6 +119,15 @@ function studio(scenario: Scenario): View {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'approved')
+    return {
+      ...initial('locked'),
+      lastSync: undefined,
+      refreshServer: undefined,
+      vaults: [],
+      devices: [],
+      status: 'local',
+    };
   const local = scenario === 'new' || scenario === 'empty';
   const loading = scenario === 'downloading' || scenario === 'interrupted';
   const member = scenario === 'reader' ? reader : profile;
@@ -235,7 +245,7 @@ export function previewClient(scenario: Scenario): Client {
           },
         ],
       });
-      return { id: key, code: 'PREVIEW-ONLY' };
+      return { id: key, code: 'DV1-PREVIEW-ONLY' };
     },
     async lock() {
       publish({ locked: true });

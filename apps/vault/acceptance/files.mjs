@@ -5,11 +5,11 @@ import {
   account,
   attach,
   click,
+  createProfile,
   dialog,
   field,
   onboard,
   pair,
-  pass,
   restored,
   save,
   shown,
@@ -121,10 +121,7 @@ await fixture(async (ctx) => {
 
   const reader = await browser.newPage();
   await reader.goto(url);
-  await field(reader, 'New master password').fill(pass);
-  await field(reader, 'Repeat master password').fill(pass);
-  await click(reader, 'Create a local profile');
-  await click(reader, 'I saved the code');
+  await createProfile(reader);
   await click(reader, 'Settings');
   await pair(reader, ctx, 'reader@example.invalid');
   await shown(reader, 'Synced');
