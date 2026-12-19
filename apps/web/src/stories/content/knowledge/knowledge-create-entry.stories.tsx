@@ -106,7 +106,9 @@ export const SignedInCreate: Story = {
     await userEvent.type(note, noteTitle);
     const body = await main.findByRole('textbox', { name: m.knowledge_private_body() });
     await userEvent.type(body, noteText);
-    const review = within(await main.findByRole('region', { name: m.knowledge_private_review() }));
+    const preview = main.getByText(m.knowledge_private_review());
+    await userEvent.click(preview);
+    const review = within(preview.closest('details')!);
     await expect(await review.findByText(noteText)).toBeVisible();
     const createDocument = main.getByRole('button', { name: m.knowledge_private_create_document() });
     await waitFor(() => expect(createDocument).toBeEnabled());
@@ -121,6 +123,36 @@ export const SignedInCreate: Story = {
       'create-document',
     ]);
     await expect(calls.slice(2)).toEqual(expect.arrayContaining(['read-exact-head', 'read-lifecycle']));
+  },
+};
+
+export const FromChapter: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => {
+    const chapter = `/${getLocale()}/books/0192f3a0-6c1e-7b2a-9d4e-000000000101/read?view=chapter&release=0192f3a0-6c1e-7b2a-9d4e-000000000102&occurrence=0192f3a0-6c1e-7b2a-9d4e-000000000103&bodyPost=0192f3a0-6c1e-7b2a-9d4e-000000000104&bodyRevision=0192f3a0-6c1e-7b2a-9d4e-000000000105&bodySha256=${'a'.repeat(64)}`;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={knowledgeCreateAccount}
+        credentialMode="session"
+        path={`${authoringPath}&chapter=${encodeURIComponent(chapter)}`}
+        prepareFixture={admittedAuthoring}
+      />
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    const create = await main.findByRole('button', { name: m.knowledge_private_create_notebook() });
+    await waitFor(() => expect(create).toBeEnabled());
+    await userEvent.click(create);
+    await userEvent.click(await main.findByRole('button', { name: m.knowledge_chapter_insert() }));
+    await userEvent.click(main.getByText(m.knowledge_private_review()));
+    const source = main.getByRole('link', { name: m.book_reader_return_chapter() });
+    const preview = within(main.getByText(m.knowledge_private_review()).closest('details')!);
+    await expect(preview.getByRole('link', { name: m.book_reader_open_chapter() })).toHaveAttribute(
+      'href', new URL(source.getAttribute('href')!, window.location.origin).href,
+    );
+    await expect(knowledgeCreateCalls()).toEqual(['create-notebook']);
   },
 };
 

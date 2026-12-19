@@ -7,7 +7,14 @@ under its existing grants and shows the supplied titles and creation dates in na
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
 cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
 it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
-The Subject page keeps its fixed scope and never offers a second filter.
+The Subject page keeps its fixed scope and places the admitted private note action next to the public notes heading.
+The notebook picker in creation lists the writer’s notebooks. Choosing an existing notebook or selecting a
+notebook starts the corresponding bounded read. Confirming placement leaves a compact destination summary above
+the draft. Changing it preserves the writing. Structural identifiers and duplicate body preview are disclosures.
+
+New private note in an open notebook uses `rootNotebookId` alone. A fresh owner metadata read supplies its title
+and Subject. A matching root outline supplies the structure revision, even for an empty notebook. A conflict
+requires another read and confirmation. Neither root nor child coordinates travel through sign-in.
 
 A Book reader can open `/knowledge/new` with a URL-encoded `chapter` and optional public `subjectId`. Only
 the reader's relative [exact chapter address](../books/reader/address.ts) can pass through topic selection and

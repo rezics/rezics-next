@@ -61,26 +61,15 @@ function Continuation({
   locale,
   next,
   busy,
-  onOpen,
   onMore,
-  opened,
-  openLabel,
 }: {
   locale: string;
   next: string | null;
   busy: boolean;
-  onOpen: () => void;
   onMore: () => void;
-  opened: boolean;
-  openLabel: string;
 }) {
   const options = localeOptions(locale);
-  if (!opened)
-    return (
-      <Button type="button" className={controlClass} disabled={busy} onClick={onOpen}>
-        {busy ? m.knowledge_private_preparing({}, options) : openLabel}
-      </Button>
-    );
+  if (busy && !next) return <p role="status">{m.knowledge_private_preparing({}, options)}</p>;
   if (!next) return null;
   return (
     <Button type="button" variant="outline" className={controlClass} disabled={busy} onClick={onMore}>
@@ -95,7 +84,6 @@ export function KnowledgeOwnedNotebookList({
   page,
   busy,
   selectedId,
-  onOpen,
   onMore,
   onRetry,
   onSelect,
@@ -105,7 +93,6 @@ export function KnowledgeOwnedNotebookList({
   page: KnowledgeOwnedNotebooksPage | null;
   busy: boolean;
   selectedId: string | null;
-  onOpen: () => void;
   onMore: () => void;
   onRetry: () => void;
   onSelect: (row: KnowledgeOwnedNotebook) => void;
@@ -160,12 +147,9 @@ export function KnowledgeOwnedNotebookList({
       ) : null}
       <Continuation
         locale={locale}
-        next={page?.next ?? null}
+        next={failed ? null : page?.next ?? null}
         busy={busy}
-        onOpen={onOpen}
         onMore={onMore}
-        opened={!!page}
-        openLabel={m.knowledge_private_open_notebooks({}, options)}
       />
     </section>
   );
@@ -198,7 +182,6 @@ export function KnowledgeOutlineList({
   page,
   busy,
   trail,
-  onOpen,
   onMore,
   onRetry,
   onOpenParent,
@@ -210,7 +193,6 @@ export function KnowledgeOutlineList({
   page: KnowledgeOutlinePage | null;
   busy: boolean;
   trail: readonly KnowledgeBreadcrumb[];
-  onOpen: () => void;
   onMore: () => void;
   onRetry: () => void;
   onOpenParent: (placement: KnowledgeOutlinePlacement) => void;
@@ -263,12 +245,9 @@ export function KnowledgeOutlineList({
       <div className="flex min-w-0 flex-wrap gap-3">
         <Continuation
           locale={locale}
-          next={page?.next ?? null}
+          next={failed ? null : page?.next ?? null}
           busy={busy}
-          onOpen={onOpen}
           onMore={onMore}
-          opened={!!page}
-          openLabel={m.knowledge_private_open_outline({}, options)}
         />
         {opened ? (
           <Button type="button" className={controlClass} disabled={busy} onClick={onPlaceHere}>

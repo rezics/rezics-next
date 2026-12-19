@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { KnowledgePrivatePage } from '../../knowledge/private-page';
 import {
+  isKnowledgeId,
   parseKnowledgeChildNoteAddress,
   parseKnowledgePrivateSubjectSearch,
   type KnowledgeChildNoteAddress,
@@ -20,7 +21,14 @@ export const Route = createFileRoute('/knowledge/new')({
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
-  validateSearch(search: Record<string, unknown>): { subjectId?: string; chapter?: string } | KnowledgeChildNoteAddress {
+  validateSearch(search: Record<string, unknown>):
+    | { subjectId?: string; chapter?: string }
+    | { rootNotebookId: string }
+    | KnowledgeChildNoteAddress {
+    if (search.rootNotebookId !== undefined) {
+      if (!isKnowledgeId(search.rootNotebookId) || Object.keys(search).length !== 1) throw notFound();
+      return { rootNotebookId: search.rootNotebookId };
+    }
     if (
       ['notebookId', 'parentDocumentId', 'parentPlacementId', 'structureRevisionId'].some(
         (key) => search[key] !== undefined,
@@ -39,6 +47,7 @@ export const Route = createFileRoute('/knowledge/new')({
   },
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => {
+    if ('rootNotebookId' in deps) return { kind: 'create' as const, rootNotebookId: deps.rootNotebookId };
     if ('notebookId' in deps) return { kind: 'create' as const, child: deps };
     const source = deps.chapter ? { chapter: deps.chapter } : {};
     if (deps.subjectId === undefined) return { kind: 'choose' as const, ...source };
