@@ -71,6 +71,15 @@ const entrylessSession = {
   versionSubjectId: entrylessId,
 };
 
+let sessionOnly: object | undefined;
+export function prepareIndependentSession() {
+  const visit = {};
+  sessionOnly = visit;
+  return () => {
+    if (sessionOnly === visit) sessionOnly = undefined;
+  };
+}
+
 let storySize = 6;
 export function setContinueStorySize(size: number): void {
   storySize = Math.max(0, Math.min(6, Math.floor(size)));
@@ -195,7 +204,22 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/libraryContinue',
-    story: ({ request }) => continueResponse(request),
+    story: ({ request }) => {
+      if (!sessionOnly) return continueResponse(request);
+      if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+      const { subject, ...activeProgressSession } = sessionsRecording.progressSessions[0]!;
+      return {
+        status: 200,
+        subjects: [{
+          subjectId: subject.id,
+          subject,
+          state: null,
+          lastActivityAt: activeProgressSession.startedAt,
+          activeProgressSession,
+        }],
+        next: null,
+      };
+    },
     fixture: ({ request }) => continueResponse(request),
   },
   {

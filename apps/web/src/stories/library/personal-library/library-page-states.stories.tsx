@@ -1,7 +1,9 @@
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
+import { releaseStoryChapter, releaseStoryChapterTitle } from '../../../kernel/fake/hosted-book-release-story';
+import { prepareIndependentSession, setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
@@ -73,14 +75,43 @@ export const EmptyWithCollectionRetry: Story = {
   },
 };
 
+export const ChapterWithoutEntries: Story = {
+  name: 'Resume a saved chapter without tracked entries or sessions',
+  render: () => {
+    setLibraryMemberStoryState('first-use');
+    setContinueStorySize(0);
+    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+    return <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareLibraryChapter} />;
+  },
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const chapter = await main.findByRole('link', { name: new RegExp(releaseStoryChapterTitle) });
+    const { address } = await releaseStoryChapter('earlier');
+    const url = new URL(chapter.getAttribute('href')!, window.location.origin);
+    expect(url.pathname).toBe(`/${getLocale()}/books/${address.publication.id}/read`);
+    expect(url.searchParams.get('release')).toBe(address.publication.releaseRevisionId);
+    expect(url.searchParams.get('bodyLanguage')).toBe('fr');
+    expect(url.searchParams.get('occurrence')).toBe(address.selection.occurrenceId);
+    const empty = await main.findByRole('heading', { name: m.library_empty_title() });
+    expect(chapter.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(main.queryByText(m.library_continue_empty())).toBeNull();
+  },
+};
+
 export const ContinuePresent: Story = {
-  render: () => render('empty', 3),
+  name: 'Independent progress without tracked entries',
+  render: () => {
+    setLibraryMemberStoryState('first-use');
+    setContinueStorySize(0);
+    return <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareIndependentSession} />;
+  },
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.home_continue_heading() })).toBeVisible();
     const progressLink = (await canvas.findAllByRole('link')).find((link) =>
-      link.getAttribute('href')?.startsWith(`/${getLocale()}/library/progress`),
+      link.getAttribute('href')?.startsWith(`/${getLocale()}/library/progress/`),
     );
     expect(progressLink).toBeDefined();
   },
