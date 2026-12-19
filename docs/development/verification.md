@@ -624,11 +624,11 @@ before declaring the Goal complete.
 
 # Verification toolchain
 
-Use the exact `bun@1.4.5-canary.20261216.1` npm distribution pinned in the root
+Use the exact `bun@1.5.0` npm distribution pinned in the root
 `packageManager`, development dependencies and lockfile. Its Linux x64 binary reports
-`1.5.0-canary.1+20acd7811` with `bun --revision` (full revision
-`20acd7811e188bf5ce7e920410a5e76b9d298722`).
-The canary supplies the built-in linter and type checker. Use `bun run typecheck` from the root for
+`1.5.0+9749a871a` with `bun --revision` (full revision
+`9749a871ac9f4fec0bc51eea60116890314e5e37`).
+Bun 1.5 supplies the built-in linter and type checker. Use `bun run typecheck` from the root for
 workspace checks. For direct Bun commands use `node_modules/.bin/bun` from the root. An older global
 Bun can dispatch a package's `check` script even when passed `--no-script`.
 

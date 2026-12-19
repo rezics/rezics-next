@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@rezics/composition": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/spdx-license-ids": "3.0.0",
     "recheck-historical": "npm:recheck@4.5.0",
     "typebox-historical": "npm:typebox@1.4.3"

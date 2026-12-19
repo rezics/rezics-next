@@ -107,6 +107,23 @@
               "executableSha256": "f0e451ced984035dbf81ecb368ca8f117083e7c69f1889c3f6ea3bd90737d1e7"
             }
           }
+        },
+        "bun@1.5.0": {
+          "packageVersion": "1.5.0",
+          "runtimeVersion": "1.5.0",
+          "runtimeRevision": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+          "packageIntegrity": "sha512-fnjFwrqqG0tBFZJQAXa1ePCglq28xIWD/3dSw6yQgvmPhdlV5SCGUza6visx92X6PYy+4wiGOtRBlIwYjx3aGQ==",
+          "packageTarball": "https://registry.npmjs.org/bun/-/bun-1.5.0.tgz",
+          "provenance": "npm tarballs verified by SHA-512 integrity. The Linux x64 executable was hashed and probed for --version and Bun.revision.",
+          "platforms": {
+            "linux-x64": {
+              "package": "@oven/bun-linux-x64",
+              "integrity": "sha512-D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg==",
+              "tarball": "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.5.0.tgz",
+              "executable": "bin/bun",
+              "executableSha256": "323303f7f3d43ff465f76d452a6a3a4a95c1493f76a4441b3f819f9a4e197f63"
+            }
+          }
         }
       }
     },

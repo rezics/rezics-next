@@ -44,16 +44,16 @@ test('the repository and check-host provisioner pin the tested Bun build', async
   expect(manifest.packageManager).toBe(`bun@${manifest.devDependencies.bun}`);
   const revision = run([bun, '--eval', 'console.log(Bun.revision)']);
   expect(revision.code).toBe(0);
-  expect(revision.output.trim()).toBe('20acd7811e188bf5ce7e920410a5e76b9d298722');
+  expect(revision.output.trim()).toBe('9749a871ac9f4fec0bc51eea60116890314e5e37');
   const provision = await Bun.file(join(root, 'scripts/provision-check-host.sh')).text();
   expect(provision).toContain(`bun_version=${manifest.devDependencies.bun}`);
-  expect(provision).toContain('bun_revision=20acd7811e188bf5ce7e920410a5e76b9d298722');
+  expect(provision).toContain('bun_revision=9749a871ac9f4fec0bc51eea60116890314e5e37');
 });
 
 test('the gate invokes the installed Bun explicitly instead of Bun.spawn selecting its caller', () => {
   const result = run(resolveBunCommand(['bun', '--revision'], root));
   expect(result.code, result.error).toBe(0);
-  expect(result.output.trim()).toBe('1.5.0-canary.1+20acd7811');
+  expect(result.output.trim()).toBe('1.5.0+9749a871a');
   expect(resolveBunCommand(['bun', '--revision'], directory)).toEqual(['bun', '--revision']);
   expect(resolveBunCommand(['other-tool', '--version'], root)).toEqual(['other-tool', '--version']);
 });
