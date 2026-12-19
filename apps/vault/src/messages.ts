@@ -123,6 +123,37 @@ export const text = {
   failure: 'Could not finish. Please try again.',
 };
 
+export const automatic = {
+  title: 'Automatic backups',
+  detail:
+    'Choose a private local, mounted network or synced folder. Vault saves a copy now and on schedule while open, visible and unlocked. It catches up on return and keeps earlier encrypted copies.',
+  unsupported:
+    'Automatic folder backups are unavailable here. Use Export backup to save an encrypted copy outside the app.',
+  attention: 'Review automatic backups',
+  interval: 'Backup interval',
+  intervals: [
+    [1, 'Hourly'],
+    [6, 'Every 6 hours'],
+    [24, 'Daily'],
+    [168, 'Weekly'],
+  ] as const,
+  enable: 'Choose folder and enable',
+  choose: 'Change folder',
+  allow: 'Choose folder again',
+  now: 'Back up now',
+  stop: 'Turn off automatic backups',
+  saved: 'Last automatic backup',
+  next: 'Next backup',
+  retry: 'Next retry',
+  none: 'No backup saved in this folder yet.',
+  busy: 'Updating backup…',
+  settings: 'Could not confirm the schedule. Check local storage and retry. Use Export backup for a separate copy.',
+  picker: 'Choose a writable folder outside Vault’s app data.',
+  permission: 'Access to the backup folder expired. Choose the folder again to allow writes.',
+  archive: 'Could not prepare an encrypted backup. Lock and unlock Vault, then try again.',
+  write: 'Could not save the backup. Reconnect the folder, check free space and write access, then try again.',
+};
+
 export const access = {
   manage: 'Access and activity',
   sharing: 'Share access',

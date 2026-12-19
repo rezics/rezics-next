@@ -1,11 +1,16 @@
 {
   "identifier": "vault-window",
-  "description": "Allow local Vault commands, export to a user-selected file and open the system sign-in browser.",
+  "description": "Allow local Vault commands, encrypted backups in a chosen folder, export to a user-selected file and open the system sign-in browser.",
   "windows": ["main"],
   "permissions": [
     "allow-vault-request",
     "allow-vault-read",
     "allow-vault-swap",
+    "allow-vault-supports-backup-folders",
+    "allow-vault-pick-backup-folder",
+    "allow-vault-backup-plan",
+    "allow-vault-set-backup-plan",
+    "allow-vault-write-backup",
     "dialog:allow-save",
     "fs:allow-write-text-file",
     "fs:allow-write-file",

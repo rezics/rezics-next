@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+mod backups;
 mod storage;
 
 use rezics_vault_core::Vault;
@@ -23,6 +25,11 @@ where
     })
     .await
     .map_err(|_| "The vault operation was interrupted.")?
+}
+
+#[tauri::command]
+fn vault_supports_backup_folders() -> bool {
+    cfg!(desktop)
 }
 
 #[tauri::command]
@@ -95,6 +102,8 @@ fn protect_overview(view: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.manage(backups::Selection::default());
     #[cfg(mobile)]
     let builder = builder.on_window_event(|window, event| {
         // Android Overview can mirror the running activity while it is still resumed.
@@ -160,7 +169,16 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             vault_request,
             vault_read,
-            vault_swap
+            vault_swap,
+            vault_supports_backup_folders,
+            #[cfg(desktop)]
+            backups::vault_pick_backup_folder,
+            #[cfg(desktop)]
+            backups::vault_backup_plan,
+            #[cfg(desktop)]
+            backups::vault_set_backup_plan,
+            #[cfg(desktop)]
+            backups::vault_write_backup
         ])
         .run(tauri::generate_context!())
         .expect("failed to start REZICS Vault");

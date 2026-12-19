@@ -49,6 +49,7 @@ Use fictional input only. Each story runs the actual manager against an in-memor
 Compare two offline edits, resolve competing versions or restore the login at commit 8.
 Switching stories or reloading resets changes. The copy buttons use your clipboard.
 The stories never open the Vault database, install its offline shell or contact a sync service.
+The automatic backup previews use a fictional folder in memory. They never open a file picker or write files.
 
 ## Run a client
 
@@ -190,6 +191,34 @@ the change on sync. Your recovery code stays the same.
 Enter the master password used at export, or choose **Use a recovery code** and set a new master
 password for the restored copy. Both paths work offline. The original file is unchanged. Reconnect
 in **Settings** to resume sync.
+
+## Automatic encrypted backups
+
+Under **Settings** choose an hourly, six-hour, daily or weekly **Backup interval**. Daily is the default.
+Select **Choose folder and enable** to save the first copy. Use a private folder outside Vault,
+including a mounted NAS or a folder maintained by a sync provider. Keep the password or recovery
+code separately. Each copy contains all locally available vaults and history, including unpublished
+edits. As with **Export backup**, restore the JSON file with **Import backup** on an empty installation.
+
+This schedule starts off on each installation. It runs independently of Vault sync while the
+manager is open, visible and unlocked. An overdue backup runs once on return or unlock.
+**Back up now** starts a new interval. **Turn off automatic backups** removes the local schedule.
+Earlier files remain in the folder, including after password changes or permanent erasure.
+Manage retention and free space there. Periodically test an import on an empty installation.
+
+- The desktop app stores the selected folder and schedule locally. It flushes a temporary file
+  in that directory and publishes a new dated JSON file without replacing an earlier version.
+- Browsers and extension pages with a directory picker, IndexedDB and Web Locks can remember a
+  directory handle. Vault closes the write and reads it back before reporting success. An
+  interrupted browser write can leave an empty file. Choose a completed copy for recovery.
+- On Android and iOS apps and in browsers without folder access, use **Export backup** and select
+  an independent destination each time. The mobile apps have no persistent directory picker.
+
+**Review automatic backups** opens the schedule after a failure. Check the last successful save,
+reconnect an unavailable drive or free space, then retry. Vault checks again after five minutes
+while active. If the browser asks for renewed access, use **Choose folder again**. Scheduled
+work never opens a picker. A successful local save cannot confirm that a separate sync provider
+uploaded the file or that a network drive will retain it.
 
 ## Change a master password
 

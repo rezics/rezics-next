@@ -13,3 +13,6 @@ export const TwoConflictingEdits: Story = {
 };
 export const PasswordReview: Story = { args: { scenario: 'password' } };
 export const RevokedDevice: Story = { args: { scenario: 'revoked', page: 'settings' } };
+export const AutomaticBackups: Story = { args: { page: 'settings', backups: 'scheduled' } };
+export const LostFolderAccess: Story = { args: { page: 'settings', backups: 'permission' } };
+export const ManualBackupOnly: Story = { args: { page: 'settings', backups: 'unavailable' } };
