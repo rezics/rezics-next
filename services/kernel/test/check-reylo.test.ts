@@ -56,8 +56,8 @@ test("the compiler and each test file's processes use the check's explicit analy
     expect(first.REYLO_CONFIG).toBe(reyloConfig);
     expect(second.REYLO_CONFIG).toBe(reyloConfig);
     expect(compilerInvocations.map(({ args }) => args)).toEqual([
-      ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.json'],
-      ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.json'],
+      ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '--timing', '-p', 'tsconfig.json'],
+      ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '--timing', '-p', 'tsconfig.json'],
     ]);
     expect(compilerInvocations.map(({ environment }) => environment.REYLO_CONFIG)).toEqual([reyloConfig, reyloConfig]);
     expect(compilerInvocations.map(({ environment }) => environment.DATABASE_URL)).toEqual([url, url]);

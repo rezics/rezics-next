@@ -694,13 +694,27 @@ checks that the corrected source passes both tools.
 | `packages/ui`            |       5.786 |       2.663 | Identical: zero errors |
 | `services/importer`      |       3.240 |       1.539 | Identical: zero errors |
 
+For repeated local checks in a workspace without a mapper, append `--incremental --timing` to its
+typecheck script, for example `bun run --cwd packages/client typecheck --incremental --timing`.
+This preserves project selection and any generation steps. Keep the ignored `*.bun-check.tsbuildinfo`
+local to this checkout. Append `--force` to rebuild it. Keep root and release checks full because
+incremental diagnostics can differ for recursive types.
+
 Kernel, Auth and both Web projects use the repository Bun checker with `--runExternalCode` for Reylo.
-The shared arguments in [bun-check.ts](../../scripts/bun-check.ts) preserve all file diagnostics for the gate.
+The shared arguments in [bun-check.ts](../../scripts/bun-check.ts) preserve all file diagnostics for the gate
+and request `--timing` for mapped programs. Use the workspace typecheck entrypoint to see load time,
+check time and slow files on the check host.
 [Bun disables incremental checking](https://bun.com/docs/runtime/check) for content mappers. SQL analysis
 has its own schema and query cache. Use Bun for the root fallback and Goal tooling too. Keep tsc for
 declaration emit, configuration inspection and the diagnostic comparison fixture.
 
 ### Lint
+
+On a task branch, `bun run lint:changed` runs the UI control review and limits Bun lint to changes
+against local `dev`. Use `bun run lint:promises` for optional type-aware checks of floating and misused
+promises in that diff. For just the staged files, use
+`node_modules/.bin/bun lint --no-script --config .oxlintrc.json --staged`.
+Keep `bun run lint` as the full review.
 
 Use `bun lint --no-script --config .oxlintrc.json` in the root lint script and the
 kernel/auth check runners. Keep the pinned oxlint package as the differential reference.

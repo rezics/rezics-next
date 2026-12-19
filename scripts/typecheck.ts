@@ -310,6 +310,14 @@ export function affectedWorkspaces<W extends { name: string; directory: string; 
   return workspaces.filter((workspace) => affected.has(workspace.name));
 }
 
+/** Preserve Bun's timing rows without forwarding unrelated successful generation or database logs. */
+function compilerTimings(stderr: string): string {
+  return stderr
+    .split(/\r?\n/)
+    .filter((line) => /^  (?:\d+ files? loaded in |slowest files:$|  [\d.]+(?:ms|s)  )/.test(line))
+    .join('\n');
+}
+
 function blockFor(
   root: string,
   workspace: Workspace,
@@ -319,7 +327,7 @@ function blockFor(
   durationMs: number,
   forcedOutcome?: WorkspaceOutcome,
 ): WorkspaceResult {
-  const output = code === 0 ? '' : [stdout.trimEnd(), stderr.trimEnd()].filter(Boolean).join('\n');
+  const output = code === 0 ? compilerTimings(stderr) : [stdout.trimEnd(), stderr.trimEnd()].filter(Boolean).join('\n');
   // Reylo SQL analysis errors name their `.sql` file and line and are type errors. A `tsconfig.json` diagnostic such as
   // an unresolved content mapper (TS18075) is not, so `json` stays out of this list.
   const hasDiagnostics = /(?:^|\n)[^\n]*\.(?:[cm]?[jt]sx?|sql)(?:\(\d+,\d+\)|:\d+:\d+)\s*(?::|\s+-)?\s*error\b/m.test(

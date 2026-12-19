@@ -38,7 +38,7 @@ async function demo(pool: Pool) {
       VALUES(0,$1,$2,'identity',$3,tstzrange(clock_timestamp(),NULL,'[)'),$4)`,
       [GLOBAL_CONTEXT.id, accountId, action, crypto.randomUUID()],
     );
-  const stock = prepareStock(join(directory, 'inventory'), creatorA, creatorB, config);
+  const stock = await prepareStock(join(directory, 'inventory'), creatorA, creatorB, config);
   const studio = values.campaign
     ? await (
         await import('./asset-shop-studio.ts')
@@ -172,7 +172,7 @@ if (values.demo) {
     (partner !== undefined && (routeOf(partner) === null || partner === seller))
   )
     throw new Error('Supply an admitted --seller account ID and optionally a distinct --partner.');
-  const stock = prepareStock(directory, seller, partner, {
+  const stock = await prepareStock(directory, seller, partner, {
     assetId: 'points',
     escrowAccountId: crypto.randomUUID(),
     feeAccountId: crypto.randomUUID(),

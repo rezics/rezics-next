@@ -18,21 +18,19 @@ function fixtureSuite(): { path: string; close(): void } {
     `[test]\npreload = [${JSON.stringify(join(import.meta.dir, '../src/test-environment.ts'))}]\n`,
   );
   writeFileSync(
-    join(directory.path, 'slow.test.ts'),
-    `import { expect, test } from 'bun:test';
+    join(directory.path, 'slow-case.test.ts'),
+    `import { test } from 'bun:test';
 test('slow case', async () => {
   await Bun.sleep(20);
   console.log('TMPDIR=' + process.env.TMPDIR);
-  expect(true).toBe(true);
 });
 `,
   );
   writeFileSync(
-    join(directory.path, 'fast.test.ts'),
-    `import { expect, test } from 'bun:test';
+    join(directory.path, 'case.test.ts'),
+    `import { test } from 'bun:test';
 test('fast case', () => {
   console.log('TMPDIR=' + process.env.TMPDIR);
-  expect(1 + 1).toBe(2);
 });
 `,
   );
@@ -78,9 +76,11 @@ test('parses bun test lines and prints files, tests and total slowest first', ()
 test('runs matching files in isolated processes and prints wall times slowest first plus the total', async () => {
   const directory = fixtureSuite();
   try {
-    const result = await runTestTimings({ cwd: directory.path, argv: ['fast.test.ts', 'slow.test.ts'], parallel: 2 });
+    const result = await runTestTimings({ cwd: directory.path, argv: ['case.test.ts'], parallel: 2 });
     expect(result.status, result.output).toBe(0);
-    expect(result.files.map((file) => file.file).sort()).toEqual(['fast.test.ts', 'slow.test.ts']);
+    // Both names match the filter, but each child must run just its own file.
+    expect(result.files.map((file) => file.file)).toEqual(['case.test.ts', 'slow-case.test.ts']);
+    expect(result.tests).toHaveLength(2);
     expect(result.output).toContain('Files (slowest first)');
     expect(result.output).toContain('Tests (slowest first)');
     expect(result.output).toMatch(/Total: \d+\.\d{3}s/);

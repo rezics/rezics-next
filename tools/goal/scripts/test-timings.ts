@@ -111,7 +111,7 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T, index: num
 export async function runTestTimings(
   options: { cwd?: string; argv?: string[]; bunExecutable?: string; parallel?: number } = {},
 ): Promise<TimingsResult> {
-  const cwd = options.cwd ?? PACKAGE_ROOT;
+  const cwd = resolve(options.cwd ?? PACKAGE_ROOT);
   const argv = options.argv ?? [];
   if (argv.includes('--help')) {
     return {
@@ -136,14 +136,16 @@ export async function runTestTimings(
     if (!existsSync(path) || !statSync(path).isFile())
       return { file, ms: 0, status: 1, output: `missing test file: ${file}\n` };
     const fileStarted = performance.now();
-    const subprocess = Bun.spawn([bunExecutable, 'test', '--no-orphans', file], {
+    const subprocess = Bun.spawn([bunExecutable, 'test', '--no-orphans', path], {
       cwd,
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    const stdout = await new Response(subprocess.stdout).text();
-    const stderr = await new Response(subprocess.stderr).text();
-    const status = (await subprocess.exited) ?? 1;
+    const [stdout, stderr, status] = await Promise.all([
+      new Response(subprocess.stdout).text(),
+      new Response(subprocess.stderr).text(),
+      subprocess.exited,
+    ]);
     return { file, ms: performance.now() - fileStarted, status, output: `${stdout}${stderr}` };
   });
   const totalMs = performance.now() - started;

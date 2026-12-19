@@ -57,6 +57,19 @@ total. Git fixtures are built once per file and cloned with `git clone --shared`
 identity so later commits do not depend on the host's git config. Tests that wait for time to pass use an injected
 clock. `--fast` skips the integration files that still drive real worker processes and silence windows.
 
+For a CPU or allocation bottleneck in one file, run Bun's profiler from `tools/goal` with the same preload and
+an explicit path. Keep profiles in the checkout's temporary directory.
+
+```sh
+mkdir -p ../../.temp/goal-profiles
+bun test --no-orphans --cpu-prof --cpu-prof-dir=../../.temp/goal-profiles ./src/test-support.test.ts
+bun test --no-orphans --heap-prof --heap-prof-dir=../../.temp/goal-profiles ./src/test-support.test.ts
+```
+
+Bun's `--parallel` can reuse one worker process across files even with `--isolate`. Keep the suite runner for
+per-file process cleanup and wall times. Native `--timings` balances shards by file duration and omits individual
+case times.
+
 Before this runner the suite took about 15 minutes or more; three files for one change took 5 to 8 minutes. After, the
 full suite completes in under 4 minutes on this host. `bun run --cwd tools/goal test:fast` is the seconds-scale set for
 ordinary edits.

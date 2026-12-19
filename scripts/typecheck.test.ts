@@ -163,6 +163,10 @@ if (existsSync(${JSON.stringify(gone)})) {
 const url = process.env.DATABASE_URL ?? '';
 if (!url) process.exit(1);
 await Bun.write('database-url', url);
+console.error('unrelated generation log');
+console.error('  91 files loaded in 15.4ms, 1 checked in 0.7ms, 1 queries, 3 KB of stack at the most');
+console.error('  slowest files:');
+console.error('    0.1ms  example.ts');
 `;
     // Kernel and Auth type .sql imports through content mappers, which read the compiler database.
     const mapped = '{ "contentMappers": [{ "package": "reylo", "extensions": [".sql"] }] }\n';
@@ -209,6 +213,9 @@ await Bun.write('database-url', url);
     expect(readFileSync(join(root, 'services/kernel/database-url'), 'utf8')).toBe(url);
     expect(readFileSync(join(root, 'services/auth/database-url'), 'utf8')).toBe(url);
     expect(readFileSync(join(root, 'packages/client/database-url'), 'utf8')).toBe(url);
+    expect(output.text()).toContain('91 files loaded in 15.4ms');
+    expect(output.text()).toContain('0.1ms  example.ts');
+    expect(output.text()).not.toContain('unrelated generation log');
     expect(output.text()).toContain('@fixture/kernel');
     expect(output.text()).toContain('@fixture/auth');
   } finally {

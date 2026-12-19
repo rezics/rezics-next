@@ -31,7 +31,7 @@ async function fixture() {
   await mkdir(root, { recursive: true });
   const path = await mkdtemp(join(root, 'shop-'));
   try {
-    const stock = prepareStock(join(path, 'approved'), creatorA, creatorB, config);
+    const stock = await prepareStock(join(path, 'approved'), creatorA, creatorB, config);
     const actor = (accountId: string) => ({ accountId, deadline: Date.now() + 5000 });
     return {
       bookId: config.bookId,

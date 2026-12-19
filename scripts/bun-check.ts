@@ -2,6 +2,6 @@
 export function bunCheckArgs(project: string, options: { mapped: boolean; threads?: number }): string[] {
   const args = ['check', '--no-script', '--all', '--no-pretty'];
   if (options.threads !== undefined) args.push(`--threads=${options.threads}`);
-  if (options.mapped) args.push('--runExternalCode');
+  if (options.mapped) args.push('--runExternalCode', '--timing');
   return [...args, '-p', project];
 }

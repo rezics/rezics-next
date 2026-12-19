@@ -1,6 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { strToU8, zipSync } from 'fflate';
 import type { AssetSaleLedgerConfig } from '../src/economy/storage/asset-sale.ts';
 import type { Approval, Inventory } from '../src/commerce/asset-shop-contract.ts';
 import { digest, loadStock } from '../src/commerce/asset-shop-model.ts';
@@ -34,7 +33,7 @@ function chime() {
   return Buffer.concat([header, pcm]);
 }
 
-export function prepareStock(
+export async function prepareStock(
   directory: string,
   seller: string,
   partner: string | undefined,
@@ -75,16 +74,18 @@ export function prepareStock(
     factorio_version: '2.0',
     dependencies: ['base >= 2.0.0'],
   };
-  const locale = file(
-    'quay-lights_1.0.0.zip',
-    zipSync(
-      {
-        'quay-lights_1.0.0/info.json': strToU8(JSON.stringify(info)),
-        'quay-lights_1.0.0/locale/en/quay.cfg': strToU8('[entity-name]\nsmall-lamp=North Quay lantern\n'),
-      },
-      { mtime: new Date(2025, 0, 1) },
-    ),
+  // The epoch keeps both the Unix timestamp and the ZIP minimum DOS date stable across time zones.
+  const lastModified = 0;
+  const archive = new Bun.Archive(
+    {
+      'quay-lights_1.0.0/info.json': new File([JSON.stringify(info)], 'info.json', { lastModified }),
+      'quay-lights_1.0.0/locale/en/quay.cfg': new File(['[entity-name]\nsmall-lamp=North Quay lantern\n'], 'quay.cfg', {
+        lastModified,
+      }),
+    },
+    { format: 'zip' },
   );
+  const locale = file('quay-lights_1.0.0.zip', await archive.bytes());
   const base = { creators, active: true, requires: [], license, version: '1.0.0' };
   const sound: Approval = {
     ...base,
@@ -202,11 +203,11 @@ export function prepareStock(
         files: [
           file(
             'lantern.svg',
-            strToU8(
+            Buffer.from(
               '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path stroke="#39455c" stroke-width="6" fill="none" d="M34 24a16 16 0 0 1 32 0"/><rect x="20" y="22" width="60" height="66" rx="14" fill="#de523a"/><circle cx="50" cy="55" r="20" fill="#ffcf58"/><path fill="#39455c" d="M25 18h50v8H25zm0 66h50v8H25z"/></svg>',
             ),
           ),
-          file('credits.txt', strToU8('Festival lighting kit. Synthetic test assets by North Quay.\n')),
+          file('credits.txt', Buffer.from('Festival lighting kit. Synthetic test assets by North Quay.\n')),
         ],
       },
     ],

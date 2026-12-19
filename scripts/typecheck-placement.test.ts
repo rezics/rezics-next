@@ -765,7 +765,7 @@ test('Compiler connection and SQL diagnostic fixtures retain exact output, argv 
   writeFileSync(
     checker,
     `#!/bin/sh
-test "$*" = 'check --no-script --all --no-pretty --runExternalCode -p tsconfig.json' || exit 99
+test "$*" = 'check --no-script --all --no-pretty --runExternalCode --timing -p tsconfig.json' || exit 99
 printf '%s\\n' "$COMPILER_DIAGNOSTIC"
 printf '%s\\n' 'compiler stderr' >&2
 exit 23

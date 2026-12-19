@@ -383,7 +383,7 @@ import { appendFileSync, existsSync } from 'node:fs';
 assert.equal(existsSync(${JSON.stringify(join(f.root, 'alive'))}), true);
 assert.equal(process.env.DATABASE_URL, 'postgres://fixture/shared');
 const args = process.argv.slice(2);
-assert.deepEqual(args, args[0] === 'check' ? ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '-p', 'tsconfig.json'] : ['run', 'construct']);
+assert.deepEqual(args, args[0] === 'check' ? ['check', '--no-script', '--all', '--no-pretty', '--runExternalCode', '--timing', '-p', 'tsconfig.json'] : ['run', 'construct']);
 appendFileSync(${JSON.stringify(join(f.root, 'commands'))}, args[0] + '\\n');
 `,
     );
