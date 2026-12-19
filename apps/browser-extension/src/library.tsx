@@ -20,7 +20,13 @@ const sources = {
   assistant: 'Answer only',
   structured: 'JSON, JSONL or speaker Markdown',
 };
-function ImportBox({ read, busy }: { read: (files: File[], provider?: 'perplexity') => void; busy: boolean }) {
+function ImportBox({
+  read,
+  busy,
+}: {
+  read: (files: File[], provider?: 'perplexity', pastedFrom?: string) => void;
+  busy: boolean;
+}) {
   const [mode, select] = useState<keyof typeof sources>('exchange');
   const [question, ask] = useState(''),
     [text, answer] = useState('');
@@ -34,19 +40,23 @@ function ImportBox({ read, busy }: { read: (files: File[], provider?: 'perplexit
       ...(mode === 'exchange' ? [{ role: 'user', content: question }] : []),
       { role: 'assistant', name: provider, content: text },
     ];
-    read([
-      new File(
-        [
-          JSON.stringify({
-            title: Array.from(question.trim() && mode === 'exchange' ? question : provider)
-              .slice(0, 120)
-              .join(''),
-            messages,
-          }),
-        ],
-        'paste.json',
-      ),
-    ]);
+    read(
+      [
+        new File(
+          [
+            JSON.stringify({
+              title: Array.from(question.trim() && mode === 'exchange' ? question : provider)
+                .slice(0, 120)
+                .join(''),
+              messages,
+            }),
+          ],
+          'paste.json',
+        ),
+      ],
+      undefined,
+      provider,
+    );
   }
   return (
     <section className="stack">
@@ -187,7 +197,14 @@ export function Library() {
     choose(new Set());
   }
   useEffect(() => {
-    void act(refresh);
+    void act(async () => {
+      await refresh();
+      const id = /^#saved=([a-f0-9]{64})$/.exec(location.hash)?.[1];
+      if (id) {
+        history.replaceState(null, '', location.pathname + location.search);
+        open({ type: 'review', item: await loadSaved(id) });
+      }
+    });
     return () => current.current?.abort();
   }, []);
   async function save(items: RecordItem[]) {
@@ -211,11 +228,12 @@ export function Library() {
     }
     return items;
   }
-  function read(files: File[], provider?: 'perplexity') {
+  function read(files: File[], provider?: 'perplexity', pastedFrom?: string) {
     if (!files.length) return;
     void act(async (signal) => {
       warn([]);
       const data = await runJob<Archive>({ type: 'import', files, provider }, signal);
+      if (pastedFrom && data.items.length === 1) data.items[0]!.conversation.source = pastedFrom + ' (pasted)';
       warn(data.warnings);
       if (!data.items.length) throw new Error('No supported conversations found. Check the export guide.');
       const next = new Map(session);

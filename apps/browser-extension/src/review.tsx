@@ -9,7 +9,7 @@ import { writeConversation, type ConversationImport, type ConversationFormat } f
 import { Check, Choice, Pager, Warnings, toggle } from './controls';
 import { formats, safeName } from './bundle';
 import { download, runJob } from './files';
-import { Compare, Context, CopyText, speaker } from './research';
+import { Compare, Context, KnowledgeCopy, speaker } from './research';
 import { plan, project, scopes, type Plan } from './projection';
 import { sendToStudio } from './studio';
 
@@ -274,7 +274,7 @@ function Preview({ initial, back, save }: Props) {
       <NativeDisclosure label="Inspect all fields sent to Studio">
         <pre className="raw">{json}</pre>
       </NativeDisclosure>
-      <Context record={c} />
+      <Context record={c} current={initial.currentId} />
       <fieldset className="stack min-w-0" disabled={pending}>
         <Choice label="Export format" options={formats} value={format} set={choose} />
         <div className="row">
@@ -328,7 +328,7 @@ function Preview({ initial, back, save }: Props) {
           </NativeDisclosure>
         )}
         {import.meta.env.GOOGLE_DOCS && <GoogleDocs record={c} />}
-        <CopyText label="Copy Markdown for Knowledge" text={markdown} />
+        <KnowledgeCopy text={markdown} />
         <div className="row">
           <Button variant="outline" onClick={() => void action(() => save(initial), 'This copy is saved locally.')}>
             <HardDrive />

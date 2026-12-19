@@ -66,15 +66,32 @@ export function isbn(value: string) {
   }
 }
 
-const urlPatterns: [string, RegExp, RegExp][] = [
+// Adapters are bundled with the client. A path match yields one clue, never a trusted identity.
+export type SiteAdapter = readonly [
+  source: string,
+  host: RegExp,
+  path: RegExp,
+  normalize?: (value: string, url: URL) => string,
+];
+
+const urlPatterns: readonly SiteAdapter[] = [
   ['Steam', /^(store|steamcommunity)\.steampowered\.com$|^steamcommunity\.com$/, /^\/app\/([1-9]\d{0,11})(?:\/|$)/],
   [
     'GitHub',
     /^github\.com$/,
     /^\/((?!(?:settings|users|orgs|marketplace|topics|features|collections|sponsors|search|login|apps|events|explore|notifications|discussions|enterprise|about)\/)[a-z0-9-]+\/[\w.-]+)(?:\/|$)/i,
+    (value) => value.replace(/\.git$/i, ''),
   ],
+  ['Douban Books', /^book\.douban\.com$/, /^\/subject\/(\d+)(?:\/|$)/],
+  ['Douban Movies', /^movie\.douban\.com$/, /^\/subject\/(\d+)(?:\/|$)/],
+  ['Douban Music', /^music\.douban\.com$/, /^\/subject\/(\d+)(?:\/|$)/],
   ['IMDb', /^(?:(?:www|m)\.)?imdb\.com$/, /^\/title\/(tt\d{7,10})(?:\/|$)/],
-  ['Wikipedia', /^[a-z][a-z0-9-]*(?:\.m)?\.wikipedia\.org$/, /^\/wiki\/([^:]+)$/],
+  [
+    'Wikipedia',
+    /^[a-z][a-z0-9-]*(?:\.m)?\.wikipedia\.org$/,
+    /^\/wiki\/([^:]+)$/,
+    (value, url) => url.hostname.split('.')[0] + ':' + value.replaceAll('_', ' '),
+  ],
   ['Wikidata', /^(?:www\.)?wikidata\.org$/, /^\/wiki\/(Q\d+)$/],
   ['DOI', /^(?:dx\.)?doi\.org$/, /^\/(10\.\d{4,9}\/\S+)$/],
   ['arXiv', /^arxiv\.org$/, /^\/(?:abs|pdf)\/(\d{4}\.\d{4,5}(?:v\d+)?)(?:\.pdf)?$/],
@@ -87,6 +104,19 @@ const urlPatterns: [string, RegExp, RegExp][] = [
   ['YouTube', /^(?:www\.|m\.)?youtube\.com$/, /^\/(?:shorts|live|embed)\/([\w-]{11})(?:\/|$)/],
   ['YouTube', /^youtu\.be$/, /^\/([\w-]{11})(?:\/|$)/],
 ];
+
+// A Google Search term is an editable suggestion. Keep it separate from work identifiers.
+export function searchTerm(url: URL) {
+  if (
+    url.protocol !== 'https:' ||
+    !/^(?:www\.)?google\.(?:com|com\.tw|com\.hk|co\.jp|co\.uk|ca|de|fr|com\.au)$/.test(url.hostname) ||
+    url.pathname !== '/search'
+  )
+    return;
+  const terms = url.searchParams.getAll('q');
+  const term = terms[0]?.trim();
+  if (terms.length === 1 && term && term.length <= 512 && !/[\x00-\x1f]/.test(term)) return term;
+}
 
 /** Evidence for a reader to check. A provider identifier never establishes a REZICS identity. */
 export function recognize(url: URL, evidence: { metadata: string[]; text: string }): Identifier[] {
@@ -101,13 +131,17 @@ export function recognize(url: URL, evidence: { metadata: string[]; text: string
   } catch {
     // Continue with metadata when path escaping is malformed.
   }
-  for (const [source, host, pattern] of urlPatterns) {
+  for (const [source, host, pattern, normalize] of urlPatterns) {
     if (!host.test(url.hostname)) continue;
-    let value = pattern.exec(path)?.[1];
-    if (!value) continue;
-    if (source === 'Wikipedia') value = url.hostname.split('.')[0] + ':' + value.replaceAll('_', ' ');
-    if (source === 'GitHub') value = value.replace(/\.git$/i, '');
-    add(source, value);
+    const value = pattern.exec(path)?.[1];
+    if (value) add(source, normalize ? normalize(value, url) : value);
+  }
+  if (
+    /^books\.google\.(?:com|com\.tw|com\.hk|co\.jp|co\.uk|ca|de|fr|com\.au)$/.test(url.hostname) &&
+    /^\/books(?:\/|$)/.test(path)
+  ) {
+    add('Google Books', /^[\w-]{1,40}$/.exec(url.searchParams.get('id') ?? '')?.[0]);
+    add('ISBN', isbn(/^isbn:(.+)$/i.exec(url.searchParams.get('vid') ?? '')?.[1] ?? ''));
   }
   if (/^(?:www\.|m\.)?youtube\.com$/.test(url.hostname) && path === '/watch')
     add('YouTube', /^[\w-]{11}$/.exec(url.searchParams.get('v') ?? '')?.[0]);

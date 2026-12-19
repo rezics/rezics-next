@@ -1,7 +1,7 @@
 import type { DocumentNode } from '@rezics/document';
 import { fence, type Presentation } from './presentation.ts';
 
-function markdownText(text: string) {
+export function markdownText(text: string) {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

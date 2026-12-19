@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test';
-import { captureSource, clip, markdown, readTemplate, recognize, sourceAddress, type PageReading } from '../src';
+import {
+  captureSource,
+  clip,
+  markdown,
+  readTemplate,
+  recognize,
+  searchTerm,
+  sourceAddress,
+  type PageReading,
+} from '../src';
 
 test('an exported selection excludes nearby text, tracking, and a private annotation unless selected', () => {
   const page: PageReading = {
@@ -107,4 +116,19 @@ test('a shared template cannot expand site scope or execute instructions', () =>
     { body: 'article, script' },
   ])
     expect(() => readTemplate({ ...recipe, ...extra })).toThrow();
+});
+
+test('a Google search term stays separate from work identifiers and requires one exact query', () => {
+  const page = new URL('https://www.google.com.tw/search?q=The+Book&hl=en');
+  expect(searchTerm(page)).toBe('The Book');
+  expect(recognize(page, { metadata: [], text: '' })).toEqual([]);
+  page.searchParams.append('q', 'Other');
+  expect(searchTerm(page)).toBeUndefined();
+  expect(searchTerm(new URL('https://www.google.com.example/search?q=Private'))).toBeUndefined();
+  expect(
+    recognize(new URL('https://books.google.com/books?id=book-id&vid=ISBN:9780306406157'), { metadata: [], text: '' }),
+  ).toEqual([
+    { source: 'Google Books', value: 'book-id' },
+    { source: 'ISBN', value: '9780306406157' },
+  ]);
 });

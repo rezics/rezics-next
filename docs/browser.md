@@ -23,6 +23,7 @@ Back up important data first. Removing a client or clearing its profile can remo
 The toolbar or Alt+Shift+R opens Connect beside a page. Expand opens the saved conversation
 workspace in a separate tab. The tab does not inherit unsaved data. Scripts opens its own manager.
 Enable **Allow User Scripts** only for Scripts, then review and enable individual releases.
+The [Connect guide](../apps/browser-extension/README.md) maps the source and acceptance journeys.
 The [script guide](../apps/browser-scripts/README.md) covers community releases, updates and revocation.
 
 ## Bring a conversation
@@ -65,7 +66,8 @@ prepare an edited Conversation with independent parent chains. Identical words a
 establish a shared history. A review remains a human observation.
 
 Use **Continue in another AI** to choose a starting message and a text budget. Earlier AI
-answers are opt-in. Inspect the context and copy it into the other application yourself.
+answers and reference lists are opt-in. The text budget excludes headings and appended references.
+Inspect the context and copy it into the other application yourself.
 Connect never invokes a model or runs instructions found in a transcript. Copying to Knowledge
 creates ordinary text. For a durable citation, publish the permitted excerpt in Studio and
 use the pinned message or passage link from the public reader.
@@ -78,8 +80,10 @@ to this browser profile. Markdown shares the note only on request. **Find passag
 the address and quote. Context helps distinguish repeated passages. Ambiguity leaves the page
 unchanged. See [capture and templates](../packages/web-clipper/README.md).
 
-Identify works by external IDs, title or selected text. Only a deliberate lookup sends the
-chosen query. Confirm the Subject and edition before following a link to Library, Knowledge,
+Use **Web clipper → Subjects → Use this page** to propose a query from the Google Search
+address, first recognized work identifier or title. You can also choose a clue on a clip.
+**Search this device** looks for saved conversation titles, sources, notes and clips without a
+network request. **Look up** sends the reviewed query to REZICS. Confirm the Subject and edition before following a link to Library, Knowledge,
 the general forum or a Realm. The destination applies its own access rules. Choose **Read
 public discussions** to read one anonymous Subject page at a time. A short quotation followed
 by its source address can offer **Find quoted passage**. Matching happens on the device. The

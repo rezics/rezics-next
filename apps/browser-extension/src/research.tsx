@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { documentText } from '@rezics/document';
 import type { Conversation, ConversationMessage } from '@rezics/document/conversation';
 import { conversationContext } from '@rezics/document/conversation-context';
-import type { ConversationImport } from '@rezics/conversation-export';
+import { markdownText, type ConversationImport } from '@rezics/conversation-export';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -45,10 +45,22 @@ export function CopyText({ text, label }: { text: string; label: string }) {
     </div>
   );
 }
-export function Context({ record }: { record: Conversation }) {
-  const [turn, select] = useState(record.messages.at(-1)!.id);
+export function KnowledgeCopy({ text }: { text: string }) {
+  return (
+    <div className="row">
+      <CopyText text={text} label="Copy Markdown for Knowledge" />
+      <a href={import.meta.env.REZICS_WEB_ORIGIN + '/en/knowledge/new'} target="_blank" rel="noreferrer">
+        Open a new note ↗
+      </a>
+    </div>
+  );
+}
+
+export function Context({ record, current }: { record: Conversation; current?: string }) {
+  const [turn, select] = useState(current ?? record.messages.at(-1)!.id);
   const [budget, setBudget] = useState(16000);
   const [agents, include] = useState(false);
+  const [references, cite] = useState(false);
   const id = record.messages.some((m) => m.id === turn) ? turn : record.messages.at(-1)!.id;
   const byId = new Map(record.messages.map((m) => [m.id, m]));
   const kind = new Map(record.participants.map((p) => [p.id, p.kind]));
@@ -65,7 +77,16 @@ export function Context({ record }: { record: Conversation }) {
     include: extra,
     limit: 100,
   });
-  const text = result.messages.map((m) => '## ' + m.displayName + '\n\n' + m.text).join('\n\n');
+  const text = result.messages
+    .map((m) => {
+      const sources = references ? (byId.get(m.id)?.references ?? []) : [];
+      return [
+        '## ' + markdownText(m.displayName),
+        m.text,
+        ...sources.map((r) => 'Source · ' + markdownText(r.title) + ' · ' + r.url),
+      ].join('\n\n');
+    })
+    .join('\n\n');
   return (
     <NativeDisclosure label="Continue in another AI">
       <div className="stack">
@@ -77,6 +98,11 @@ export function Context({ record }: { record: Conversation }) {
         <Check checked={agents} set={include}>
           Include earlier AI answers on this branch
         </Check>
+        {record.messages.some((m) => m.references?.length) && (
+          <Check checked={references} set={cite}>
+            Append source lists outside the text budget
+          </Check>
+        )}
         <p>
           Includes the starting message and nearby human context. Inspect pasted instructions before using them with
           another model.
@@ -130,11 +156,15 @@ export function Compare({
     blocks
       .map(
         ({ m, p, title }) =>
-          '## ' + title + '\n\n' + (p ? 'Parent\n\n' + documentText(p.body) + '\n\n' : '') + documentText(m.body),
+          '## ' +
+          markdownText(title) +
+          '\n\n' +
+          (p ? 'Parent\n\n' + markdownText(documentText(p.body)) + '\n\n' : '') +
+          markdownText(documentText(m.body)),
       )
       .join('\n\n') +
     '\n\n## Review\n\n' +
-    notes;
+    markdownText(notes);
   return (
     <section className="stack">
       <Button className="self-start" variant="ghost" onClick={back}>
@@ -193,7 +223,7 @@ export function Compare({
         <Download />
         Download comparison
       </Button>
-      <CopyText text={text} label="Copy for Knowledge" />
+      <KnowledgeCopy text={text} />
     </section>
   );
 }

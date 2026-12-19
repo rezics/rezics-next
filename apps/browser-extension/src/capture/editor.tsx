@@ -121,6 +121,7 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
           <small>{value.url}</small>
           <div className="row">
             <Open href={value.url}>Open source</Open>
+            {!value.subjectId && <Open href={webOrigin + '/en/knowledge/new'}>New Knowledge note</Open>}
             {value.title.trim() && (
               <Open href={'https://www.google.com/search?q=' + encodeURIComponent(value.title.trim().toWellFormed())}>
                 Google title

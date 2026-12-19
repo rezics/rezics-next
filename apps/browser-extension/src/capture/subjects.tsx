@@ -4,6 +4,9 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { SavedClip } from './saved';
+import { searchTerm, type Clipping } from '@rezics/web-clipper';
+import { readPage } from './browser';
+import { Related } from './related';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The Web publication composer admits only the current Subject and Realm ID versions.
@@ -178,7 +181,9 @@ export function Subjects({
   useEffect(() => () => pending.current?.abort(), []);
   const chosen = clip?.subjectId ?? selected;
   const assign = setId ?? select;
-  const text = query ?? clip?.title ?? '';
+  const [page, setPage] = useState<Clipping>();
+  const source = clip ?? page;
+  const text = query ?? (source && searchTerm(new URL(source.url))) ?? source?.title ?? '';
   const term = text.trim();
   const valid = !!term && [...term].length <= 64;
   const pasted = resource(input, webOrigin, 'subjects');
@@ -188,6 +193,20 @@ export function Subjects({
     setBusy(false);
     setNotice('');
     setMatches([]);
+  }
+
+  async function readCurrentPage() {
+    setBusy(true);
+    setNotice('');
+    try {
+      const reading = await readPage({ kind: 'citation' });
+      setPage(reading);
+      changeQuery(searchTerm(new URL(reading.url)) ?? reading.identifiers[0]?.value ?? reading.title);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not read this page.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit() {
@@ -228,16 +247,21 @@ export function Subjects({
 
   return (
     <section className="stack">
-      {clip && (clip.identifiers.length > 0 || !!clip.quote) && (
+      {!clip && (
+        <Button variant="outline" disabled={busy} onClick={() => void readCurrentPage()}>
+          Use this page
+        </Button>
+      )}
+      {source && (source.identifiers.length > 0 || !!source.quote) && (
         <div className="stack">
           <p className="clip-subtle">Choose a clue to use as the query.</p>
           <div className="row">
-            {clip.quote && [...clip.quote.exact].length <= 64 && (
-              <Button size="sm" variant="outline" onClick={() => changeQuery(clip.quote!.exact)}>
+            {source.quote && [...source.quote.exact].length <= 64 && (
+              <Button size="sm" variant="outline" onClick={() => changeQuery(source.quote!.exact)}>
                 Use passage
               </Button>
             )}
-            {clip.identifiers.map((item) => (
+            {source.identifiers.map((item) => (
               <Button
                 key={item.source + ':' + item.value}
                 size="sm"
@@ -248,7 +272,7 @@ export function Subjects({
                 {item.source} · {item.value}
               </Button>
             ))}
-            <Button size="sm" variant="ghost" onClick={() => changeQuery(clip.title)}>
+            <Button size="sm" variant="ghost" onClick={() => changeQuery(source.title)}>
               Use title
             </Button>
           </div>
@@ -289,6 +313,7 @@ export function Subjects({
           )}
         </div>
       </form>
+      {term && <Related key={term} term={term} />}
       {notice && <p role="status">{notice}</p>}
       {!!matches.length && (
         <div className="stack">

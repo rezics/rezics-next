@@ -94,6 +94,7 @@ export function project(item: ConversationImport, options: Plan): ConversationIm
   return {
     conversation: parseConversation(conversation),
     warnings: item.warnings,
+    ...(!anonymous && item.currentId && visible.has(item.currentId) ? { currentId: item.currentId } : {}),
     ...(media?.length ? { media } : {}),
   };
 }
