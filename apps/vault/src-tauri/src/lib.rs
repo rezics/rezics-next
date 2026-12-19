@@ -61,6 +61,37 @@ async fn vault_swap(
     .await
 }
 
+// Android can take its task snapshot before the WebView receives a pause event.
+// Protect Overview while leaving user-initiated screenshots available.
+#[cfg(target_os = "android")]
+fn protect_overview(view: &tauri::WebviewWindow) {
+    let scheduled = view.with_webview(|webview| {
+        webview.jni_handle().exec(|env, activity, _| {
+            let result = env
+                .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")
+                .and_then(|value| value.i())
+                .and_then(|api| {
+                    if api >= 33 {
+                        env.call_method(
+                            activity,
+                            "setRecentsScreenshotEnabled",
+                            "(Z)V",
+                            &[false.into()],
+                        )?;
+                    }
+                    Ok(())
+                });
+            if result.is_err() {
+                let _ = env.exception_clear();
+                eprintln!("Vault could not disable Android task snapshots.");
+            }
+        });
+    });
+    if scheduled.is_err() {
+        eprintln!("Vault could not reach the Android activity.");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -72,12 +103,20 @@ pub fn run() {
             _ => return,
         };
         if let Some(view) = window.get_webview_window(window.label()) {
+            #[cfg(target_os = "android")]
+            if matches!(event, tauri::WindowEvent::Resumed) {
+                protect_overview(&view);
+            }
             let _ = view.eval(script);
         }
     });
     builder
         .manage(Shared::<Vault>::default())
         .setup(|app| {
+            #[cfg(target_os = "android")]
+            if let Some(view) = app.get_webview_window("main") {
+                protect_overview(&view);
+            }
             let data = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data)?;
             let storage = Storage::open(&data.join("vault.sqlite3"))?;
