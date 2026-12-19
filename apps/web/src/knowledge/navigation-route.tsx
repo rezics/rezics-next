@@ -4,6 +4,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Plus } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useOperationAdmission } from '../kernel/exposure';
+import { usePrivateNoteEntry } from './note-entry';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -333,14 +334,9 @@ export function KnowledgeSubjectNoteAction({
   citation?: string;
 }) {
   const session = useSession();
-  const create = useOperationAdmission('knowledge_notebook.create');
-  const list = useOperationAdmission('knowledge_notebook.owned_list');
-  const outline = useOperationAdmission('knowledge_notebook.outline');
-  const write = useOperationAdmission('knowledge_document.create');
-  const read = useOperationAdmission('knowledge_document.private_read');
+  const canWriteNote = usePrivateNoteEntry();
   if (session.state !== 'signed-in' || !session.subject || !session.csrfToken) return null;
-  if (write !== 'available' || read !== 'available' || !isKnowledgeId(subjectId)) return null;
-  if (create !== 'available' && !(list === 'available' && outline === 'available')) return null;
+  if (!canWriteNote || !isKnowledgeId(subjectId)) return null;
   return (
     <Link
       to="/knowledge/new"

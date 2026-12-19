@@ -1,6 +1,6 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useSyncExternalStore } from 'react';
-import { useOperation } from '../../kernel/exposure';
+import { usePrivateNoteEntry } from '../../knowledge/note-entry';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
@@ -59,8 +59,7 @@ export function OpeningActions(
 /** A chapter link preserves the served text, leaving the reader's preferences and return trail private. */
 export function ChapterActions(props: ReadingActions & { page: BookChapterPage }) {
   const owner = useActionOwner(props);
-  const createNotebook = useOperation('knowledge_notebook.create');
-  const createDocument = useOperation('knowledge_document.create');
+  const canWriteNote = usePrivateNoteEntry();
   if (!owner) return null;
   const { page, locale, verification } = props;
   const { publication, selection } = page.address;
@@ -78,7 +77,7 @@ export function ChapterActions(props: ReadingActions & { page: BookChapterPage }
   const share = {
     canonicalHref,
     extraEntries:
-      props.viewer.kind === 'session' && createNotebook && createDocument
+      props.viewer.kind === 'session' && canWriteNote
         ? [
             {
               type: 'link' as const,
