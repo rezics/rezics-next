@@ -9,7 +9,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { SubjectRatingControl } from './rating-control';
 import type { SubjectOwnRating } from './subject-ratings';
-import type { SubjectPersonalLease } from './subject-personal-reader';
+import type { OwnRatingRetry, SubjectPersonalLease } from './subject-personal-reader';
 import {
   displayRating,
   GLOBAL,
@@ -152,6 +152,7 @@ export const RatingControlContext = createContext<{
   returnTo: string;
   session: 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
   own: SubjectOwnRating | undefined;
+  ownRatingRetry?: OwnRatingRetry | undefined;
   binding?: SubjectPersonalLease;
   result?: SubjectRatingFormHint;
   failure?: boolean;

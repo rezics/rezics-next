@@ -487,6 +487,8 @@ function registryFor(client: QueryClient) {
   return registry;
 }
 
+export type OwnRatingRetry = { pending: boolean; retry: () => void };
+
 export function useSubjectPersonalReader(input: {
   subjectId: string;
   locale: string;
@@ -609,5 +611,15 @@ export function useSubjectPersonalReader(input: {
       ? ownRatingQuery.data
       : undefined;
 
-  return { reader: preferences as Reader, ownRating, binding: currentLease, sessionReady, readerId: reader };
+  const ownRatingRetry: OwnRatingRetry | undefined =
+    ownRating?.kind === 'unavailable' && currentLease
+      ? {
+          pending: ownRatingQuery.isFetching,
+          retry() {
+            if (!currentLease.isCurrent() || !routeAdmission.current.rating) return;
+            void ownRatingQuery.refetch({ cancelRefetch: false });
+          },
+        }
+      : undefined;
+  return { reader: preferences as Reader, ownRating, ownRatingRetry, binding: currentLease, sessionReady, readerId: reader };
 }

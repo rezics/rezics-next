@@ -421,14 +421,17 @@ function WriteReviewLink({
       id="write-review"
       data-slot="book-write-review"
       href={guest ? websiteSignInHref(composer) : composer}
-      aria-label={guest ? m.thread_review_sign_in({}, options) : undefined}
-      className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg scroll-mt-32 px-7 text-base font-semibold')}
+      className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg max-w-full scroll-mt-32 px-5 text-center text-base font-semibold whitespace-normal wrap-anywhere')}
       onClick={(event) => {
         if (!current()) event.preventDefault();
         else if (!guest) followReviewLink(router, true, event);
       }}
     >
-      {literary ? m.subject_book_review_write({}, options) : m.subject_community_review({}, options)}
+      {guest
+        ? m.thread_review_sign_in({}, options)
+        : literary
+          ? m.subject_book_review_write({}, options)
+          : m.subject_community_review({}, options)}
     </a>
   );
 }

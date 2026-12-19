@@ -150,6 +150,7 @@ export function SubjectOverview({
           returnTo,
           session,
           own: ownRating,
+          ownRatingRetry: personal.ownRatingRetry,
           ...(personal.binding ? { binding: personal.binding } : {}),
           ...(ratingResult ? { result: ratingResult } : ratingFailure ? { result: 'rejected' as const } : {}),
         }}

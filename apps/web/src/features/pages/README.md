@@ -104,18 +104,14 @@ entries stay manually editable. The [private inventory](../../ratings/own-votes/
 Decision: the shared personal rating control explains preparation, signed-out sign-in and unavailable current
 answers with distinct localized text beside the personal heading. Unavailability establishes neither permission
 nor an absent vote; only an admitted answer displays zero or unrated. Both ordinary rating consumers retain
-independent public figures and question context. This is O(1) local presentation with zero reads and existing
-navigation; it adds no recovery action. Existing sign-in and original-command recovery labels wrap with visible
-focus.
+independent public figures and question context. Keep sign-in visible on guest actions. Show saving feedback
+while a star change is provisional, then the confirmed personal value or recovery controls.
 
-`subject-personal-reader.tsx` is the Web owner of private reader admission and lifetime. Content retains question,
-vote and private read admission. The Overview waits for the current viewer's `rating.vote_get` admission
-before requesting a private answer. The public figures and reading preferences remain independent.
-Losing admission retires the answer and the reader lease. A later opening requires a fresh observation.
-Content's dev `f9a4c2f` confirmation and the current `useSubjectPersonalReader` /
-`RatingControlContext` expose no source-owned private own-answer/session Retry capability. `retryRatingSource`
-is public only; `RatingRecoveryView` retry/read belong to the captured uncertain command. That missing private
-recovery capability is an independent follow-up, not a prerequisite for this explanation. Original intent, sender,
+The [personal reader](subject-personal-reader.tsx) owns the private answer and its retry. Only an admitted
+unavailable answer from the current reader offers a retry on the work. Retry refetches that observation once,
+independently of public sources and preferences. Withdrawal of `rating.vote_get` retires the lease and the
+retry. A missing session or denied read never offers it. An uncertain write keeps its separate recovery.
+Original intent, sender,
 key and CSRF stay captured; even matching current readback does not confirm delivery. Source, reader, credential,
 exposure and locale retirement keep their existing authority; question/scale changes never rewrite original intent.
 The [rating-control tests](../../../tests/rating-control.test.ts) assert visible availability and independent public

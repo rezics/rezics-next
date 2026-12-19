@@ -27,6 +27,7 @@ import { SubjectLabelNotice } from './subject-labels.tsx';
 import { subjectHref } from '../subject/subject-href';
 import { shelfHref } from './shelf-params';
 import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subject-slot-return-context';
+import { websiteSignInHref } from '../session/return-target';
 import { useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
 import {
@@ -2177,6 +2178,18 @@ function SubjectLibrarySlotView({
             className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-3 empty:hidden' : 'contents'}
           >
             {stateControl(false)}
+            {reading && canChooseState && !uncertainEntry.current && !needsRefresh && (
+              <p role="status" className="text-center text-sm wrap-anywhere empty:hidden">
+                {pending ? (
+                  m.library_collection_save_pending()
+                ) : entry && !savedState ? (
+                  <>
+                    <span className="text-muted-foreground">{m.library_subject_entry()} · </span>
+                    <span data-library-entry-state>{entryStateLabel}</span>
+                  </>
+                ) : null}
+              </p>
+            )}
             {!canChooseState && entry && data.entryAvailable && (
               <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
                 <span data-library-entry-state className="min-w-0 wrap-anywhere">
@@ -2200,13 +2213,13 @@ function SubjectLibrarySlotView({
                         bookLayout
                           ? cn(
                               libraryActionWidth,
-                              'h-11 min-h-11 min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-0 text-center text-primary hover:bg-primary/5 aria-expanded:bg-primary/5',
+                              'h-auto min-h-11 min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-2 text-center whitespace-normal text-primary hover:bg-primary/5 aria-expanded:bg-primary/5',
                             )
                           : 'ui-control'
                       }
                     >
                       {bookLayout ? (
-                        <span className="min-w-0 truncate">{m.library_subject_add_collection()}</span>
+                        <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
                       ) : (
                         m.library_subject_add_collection()
                       )}
@@ -2246,10 +2259,13 @@ function SubjectLibrarySlotView({
               <Exposure operation="library_entry.put">
                 <a
                   data-library-sign-in
-                  className={reading ? buttonClass : primaryClass}
-                  href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
+                  className={cn(
+                    reading ? buttonClass : primaryClass,
+                    bookLayout && 'h-auto min-h-11 rounded-full py-2 text-center whitespace-normal wrap-anywhere',
+                  )}
+                  href={websiteSignInHref(returnTo)}
                 >
-                  {m.library_sign_in()}
+                  {bookLayout ? m.library_subject_sign_in() : m.library_sign_in()}
                 </a>
               </Exposure>
             ) : null}
