@@ -1,3 +1,6 @@
+import { readModerationTasks } from './moderation-tasks.ts';
+import { triageReport } from './report-triage.ts';
+import { TaskPageSchema, TaskQuerySchema, TriageCommandSchema } from './report-triage-schemas.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -115,6 +118,59 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
   const history = createReporterHistory(dependencies);
   const oversized = new WeakSet<Request>();
   const created = app
+    .get(
+      '/v1/me/moderation-tasks',
+      {
+        query: TaskQuerySchema,
+        response: { 200: withHeaders(strictContentSchema(TaskPageSchema), privateHeaders()), ...readFailures() },
+        detail: {
+          operationId: 'moderation.tasks',
+          'x-exposure': 'public',
+          'x-action': 'moderation:read_reports',
+          description: 'My pending assignments and transfer offers, or one exact report by ID. Every result requires current report inspection.',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new ProblemError('authentication_required');
+        return reportOperation(() => admission.run('normal', job, async () => {
+          const { anchor, ...page } = await readModerationTasks(dependencies, { actor, deadline: job.deadline }, query);
+          session.record(anchor);
+          return page;
+        }), true);
+      },
+    )
+    .post(
+      customMethod('/v1/reports/:id', 'triage'),
+      {
+        params,
+        headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }),
+        body: strictContentSchema(TriageCommandSchema),
+        response: {
+          200: withHeaders(t.Object({ reportId: t.String(), revision: t.Integer() }, { additionalProperties: false }), privateHeaders()),
+          ...writeFailures(),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'report.triage',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          'x-exposure': 'public',
+          'x-action': 'moderation:takedown',
+          description: 'Change a pending report at its observed triage revision. An offered transfer completes when the recipient claims the case.',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        existingId(id);
+        return reportOperation(() => admission.run('normal', job, async () => {
+          const result = await triageReport(dependencies, actor, id, body, reportRequestContext(actor, request, job.deadline, undefined));
+          session.record(result);
+          return result.value;
+        }), true);
+      },
+    )
     .post(
       customMethod('/v1/reports/:id', 'dismiss'),
       {

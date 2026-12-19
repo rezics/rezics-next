@@ -1,3 +1,7 @@
+import { routeOf } from '../route/route.ts';
+import { moderationReadSnapshot } from './moderation-read-connection.ts';
+import type { TriageNotes } from './report-triage-schemas.ts';
+import notesPage from './report-triage-notes.sql';
 import type { Anchored, ReportId } from './model.ts';
 import {
   readModerationReportReference,
@@ -15,6 +19,7 @@ export type ReportInspection = Readonly<{
   reportedRevision: ReportTargetInspection;
   currentTarget: ReportTargetInspection;
   viewer: Readonly<{ canDismiss: boolean; canTakeDown: boolean }>;
+  notes?: TriageNotes;
   relatedCases?: readonly RelatedReportCase[];
 }>;
 
@@ -23,6 +28,7 @@ export type InspectedReport = Readonly<{ report: ReportView; inspection: ReportI
 function sameSource(left: ReportView, right: ReportView): boolean {
   return (
     left.id === right.id &&
+    left.triage?.revision === right.triage?.revision &&
     left.transactionId === right.transactionId &&
     left.target.kind === right.target.kind &&
     left.target.id === right.target.id &&
@@ -50,6 +56,19 @@ export async function readReportInspection(
     includeRelatedCases && target.current.state === 'available'
       ? await readRelatedReportCases(dependencies, reportId, context)
       : undefined;
+  const route = routeOf(reportId)!;
+  const notes = selected.value.triage
+    ? (
+        await moderationReadSnapshot(dependencies.pool, route, context.deadline, (client) =>
+          notesPage.run(client, { route, report_id: reportId }),
+        )
+      ).value.map((row) => ({
+        revision: row.revision,
+        actorId: row.actor_id,
+        writtenAt: row.written_at,
+        text: row.note!,
+      }))
+    : [];
   const final = await readModerationReportReference(dependencies, reportId, context);
   if (!final.value || !sameSource(selected.value, final.value)) return { ...final, value: null };
   return {
@@ -60,6 +79,7 @@ export async function readReportInspection(
         reportedRevision: target.reportedRevision,
         currentTarget: target.current,
         viewer: { canDismiss: advice.dismiss, canTakeDown: advice.takeDown },
+        ...(notes.length ? { notes } : {}),
         ...(relatedCases == null ? {} : { relatedCases }),
       },
     },

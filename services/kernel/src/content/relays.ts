@@ -1,3 +1,4 @@
+import { createReportAssignmentEffect } from './report-assignment-effect.ts';
 import { jsonParameter } from '../database/json.ts';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
@@ -283,6 +284,7 @@ export function contentEffects(
   return [
     createBoardEffect(pool),
     createReportEffect(pool),
+    createReportAssignmentEffect(pool),
     createReportOutcomeEffect(pool),
     createModerationDecisionEffect(pool),
     enqueueEffect(pool, client, 'content_media_image', [MEDIA_WORK_EVENTS.image], 'image'),

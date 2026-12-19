@@ -1,3 +1,4 @@
+import type { ReportTriage } from './report-triage-schemas.ts';
 import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
@@ -79,6 +80,7 @@ export type ReportSelection = Readonly<{
   status?: 'all' | 'pending' | 'resolved';
   targetKind?: 'all' | ReportTarget['kind'];
   order?: 'newest' | 'oldest';
+  triage?: 'urgent' | 'mine' | 'unassigned';
 }>;
 export type ReportInput = Readonly<{
   target: ReportTarget;
@@ -100,6 +102,7 @@ export type ReportView = Readonly<{
   outcome: ReportOutcome | null;
   resolvedAt: string | null;
   transactionId: string;
+  triage?: ReportTriage;
   reporterId: string | null;
 }>;
 export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' | 'resolvedAt'>;
@@ -127,6 +130,10 @@ const reasons = new Set(['off_topic', 'inappropriate', 'spam', 'illegal', 'other
 export type ReportReadContext = Readonly<{ actor: Actor; deadline: number }>;
 type ReadContext = ReportReadContext;
 type ReportRow = {
+  triage_revision?: number | null;
+  assignee_id?: string | null;
+  offered_to?: string | null;
+  urgent?: boolean | null;
   route: number;
   report_id: string;
   target_kind: ReportTarget['kind'];
@@ -181,7 +188,7 @@ function validateTarget(target: ReportTarget): void {
 }
 
 /** Cursor signing has a separate domain from stable report-home derivation. */
-function tokens(dependencies: ReportDependencies): KeyRing {
+export function reportTokens(dependencies: ReportDependencies): KeyRing {
   if (dependencies.routeKey.byteLength < 32) throw new RangeError('Report route key must contain at least 32 bytes');
   return {
     current: 1,
@@ -268,7 +275,7 @@ async function discloseTarget(
   const readers = {
     pool: dependencies.pool,
     access: dependencies.access,
-    tokens: tokens(dependencies),
+    tokens: reportTokens(dependencies),
     clock: dependencies.clock,
   };
   const disclosed =
@@ -785,6 +792,14 @@ function view(row: ReportRow): ReportView {
     outcome: row.outcome,
     resolvedAt: row.resolved_at,
     transactionId: row.recorded_transaction_id,
+    ...(row.triage_revision == null ? {} : {
+      triage: {
+        revision: row.triage_revision,
+        assigneeId: row.assignee_id ?? null,
+        offeredTo: row.offered_to ?? null,
+        urgent: row.urgent === true,
+      },
+    }),
   };
 }
 
@@ -858,7 +873,7 @@ async function targetAvailability(
   const readers = {
     pool: dependencies.pool,
     access: dependencies.access,
-    tokens: tokens(dependencies),
+    tokens: reportTokens(dependencies),
     clock: dependencies.clock,
   };
   if (target.kind === 'board') {
@@ -1090,7 +1105,7 @@ export async function readReportTargetInspection(
   const readers = {
     pool: dependencies.pool,
     access: dependencies.access,
-    tokens: tokens(dependencies),
+    tokens: reportTokens(dependencies),
     clock: dependencies.clock,
   };
   let reportedRevision: ReportTargetInspection = notAvailable;
@@ -1322,7 +1337,7 @@ async function listReports(
   const initial = await inspectScope();
   const empty = { entries: [], nextCursor: null, anchor: initial.anchor };
   if (!initial.value) return empty;
-  const ring = tokens(dependencies);
+  const ring = reportTokens(dependencies);
   const binding: CursorBinding = {
     // Versioned binding deliberately refuses legacy cursors lacking selection/credential authority.
     operation: target.kind === 'catalogue' ? 'catalogue_report.list' : 'content.target-reports.v2',
@@ -1335,6 +1350,7 @@ async function listReports(
       authnEpoch: context.actor.kind === 'account' ? context.actor.authnEpoch : null,
       scopes: context.actor.kind === 'account' ? JSON.stringify([...new Set(context.actor.scopes)].sort()) : null,
       status,
+      triage: selection.triage ?? null,
       targetKind,
       order,
       limit,
@@ -1423,6 +1439,11 @@ async function listReports(
       continue;
     if (status === 'pending' && record.value.outcome !== null) continue;
     if (status === 'resolved' && record.value.outcome === null) continue;
+    const assignment = record.value.triage;
+    if (selection.triage === 'urgent' && !assignment?.urgent) continue;
+    if (selection.triage === 'unassigned' && assignment?.assigneeId) continue;
+    if (selection.triage === 'mine' && (context.actor.kind !== 'account' ||
+      (assignment?.assigneeId !== context.actor.accountId && assignment?.offeredTo !== context.actor.accountId))) continue;
     entries.push(record.value);
   }
   // No evidence or identifiers leave the adapter after revocation during hydration.

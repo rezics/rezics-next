@@ -1603,6 +1603,29 @@ that experience gap.
   report, revision, authority, nested-disclosure and serialized-byte growth measurements remain deferred; no new
   physical ceiling is claimed.
 
+### Report assignments, priority and internal notes
+
+Moderators use `POST /v1/reports/{id}:triage` with an idempotency key, the observed triage revision (zero
+before the first change) and one command. The writer requires exact report inspection plus the same current
+target authority as dismissal. A report lock serializes each new revision with dismissal, withdrawal and
+resolution. A stale revision, a closed report or an invalid ownership transition returns a conflict. Review
+and resolution permissions remain independent of assignment.
+
+Claim an unassigned report, release your own, or offer it to another active account. An offer keeps the owner
+in place until the named recipient claims through their own authorized session. The owner can cancel. Any
+authorized moderator can mark priority or add a private note up to 1,000 characters. Only exact inspection
+includes the ten newest notes. The closed reporter projection excludes collaboration data. Staff commands
+emit only the report ID and revision and store notes in the report partition.
+
+A moderator page reads one indexed triage head per private case. The optional `triage` selector (urgent, mine
+or unassigned) applies inside the bounded candidate window and binds the cursor. Sparse windows can continue.
+The assignment relay reads at most two adjacent revisions, writes a versioned locator per affected account
+and retires current locators on closure. Delivery order and replay cannot restore earlier assignments.
+`GET /v1/me/moderation-tasks` reads up to 20 account-local references plus one lookahead, or a single explicit
+`reportId` for lookup. Until projection catches up a task may be missing. Each result rechecks native report
+authority and any disclosed publication place. Pending assignments and offers must match the viewer in the
+live report. Each locator page uses a credential-bound cursor and never scans to refill missing entries.
+
 ### Related moderation cases
 
 An exact moderator inspection accepts `GET /v1/reports/{id}?includeRelatedCases=true`. Ordinary inspection and
