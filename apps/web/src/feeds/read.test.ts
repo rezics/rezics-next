@@ -80,6 +80,8 @@ test('a Collection selects authors independently of followed books and never ext
   const result = await readFeedPage(input, feed, {}, true);
   expect(result.partial).toBe(false);
   expect(result.sources.map((source) => source.id)).toEqual([book.id, author.id]);
+  expect(result.sources.map((source) => source.roles)).toEqual([['books'], ['authors']]);
+  expect(result.sources.map((source) => source.via)).toEqual([['following'], ['collection']]);
   const missing = await readFeedPage(input, { ...feed, collectionId: id(7) }, {}, true);
   expect(missing.partial).toBe(true);
   expect(missing.sources.map((source) => source.id)).toEqual([book.id]);
@@ -113,6 +115,8 @@ test('overlapping sources add one activity and later pages can introduce a newer
     { sources: [source], entries: [release], next: { members: 'next' }, partial: false },
     { sources: [author], entries: [{ ...release, source: author }, chapter], next: null, partial: true },
   ]);
-  expect(view.entries).toEqual([chapter, release]);
+  expect(view.entries).toEqual([chapter, { ...release, also: [author] }]);
+  const again = mergePages([{ ...view, next: null }, { ...view, next: null }]);
+  expect(again.entries).toEqual(view.entries);
   expect(view.partial).toBe(true);
 });

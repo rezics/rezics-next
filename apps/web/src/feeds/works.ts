@@ -123,7 +123,7 @@ export async function readWorkEntries(
     }
   }
 
-  function record({ id, title, day }: Publication, update = false) {
+  function record({ id, title, day }: Publication, update = false, credits?: FeedEntry['credits']) {
     const event = update ? 'updates' : 'releases';
     if (
       !feed.events.includes(event) ||
@@ -136,7 +136,14 @@ export async function readWorkEntries(
     )
       return;
     const key = 'release:' + id;
-    entries.set(key, { id: key, event, title, at: day, href: subjectHref({ id, label: title }, locale).href });
+    entries.set(key, {
+      id: key,
+      event,
+      title,
+      at: day,
+      href: subjectHref({ id, label: title }, locale).href,
+      ...(credits ? { credits } : {}),
+    });
   }
 
   async function current(id: string, type: string | undefined) {
@@ -224,9 +231,13 @@ export async function readWorkEntries(
     await Promise.all(
       [...candidates.values()].slice(0, limit).map(async ({ work, properties }) => {
         const read = await optional(current(work.id, work.type), undefined);
-        if (!read || !properties.some((property) => hasRelation(read.subject, property, id))) return;
-        if (work.type === gameRelease && !gameVersion(read)) return;
-        record(publication(read.subject, locale), gameUpdate(read.subject));
+        if (!read || (work.type === gameRelease && !gameVersion(read))) return;
+        const credits: FeedEntry['credits'] = properties
+          .filter((property) => hasRelation(read.subject, property, id))
+          .map((property) =>
+            property === author ? 'author' : property === 'schema:publisher' ? 'publisher' : 'developer',
+          );
+        if (credits.length) record(publication(read.subject, locale), gameUpdate(read.subject), credits);
       }),
     );
   }
@@ -238,7 +249,7 @@ export async function readWorkEntries(
         ? optional(authorPublications(client, source.accountId, locale, signal), [])
         : [],
     ]);
-    for (const entry of hosted) entries.set(entry.id, entry);
+    for (const entry of hosted) entries.set(entry.id, { ...entry, credits: ['author'] });
   } else {
     const subject = (await current(id, source.type))?.subject;
     if (!subject) return [];
