@@ -564,7 +564,7 @@ function classicBookVisit() {
     replies: [...featuredReplies],
     sent: new Map<string, (typeof featuredReplies)[number]>(),
     follows: new Set<string>(),
-    votes: new Map<string, { units: number; revision: number }>(),
+    votes: new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>(),
     watches: new Set<string>(),
     favorites: new Map<string, string>(),
   };
@@ -648,9 +648,13 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     return { status: 204 };
   }
   if (request.method === 'PUT') {
-    const { units } = (await request.json()) as { units: number };
+    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
     if (!validRatingUnits(units, standardRatingQuestion.scale)) return { status: 422, code: 'invalid_rating' };
-    votes.set(id, { units, revision: (votes.get(id)?.revision ?? 0) + 1 });
+    votes.set(id, {
+      units,
+      audience: audience ?? votes.get(id)?.audience ?? 'private',
+      revision: (votes.get(id)?.revision ?? 0) + 1,
+    });
   }
   const vote = votes.get(id);
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
@@ -942,12 +946,18 @@ export const routes: FakeRoute[] = [
       if (featured) {
         const cursor = new URL(request.url).searchParams.get('cursor');
         const start = Number(cursor);
-        if (cursor !== null && (!Number.isInteger(start) || start <= 0 || start % replyPageSize || start >= replies.length))
+        if (
+          cursor !== null &&
+          (!Number.isInteger(start) || start <= 0 || start % replyPageSize || start >= replies.length)
+        )
           return { status: 400, code: 'invalid_cursor' };
         page.query = { cursor, limit: replyPageSize };
         const end = start + replyPageSize;
         page.replies = { items: replies.slice(start, end), next: end < replies.length ? String(end) : null };
-        page.authors.items.push(...bookReviewReaderAuthor(atlasShowcaseReviewer.id), ...bookReviewReaderAuthor(harbourShowcaseReviewer.id));
+        page.authors.items.push(
+          ...bookReviewReaderAuthor(atlasShowcaseReviewer.id),
+          ...bookReviewReaderAuthor(harbourShowcaseReviewer.id),
+        );
         page.currentness.actions = 'current';
         page.actions = {
           state: 'current',

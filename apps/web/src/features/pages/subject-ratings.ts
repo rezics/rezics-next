@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { admitRatingRetryAfter, ratingRetryAt } from './rating-retry-admission';
+import type { RecordAudience } from '../../library/record-audience';
 import { decodeOwnRatingValue } from './subject-own-rating-value';
 import { admitRatingAggregate } from './rating-population-value';
 import { GLOBAL, QUESTION } from './subject-ratings-ids.ts';
@@ -82,7 +83,14 @@ export { readRatingQuestion } from '../../ratings/question-read';
 import { readRatingQuestion } from '../../ratings/question-read';
 
 export type SubjectOwnRating =
-  | { reader: string | null; kind: 'ready'; units: number | null; provisional?: true }
+  | {
+      reader: string | null;
+      kind: 'ready';
+      units: number | null;
+      audience?: RecordAudience;
+      revision?: number;
+      provisional?: true;
+    }
   | { reader: string | null; kind: 'unavailable' };
 
 /** Identify the credential prepared for this request without exposing the bearer in browser cache keys. */
@@ -345,7 +353,7 @@ export async function readOwnRating(
     signal.throwIfAborted();
     if (result.status === 200) {
       const value = decodeOwnRatingValue(result.data);
-      return value ? { reader, kind: 'ready', units: value.units } : { reader, kind: 'unavailable' };
+      return value ? { reader, kind: 'ready', ...value } : { reader, kind: 'unavailable' };
     }
     if (result.status === 404) return { reader, kind: 'ready', units: null };
     return { reader, kind: 'unavailable' };
@@ -388,13 +396,14 @@ async function rereadOwnVote(
   vote: { get: (init: { headers: { authorization: string } }) => Promise<{ status: number; data?: unknown }> },
   authorization: string,
   units: number | null,
+  audience?: RecordAudience,
 ): Promise<PersonalScoreWriteResult | null> {
   try {
     const current = await vote.get({ headers: { authorization } });
     if (units === null) return current.status === 404 ? 'successful' : null;
     if (current.status !== 200) return null;
     const value = decodeOwnRatingValue(current.data);
-    return value?.units === units ? 'successful' : null;
+    return value?.units === units && (!audience || value.audience === audience) ? 'successful' : null;
   } catch {
     return null;
   }
@@ -407,6 +416,7 @@ export async function writeOwnRating(
   authorization: string,
   units: number | null,
   idempotencyKey: string,
+  audience?: RecordAudience,
 ): Promise<PersonalScoreWriteResult> {
   try {
     const question = await readRatingQuestion(client);
@@ -417,6 +427,7 @@ export async function writeOwnRating(
       authorization,
       units,
       idempotencyKey,
+      ...(audience ? { audience } : {}),
       ...(question ? { observation: currentRatingObservation(id, question) } : {}),
     });
   } catch {
@@ -433,6 +444,8 @@ export async function writeRatingVote(
     authorization: string;
     units: number | null;
     idempotencyKey: string;
+    audience?: RecordAudience;
+    expectedRevision?: number | null;
     observation?: {
       subjectId: string;
       question: {
@@ -455,13 +468,20 @@ export async function writeRatingVote(
     const result =
       input.units === null
         ? await vote.delete(undefined, { headers })
-        : await vote.put({ units: input.units }, { headers });
+        : await vote.put(
+            {
+              units: input.units,
+              ...(input.audience ? { audience: input.audience } : {}),
+              ...(input.expectedRevision === undefined ? {} : { expectedRevision: input.expectedRevision }),
+            },
+            { headers },
+          );
     if (!result.error && result.status === (input.units === null ? 204 : 200)) return 'successful';
     const classified = ratingWriteProblem(result);
     if (classified !== 'uncertain') return classified;
-    return (await rereadOwnVote(vote, input.authorization, input.units)) ?? 'uncertain';
+    return (await rereadOwnVote(vote, input.authorization, input.units, input.audience)) ?? 'uncertain';
   } catch {
-    return (await rereadOwnVote(vote, input.authorization, input.units)) ?? 'uncertain';
+    return (await rereadOwnVote(vote, input.authorization, input.units, input.audience)) ?? 'uncertain';
   }
 }
 

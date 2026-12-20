@@ -10,7 +10,7 @@ export type OwnVoteIntent = Readonly<{
   pair: string;
   method: 'PUT' | 'DELETE';
   path: string;
-  body: Readonly<{ units: number }> | null;
+  body: Readonly<{ units: number; audience: 'private' | 'public'; expectedRevision: number }> | null;
   key: string;
   actions: OwnVoteActions;
 }>;
@@ -44,8 +44,9 @@ export function createOwnVoteIntent(
   method: 'PUT' | 'DELETE',
   units?: number,
   key = crypto.randomUUID(),
+  audience = entry.own.audience,
 ): OwnVoteIntent {
-  let body: Readonly<{ units: number }> | null = null;
+  let body: OwnVoteIntent['body'] = null;
   if (!uuid.test(viewer) || !uuid.test(entry.targetId) || !uuid.test(entry.questionId) || !uuid.test(key))
     throw new Error('This rating is no longer available. Review the current page.');
   if (method === 'PUT') {
@@ -57,7 +58,7 @@ export function createOwnVoteIntent(
       !validOwnVoteUnits(units, entry.question.scale)
     )
       throw new Error('Choose a value on this question’s scale.');
-    body = Object.freeze({ units });
+    body = Object.freeze({ units, audience, expectedRevision: entry.own.revision });
   } else if (
     (entry.actions.state !== 'editable' && entry.actions.state !== 'retired') ||
     !isAdmittedVoteAction(entry, entry.actions, 'DELETE') ||
@@ -124,7 +125,15 @@ export function parseOwnVoteIntent(input: unknown): OwnVoteIntent | null {
   };
   if (method === 'PUT') {
     if (!record(rawBody) || typeof rawBody.units !== 'number' || !Number.isSafeInteger(rawBody.units)) return null;
-    return { ...common, method, body: Object.freeze({ units: rawBody.units }) };
+    const { audience, expectedRevision } = rawBody;
+    if (
+      (audience !== 'public' && audience !== 'private') ||
+      typeof expectedRevision !== 'number' ||
+      !Number.isSafeInteger(expectedRevision) ||
+      expectedRevision < 1
+    )
+      return null;
+    return { ...common, method, body: Object.freeze({ units: rawBody.units, audience, expectedRevision }) };
   }
   return rawBody === null ? { ...common, method, body: null } : null;
 }

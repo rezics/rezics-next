@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { STANDARD_QUESTION_ID, VoteInvalidError } from '../../src/rating/votes.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
@@ -154,6 +155,93 @@ test('My ratings returns the current native vote and uses its original command f
   expect((await fixture.request('GET', path)).status).toBe(404);
 });
 
+test('only a live, disclosed public rating can be read through the public account projection', async () => {
+  const id = fixture.actorId;
+  const profile = `/v1/accounts/${id}/rating-votes`;
+  const anonymous = () => fixture.request('GET', profile, { anonymous: true });
+  const target = await fixture.createSubject({ type: 'schema:Book', labels: { en: 'An answer to share' } });
+  const path = votePath(target);
+  const put = (value: object) => fixture.request('PUT', path, { body: value });
+  const admin = fixture.database.admin;
+  const route = routeOf(id)!;
+  const handle = 'rating_visibility';
+  const claimRoute = createHash('sha256').update(handle).digest().readUInt16BE(0);
+  const original = (
+    await admin.query('SELECT public_views FROM access.account WHERE route=$1 AND account_id=$2', [route, id])
+  ).rows[0];
+  await admin.query(
+    `UPDATE access.account SET handle=$3, public_views=jsonb_set(public_views,'{collections}','true')
+     WHERE route=$1 AND account_id=$2`,
+    [route, id, handle],
+  );
+  try {
+    const saved = await body(await put({ units: 0 }));
+    expect(saved).toMatchObject({ audience: 'private', revision: 1 });
+    expect((await anonymous()).status).toBe(404);
+    await admin.query(
+      `INSERT INTO access.handle_claim(route, normalized_handle, account_id, state, transaction_id)
+        VALUES($1,$2,$3,'active',$3)`,
+      [claimRoute, handle, id],
+    );
+    expect((await body(await anonymous())).votes).toEqual([]);
+    expect((await body(await fixture.request('GET', profile))).votes).toEqual([]);
+    expect(await body(await put({ units: 0, audience: 'public', expectedRevision: 1 }))).toMatchObject({
+      audience: 'public',
+      revision: 2,
+      at: saved.at,
+    });
+    const counted = await admin.query(
+      'SELECT counted_revision FROM rating.vote WHERE route=$1 AND voter_id=$2 AND question_id=$3 AND target_id=$4',
+      [route, id, STANDARD_QUESTION_ID, target],
+    );
+    expect(counted.rows).toEqual([{ counted_revision: 1 }]);
+    const published = await body(await anonymous());
+    expect(published.account).toEqual({ accountId: id, handle });
+    expect(published.votes).toEqual([
+      {
+        subject: expect.objectContaining({ id: target }),
+        question: expect.objectContaining({ id: STANDARD_QUESTION_ID }),
+        units: 0,
+      },
+    ]);
+    expect(await body(await put({ units: 7 }))).toMatchObject({ audience: 'public', revision: 3 });
+    const filtered = await body(await fixture.request('GET', `${pagePath}?audience=public`));
+    expect(filtered.votes).toMatchObject([{ targetId: target, own: { units: 7, audience: 'public' } }]);
+    expect((await body(await fixture.request('GET', `${pagePath}?audience=private`))).votes).toEqual([]);
+    await moderate(target, 'hide');
+    expect((await body(await anonymous())).votes).toEqual([]);
+    await moderate(target, 'restore');
+    await admin.query(
+      "UPDATE access.account SET public_views=jsonb_set(public_views,'{collections}','false') WHERE route=$1 AND account_id=$2",
+      [route, id],
+    );
+    expect((await anonymous()).status).toBe(404);
+    await admin.query(
+      "UPDATE access.account SET public_views=jsonb_set(public_views,'{collections}','true') WHERE route=$1 AND account_id=$2",
+      [route, id],
+    );
+    expect((await body(await anonymous())).votes[0].units).toBe(7);
+    expect(await body(await put({ units: 7, audience: 'private', expectedRevision: 3 }))).toMatchObject({
+      audience: 'private',
+      revision: 4,
+    });
+    expect((await put({ units: 8, audience: 'public', expectedRevision: 3 })).status).toBe(409);
+    expect((await body(await anonymous())).votes).toEqual([]);
+    await body(await put({ units: 8, audience: 'public' }));
+    expect((await fixture.request('DELETE', path)).status).toBe(204);
+    expect((await body(await anonymous())).votes).toEqual([]);
+    expect(await body(await put({ units: 9 }))).toMatchObject({ audience: 'private' });
+    expect((await fixture.request('DELETE', path)).status).toBe(204);
+  } finally {
+    await admin.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [claimRoute, handle]);
+    await admin.query('UPDATE access.account SET handle=NULL, public_views=$3 WHERE route=$1 AND account_id=$2', [
+      route,
+      id,
+      original.public_views,
+    ]);
+  }
+});
+
 test('signed out and denied are different from an empty inventory; selection is closed', async () => {
   expect((await fixture.request('GET', pagePath, { anonymous: true })).status).toBe(401);
   expect((await fixture.request('GET', pagePath, { bearer: fixture.readerBearer })).status).toBe(403);
@@ -181,6 +269,10 @@ test('a suppressed raw page keeps continuation; dependency failure retries the s
   expect(first.next).toBeString();
   const continuation = `${pagePath}?cursor=${encodeURIComponent(first.next)}`;
   expect((await native.request(continuation, stranger)).status).toBe(400);
+  expect((await native.request(`${continuation}&audience=private`, viewer)).status).toBe(400);
+  const filtered = await body(await native.request(`${pagePath}?audience=private`, viewer));
+  const filteredNext = `${pagePath}?audience=private&cursor=${encodeURIComponent(filtered.next)}`;
+  expect((await body(await native.request(filteredNext, viewer))).votes).toHaveLength(2);
   const { system } = communityFixtureRuntime();
   const actor = (await system.access.authenticate(viewer.bearer, {
     pool: fixture.database.pool,

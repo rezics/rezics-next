@@ -8568,7 +8568,7 @@
   "library_my_ratings_confirm_clear_text": "This clears your answer for the original Subject and question shown above.",
   "library_my_ratings_confirm_clear_title": "Clear this answer?",
   "library_my_ratings_continue": "Continue to the next page",
-  "library_my_ratings_denied": "You do not currently have access to these private ratings.",
+  "library_my_ratings_denied": "You do not currently have access to these ratings.",
   "library_my_ratings_departure_description": "Your unsaved draft will be discarded if you leave.",
   "library_my_ratings_departure_locked": "This request may still be in progress. Review its exact result before leaving.",
   "library_my_ratings_departure_title": "Leave this rating?",
@@ -8584,7 +8584,7 @@
   "library_my_ratings_nav": "My ratings",
   "library_my_ratings_original_key": "Original Subject and question",
   "library_my_ratings_page_order": "Up to 20 answers per page, in question and Subject order.",
-  "library_my_ratings_preparing": "Preparing your private ratings…",
+  "library_my_ratings_preparing": "Preparing your ratings…",
   "library_my_ratings_previous": "Previous ratings page",
   "library_my_ratings_read_only": "You can read this answer, but changing or checking it is currently unavailable. You can still open the Subject.",
   "library_my_ratings_readback_unavailable": "The request was accepted, but the exact answer could not be confirmed. Review the original answer before acting again.",
@@ -15912,7 +15912,7 @@
   "thread_post_withheld": "Withheld in response to a moderation notice.",
   "thread_posts_empty": "There are no posts in this thread yet.",
   "thread_posts_heading": "Posts",
-  "thread_provenance_current_vote": "Your current private rating",
+  "thread_provenance_current_vote": "Your current rating",
   "thread_provenance_heading": "Revision details",
   "thread_provenance_rating": "Rating when written",
   "thread_provenance_subject_reference": "Subject ID: {id}",
@@ -16620,5 +16620,9 @@
   "saved_page_empty": "No links to show on this page.",
   "like_remove": "Unlike",
   "like_records_empty": "No visible likes.",
-  "library_record_snapshot_warning": "This publishes a separate list of all matching titles, including matches from private records. Changing a record to private later does not remove a title from this list."
+  "library_record_snapshot_warning": "This publishes a separate list of all matching titles, including matches from private records. Changing a record to private later does not remove a title from this list.",
+  "rating_visibility": "Rating visibility",
+  "rating_keep_visibility": "Keep current visibility (private for new ratings)",
+  "rating_public_loading": "Loading public ratings…",
+  "rating_public_unavailable": "Public ratings are unavailable."
 }

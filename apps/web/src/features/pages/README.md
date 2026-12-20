@@ -91,6 +91,13 @@ page action, without prefetch, per-row hydration, private snapshots or accumulat
 
 ## Rating presentation
 
+The shared Subject, Book and discovery controls offer public or private visibility for each score.
+New ratings use the account preference, initially private. A current score uses its saved audience.
+The slider saves the visibility and value together. A star selection saves directly, as does changing
+visibility on a scored Book. A script-free form offers explicit public and private choices, preserving
+the existing audience or defaulting a new score to private. Retrying an uncertain command reuses the
+original audience and key. Reviews continue to cite only an explicitly selected answer.
+
 Decision: the human question leads distinct public, imported-source, population and own-answer regions. Public
 figures retain their published scale and suppression; each imported score keeps its source scale, count, date and
 expandable evidence. Imported failures and retries remain visible independently of publication explanations.

@@ -13,6 +13,7 @@ import { commandOutcome, readOriginalOwnVote, type OwnVoteReadback } from './rea
 export type OwnVotesRead =
   | {
       state: 'ready';
+      audience?: 'private' | 'public';
       page: OwnVotesPage;
       subject: string;
       cursor: string | null;
@@ -32,11 +33,14 @@ export type OwnVoteCommandResult =
   | { kind: 'acknowledged'; readback: OwnVoteReadback }
   | { kind: 'rejected' | 'uncertain' | 'signed-out' | 'stale' };
 
-function readInput(value: unknown): { cursor: string | null; valid: boolean } {
+type Address = { cursor: string | null; valid: boolean; audience?: 'private' | 'public' };
+function readInput(value: unknown): Address {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { cursor: null, valid: false };
   const cursor = 'cursor' in value ? value.cursor : undefined;
   const address = ownVotesCursor(cursor);
-  return { cursor: address.valid ? address.cursor : null, valid: address.valid };
+  const audience = 'audience' in value ? value.audience : undefined;
+  if (audience !== undefined && audience !== 'private' && audience !== 'public') return { cursor: null, valid: false };
+  return { cursor: address.valid ? address.cursor : null, valid: address.valid, ...(audience ? { audience } : {}) };
 }
 
 function isOwnVotesPage(value: unknown): value is OwnVotesPage {
@@ -85,7 +89,7 @@ function emptyRead(
   return { state, page: null, subject, cursor, locale, source: null };
 }
 
-async function readPage(address: { cursor: string | null; valid: boolean }): Promise<OwnVotesRead> {
+async function readPage(address: Address): Promise<OwnVotesRead> {
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();
   const locale = requestLocale(request) ?? 'en';
@@ -106,7 +110,10 @@ async function readPage(address: { cursor: string | null; valid: boolean }): Pro
   try {
     const { client } = createNativeTransport(origin, authorization);
     const response = await client.me['rating-votes'].get({
-      query: address.cursor === null ? {} : { cursor: address.cursor },
+      query: {
+        ...(address.cursor === null ? {} : { cursor: address.cursor }),
+        ...(address.audience ? { audience: address.audience } : {}),
+      },
       fetch: { cache: 'no-store', redirect: 'manual', signal: request.signal },
     });
     if (response.status === 401) return emptyRead('signed-out', null, address.cursor, locale);
@@ -119,6 +126,8 @@ async function readPage(address: { cursor: string | null; valid: boolean }): Pro
     try {
       indexOwnVotes(value);
       for (const entry of value.votes) {
+        if (address.audience && entry.own.audience !== address.audience)
+          return emptyRead('unavailable', subject, address.cursor, locale);
         if (entry.question.id !== entry.questionId || !validOwnVoteUnits(entry.own.units, entry.question.scale))
           return emptyRead('unavailable', subject, address.cursor, locale);
         if (
@@ -139,6 +148,7 @@ async function readPage(address: { cursor: string | null; valid: boolean }): Pro
     }
     return {
       state: 'ready',
+      ...(address.audience ? { audience: address.audience } : {}),
       page: value,
       subject,
       cursor: address.cursor,

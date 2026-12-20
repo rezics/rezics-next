@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 
 export type OwnVoteReadback =
-  | { kind: 'current'; units: number; revision: number; at: string }
+  | { kind: 'current'; audience: 'private' | 'public'; units: number; revision: number; at: string }
   | { kind: 'cleared' }
   | { kind: 'missing' }
   | { kind: 'unavailable' };
@@ -24,9 +24,10 @@ export async function readOriginalOwnVote(
       });
     if (result.status === 404) return after === 'DELETE' ? { kind: 'cleared' } : { kind: 'missing' };
     if (result.status !== 200 || !result.data) return { kind: 'unavailable' };
-    const { units, revision, at } = result.data;
+    const { audience, units, revision, at } = result.data;
+    if (audience !== 'public' && audience !== 'private') return { kind: 'unavailable' };
     return Number.isSafeInteger(units) && Number.isSafeInteger(revision) && typeof at === 'string'
-      ? { kind: 'current', units, revision, at }
+      ? { kind: 'current', audience, units, revision, at }
       : { kind: 'unavailable' };
   } catch {
     return { kind: 'unavailable' };

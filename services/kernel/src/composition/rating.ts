@@ -1,3 +1,5 @@
+import { readAccountDiscoveryBindings } from '../access/account-discovery-source.ts';
+import { readPublicViews } from '../access/public-views.ts';
 import { bindRatingDependencies } from '../rating/dependencies.ts';
 import type { Pool } from 'pg';
 import { emptyBirthRankCertificate } from '../rating/realm-rank-convergence.ts';
@@ -63,6 +65,8 @@ export function composeRatingDependencies(): void {
     readAccount,
     readContext,
     readCurrentClassificationAssociation,
+    readAccountDiscoveryBindings,
+    readPublicViews,
     readPublicIdentities,
     readRealm,
     readRelease,

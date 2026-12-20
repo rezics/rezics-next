@@ -1,3 +1,4 @@
+import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../../library/record-audience';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Slider } from '@base-ui/react/slider';
 import { Field } from '@base-ui/react/field';
@@ -22,9 +23,11 @@ export type RatingControlState =
   | { kind: 'unknown' }
   | { kind: 'unavailable' }
   | { kind: 'signed-out' }
-  | { kind: 'ready'; units: number | null };
+  | { kind: 'ready'; units: number | null; audience?: RecordAudience };
 
 export type RatingWriteInput = Readonly<{
+  audience?: RecordAudience;
+  expectedRevision?: number | null;
   units: number | null;
   idempotencyKey: string;
   expectedReader: string;
@@ -71,7 +74,13 @@ export async function applyOptimisticRatingChange(input: {
   const ownKey = ownQueryOptions.queryKey;
   const before = queryClient.getQueryData<SubjectOwnRating>(ownKey);
   // The control can preview an in-flight choice. Public-facing summaries must wait for confirmation.
-  const accepted: SubjectOwnRating = { reader: binding.reader, kind: 'ready', units };
+  const audience = input.request?.audience ?? (before?.kind === 'ready' ? before.audience : undefined);
+  const accepted: SubjectOwnRating = {
+    reader: binding.reader,
+    kind: 'ready',
+    units,
+    ...(units !== null && audience ? { audience } : {}),
+  };
   const optimistic: SubjectOwnRating = { ...accepted, provisional: true };
   const operation = binding.beginRatingWrite(before, optimistic);
   if (!operation || !binding.isCurrent()) return false;
@@ -143,7 +152,7 @@ export function RatingControlView({
   pending: boolean;
   recovering?: boolean;
   failure: string | null;
-  onSet: (units: number) => void;
+  onSet: (units: number, audience: RecordAudience) => void;
   onClear: () => void;
   nativeFallback?: boolean;
   hideValue?: boolean;
@@ -157,6 +166,26 @@ export function RatingControlView({
   const scaleId = `${formId}-scale`;
   const [draft, setDraft] = useState<number | null>(state.kind === 'ready' ? state.units : null);
   const editing = useRef(false);
+  const starChoices = bookStars ? bookStarUnits(question) : undefined;
+  const defaultAudience = useRecordDefault('rating');
+  const savedAudience =
+    state.kind === 'ready' && state.units !== null ? (state.audience ?? 'private') : defaultAudience;
+  const [choice, setChoice] = useState<RecordAudience | null>(null);
+  const audience = choice ?? savedAudience;
+  const visibility =
+    state.kind === 'ready' && !hideValue ? (
+      <RecordAudienceField
+        value={audience}
+        disabled={pending || recovering}
+        onChange={(next) => {
+          if (starChoices && state.units !== null) onSet(state.units, next);
+          else setChoice(next);
+        }}
+      />
+    ) : null;
+  useEffect(() => {
+    if (!pending && !preserveDraft && !editing.current) setChoice(null);
+  }, [savedAudience, pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
   const fallback = nativeFallback ? (
     <NoScriptForm
       question={question}
@@ -172,7 +201,6 @@ export function RatingControlView({
     if (!editing.current && !pending && !preserveDraft) setDraft(state.kind === 'ready' ? state.units : null);
   }, [pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
 
-  const starChoices = bookStars ? bookStarUnits(question) : undefined;
   if (starChoices)
     return (
       <div aria-busy={pending} className="min-w-0 space-y-2" data-slot="rating-control-reserved">
@@ -185,9 +213,10 @@ export function RatingControlView({
           saving={pending && !recovering}
           locale={locale}
           returnTo={returnTo}
-          onSet={onSet}
+          onSet={(units) => onSet(units, audience)}
           onClear={onClear}
         />
+        {visibility}
         {failure !== null && (
           <p className="text-sm" role="status">
             {failure}
@@ -230,6 +259,7 @@ export function RatingControlView({
     );
 
   const value = hideValue ? null : draft;
+  const unchanged = value === state.units && audience === savedAudience;
   const locked = pending || recovering;
   const scale = question.scale;
   const sliderValue =
@@ -270,9 +300,9 @@ export function RatingControlView({
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
-              if (locked || value === null || value === state.units) return;
+              if (locked || value === null || unchanged) return;
               editing.current = false;
-              onSet(value);
+              onSet(value, audience);
             }}
           />
         }
@@ -339,14 +369,15 @@ export function RatingControlView({
         <p id={scaleId} className="text-xs text-muted-foreground tabular-nums">
           {m.rating_native_scale({ min: displayNumber.min, max: displayNumber.max, step: displayNumber.step }, options)}
         </p>
+        {visibility}
         <div className="flex flex-wrap gap-5">
           <Button
             className={actionClassName}
-            disabled={nativeFallback && (locked || value === null || value === state.units)}
-            aria-disabled={locked || value === null || value === state.units}
+            disabled={nativeFallback && (locked || value === null || unchanged)}
+            aria-disabled={locked || value === null || unchanged}
             onClick={() => {
               editing.current = false;
-              if (!locked && value !== null && value !== state.units) onSet(value);
+              if (!locked && value !== null && !unchanged) onSet(value, audience);
             }}
             type="button"
           >
@@ -381,7 +412,7 @@ export function RatingControlView({
 
 export type RatingAnswerRecovery =
   | { kind: 'idle' | 'loading' | 'unavailable' }
-  | { kind: 'ready'; units: number | null };
+  | { kind: 'ready'; units: number | null; audience?: RecordAudience };
 
 /** An answer observation is useful independently of the original command's delivery result. */
 export function RatingRecoveryView({
@@ -393,7 +424,7 @@ export function RatingRecoveryView({
   onRetry,
   onRead,
 }: {
-  original: Pick<QuestionBoundRatingInput, 'units' | 'question'>;
+  original: Pick<QuestionBoundRatingInput, 'units' | 'question' | 'audience'>;
   currentScale: RatingQuestion['scale'];
   locale: string;
   pending: boolean;
@@ -418,6 +449,9 @@ export function RatingRecoveryView({
               options,
             )}
       </p>
+      {original.audience && (
+        <p>{original.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}</p>
+      )}
       <p className="text-xs text-muted-foreground wrap-anywhere">{original.question.meaning}</p>
       <div className="flex flex-wrap gap-5">
         <Button className={actionClassName} disabled={busy} onClick={onRetry} type="button">
@@ -442,6 +476,9 @@ export function RatingRecoveryView({
                     options,
                   )}
             </p>
+            {reading.audience && (
+              <p>{reading.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}</p>
+            )}
             <p className="text-muted-foreground">{m.subject_rating_control_read_separate({}, options)}</p>
           </>
         )}
@@ -533,6 +570,14 @@ function NoScriptForm({
             options,
           )}
         </p>
+        <label>
+          {m.rating_visibility({}, options)}
+          <select name="audience" defaultValue="">
+            <option value="">{m.rating_keep_visibility({}, options)}</option>
+            <option value="private">{m.library_visibility_private({}, options)}</option>
+            <option value="public">{m.library_visibility_public({}, options)}</option>
+          </select>
+        </label>
         <Button className={actionClassName} name="intent" type="submit" value="save">
           {m.subject_rating_control_save({}, options)}
         </Button>
@@ -553,10 +598,14 @@ function boundRatingCommand(
   question: RatingQuestion,
   idempotencyKey: string,
   expectedCredential: string,
+  audience?: RecordAudience,
+  expectedRevision?: number | null,
 ): QuestionBoundRatingInput {
   return Object.freeze({
     subjectId,
     units,
+    ...(audience && units !== null ? { audience } : {}),
+    ...(expectedRevision === undefined || units === null ? {} : { expectedRevision }),
     idempotencyKey,
     expectedReader: originatingBinding.reader,
     expectedCredential,
@@ -662,14 +711,24 @@ function MountedSubjectRatingControl({
             ? { kind: 'unknown' }
             : own.kind === 'unavailable'
               ? { kind: 'unavailable' }
-              : { kind: 'ready', units: own.units };
+              : { kind: 'ready', units: own.units, ...(own.audience ? { audience: own.audience } : {}) };
 
-  const change = (units: number | null) => {
+  const change = (units: number | null, audience?: RecordAudience) => {
     // Resolve the original command before a new rating can replace its recovery receipt.
     if (!binding?.isCurrent() || !mounted.current || activePending.current || retryable) return;
     const command = personalScoreWriteCommand(null, units);
     const expectedCredential = queryClient.getQueryData<BrowserSession>(sessionQueryKey)?.csrfToken ?? '';
-    const request = boundRatingCommand(subjectId, units, binding, question, command.key, expectedCredential);
+    if (own?.kind !== 'ready') return;
+    const request = boundRatingCommand(
+      subjectId,
+      units,
+      binding,
+      question,
+      command.key,
+      expectedCredential,
+      own.units !== null && own.audience === audience && own.revision === undefined ? undefined : audience,
+      own.units === null ? null : own.revision,
+    );
     // Capture the sender as well as the envelope: neither lazy loading nor later props may replace this request.
     const sender: RatingWrite =
       write ??
@@ -756,7 +815,7 @@ function MountedSubjectRatingControl({
         subjectOwnRatingQuery(original.request.subjectId, locale, original.binding.scope),
       );
       if (!isCurrent()) return;
-      setReading(result.kind === 'ready' ? { kind: 'ready', units: result.units } : { kind: 'unavailable' });
+      setReading(result.kind === 'ready' ? result : { kind: 'unavailable' });
     } catch {
       if (isCurrent()) setReading({ kind: 'unavailable' });
     } finally {

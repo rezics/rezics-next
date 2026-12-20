@@ -8568,7 +8568,7 @@
   "library_my_ratings_confirm_clear_text": "这会清除上方所示原条目和原问题的回答。",
   "library_my_ratings_confirm_clear_title": "要清除此回答吗？",
   "library_my_ratings_continue": "前往下一页",
-  "library_my_ratings_denied": "你目前无权访问这些私人评分。",
+  "library_my_ratings_denied": "你目前无权访问这些评分。",
   "library_my_ratings_departure_description": "离开后会丢弃未保存的草稿。",
   "library_my_ratings_departure_locked": "此请求可能仍在进行。离开前请先查看其确切结果。",
   "library_my_ratings_departure_title": "要离开此评分吗？",
@@ -8584,7 +8584,7 @@
   "library_my_ratings_nav": "我的评分",
   "library_my_ratings_original_key": "原条目与问题",
   "library_my_ratings_page_order": "每页最多 20 条，按问题和 Subject 顺序显示。",
-  "library_my_ratings_preparing": "正在准备你的私人评分…",
+  "library_my_ratings_preparing": "正在准备你的评分…",
   "library_my_ratings_previous": "上一页评分",
   "library_my_ratings_read_only": "你可以查看此回答，但目前无法更改或核对。你仍可打开该条目。",
   "library_my_ratings_readback_unavailable": "请求已接受，但无法确认确切回答。再次操作前，请先查看原来的回答。",
@@ -15912,7 +15912,7 @@
   "thread_post_withheld": "此帖子因收到审核通知而被隐藏。",
   "thread_posts_empty": "此讨论串目前没有帖子。",
   "thread_posts_heading": "帖子",
-  "thread_provenance_current_vote": "你当前的私人评分",
+  "thread_provenance_current_vote": "你当前的评分",
   "thread_provenance_heading": "修订详情",
   "thread_provenance_rating": "写作时的评分",
   "thread_provenance_subject_reference": "条目 ID：{id}",
@@ -16620,5 +16620,9 @@
   "saved_page_empty": "本页没有可显示的链接。",
   "like_remove": "取消喜欢",
   "like_records_empty": "暂无可见的喜欢记录。",
-  "library_record_snapshot_warning": "发布的是独立的作品名单，包含所有匹配项，也可能包含来自私密记录的作品。以后把记录改为私密，作品也不会从已发布的名单中移除。"
+  "library_record_snapshot_warning": "发布的是独立的作品名单，包含所有匹配项，也可能包含来自私密记录的作品。以后把记录改为私密，作品也不会从已发布的名单中移除。",
+  "rating_visibility": "评分可见范围",
+  "rating_keep_visibility": "保留当前可见范围（新评分默认为私密）",
+  "rating_public_loading": "正在加载公开评分…",
+  "rating_public_unavailable": "无法查看公开评分。"
 }

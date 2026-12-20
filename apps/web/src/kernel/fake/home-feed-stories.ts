@@ -288,7 +288,14 @@ function readingPage(
                 rowKey: continued.id,
                 subjectId: continued.key.id,
                 entry: { state: 'present', incarnationId: null, entryState: entry.state, revision: entry.revision },
-                vote: { state: 'present', questionId: QUESTION, questionRevision: 1, units: 16, revision: 2 },
+                vote: {
+                  state: 'present',
+                  questionId: QUESTION,
+                  questionRevision: 1,
+                  audience: 'private' as const,
+                  units: 16,
+                  revision: 2,
+                },
                 actions: { state: 'current', allowed: [] },
               },
               {

@@ -91,6 +91,7 @@ function withPersonalFacts(page: FeedPage): FeedPage {
             state: 'present',
             questionId: standardQuestion.id,
             questionRevision: 1,
+            audience: 'private' as const,
             units: 14,
             revision: 2,
           },

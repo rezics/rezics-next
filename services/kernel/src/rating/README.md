@@ -25,6 +25,15 @@ A **vote** is one person's current answer to one question about one target. Ther
 (person, question, target). It lives in the voter's partition, so a popular target is never a write hotspot.
 Accounts declared under one controller count once, with the latest vote.
 
+A vote has a single audience, `private` or `public`. The vote PUT accepts an optional `audience` and
+`expectedRevision`. Omitting the audience preserves the current counted answer’s audience. A new answer
+defaults to private, including after a clear. A change to either score or audience advances the revision.
+An audience-only edit retains the score timestamp and counted revision. Its account-bearing event omits
+the units and produces no aggregate delivery, preserving the ordering among a controller's votes.
+An expected revision must still match the exact visible vote under lock, with null meaning absent.
+A mismatch returns 409. Both fields participate in the idempotency digest. The two audiences count equally
+in every eligible aggregate. Changing a rating leaves existing review citations and Library membership alone.
+
 A vote keeps the target it was cast on. Its `counted_target` equals that target until a merge changes where it counts;
 it is NULL when the vote counts nowhere. Aggregates use the counted target, and a partial unique index allows at most
 one counted vote per voter, question and target. When two subjects merge, a person's vote or clear on the survivor
@@ -228,7 +237,7 @@ threshold also hides its histogram, so a small Realm never reveals its members' 
 Bayesian weighted score whose prior comes from the same question and population, from at least 50 votes.
 
 Aggregates of a readable subject are public facts. Anyone who can read the subject can read its Global figure; a Realm's
-figure follows that Realm's read visibility. A person's own vote stays private to them. It counts anonymously in the
+figure follows that Realm's read visibility. Each rating counts anonymously in the
 aggregates of the populations they belong to: an aggregate at or above the threshold reveals no individual vote, and a
 person who does not want to be counted clears the vote. Votes of suspended or banned accounts, and of members a Realm
 has removed, leave the affected aggregates.
@@ -1460,13 +1469,14 @@ Decision: own-votes imports the shared native question/vote response schemas fro
 independent of Content runtime initialization; Content validation and Accounts scope composition retain their owners.
 
 `GET /v1/me/rating-votes` (`rating.own_votes_page`) mounts the account-home native inventory under
-`rating:vote`, authenticated bearer access and the existing `personal_library` exposure gate. Its sole optional
-query field is `cursor`; unknown fields, including voter, selection, search, sort and limit, are rejected.
+`rating:vote`, authenticated bearer access and the existing `personal_library` exposure gate. It accepts optional
+`cursor` and `audience` query fields. Omit the audience to select both public and private answers. A selected
+audience uses `vote_audience_current_page_idx` to seek the same ordered window within that audience. Unknown
+fields, including voter, selection, search, sort and limit, are rejected.
 Responses use `Cache-Control: no-store`. `register.ts` exports `createOwnVotesReader`, `OWN_VOTES_PAGE_SIZE`,
 `OwnVoteActions`, `OwnVoteEntry`, `OwnVotesPage` and their mounted schemas. The factory takes the existing
-`{pool, access, tokens, routeKey, clock?}` dependencies; `page(actor, {cursor?}, deadline)` returns the same DTO.
-The default Kernel passes its existing trusted route key; this read-only operation registers no new writer,
-projection, event or worker. Existing vote effects and session-token transport remain the mutation authority.
+`{pool, access, tokens, routeKey, clock?}` dependencies; `page(actor, {cursor?, audience?}, deadline)` returns the same DTO.
+The default Kernel passes its existing trusted route key; the inventory needs no separate writer, projection or worker. Existing vote effects and session-token transport remain the mutation authority.
 
 Decision: list all current native votes in question/target key order; retain merged source identities and withhold
 their mutation links because the existing command resolves to the terminal and cannot withdraw the old source safely.
@@ -1477,7 +1487,15 @@ sort by change time or invent chronology. Changing a value keeps its key; cleari
 the consumed key is observed on a fresh traversal. Inserts after that key may appear later. This live cursor
 promises neither a historical snapshot nor continued readability of previously consumed rows.
 
-Continuation is sealed to account, client, delegator, normalized complete scopes, authentication epoch, current-native
+The public profile projection `GET /v1/accounts/:accountId/rating-votes` takes only a cursor. It always seeks
+the public audience, including for the voter. The observed and final Account snapshots must admit the active,
+unfenced account with an exact public handle claim and `publicViews.collections` enabled. Otherwise the route
+returns 404. The public DTO includes the account ID and handle, current Subject summary, question and units.
+Only active questions passing Global definitions or Realm Access and current readable, identity-admitted,
+self-counting Subjects qualify. The final vote read suppresses withdrawals and visibility changes. The public
+window shares the twenty-key bound and sparse continuation. It exposes no owner advice or vote history.
+
+Continuation is sealed to operation, audience, viewer, account, client, delegator, normalized complete scopes, authentication epoch, current-native
 selection and ordering version, using the observed native account-home epoch. The injected clock and shared signed
 cursor service retain their fifteen-minute expiry. Current
 account kind/state/fence/epoch is checked before cursor decoding and before vote payloads. The twenty selected
@@ -1491,7 +1509,7 @@ never old labels. A final exact-key account read suppresses concurrently cleared
 question observation fails for retry at the same frontier, rather than combining observations from different operations.
 
 Each entry includes the original `targetId`/`questionId`, current permitted `subject` summary and `subjectHref`
-(the native Subject GET), current `question` label/scale/lifecycle, and `own: {units, revision, at}`. Units equal
+(the native Subject GET), current `question` label/scale/lifecycle, and `own: {audience, units, revision, at}`. Units equal
 zero remain present. A merge can show multiple original votes with the same terminal summary; their source keys
 never collapse into an invented canonical vote. A pending identity suppresses a row. Unavailable identity,
 release or authority work fails the complete request with a retryable problem, retaining the caller's unconsumed

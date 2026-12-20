@@ -4,7 +4,13 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import type { CollectionViewerProjection } from '../../../library/collection-viewer/model';
 import { pickText } from '@rezics/composition';
-import { reviewBooks, reviewCover, reviewDate, reviewId, reviewMember } from '../../../kernel/fixtures/collection-showcase';
+import {
+  reviewBooks,
+  reviewCover,
+  reviewDate,
+  reviewId,
+  reviewMember,
+} from '../../../kernel/fixtures/collection-showcase';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { CoverSources } from '../../../shell/cover-credit';
 import { CollectionHeader } from '../../../library/collection-header';
@@ -50,7 +56,14 @@ const projection: CollectionViewerProjection = {
         entryState: 'in_progress',
         revision: 4,
       },
-      vote: { state: 'present', questionId: QUESTION, questionRevision: 1, units: 14, revision: 5 },
+      vote: {
+        state: 'present',
+        questionId: QUESTION,
+        questionRevision: 1,
+        audience: 'private' as const,
+        units: 14,
+        revision: 5,
+      },
     },
     {
       rowKey: reviewId(occurrences[1].id),

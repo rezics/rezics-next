@@ -32,6 +32,7 @@ export const viewerFactSchema = t.Object(
           questionId: idSchema,
           questionRevision: t.Integer({ minimum: 1 }),
           units: t.Integer(),
+          audience: t.Union([t.Literal('public'), t.Literal('private')]),
           revision: t.Integer({ minimum: 1 }),
         },
         closed,

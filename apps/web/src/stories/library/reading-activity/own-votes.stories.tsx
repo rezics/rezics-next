@@ -84,7 +84,7 @@ function entry(
       grain: 'work',
       scale: { min: 0, max: 20, displayStep: 2 },
     },
-    own: { units: 0, revision: 4, at: '2026-10-01T10:00:00.000Z' },
+    own: { audience: 'private', units: 0, revision: 4, at: '2026-10-01T10:00:00.000Z' },
     actions,
   };
 }
@@ -169,6 +169,7 @@ function StoryScreen() {
           kind: 'acknowledged' as const,
           readback: {
             kind: 'current' as const,
+            audience: data.body?.audience ?? 'private',
             units: data.body?.units ?? 0,
             revision: 5,
             at: '2026-11-01T10:00:00.000Z',
@@ -178,7 +179,13 @@ function StoryScreen() {
   const review = async ({ data }: { data: { intent: OwnVoteIntent; after: 'REVIEW' } }): Promise<OwnVoteReadback> =>
     mode === 'uncertain'
       ? { kind: 'unavailable' }
-      : { kind: 'current', units: data.intent.body?.units ?? 0, revision: 5, at: '2026-11-01T10:00:00.000Z' };
+      : {
+          kind: 'current',
+          audience: data.intent.body?.audience ?? 'private',
+          units: data.intent.body?.units ?? 0,
+          revision: 5,
+          at: '2026-11-01T10:00:00.000Z',
+        };
   return (
     <>
       {mode === 'advice-replaced' ? (

@@ -204,9 +204,16 @@ export function DiscoveryScoreControls({
               : null;
   const q = target.question;
   if (capability.state !== 'ready' || !q || target.vote.state === 'unavailable') return null;
-  const change = (units: number | null) => {
+  const change = (units: number | null, audience?: 'public' | 'private') => {
     if (!current || state === 'pending') return;
-    void changeDiscoveryVote({ page, rowKey: target.rowKey, capability, units, write });
+    void changeDiscoveryVote({
+      page,
+      rowKey: target.rowKey,
+      capability,
+      units,
+      ...(audience ? { audience } : {}),
+      write,
+    });
   };
   return (
     <RatingControlView
@@ -216,7 +223,11 @@ export function DiscoveryScoreControls({
       returnTo={returnTo}
       nativeFallback={false}
       hideValue={suppressed}
-      state={{ kind: 'ready', units: target.vote.state === 'present' ? target.vote.units : null }}
+      state={
+        target.vote.state === 'present'
+          ? { kind: 'ready', units: target.vote.units, audience: target.vote.audience }
+          : { kind: 'ready', units: null }
+      }
       pending={!current || state === 'pending'}
       failure={notice}
       onSet={change}

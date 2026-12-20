@@ -8568,7 +8568,7 @@
   "library_my_ratings_confirm_clear_text": "위에 표시된 원래 작품과 질문의 답변을 지웁니다.",
   "library_my_ratings_confirm_clear_title": "이 답변을 지울까요?",
   "library_my_ratings_continue": "다음 페이지로",
-  "library_my_ratings_denied": "지금은 이 비공개 평가에 접근할 수 없습니다.",
+  "library_my_ratings_denied": "지금은 이 평가에 접근할 수 없습니다.",
   "library_my_ratings_departure_description": "떠나면 저장하지 않은 초안이 폐기됩니다.",
   "library_my_ratings_departure_locked": "이 요청이 아직 진행 중일 수 있습니다. 떠나기 전에 정확한 결과를 확인하세요.",
   "library_my_ratings_departure_title": "이 평가를 떠날까요?",
@@ -8584,7 +8584,7 @@
   "library_my_ratings_nav": "내 평가",
   "library_my_ratings_original_key": "원래 작품과 질문",
   "library_my_ratings_page_order": "페이지당 최대 20개를 질문과 Subject 순서로 표시합니다.",
-  "library_my_ratings_preparing": "비공개 평가를 준비하는 중…",
+  "library_my_ratings_preparing": "내 평가를 준비하는 중…",
   "library_my_ratings_previous": "이전 평가 페이지",
   "library_my_ratings_read_only": "이 답변은 볼 수 있지만, 지금은 변경하거나 확인할 수 없습니다. 작품은 계속 열 수 있습니다.",
   "library_my_ratings_readback_unavailable": "요청은 수락됐지만 정확한 답변을 확인하지 못했습니다. 다시 작업하기 전에 원래 답변을 확인하세요.",
@@ -15912,7 +15912,7 @@
   "thread_post_withheld": "검토 통지에 따라 공개가 제한된 게시물입니다.",
   "thread_posts_empty": "이 스레드에는 아직 게시물이 없습니다.",
   "thread_posts_heading": "게시물",
-  "thread_provenance_current_vote": "내 현재 비공개 평가",
+  "thread_provenance_current_vote": "내 현재 평가",
   "thread_provenance_heading": "수정본 정보",
   "thread_provenance_rating": "작성 당시 평가",
   "thread_provenance_subject_reference": "Subject ID: {id}",
@@ -16620,5 +16620,9 @@
   "saved_page_empty": "이 페이지에 표시할 링크가 없습니다.",
   "like_remove": "좋아요 취소",
   "like_records_empty": "표시할 좋아요가 없습니다.",
-  "library_record_snapshot_warning": "비공개 기록을 포함해 조건에 맞는 모든 작품이 별도 목록으로 공개됩니다. 나중에 기록을 비공개로 바꿔도 공개된 목록에서 작품이 삭제되지 않습니다."
+  "library_record_snapshot_warning": "비공개 기록을 포함해 조건에 맞는 모든 작품이 별도 목록으로 공개됩니다. 나중에 기록을 비공개로 바꿔도 공개된 목록에서 작품이 삭제되지 않습니다.",
+  "rating_visibility": "평가 공개 범위",
+  "rating_keep_visibility": "현재 공개 범위 유지(새 평가는 비공개)",
+  "rating_public_loading": "공개 평가를 불러오는 중…",
+  "rating_public_unavailable": "공개 평가를 볼 수 없습니다."
 }

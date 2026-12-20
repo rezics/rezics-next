@@ -121,7 +121,7 @@ const emptyGlobal = {
   freshness: { asOf: null, updating: false },
 } satisfies AggregateResponse['figures'][number];
 
-const ownVote = { units: 17, revision: 1, at: '2026-10-28T00:00:00.000Z' } satisfies VoteResponse;
+const ownVote = { audience: 'private', units: 17, revision: 1, at: '2026-10-28T00:00:00.000Z' } satisfies VoteResponse;
 
 export type RatingsFixtureName =
   | 'book-showcase-ratings'

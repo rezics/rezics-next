@@ -809,7 +809,11 @@ test('subject preferences and own rating retire across the complete mounted read
     const native = {
       subjects: () => {
         nativeCalls++;
-        return { ratings: () => ({ vote: { get: async () => ({ status: 200, data: { units: 8 } }) } }) };
+        return {
+          ratings: () => ({
+            vote: { get: async () => ({ status: 200, data: { units: 8, audience: 'private', revision: 1 } }) },
+          }),
+        };
       },
     } as never;
     const actualReader = await preparedRatingReader(request, 'Bearer prepared-reader');

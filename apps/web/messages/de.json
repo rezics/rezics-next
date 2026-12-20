@@ -8568,7 +8568,7 @@
   "library_my_ratings_confirm_clear_text": "Dadurch wird deine Antwort für das oben gezeigte ursprüngliche Werk und die Frage gelöscht.",
   "library_my_ratings_confirm_clear_title": "Diese Antwort löschen?",
   "library_my_ratings_continue": "Weiter zur nächsten Seite",
-  "library_my_ratings_denied": "Du hast derzeit keinen Zugriff auf diese privaten Bewertungen.",
+  "library_my_ratings_denied": "Du hast derzeit keinen Zugriff auf diese Bewertungen.",
   "library_my_ratings_departure_description": "Beim Verlassen wird dein ungespeicherter Entwurf verworfen.",
   "library_my_ratings_departure_locked": "Diese Anfrage läuft möglicherweise noch. Prüfe ihr genaues Ergebnis, bevor du gehst.",
   "library_my_ratings_departure_title": "Diese Bewertung verlassen?",
@@ -8584,7 +8584,7 @@
   "library_my_ratings_nav": "Meine Bewertungen",
   "library_my_ratings_original_key": "Ursprüngliches Werk und Frage",
   "library_my_ratings_page_order": "Bis zu 20 Antworten pro Seite, geordnet nach Frage und Subjekt.",
-  "library_my_ratings_preparing": "Private Bewertungen werden vorbereitet…",
+  "library_my_ratings_preparing": "Deine Bewertungen werden vorbereitet…",
   "library_my_ratings_previous": "Vorherige Bewertungsseite",
   "library_my_ratings_read_only": "Du kannst diese Antwort lesen, aber sie lässt sich derzeit weder ändern noch prüfen. Das Werk kannst du weiterhin öffnen.",
   "library_my_ratings_readback_unavailable": "Die Anfrage wurde angenommen, aber die genaue Antwort konnte nicht bestätigt werden. Prüfe die ursprüngliche Antwort vor weiteren Aktionen.",
@@ -15912,7 +15912,7 @@
   "thread_post_withheld": "Aufgrund eines Moderationshinweises zurückgehalten.",
   "thread_posts_empty": "In diesem Thread gibt es noch keine Beiträge.",
   "thread_posts_heading": "Beiträge",
-  "thread_provenance_current_vote": "Deine aktuelle private Bewertung",
+  "thread_provenance_current_vote": "Deine aktuelle Bewertung",
   "thread_provenance_heading": "Revisionsdetails",
   "thread_provenance_rating": "Bewertung beim Schreiben",
   "thread_provenance_subject_reference": "Themen-ID: {id}",
@@ -16620,5 +16620,9 @@
   "saved_page_empty": "Auf dieser Seite sind keine Links sichtbar.",
   "like_remove": "Gefällt mir nicht mehr",
   "like_records_empty": "Keine sichtbaren „Gefällt mir“-Angaben.",
-  "library_record_snapshot_warning": "Die separate Liste enthält alle passenden Titel, auch aus privaten Einträgen. Wenn du einen Eintrag später auf privat setzt, bleibt der Titel auf der veröffentlichten Liste."
+  "library_record_snapshot_warning": "Die separate Liste enthält alle passenden Titel, auch aus privaten Einträgen. Wenn du einen Eintrag später auf privat setzt, bleibt der Titel auf der veröffentlichten Liste.",
+  "rating_visibility": "Sichtbarkeit der Bewertung",
+  "rating_keep_visibility": "Sichtbarkeit beibehalten (neue Bewertungen sind privat)",
+  "rating_public_loading": "Öffentliche Bewertungen werden geladen…",
+  "rating_public_unavailable": "Öffentliche Bewertungen sind nicht verfügbar."
 }

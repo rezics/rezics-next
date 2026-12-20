@@ -1,4 +1,5 @@
 /** Rating owns these foreign capabilities; Kernel composition supplies the native implementations. */
+import type * as Discovery from '../access/account-discovery-source.ts';
 import type * as Accounts from '../access/account-data.ts';
 import type * as Authentication from '../access/authenticate.ts';
 import type * as Grants from '../access/grant-commands.ts';
@@ -48,6 +49,8 @@ export interface RatingDependencies {
   readonly readAccount: typeof Accounts.readAccount;
   readonly readContext: typeof Contexts.readContext;
   readonly readCurrentClassificationAssociation: typeof Classifications.readCurrentClassificationAssociation;
+  readonly readAccountDiscoveryBindings: typeof Discovery.readAccountDiscoveryBindings;
+  readonly readPublicViews: typeof Resources.readPublicViews;
   readonly readPublicIdentities: typeof Accounts.readPublicIdentities;
   readonly readRealm: typeof Realms.readRealm;
   readonly readRelease: typeof Definitions.readRelease;
@@ -97,6 +100,8 @@ export let publicContextEligibility: RatingDependencies['publicContextEligibilit
 export let readAccount: RatingDependencies['readAccount'];
 export let readContext: RatingDependencies['readContext'];
 export let readCurrentClassificationAssociation: RatingDependencies['readCurrentClassificationAssociation'];
+export let readAccountDiscoveryBindings: RatingDependencies['readAccountDiscoveryBindings'];
+export let readPublicViews: RatingDependencies['readPublicViews'];
 export let readPublicIdentities: RatingDependencies['readPublicIdentities'];
 export let readRealm: RatingDependencies['readRealm'];
 export let readRelease: RatingDependencies['readRelease'];
@@ -138,6 +143,8 @@ export function bindRatingDependencies(dependencies: RatingDependencies): void {
     readAccount,
     readContext,
     readCurrentClassificationAssociation,
+    readAccountDiscoveryBindings,
+    readPublicViews,
     readPublicIdentities,
     readRealm,
     readRelease,

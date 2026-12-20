@@ -8568,7 +8568,7 @@
   "library_my_ratings_confirm_clear_text": "這會清除上方所示原始條目與問題的回答。",
   "library_my_ratings_confirm_clear_title": "要清除此回答嗎？",
   "library_my_ratings_continue": "前往下一頁",
-  "library_my_ratings_denied": "你目前無法存取這些私人評分。",
+  "library_my_ratings_denied": "你目前無法存取這些評分。",
   "library_my_ratings_departure_description": "離開後會捨棄未儲存的草稿。",
   "library_my_ratings_departure_locked": "此請求可能仍在進行中。離開前請檢視其確切結果。",
   "library_my_ratings_departure_title": "要離開此評分嗎？",
@@ -8584,7 +8584,7 @@
   "library_my_ratings_nav": "我的評分",
   "library_my_ratings_original_key": "原始條目與問題",
   "library_my_ratings_page_order": "每頁最多 20 筆，依問題及 Subject 順序顯示。",
-  "library_my_ratings_preparing": "正在準備你的私人評分…",
+  "library_my_ratings_preparing": "正在準備你的評分…",
   "library_my_ratings_previous": "上一頁評分",
   "library_my_ratings_read_only": "你可以查看這個回答，但目前無法變更或檢查。你仍可開啟條目。",
   "library_my_ratings_readback_unavailable": "請求已受理，但無法確認確切的回答。再次操作前，請檢查原始回答。",
@@ -15912,7 +15912,7 @@
   "thread_post_withheld": "此篇文章因審核通知而遭隱去。",
   "thread_posts_empty": "此討論串目前沒有文章。",
   "thread_posts_heading": "文章",
-  "thread_provenance_current_vote": "你目前的私人評分",
+  "thread_provenance_current_vote": "你目前的評分",
   "thread_provenance_heading": "修訂詳情",
   "thread_provenance_rating": "寫作時的評分",
   "thread_provenance_subject_reference": "主題 ID：{id}",
@@ -16620,5 +16620,9 @@
   "saved_page_empty": "本頁沒有可顯示的連結。",
   "like_remove": "取消喜歡",
   "like_records_empty": "暫無可見的喜歡紀錄。",
-  "library_record_snapshot_warning": "發布的是獨立的作品清單，包含所有符合條件的作品，也可能包含來自私密紀錄的作品。日後將紀錄改為私密，作品也不會從已發布的清單中移除。"
+  "library_record_snapshot_warning": "發布的是獨立的作品清單，包含所有符合條件的作品，也可能包含來自私密紀錄的作品。日後將紀錄改為私密，作品也不會從已發布的清單中移除。",
+  "rating_visibility": "評分可見範圍",
+  "rating_keep_visibility": "保留目前的可見範圍（新評分預設為私人）",
+  "rating_public_loading": "正在載入公開評分…",
+  "rating_public_unavailable": "無法查看公開評分。"
 }

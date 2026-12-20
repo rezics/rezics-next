@@ -132,6 +132,7 @@ function mixedPage(): DiscoveryPage {
               state: 'present' as const,
               questionId: '00000000-0000-7000-8000-000000000001',
               questionRevision: 1,
+              audience: 'private' as const,
               units: 0,
               revision: 1,
             }

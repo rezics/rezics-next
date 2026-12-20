@@ -399,6 +399,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.rating.segment.page.v1': personal('voter'),
   'com.rezics.rating.source_statistic.changed.v1': personal('subject'),
   'com.rezics.rating.subject-merge.page.v1': nonPersonal,
+  'com.rezics.rating.vote.audience-changed.v1': personal('voter'),
   'com.rezics.rating.vote.changed.v1': personal('voter'),
   'com.rezics.rating.voter-realm.changed.v1': personal('voter'),
   // Operational writer notification: strict empty data and no event subject/native Account owner.

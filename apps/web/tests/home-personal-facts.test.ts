@@ -34,7 +34,14 @@ test('native personal facts map by original occurrence and Subject, and never fi
         rowKey: 'occurrence-1',
         subjectId: 'work-1',
         entry: { state: 'present', incarnationId: 'incarnation-1', entryState: 'reading', revision: 4 },
-        vote: { state: 'present', questionId: standardQuestion.id, questionRevision: 1, units: 14, revision: 2 },
+        vote: {
+          state: 'present',
+          questionId: standardQuestion.id,
+          questionRevision: 1,
+          audience: 'private' as const,
+          units: 14,
+          revision: 2,
+        },
         actions: { state: 'current', allowed: [{ action: 'vote.set', operations: ['vote.set'] }] },
       },
       {
@@ -54,7 +61,10 @@ test('native personal facts map by original occurrence and Subject, and never fi
       state: 'present',
       value: { subjectId: 'work-1', state: 'reading', revision: 4, incarnationId: 'incarnation-1' },
     },
-    score: { state: 'present', value: { reader: scope.reader, kind: 'ready', units: 14 } },
+    score: {
+      state: 'present',
+      value: { reader: scope.reader, kind: 'ready', units: 14, audience: 'private', revision: 2 },
+    },
     actions: { state: 'current', allowed: [{ action: 'vote.set', operations: ['vote.set'] }] },
   });
   // A null entry state and a vote on another question are unavailable, not absent.

@@ -85,6 +85,8 @@ export type DiscoveryVoteInput = {
   subjectId: string;
   question: NonNullable<DiscoveryPersonalTarget['question']>;
   units: number | null;
+  audience?: 'public' | 'private';
+  expectedRevision?: number | null;
   idempotencyKey: string;
 };
 export function changeDiscoveryVote(input: {
@@ -92,10 +94,11 @@ export function changeDiscoveryVote(input: {
   rowKey: string;
   capability: DiscoveryVoteCapability;
   units: number | null;
+  audience?: 'public' | 'private';
   write: (command: DiscoveryVoteInput) => Promise<DiscoveryCommandResult>;
 }) {
   const capability = structuredClone(input.capability);
-  const units = input.units;
+  const { units, audience } = input;
   return input.page.execute(input.rowKey, 'vote', async (target, idempotencyKey) => {
     const q = target.question;
     if (
@@ -113,6 +116,17 @@ export function changeDiscoveryVote(input: {
           (units - q.scale.min) % q.scale.displayStep !== 0)
     )
       return 'rejected';
-    return input.write({ subjectId: target.subjectId, question: q, units, idempotencyKey });
+    return input.write({
+      subjectId: target.subjectId,
+      question: q,
+      units,
+      idempotencyKey,
+      ...(audience && units !== null
+        ? {
+            audience,
+            expectedRevision: target.vote.state === 'present' ? target.vote.revision : null,
+          }
+        : {}),
+    });
   });
 }

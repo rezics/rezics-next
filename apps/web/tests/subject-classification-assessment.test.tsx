@@ -100,7 +100,8 @@ function client(store: Store) {
           figures: [{ population: GLOBAL, count: 12, mean: 16.8 }],
         });
       if (path.endsWith('/source-statistics')) return Response.json(store.statistics);
-      if (path.includes('/vote')) return Response.json({ units: 17, revision: 1, at: '2026-01-01T00:00:00.000Z' });
+      if (path.includes('/vote'))
+        return Response.json({ units: 17, audience: 'private', revision: 1, at: '2026-01-01T00:00:00.000Z' });
       store.writes.push({
         method: request.method,
         path,
