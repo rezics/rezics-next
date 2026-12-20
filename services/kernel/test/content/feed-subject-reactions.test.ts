@@ -84,6 +84,8 @@ test('selected native Subject projections distinguish coverage, votes, historica
         },
       });
     }
+    await write(null);
+    expect(await read()).toMatchObject({ subjectReactions: { viewer: { kind: 'sad' } } });
     const late = await prepare();
     await write('love');
     expect((await late.finish())[0]!.summary).toMatchObject({

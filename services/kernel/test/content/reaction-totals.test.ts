@@ -114,8 +114,8 @@ test('reaction totals stay equal to contributions after actual log events are re
   const records = [
     await append(actorId, orderedTarget, null, 'upvote'),
     await append(actorId, reorderedTarget, null, 'upvote'),
-    await append(actorId, orderedTarget, 'upvote', 'like'),
-    await append(actorId, reorderedTarget, 'upvote', 'like'),
+    await append(actorId, orderedTarget, null, 'like'),
+    await append(actorId, reorderedTarget, null, 'like'),
     await append(actorId, orderedTarget, 'like', null),
     await append(actorId, reorderedTarget, 'like', null),
   ];
@@ -131,6 +131,7 @@ test('reaction totals stay equal to contributions after actual log events are re
     await effect.run(item);
     await expectTotalsMatchContributions(orderedTarget);
   }
+  expect((await readCounts(orderedTarget)).counts).toEqual([{ kind: 'upvote', count: 1 }]);
   const afterNewest = await totalAndContributionRows(orderedTarget);
   await effect.run(orderedEvents[0]!);
   await effect.run(orderedEvents[2]!);

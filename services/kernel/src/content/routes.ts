@@ -88,7 +88,15 @@ import { mediaImportRoutes } from './media-import-routes.ts';
 import { reportRoutes } from './report-routes.ts';
 import { isErasedPlaceholder } from './model.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
-import { REACTION_KINDS, clearReaction, isReactionSetEnabled, setReaction, type ReactionKind } from './reactions.ts';
+import { listLikes, LIKE_PAGE_SIZE } from './likes.ts';
+import {
+  REACTION_KINDS,
+  changeLike,
+  clearReaction,
+  isReactionSetEnabled,
+  setReaction,
+  type ReactionKind,
+} from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
 import {
@@ -2636,6 +2644,7 @@ async function writeReaction(
   admission: { run: (lane: 'normal', job: { deadline: number }, work: () => Promise<unknown>) => Promise<unknown> },
   job: { deadline: number },
   session: { record: (component: { partition: number; epoch: number; position: bigint }) => void },
+  like?: 'private' | 'public' | null,
 ) {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   existingId(targetId);
@@ -2652,10 +2661,123 @@ async function writeReaction(
   await contentOperation(() =>
     admission.run('normal', job, async () => {
       const result =
-        kind === null
-          ? await clearReaction(deps, actor, target, context)
-          : await setReaction(deps, actor, { ...target, kind }, context);
+        like !== undefined
+          ? await changeLike(deps, actor, target, like, context)
+          : kind === null
+            ? await clearReaction(deps, actor, target, context, enabled(targetKind, 'like') ? null : true)
+            : await setReaction(deps, actor, { ...target, kind }, context);
       if (result) session.record(result);
     }),
   );
+}
+
+export function likeRoutes(routes: ReturnType<typeof createApp>, deps: Dependencies) {
+  const closed = { additionalProperties: false };
+  const audience = t.Union([t.Literal('private'), t.Literal('public')]);
+  const targetKind = t.Union([t.Literal('subject'), t.Literal('thread'), t.Literal('post')]);
+  const id = t.String({ format: 'uuid' });
+  const cursor = t.String({ minLength: 1, maxLength: 4096 });
+  const target = t.Object({ targetKind, id }, closed);
+  const entry = t.Object(
+    {
+      targetKind,
+      targetId: id,
+      audience,
+      title: t.Union([t.String(), t.Null()]),
+      threadId: t.Union([id, t.Null()]),
+    },
+    closed,
+  );
+  const write = {
+    params: target,
+    headers: commandHeaders(),
+    response: { 204: withHeaders(t.Void(), sessionHeader()), ...writeFailures() },
+  };
+  const detail = {
+    'x-exposure': 'public',
+    'x-action': 'reaction:set',
+    'x-rate-limit': writeRate(),
+    security: writeSecurity,
+  };
+  return routes
+    .get(
+      '/v1/likes',
+      {
+        query: t.Object(
+          {
+            accountId: t.Optional(id),
+            audience: t.Optional(audience),
+            cursor: t.Optional(cursor),
+            targetId: t.Optional(id),
+          },
+          closed,
+        ),
+        response: {
+          200: t.Object(
+            { entries: t.Array(entry, { maxItems: LIKE_PAGE_SIZE }), nextCursor: t.Union([cursor, t.Null()]) },
+            closed,
+          ),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed'),
+        },
+        detail: {
+          operationId: 'content.list_likes',
+          'x-exposure': 'public',
+          'x-action': 'account:read_public_identity',
+          'x-private-response': true,
+          security: readSecurity,
+        },
+      },
+      async ({ actor, query, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          listLikes(
+            deps,
+            actor,
+            {
+              ...(query.accountId && { accountId: query.accountId }),
+              ...(query.audience && { audience: query.audience }),
+              ...(query.cursor && { cursor: query.cursor }),
+              ...(query.targetId && { targetId: query.targetId }),
+            },
+            job.deadline,
+          ),
+        );
+      },
+    )
+    .put(
+      '/v1/likes/:targetKind/:id',
+      {
+        ...write,
+        body: t.Object({ audience: t.Optional(audience) }, closed),
+        detail: { ...detail, operationId: 'content.set_like' },
+      },
+      async ({ actor, params, body, request, admission, job, session, set }) => {
+        await writeReaction(
+          deps,
+          actor,
+          params.targetKind,
+          params.id,
+          null,
+          request,
+          admission,
+          job,
+          session,
+          body.audience ?? 'private',
+        );
+        set.status = 204;
+      },
+    )
+    .delete(
+      '/v1/likes/:targetKind/:id',
+      {
+        ...write,
+        detail: { ...detail, operationId: 'content.clear_like' },
+      },
+      async ({ actor, params, request, admission, job, session, set }) => {
+        await writeReaction(deps, actor, params.targetKind, params.id, null, request, admission, job, session, null);
+        set.status = 204;
+      },
+    );
 }

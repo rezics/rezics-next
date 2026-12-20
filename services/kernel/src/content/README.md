@@ -3059,9 +3059,33 @@ with a continuation. The next request starts after the last examined key and pre
 
 ## Reactions
 
-People have one reaction slot per thread, post or subject. The mounted product accepts new upvotes and downvotes on
-threads, posts and Subjects. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
-historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
+### Likes and votes
+
+Each actor has independent vote and emoji slots for each thread, post or Subject. A vote on the ordinary
+reaction endpoint never changes a Like. A Like never changes the vote or Subject rating. The single
+`viewerReaction` field prefers the vote when both exist. It is visible only to the acting person.
+
+`PUT /v1/likes/{targetKind}/{id}` accepts `subject`, `thread` or `post` and a closed body with optional
+`audience` (`private` by default or `public`). It sets a Like or changes the existing audience, preserving a
+historical Love. `DELETE` clears only Like or Love. Both commands require `reaction:set`, the usual target
+checks and a structured `Idempotency-Key`. Both return 204. A change to the audience alone has zero net
+effect on counts and the [Liked Collection](../../../../docs/library-liked.md).
+
+`GET /v1/likes` requires current owner account access. Filter by `audience` or check a single `targetId`
+when opening the Like control. Supplying `accountId` instead always requests a public profile, including
+for the owner. Only active, unfenced accounts with `publicViews.collections` enabled can show public
+Likes. The account erasure fence also closes disclosure. Profile requests resolve targets as a guest.
+Both views use current Subject summaries and current discussion or review disclosure, including exact
+reply ancestry. They recheck account visibility and membership after resolving targets.
+
+The owner partition has partial indexes on actor, reaction time and target, with and without audience.
+One page seeks 20 candidates and a lookahead, newest first with target ID breaking ties. Changing
+the audience keeps the reaction time. Each post has one containing-thread lookup before
+bounded target disclosure. A private, no-store response contains `entries` and a sealed `nextCursor`
+bound to the account, view, audience and partition epoch. Follow the cursor even on sparse pages.
+Entries contain the target kind, ID, title, containing thread where applicable and audience. Neither
+votes nor reactor identities appear. Erasure deletes up to 50 slots per page. The next seek includes
+the previous target ID to catch a second assignment that fell across the page boundary.
 
 [Content's enabled choices](contract/bounds.ts) supply the thread, post and Subject set checks and the choices
 in current feed advice. The client publishes this dependency-free module for Web. A choice in that list still
@@ -3093,10 +3117,10 @@ one target-home count read (at most seven kinds) without changing native command
 
 Subject reaction changes use `com.rezics.content.reaction.changed.v1` with `targetKind: subject`. The relay maintains
 the existing per-kind counts and total in the subject's partition. It also maintains one `content.subject_reactor` row
-per reacting account in that same partition and transaction. Clearing a reaction or erasing an account removes the
+per reacting account and slot in that same partition and transaction. Clearing a reaction or erasing an account removes the
 reactor row through the relay.
 
-Each target stores the latest projected kind and source watermark independently for each actor, retaining a null
+Each target stores the latest projected kind and source watermark independently for each actor and slot, retaining a null
 kind after clearing. Deltas come from that projected slot, never the event's previous kind; a late event for another
 actor in the same source partition still contributes. Slot, per-partition counts, totals and subject reactor changes
 commit atomically, with aggregate kinds locked in a fixed order. Replays and stale actor events change nothing.
@@ -3105,7 +3129,7 @@ cutover. Older events are already represented, including cleared slots.
 
 The [registered reaction effect](reaction-projection.ts) runs on the ordinary effects queue. Each original
 retains its source home, workflow, receipt and cutover point read. The worker admits eight deliveries, with one
-active per effect and source partition. Concurrent deliveries for the same target kind and ID can gather for up
+active per effect and source partition. Concurrent deliveries for the same slot, target kind and ID can gather for up
 to 4 ms during those source reads. A full group starts immediately. Each source releases its checkout before
 the target transaction. Failed sources reject independently. Other targets can commit in parallel.
 
@@ -3126,8 +3150,8 @@ watermark and touches only that exact board/thread candidate.
 A `com.rezics.subject.merged.v1` event starts one idempotent DBOS job for the merged subject. The job reads its
 `content.subject_reactor` rows in actor ID keyset order from that subject's partition, up to 100 IDs per page. For
 each actor it runs one command in the actor's partition and resolves the current final survivor with `resolveSubject`
-at that command's T, so a later chained merge is followed. A source slot moves with its kind when the actor has no
-survivor slot. When both slots exist, the source slot is cleared and the survivor slot stays. Every slot change emits
+at that command's T, so a later chained merge is followed. A source slot moves with its kind and audience when the actor has no
+corresponding survivor slot. The survivor wins collisions independently for votes and emoji reactions. Every slot change emits
 the ordinary reaction change event; the relay updates counts and reactor rows, and the merge job never writes counts.
 
 The last actor ID in a page is the cursor. Each page step stores its result in the DBOS job state, so a restarted job

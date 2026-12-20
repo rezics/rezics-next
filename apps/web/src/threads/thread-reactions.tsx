@@ -25,6 +25,7 @@ import {
 } from './reaction-request';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactionCommandRecovery } from './contract/reaction-recovery';
+import { LikeAction } from './like-action';
 import { observeReactionSession } from './reaction-session';
 
 function reactionLabels(failed: string | null, locale: string) {
@@ -500,6 +501,14 @@ function ReactionCaller({
         value={selection}
         {...(signedIn || readOnly || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
       />
+      {admitted && canStart && !discarded && !recovery && !recovering && (
+        <LikeAction
+          target={target}
+          current={current}
+          selected={selection === 'like' || selection === 'love'}
+          {...(counts.like || counts.love ? { count: (counts.like ?? 0) + (counts.love ?? 0) } : {})}
+        />
+      )}
       {readOnly && selection && (target.kind === 'subject' || isEnabledContentVote(selection)) ? (
         <p className="text-sm text-muted-foreground">
           {m.subject_community_your_reaction({ reaction: labels[selection] }, options)}

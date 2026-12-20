@@ -150,6 +150,9 @@ test('the trigger cutover waits for open reaction writers and fires for statemen
         target_route: f.targetRoute,
         target_id: id,
         kind,
+        audience: 'private',
+        is_vote: false,
+        like_only: false,
         at: new Date().toISOString(),
       };
       return reactionSlot.params.map((name) => input[name as keyof typeof input]);

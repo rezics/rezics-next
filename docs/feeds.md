@@ -546,6 +546,8 @@ kind, alongside immediate-parent context. Only review rows without native contex
 fallback; native absent or withheld fields never fall back to that metadata.
 
 An authenticated request also gets `summary.viewerReaction`, including explicit `null` after a successful slot read.
+When both a vote and a Like exist, this field presents the vote. The Like control reads its own
+audience on demand through [Content](../services/kernel/src/content/README.md#likes-and-votes).
 Anonymous requests omit this private field. It is read in one batch for the current actor and is never cached across
 requests. `GET /v1/feedItems?stream=following&limit=20&kind=thread` can return:
 
@@ -623,7 +625,7 @@ target array and does not scan other partitions. A successful empty result has z
 freshness is the minimum stored `(source_epoch,source_position)` among rows actually read and adds no statement.
 
 For an account actor with `T>0`, `withViewerReactions` runs one current account-home statement, with one
-`reaction` primary-key seek on `(route,actor_account_id,target_id)` per target and at most `T` physical slot rows.
+`reaction` primary-key seek on `(route,actor_account_id,target_id,is_vote DESC)` per target and at most `T` physical slot rows.
 Anonymous actors run no viewer statement and receive no viewer field. The projector uses one count-pool checkout for a nonempty page plus
 one viewer checkout when authenticated, no transaction-control
 statements, and linear map/serialization work bounded by `T×K`; no SQL, checkout or result memory grows with global

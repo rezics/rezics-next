@@ -108,10 +108,10 @@ test('a person sets, changes and clears one reaction on a subject, and counts an
   expect((await counts(targetId)).counts).toEqual([]);
 });
 
-test('subject reactions store votes and retained emoji kinds in the same slot', async () => {
+test('votes never replace a Subject Like and changing its audience preserves historical Love', async () => {
   const targetId = await subject('Reaction kinds');
   const actor = await f.verified();
-  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad', 'upvote', 'downvote'] as const) {
+  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad', 'love'] as const) {
     await commands.setReaction(
       { clock: () => new Date(), pool: f.db.pool, access: f.access },
       actor,
@@ -122,6 +122,26 @@ test('subject reactions store votes and retained emoji kinds in the same slot', 
     expect(await reactor(targetId)).toBe(kind);
     expect((await counts(targetId)).counts).toEqual([{ kind, count: 1 }]);
   }
+  const deps = { clock: () => new Date(), pool: f.db.pool, access: f.access };
+  const target = { targetKind: 'subject' as const, targetId };
+  await commands.setReaction(deps, actor, { ...target, kind: 'downvote' }, request());
+  await commands.changeLike(deps, actor, target, 'public', request());
+  await relay();
+  expect((await counts(targetId)).counts).toEqual([
+    { kind: 'downvote', count: 1 },
+    { kind: 'love', count: 1 },
+  ]);
+  expect(
+    (
+      await f.db.admin.query(
+        'SELECT kind, audience FROM content.reaction WHERE actor_account_id=$1 AND target_id=$2 AND NOT is_vote',
+        [f.accountId, targetId],
+      )
+    ).rows,
+  ).toEqual([{ kind: 'love', audience: 'public' }]);
+  await commands.changeLike(deps, actor, target, null, request());
+  await relay();
+  expect((await counts(targetId)).counts).toEqual([{ kind: 'downvote', count: 1 }]);
 });
 
 test('unknown and unreadable subjects are not found, and a merged subject reaction is stored on its survivor', async () => {
@@ -184,7 +204,7 @@ test('unknown and unreadable subjects are not found, and a merged subject reacti
   ).rejects.toBeInstanceOf(ContentNotFoundError);
 });
 
-test('the subject reactor index contains one row per reactor and clears with the slot event after account erasure', async () => {
+test('erasure clears both subject slots and stale relay deliveries cannot restore their counts', async () => {
   const targetId = await subject('Reactor erasure');
   const actor = await f.verified();
   await commands.setReaction(
@@ -202,9 +222,19 @@ test('the subject reactor index contains one row per reactor and clears with the
     { targetKind: 'subject', targetId: liveId, kind: 'upvote' },
     request(),
   );
+  await commands.changeLike(
+    { clock: () => new Date(), pool: f.db.pool, access: f.access },
+    actor,
+    { targetKind: 'subject', targetId: liveId },
+    'public',
+    request(),
+  );
   await relay();
   expect(await reactor(targetId)).toBe('sad');
-  expect(await reactor(liveId)).toBe('upvote');
+  expect((await counts(liveId)).counts).toEqual([
+    { kind: 'like', count: 1 },
+    { kind: 'upvote', count: 1 },
+  ]);
   const stale: Envelope[] = [];
   await projectBatch(f.db.pool, {
     consumer: 'reaction_before_erasure',
@@ -213,7 +243,7 @@ test('the subject reactor index contains one row per reactor and clears with the
       stale.push(...envelopes.filter((e) => e.events.some((event) => event.subject === liveId)));
     },
   });
-  expect(stale).toHaveLength(1);
+  expect(stale).toHaveLength(2);
 
   await commands.clearReaction(
     { clock: () => new Date(), pool: f.db.pool, access: f.access },

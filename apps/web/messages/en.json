@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "Unlisted",
   "zones_owner_unnamed": "Unnamed Zone",
   "zones_owner_views": "Zone lists",
-  "zones_owner_working": "Saving…"
+  "zones_owner_working": "Saving…",
+  "like_remove": "Unlike",
+  "like_records_empty": "No visible likes."
 }

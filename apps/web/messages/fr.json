@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "Non répertoriée",
   "zones_owner_unnamed": "Zone sans nom",
   "zones_owner_views": "Listes des Zones",
-  "zones_owner_working": "Enregistrement…"
+  "zones_owner_working": "Enregistrement…",
+  "like_remove": "Retirer le J’aime",
+  "like_records_empty": "Aucun J’aime visible."
 }

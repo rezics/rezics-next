@@ -5,12 +5,12 @@ WITH incoming AS MATERIALIZED (
   ORDER BY s.actor_id
 )
 INSERT INTO content.reaction_contribution AS stored
-  (route, target_id, actor_account_id, kind, source_epoch, source_position)
-SELECT :route::integer, :target_id::uuid, s.actor_id, s.kind, s.epoch, s.position
+  (route, target_id, actor_account_id, kind, source_epoch, source_position, cleared_vote)
+SELECT :route::integer, :target_id::uuid, s.actor_id, s.kind, s.epoch, s.position, s.kind IS NULL AND :is_vote::boolean
 FROM incoming s
 ORDER BY s.actor_id
-ON CONFLICT (route, target_id, actor_account_id) DO UPDATE
-SET kind = EXCLUDED.kind, source_epoch = EXCLUDED.source_epoch, source_position = EXCLUDED.source_position
+ON CONFLICT (route, target_id, actor_account_id, is_vote) DO UPDATE
+SET kind = EXCLUDED.kind, cleared_vote = EXCLUDED.cleared_vote, source_epoch = EXCLUDED.source_epoch, source_position = EXCLUDED.source_position
 WHERE (stored.source_epoch, stored.source_position) < (EXCLUDED.source_epoch, EXCLUDED.source_position)
 RETURNING WITH (OLD AS previous, NEW AS current)
   current.actor_account_id AS actor_id, previous.kind AS previous_kind;

@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "일부 공개",
   "zones_owner_unnamed": "이름 없는 Zone",
   "zones_owner_views": "Zone 목록",
-  "zones_owner_working": "저장 중…"
+  "zones_owner_working": "저장 중…",
+  "like_remove": "좋아요 취소",
+  "like_records_empty": "표시할 좋아요가 없습니다."
 }

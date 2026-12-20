@@ -7,5 +7,6 @@ CROSS JOIN LATERAL (
   WHERE stored.route = :route::integer
     AND stored.actor_account_id = :actor_id::uuid
     AND stored.target_id = requested.target_id
+  ORDER BY stored.is_vote DESC
   LIMIT 1
 ) AS slot;

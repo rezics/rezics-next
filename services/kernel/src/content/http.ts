@@ -1,6 +1,6 @@
 import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
-import { contentRoutes, subjectReactionRoutes } from './routes.ts';
+import { contentRoutes, likeRoutes, subjectReactionRoutes } from './routes.ts';
 import type { Dependencies as NoticeDependencies } from './notice-routes.ts';
 import { noticeRoutes } from './notice-routes.ts';
 import type { Dependencies as MediaDependencies } from './media-routes.ts';
@@ -41,6 +41,7 @@ export function mountContentHttp(
   favoriteRoutes(content as unknown as Parameters<typeof favoriteRoutes>[0], dependencies.content);
   noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
   subjectReactionRoutes(app, dependencies.content);
+  likeRoutes(app, dependencies.content);
   const media = mediaRoutes(content as unknown as Parameters<typeof mediaRoutes>[0], dependencies.media);
   return { content, media };
 }
@@ -57,6 +58,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof conversationRoutes> &
   ReturnType<typeof noticeRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
+  ReturnType<typeof likeRoutes> &
   ReturnType<typeof mediaRoutes>;
 
 export { prepareContentHttpValidators } from './routes.ts';

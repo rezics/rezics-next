@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "Nicht gelistet",
   "zones_owner_unnamed": "Unbenannte Zone",
   "zones_owner_views": "Zone-Listen",
-  "zones_owner_working": "Wird gespeichert…"
+  "zones_owner_working": "Wird gespeichert…",
+  "like_remove": "Gefällt mir nicht mehr",
+  "like_records_empty": "Keine sichtbaren „Gefällt mir“-Angaben."
 }

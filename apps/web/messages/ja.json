@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "限定公開",
   "zones_owner_unnamed": "名前のない Zone",
   "zones_owner_views": "Zone の一覧",
-  "zones_owner_working": "保存中…"
+  "zones_owner_working": "保存中…",
+  "like_remove": "いいねを取り消す",
+  "like_records_empty": "表示できる「いいね」はありません。"
 }
