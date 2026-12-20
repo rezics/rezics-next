@@ -101,7 +101,14 @@ test('actual native follow writers atomically retain per-original source replace
   const response = await fixture.send('owner', 'PUT', `/v1/follows/${first}`, undefined, key);
   expect(response.status).toBe(200);
   const body = await response.json();
-  expect(Object.keys(body.follow).sort()).toEqual(['ownerId', 'reason', 'state', 'targetId', 'targetType', 'updatedAt']);
+  expect(Object.keys(body.follow).sort()).toEqual([
+    'ownerId',
+    'reason',
+    'state',
+    'targetId',
+    'targetType',
+    'updatedAt',
+  ]);
   const initial = await inspect();
   live(initial, 1);
   expect(source(initial, first)).toMatchObject({ revision: '1', source_following: true, desired_eligible: true });
@@ -164,7 +171,13 @@ test('actual native follow writers atomically retain per-original source replace
     },
   );
   const realm = await createRealm(
-    { ...systemCommunityAmbient, clock: () => new Date(), pool: db.pool, access: fixture.access, routeKey: testRouteKey() },
+    {
+      ...systemCommunityAmbient,
+      clock: () => new Date(),
+      pool: db.pool,
+      access: fixture.access,
+      routeKey: testRouteKey(),
+    },
     realmOwner.actor,
     { title: 'Native membership source', visibility: 'public', contextId: GLOBAL_CONTEXT },
     { idempotencyKey: entryKey(), deadline: deadlineFor(30_000) },

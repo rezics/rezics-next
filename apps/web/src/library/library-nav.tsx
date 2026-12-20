@@ -81,10 +81,10 @@ export function libraryNavigationEntries(
       current: current === 'tracked',
     },
     {
-      id:'records',
-      label:m.library_records(),
-      href:`/${locale}/library/records`,
-      current:current==='records',
+      id: 'records',
+      label: m.library_records(),
+      href: `/${locale}/library/records`,
+      current: current === 'records',
     },
     {
       id: 'continue',

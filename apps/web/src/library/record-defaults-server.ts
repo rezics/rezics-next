@@ -6,14 +6,18 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import type { AudienceDefaults } from './record-audience';
 
-export const readRecordDefaults = createServerFn({method:'GET'}).handler(async ():Promise<{accountId:string;choices:AudienceDefaults}|null>=>{
-  setResponseHeader('cache-control','private, no-store');
-  const request=getRequest();
-  await prepareSession(request,env as Partial<SessionEnv>);
-  const accountId=sessionSubject(request);
-  const authorization=viewerCredential(request);
-  if(!accountId||!authorization) return null;
-  const result=await kernelClient().accounts({accountId}).preferences.get({headers:{authorization},fetch:{signal:request.signal,cache:'no-store'}});
-  if(result.error||!result.data) return null;
-  return {accountId,choices:result.data.shelf.recordAudiences ?? {}};
-});
+export const readRecordDefaults = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ accountId: string; choices: AudienceDefaults } | null> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const accountId = sessionSubject(request);
+    const authorization = viewerCredential(request);
+    if (!accountId || !authorization) return null;
+    const result = await kernelClient()
+      .accounts({ accountId })
+      .preferences.get({ headers: { authorization }, fetch: { signal: request.signal, cache: 'no-store' } });
+    if (result.error || !result.data) return null;
+    return { accountId, choices: result.data.shelf.recordAudiences ?? {} };
+  },
+);

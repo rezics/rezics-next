@@ -679,7 +679,11 @@ export class ShelfPreferenceDraftRecovery {
       });
       return;
     }
-    const shelf = reset ? (this.state.known.shelf.recordAudiences ? { layouts:null, sorts:null, gridSize:null, tableColumns:null } : null) : patchFor(this.state.known.shelf, this.state.draft, this.state.dirty);
+    const shelf = reset
+      ? this.state.known.shelf.recordAudiences
+        ? { layouts: null, sorts: null, gridSize: null, tableColumns: null }
+        : null
+      : patchFor(this.state.known.shelf, this.state.draft, this.state.dirty);
     if (
       !reset &&
       shelf &&

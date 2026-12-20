@@ -241,7 +241,9 @@ export function FavoritesList({
           <legend className="font-medium">{m.favorites_filter_page()}</legend>
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1 basis-44">
-              <label className="sr-only" htmlFor={textId}>{m.favorites_filter_note()}</label>
+              <label className="sr-only" htmlFor={textId}>
+                {m.favorites_filter_note()}
+              </label>
               <Input
                 id={textId}
                 placeholder={m.favorites_filter_note()}
@@ -254,7 +256,9 @@ export function FavoritesList({
               />
             </div>
             <div className="max-w-full space-y-1">
-              <label className="sr-only" htmlFor={kindId}>{m.favorites_filter_kind()}</label>
+              <label className="sr-only" htmlFor={kindId}>
+                {m.favorites_filter_kind()}
+              </label>
               <NativeSelect
                 id={kindId}
                 className="max-w-full"

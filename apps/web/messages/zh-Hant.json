@@ -16619,5 +16619,6 @@
   "saved_manage_audience": "管理可見範圍",
   "saved_page_empty": "本頁沒有可顯示的連結。",
   "like_remove": "取消喜歡",
-  "like_records_empty": "暫無可見的喜歡紀錄。"
+  "like_records_empty": "暫無可見的喜歡紀錄。",
+  "library_record_snapshot_warning": "發布的是獨立的作品清單，包含所有符合條件的作品，也可能包含來自私密紀錄的作品。日後將紀錄改為私密，作品也不會從已發布的清單中移除。"
 }

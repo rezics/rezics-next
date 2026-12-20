@@ -16619,5 +16619,6 @@
   "saved_manage_audience": "管理可见范围",
   "saved_page_empty": "本页没有可显示的链接。",
   "like_remove": "取消喜欢",
-  "like_records_empty": "暂无可见的喜欢记录。"
+  "like_records_empty": "暂无可见的喜欢记录。",
+  "library_record_snapshot_warning": "发布的是独立的作品名单，包含所有匹配项，也可能包含来自私密记录的作品。以后把记录改为私密，作品也不会从已发布的名单中移除。"
 }

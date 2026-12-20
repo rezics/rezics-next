@@ -14,8 +14,17 @@ import { locateThreadPost } from './post-location.ts';
 import { readDiscussionLists, setDiscussionList } from './discussion-lists.ts';
 import { DiscussionListCommandSchema, DiscussionListsSchema } from './discussion-list-schemas.ts';
 import { locateReplyTail } from './reply-tail.ts';
-import { FRONTIER_PAGE_SIZE, listThreadFrontiers, readThreadFrontier, setThreadFrontier } from './thread-read-frontier.ts';
-import { ThreadFrontierItemSchema, ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } from './thread-read-frontier-schemas.ts';
+import {
+  FRONTIER_PAGE_SIZE,
+  listThreadFrontiers,
+  readThreadFrontier,
+  setThreadFrontier,
+} from './thread-read-frontier.ts';
+import {
+  ThreadFrontierItemSchema,
+  ThreadReadFrontierCommandSchema,
+  ThreadReadFrontierSchema,
+} from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
@@ -1561,7 +1570,10 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       {
         params: t.Object({ accountId: t.String(), id: t.String() }, { additionalProperties: false }),
         query: t.Object({ threadId: t.String() }, { additionalProperties: false }),
-        response: { 200: withHeaders(postResponse().wire, { ...sessionHeader(), etag: t.String() }), ...readFailures() },
+        response: {
+          200: withHeaders(postResponse().wire, { ...sessionHeader(), etag: t.String() }),
+          ...readFailures(),
+        },
         detail: {
           operationId: 'own_drafts.resume',
           'x-exposure': 'public',
@@ -2297,9 +2309,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       async ({ query, actor, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         const page = await contentOperation(() =>
-          admission.run('normal', job, () =>
-            listThreadFrontiers(dependencies, actor, query.cursor, job.deadline),
-          ),
+          admission.run('normal', job, () => listThreadFrontiers(dependencies, actor, query.cursor, job.deadline)),
         );
         for (const anchor of page.anchors) session.record(sessionComponent(anchor));
         return page.value;

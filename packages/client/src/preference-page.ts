@@ -151,12 +151,17 @@ function catalogue<T extends string>(value: unknown, allowed: readonly T[]): T[]
 }
 
 function storedShelf(value: unknown): PreferenceShelfStored | undefined {
-  if (!isRecord(value) || !onlyKeys(value, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'])) return undefined;
+  if (!isRecord(value) || !onlyKeys(value, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences']))
+    return undefined;
   const stored: PreferenceShelfStored = {};
   if (value.recordAudiences !== undefined) {
-    if (!isRecord(value.recordAudiences) || !onlyKeys(value.recordAudiences, ['state','rating','like','follow','favorite']) ||
-      Object.values(value.recordAudiences).some(a => a !== 'private' && a !== 'public')) return undefined;
-    stored.recordAudiences = {...value.recordAudiences} as NonNullable<PreferenceShelfStored['recordAudiences']>;
+    if (
+      !isRecord(value.recordAudiences) ||
+      !onlyKeys(value.recordAudiences, ['state', 'rating', 'like', 'follow', 'favorite']) ||
+      Object.values(value.recordAudiences).some((a) => a !== 'private' && a !== 'public')
+    )
+      return undefined;
+    stored.recordAudiences = { ...value.recordAudiences } as NonNullable<PreferenceShelfStored['recordAudiences']>;
   }
   if (value.layouts !== undefined) {
     if (

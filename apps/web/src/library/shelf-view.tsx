@@ -566,13 +566,21 @@ function ShelfEntryIdentity({
   );
 }
 
+function visibleStateLabel(entry: PersonalLibraryEntry) {
+  const status = stateLabel(entry.state, entry.stateLabel);
+  if (!entry.audience || !status) return status;
+  return [status, entry.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()].join(
+    ' · ',
+  );
+}
+
 function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
   const { rows, locale } = controls;
   return (
     <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
       {rows.map((row) => {
         const { entry } = row;
-        const status = stateLabel(entry.state, entry.stateLabel);
+        const status = visibleStateLabel(entry);
         const statusHref = stateHref(entry.state, locale, controls);
         const progress = entryProgress(entry, locale);
         const title = titleOf(entry, locale);
@@ -621,7 +629,7 @@ function ListView({ controls }: { controls: Controls }) {
         const { entry } = row;
         const localizedTitle = titleOf(entry, locale);
         const title = localizedTitle.text;
-        const status = stateLabel(entry.state, entry.stateLabel);
+        const status = visibleStateLabel(entry);
         const href = stateHref(entry.state, locale, controls);
         const progress = entryProgress(entry, locale);
         const readEntry = controls.readEntry(row);
@@ -703,7 +711,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   }));
   const tableRows: ShelfTableRow[] = rows.map((row) => {
     const { entry } = row;
-    const status = stateLabel(entry.state, entry.stateLabel);
+    const status = visibleStateLabel(entry);
     const href = stateHref(entry.state, locale, controls);
     const title = titleOf(entry, locale);
     const selection = selectionControl(entry, controls);
@@ -1004,7 +1012,7 @@ function ShelfEntriesPage({
     return empty ?? null;
   return (
     <>
-      <RecordAudienceLinks embedded selection={{kind:'tracked',audience:'all',...(state?{state}:{})}}/>
+      <RecordAudienceLinks embedded selection={{ kind: 'tracked', audience: 'all', ...(state ? { state } : {}) }} />
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">
           {m.library_bulk_status_review_required()}
@@ -1107,7 +1115,9 @@ function ShelfEntriesPage({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="ui-control" disabled={shelfRows.pending}>{m.library_collection_cancel()}</AlertDialogCancel>
+              <AlertDialogCancel className="ui-control" disabled={shelfRows.pending}>
+                {m.library_collection_cancel()}
+              </AlertDialogCancel>
               <AlertDialogAction
                 className="ui-control"
                 variant="destructive"

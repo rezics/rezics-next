@@ -16619,5 +16619,6 @@
   "saved_manage_audience": "公開範囲を管理",
   "saved_page_empty": "このページに表示できるリンクはありません。",
   "like_remove": "いいねを取り消す",
-  "like_records_empty": "表示できる「いいね」はありません。"
+  "like_records_empty": "表示できる「いいね」はありません。",
+  "library_record_snapshot_warning": "非公開の記録を含む、条件に一致するすべての作品が独立したリストとして公開されます。後で記録を非公開にしても、公開済みのリストから作品は削除されません。"
 }

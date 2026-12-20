@@ -203,7 +203,10 @@ export function QueryPublicationView({
               className="mt-1 shrink-0"
               disabled={busy}
             />
-            <span>{m.library_query_publication_confirm()}</span>
+            <span>
+              {m.library_query_publication_confirm()}{' '}
+              <strong className="block mt-1 font-medium">{m.library_record_snapshot_warning()}</strong>
+            </span>
           </label>
           <Button className="ui-control" disabled={!loaded || !confirmed || busy || !canBegin()} onClick={begin}>
             {m.library_query_publication_publish()}

@@ -143,7 +143,11 @@ function putInput(input: unknown): PutEntryInput {
   if (typeof input !== 'object' || input === null || Array.isArray(input))
     throw new TypeError('Library entry input must be an object');
   const value = input as Record<string, unknown>;
-  if (Object.keys(value).some((key) => key !== 'state' && key !== 'audience' && key !== 'revision' && key !== 'incarnationId'))
+  if (
+    Object.keys(value).some(
+      (key) => key !== 'state' && key !== 'audience' && key !== 'revision' && key !== 'incarnationId',
+    )
+  )
     throw new TypeError('Library entry input contains an unknown field');
   const parsed: PutEntryInput = { state: state(value.state) };
   if (value.audience !== undefined) {
@@ -617,14 +621,21 @@ export function createEntryCommands(config: Dependencies) {
           if (!guard && parsed.audience && previous?.state === parsed.state && updateIncarnationId) {
             if (parsed.audience === 'public' && 'error' in prepared) throw prepared.error;
             const changed = await updateAudience.run(tx, {
-              route, account_id: owner.accountId, subject_id: resolved.subjectId,
-              incarnation_id: updateIncarnationId, revision: previous.revision,
-              audience: parsed.audience, transaction_id: command.transactionId,
+              route,
+              account_id: owner.accountId,
+              subject_id: resolved.subjectId,
+              incarnation_id: updateIncarnationId,
+              revision: previous.revision,
+              audience: parsed.audience,
+              transaction_id: command.transactionId,
             });
             if (!changed) throw new LibraryConflictError();
             const entry = await store.readEntry(tx, route, owner.accountId, resolved.subjectId);
             if (!entry) throw new LibraryConflictError();
-            return {value: {entry, created: false}, events: [entryEvent(UPDATED_EVENT, owner.accountId, entry.subjectId)]};
+            return {
+              value: { entry, created: false },
+              events: [entryEvent(UPDATED_EVENT, owner.accountId, entry.subjectId)],
+            };
           }
           if ('error' in prepared) throw prepared.error;
           if (vndbReview) await admitVndbEntry(tx, owner.accountId, route, vndbReview);

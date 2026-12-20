@@ -100,7 +100,9 @@ function RootRoutes() {
   return (
     <PageVisitBinding>
       <OwnVotesReturnProvider>
-        <RecordDefaultsProvider><CurrentReadingOutlet /></RecordDefaultsProvider>
+        <RecordDefaultsProvider>
+          <CurrentReadingOutlet />
+        </RecordDefaultsProvider>
       </OwnVotesReturnProvider>
     </PageVisitBinding>
   );
@@ -155,9 +157,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
             <InboxAmbientProvider ambient={performanceAmbient.inbox}>
               <LocaleNavigationProvider>
                 <RecentSearchBinding>
-                  <AppShell subjectPurchase={siteSubjectRegions}>
-                    {children}
-                  </AppShell>
+                  <AppShell subjectPurchase={siteSubjectRegions}>{children}</AppShell>
                 </RecentSearchBinding>
               </LocaleNavigationProvider>
             </InboxAmbientProvider>

@@ -39,7 +39,7 @@ export async function applySubjectLibraryMutation(
             entry: {
               subjectId: removed.entry.subjectId,
               state: removed.entry.state,
-              ...(removed.entry.audience ? {audience:removed.entry.audience} : {}),
+              ...(removed.entry.audience ? { audience: removed.entry.audience } : {}),
               revision: removed.entry.revision,
               updatedAt: removed.entry.updatedAt,
               ...(removed.entry.incarnationId === undefined ? {} : { incarnationId: removed.entry.incarnationId }),
@@ -53,7 +53,7 @@ export async function applySubjectLibraryMutation(
         ...(input.expectedReader === undefined ? {} : { expectedReader: input.expectedReader }),
         ...(input.expectedCredential === undefined ? {} : { expectedCredential: input.expectedCredential }),
         state: input.state,
-        ...(input.audience ? {audience:input.audience} : {}),
+        ...(input.audience ? { audience: input.audience } : {}),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
         ...(input.incarnationId === undefined ? {} : { incarnationId: input.incarnationId }),
         idempotencyKey: input.idempotencyKey,
@@ -66,7 +66,7 @@ export async function applySubjectLibraryMutation(
           entry: {
             subjectId: saved.entry.subjectId,
             state: saved.entry.state,
-            ...(saved.entry.audience ? {audience:saved.entry.audience} : {}),
+            ...(saved.entry.audience ? { audience: saved.entry.audience } : {}),
             revision: saved.entry.revision,
             updatedAt: saved.entry.updatedAt,
             ...(saved.entry.incarnationId === undefined ? {} : { incarnationId: saved.entry.incarnationId }),

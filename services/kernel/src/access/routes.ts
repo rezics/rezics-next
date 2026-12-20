@@ -240,10 +240,19 @@ function shelfColumns() {
     }),
   );
 }
-const audienceChoice = t.Optional(t.Union([t.Literal('public'),t.Literal('private')]));
-const recordAudiences = t.Optional(t.Object({
-  state: audienceChoice, like: audienceChoice, rating: audienceChoice, follow: audienceChoice, favorite: audienceChoice,
-}, closed));
+const audienceChoice = t.Optional(t.Union([t.Literal('public'), t.Literal('private')]));
+const recordAudiences = t.Optional(
+  t.Object(
+    {
+      state: audienceChoice,
+      like: audienceChoice,
+      rating: audienceChoice,
+      follow: audienceChoice,
+      favorite: audienceChoice,
+    },
+    closed,
+  ),
+);
 function shelf() {
   return memoizedValue(shelf, () =>
     t.Object(

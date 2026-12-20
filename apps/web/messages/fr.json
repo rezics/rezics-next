@@ -16619,5 +16619,6 @@
   "saved_manage_audience": "Gérer la visibilité",
   "saved_page_empty": "Aucun lien à afficher sur cette page.",
   "like_remove": "Retirer le J’aime",
-  "like_records_empty": "Aucun J’aime visible."
+  "like_records_empty": "Aucun J’aime visible.",
+  "library_record_snapshot_warning": "Cette liste publiée séparément inclut tous les titres correspondants, même ceux issus des activités privées. Rendre une activité privée plus tard ne retire pas le titre de cette liste."
 }

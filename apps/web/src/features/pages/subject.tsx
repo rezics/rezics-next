@@ -1790,7 +1790,8 @@ export function SubjectPage({
       ? { kind: 'subject' as const, id: read.subject.id, context: read.subject.context }
       : undefined;
   const introduction = useMemo(
-    () => (detailTop && read && !read.account ? subjectIntroduction(page, read.subject, locale, contentLanguage) : undefined),
+    () =>
+      detailTop && read && !read.account ? subjectIntroduction(page, read.subject, locale, contentLanguage) : undefined,
     [detailTop, page, read?.subject, read?.account, locale, contentLanguage],
   );
   const aboutArticle = aboutOwner && introduction && (

@@ -117,8 +117,14 @@ export function PublicProfilePage({
                     />
                   )}
                   {publicProfile && publicProfile.publicViews.collections && collections && (
-                    <a className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-                       href={recordHref(props.locale,{kind:'tracked',audience:'public',accountId:publicProfile.id})}>
+                    <a
+                      className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                      href={recordHref(props.locale, {
+                        kind: 'tracked',
+                        audience: 'public',
+                        accountId: publicProfile.id,
+                      })}
+                    >
                       {m.library_public_records()}
                     </a>
                   )}

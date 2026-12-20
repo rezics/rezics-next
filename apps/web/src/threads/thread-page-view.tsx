@@ -231,7 +231,10 @@ export function ThreadReadingHeader(props: ReadingContextProps & { isCurrent?: (
       <PageHeading className="text-2xl leading-tight text-pretty sm:text-3xl">
         {title ?? m.threads_untitled()}
       </PageHeading>
-      <div data-slot="conversation-subject-context" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
+      <div
+        data-slot="conversation-subject-context"
+        className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
+      >
         <ThreadSubjects
           subjects={page.subjects}
           review={page.thread.kind === 'review'}
@@ -712,7 +715,9 @@ export function ThreadPage() {
       {currentPageUnavailable ? (
         <div role="alert" className="mx-auto max-w-3xl space-y-3 p-4">
           <p>{m.thread_post_unavailable()}</p>
-          <Button className="ui-control" onClick={() => void refreshThreadPage(true).catch(() => {})}>{m.thread_post_refresh()}</Button>
+          <Button className="ui-control" onClick={() => void refreshThreadPage(true).catch(() => {})}>
+            {m.thread_post_refresh()}
+          </Button>
         </div>
       ) : null}
       <ThreadFavoriteProvider
@@ -1487,7 +1492,11 @@ export function ThreadReadingPost({
                       personalReady: personalReady && canReact && reactionViewerAvailable,
                       ...(composed ? { sourceWatermark: composed.reactionsAsOf } : {}),
                       settleWithRead: false,
-                      reactionOrigin: { key: String(lifetime.id), reader: viewerId ?? null, isCurrent: () => current() },
+                      reactionOrigin: {
+                        key: String(lifetime.id),
+                        reader: viewerId ?? null,
+                        isCurrent: () => current(),
+                      },
                     }
                   : undefined
               }
@@ -1645,7 +1654,12 @@ export function ThreadReadingPost({
       ) : (
         <>
           {titleReadbackCurrent && titleReadback?.pending === false ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => void refreshRevisedTitle(lifetime, ticket)}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              onClick={() => void refreshRevisedTitle(lifetime, ticket)}
+            >
               {m.thread_post_refresh()}
             </Button>
           ) : null}

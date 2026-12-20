@@ -284,8 +284,8 @@ function EntryStateEditor({
   onDismissConflict,
 }: Props) {
   const preference = useRecordDefault('state');
-  const [firstAudience,setFirstAudience]=useState<RecordAudience|null>(null);
-  const savedAudience = entry ? entry.audience ?? 'private' : firstAudience ?? preference;
+  const [firstAudience, setFirstAudience] = useState<RecordAudience | null>(null);
+  const savedAudience = entry ? (entry.audience ?? 'private') : (firstAudience ?? preference);
   const headingId = useId();
   const [draft, setDraft] = useState<ReviewedEntryState | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -366,7 +366,7 @@ function EntryStateEditor({
     }
   }
 
-  function choose(value: string, audience:RecordAudience=draft?.audience ?? savedAudience) {
+  function choose(value: string, audience: RecordAudience = draft?.audience ?? savedAudience) {
     if (!current()) return;
     if (mode === 'quick' && value === manageValue) {
       onManage?.();
@@ -406,13 +406,21 @@ function EntryStateEditor({
     focus.current = 'control';
   }
 
-  const audienceField=<RecordAudienceField value={draft?.audience ?? savedAudience} disabled={locked}
-    onChange={(value)=>{
-      if (!current()) return;
-      if (!entry && !draft) { setFirstAudience(value); return; }
-      const state=draft?.state ?? entry?.state;
-      if (state) choose(state,value);
-    }}/>;
+  const audienceField = (
+    <RecordAudienceField
+      value={draft?.audience ?? savedAudience}
+      disabled={locked}
+      onChange={(value) => {
+        if (!current()) return;
+        if (!entry && !draft) {
+          setFirstAudience(value);
+          return;
+        }
+        const state = draft?.state ?? entry?.state;
+        if (state) choose(state, value);
+      }}
+    />
+  );
   const discardButton = draft && (
     <Button type="button" variant="outline" className="ui-control" disabled={saving || busy} onClick={discard}>
       {m.library_entry_review_discard()}
@@ -510,8 +518,12 @@ function EntryStateEditor({
           conflict={currentConflict}
           entry={basis}
           receivedLabel={receivedLabel}
-          canReview={!locked && (currentConflict.state !== entry?.state || (currentConflict.audience ?? savedAudience)!==savedAudience) && supported(currentConflict)}
-          onReview={() => choose(currentConflict.state,currentConflict.audience)}
+          canReview={
+            !locked &&
+            (currentConflict.state !== entry?.state || (currentConflict.audience ?? savedAudience) !== savedAudience) &&
+            supported(currentConflict)
+          }
+          onReview={() => choose(currentConflict.state, currentConflict.audience)}
         />
       ) : null}
     </div>

@@ -36,7 +36,12 @@ function validateMutation(input: unknown): SubjectLibraryMutation {
     !idempotencyKeyPattern.test(input.idempotencyKey)
   )
     throw new Error('Invalid subject library action');
-  if ('audience' in input && input.audience !== undefined && input.audience !== 'public' && input.audience !== 'private')
+  if (
+    'audience' in input &&
+    input.audience !== undefined &&
+    input.audience !== 'public' &&
+    input.audience !== 'private'
+  )
     throw new Error('Invalid Library audience');
   if ('action' in input && input.action !== undefined && input.action !== 'save' && input.action !== 'clear')
     throw new Error('Invalid subject library action');

@@ -486,7 +486,12 @@ test('version subjects have independent authorization and sessions without a ver
 });
 
 test('Realm follow summaries use the readable current Realm name and conceal denied names', async () => {
-  const realm = (await json(await request('POST', '/v1/realms', { title: 'Named Realm', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  const realm = (
+    await json(
+      await request('POST', '/v1/realms', { title: 'Named Realm', visibility: 'public', contextId: GLOBAL_CONTEXT }),
+      201,
+    )
+  ).realm;
   await json(await request('PUT', `/v1/follows/${realm.realmId}`));
   const path = viewPath(`/v1/follows/${realm.realmId}`, 'FULL');
   const full = await json(await request('GET', path));
@@ -518,7 +523,12 @@ test('FULL Following opens mixed destinations and refreshes a changed Realm addr
   );
   await json(await request('PUT', `/v1/follows/${subjectId}`));
   await json(await request('PUT', `/v1/follows/${collection.id}`));
-  const realm = (await json(await request('POST', '/v1/realms', { title: 'Following home', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  const realm = (
+    await json(
+      await request('POST', '/v1/realms', { title: 'Following home', visibility: 'public', contextId: GLOBAL_CONTEXT }),
+      201,
+    )
+  ).realm;
   await json(await request('PUT', `/v1/follows/${realm.realmId}`));
   const firstAddress = `following-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const first = await json(
@@ -590,4 +600,48 @@ test('FULL follows read only the bounded display projection and keep the raw pri
   await json(await request('PUT', `/v1/follows/${french}`));
   const fallback = await json(await request('GET', `/v1/follows/${french}?view=FULL`));
   expect(fallback.follow.target.label).toEqual({ value: 'Résumé', language: 'fr' });
+});
+
+test('live state collections independently disclose records and withdraw without changing activity', async () => {
+  const shown = await subject('Shared book');
+  const hidden = await subject('Personal book');
+  const uri = '/v1/libraryEntries/' + shown;
+  const visible = (await json(await request('PUT', uri, { state: 'paused', audience: 'public' }), 201)).libraryEntry;
+  const privateEntry = (await json(await request('PUT', '/v1/libraryEntries/' + hidden, { state: 'paused' }), 201))
+    .libraryEntry;
+  expect(privateEntry.audience).toBe('private');
+  const profile = '/v1/accounts/' + accounts.owner + '/libraryRecords';
+  for (const as of ['anonymous', 'other', 'owner'] as const) {
+    const result = await json(await request('GET', profile + '?state=paused', undefined, as));
+    expect(result.records).toEqual([
+      { subjectId: shown, state: 'paused', audience: 'public', subject: summary(shown, 'Shared book') },
+    ]);
+  }
+  for (const audience of ['private', 'public'] as const) {
+    const selection = await json(await request('GET', '/v1/libraryRecords?state=paused&audience=' + audience));
+    expect(selection.records).toMatchObject([{ subjectId: audience === 'private' ? hidden : shown, audience }]);
+  }
+  const guard = (entry: typeof visible) => ({ revision: entry.revision, incarnationId: entry.incarnationId });
+  const moved = (await json(await request('PUT', uri, { state: 'completed', ...guard(visible) }))).libraryEntry;
+  expect(moved.audience).toBe('public');
+  expect((await json(await request('GET', profile + '?state=paused', undefined, 'anonymous'))).records).toEqual([]);
+  await db.admin.query(
+    `UPDATE access.account SET public_views=public_views || '{"collections":false}'::jsonb WHERE account_id=$1`,
+    [accounts.owner],
+  );
+  try {
+    expect((await request('GET', profile, undefined, 'anonymous')).status).toBe(404);
+  } finally {
+    await db.admin.query(
+      `UPDATE access.account SET public_views=public_views || '{"collections":true}'::jsonb WHERE account_id=$1`,
+      [accounts.owner],
+    );
+  }
+  const change = { state: moved.state, ...guard(moved), audience: 'private' };
+  const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
+  const withdrawn = (await json(await request('PUT', uri, change, 'owner', headers))).libraryEntry;
+  expect(withdrawn).toMatchObject({ audience: 'private', updatedAt: moved.updatedAt, revision: moved.revision + 1 });
+  expect((await json(await request('PUT', uri, change, 'owner', headers))).libraryEntry).toEqual(withdrawn);
+  expect((await request('PUT', uri, { ...change, audience: 'public' })).status).toBe(409);
+  expect((await json(await request('GET', profile + '?scope=everything', undefined, 'anonymous'))).records).toEqual([]);
 });

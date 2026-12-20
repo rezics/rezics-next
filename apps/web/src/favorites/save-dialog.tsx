@@ -317,20 +317,12 @@ function Choices({
                 </p>
               )}
               {page.previous && (
-                <Button
-                  className="ui-control"
-                  variant="ghost"
-                  onClick={page.previous}
-                >
+                <Button className="ui-control" variant="ghost" onClick={page.previous}>
                   {m.favorites_previous()}
                 </Button>
               )}
               {page.next && (
-                <Button
-                  variant="ghost"
-                  className="ui-control ms-auto"
-                  onClick={page.next}
-                >
+                <Button variant="ghost" className="ui-control ms-auto" onClick={page.next}>
                   {m.favorites_next()}
                 </Button>
               )}
@@ -353,7 +345,13 @@ function Choices({
         <Button className="ui-control" type="button" variant="ghost" onClick={cancel} disabled={busy}>
           {m.action_cancel()}
         </Button>
-        <Button className="ui-control" type="button" variant={saved ? 'outline' : 'default'} disabled={busy || disabled} onClick={confirm}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant={saved ? 'outline' : 'default'}
+          disabled={busy || disabled}
+          onClick={confirm}
+        >
           {saved ? m.favorites_unsave() : m.favorites_save()}
         </Button>
       </div>

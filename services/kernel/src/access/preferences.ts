@@ -309,14 +309,18 @@ export async function notificationAllowed(
 }
 
 function validRecordAudiences(value: unknown) {
-  return value === undefined || (isObject(value) &&
-    onlyKeys(value, ['state','rating','like','follow','favorite']) &&
-    Object.values(value).every((item) => item === 'private' || item === 'public'));
+  return (
+    value === undefined ||
+    (isObject(value) &&
+      onlyKeys(value, ['state', 'rating', 'like', 'follow', 'favorite']) &&
+      Object.values(value).every((item) => item === 'private' || item === 'public'))
+  );
 }
 
 /** Shape of a patch: every known part may be `null`; unknown keys are refused at every level. */
 export function validShelfPatch(patch: unknown): boolean {
-  if (!isObject(patch) || !onlyKeys(patch, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'])) return false;
+  if (!isObject(patch) || !onlyKeys(patch, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences']))
+    return false;
   if (!validRecordAudiences(patch.recordAudiences)) return false;
   const { layouts, sorts, gridSize, tableColumns } = patch;
   if (layouts !== undefined && layouts !== null) {
@@ -339,7 +343,8 @@ export function validShelfPatch(patch: unknown): boolean {
 
 /** Rules for a stored shelf: complete sort entries, bounded maps, distinct ordered columns. */
 function validShelf(shelf: unknown): shelf is Shelf {
-  if (!isObject(shelf) || !onlyKeys(shelf, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'])) return false;
+  if (!isObject(shelf) || !onlyKeys(shelf, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences']))
+    return false;
   if (!validRecordAudiences(shelf.recordAudiences)) return false;
   const { layouts, sorts, gridSize, tableColumns } = shelf;
   if (layouts !== undefined) {

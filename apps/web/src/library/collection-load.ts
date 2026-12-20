@@ -505,8 +505,12 @@ export async function loadEditableCollectionPage(
     const following = authorization ? await readCollectionFollow(client, collection.id, authorization) : null;
     const filterFields = {
       provenance,
-      ...(viewer && viewer === collection.curatorAccountId && 'builtin' in nativeCollection && nativeCollection.builtin.kind==='state'
-        ? {recordState:{profileId:nativeCollection.builtin.profileId,state:nativeCollection.builtin.stateId}} : {}),
+      ...(viewer &&
+      viewer === collection.curatorAccountId &&
+      'builtin' in nativeCollection &&
+      nativeCollection.builtin.kind === 'state'
+        ? { recordState: { profileId: nativeCollection.builtin.profileId, state: nativeCollection.builtin.stateId } }
+        : {}),
       ...(input.cursor ? { cursor: input.cursor } : {}),
       ...collectionPresentationOf(collectionEnvelope.collection),
       ...(collection.revision === undefined ? {} : { revision: collection.revision }),

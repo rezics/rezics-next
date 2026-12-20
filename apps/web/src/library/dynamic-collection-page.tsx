@@ -335,7 +335,9 @@ function DynamicCollectionPageLifetime({
           description={current.description}
           kindLabel={m.collection_presentation_dynamic()}
           visibility={current.visibility}
-          curatorHref={current.curator?.handle ? `/${locale}/@${encodeURIComponent(current.curator.handle)}` : undefined}
+          curatorHref={
+            current.curator?.handle ? `/${locale}/@${encodeURIComponent(current.curator.handle)}` : undefined
+          }
           {...(current.curator ? { curator: current.curator } : {})}
           headingRef={resultsHeading}
           actions={
@@ -362,15 +364,26 @@ function DynamicCollectionPageLifetime({
                 }
                 id={current.id}
                 current={() => active.current && observed.current === observation}
-                shareTitle={current.visibility === 'public' || current.visibility === 'unlisted' ? current.title : undefined}
+                shareTitle={
+                  current.visibility === 'public' || current.visibility === 'unlisted' ? current.title : undefined
+                }
               />
               <FollowTargetControl targetId={current.id} following={current.following ?? null} />
             </>
           }
         />
-        {viewerId && current.curatorAccountId===viewerId && (current.builtinKind==='everything'||current.builtinKind==='liked'||current.recordState) && (
-          <RecordAudienceLinks embedded selection={{kind:current.builtinKind==='liked'?'likes':current.recordState?'tracked':'everything',audience:'all',...current.recordState}}/>
-        )}
+        {viewerId &&
+          current.curatorAccountId === viewerId &&
+          (current.builtinKind === 'everything' || current.builtinKind === 'liked' || current.recordState) && (
+            <RecordAudienceLinks
+              embedded
+              selection={{
+                kind: current.builtinKind === 'liked' ? 'likes' : current.recordState ? 'tracked' : 'everything',
+                audience: 'all',
+                ...current.recordState,
+              }}
+            />
+          )}
         {canPublishBuiltin && readCurrent && current.revision !== undefined && current.visibility ? (
           <BuiltinCollectionMetadata
             collectionId={current.id}
@@ -491,10 +504,7 @@ function DynamicCollectionPageLifetime({
                   returnTo,
                 })}
                 onClick={(event) => activateWindow(event, windows.previous, 'previous')}
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'ui-control-sm',
-                )}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}
               >
                 {m.library_dynamic_page_reader_previous()}
               </a>
@@ -503,10 +513,7 @@ function DynamicCollectionPageLifetime({
               <a
                 href={firstPageHref}
                 onClick={(event) => activateWindow(event, undefined, 'first')}
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'ui-control-sm',
-                )}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}
               >
                 {m.library_dynamic_page_reader_first_page()}
               </a>
@@ -515,10 +522,7 @@ function DynamicCollectionPageLifetime({
               <a
                 href={savedQueryResultsAddress(locale, current.id, current.next, search, { layout, returnTo })}
                 onClick={(event) => activateWindow(event, current.next!, 'continue')}
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'ui-control-sm',
-                )}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}
               >
                 {saved ? m.library_dynamic_page_reader_continue() : m.library_collection_more()}
               </a>

@@ -16619,5 +16619,6 @@
   "saved_manage_audience": "Gestionar visibilidad",
   "saved_page_empty": "No hay enlaces que mostrar en esta página.",
   "like_remove": "Quitar Me gusta",
-  "like_records_empty": "No hay Me gusta visibles."
+  "like_records_empty": "No hay Me gusta visibles.",
+  "library_record_snapshot_warning": "Se publica una lista independiente con todos los títulos coincidentes, incluso los de registros privados. Hacer privado un registro después no elimina el título de esta lista."
 }

@@ -3,53 +3,93 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { RecordAudience } from './record-audience';
 
-export const recordKinds=['everything','tracked','likes','ratings','following','favorites'] as const;
-export type RecordKind=typeof recordKinds[number];
-export type AudienceSelection=RecordAudience|'all';
-export type RecordSelection={
-  kind:RecordKind; audience:AudienceSelection; accountId?:string; state?:string; profileId?:string;
+export const recordKinds = ['everything', 'tracked', 'likes', 'ratings', 'following', 'favorites'] as const;
+export type RecordKind = (typeof recordKinds)[number];
+export type AudienceSelection = RecordAudience | 'all';
+export type RecordSelection = {
+  kind: RecordKind;
+  audience: AudienceSelection;
+  accountId?: string;
+  state?: string;
+  profileId?: string;
 };
 
-export function recordKindLabel(kind:RecordKind) {
-  switch(kind) {
-    case 'everything': return m.library_dynamic_everything();
-    case 'tracked': return m.library_nav_tracked_entries();
-    case 'likes': return m.library_dynamic_liked();
-    case 'ratings': return m.library_record_ratings();
-    case 'following': return m.library_nav_following();
-    case 'favorites': return m.favorites_heading();
+export function recordKindLabel(kind: RecordKind) {
+  switch (kind) {
+    case 'everything':
+      return m.library_dynamic_everything();
+    case 'tracked':
+      return m.library_nav_tracked_entries();
+    case 'likes':
+      return m.library_dynamic_liked();
+    case 'ratings':
+      return m.library_record_ratings();
+    case 'following':
+      return m.library_nav_following();
+    case 'favorites':
+      return m.favorites_heading();
   }
 }
 
-export function recordHref(locale:string, selection:RecordSelection) {
-  const params=new URLSearchParams({kind:selection.kind});
-  if(selection.accountId) params.set('accountId',selection.accountId);
-  else if(selection.audience!=='all') params.set('audience',selection.audience);
-  if(selection.kind==='tracked' && selection.state){
-    params.set('state',selection.state);
-    if(selection.profileId) params.set('profileId',selection.profileId);
+export function recordHref(locale: string, selection: RecordSelection) {
+  const params = new URLSearchParams({ kind: selection.kind });
+  if (selection.accountId) params.set('accountId', selection.accountId);
+  else if (selection.audience !== 'all') params.set('audience', selection.audience);
+  if (selection.kind === 'tracked' && selection.state) {
+    params.set('state', selection.state);
+    if (selection.profileId) params.set('profileId', selection.profileId);
   }
   return `/${locale}/library/records?${params}`;
 }
 
-export function RecordAudienceLinks({selection,embedded=false}:{selection:RecordSelection;embedded?:boolean}){
-  if(selection.accountId) return null;
-  return <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={m.library_record_visibility()}>
-    {(['all','public','private'] as const).map(audience=><a key={audience}
-      href={recordHref(getLocale(),{...selection,audience})}
-      aria-current={!embedded && audience===selection.audience?'page':undefined}
-      className="ui-control inline-flex items-center rounded-md px-3 text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground">
-      {audience==='all'?m.library_state_all():audience==='public'?m.library_visibility_public():m.library_visibility_private()}
-    </a>)}
-  </nav>;
+export function RecordAudienceLinks({
+  selection,
+  embedded = false,
+}: {
+  selection: RecordSelection;
+  embedded?: boolean;
+}) {
+  if (selection.accountId) return null;
+  return (
+    <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={m.library_record_visibility()}>
+      {(['all', 'public', 'private'] as const).map((audience) => (
+        <a
+          key={audience}
+          href={recordHref(getLocale(), { ...selection, audience })}
+          aria-current={!embedded && audience === selection.audience ? 'page' : undefined}
+          className="ui-control inline-flex items-center rounded-md px-3 text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+        >
+          {audience === 'all'
+            ? m.library_state_all()
+            : audience === 'public'
+              ? m.library_visibility_public()
+              : m.library_visibility_private()}
+        </a>
+      ))}
+    </nav>
+  );
 }
 
-export function RecordKinds({selection}:{selection:RecordSelection}){
-  return <nav className="flex flex-wrap gap-1 border-b border-border pb-2" aria-label={m.library_records()}>
-    {recordKinds.map(kind=><a key={kind} className={cn("ui-control inline-flex items-center rounded-md px-3 text-sm hover:bg-muted",kind===selection.kind?'bg-muted font-medium':'text-muted-foreground')}
-      aria-current={kind===selection.kind?'page':undefined}
-      href={recordHref(getLocale(),{kind,audience:selection.audience,...(selection.accountId?{accountId:selection.accountId}:{})})}>
-      {recordKindLabel(kind)}
-    </a>)}
-  </nav>;
+export function RecordKinds({ selection }: { selection: RecordSelection }) {
+  return (
+    <nav className="flex flex-wrap gap-1 border-b border-border pb-2" aria-label={m.library_records()}>
+      {recordKinds.map((kind) => (
+        <a
+          key={kind}
+          className={cn(
+            'ui-control inline-flex items-center rounded-md px-3 text-sm hover:bg-muted',
+            kind === selection.kind ? 'bg-muted font-medium' : 'text-muted-foreground',
+          )}
+          aria-current={kind === selection.kind ? 'page' : undefined}
+          href={recordHref(getLocale(), {
+            kind,
+            audience: selection.audience,
+            ...(selection.accountId ? { accountId: selection.accountId } : {}),
+          })}
+        >
+          {recordKindLabel(kind)}
+        </a>
+      ))}
+    </nav>
+  );
 }

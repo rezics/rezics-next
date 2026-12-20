@@ -109,10 +109,7 @@ export function ManagedAccountSelectionUnavailable({
     <ContentSection className="min-w-0 max-w-full">
       <ContentSectionHeader className="min-w-0">
         <a
-          className={cn(
-            buttonVariants({ variant: 'link' }),
-            'ui-control justify-start',
-          )}
+          className={cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start')}
           href={backHref}
           onClick={onBack}
         >
@@ -565,10 +562,21 @@ function SettingsSections({
     watches: (
       <SettingsWatchesOwner io={watchesIO} mutedDiscussionsIO={mutedDiscussionsIO} initialReturn={watchReturn} />
     ),
-    privacy: <div className="space-y-6">
-        {'preferences' in page && <RecordDefaults initial={page.preferences} io={io.shelf} enabled={!!csrfToken && owner.isCurrent() && page.preferences.advice?.allowedActions.update.allowed === true} onVersionChange={io.notifications.confirmed}/>}
+    privacy: (
+      <div className="space-y-6">
+        {'preferences' in page && (
+          <RecordDefaults
+            initial={page.preferences}
+            io={io.shelf}
+            enabled={
+              !!csrfToken && owner.isCurrent() && page.preferences.advice?.allowedActions.update.allowed === true
+            }
+            onVersionChange={io.notifications.confirmed}
+          />
+        )}
         <PrivacySection />
-      </div>,
+      </div>
+    ),
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
         <VerificationSection />
@@ -668,7 +676,10 @@ function SettingsSections({
           <PageHeading>{m.settings_heading()}</PageHeading>
           {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
         </div>
-        <div data-slot="settings-viewer" className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <div
+          data-slot="settings-viewer"
+          className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground"
+        >
           <span className="inline-flex min-w-0 max-w-full items-center gap-2">
             <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 wrap-anywhere">
@@ -806,13 +817,7 @@ export function SettingsSessionRecovery({
         {failed ? m.settings_session_unavailable() : m.settings_sections_loading()}
       </p>
       {retryable ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control text-start"
-          disabled={pending}
-          onClick={onRetry}
-        >
+        <Button type="button" variant="outline" className="ui-control text-start" disabled={pending} onClick={onRetry}>
           {m.settings_retry()}
         </Button>
       ) : null}

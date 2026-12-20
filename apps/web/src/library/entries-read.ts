@@ -183,7 +183,7 @@ function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
   return {
     subjectId: entry.subjectId,
     state: entry.state,
-    ...(entry.audience ? {audience:entry.audience} : {}),
+    ...(entry.audience ? { audience: entry.audience } : {}),
     revision: entry.revision,
     ...(entry.incarnationId === undefined ? {} : { incarnationId: entry.incarnationId }),
     createdAt: entry.createdAt,
@@ -471,7 +471,7 @@ export async function changePersonalLibraryEntry(
     const result = await client.libraryEntries({ subjectId: input.subjectId }).put(
       {
         state: input.state,
-        ...(input.audience ? {audience:input.audience} : {}),
+        ...(input.audience ? { audience: input.audience } : {}),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
         ...(typeof input.incarnationId === 'string' ? { incarnationId: input.incarnationId } : {}),
       },
@@ -494,7 +494,7 @@ export async function changePersonalLibraryEntry(
         entry: {
           subjectId: saved.subjectId,
           state: saved.state,
-          ...(saved.audience ? {audience:saved.audience} : {}),
+          ...(saved.audience ? { audience: saved.audience } : {}),
           revision: saved.revision,
           ...(saved.incarnationId === undefined ? {} : { incarnationId: saved.incarnationId }),
           updatedAt: saved.updatedAt,

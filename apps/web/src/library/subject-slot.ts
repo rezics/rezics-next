@@ -415,7 +415,9 @@ export async function loadSubjectLibrarySlot(
   let collectionsLoaded = false;
   let labels: SubjectLabel[] | null = null;
   if (identity.state === 'signed-in') {
-    const entryPromise = readSubjectSlotEntry(client, subjectId, identity.authorization, { exposure: identity.exposure });
+    const entryPromise = readSubjectSlotEntry(client, subjectId, identity.authorization, {
+      exposure: identity.exposure,
+    });
     const collectionPromise =
       loadCollections && identity.subject
         ? readCollections(client, identity.subject, identity.authorization).then(

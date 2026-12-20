@@ -16619,5 +16619,6 @@
   "saved_manage_audience": "Manage visibility",
   "saved_page_empty": "No links to show on this page.",
   "like_remove": "Unlike",
-  "like_records_empty": "No visible likes."
+  "like_records_empty": "No visible likes.",
+  "library_record_snapshot_warning": "This publishes a separate list of all matching titles, including matches from private records. Changing a record to private later does not remove a title from this list."
 }

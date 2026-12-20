@@ -102,7 +102,7 @@ export function shelfAdviceFor(shelf: ShelfPreferences = {}): ShelfAdvice {
     limits: { ...PREFERENCE_SHELF_LIMITS },
     effective: {
       ...(shelf.recordAudiences !== undefined ? { recordAudiences: { ...shelf.recordAudiences } } : {}),
-    ...(shelf.layouts !== undefined ? { layouts: { ...shelf.layouts } } : {}),
+      ...(shelf.layouts !== undefined ? { layouts: { ...shelf.layouts } } : {}),
       ...(shelf.sorts !== undefined ? { sorts: structuredClone(shelf.sorts) } : {}),
       ...(shelf.gridSize !== undefined ? { gridSize: shelf.gridSize } : {}),
       ...(shelf.tableColumns !== undefined ? { tableColumns: [...shelf.tableColumns] } : {}),
@@ -429,9 +429,12 @@ function onlyKeys(value: Record<string, unknown>, keys: readonly string[]): bool
 
 const shelfScope = /^(?:all|[A-Za-z][A-Za-z0-9+.-]*:\S+)$/;
 function validRecordAudiences(value: unknown) {
-  return value === undefined || (isRecord(value) &&
-    onlyKeys(value, ['state','rating','like','follow','favorite']) &&
-    Object.values(value).every((item) => item === 'private' || item === 'public'));
+  return (
+    value === undefined ||
+    (isRecord(value) &&
+      onlyKeys(value, ['state', 'rating', 'like', 'follow', 'favorite']) &&
+      Object.values(value).every((item) => item === 'private' || item === 'public'))
+  );
 }
 
 function validShelfPatch(value: unknown): value is ShelfPreferencePatch | null {
@@ -565,7 +568,9 @@ function presentShelf(value: unknown): ShelfPreferences | undefined {
       return undefined;
   }
   return {
-    ...(value.recordAudiences !== undefined ? {recordAudiences: {...value.recordAudiences as NonNullable<ShelfPreferences['recordAudiences']>}} : {}),
+    ...(value.recordAudiences !== undefined
+      ? { recordAudiences: { ...(value.recordAudiences as NonNullable<ShelfPreferences['recordAudiences']>) } }
+      : {}),
     ...(value.layouts !== undefined
       ? { layouts: { ...value.layouts } as NonNullable<ShelfPreferences['layouts']> }
       : {}),

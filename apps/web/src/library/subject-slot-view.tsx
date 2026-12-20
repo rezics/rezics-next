@@ -1041,7 +1041,7 @@ function SubjectLibrarySlotView({
         const choice = stateOptions.find(({ id }) => id === operation.input.state);
         setEntryConflict({
           state: operation.input.state,
-          ...(operation.input.audience ? {audience:operation.input.audience} : {}),
+          ...(operation.input.audience ? { audience: operation.input.audience } : {}),
           stateLabel: choice?.label.text ?? operation.review?.stateLabel ?? m.library_other(),
           stateLabelLanguage: choice?.label.lang ?? operation.review?.stateLabelLanguage ?? locale,
           originKey: entryReviewOrigin,
@@ -2287,12 +2287,7 @@ function SubjectLibrarySlotView({
         </>
       )}
       {hydrated && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          onClick={retryMember}
-        >
+        <Button className="ui-control" type="button" variant="outline" onClick={retryMember}>
           {m.library_selection_retry()}
         </Button>
       ) : null}
