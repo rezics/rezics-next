@@ -13,6 +13,14 @@ review. These links share the existing Following return and contain only the can
 and optional public review fragment. The destination admits each visit independently. A follow has no unread
 change count or review grant. Account attribution and missing or mismatched rows offer no editorial shortcuts.
 
+## Choosing who can see a follow
+
+Choose Private or Public beside Follow, or select Follow in the target menu and confirm the audience.
+An uncertain retry retains the original choice. Open Manage visibility in Following to filter existing
+records and change one audience without reordering or resubscribing. A hidden target can still be
+made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)
+with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
+
 ## Finding and saving a follow
 
 Search names and Sort this page use the displayed names on the current page. A Realm category includes

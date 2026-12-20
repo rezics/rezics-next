@@ -4480,7 +4480,7 @@
   "facts_uncertain": "是否送達並不確定。重試會再次送出相同的變更。",
   "facts_unchanged": "未變更；不會傳送提案。",
   "favorites_choose_destination": "請選擇連結的收藏位置。",
-  "favorites_subject_reference": "連結僅自己可見。收藏連結不會更改書架狀態或收藏集裡的項目。",
+  "favorites_subject_reference": "收藏連結不會更改書架狀態或收藏集裡的項目。",
   "favorites_action_failed": "無法確認變更，請再試一次。",
   "favorites_add_note": "新增備註",
   "favorites_batch_finish": "停止並重新整理",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "已依頁面順序複製連結（{count} 個）",
   "favorites_links_copy": "複製本頁可讀取的連結（已選 {total} 項，可複製 {count} 項）",
   "favorites_links_manual": "無法使用剪貼簿。請選取並複製下方的連結。",
-  "favorites_links_private": "只有你能看到這些連結。",
+  "favorites_links_private": "備註和連結的儲存位置始終僅自己可見。",
   "favorites_move_first": "移到最上方",
   "favorites_next": "下一頁",
   "favorites_note_changed": "已儲存的備註有變動。請先與草稿對照，再決定是否覆寫。用空白草稿覆寫會清空備註。",
@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "不公開列出",
   "zones_owner_unnamed": "未命名的 Zone",
   "zones_owner_views": "Zone 清單",
-  "zones_owner_working": "儲存中…"
+  "zones_owner_working": "儲存中…",
+  "saved_manage_audience": "管理可見範圍",
+  "saved_page_empty": "本頁沒有可顯示的連結。"
 }

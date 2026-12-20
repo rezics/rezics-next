@@ -236,8 +236,8 @@ export function followMutationPlan(input: Input<typeof apply>) {
     'apply',
     apply,
     input,
-    // A live agent edge also maintains the account-kind page index.
-    { keys: 1, rows: 11, points: 5, seeks: 1, output: 1, width: size({ changed: true }) },
+    // Live edges maintain both audience-directory indexes and the optional account-kind index.
+    { keys: 1, rows: 15, points: 7, seeks: 1, output: 1, width: size({ changed: true }) },
     followSourceHookWork(input),
     (row) => row?.changed === true,
   );

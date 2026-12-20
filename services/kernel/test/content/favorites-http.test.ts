@@ -167,6 +167,32 @@ test('native private favorites preserve the owner’s notes and order through cu
       { id: saved.value.id, target: resource },
     ]);
     expect((await change(owner, bookmark.value.id, { note: 'Revisit', expectedNote: null })).status).toBe(200);
+    const shared = '/v1/publicFavoriteRecords?accountId=' + owner;
+    const share = (actor: string, audience: 'public' | 'private') =>
+      call(actor, 'PATCH', favorites + '/' + bookmark.value.id, { audience });
+    expect((await get(null, shared)).value).toEqual({ entries: [], next: null });
+    expect((await share(peer, 'public')).status).toBe(404);
+    expect((await share(owner, 'public')).status).toBe(200);
+    // Duplicate saves preserve a deliberate audience. The public projection has no note, ID or location.
+    expect((await saveConversation(published.publicId)).value).toEqual(bookmark.value);
+    expect((await get(null, shared)).value).toEqual({
+      entries: [{ target: { ...target, title: 'Reading notes' } }],
+      next: null,
+    });
+    expect((await get(owner, favorites + '/records?audience=private')).value.entries).toMatchObject([
+      { id: saved.value.id, audience: 'private', target: resource },
+    ]);
+    const showCollections = (collections: boolean) =>
+      call(owner, 'PATCH', '/v1/accounts/' + owner, { publicViews: { collections } });
+    expect((await showCollections(false)).status).toBe(200);
+    expect((await get(null, shared)).status).toBe(404);
+    expect((await get(owner, favorites + '/records?audience=public')).value.entries).toMatchObject([
+      { id: bookmark.value.id, audience: 'public' },
+    ]);
+    expect((await showCollections(true)).status).toBe(200);
+    expect((await share(owner, 'private')).status).toBe(200);
+    expect((await get(owner, shared)).value).toEqual({ entries: [], next: null });
+    expect((await share(owner, 'public')).status).toBe(200);
     const replacement = await publish('Second reading', published.publicationId);
     expect(replacement.publicId).toBe(published.publicId);
     expect((await page(owner)).entries[0]).toMatchObject({ target: { ...target, title: 'Second reading' } });
@@ -176,6 +202,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     ).toBe(200);
     expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, note: 'Revisit', target: null });
     expect((await conversationState()).value.resource).toBeUndefined();
+    expect((await get(null, shared)).value).toEqual({ entries: [], next: null });
     expect((await saveConversation(published.publicId)).status).toBe(404);
     expect((await remove(owner, bookmark.value.id)).status).toBe(200);
 

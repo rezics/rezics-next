@@ -44,6 +44,7 @@ export interface ContentAccessPort {
   readonly readErasureStatus: typeof NativeAccess.readErasureStatus;
   readonly readKnowledgeCollaborationRolePage: typeof NativeAccess.readKnowledgeCollaborationRolePage;
   readonly readNativeAccessTime: typeof NativeAccess.readNativeAccessTime;
+  readonly readPublicViews: typeof NativeAccess.readPublicViews;
   readonly readPublicAccountReportSource: typeof NativeAccess.readPublicAccountReportSource;
   readonly readPublicIdentities: typeof NativeAccess.readPublicIdentities;
   readonly readPublicIdentityObservations: typeof NativeAccess.readPublicIdentityObservations;
@@ -118,6 +119,7 @@ export const readAssignment = forward('readAssignment');
 export const readErasureStatus = forward('readErasureStatus');
 export const readKnowledgeCollaborationRolePage = forward('readKnowledgeCollaborationRolePage');
 export const readNativeAccessTime = forward('readNativeAccessTime');
+export const readPublicViews = forward('readPublicViews');
 export const readPublicAccountReportSource = forward('readPublicAccountReportSource');
 export const readPublicIdentities = forward('readPublicIdentities');
 export const readPublicIdentityObservations = forward('readPublicIdentityObservations');

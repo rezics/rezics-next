@@ -60,6 +60,18 @@ test('published Zone follows use common receipts, bounded pages and retained-edg
   expect(second.body.next).toBeNull();
   expect((await f.call('editor', 'GET', `/v1/follows?targetType=realm&cursor=${cursor}`)).status).toBe(400);
   expect((await f.call('other', 'GET', `/v1/follows/${shown.targetId}`)).status).toBe(404);
+  const shared = '/v1/publicFollowRecords?accountId=' + f.accounts.editor;
+  const selected = (await f.call('editor', 'GET', '/v1/followRecords?audience=private')).body.entries;
+  expect(selected).toHaveLength(2);
+  expect((await f.call('anonymous', 'GET', shared)).body).toEqual({ entries: [], next: null });
+  const transactionId = selected.find((entry: { id: string }) => entry.id === shown.targetId).transactionId;
+  const publish = { audience: 'public', transactionId };
+  expect((await f.call('other', 'PATCH', '/v1/follows/' + shown.targetId, publish)).status).toBe(404);
+  expect((await f.call('editor', 'PATCH', '/v1/follows/' + shown.targetId, publish)).status).toBe(200);
+  expect((await f.call('anonymous', 'GET', shared)).body).toEqual({
+    entries: [{ target: { resourceKind: 'zone', resourceId: shown.targetId, title: shown.target.label } }],
+    next: null,
+  });
   const receipt = receipts.get(shown.targetId)!;
   const key = receipt.headers;
   const target = zones.find((zone) => zone.id === shown.targetId)!;
@@ -74,6 +86,7 @@ test('published Zone follows use common receipts, bounded pages and retained-edg
       )
     ).status,
   ).toBe(200);
+  expect((await f.call('anonymous', 'GET', shared)).body).toEqual({ entries: [], next: null });
   const hidden = await f.call('editor', 'GET', `/v1/follows/${target.id}?view=FULL`);
   expect(hidden.body.follow).toMatchObject({ targetId: target.id, target: null, destination: { kind: 'unavailable' } });
   expect((await f.call('editor', 'PUT', `/v1/follows/${target.id}`, undefined, key)).body).toEqual(receipt.body);

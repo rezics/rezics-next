@@ -1,0 +1,195 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useFavoritesReader } from '../favorites/current';
+import { favoriteHref } from '../favorites/destination';
+import { useOperationAdmission } from '../kernel/exposure';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { useSession } from '../session/query';
+import { LibrarySignInLink } from './page-status';
+import { recordHref } from './record-links';
+import { RecordAudienceField, type RecordAudience } from './record-audience';
+import { changeSavedAudience, readSavedRecords, type SavedTarget } from './saved-record-actions';
+
+type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience: 'all' | RecordAudience };
+
+function savedLink(target: SavedTarget) {
+  const locale = getLocale();
+  if ('resourceKind' in target && target.resourceKind === 'realm_category') {
+    return {
+      href: `/${locale}/realms/${encodeURIComponent(target.realmId)}?node=${target.category}#realm-${target.category}-heading`,
+      title: m.rwcatfollow_name({
+        realm: target.title || m.rwcatfollow_category(),
+        category:
+          target.category === 'characters'
+            ? m.subject_characters()
+            : target.category === 'works'
+              ? m.subject_works()
+              : m.rwcatfollow_concepts(),
+      }),
+    };
+  }
+  const title = target.title || ('threadId' in target ? m.threads_untitled() : m.subject_value_unlabelled());
+  return {
+    href: favoriteHref(locale, target),
+    title: 'postId' in target && target.postId ? m.favorites_post_in({ title }) : title,
+  };
+}
+
+export function SavedRecords({ kind, accountId, audience }: Selection) {
+  const reader = useFavoritesReader();
+  const session = useSession();
+  const publicView = accountId !== undefined;
+  const canEdit = useOperationAdmission(
+    kind === 'following' ? 'follow.put' : 'content_favorite.update',
+    undefined,
+    true,
+  );
+  const [pages, setPages] = useState<string[]>([]);
+  const flight = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const cursor = pages.at(-1);
+  const query = useQuery({
+    queryKey: ['saved-records', getLocale(), reader?.id, kind, accountId, audience, cursor],
+    enabled: !!reader || (publicView && session.state === 'signed-out'),
+    queryFn: ({ signal }) =>
+      readSavedRecords({
+        signal,
+        data: { subject: reader?.subject ?? null, kind, audience, accountId, cursor },
+      }),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+  });
+  const busy = saving || query.isFetching;
+
+  async function change(id: string, next: RecordAudience, transactionId?: string) {
+    if (publicView || flight.current || !reader?.csrfToken || !reader.current() || busy || canEdit !== 'available')
+      return;
+    flight.current = true;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const saved = await changeSavedAudience({
+        headers: { 'x-csrf-token': reader.csrfToken },
+        data: {
+          id,
+          kind,
+          transactionId,
+          audience: next,
+          idempotencyKey: crypto.randomUUID(),
+          expectedReader: reader.subject,
+          expectedCredential: reader.csrfToken,
+        },
+      });
+      if (reader.current()) setFailed(!saved);
+    } catch {
+      if (reader.current()) setFailed(true);
+    } finally {
+      // A lost response can still have changed this record or moved it out of the current filter.
+      if (reader.current()) await query.refetch();
+      flight.current = false;
+      setSaving(false);
+    }
+  }
+
+  if (!publicView && session.state === 'signed-out')
+    return <LibrarySignInLink pathname={recordHref(getLocale(), { kind, audience })} />;
+  if (session.state === 'unavailable' || query.isError)
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2">
+        {m.error_message()}
+        <Button
+          variant="outline"
+          className="ui-control"
+          disabled={busy}
+          onClick={() => (cursor ? setPages([]) : void query.refetch())}
+        >
+          {cursor ? m.footprint_first() : m.status_retry()}
+        </Button>
+      </div>
+    );
+  if (!query.data || query.isFetching || (!publicView && !reader?.current()))
+    return <p role="status">{m.candidate_loading()}</p>;
+  const { entries, next } = query.data;
+  return (
+    <div className="min-w-0 space-y-3" aria-busy={busy}>
+      {failed && <p role="alert">{m.favorites_action_failed()}</p>}
+      {!entries.length && (
+        <p role="status" className="text-muted-foreground">
+          {m.saved_page_empty()}
+        </p>
+      )}
+      <ul className="divide-y">
+        {entries.map(({ target, id, audience: value, transactionId }, index) => {
+          const link = target ? savedLink(target) : null;
+          return (
+            <li key={id ?? index} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+              {link ? (
+                <a
+                  className="ui-control min-w-0 flex-1 basis-44 font-medium wrap-anywhere hover:underline"
+                  href={link.href}
+                  dir="auto"
+                >
+                  {link.title}
+                </a>
+              ) : (
+                <span className="text-muted-foreground">{m.favorites_content_unavailable()}</span>
+              )}
+              {!publicView && id && value && (
+                <RecordAudienceField
+                  value={value}
+                  label={[link?.title, m.library_record_visibility()].filter(Boolean).join(' · ')}
+                  disabled={busy || !reader?.csrfToken || canEdit !== 'available' || (!link && value === 'private')}
+                  onChange={(selected) => {
+                    if (selected !== value) void change(id, selected, transactionId);
+                  }}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {(cursor || next) && (
+        <div className="flex flex-wrap justify-between gap-2">
+          {cursor && (
+            <Button variant="outline" disabled={busy} onClick={() => setPages([])}>
+              {m.library_entries_first_page()}
+            </Button>
+          )}
+          {pages.length > 1 && (
+            <Button
+              className="ui-control"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setFailed(false);
+                setPages(pages.slice(0, -1));
+              }}
+            >
+              {m.favorites_previous()}
+            </Button>
+          )}
+          {next && (
+            <Button
+              className="ui-control ms-auto"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setFailed(false);
+                setPages([...pages.slice(-7), next]);
+              }}
+            >
+              {m.favorites_next()}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

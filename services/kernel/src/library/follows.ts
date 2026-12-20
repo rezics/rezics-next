@@ -23,6 +23,7 @@ import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, workStepDeadline } from './collection-command-work.ts';
 import type { Follow, FollowAccountKind, FollowPageCursor, FollowSelection, FollowTargetType } from './follow-model.ts';
 import { followAccountKind } from './follow-contribution.ts';
+import updateAudience from './follow-audience.sql';
 import { applyFollow, pageFollows, readFollow as readStoredFollow } from './follow-store.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import {
@@ -279,6 +280,7 @@ export function createFollowCommands(config: FollowDeps) {
     requestKey: string,
     intent: 'follow' | 'unfollow',
     deadline: number,
+    audience: 'public' | 'private' = 'private',
   ): Promise<FollowWrite> {
     const action = intent === 'follow' ? 'follow:create' : 'follow:delete';
     const kind = intent === 'follow' ? 'library.follow' : 'library.unfollow';
@@ -303,7 +305,7 @@ export function createFollowCommands(config: FollowDeps) {
             action,
             kind,
             requestKey: frame.requestKey,
-            input: target,
+            input: intent === 'follow' ? { ...target, audience } : target,
             deadline: frame.deadline,
             followOperation: true,
             async prepare(attempt) {
@@ -331,6 +333,7 @@ export function createFollowCommands(config: FollowDeps) {
               targetId: frame.targetId,
               targetType: stored?.targetType ?? prepared.target.targetType,
               accountKind: intent === 'follow' ? (prepared.target.accountKind ?? null) : null,
+              audience,
               intent,
               reason: 'explicit',
               transactionId: command.transactionId,
@@ -355,12 +358,49 @@ export function createFollowCommands(config: FollowDeps) {
     input: FollowTarget | string,
     requestKey: string,
     deadline = workStepDeadline(),
+    audience: 'public' | 'private' = 'private',
   ): Promise<FollowWrite> {
     const original = typeof input === 'string' ? input : Object.freeze({ ...input });
     return withFollowWork(deadline, () =>
       withRequestDeadline(deadline, async () =>
-        write(await admit(actor, 'follow:create', deadline), original, requestKey, 'follow', deadline),
+        write(await admit(actor, 'follow:create', deadline), original, requestKey, 'follow', deadline, audience),
       ),
+    );
+  }
+
+  async function setAudience(
+    actor: Actor,
+    targetId: string,
+    transactionId: string,
+    audience: 'private' | 'public',
+    requestKey: string,
+    deadline: number,
+  ) {
+    const owner = requireAccount(actor);
+    return runner.ownAccount(
+      owner,
+      {
+        action: 'follow:create',
+        kind: 'library.follow.audience',
+        requestKey,
+        input: { targetId, transactionId, audience },
+        deadline,
+      },
+      async (tx) => {
+        // A stale editor must not publish a later refollow, resurrect an edge or change its reason.
+        const changed = await updateAudience.run(tx, {
+          account_id: owner.accountId,
+          route: routeOf(owner.accountId)!,
+          target_id: targetId,
+          transaction_id: transactionId,
+          audience,
+        });
+        if (!changed?.changed) throw new LibraryNotFoundError();
+        return {
+          value: {},
+          events: [{ type: 'com.rezics.library.follow.audience.v1', subject: owner.accountId, data: {} }],
+        };
+      },
     );
   }
 
@@ -484,5 +524,5 @@ export function createFollowCommands(config: FollowDeps) {
     return rows;
   }
 
-  return { follow, unfollow, followForMembership, followFromLibrary, readFollow, listFollows };
+  return { follow, setAudience, unfollow, followForMembership, followFromLibrary, readFollow, listFollows };
 }

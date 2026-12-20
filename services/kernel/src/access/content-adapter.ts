@@ -30,6 +30,8 @@ export type {
   readPublicIdentities,
   readPublicIdentityObservations,
 } from './account-data.ts';
+import { readPublicViews } from './public-views.ts';
+export type { readPublicViews } from './public-views.ts';
 import { readPublicAccountReportSource } from './public-identity.ts';
 export type { readPublicAccountReportSource } from './public-identity.ts';
 import { readAccountDiscoverySummaries } from './account-discovery-source.ts';
@@ -157,6 +159,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     readErasureStatus,
     readKnowledgeCollaborationRolePage,
     readNativeAccessTime,
+    readPublicViews,
     readPublicAccountReportSource,
     readPublicIdentities,
     readPublicIdentityObservations,

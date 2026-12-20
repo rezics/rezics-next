@@ -4480,7 +4480,7 @@
   "facts_uncertain": "Delivery is uncertain. Retry sends the same change again.",
   "facts_unchanged": "Unchanged; no proposal will be sent.",
   "favorites_choose_destination": "Choose where to save this link.",
-  "favorites_subject_reference": "Only you can see this link. Saving leaves your shelf and the collection’s items unchanged.",
+  "favorites_subject_reference": "Saving leaves your shelf and the collection’s items unchanged.",
   "favorites_action_failed": "The change could not be confirmed. Try again.",
   "favorites_add_note": "Add note",
   "favorites_batch_finish": "Stop and refresh",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "Links copied in page order ({count})",
   "favorites_links_copy": "Copy readable links on this page ({count} of {total} selected)",
   "favorites_links_manual": "Clipboard unavailable. Select and copy the links below.",
-  "favorites_links_private": "Only you can see these links.",
+  "favorites_links_private": "Your notes and where you save links stay private.",
   "favorites_move_first": "Move to top",
   "favorites_next": "Next page",
   "favorites_note_changed": "Your saved note changed. Compare it with your draft before replacing it. A blank draft clears the note.",
@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "Unlisted",
   "zones_owner_unnamed": "Unnamed Zone",
   "zones_owner_views": "Zone lists",
-  "zones_owner_working": "Saving…"
+  "zones_owner_working": "Saving…",
+  "saved_manage_audience": "Manage visibility",
+  "saved_page_empty": "No links to show on this page."
 }

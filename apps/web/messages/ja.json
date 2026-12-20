@@ -4480,7 +4480,7 @@
   "facts_uncertain": "送信結果は不明です。再試行すると、同じ変更がもう一度送信されます。",
   "facts_unchanged": "変更なし。提案は送信されません。",
   "favorites_choose_destination": "リンクの保存先を選んでください。",
-  "favorites_subject_reference": "リンクは自分だけが見られます。本棚やコレクションの項目は変わりません。",
+  "favorites_subject_reference": "保存しても本棚やコレクションの項目は変わりません。",
   "favorites_action_failed": "変更を確認できませんでした。もう一度お試しください。",
   "favorites_add_note": "メモを追加",
   "favorites_batch_finish": "中止して再読み込み",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "ページの表示順でリンクをコピーしました（{count} 件）",
   "favorites_links_copy": "このページで閲覧できるリンクをコピー（選択した {total} 件中 {count} 件）",
   "favorites_links_manual": "クリップボードを使用できません。以下のリンクを選択してコピーしてください。",
-  "favorites_links_private": "このリンクは自分だけが見ることができます。",
+  "favorites_links_private": "メモとリンクの保存先は自分だけが見られます。",
   "favorites_move_first": "先頭に移動",
   "favorites_next": "次のページ",
   "favorites_note_changed": "保存済みのメモが変更されました。上書きする前に下書きと見比べてください。空の下書きで上書きするとメモが消えます。",
@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "限定公開",
   "zones_owner_unnamed": "名前のない Zone",
   "zones_owner_views": "Zone の一覧",
-  "zones_owner_working": "保存中…"
+  "zones_owner_working": "保存中…",
+  "saved_manage_audience": "公開範囲を管理",
+  "saved_page_empty": "このページに表示できるリンクはありません。"
 }

@@ -3626,6 +3626,27 @@ up to eight homes. A failed sample keeps every group eligible and the sweep repo
 Native all-outcome,
 identity/custody and cost proof is pending; source typing does not certify these bounds or open the platform gate.
 
+### Following visibility
+
+An explicit `PUT /v1/follows/:targetId` accepts an optional `audience` query value, private by default.
+Implied follows start private. A repeated follow preserves the audience of the live edge. Unfollowing
+removes it from all lists and a later refollow makes a fresh choice. An owner can change one live
+edge with `PATCH /v1/follows/:targetId` and its observed transaction ID. This guards against publishing
+a replacement follow. The patch changes only the audience, leaves the original time and reason intact
+and emits an empty private audience event. It triggers neither follow-count replacement nor feed work.
+
+`GET /v1/followRecords` supports an optional private or public audience filter under the ordinary owner
+admission. `GET /v1/publicFollowRecords?accountId=…` always selects public rows, including when an owner
+visits their own profile. Guests and signed-in visitors receive only target links readable under their
+current access. The profile requires an active, unfenced account with Collections enabled in public
+views. The native point and full Following directory remain owner-only. No reason, membership, follow
+timestamp, original transaction, count or undisclosed target is projected publicly.
+
+Both record lists seek descending update time and target ID under an owner index, adding the audience
+prefix for filtered pages. Read at most 21 live rows, present up to 20 via native FULL checks and recheck
+the same bounded public range and home admission before returning. A sparse page can have a continuation.
+The sealed cursor binds account, viewer, operation, filter and home epoch.
+
 ### Follow read
 
 - Touches: One `follow` primary key for the caller and the target. The read is a single autocommit statement. Another account receives no row. There is no public count.

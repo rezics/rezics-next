@@ -65,6 +65,7 @@ export async function applyFollow(tx: Client, route: number, input: ApplyFollowI
     account_id: input.accountId,
     target_id: input.targetId,
     target_type: input.targetType,
+    audience: input.audience ?? 'private',
     account_kind: input.accountKind ?? '',
     state: input.intent === 'unfollow' ? 'unfollowed' : 'following',
     reason: input.reason,

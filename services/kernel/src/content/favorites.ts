@@ -13,7 +13,10 @@ import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
-import { newId, routeOf } from '../route/route.ts';
+import { readPublicViews } from './access-port.ts';
+import { RECORD_WINDOW, recordWindow, type RecordAudience, type RecordSelection } from '../tokens/record-window.ts';
+import records from './favorite-records.sql';
+import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import {
@@ -48,6 +51,7 @@ type FavoriteTarget = { threadId: string; postId: string | null };
 type FavoriteReference = FavoriteTarget & { id: string };
 type FavoritePresentation = FavoriteTarget & { title: string | null };
 type FavoriteUpdate =
+  | { audience: RecordAudience; note?: never; expectedNote?: never; moveToFirst?: never }
   | { note: string | null; expectedNote: string | null; moveToFirst?: true }
   | { moveToFirst: true; note?: never; expectedNote?: never };
 type RetainedMetadata = Parameters<RetainContentRead<NativePostMetadata>>[0];
@@ -57,19 +61,26 @@ function validTarget({ threadId, postId }: FavoriteTarget): boolean {
   return route !== null && (postId === null || routeOf(postId) === route);
 }
 
-function canSave(metadata: NativePostMetadata | null): metadata is NativePostMetadata {
+function canSave(metadata: NativePostMetadata | null, includeReviews: boolean): metadata is NativePostMetadata {
   return (
-    metadata?.kind === 'discussion' && (metadata.visibility === 'published' || metadata.visibility === 'protected')
+    (metadata?.kind === 'discussion' || (includeReviews && metadata?.kind === 'review')) &&
+    (metadata.visibility === 'published' || metadata.visibility === 'protected')
   );
 }
 
-async function observeOpening(deps: FavoriteDependencies, actor: Actor, deadline: number, threadId: string) {
+async function observeOpening(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  deadline: number,
+  threadId: string,
+  includeReviews: boolean,
+) {
   let retained: RetainedMetadata | undefined;
   try {
     const current = await readThreadOpeningMetadata(deps, threadId, { actor, deadline }, (finish) => {
       retained = finish;
     });
-    if (!canSave(current) || !retained) return null;
+    if (!canSave(current, includeReviews) || !retained) return null;
     return retained;
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
@@ -77,7 +88,13 @@ async function observeOpening(deps: FavoriteDependencies, actor: Actor, deadline
   }
 }
 
-async function observePost(deps: FavoriteDependencies, actor: Actor, deadline: number, target: FavoriteTarget) {
+async function observePost(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  deadline: number,
+  target: FavoriteTarget,
+  includeReviews: boolean,
+) {
   if (target.postId === null) return null;
   let retained: RetainedMetadata | undefined;
   try {
@@ -91,7 +108,7 @@ async function observePost(deps: FavoriteDependencies, actor: Actor, deadline: n
         retained = finish;
       },
     );
-    if (!canSave(current.value) || !retained) return null;
+    if (!canSave(current.value, includeReviews) || !retained) return null;
     return retained;
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
@@ -101,11 +118,12 @@ async function observePost(deps: FavoriteDependencies, actor: Actor, deadline: n
 
 /** Keep the native source observations until other targets have been prepared. Titles come from
  * the current opening metadata. Content independently checks a reply's exact ancestry and Access. */
-async function discloseFavoriteTargets(
+export async function discloseFavoriteTargets(
   deps: FavoriteDependencies,
   actor: Actor,
   deadline: number,
   targets: readonly FavoriteTarget[],
+  includeReviews = false,
 ): Promise<(FavoritePresentation | null)[]> {
   const openings = new Map<string, Promise<RetainedMetadata | null>>();
   const retainedPosts: (RetainedMetadata | null)[] = [];
@@ -116,11 +134,11 @@ async function discloseFavoriteTargets(
         if (!validTarget(target)) return null;
         let opener = openings.get(target.threadId);
         if (!opener) {
-          opener = observeOpening(deps, actor, deadline, target.threadId);
+          opener = observeOpening(deps, actor, deadline, target.threadId, includeReviews);
           openings.set(target.threadId, opener);
         }
         if (!(await opener)) return null;
-        return observePost(deps, actor, deadline, target);
+        return observePost(deps, actor, deadline, target, includeReviews);
       }),
     );
     retainedPosts.push(...selections);
@@ -133,7 +151,7 @@ async function discloseFavoriteTargets(
         targets.slice(start, start + window).map(async (target, offset) => {
           if (target.postId === null) return true;
           const post = retainedPosts[start + offset];
-          return !!post && canSave((await post()).value);
+          return !!post && canSave((await post()).value, includeReviews);
         }),
       )),
     );
@@ -149,7 +167,7 @@ async function discloseFavoriteTargets(
         const opening = await openings.get(threadId);
         if (!opening) return;
         const current = await opening();
-        if (canSave(current.value)) currentOpenings.set(threadId, current.value);
+        if (canSave(current.value, includeReviews)) currentOpenings.set(threadId, current.value);
       }),
     );
   }
@@ -182,7 +200,7 @@ async function discloseSavedPages(deps: FavoriteDependencies, actor: Actor, dead
   });
 }
 
-async function ownerPartitionEpoch(client: AccessClient, owner: FavoriteOwner): Promise<number> {
+async function ownerPartitionEpoch(client: AccessClient, owner: Pick<FavoriteOwner, 'partition'>): Promise<number> {
   const state = await readPartition(client, owner.partition);
   if (!state || state.writeState === 'moved') throw new ProblemError('partition_unavailable');
   return state.epoch;
@@ -222,6 +240,97 @@ function savedPageKey(resourceKind: string, resourceId: string): FavoritePageKey
     default:
       throw new Error('Unexpected favorite target kind');
   }
+}
+
+async function presentFavorites(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  page: readonly { targetKind: string; targetId: string; postId: string | null }[],
+  deadline: number,
+) {
+  const discussions = page.flatMap((row) =>
+    row.targetKind === 'thread' ? [{ threadId: row.targetId, postId: row.postId }] : [],
+  );
+  const resources = page.flatMap((row) =>
+    row.targetKind === 'thread' ? [] : [savedPageKey(row.targetKind, row.targetId)],
+  );
+  const [threads, pages] = await Promise.all([
+    discloseFavoriteTargets(deps, actor, deadline, discussions),
+    discloseSavedPages(deps, actor, deadline, resources),
+  ]);
+  let threadIndex = 0;
+  let pageIndex = 0;
+  return page.map((row) => (row.targetKind === 'thread' ? threads[threadIndex++] : pages[pageIndex++]));
+}
+
+export async function listFavoriteRecords(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  query: RecordSelection,
+  deadline: number,
+  publicAccount?: string,
+) {
+  const owner = publicAccount === undefined ? favoriteOwner(actor) : null;
+  const accountId = owner?.id ?? publicAccount!;
+  const route = routeOf(accountId);
+  if (route === null) throw new ProblemError('not_found');
+  const home = { partition: partitionOf(route) };
+  const admit = async () => {
+    if (owner) await authorizeFavoriteList(deps, owner, deadline);
+    return withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      async (client) => {
+        if (!owner && !(await readPublicViews(client, [accountId])).get(accountId)?.collections)
+          throw new ProblemError('not_found');
+        return ownerPartitionEpoch(client, home);
+      },
+      watchReadOptions,
+    );
+  };
+  const epoch = await admit();
+  const audience = owner ? query.audience : 'public';
+  const page = await recordWindow(
+    deps.tokens,
+    deps.clock(),
+    owner ? 'GET /v1/contentFavorites/records' : 'GET /v1/publicFavoriteRecords',
+    actor.kind === 'account' ? actor.accountId : null,
+    accountId,
+    owner ? query : { ...query, audience: 'public' },
+    epoch,
+    (after) => {
+      const statement = records.extend(
+        ...(audience ? [where`${records.$audience} = ${audience}::text`] : []),
+        ...(after
+          ? [where`(${records.$savedAt}, ${records.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`]
+          : []),
+        orderBy`${records.$savedAt} DESC, ${records.$id} DESC`,
+        pageLimit(RECORD_WINDOW + 1),
+      );
+      return withBoundedReadConnection(
+        deps.pool,
+        deadline,
+        (client) => nativeSourceQuery(client, statement, { route, account_id: accountId }),
+        watchReadOptions,
+      );
+    },
+  );
+  const targets = await presentFavorites(deps, actor, page.page, deadline);
+  const current = owner ? null : new Set((await page.refresh()).map((row) => row.id));
+  if (epoch !== (await admit())) throw new ProblemError('partition_unavailable');
+  const entries = page.page.flatMap((row, index) => {
+    const target = targets[index]!;
+    if (current && (!current.has(row.id) || !target)) return [];
+    return [
+      {
+        ...(owner
+          ? { id: row.id, audience: row.audience === 'public' ? ('public' as const) : ('private' as const) }
+          : {}),
+        target,
+      },
+    ];
+  });
+  return { entries, next: page.next };
 }
 
 export async function listFavorites(
@@ -279,19 +388,7 @@ export async function listFavorites(
   );
 
   const page = rows.slice(0, limit);
-  const discussions = page.flatMap((row) =>
-    row.targetKind === 'thread' ? [{ threadId: row.targetId, postId: row.postId }] : [],
-  );
-  const resources = page.flatMap((row) =>
-    row.targetKind === 'thread' ? [] : [savedPageKey(row.targetKind, row.targetId)],
-  );
-  const [threads, pages] = await Promise.all([
-    discloseFavoriteTargets(deps, actor, deadline, discussions),
-    discloseSavedPages(deps, actor, deadline, resources),
-  ]);
-  let threadIndex = 0;
-  let pageIndex = 0;
-  const targets = page.map((row) => (row.targetKind === 'thread' ? threads[threadIndex++] : pages[pageIndex++]));
+  const targets = await presentFavorites(deps, actor, page, deadline);
   const last = page.at(-1);
   const nextCursor =
     last && rows.length > limit
@@ -421,7 +518,7 @@ export async function readFavoriteStates(
 
 type FavoriteWriteContext = { idempotencyKey: string; deadline: number };
 type FavoriteChange =
-  | { kind: 'save'; collectionId?: string; target: FavoriteTarget | FavoritePageKey }
+  | { kind: 'save'; collectionId?: string; audience?: RecordAudience; target: FavoriteTarget | FavoritePageKey }
   | { kind: 'update'; id: string; changes: FavoriteUpdate }
   | { kind: 'remove'; id: string };
 
@@ -448,6 +545,7 @@ async function applyFavoriteSave(
   owner: FavoriteOwner,
   target: FavoriteTarget | FavoritePageKey,
   collectionId?: string,
+  audience: RecordAudience = 'private',
 ) {
   const [kind, idKey, post] =
     'threadId' in target
@@ -465,11 +563,11 @@ async function applyFavoriteSave(
   const id = newId(owner.route);
   const inserted = await tx.query(
     `WITH written_at AS MATERIALIZED (SELECT clock_timestamp() AS at)
-     INSERT INTO content.favorite(route,account_id,favorite_id,target_kind,target_id,post_id,collection_id,created_at,updated_at,ranked_at)
+     INSERT INTO content.favorite(route,account_id,favorite_id,target_kind,target_id,post_id,collection_id,created_at,updated_at,ranked_at,audience)
      SELECT $1::integer,$2::uuid,$3::uuid,$4::text,$5::uuid,$6::uuid,$7::uuid,at,at,
-            GREATEST(at,$8::timestamptz + interval '1 microsecond') FROM written_at WHERE true
+            GREATEST(at,$8::timestamptz + interval '1 microsecond'), $9::text FROM written_at WHERE true
      ON CONFLICT (route,account_id,collection_id,target_kind,target_id,post_id) DO NOTHING RETURNING favorite_id`,
-    [owner.route, owner.id, id, kind, idKey, post, collectionId ?? null, rank?.rank ?? null],
+    [owner.route, owner.id, id, kind, idKey, post, collectionId ?? null, rank?.rank ?? null, audience],
   );
   if (inserted.rowCount !== 1) throw new ProblemError('transaction_retry_exhausted');
   return favoriteChanged(owner, { id });
@@ -480,8 +578,8 @@ function favoriteChanged<T>(owner: FavoriteOwner, value: T) {
 }
 
 async function applyFavoriteUpdate(tx: CommandTransaction, owner: FavoriteOwner, id: string, changes: FavoriteUpdate) {
-  const { rows } = await tx.query<{ note: string | null; destination: string | null }>(
-    `SELECT note,collection_id AS destination FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
+  const { rows } = await tx.query<{ note: string | null; destination: string | null; audience: string }>(
+    `SELECT note,audience,collection_id AS destination FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
     [owner.route, owner.id, id],
   );
   const current = rows[0];
@@ -491,17 +589,18 @@ async function applyFavoriteUpdate(tx: CommandTransaction, owner: FavoriteOwner,
   const note = changes.note === undefined ? current.note : changes.note;
   const first = changes.moveToFirst ? await latestRank(tx, owner, current.destination) : null;
   const rank = first && first.id !== id ? first.rank : null;
-  const changed = current.note !== note || rank !== null;
+  const audience = 'audience' in changes ? changes.audience : current.audience;
+  const changed = current.note !== note || rank !== null || current.audience !== audience;
   await declareFavoriteHistory(tx, owner, changed);
   if (!changed) return noEffect({ id });
   await tx.query(
     `WITH written_at AS MATERIALIZED (SELECT clock_timestamp() AS at)
      UPDATE content.favorite f
-     SET note=$4, updated_at=GREATEST(f.updated_at,t.at),
+     SET note=$4, audience=$6, updated_at=GREATEST(f.updated_at,t.at),
          ranked_at=CASE WHEN $5::timestamptz IS NULL THEN f.ranked_at
                        ELSE GREATEST(t.at,$5::timestamptz + interval '1 microsecond') END
      FROM written_at t WHERE f.route=$1 AND f.account_id=$2 AND f.favorite_id=$3`,
-    [owner.route, owner.id, id, note, rank],
+    [owner.route, owner.id, id, note, rank, audience],
   );
   return favoriteChanged(owner, { id });
 }
@@ -541,7 +640,7 @@ export function changeFavorite(
   context: FavoriteWriteContext,
 ) {
   const owner = favoriteOwner(actor);
-  if (input.kind === 'update') {
+  if (input.kind === 'update' && !('audience' in input.changes)) {
     const { note, expectedNote, moveToFirst } = input.changes;
     if ((note === undefined) !== (expectedNote === undefined) || (note === undefined && !moveToFirst))
       throw new ProblemError('invalid_request');
@@ -580,7 +679,7 @@ export function changeFavorite(
     async (tx) => {
       // This owner-local fence also serializes every mutation and the rank computation.
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
-      if (input.kind === 'save') return applyFavoriteSave(tx, owner, input.target, input.collectionId);
+      if (input.kind === 'save') return applyFavoriteSave(tx, owner, input.target, input.collectionId, input.audience);
       if (input.kind === 'update') return applyFavoriteUpdate(tx, owner, input.id, input.changes);
       return applyFavoriteRemove(tx, owner, input.id);
     },

@@ -4480,7 +4480,7 @@
   "facts_uncertain": "送达情况不确定。重试会再次发送相同的更改。",
   "facts_unchanged": "未更改；不会发送提案。",
   "favorites_choose_destination": "请选择链接的收藏位置。",
-  "favorites_subject_reference": "链接仅自己可见。收藏链接不会更改书架状态或收藏集里的条目。",
+  "favorites_subject_reference": "收藏链接不会更改书架状态或收藏集里的条目。",
   "favorites_action_failed": "无法确认更改，请重试。",
   "favorites_add_note": "添加备注",
   "favorites_batch_finish": "停止并刷新",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "已按页面顺序复制链接（{count} 个）",
   "favorites_links_copy": "复制本页可访问的链接（已选 {total} 项，可复制 {count} 项）",
   "favorites_links_manual": "无法访问剪贴板。请选择并复制下方的链接。",
-  "favorites_links_private": "只有你能看到这些链接。",
+  "favorites_links_private": "备注和链接的保存位置始终仅自己可见。",
   "favorites_move_first": "移到顶部",
   "favorites_next": "下一页",
   "favorites_note_changed": "已保存的备注有变动。请先与草稿对照，再决定是否覆盖。用空白草稿覆盖会清空备注。",
@@ -16608,5 +16608,7 @@
   "zones_owner_unlisted": "不公开列出",
   "zones_owner_unnamed": "未命名的 Zone",
   "zones_owner_views": "Zone 列表",
-  "zones_owner_working": "正在保存…"
+  "zones_owner_working": "正在保存…",
+  "saved_manage_audience": "管理可见范围",
+  "saved_page_empty": "本页没有可显示的链接。"
 }

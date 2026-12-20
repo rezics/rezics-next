@@ -57,6 +57,7 @@ import {
   MAX_SOURCE_TIMESTAMP_LENGTH,
 } from './entry-personal-model.ts';
 import type { Follow, FollowPageCursor } from './follow-model.ts';
+import { listFollowRecords } from './follow-records.ts';
 import { createFollowCommands } from './follows.ts';
 import type { FollowingRealmProjection } from './following-realm-contract.ts';
 import { admitShelfRead } from './shelf-admission.ts';
@@ -400,6 +401,39 @@ function copyListContextSchema() {
     ]),
   );
 }
+const recordAudience = t.Union([t.Literal('public'), t.Literal('private')]);
+const recordCursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
+const followRecords = t.Object(
+  {
+    entries: t.Array(
+      t.Object(
+        {
+          id: t.Optional(incarnationId),
+          transactionId: t.Optional(incarnationId),
+          audience: t.Optional(recordAudience),
+          target: t.Union([
+            t.Null(),
+            t.Object(
+              {
+                resourceKind: t.String(),
+                resourceId: incarnationId,
+                title: nullable,
+                category: t.Optional(t.Union([t.Literal('characters'), t.Literal('works'), t.Literal('concepts')])),
+                realmId: t.Optional(incarnationId),
+              },
+              closed,
+            ),
+          ]),
+        },
+        closed,
+      ),
+      { maxItems: 20 },
+    ),
+    next: nullable,
+  },
+  closed,
+);
+
 const followSchema = t.Object(
   {
     targetId: id,
@@ -2364,22 +2398,79 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         return result;
       },
     )
+    .get(
+      '/v1/followRecords',
+      {
+        query: t.Object({ audience: t.Optional(recordAudience), cursor: recordCursor }, closed),
+        response: { 200: followRecords, ...shelfFailures() },
+        detail: detail('follow.records', 'follow:list'),
+      },
+      ({ actor, query, admission, job, set }) => {
+        set.headers['Cache-Control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => listFollowRecords(config(), actor, query, job.deadline)),
+        );
+      },
+    )
+    .get(
+      '/v1/publicFollowRecords',
+      {
+        query: t.Object({ accountId: incarnationId, cursor: recordCursor }, closed),
+        response: { 200: followRecords, ...shelfFailures() },
+        detail: {
+          operationId: 'account.public_follows',
+          'x-exposure': 'public',
+          'x-action': 'account:read_public_identity',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      ({ actor, query, admission, job, set }) => {
+        set.headers['Cache-Control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => listFollowRecords(config(), actor, query, job.deadline, query.accountId)),
+        );
+      },
+    )
+    .patch(
+      '/v1/follows/:targetId',
+      {
+        params: t.Object({ targetId: incarnationId }),
+        headers: headers(),
+        body: t.Object({ audience: recordAudience, transactionId: incarnationId }, closed),
+        response: { 200: t.Object({}, closed), ...failures() },
+        detail: { ...personalDetail('follow.audience', 'follow:create'), 'x-body-limit': 1024 },
+      },
+      async ({ actor, params, body, headers, admission, job, session, set }) => {
+        set.headers['Cache-Control'] = 'private, no-store';
+        account(actor);
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          command(() =>
+            follows().setAudience(actor, params.targetId, body.transactionId, body.audience, key, job.deadline),
+          ),
+        );
+        session.record(result);
+        return result.value;
+      },
+    )
     .put(
       '/v1/follows/:targetId',
       {
         params: t.Object({ targetId: id }),
         headers: headers(),
+        query: t.Object({ audience: t.Optional(recordAudience) }, closed),
         body: t.Optional(t.Never()),
         response: { 200: followResponse, ...failures() },
         detail: personalDetail('follow.put', 'follow:create'),
       },
-      async ({ actor, params, headers, admission, job, session, set }) => {
+      async ({ actor, params, query, headers, admission, job, session, set }) => {
         set.headers['Cache-Control'] = 'private, no-store';
         account(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         return withFollowWork(job.deadline, async () => {
           const result = await admission.run('normal', job, () =>
-            command(() => follows().follow(actor, params.targetId, key, job.deadline)),
+            command(() => follows().follow(actor, params.targetId, key, job.deadline, query.audience)),
           );
           if (result.command) session.record(result.command);
           return serializeFollowResponse({ follow: followView(result.follow) });

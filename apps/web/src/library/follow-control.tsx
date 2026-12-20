@@ -1,3 +1,5 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { RecordAudienceField, useRecordDefault, type RecordAudience } from './record-audience';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -139,6 +141,9 @@ function FollowControlState({
   onAccepted,
   intentOwner,
 }: FollowControlProps) {
+  const preferred = useRecordDefault('follow');
+  const [selected, setSelected] = useState<RecordAudience>();
+  const [choosing, setChoosing] = useState(false);
   const options = locale ? { locale } : {};
   const accessibleLabel = (label: string) => (labelContext ? `${label}: ${labelContext}` : label);
   const [current, setCurrent] = useState(initial);
@@ -269,6 +274,11 @@ function FollowControlState({
       setReviewState('ready');
     } else setReviewState('failed');
   }
+  const audience = intent.current?.audience ?? selected ?? preferred;
+  function choose() {
+    if (action === 'follow' && !intent.current) setChoosing(true);
+    else void submit();
+  }
   async function submit() {
     const live = committed.current;
     if (!live?.ready || disabled || conflict.current || inFlight.current || !action) return;
@@ -279,7 +289,8 @@ function FollowControlState({
       (live.isCurrent && !live.isCurrent(next))
     )
       return;
-    const input = intent.begin(targetId, next, idempotencyKey);
+    setChoosing(false);
+    const input = intent.begin(targetId, next, idempotencyKey, audience);
     if (!next) reportRemovalUnsettled(true);
     const running = {
       input,
@@ -303,6 +314,7 @@ function FollowControlState({
     try {
       if (result.ok) {
         intent.confirm(input);
+        setSelected(undefined);
         if (!input.following) reportRemovalUnsettled(false);
         // Reconcile through the originating reader when a GET was replaced during this command.
         const onAccepted =
@@ -350,10 +362,24 @@ function FollowControlState({
       {current.state === 'ready' && current.following && !menuTitle && !renderAction ? (
         <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
       ) : null}
+      {action === 'follow' &&
+        (renderAction || menuTitle ? (
+          <Dialog open={choosing} onOpenChange={setChoosing}>
+            <DialogContent className="max-w-sm">
+              <DialogTitle>{accessibleLabel(label)}</DialogTitle>
+              <RecordAudienceField value={audience} onChange={setSelected} disabled={disabled} />
+              <Button disabled={disabled} onClick={() => void submit()}>
+                {label}
+              </Button>
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <RecordAudienceField value={audience} onChange={setSelected} disabled={disabled || !!intent.current} />
+        ))}
       {renderAction ? (
         renderAction({
           following: current.state === 'ready' && current.following,
-          entry: action ? { type: 'item', label, disabled, onSelect: () => void submit() } : null,
+          entry: action ? { type: 'item', label, disabled, onSelect: choose } : null,
         })
       ) : action ? (
         menuTitle ? (
@@ -370,7 +396,7 @@ function FollowControlState({
                 <EllipsisIcon aria-hidden="true" />
               </Button>
             }
-            entries={[{ type: 'item', label, disabled, onSelect: () => void submit() }]}
+            entries={[{ type: 'item', label, disabled, onSelect: choose }]}
           />
         ) : (
           <Button

@@ -16,13 +16,14 @@ export function createFollowIntent() {
     get conflicted() {
       return conflicted;
     },
-    begin(targetId: string, following: boolean, seed?: string): FollowWriteInput {
+    begin(targetId: string, following: boolean, seed?: string, audience?: 'public' | 'private'): FollowWriteInput {
       // Uncertainty retains the whole command, including its direction. A fresh read
       // cannot turn a retry into the opposite operation or supply it with a new key.
       if (current) return current;
       current = {
         targetId,
         following,
+        ...(following && audience ? { audience } : {}),
         idempotencyKey: !seeded && seed ? seed : crypto.randomUUID(),
       };
       conflicted = false;

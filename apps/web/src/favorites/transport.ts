@@ -111,7 +111,13 @@ export const writeFavorite = createServerFn({ method: 'POST' })
     if (reader.kind !== 'ready') return reader;
     if (reader.readerOrigin.csrfFingerprint !== data.csrfFingerprint) return { kind: 'closed' };
     const { readerOrigin, options } = reader;
-    const destination = data.kind === 'save' && data.collectionId ? { collectionId: data.collectionId } : {};
+    const destination =
+      data.kind === 'save'
+        ? {
+            ...(data.collectionId ? { collectionId: data.collectionId } : {}),
+            ...(data.audience ? { audience: data.audience } : {}),
+          }
+        : {};
     const request = {
       ...options,
       headers: { ...options.headers, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
