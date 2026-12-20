@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Bookmark, ChevronDown, LockKeyhole, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
+import { recordHref } from '../library/record-links';
+import { Bookmark, ChevronDown, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
@@ -208,10 +209,14 @@ export function FavoritesList({
           <PageHeading ref={heading} tabIndex={-1}>
             {m.favorites_heading()}
           </PageHeading>
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
-            {m.rw_personal_private()}
-          </p>
+          {!editing && (
+            <a
+              className="ui-control text-sm font-medium hover:underline"
+              href={recordHref(getLocale(), { kind: 'favorites', audience: 'all' })}
+            >
+              {m.saved_manage_audience()}
+            </a>
+          )}
         </div>
         {showControls && (
           <div className="flex max-w-full flex-wrap items-center gap-2 text-sm">

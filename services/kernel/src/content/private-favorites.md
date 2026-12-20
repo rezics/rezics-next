@@ -1,9 +1,9 @@
-# Private Content favorites
+# Content favorites
 
 A person can save a Zone, Realm, Subject, Collection, published Conversation, ordinary discussion or exact post.
 On another signed-in device they can reopen Favorites, edit a personal note, move the entry to the top,
 switch date sort and remove it.
-The account menu opens the same private list on desktop and phone. Discussion links open the ordinary thread.
+The account menu opens the same owner workspace on desktop and phone. Discussion links open the ordinary thread.
 Post links open the same thread with the exact post selected.
 
 ## Returning to saved content
@@ -36,11 +36,32 @@ In Favorites, mark the selected row for removal and offer Undo before sending th
 removes the saved entry and note. Undo cancels only the pending choice. Neither action changes the source.
 Verify the unavailable row has no source link and retains only the owner's permitted controls on phone and desktop.
 
+## Sharing individual links
+
+Choose Private or Public when saving. A new link starts private unless the reader chooses a public
+default or changes the selection. Repeating a save preserves its existing audience. In Favorites, open
+Manage visibility to filter across destinations and change individual links. Sharing a link never shares
+the destination Collection, its members, notes, rank, dates or save ID. Saving the same target in two
+places creates independent records. Each must be made private to remove both links from the public view.
+
+`GET /v1/contentFavorites/records` lists the owner's entries in descending save time and ID order.
+An optional `audience` selects private or public rows before pagination. `PATCH /v1/contentFavorites/:id`
+accepts an audience change alone. It leaves personal notes and manual order intact. Owners can hide
+a shared record even if its source is unavailable.
+
+`GET /v1/publicFavoriteRecords?accountId=…` serves guests, other readers and the owner visiting their
+public profile under the same disclosure rules. The account must remain active, unfenced and open to
+Collections in public views. A page seeks at most 21 records using the owner and audience index,
+resolves up to 20 targets under the visitor's current permissions, then rechecks the bounded public
+range, Content erasure fence, account and partition. Only still-visible target links appear. Continue
+through sparse pages with the sealed cursor. This projection never grants source access. Passage
+bookmarks and reading positions have no role here.
+
 ## Authority and disclosure
 
-The mounted API and Web entries use the person's current account and the direct account grant
+The owner API and management pages use the person's current account and the direct account grant
 `gate:content_favorites` on the Global Context. It remains grant-only during delivery on `dev`. Read and
-management actions require their respective current client scopes. An entry is private to its saving account.
+management actions require their respective current client scopes. Only the saving account can manage an entry.
 The supplied entry ID authorizes nothing. Lookups and changes constrain the full owner key before reading an
 entry. An unknown entry and another person's entry have the same outcomes.
 
@@ -59,10 +80,10 @@ metadata query, then applies the same publication, owner and Subject checks as t
 candidate. The title lookup selects no transcript bytes and never refills missing targets.
 
 Favorites is the default destination. An admitted reader can also open New collection in another tab,
-return to the picker and select the new destination. Creation never saves a link on its own. A nonempty `collectionId` selects the private saved links of
+return to the picker and select the new destination. Creation never saves a link on its own. A nonempty `collectionId` selects the saved links of
 an active curated Collection owned by this account. Library rechecks that destination on list, state
 and save. Its current curator can read the links on the Collection detail page. Publication, membership,
-search and exports of the curated works do not include these private links. The same source can be saved
+search and exports of the curated works omit saved links, even if the owner shares them separately. The same source can be saved
 independently to different destinations. A Collection link references its identity once. Self-links are
 rejected. No members, nested links or permissions are copied, traversed or inherited.
 

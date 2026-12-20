@@ -3,6 +3,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { RefreshCwIcon, Rss } from 'lucide-react';
+import { recordHref } from '../record-links';
 import { PersonalToolReturn, personalToolLink } from '../personal-tool-return';
 import { PageHeading } from '../../shell/page-heading';
 import { followingKinds, type FollowingKind } from '../following-kind-navigation/address';
@@ -68,6 +69,11 @@ export function FollowingWorkspace({
         <PageHeading ref={headingRef} tabIndex={-1}>
           {followingHeading(kind)}
         </PageHeading>
+        {showLinks && !kindChangeDisabled ? (
+          <a href={recordHref(locale, { kind: 'following', audience: 'all' })} className={personalToolLink}>
+            {m.saved_manage_audience()}
+          </a>
+        ) : null}
         {showLinks ? <FollowingDirectoryLinks kind={kind} locale={locale} /> : null}
         {onRefresh ? (
           <Button

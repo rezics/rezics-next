@@ -13,6 +13,7 @@ import {
   FAVORITE_PAGE_LIMIT,
   FAVORITE_POST_STATE_LIMIT,
   listFavorites,
+  listFavoriteRecords,
   readFavoriteStates,
 } from './favorites.ts';
 import { strictContentSchema } from './schemas.ts';
@@ -33,12 +34,28 @@ const resourceKind = t.Union([
 ]);
 const resource = { resourceKind, resourceId: id };
 const destination = { collectionId: t.Optional(id) };
+const audience = t.Union([t.Literal('public'), t.Literal('private')]);
+const saveFields = { ...destination, audience: t.Optional(audience) };
 const target = t.Union([
-  t.Object({ threadId: id, postId: t.Optional(id), ...destination }, closed),
-  t.Object({ ...resource, ...destination }, closed),
+  t.Object({ threadId: id, postId: t.Optional(id), ...saveFields }, closed),
+  t.Object({ ...resource, ...saveFields }, closed),
 ]);
 const targetPresentation = t.Object(
   { threadId: id, postId: t.Union([id, t.Null()]), title: t.Union([t.String({ maxLength: 512 }), t.Null()]) },
+  closed,
+);
+const savedTarget = t.Union([
+  targetPresentation,
+  t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed),
+  t.Null(),
+]);
+const records = t.Object(
+  {
+    entries: t.Array(t.Object({ id: t.Optional(id), audience: t.Optional(audience), target: savedTarget }, closed), {
+      maxItems: FAVORITE_PAGE_LIMIT,
+    }),
+    next: t.Union([cursor, t.Null()]),
+  },
   closed,
 );
 const entry = t.Object(
@@ -47,11 +64,7 @@ const entry = t.Object(
     note,
     createdAt: date,
     updatedAt: date,
-    target: t.Union([
-      targetPresentation,
-      t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed),
-      t.Null(),
-    ]),
+    target: savedTarget,
   },
   closed,
 );
@@ -133,6 +146,38 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       },
     )
     .get(
+      `${FAVORITES_PATH}/records`,
+      {
+        query: t.Object({ audience: t.Optional(audience), cursor: t.Optional(cursor) }, closed),
+        response: { 200: records, ...readFailures },
+        detail: detail('content_favorite.records'),
+      },
+      ({ actor, query, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () => listFavoriteRecords(deps, actor, query, job.deadline));
+      },
+    )
+    .get(
+      '/v1/publicFavoriteRecords',
+      {
+        query: t.Object({ accountId: id, cursor: t.Optional(cursor) }, closed),
+        response: { 200: records, ...readFailures },
+        detail: {
+          operationId: 'account.public_favorites',
+          'x-exposure': 'public',
+          'x-action': 'account:read_public_identity',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      ({ actor, query, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          listFavoriteRecords(deps, actor, query, job.deadline, query.accountId),
+        );
+      },
+    )
+    .get(
       `${FAVORITES_PATH}/states`,
       {
         query: t.Object(
@@ -169,6 +214,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
             actor,
             {
               kind: 'save',
+              audience: body.audience ?? 'private',
               ...(body.collectionId ? { collectionId: body.collectionId } : {}),
               target:
                 'threadId' in body
@@ -189,6 +235,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
         headers,
         body: strictContentSchema(
           t.Union([
+            t.Object({ audience }, closed),
             t.Object({ note, expectedNote: note, moveToFirst: t.Optional(t.Literal(true)) }, closed),
             t.Object({ moveToFirst: t.Literal(true) }, closed),
           ]),
@@ -200,13 +247,15 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
         set.headers['cache-control'] = 'private, no-store';
         // Fix the receipt input order independently of how the caller serialized the object.
         const changes =
-          'note' in body
-            ? {
-                note: body.note,
-                expectedNote: body.expectedNote,
-                ...(body.moveToFirst ? { moveToFirst: true as const } : {}),
-              }
-            : { moveToFirst: true as const };
+          'audience' in body
+            ? { audience: body.audience }
+            : 'note' in body
+              ? {
+                  note: body.note,
+                  expectedNote: body.expectedNote,
+                  ...(body.moveToFirst ? { moveToFirst: true as const } : {}),
+                }
+              : { moveToFirst: true as const };
         const result = await admission.run('normal', job, () =>
           changeFavorite(
             deps,

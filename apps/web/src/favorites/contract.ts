@@ -5,6 +5,7 @@ export type { FavoriteEntry, FavoritePageKey, FavoritePage, FavoriteSort, Favori
 export const favoriteBatchLimit = 40;
 export const favoriteNoteLimit = 1_000;
 
+type SaveOptions = Destination & { audience?: 'public' | 'private' };
 type Destination = { collectionId?: string };
 export type FavoriteListRead = Destination & { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
 export type FavoriteStatesRead = Destination & { subject: string; kind: 'states'; threadId: string; postIds: string[] };
@@ -13,8 +14,8 @@ export type FavoriteRead =
   | FavoriteStatesRead
   | (Destination & { subject: string; kind: 'resource'; resource: FavoritePageKey });
 export type FavoriteCommand =
-  | (Destination & { kind: 'save'; threadId: string; postId?: string })
-  | (Destination & { kind: 'save'; resource: FavoritePageKey })
+  | (SaveOptions & { kind: 'save'; threadId: string; postId?: string })
+  | (SaveOptions & { kind: 'save'; resource: FavoritePageKey })
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'move'; id: string }
   | { kind: 'remove'; id: string };
@@ -90,7 +91,11 @@ export function validateFavoriteRead(value: unknown): FavoriteRead {
 
 export function validateFavoriteWrite(value: unknown): FavoriteWrite {
   const input = object(value);
+  const audience = input.audience;
+  if (audience !== undefined && audience !== 'private' && audience !== 'public')
+    throw new Error('Invalid favorite audience');
   const owner = {
+    ...(input.kind === 'save' && audience ? { audience: audience as 'public' | 'private' } : {}),
     ...(input.kind === 'save' && input.collectionId !== undefined ? { collectionId: id(input.collectionId) } : {}),
     subject: string(input.subject, 256),
     csrfFingerprint: string(input.csrfFingerprint, 64),

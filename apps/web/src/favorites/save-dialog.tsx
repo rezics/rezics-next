@@ -1,7 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, ExternalLink, Folder, LockKeyhole } from 'lucide-react';
+import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../library/record-audience';
+import { Bookmark, ExternalLink, Folder } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -77,7 +78,6 @@ export function SaveDialog({
       >
         <DialogTitle>{m.favorites_save_to()}</DialogTitle>
         <DialogDescription className="flex gap-2">
-          <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>
             {resource === 'subject' ? m.favorites_subject_reference() : m.favorites_links_private()}{' '}
             {resource === 'collection' && m.favorites_collection_reference()}
@@ -128,6 +128,9 @@ function PreviewPicker({
 /** Read only the selected destination. Every change uses a fresh owner and source observation. */
 function NativePicker({ save, current, onOpenChange }: Visit) {
   const reader = useFavoritesReader();
+  const preferred = useRecordDefault('favorite');
+  const [selected, setSelected] = useState<RecordAudience>();
+  const audience = selected ?? preferred;
   const canRead = useFavoriteAdmission('states') === 'available';
   const canSave = useFavoriteAdmission('save') === 'available';
   const canRemove = useFavoriteAdmission('remove') === 'available';
@@ -152,11 +155,11 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
     enabled &&
     (!destination || (!page.loading && !page.failed && page.destinations.some(({ id }) => id === destination)));
   const command = useMemo<Save>(
-    () => (destination ? { ...save, collectionId: destination } : save),
-    [save, destination],
+    () => ({ ...save, ...(destination ? { collectionId: destination } : {}), audience }),
+    [save, destination, audience],
   );
   const query = useQuery({
-    queryKey: [...favoritesKey, reader?.id, 'save-dialog', command],
+    queryKey: [...favoritesKey, reader?.id, 'save-dialog', save, destination],
     enabled: valid,
     queryFn: ({ signal }) => {
       const request = { subject: reader!.subject, ...(destination ? { collectionId: destination } : {}) };
@@ -192,6 +195,11 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
   return (
     <Choices
       page={page}
+      audience={
+        saved === null ? (
+          <RecordAudienceField value={audience} onChange={setSelected} disabled={mutation.busy} />
+        ) : undefined
+      }
       create={
         canCreate && canChoose && canSave && !mutation.busy && enabled ? (
           <a
@@ -228,6 +236,7 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
 
 function Choices({
   page,
+  audience,
   create,
   destination,
   select,
@@ -240,6 +249,7 @@ function Choices({
   confirm,
 }: {
   page: Page;
+  audience?: ReactNode;
   create?: ReactNode;
   destination: string;
   select: (id: string) => void;
@@ -328,6 +338,7 @@ function Choices({
           </>
         )}
       </fieldset>
+      {audience}
       {message && (
         <div role="status" className="text-sm text-muted-foreground">
           {message}

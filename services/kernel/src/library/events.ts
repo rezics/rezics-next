@@ -64,6 +64,7 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.library.subject.listed.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),
+  'com.rezics.library.follow.audience.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.follow.updated.v1': Type.Object({ targetId: id }, { additionalProperties: false }),
   'com.rezics.library.entry.updated.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),
   'com.rezics.library.entry.annotations.updated.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),

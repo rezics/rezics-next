@@ -208,7 +208,9 @@ async function primitive<T>(body: (client: PoolClient, schema: string) => Promis
       new URL('../../db/library/migrations/20261025164145_library_follows.sql', import.meta.url),
     ).text();
     await client.query(original.replaceAll('library', schema));
-    await client.query(`ALTER TABLE ${schema}.follow ADD COLUMN target_account_kind text`);
+    await client.query(
+      `ALTER TABLE ${schema}.follow ADD COLUMN target_account_kind text, ADD COLUMN audience text DEFAULT 'private'`,
+    );
     return await body(client, schema);
   } finally {
     await client.query('ROLLBACK');
@@ -235,6 +237,7 @@ test('primitive-only old prepared source SQL cutover retains incomplete legacy c
         target_id: target,
         target_type: 'subject',
         account_kind: '',
+        audience: 'private',
         state: intent === 'follow' ? 'following' : 'unfollowed',
         reason: 'explicit',
         time: '2026-10-01T00:00:00Z',

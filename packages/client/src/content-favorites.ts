@@ -41,13 +41,14 @@ type ContentFavoritesClient = {
   };
   target: {
     put(
-      body: Destination & ({ threadId: string; postId?: string } | FavoritePageKey),
+      body: Destination & { audience?: 'public' | 'private' } & ({ threadId: string; postId?: string } | FavoritePageKey),
       options: WriteOptions,
     ): Result<FavoriteId>;
   };
   (input: FavoriteId): {
     patch(
       body:
+        | { audience: 'public' | 'private' }
         | { note: string | null; expectedNote: string | null; moveToFirst?: true }
         | { moveToFirst: true; note?: never; expectedNote?: never },
       options: WriteOptions,

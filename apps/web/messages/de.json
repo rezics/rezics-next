@@ -4480,7 +4480,7 @@
   "facts_uncertain": "Die Übermittlung ist ungewiss. Ein erneuter Versuch sendet dieselbe Änderung noch einmal.",
   "facts_unchanged": "Unverändert; es wird kein Vorschlag gesendet.",
   "favorites_choose_destination": "Wähle einen Speicherort für diesen Link.",
-  "favorites_subject_reference": "Nur du siehst diesen Link. Dein Regal und der Inhalt der Sammlung bleiben unverändert.",
+  "favorites_subject_reference": "Dein Regal und der Inhalt der Sammlung bleiben unverändert.",
   "favorites_action_failed": "Die Änderung konnte nicht bestätigt werden. Versuche es erneut.",
   "favorites_add_note": "Notiz hinzufügen",
   "favorites_batch_finish": "Beenden und aktualisieren",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "Links in Seitenreihenfolge kopiert ({count})",
   "favorites_links_copy": "Verfügbare Links auf dieser Seite kopieren ({count} von {total} ausgewählten Einträgen)",
   "favorites_links_manual": "Zwischenablage nicht verfügbar. Markiere und kopiere die folgenden Links.",
-  "favorites_links_private": "Nur du kannst diese Links sehen.",
+  "favorites_links_private": "Deine Notizen und die Speicherorte deiner Links bleiben privat.",
   "favorites_move_first": "Nach oben verschieben",
   "favorites_next": "Nächste Seite",
   "favorites_note_changed": "Deine gespeicherte Notiz hat sich geändert. Vergleiche sie vor dem Ersetzen mit deinem Entwurf. Ein leerer Entwurf löscht die Notiz.",
@@ -16615,5 +16615,7 @@
   "zones_owner_unlisted": "Nicht gelistet",
   "zones_owner_unnamed": "Unbenannte Zone",
   "zones_owner_views": "Zone-Listen",
-  "zones_owner_working": "Wird gespeichert…"
+  "zones_owner_working": "Wird gespeichert…",
+  "saved_manage_audience": "Sichtbarkeit verwalten",
+  "saved_page_empty": "Auf dieser Seite sind keine Links sichtbar."
 }

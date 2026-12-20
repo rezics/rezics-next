@@ -10,12 +10,14 @@ WITH args AS (
          :intent::text AS intent
 )
 INSERT INTO library.follow (
-  route, account_id, target_id, target_type, target_account_kind, state, reason, created_at, updated_at, transaction_id
-) SELECT :route::integer, account_id, target_id, target_type, account_kind, state, reason, time, time, transaction_id
+  route, account_id, target_id, target_type, target_account_kind, audience, state, reason, created_at, updated_at, transaction_id
+) SELECT :route::integer, account_id, target_id, target_type, account_kind, :audience::text, state, reason, time, time, transaction_id
   FROM args
 ON CONFLICT (route, account_id, target_id) DO UPDATE
 SET target_type = EXCLUDED.target_type,
     target_account_kind = EXCLUDED.target_account_kind,
+    audience = CASE WHEN library.follow.state = 'following' AND EXCLUDED.state = 'following'
+                    THEN library.follow.audience ELSE EXCLUDED.audience END,
     state = EXCLUDED.state,
     reason = EXCLUDED.reason,
     updated_at = EXCLUDED.updated_at,

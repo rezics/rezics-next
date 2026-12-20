@@ -4480,7 +4480,7 @@
   "facts_uncertain": "전달 여부가 불확실합니다. 다시 시도하면 같은 변경을 다시 보냅니다.",
   "facts_unchanged": "변경 없음. 제안을 보내지 않습니다.",
   "favorites_choose_destination": "링크를 저장할 위치를 선택하세요.",
-  "favorites_subject_reference": "나만 볼 수 있는 링크입니다. 저장해도 서재 상태나 컬렉션 항목은 바뀌지 않습니다.",
+  "favorites_subject_reference": "저장해도 서재 상태나 컬렉션 항목은 바뀌지 않습니다.",
   "favorites_action_failed": "변경을 확인할 수 없습니다. 다시 시도해 주세요.",
   "favorites_add_note": "메모 추가",
   "favorites_batch_finish": "중지하고 새로고침",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "페이지 순서대로 링크를 복사했습니다({count}개)",
   "favorites_links_copy": "이 페이지에서 열 수 있는 링크 복사(선택한 {total}개 중 {count}개)",
   "favorites_links_manual": "클립보드를 사용할 수 없습니다. 아래 링크를 선택하여 복사하세요.",
-  "favorites_links_private": "이 링크는 나만 볼 수 있어요.",
+  "favorites_links_private": "메모와 링크 저장 위치는 나만 볼 수 있습니다.",
   "favorites_move_first": "맨 위로 이동",
   "favorites_next": "다음 페이지",
   "favorites_note_changed": "저장된 메모가 변경되었습니다. 덮어쓰기 전에 초안과 비교하세요. 빈 초안으로 덮어쓰면 메모가 삭제됩니다.",
@@ -16615,5 +16615,7 @@
   "zones_owner_unlisted": "일부 공개",
   "zones_owner_unnamed": "이름 없는 Zone",
   "zones_owner_views": "Zone 목록",
-  "zones_owner_working": "저장 중…"
+  "zones_owner_working": "저장 중…",
+  "saved_manage_audience": "공개 범위 관리",
+  "saved_page_empty": "이 페이지에 표시할 링크가 없습니다."
 }

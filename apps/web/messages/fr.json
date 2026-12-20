@@ -4480,7 +4480,7 @@
   "facts_uncertain": "La transmission est incertaine. Réessayer envoie de nouveau le même changement.",
   "facts_unchanged": "Inchangé ; aucune proposition ne sera envoyée.",
   "favorites_choose_destination": "Choisissez où enregistrer ce lien.",
-  "favorites_subject_reference": "Vous seul voyez ce lien. Votre étagère et les éléments de la collection restent inchangés.",
+  "favorites_subject_reference": "Votre étagère et les éléments de la collection restent inchangés.",
   "favorites_action_failed": "La modification n’a pas pu être confirmée. Réessayez.",
   "favorites_add_note": "Ajouter une note",
   "favorites_batch_finish": "Arrêter et actualiser",
@@ -4513,7 +4513,7 @@
   "favorites_links_copied": "Liens copiés dans l’ordre de la page ({count})",
   "favorites_links_copy": "Copier les liens accessibles sur cette page ({count} sur {total} éléments sélectionnés)",
   "favorites_links_manual": "Presse-papiers indisponible. Sélectionnez et copiez les liens ci-dessous.",
-  "favorites_links_private": "Vous seul pouvez voir ces liens.",
+  "favorites_links_private": "Vos notes et l’emplacement des liens enregistrés restent privés.",
   "favorites_move_first": "Déplacer en tête",
   "favorites_next": "Page suivante",
   "favorites_note_changed": "La note enregistrée a changé. Comparez-la à votre brouillon avant de la remplacer. Un brouillon vide efface la note.",
@@ -16615,5 +16615,7 @@
   "zones_owner_unlisted": "Non répertoriée",
   "zones_owner_unnamed": "Zone sans nom",
   "zones_owner_views": "Listes des Zones",
-  "zones_owner_working": "Enregistrement…"
+  "zones_owner_working": "Enregistrement…",
+  "saved_manage_audience": "Gérer la visibilité",
+  "saved_page_empty": "Aucun lien à afficher sur cette page."
 }

@@ -87,8 +87,13 @@ export function getFollowPoint(
   });
 }
 
-export function putFollow(client: KernelClient, targetId: string, headers: FollowWriteHeaders): Promise<PointPutCall> {
-  return followsPoint(client, targetId).put(undefined, { headers });
+export function putFollow(
+  client: KernelClient,
+  targetId: string,
+  headers: FollowWriteHeaders,
+  audience?: 'public' | 'private',
+): Promise<PointPutCall> {
+  return followsPoint(client, targetId).put(undefined, { headers, query: audience ? { audience } : {} });
 }
 
 export function deleteFollow(

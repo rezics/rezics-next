@@ -1,3 +1,4 @@
+import { RecordAudienceField, type RecordAudience, useRecordDefault } from '../../library/record-audience';
 import { realmRulesAnchor } from '../../community/realm-destination';
 import { discoveryRealmHref } from '../discovery-public-links';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -24,6 +25,8 @@ export function RealmEntryControls({
   commands?: RealmEntryCommands | undefined;
   signedOut?: boolean;
 }) {
+  const preferred = useRecordDefault('follow');
+  const [picked, setPicked] = useState<{ origin: object; audience: RecordAudience }>();
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const origin = useRef({ active: true, row, commands, locale });
   if (origin.current.row !== row || origin.current.commands !== commands || origin.current.locale !== locale) {
@@ -41,6 +44,7 @@ export function RealmEntryControls({
     owner: typeof owner;
     state: 'pending' | 'failed' | 'uncertain' | 'successful';
   } | null>(null);
+  const audience = picked?.origin === owner ? picked.audience : preferred;
   const state = result?.owner === owner ? result.state : null;
   const follow = row?.follow;
   const ready = follow?.state === 'current' && follow.action === 'allowed' && commands?.current();
@@ -56,6 +60,7 @@ export function RealmEntryControls({
     const reply = await commands.execute({
       targetId: id,
       following: !follow.following,
+      ...(!follow.following ? { audience } : {}),
       idempotencyKey: crypto.randomUUID(),
     });
     if (!owner.active || !commands.current()) return;
@@ -70,6 +75,13 @@ export function RealmEntryControls({
     destination?.kind === 'realm' ? discoveryRealmHref(destination.realmId, destination.address, locale) : undefined;
   return (
     <div className="flex flex-wrap items-center gap-2" data-search-realm-actions={id}>
+      {!signIn && ready && follow?.state === 'current' && !follow.following && (
+        <RecordAudienceField
+          value={audience}
+          disabled={state === 'pending' || state === 'uncertain' || state === 'successful'}
+          onChange={(next) => setPicked({ origin: owner, audience: next })}
+        />
+      )}
       {signIn ? (
         <a
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), control)}
