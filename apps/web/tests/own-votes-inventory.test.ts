@@ -29,7 +29,7 @@ function entry(targetId: string, questionId: string, units = 0): OwnVoteEntry {
       grain: 'work',
       scale: { min: 0, max: 20, displayStep: 2 },
     },
-    own: { units, revision: 1, at: '2026-10-01T00:00:00.000Z' },
+    own: { audience: 'private', units, revision: 1, at: '2026-10-01T00:00:00.000Z' },
     actions: { state: 'editable', put: path, clear: path, readback: path },
   };
 }
@@ -181,18 +181,18 @@ test('native denied/admitted responses keep strict page admission and the origin
     expect(await read()).toMatchObject({ state: 'unavailable', page: null });
   }
   const { createOwnVoteIntent } = await import('../src/ratings/own-votes/intent');
-  const intent = createOwnVoteIntent(accountId, vote, 'PUT', 2);
+  const intent = createOwnVoteIntent(accountId, vote, 'PUT', 2, undefined, 'public');
   calls.length = 0;
   expect(await actions.executeOwnVoteIntent({ data: intent })).toMatchObject({
     kind: 'acknowledged',
-    readback: { kind: 'current', units: 0 },
+    readback: { kind: 'current', audience: 'private', units: 0 },
   });
   expect(calls.map((call) => [call.method, new URL(call.url).pathname])).toEqual([
     ['PUT', intent.path],
     ['GET', intent.path],
   ]);
   expect(calls[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(intent.key));
-  expect(await calls[0]!.json()).toEqual({ units: 2 });
+  expect(await calls[0]!.json()).toEqual({ units: 2, audience: 'public', expectedRevision: vote.own.revision });
   expect(calls[1]!.headers.get('rezics-session-token')).toBe('readback-session');
   expect(calls.every((call) => call.headers.get('authorization') === 'Bearer admitted')).toBe(true);
 });

@@ -593,7 +593,14 @@ test('fresh native vote projection keeps zero, absence and unavailable distinct 
       state: 'current',
       question: { ...question, scale: { min: 0, max: 20, displayStep: 1 } },
       rows: [
-        { state: 'present', questionId: question.id, questionRevision: 1, units: 0, revision: 4 },
+        {
+          state: 'present',
+          questionId: question.id,
+          questionRevision: 1,
+          audience: 'private' as const,
+          units: 0,
+          revision: 4,
+        },
         { state: 'absent', questionId: question.id, questionRevision: 1 },
         { state: 'unavailable', reason: 'scope' },
       ].map((vote, index) => ({

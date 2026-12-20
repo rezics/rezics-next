@@ -3,6 +3,8 @@ import { ratingCapabilities } from './adapters/ambient.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   readAccount,
+  readAccountDiscoveryBindings,
+  readPublicViews,
   GrantDeniedError,
   LibraryNotFoundError,
   readableSubjects,
@@ -29,8 +31,20 @@ import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
 
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { ratingQuestionView, requireRealmQuestionRead, type RatingQuestionView } from './question-directory.ts';
-import { prepareVoteTarget, RatingQuestionNotFoundError, VOTE_SCOPE, VoteInvalidError } from './votes.ts';
+import {
+  ratingQuestionView,
+  requireGlobalQuestionRead,
+  requireRealmQuestionRead,
+  type RatingQuestionView,
+} from './question-directory.ts';
+import {
+  prepareVoteTarget,
+  RatingQuestionNotFoundError,
+  type VoteAudience,
+  VOTE_SCOPE,
+  VoteInvalidError,
+} from './votes.ts';
+import selectAudiencePage from './own-votes-audience-page.sql';
 import selectPage from './own-votes-page.sql';
 import selectCurrent from './own-votes-current.sql';
 import selectQuestions from './own-votes-questions.sql';
@@ -61,7 +75,7 @@ export type OwnVoteEntry = {
   subject: SubjectSummary;
   subjectHref: string;
   question: RatingQuestionView;
-  own: { units: number; revision: number; at: string };
+  own: { audience: VoteAudience; units: number; revision: number; at: string };
   actions: OwnVoteActions;
 };
 export type OwnVotesPage = {
@@ -96,12 +110,24 @@ export async function readOwnVotesRawPage(client: Pick<PoolClient, 'query'>, act
   if (after && (routeOf(after.questionId) === null || routeOf(after.targetId) === null))
     throw new VoteInvalidError('after');
   await currentAccount(client, owner);
-  const rows = await selectPage.run(client, {
-    route: routeOf(owner.accountId)!,
-    voter_id: owner.accountId,
+  return rawPage(client, owner.accountId, after);
+}
+
+async function rawPage(
+  client: Pick<PoolClient, 'query'>,
+  accountId: string,
+  after: Key | null,
+  audience?: VoteAudience,
+) {
+  const input = {
+    route: routeOf(accountId)!,
+    voter_id: accountId,
     after_question: after?.questionId ?? first,
     after_target: after?.targetId ?? first,
-  });
+  };
+  const rows = audience
+    ? await selectAudiencePage.run(client, { ...input, audience })
+    : await selectPage.run(client, input);
   const votes = rows.slice(0, OWN_VOTES_PAGE_SIZE);
   const last = votes.at(-1);
   return {
@@ -144,7 +170,13 @@ async function commandPreparation(deps: Dependencies, actor: Actor, slot: Key, d
 }
 
 /** Supplied exact keys only; each question home is released before native Realm Access preparation. */
-async function questions(deps: Dependencies, actor: Actor, ids: readonly string[], deadline: number) {
+async function questions(
+  deps: Dependencies,
+  actor: Actor,
+  ids: readonly string[],
+  deadline: number,
+  publicPage: boolean,
+) {
   const groups = new Map<number, string[]>();
   for (const id of new Set(ids)) {
     const home = partitionOf(routeOf(id)!);
@@ -173,52 +205,78 @@ async function questions(deps: Dependencies, actor: Actor, ids: readonly string[
       if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
     }
   }
-  // Matches native vote admission: standard definitions have no extra Global scope requirement.
-  return new Map(rows.filter((row) => row.realmId === null || readable.has(row.realmId)).map((row) => [row.id, row]));
+  // Only private inventory shares vote admission's exemption from Global definitions authority.
+  let global = !publicPage;
+  if (publicPage && rows.some((row) => row.realmId === null)) {
+    try {
+      await requireGlobalQuestionRead(deps, actor, deadline);
+      global = true;
+    } catch (error) {
+      if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
+    }
+  }
+  return new Map(
+    rows.filter((row) => (row.realmId === null ? global : readable.has(row.realmId))).map((row) => [row.id, row]),
+  );
 }
 
 /** Account-home native inventory. No mounted point GET calls, refill loop or secondary writer. */
 export function createOwnVotesReader(deps: Dependencies) {
-  return {
-    async page(actor: Actor, input: { cursor?: string }, deadline: number): Promise<OwnVotesPage> {
-      const owner = ownerOf(actor);
-      const home = partitionOf(routeOf(owner.accountId)!);
-      let epoch: number | undefined;
-      const accountRead = <T>(read: (client: PoolClient, state: Partition) => Promise<T>) =>
-        withReadTransaction(
-          deps.pool,
-          async (client) => {
-            await partitionReadClient(client, home);
-            const state = await readPartition(client, home);
-            if (!state || (epoch !== undefined && state.epoch !== epoch))
-              throw new AccessUnavailableError('contention');
-            epoch = state.epoch;
-            await currentAccount(client, owner);
-            return read(client, state);
-          },
-          deadline,
-        );
-      // Validate the security episode before decoding or reading private vote payloads.
-      await accountRead(async () => undefined);
-      const binding: CursorBinding = {
-        operation: 'rating.own-votes-page',
-        parameters: {
-          account: owner.accountId,
-          client: owner.clientId,
-          delegator: owner.requestedBy,
-          scopes: JSON.stringify([...new Set(owner.scopes)].sort()),
-          authnEpoch: owner.authnEpoch,
-          selection: 'current-native',
-          order: 'question-target.v1',
+  type Input = { cursor?: string; audience?: VoteAudience };
+  async function read(actor: Actor, input: Input, deadline: number, profile?: string) {
+    const owner = profile === undefined ? ownerOf(actor) : null;
+    const accountId = owner?.accountId ?? profile!;
+    const route = routeOf(accountId);
+    if (route === null) throw new ProblemError('not_found');
+    const audience = owner ? input.audience : 'public';
+    const profileIdentity: { handle: string | null } = { handle: null };
+    const home = partitionOf(route);
+    let epoch: number | undefined;
+    const accountRead = <T>(read: (client: PoolClient, state: Partition) => Promise<T>) =>
+      withReadTransaction(
+        deps.pool,
+        async (client) => {
+          await partitionReadClient(client, home);
+          const state = await readPartition(client, home);
+          if (!state || (epoch !== undefined && state.epoch !== epoch)) throw new AccessUnavailableError('contention');
+          epoch = state.epoch;
+          if (owner) await currentAccount(client, owner);
+          else {
+            const views = await readPublicViews(client, [accountId]);
+            if (views.get(accountId)?.collections !== true) throw new ProblemError('not_found');
+            const bindings = await readAccountDiscoveryBindings(deps.pool, home, [accountId], client);
+            const identity = bindings.get(accountId);
+            if (!identity?.handle || (profileIdentity.handle !== null && profileIdentity.handle !== identity.handle))
+              throw new ProblemError('not_found');
+            profileIdentity.handle = identity.handle;
+          }
+          return read(client, state);
         },
-      };
-      const now = () => ratingCapabilities(deps).clock().getTime();
+        deadline,
+      );
+    const binding: CursorBinding = {
+      operation: owner ? 'rating.own-votes-page' : 'rating.public-votes-page',
+      parameters: {
+        account: accountId,
+        audience: audience ?? 'all',
+        viewer: actor.kind === 'account' ? actor.accountId : null,
+        client: actor.kind === 'account' ? actor.clientId : null,
+        delegator: actor.kind === 'account' ? actor.requestedBy : null,
+        scopes: actor.kind === 'account' ? JSON.stringify([...new Set(actor.scopes)].sort()) : null,
+        authnEpoch: actor.kind === 'account' ? actor.authnEpoch : null,
+        selection: 'current-native',
+        order: 'question-target.v1',
+      },
+    };
+    const now = () => ratingCapabilities(deps).clock().getTime();
+    // Cursor admission and selection share one authorized account snapshot.
+    const page = await accountRead(async (client, state) => {
       let after: Key | null = null;
       if (input.cursor !== undefined) {
         const cursor = decodeCursor(deps.tokens, binding, input.cursor, now());
         if (
           !cursor.ok ||
-          cursor.epoch !== epoch ||
+          cursor.epoch !== state.epoch ||
           cursor.after.length !== 2 ||
           cursor.after.some((value) => typeof value !== 'string' || routeOf(value) === null)
         )
@@ -228,183 +286,206 @@ export function createOwnVotesReader(deps: Dependencies) {
           targetId: cursor.after[1] as string,
         };
       }
-      const page = await accountRead((client) => readOwnVotesRawPage(client, owner, after));
-      if (!page.votes.length)
-        return {
-          viewer: { accountId: owner.accountId },
-          votes: [],
-          next: null,
-        };
-      const sources = [...new Set(page.votes.map((row) => row.targetId))];
-      const questionIds = [...new Set(page.votes.map((row) => row.questionId))];
-      const mappings = await identityEpochStore().readMappings(deps.pool, sources);
-      const initial = new Map(sources.map((id, i) => [id, mappings[i]!]));
-      // Force typed identity failures to fail the whole page, including withheld-only batches.
-      for (const mapping of mappings) mappingKey(mapping);
-      const visible = await visibleSources(deps, owner, sources);
-      const initialQuestions = await questions(deps, owner, questionIds, deadline);
-      const prepared = new Map<string, Awaited<ReturnType<typeof commandPreparation>>>();
-      for (const slot of page.votes) {
-        const mapping = initial.get(slot.targetId)!;
-        if (
-          visible.has(slot.targetId) &&
-          mapping.state === 'mapped' &&
-          mapping.terminal === slot.targetId &&
-          initialQuestions.has(slot.questionId)
-        )
-          prepared.set(key(slot), await commandPreparation(deps, owner, slot, deadline));
-      }
-      const terminals = [
-        ...new Set(
-          mappings.flatMap((mapping) =>
-            mapping.state === 'mapped' && visible.has(mapping.original) ? [mapping.terminal] : [],
-          ),
-        ),
-      ];
-      // Missing release authority is dependency failure, never a deliberately empty summary batch.
-      const requireRelease = () =>
-        withReadTransaction(
-          deps.pool,
-          async (client) => {
-            await partitionReadClient(client, 0);
-            if (!(await activeRelease(client))) throw new AccessUnavailableError('contention');
-          },
-          deadline,
-        );
-      await requireRelease();
-      const summaryObservation = await readSubjectSummaryObservation({ ...deps, actor: owner, deadline }, terminals);
-      const finalQuestions = await questions(deps, owner, questionIds, deadline);
-      const finalVisible = await visibleSources(deps, owner, sources);
-      const finalMappings = await identityEpochStore().readMappings(deps.pool, sources);
-      const final = new Map(sources.map((id, i) => [id, finalMappings[i]!]));
-      for (const mapping of finalMappings) mappingKey(mapping);
-      const commandReady = new Set<string>();
-      for (const slot of page.votes) {
-        const before = prepared.get(key(slot));
-        if (!before) continue;
-        const latest = await commandPreparation(deps, owner, slot, deadline);
-        if (!latest || JSON.stringify(before) !== JSON.stringify(latest))
-          throw new AccessUnavailableError('contention');
-        const question = finalQuestions.get(slot.questionId);
-        if (
-          question &&
-          question.revision === latest.question.revision &&
-          question.lifecycleState === latest.question.lifecycleState &&
-          Number(question.lifecycleRevision) === latest.question.lifecycleRevision &&
-          latest.target.subjectId === slot.targetId
-        )
-          commandReady.add(key(slot));
-      }
-      await requireRelease();
-      if (!(await summaryObservation.current())) throw new AccessUnavailableError('contention');
-      const { current, admitted, writable } = await accountRead(async (client, state) => {
-        const admitted = new Set<string>();
-        for (const id of sources) {
-          const mapping = final.get(id)!;
-          if (mapping.state !== 'mapped' || mapping.terminal !== id || !finalVisible.has(id)) continue;
-          const admission = await admitIdentityRatingEffect(client, {
-            requestedTargetId: id,
-            resolvedTargetId: id,
-          });
-          if (admission.status === 'admitted') admitted.add(id);
-        }
-        const current = await selectCurrent.run(client, {
-          route: routeOf(owner.accountId)!,
-          voter_id: owner.accountId,
-          keys: page.votes.map((row) => ({
-            question_id: row.questionId,
-            target_id: row.targetId,
-          })),
-        });
-        // This is the native gate shared by the existing command runner, not a copied maintenance rule.
-        // An absent gate is initialized by enterShelfWrite; an installed closed gate cannot execute.
-        const gate = await commandGate.run(client, {
-          route: routeOf(owner.accountId)!,
-          account_id: owner.accountId,
-        });
-        return {
-          current,
-          admitted,
-          writable: state.writeState === 'active' && (!gate || gate.mode === 'open'),
-        };
-      });
-      const byKey = new Map(current.map((row) => [key(row), row]));
-      const votes: OwnVoteEntry[] = [];
-      for (const selected of page.votes) {
-        const row = byKey.get(key(selected));
-        const before = initial.get(selected.targetId)!;
-        const latest = final.get(selected.targetId)!;
-        if (
-          !row ||
-          before.state !== 'mapped' ||
-          latest.state !== 'mapped' ||
-          mappingKey(before) !== mappingKey(latest) ||
-          !visible.has(row.targetId) ||
-          !finalVisible.has(row.targetId)
-        )
-          continue;
-        const subject = summaryObservation.summaries.get(latest.terminal);
-        const question = finalQuestions.get(row.questionId);
-        const previousQuestion = initialQuestions.get(row.questionId);
-        if (!subject || !question || !previousQuestion) continue;
-        if (
-          JSON.stringify(question) !== JSON.stringify(previousQuestion) ||
-          row.revision !== selected.revision ||
-          row.units !== selected.units ||
-          row.countedTarget !== selected.countedTarget
-        )
-          throw new AccessUnavailableError('contention');
-        if (row.units === null) continue;
-        if (row.changedAt === null) throw new Error('Rating vote has no change time');
-        const path = `/v1/subjects/${row.targetId}/ratings/${row.questionId}/vote`;
-        let actions: OwnVoteActions;
-        if (row.targetId !== latest.terminal) actions = { state: 'unavailable', reason: 'merged_source' };
-        else if (!writable) actions = { state: 'unavailable', reason: 'read_only' };
-        else if (row.countedTarget !== row.targetId || !admitted.has(row.targetId) || !commandReady.has(key(row)))
-          actions = { state: 'unavailable', reason: 'identity_pending' };
-        else if (question.lifecycleState === 'retired')
-          actions = {
-            state: 'retired',
-            reason: 'question_retired',
-            clear: path,
-            readback: path,
-          };
-        else
-          actions = {
-            state: 'editable',
-            put: path,
-            clear: path,
-            readback: path,
-          };
-        votes.push({
-          targetId: row.targetId,
-          questionId: row.questionId,
-          subject,
-          subjectHref: `/v1/subjects/${latest.terminal}`,
-          question: ratingQuestionView(question),
-          own: {
-            units: Number(row.units),
-            revision: Number(row.revision),
-            at: new Date(row.changedAt).toISOString(),
-          },
-          actions,
-        });
-      }
+      return rawPage(client, accountId, after, audience);
+    });
+    if (!page.votes.length)
       return {
-        viewer: { accountId: owner.accountId },
-        votes,
-        next:
-          page.hasMore && page.after
-            ? encodeCursor(
-                deps.tokens,
-                binding,
-                {
-                  epoch: epoch!,
-                  after: [page.after.questionId, page.after.targetId],
-                },
-                now(),
-              )
-            : null,
+        handle: profileIdentity.handle,
+        viewer: { accountId },
+        votes: [],
+        next: null,
+      };
+    const sources = [...new Set(page.votes.map((row) => row.targetId))];
+    const questionIds = [...new Set(page.votes.map((row) => row.questionId))];
+    const mappings = await identityEpochStore().readMappings(deps.pool, sources);
+    const initial = new Map(sources.map((id, i) => [id, mappings[i]!]));
+    // Force typed identity failures to fail the whole page, including withheld-only batches.
+    for (const mapping of mappings) mappingKey(mapping);
+    const visible = await visibleSources(deps, actor, sources);
+    const initialQuestions = await questions(deps, actor, questionIds, deadline, !owner);
+    const prepared = new Map<string, Awaited<ReturnType<typeof commandPreparation>>>();
+    for (const slot of page.votes) {
+      const mapping = initial.get(slot.targetId)!;
+      if (
+        owner &&
+        visible.has(slot.targetId) &&
+        mapping.state === 'mapped' &&
+        mapping.terminal === slot.targetId &&
+        initialQuestions.has(slot.questionId)
+      )
+        prepared.set(key(slot), await commandPreparation(deps, actor, slot, deadline));
+    }
+    const terminals = [
+      ...new Set(
+        mappings.flatMap((mapping) =>
+          mapping.state === 'mapped' && visible.has(mapping.original) ? [mapping.terminal] : [],
+        ),
+      ),
+    ];
+    // Missing release authority is dependency failure, never a deliberately empty summary batch.
+    const requireRelease = () =>
+      withReadTransaction(
+        deps.pool,
+        async (client) => {
+          await partitionReadClient(client, 0);
+          if (!(await activeRelease(client))) throw new AccessUnavailableError('contention');
+        },
+        deadline,
+      );
+    await requireRelease();
+    const summaryObservation = await readSubjectSummaryObservation({ ...deps, actor, deadline }, terminals);
+    const finalQuestions = await questions(deps, actor, questionIds, deadline, !owner);
+    const finalVisible = await visibleSources(deps, actor, sources);
+    const finalMappings = await identityEpochStore().readMappings(deps.pool, sources);
+    const final = new Map(sources.map((id, i) => [id, finalMappings[i]!]));
+    for (const mapping of finalMappings) mappingKey(mapping);
+    const commandReady = new Set<string>();
+    for (const slot of page.votes) {
+      const before = prepared.get(key(slot));
+      if (!before) continue;
+      const latest = await commandPreparation(deps, actor, slot, deadline);
+      if (!latest || JSON.stringify(before) !== JSON.stringify(latest)) throw new AccessUnavailableError('contention');
+      const question = finalQuestions.get(slot.questionId);
+      if (
+        question &&
+        question.revision === latest.question.revision &&
+        question.lifecycleState === latest.question.lifecycleState &&
+        Number(question.lifecycleRevision) === latest.question.lifecycleRevision &&
+        latest.target.subjectId === slot.targetId
+      )
+        commandReady.add(key(slot));
+    }
+    await requireRelease();
+    if (!(await summaryObservation.current())) throw new AccessUnavailableError('contention');
+    const { current, admitted, writable } = await accountRead(async (client, state) => {
+      const admitted = new Set<string>();
+      for (const id of sources) {
+        const mapping = final.get(id)!;
+        if (mapping.state !== 'mapped' || mapping.terminal !== id || !finalVisible.has(id)) continue;
+        const admission = await admitIdentityRatingEffect(client, {
+          requestedTargetId: id,
+          resolvedTargetId: id,
+        });
+        if (admission.status === 'admitted') admitted.add(id);
+      }
+      const current = await selectCurrent.run(client, {
+        route,
+        voter_id: accountId,
+        keys: page.votes.map((row) => ({
+          question_id: row.questionId,
+          target_id: row.targetId,
+        })),
+      });
+      if (!owner) return { current, admitted, writable: false };
+      // This is the native gate shared by the existing command runner, not a copied maintenance rule.
+      // An absent gate is initialized by enterShelfWrite; an installed closed gate cannot execute.
+      const gate = await commandGate.run(client, {
+        route,
+        account_id: owner.accountId,
+      });
+      return {
+        current,
+        admitted,
+        writable: state.writeState === 'active' && (!gate || gate.mode === 'open'),
+      };
+    });
+    const byKey = new Map(current.map((row) => [key(row), row]));
+    const votes: OwnVoteEntry[] = [];
+    for (const selected of page.votes) {
+      const row = byKey.get(key(selected));
+      const before = initial.get(selected.targetId)!;
+      const latest = final.get(selected.targetId)!;
+      if (
+        !row ||
+        (audience && row.audience !== audience) ||
+        (!owner && (row.countedTarget !== row.targetId || !admitted.has(row.targetId))) ||
+        before.state !== 'mapped' ||
+        latest.state !== 'mapped' ||
+        mappingKey(before) !== mappingKey(latest) ||
+        !visible.has(row.targetId) ||
+        !finalVisible.has(row.targetId)
+      )
+        continue;
+      const subject = summaryObservation.summaries.get(latest.terminal);
+      const question = finalQuestions.get(row.questionId);
+      const previousQuestion = initialQuestions.get(row.questionId);
+      if (!subject || !question || !previousQuestion || (!owner && question.lifecycleState !== 'active')) continue;
+      if (
+        JSON.stringify(question) !== JSON.stringify(previousQuestion) ||
+        row.audience !== selected.audience ||
+        row.revision !== selected.revision ||
+        row.units !== selected.units ||
+        row.countedTarget !== selected.countedTarget
+      )
+        throw new AccessUnavailableError('contention');
+      if (row.units === null) continue;
+      if (row.changedAt === null) throw new Error('Rating vote has no change time');
+      const path = `/v1/subjects/${row.targetId}/ratings/${row.questionId}/vote`;
+      let actions: OwnVoteActions;
+      if (row.targetId !== latest.terminal) actions = { state: 'unavailable', reason: 'merged_source' };
+      else if (!writable) actions = { state: 'unavailable', reason: 'read_only' };
+      else if (row.countedTarget !== row.targetId || !admitted.has(row.targetId) || !commandReady.has(key(row)))
+        actions = { state: 'unavailable', reason: 'identity_pending' };
+      else if (question.lifecycleState === 'retired')
+        actions = {
+          state: 'retired',
+          reason: 'question_retired',
+          clear: path,
+          readback: path,
+        };
+      else
+        actions = {
+          state: 'editable',
+          put: path,
+          clear: path,
+          readback: path,
+        };
+      votes.push({
+        targetId: row.targetId,
+        questionId: row.questionId,
+        subject,
+        subjectHref: `/v1/subjects/${latest.terminal}`,
+        question: ratingQuestionView(question),
+        own: {
+          audience: row.audience === 'public' ? 'public' : 'private',
+          units: Number(row.units),
+          revision: Number(row.revision),
+          at: new Date(row.changedAt).toISOString(),
+        },
+        actions,
+      });
+    }
+    return {
+      handle: profileIdentity.handle,
+      viewer: { accountId },
+      votes,
+      next:
+        page.hasMore && page.after
+          ? encodeCursor(
+              deps.tokens,
+              binding,
+              {
+                epoch: epoch!,
+                after: [page.after.questionId, page.after.targetId],
+              },
+              now(),
+            )
+          : null,
+    };
+  }
+
+  return {
+    async page(actor: Actor, input: Input, deadline: number): Promise<OwnVotesPage> {
+      const { viewer, votes, next } = await read(actor, input, deadline);
+      return { viewer, votes, next };
+    },
+    async publicPage(actor: Actor, accountId: string, input: { cursor?: string }, deadline: number) {
+      const { handle, votes, next } = await read(actor, input, deadline, accountId);
+      if (!handle) throw new ProblemError('not_found');
+      return {
+        account: { accountId, handle },
+        votes: votes.map(({ subject, question, own }) => ({ subject, question, units: own.units })),
+        next,
       };
     },
   };

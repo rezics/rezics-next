@@ -175,6 +175,15 @@ export function RATING_EVENTS() {
           { voterId: Type.String({ pattern: UUID }), realmId: Type.String({ pattern: UUID }) },
           { additionalProperties: false },
         ),
+        'com.rezics.rating.vote.audience-changed.v1': Type.Object(
+          {
+            voterId: Type.String({ pattern: UUID }),
+            questionId: Type.String({ pattern: UUID }),
+            targetId: Type.String({ pattern: UUID }),
+            revision: Type.Integer({ minimum: 1 }),
+          },
+          { additionalProperties: false },
+        ),
         'com.rezics.rating.vote.changed.v1': Type.Object(
           {
             voterId: Type.String({ pattern: UUID }),

@@ -277,7 +277,14 @@ function fixture(registry = createDiscoveryCommandRegistry()) {
         originalSubjectId: 'original',
         subjectId: 'resolved',
         entry: { state: 'present', entryState: 'planned', revision: 7, incarnationId: 'incarnation' },
-        vote: { state: 'present', questionId: 'question', questionRevision: 2, units: 0, revision: 4 },
+        vote: {
+          state: 'present',
+          questionId: 'question',
+          questionRevision: 2,
+          audience: 'private' as const,
+          units: 0,
+          revision: 4,
+        },
         question: {
           id: 'question',
           revision: 2,
@@ -579,7 +586,14 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         subjectId: hit.key.id,
         resolvedSubjectId: hit.key.id,
         entry: { state: 'present', entryState: 'planned', revision: 7, incarnationId },
-        vote: { state: 'present', questionId: QUESTION, questionRevision: 1, units: 0, revision: 4 },
+        vote: {
+          state: 'present',
+          questionId: QUESTION,
+          questionRevision: 1,
+          audience: 'private' as const,
+          units: 0,
+          revision: 4,
+        },
       })),
     };
     let source: DiscoveryState = { status: 'ready', page };

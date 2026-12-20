@@ -214,7 +214,10 @@ function scoreFact(
   if (vote.state === 'absent') return { state: 'absent' };
   if (!Number.isInteger(vote.units) || vote.units < homeRatingScale.min || vote.units > homeRatingScale.max)
     return { state: 'unavailable' };
-  return { state: 'present', value: { reader, kind: 'ready', units: vote.units } };
+  return {
+    state: 'present',
+    value: { reader, kind: 'ready', units: vote.units, audience: vote.audience, revision: vote.revision },
+  };
 }
 
 function actionsFact(actions: NativeRow['actions']): HomeWorkLibraryRow['actions'] {

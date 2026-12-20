@@ -1,3 +1,4 @@
+import type { RecordAudience } from '../../library/record-audience';
 import { useQuery, useQueryClient, queryOptions } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -23,6 +24,7 @@ export function ownVotesQuery(
   originKey: string,
   current: () => boolean,
   tracker?: { start: () => number; complete: (id: number, value: OwnVotesRead) => void },
+  audience?: RecordAudience,
 ) {
   return queryOptions({
     ...personalRead,
@@ -35,12 +37,15 @@ export function ownVotesQuery(
       locale,
       OWN_VOTES_SOURCE,
       originKey,
+      audience ?? 'all',
     ],
     queryFn: async ({ signal }) => {
       const requestId = tracker?.start();
       assertReaderCurrent(current, signal);
       try {
-        const result = await readOwnVotesForViewer({ data: cursor === null ? {} : { cursor } });
+        const result = await readOwnVotesForViewer({
+          data: { ...(cursor === null ? {} : { cursor }), ...(audience ? { audience } : {}) },
+        });
         assertReaderCurrent(current, signal);
         if (requestId !== undefined) tracker?.complete(requestId, result);
         return result;
@@ -60,8 +65,15 @@ export function ownVotesQuery(
   });
 }
 
-function matches(read: OwnVotesRead, subject: string | null, cursor: string | null, locale: string): boolean {
+function matches(
+  read: OwnVotesRead,
+  subject: string | null,
+  cursor: string | null,
+  locale: string,
+  audience?: RecordAudience,
+): boolean {
   return (
+    (read.state !== 'ready' || read.audience === audience) &&
     read.subject === subject &&
     read.cursor === cursor &&
     read.locale === locale &&
@@ -84,18 +96,19 @@ function isOwnVotesRead(value: unknown): value is OwnVotesRead {
 }
 
 export function useOwnVotesCurrentOrigin(
-  initial: OwnVotesRead,
+  initial: OwnVotesRead | null,
   requestedCursor: string | null,
   invalidAddress = false,
   suspendInitial = false,
   responseVersion = 0,
+  audience?: RecordAudience,
 ) {
   const client = useQueryClient();
   const locale = getLocale();
   const cursor = requestedCursor;
-  const address = useReaderAddress('/library/ratings', cursor ?? undefined, locale);
-  const originAddress = invalidAddress ? `${address.key}:invalid` : address.key;
-  const origin = useReaderCurrentOrigin(originAddress, operations, initial.subject);
+  const address = useReaderAddress(initial ? '/library/ratings' : '/library/records', cursor ?? undefined, locale);
+  const originAddress = JSON.stringify([address.key, invalidAddress, audience, cursor]);
+  const origin = useReaderCurrentOrigin(originAddress, operations, initial?.subject ?? null);
   const { store, value: admission } = useWorkspaceAdmission(operations);
   const reading = origin.readLease(0);
   const current = () => address.isCurrent() && reading.current();
@@ -114,7 +127,7 @@ export function useOwnVotesCurrentOrigin(
     }),
     [],
   );
-  const options = ownVotesQuery(origin.subject ?? '', cursor, locale, origin.readKey(0), current, tracker);
+  const options = ownVotesQuery(origin.subject ?? '', cursor, locale, origin.readKey(0), current, tracker, audience);
   const query = useQuery(
     {
       ...options,
@@ -130,14 +143,15 @@ export function useOwnVotesCurrentOrigin(
       !invalidAddress &&
       !suspendInitial &&
       origin.subject &&
-      matches(initial, origin.subject, cursor, locale)
+      initial &&
+      matches(initial, origin.subject, cursor, locale, audience)
         ? { initialData: initial, initialDataUpdatedAt: Date.now() }
         : {}),
     },
     client,
   );
   const readIsCurrent = useReaderResponseOrigin(client, options.queryKey, (value) => {
-    return isOwnVotesRead(value) && matches(value, origin.subject, cursor, locale);
+    return isOwnVotesRead(value) && matches(value, origin.subject, cursor, locale, audience);
   });
   const isCurrent = () => current() && readIsCurrent();
   const data = query.data;
@@ -195,6 +209,7 @@ export function useOwnVotesCurrentOrigin(
       client.getQueryState(options.queryKey)?.dataUpdateCount ?? 0,
     ]);
   const coordinateAuthority = JSON.stringify([
+    audience ?? 'all',
     admission.subject,
     admission.viewer,
     admission.episodes[0],
@@ -208,7 +223,7 @@ export function useOwnVotesCurrentOrigin(
       queryState?.status === 'success' &&
       queryState.data === value &&
       isOwnVotesRead(value) &&
-      matches(value, origin.subject, cursor, locale) &&
+      matches(value, origin.subject, cursor, locale, audience) &&
       current()
     );
   };
@@ -250,7 +265,7 @@ export function useOwnVotesCurrentOrigin(
             responseReads.current.data === state.data &&
             state.dataUpdateCount === responseCount + 1 &&
             isOwnVotesRead(state.data) &&
-            matches(state.data, responseSubject, cursor, locale);
+            matches(state.data, responseSubject, cursor, locale, audience);
           return exactRefreshResponse;
         },
         canRead,
@@ -273,25 +288,37 @@ export function useOwnVotesCurrentOrigin(
             (!exactQueryRead && !exactRouteRead) ||
             state.data !== candidate.data ||
             !isOwnVotesRead(candidate.data) ||
-            !matches(candidate.data, responseSubject, cursor, locale)
+            !matches(candidate.data, responseSubject, cursor, locale, audience)
           )
             return null;
           return candidate.data;
         },
       };
     },
-    [client, options.queryKey, origin, invalidAddress, address, locale, cursor, viewKey, store, responseVersion],
+    [
+      client,
+      options.queryKey,
+      origin,
+      invalidAddress,
+      address,
+      locale,
+      cursor,
+      viewKey,
+      store,
+      responseVersion,
+      audience,
+    ],
   );
 
   const admitRouteResponse = useCallback(
     (read: OwnVotesRead, previousResponseVersion: number): Promise<unknown> | null => {
       if (responseVersion <= previousResponseVersion || consumedRouteResponse.current === responseVersion) return null;
       consumedRouteResponse.current = responseVersion;
-      if (current() && isOwnVotesRead(read) && matches(read, origin.subject, cursor, locale))
+      if (current() && isOwnVotesRead(read) && matches(read, origin.subject, cursor, locale, audience))
         client.setQueryData(options.queryKey, read);
       return Promise.resolve({ isSuccess: true, data: read, responseVersion });
     },
-    [responseVersion, current, origin.subject, cursor, locale, client, options.queryKey],
+    [responseVersion, current, origin.subject, cursor, locale, client, options.queryKey, audience],
   );
 
   return {

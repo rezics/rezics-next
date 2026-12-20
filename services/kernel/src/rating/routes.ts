@@ -75,7 +75,12 @@ import {
 } from './classification-ballot-own-page-schemas.ts';
 import { readAggregateFigure, readRatingPopulationPage } from './aggregate-read.ts';
 import { createOwnVotesReader } from './own-votes-page.ts';
-import { OwnVotesPageQuerySchema, OwnVotesPageSchema } from './own-votes-schemas.ts';
+import {
+  OwnVotesPageQuerySchema,
+  OwnVotesPageSchema,
+  PublicVotesPageQuerySchema,
+  PublicVotesPageSchema,
+} from './own-votes-schemas.ts';
 import {
   RatingAggregateResponseSchema,
   RatingPopulationPageResponseSchema,
@@ -276,7 +281,7 @@ async function command<T>(run: () => Promise<T>): Promise<T> {
 
 function voteView(vote: Vote) {
   if (vote.units === null) throw new ProblemError('not_found');
-  return { units: vote.units, revision: vote.revision, at: vote.changedAt };
+  return { audience: vote.audience, units: vote.units, revision: vote.revision, at: vote.changedAt };
 }
 
 /** Private account-owned vote transport. Commands remain responsible for partition ownership and current account state. */
@@ -290,6 +295,19 @@ export function ratingRouteDeclarations() {
         query: OwnVotesPageQuerySchema,
         response: { 200: OwnVotesPageSchema(), ...aggregateFailures() },
         detail: detail('rating.own_votes_page'),
+      },
+    },
+    publicVotes: {
+      method: 'GET' as const,
+      path: '/v1/accounts/:accountId/rating-votes' as const,
+      options: {
+        params: t.Object({ accountId: id }, closed),
+        query: PublicVotesPageQuerySchema,
+        response: { 200: PublicVotesPageSchema(), ...aggregateFailures() },
+        detail: {
+          ...publicReadDetail('rating.public_votes_page', 'subject:read'),
+          'x-resource-types': ['semantic.subject', 'community.realm', 'semantic.context'],
+        },
       },
     },
     route2: {
@@ -617,6 +635,17 @@ export function ratingRoutes(
         command(() => createOwnVotesReader(config()).page(actor, query, job.deadline)),
       );
     })
+    .get(
+      declarations.publicVotes.path,
+      declarations.publicVotes.options,
+      async ({ actor, params, query, admission, job, set }) => {
+        requireRoutableIds(params.accountId);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => createOwnVotesReader(config()).publicPage(actor, params.accountId, query, job.deadline)),
+        );
+      },
+    )
     .get(declarations.route2.path, declarations.route2.options, async ({ actor, query, admission, job, set }) => {
       requireClassificationAccount(actor, CLASSIFICATION_BALLOT_READ_OWN);
       if ((query.selectedSubjectId === undefined) !== (query.selectedAssociationId === undefined))
@@ -742,6 +771,8 @@ export function ratingRoutes(
                 questionId: params.questionId,
                 targetId: params.id,
                 units: body.units,
+                ...(body.audience === undefined ? {} : { audience: body.audience }),
+                ...(body.expectedRevision === undefined ? {} : { expectedRevision: body.expectedRevision }),
                 ...voteObservation(headers['x-rating-observation']),
               },
               key,

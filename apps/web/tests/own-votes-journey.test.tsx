@@ -69,7 +69,7 @@ function row(retired = false, sourceTarget = target, sourceQuestion = question):
       grain: 'work',
       scale: { min: 0, max: 20, displayStep: 2 },
     },
-    own: { units: 0, revision: 1, at: '2026-10-01T00:00:00.000Z' },
+    own: { audience: 'private', units: 0, revision: 1, at: '2026-10-01T00:00:00.000Z' },
     actions: retired
       ? { state: 'retired', reason: 'question_retired', clear: path, readback: path }
       : { state: 'editable', put: path, clear: path, readback: path },
@@ -300,7 +300,13 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
   const page: OwnVotesPage = { viewer: { accountId: viewer }, votes: [original, row(false, secondTarget)], next: null };
   const view = await setup(page, async ({ data }) => ({
     kind: 'acknowledged',
-    readback: { kind: 'current', units: data.body?.units ?? -1, revision: 2, at: '2026-11-01T00:00:00.000Z' },
+    readback: {
+      kind: 'current',
+      audience: 'private',
+      units: data.body?.units ?? -1,
+      revision: 2,
+      at: '2026-11-01T00:00:00.000Z',
+    },
   }));
   try {
     expect(view.host.textContent).toContain('0 / 20');
@@ -641,7 +647,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
     const pending = new Promise<void>((done) => {
       resolve = done;
     });
-    const current: OwnVoteReadback = { kind: 'current', units: 8, revision: 2, at: row().own.at };
+    const current: OwnVoteReadback = { kind: 'current', audience: 'private', units: 8, revision: 2, at: row().own.at };
     const view = await setup(
       pageOf(row()),
       async () => {
@@ -684,7 +690,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
 test('a matching newer exact read leaves an uncertain original intent available for explicit identical replay', async () => {
   const page = { ...pageOf(row()), votes: [row(), row(false, secondTarget)] };
   const view = await setup(page, async () => ({ kind: 'uncertain' }), {
-    review: async () => ({ kind: 'current', units: 0, revision: 9, at: row().own.at }),
+    review: async () => ({ kind: 'current', audience: 'private', units: 0, revision: 9, at: row().own.at }),
   });
   try {
     await click(view, button(view, m.library_my_ratings_inspect()));

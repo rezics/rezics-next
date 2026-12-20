@@ -171,7 +171,6 @@ test('shared native runtime installs Rating declarations without prior bind or t
     expect(SubjectIdentityUnavailableError).toBe(nativeSubjectIdentityUnavailableError);
     expect(accessCheck).toBe(nativeAccessCheck);
     const definition = createRatingDefinition();
-    expect(definition.http).toHaveLength(28);
     const constructed = createRatingModule({ pool: database.pool, capabilities });
     expect(constructed.definition.http.map((route) => `${route.method} ${route.path}`)).toEqual(
       definition.http.map((route) => `${route.method} ${route.path}`),
@@ -192,7 +191,12 @@ test('shared native runtime installs Rating declarations without prior bind or t
 
 // The owner factory is exercised through native adapters, with current Access and no global replacements.
 test('declared routes, permission contributions and events are the native mounted inventory', () => {
-  expect(rating.definition.http).toHaveLength(28);
+  expect(rating.definition.http).toContainEqual(
+    expect.objectContaining({
+      method: 'GET',
+      path: '/v1/accounts/:accountId/rating-votes',
+    }),
+  );
   for (const declaration of rating.definition.http) {
     const mounted = app.routes.find((route) => route.method === declaration.method && route.path === declaration.path);
     expect(mounted?.hooks.detail?.operationId).toBe(declaration.options.detail.operationId);

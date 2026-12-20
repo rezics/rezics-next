@@ -673,7 +673,10 @@ test('keep stays the default and separates MAL zero from a real native zero thro
         ...current,
         currentScoreVote: { units: 0, revision: 4, at: '2026-11-05T12:00:00.000Z' },
       };
-      return { kind: 'vote', value: { kind: 'current', units: 0, revision: 4, at: '2026-11-05T12:00:00.000Z' } };
+      return {
+        kind: 'vote',
+        value: { kind: 'current', audience: 'private', units: 0, revision: 4, at: '2026-11-05T12:00:00.000Z' },
+      };
     },
     async preview() {
       return { kind: 'previewed', id };

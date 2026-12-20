@@ -65,6 +65,9 @@ export function OwnVotesInspection({
                   {entry.question.label}
                 </p>
                 {!selected ? <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p> : null}
+                <p className="text-sm font-medium">
+                  {entry.own.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}
+                </p>
                 {changedAt ? (
                   <p className="text-xs text-muted-foreground sm:text-sm">
                     {m.library_my_ratings_changed()} <time dateTime={entry.own.at}>{changedAt}</time>

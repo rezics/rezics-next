@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
-import { RatingQuestionResponseSchema, RatingVoteResponseSchema } from './vote-response-schemas.ts';
+import { VoteAudienceSchema, RatingQuestionResponseSchema, RatingVoteResponseSchema } from './vote-response-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
@@ -51,7 +51,24 @@ export function OwnVotesPageSchema() {
     ),
   );
 }
-export const OwnVotesPageQuerySchema = t.Object(
-  { cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })) },
-  closed,
-);
+const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
+export const OwnVotesPageQuerySchema = t.Object({ cursor, audience: t.Optional(VoteAudienceSchema) }, closed);
+export const PublicVotesPageQuerySchema = t.Object({ cursor }, closed);
+export function PublicVotesPageSchema() {
+  return memoizedValue(PublicVotesPageSchema, () =>
+    t.Object(
+      {
+        account: t.Object({ accountId: id, handle: t.String({ minLength: 1 }) }, closed),
+        votes: t.Array(
+          t.Object(
+            { subject: SubjectSummarySchema, question: RatingQuestionResponseSchema, units: t.Integer() },
+            closed,
+          ),
+          { maxItems: 20 },
+        ),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  );
+}

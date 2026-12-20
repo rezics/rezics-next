@@ -1,3 +1,4 @@
+import type { RecordAudience } from '../../library/record-audience';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -33,17 +34,20 @@ function matchesVoteObservation(entry: OwnVoteEntry, read: Extract<OwnVoteReadba
     (read.revision > entry.own.revision ||
       (read.revision === entry.own.revision &&
         read.units === entry.own.units &&
+        read.audience === entry.own.audience &&
         Date.parse(read.at) === Date.parse(entry.own.at)))
   );
 }
 
 export function CurrentViewerOwnVotesPage({
   initial,
+  audience,
   cursor,
   invalidAddress = false,
   responseVersion = 0,
 }: {
   initial: OwnVotesRead;
+  audience?: RecordAudience | undefined;
   cursor: string | null;
   invalidAddress?: boolean;
   responseVersion?: number;
@@ -59,6 +63,7 @@ export function CurrentViewerOwnVotesPage({
     invalidAddress,
     !!receipt || pendingCoordinate,
     responseVersion,
+    audience,
   );
   const coordinates = useOwnVotesCoordinates(origin.coordinateAuthority, origin.cursor);
   const confirmMovement = useRef<OwnVotesDepartureControl | null>(null);
@@ -131,7 +136,10 @@ export function CurrentViewerOwnVotesPage({
       try {
         await router.navigate({
           to: '/library/ratings',
-          search: destination.cursor === null ? {} : { cursor: destination.cursor },
+          search: {
+            ...(audience ? { audience } : {}),
+            ...(destination.cursor === null ? {} : { cursor: destination.cursor }),
+          },
         });
         const location = router.state.location;
         const search = location.search as Record<string, unknown>;
@@ -145,7 +153,7 @@ export function CurrentViewerOwnVotesPage({
         confirmMovement.current?.clearNavigation();
       }
     },
-    [origin, coordinates, responseVersion, router],
+    [origin, coordinates, responseVersion, router, audience],
   );
   const heading = useRef<HTMLHeadingElement>(null);
   const [returnResult, setReturnResult] = useState<{
@@ -190,6 +198,7 @@ export function CurrentViewerOwnVotesPage({
     <OwnVotesWorkspace
       key={origin.viewKey}
       state={state}
+      audience={audience}
       page={page}
       cursor={origin.cursor}
       locale={origin.locale}
@@ -218,6 +227,8 @@ const windowLink =
 /** The page state and interaction owner. Stories inject the same command/readback boundary. */
 export function OwnVotesWorkspace({
   state,
+  audience,
+  embedded = false,
   page,
   cursor,
   locale,
@@ -238,6 +249,8 @@ export function OwnVotesWorkspace({
   confirmMovement,
 }: {
   state: OwnVotesRead['state'];
+  audience?: RecordAudience | undefined;
+  embedded?: boolean;
   page: OwnVotesPage | null;
   cursor: string | null;
   locale: string;
@@ -260,6 +273,7 @@ export function OwnVotesWorkspace({
   const [selectedPair, setSelectedPair] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftAudience, setDraftAudience] = useState<RecordAudience>('private');
   const [intent, setIntent] = useState<OwnVoteIntent | null>(null);
   const intentRef = useRef<OwnVoteIntent | null>(null);
   const [feedback, setFeedback] = useState<OwnVoteFeedback | null>(null);
@@ -328,7 +342,8 @@ export function OwnVotesWorkspace({
     feedback?.kind === 'review-pending' ||
     feedback?.kind === 'review-failed' ||
     (awaitingCommand && feedback?.kind === 'review-missing');
-  const dirty = !!activeEntry && editing && draft !== String(activeEntry.own.units);
+  const dirty =
+    !!activeEntry && editing && (draft !== String(activeEntry.own.units) || draftAudience !== activeEntry.own.audience);
   const locked = busy || unresolved;
   const presentationCurrent = () => !retired && isCurrent();
   const selectedCurrent = () =>
@@ -412,7 +427,11 @@ export function OwnVotesWorkspace({
     });
   }
 
-  function removeAfterAcknowledgement(active: OwnVoteIntent, beforeRemoval?: Element | null) {
+  function removeAfterAcknowledgement(
+    active: OwnVoteIntent,
+    beforeRemoval?: Element | null,
+    message?: OwnVoteFeedback,
+  ) {
     const document = workspace.current?.ownerDocument;
     const focused = document?.activeElement;
     // The row and its controls are about to disappear. Leave a different live focus alone.
@@ -424,7 +443,7 @@ export function OwnVotesWorkspace({
     setSelectedPair(null);
     setEditing(false);
     setDraft('');
-    setFeedback({ kind: active.method === 'DELETE' ? 'cleared' : 'review-missing' });
+    setFeedback(message ?? { kind: active.method === 'DELETE' ? 'cleared' : 'review-missing' });
     clearIntent();
   }
 
@@ -449,8 +468,21 @@ export function OwnVotesWorkspace({
       if (result.kind === 'acknowledged') {
         const readback = result.readback;
         if (readback.kind === 'current' && matchesVoteObservation(activeEntry, readback)) {
+          const matchesChange =
+            active.method === 'PUT' &&
+            active.body &&
+            readback.units === active.body.units &&
+            readback.audience === active.body.audience;
+          if (audience && readback.audience !== audience) {
+            removeAfterAcknowledgement(
+              active,
+              beforeRemoval,
+              matchesChange ? { kind: 'saved' } : { kind: 'review-current', value: readback.units },
+            );
+            return;
+          }
           replaceFromReadback(readback, active);
-          if (active.method === 'PUT' && readback.units === active.body?.units) {
+          if (matchesChange) {
             setFeedback({ kind: 'saved' });
             setEditing(false);
             setDraft('');
@@ -487,7 +519,7 @@ export function OwnVotesWorkspace({
   function startIntent(method: 'PUT' | 'DELETE', units?: number, clearTrigger?: HTMLElement) {
     if (!activeEntry || !selectedCurrent() || locked || !originPageContains(activeEntry)) return;
     try {
-      const next = createOwnVoteIntent(page!.viewer.accountId, activeEntry, method, units);
+      const next = createOwnVoteIntent(page!.viewer.accountId, activeEntry, method, units, undefined, draftAudience);
       intentRef.current = next;
       setIntent(next);
       setAwaitingCommand(true);
@@ -522,7 +554,13 @@ export function OwnVotesWorkspace({
       if (!ownsResult()) return;
       setBusy(false);
       if (result.kind === 'current' && matchesVoteObservation(activeEntry, result)) {
-        replaceFromReadback(result, active);
+        // Retain the unresolved intent until its replay settles, even if the current row moved to another tab.
+        if (audience && result.audience !== audience) {
+          if (!wasUncertain) {
+            removeAfterAcknowledgement(active, beforeRemoval, { kind: 'review-current', value: result.units });
+            return;
+          }
+        } else replaceFromReadback(result, active);
         if (!wasUncertain) {
           setFeedback({ kind: 'review-current', value: result.units });
           clearIntent();
@@ -545,11 +583,15 @@ export function OwnVotesWorkspace({
   }
 
   const removalMessage =
-    feedback?.kind === 'cleared'
-      ? m.library_my_ratings_cleared()
-      : feedback?.kind === 'review-missing' && !awaitingCommand
-        ? m.library_my_ratings_review_missing()
-        : null;
+    !selectedPair && feedback?.kind === 'saved'
+      ? m.library_my_ratings_saved()
+      : !selectedPair && feedback?.kind === 'review-current'
+        ? m.library_my_ratings_review_current({ value: String(feedback.value) })
+        : feedback?.kind === 'cleared'
+          ? m.library_my_ratings_cleared()
+          : feedback?.kind === 'review-missing' && !awaitingCommand
+            ? m.library_my_ratings_review_missing()
+            : null;
   const message = (() => {
     if (!indexedPageValid) return m.library_my_ratings_unavailable();
     switch (visibleState) {
@@ -573,11 +615,41 @@ export function OwnVotesWorkspace({
     onNavigate(destination);
   };
 
+  const audienceSearch = audience ? { audience } : {};
+  const Region = embedded ? 'section' : 'main';
   return (
-    <main ref={workspace} className="mx-auto min-w-0 w-full max-w-4xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
-      <PageHeading ref={headingRef} tabIndex={-1}>
-        {m.library_my_ratings_heading()}
-      </PageHeading>
+    <Region
+      ref={workspace}
+      className={
+        embedded
+          ? 'min-w-0 space-y-5 [overflow-wrap:anywhere]'
+          : 'mx-auto min-w-0 w-full max-w-4xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]'
+      }
+    >
+      {!embedded && (
+        <>
+          <PageHeading ref={headingRef} tabIndex={-1}>
+            {m.library_my_ratings_heading()}
+          </PageHeading>
+          <nav aria-label={m.rating_visibility()} className="flex flex-wrap gap-4">
+            {([undefined, 'public', 'private'] as const).map((filter) => (
+              <Link
+                key={filter ?? 'all'}
+                className={filter === audience ? windowLink + ' underline' : windowLink}
+                to="/library/ratings"
+                search={filter ? { audience: filter } : {}}
+                aria-current={filter === audience ? 'page' : undefined}
+              >
+                {filter === 'public'
+                  ? m.library_visibility_public()
+                  : filter === 'private'
+                    ? m.library_visibility_private()
+                    : m.library_state_all()}
+              </Link>
+            ))}
+          </nav>
+        </>
+      )}
       {message ? (
         <section
           className="space-y-3"
@@ -585,12 +657,15 @@ export function OwnVotesWorkspace({
         >
           <p>{message}</p>
           {visibleState === 'unavailable' ? (
-            <Button className="ui-control" onClick={() => void onRefresh()}>{m.library_my_ratings_retry_page()}</Button>
+            <Button className="ui-control" onClick={() => void onRefresh()}>
+              {m.library_my_ratings_retry_page()}
+            </Button>
           ) : null}
           {visibleState === 'invalid-cursor' && firstAvailable ? (
             <Link
               className={windowLink}
               to="/library/ratings"
+              search={audienceSearch}
               onClick={(event: MouseEvent<HTMLAnchorElement>) => navigateLink(event, { kind: 'first', cursor: null })}
             >
               {m.library_my_ratings_first()}
@@ -630,6 +705,8 @@ export function OwnVotesWorkspace({
                     locale={locale}
                     editing={editing}
                     draft={draft}
+                    audience={draftAudience}
+                    onAudience={setDraftAudience}
                     locked={locked}
                     busy={busy}
                     feedback={feedback}
@@ -640,6 +717,7 @@ export function OwnVotesWorkspace({
                     }
                     onEdit={() => {
                       setDraft(String(activeEntry.own.units));
+                      setDraftAudience(activeEntry.own.audience);
                       setEditing(true);
                       setFeedback(null);
                     }}
@@ -679,6 +757,7 @@ export function OwnVotesWorkspace({
               <Link
                 className={windowLink}
                 to="/library/ratings"
+                search={audienceSearch}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => navigateLink(event, { kind: 'first', cursor: null })}
               >
                 {m.library_my_ratings_first()}
@@ -688,7 +767,7 @@ export function OwnVotesWorkspace({
               <Link
                 className={windowLink}
                 to="/library/ratings"
-                search={previousCursor === null ? {} : { cursor: previousCursor }}
+                search={previousCursor === null ? audienceSearch : { ...audienceSearch, cursor: previousCursor }}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) =>
                   navigateLink(event, { kind: 'previous', cursor: previousCursor })
                 }
@@ -700,7 +779,7 @@ export function OwnVotesWorkspace({
               <Link
                 className={windowLink}
                 to="/library/ratings"
-                search={{ cursor: visiblePage.next }}
+                search={{ ...audienceSearch, cursor: visiblePage.next }}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) =>
                   navigateLink(event, { kind: 'continue', cursor: visiblePage.next! })
                 }
@@ -722,6 +801,6 @@ export function OwnVotesWorkspace({
         onLeave={retire}
         confirmMovement={departure}
       />
-    </main>
+    </Region>
   );
 }

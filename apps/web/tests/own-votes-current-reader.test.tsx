@@ -85,7 +85,7 @@ function row(sourceTarget = target): OwnVoteEntry {
       grain: 'work',
       scale: { min: 0, max: 20, displayStep: 2 },
     },
-    own: { units: 0, revision: 4, at: '2026-10-01T00:00:00.000Z' },
+    own: { audience: 'private', units: 0, revision: 4, at: '2026-10-01T00:00:00.000Z' },
     actions: { state: 'editable', put: path, clear: path, readback: path },
   };
 }
@@ -872,8 +872,10 @@ test('ownVotesQuery still isolates current viewer, cursor, locale, exposure and 
     ownVotesQuery('reader-a', cursor, 'ja', 'exposure-a', () => true),
     ownVotesQuery('reader-a', cursor, 'en', 'exposure-b', () => true),
     ownVotesQuery('reader-a', cursor, 'en', 'exposure-a', () => false),
+    ownVotesQuery('reader-a', cursor, 'en', 'exposure-a', () => true, undefined, 'public'),
+    ownVotesQuery('reader-a', cursor, 'en', 'exposure-a', () => true, undefined, 'private'),
   ];
-  expect(new Set([first, ...variants].map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(5);
+  expect(new Set([first, ...variants].map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(7);
   expect(first.queryKey).toContain(cursor);
   expect(first).toMatchObject({
     gcTime: 0,

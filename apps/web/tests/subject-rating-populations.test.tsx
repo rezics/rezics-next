@@ -205,7 +205,8 @@ const native = createKernelClient('https://kernel.test', {
     if (url.pathname === '/v1/platform/exposure') return Response.json({ admitted: [] });
     if (url.pathname === `/v1/accounts/${preparedReader}/preferences`)
       return Response.json({ spoilerLevel: 0, suitability: 'blur', version: 1 });
-    if (url.pathname.endsWith('/vote')) return Response.json({ units: 17, revision: 1, at: '2026-11-01T00:00:00Z' });
+    if (url.pathname.endsWith('/vote'))
+      return Response.json({ units: 17, audience: 'private', revision: 1, at: '2026-11-01T00:00:00Z' });
     // Unrelated page regions retain their ordinary unavailable states; no ratings or reader helper is substituted.
     return Response.json({ code: 'not_found' }, { status: 404 });
   },

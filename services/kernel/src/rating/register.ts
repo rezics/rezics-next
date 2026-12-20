@@ -35,7 +35,13 @@ export type {
   OwnCountedVoteRow,
   StandardRatingMeasurement,
 } from './own-votes-counted.ts';
-export { OwnVoteActionsSchema, OwnVotesPageSchema, OwnVotesPageQuerySchema } from './own-votes-schemas.ts';
+export {
+  OwnVoteActionsSchema,
+  OwnVotesPageSchema,
+  OwnVotesPageQuerySchema,
+  PublicVotesPageQuerySchema,
+  PublicVotesPageSchema,
+} from './own-votes-schemas.ts';
 export { createSourceClassificationProducer, SOURCE_CLASSIFICATION_WRITE_ACTION } from './source-classification.ts';
 export type {
   SourceClassificationProducer,

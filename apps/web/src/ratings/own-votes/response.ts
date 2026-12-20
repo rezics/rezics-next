@@ -91,6 +91,7 @@ const actions = Type.Union([
 ]);
 const vote = Type.Object(
   {
+    audience: Type.Union([Type.Literal('public'), Type.Literal('private')]),
     units: Type.Integer(),
     revision,
     at: Type.String({ format: 'date-time' }),

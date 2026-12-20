@@ -5,6 +5,13 @@
 summary is opened through the localized Subject route; the native `subjectHref` is never used as a browser URL.
 Public figures, source statistics and Library membership do not come from this inventory.
 
+All, Public and Private use native audience selection with separate cursors. The owner’s Ratings tab in
+Library records uses the same reader, editor and exact-key readback. An editable vote shows its saved
+visibility. Save sends the new audience, units and expected revision together. A change that moves a row out
+of the current selection removes it without refilling the window. A filtered page never seeds a different
+audience. Public profile links always use the anonymous account endpoint, even for the account holder.
+Only a current public handle and disclosed ratings are shown there. Each public vote links to its Subject.
+
 The personal navigation contribution places My ratings before Consumption history, preserving existing import
 positions. The shared shell remains the navigation renderer.
 
@@ -16,7 +23,7 @@ readback. Do not broaden the Subject assessment writer.
 
 The page renders at most twenty original keys in native question/Subject order and keeps the opaque cursor byte for
 byte. An empty page with a continuation remains a continuation. It does not accumulate pages, refill after clear,
-search, sort, filter or infer a total. A same-key update retains its position; a clear removes only that visible row.
+search, sort, filter locally or infer a total. A same-key update retains its position; a clear removes only that visible row.
 The next page is always a fresh native request. A dependency failure exposes an explicit retry at the identical
 opaque cursor, even when no successful read remains. Signed-out/revoked access, unavailable dependencies, empty
 terminal pages and concealed empty pages with continuation have separate outcomes.

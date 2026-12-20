@@ -25,7 +25,7 @@ function row(
       grain: 'work',
       scale: { min: 0, max: 20, displayStep: 2 },
     },
-    own: { units: 0, revision: 3, at: '2026-10-01T00:00:00.000Z' },
+    own: { audience: 'private', units: 0, revision: 3, at: '2026-10-01T00:00:00.000Z' },
     actions,
   };
 }
@@ -75,7 +75,7 @@ test('a fresh exact inventory read cannot acknowledge or replace an uncertain or
         vote: {
           get: async () => {
             expect(`${id}/${question}`).toBe(`${targetId}/${questionId}`);
-            return { status: 200, data: { units: 0, revision: 9, at: '2026-11-01T00:00:00.000Z' } };
+            return { status: 200, data: { audience: 'public', units: 0, revision: 9, at: '2026-11-01T00:00:00.000Z' } };
           },
         },
       }),
@@ -83,6 +83,7 @@ test('a fresh exact inventory read cannot acknowledge or replace an uncertain or
   } as unknown as KernelClient;
   expect(await readOriginalOwnVote(client, 'Bearer test', targetId, questionId, 'REVIEW')).toEqual({
     kind: 'current',
+    audience: 'public',
     units: 0,
     revision: 9,
     at: '2026-11-01T00:00:00.000Z',

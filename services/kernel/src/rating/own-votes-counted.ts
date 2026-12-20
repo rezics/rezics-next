@@ -115,6 +115,7 @@ export type OwnCountedVotePrepareResult =
     }>;
 
 export type OwnCountedVoteRow = Readonly<{
+  audience: 'public' | 'private';
   countingTargetId: string;
   originalTargetId: string;
   units: number | null;
@@ -439,6 +440,7 @@ async function readRows(
     return {
       countingTargetId: row.countingTargetId,
       originalTargetId: row.originalTargetId,
+      audience: row.audience === 'public' ? 'public' : 'private',
       units,
       revision,
       countedRevision,

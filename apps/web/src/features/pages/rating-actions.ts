@@ -1,3 +1,4 @@
+import type { RecordAudience } from '../../library/record-audience';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -19,6 +20,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 function validateChange(input: unknown): {
   subjectId: string;
   units: number | null;
+  audience?: RecordAudience;
+  expectedRevision?: number | null;
   idempotencyKey: string;
   expectedReader: string;
 } {
@@ -28,6 +31,11 @@ function validateChange(input: unknown): {
     typeof value.subjectId !== 'string' ||
     !uuid.test(value.subjectId) ||
     (value.units !== null && (typeof value.units !== 'number' || !Number.isSafeInteger(value.units))) ||
+    (value.audience !== undefined && value.audience !== 'public' && value.audience !== 'private') ||
+    (value.expectedRevision != null &&
+      (typeof value.expectedRevision !== 'number' ||
+        !Number.isSafeInteger(value.expectedRevision) ||
+        value.expectedRevision < 1)) ||
     typeof value.idempotencyKey !== 'string' ||
     !uuid.test(value.idempotencyKey) ||
     typeof value.expectedReader !== 'string' ||
@@ -58,6 +66,8 @@ export async function writeSubjectRatingForCurrentReader(
       questionId: QUESTION,
       authorization,
       units: input.units,
+      ...(input.audience ? { audience: input.audience } : {}),
+      ...(input.expectedRevision === undefined ? {} : { expectedRevision: input.expectedRevision }),
       idempotencyKey: input.idempotencyKey,
       ...(question
         ? {
@@ -168,12 +178,18 @@ export async function postSubjectRatingForm(
   }
   const authorization = viewerCredential(sessionRequest);
   if (!authorization) return 'signed-out';
-  return writeOwnRating(client, path[1]!, authorization, units, crypto.randomUUID());
+  const audiences = fields.getAll('audience');
+  const audience = audiences[0] || undefined;
+  if (audiences.length > 1 || (audience !== undefined && audience !== 'private' && audience !== 'public'))
+    return 'rejected';
+  return writeOwnRating(client, path[1]!, authorization, units, crypto.randomUUID(), audience);
 }
 
 export type QuestionBoundRatingInput = ExpectedReader & {
   subjectId: string;
   units: number | null;
+  audience?: RecordAudience;
+  expectedRevision?: number | null;
   idempotencyKey: string;
   question: {
     id: string;

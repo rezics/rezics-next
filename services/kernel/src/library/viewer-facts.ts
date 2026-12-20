@@ -347,6 +347,7 @@ export async function readViewerFacts(
                   questionId: question.id,
                   questionRevision: question.revision,
                   units: own.units,
+                  audience: own.audience,
                   revision: own.revision,
                 } as const);
           })();

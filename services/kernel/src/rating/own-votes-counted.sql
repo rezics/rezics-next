@@ -1,5 +1,6 @@
 SELECT selected.counted_target_id AS "countingTargetId",
        own.target_id AS "originalTargetId",
+       own.audience,
        own.units,
        own.revision,
        own.counted_revision AS "countedRevision",
@@ -7,7 +8,7 @@ SELECT selected.counted_target_id AS "countingTargetId",
        own.transaction_id AS "transactionId"
 FROM unnest(:counted_target_ids::uuid[]) AS selected(counted_target_id)
 JOIN LATERAL (
-  SELECT target_id, units, revision, counted_revision, changed_at, transaction_id
+  SELECT target_id, audience, units, revision, counted_revision, changed_at, transaction_id
   FROM rating.vote
   WHERE route = :route::integer
     AND voter_id = :voter_id::uuid

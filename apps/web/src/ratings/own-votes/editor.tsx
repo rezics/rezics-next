@@ -1,5 +1,6 @@
 import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { RecordAudienceField, type RecordAudience } from '../../library/record-audience';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -37,6 +38,8 @@ export function OwnVoteEditor({
   locale,
   editing,
   draft,
+  audience,
+  onAudience,
   locked,
   busy,
   canRetry,
@@ -53,6 +56,8 @@ export function OwnVoteEditor({
   locale: string;
   editing: boolean;
   draft: string;
+  audience: RecordAudience;
+  onAudience: (value: RecordAudience) => void;
   locked: boolean;
   busy: boolean;
   canRetry: boolean;
@@ -84,10 +89,7 @@ export function OwnVoteEditor({
   }, [editing]);
   const comparison =
     !busy &&
-    (!feedback ||
-      feedback.kind === 'saved' ||
-      feedback.kind === 'review-current' ||
-      feedback.kind === 'review-pending')
+    (!feedback || feedback.kind === 'saved' || feedback.kind === 'review-current' || feedback.kind === 'review-pending')
       ? ownVoteReviewComparison(entry, locale)
       : null;
   const parsedDraft = draft === '' ? Number.NaN : Number(draft);
@@ -145,21 +147,12 @@ export function OwnVoteEditor({
               onChange={(event) => onDraft(event.currentTarget.value)}
             />
           </label>
+          <RecordAudienceField value={audience} onChange={onAudience} disabled={locked || busy} />
           <div className="flex flex-wrap gap-2">
-            <Button
-              className="ui-control"
-              disabled={locked || busy || !validDraft}
-              type="submit"
-            >
+            <Button className="ui-control" disabled={locked || busy || !validDraft} type="submit">
               {m.library_my_ratings_save()}
             </Button>
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={locked || busy}
-              type="button"
-              onClick={onCancel}
-            >
+            <Button className="ui-control" variant="outline" disabled={locked || busy} type="button" onClick={onCancel}>
               {m.library_my_ratings_cancel()}
             </Button>
           </div>
@@ -172,12 +165,7 @@ export function OwnVoteEditor({
       ) : (
         <div className="flex flex-wrap gap-2">
           {editable ? (
-            <Button
-              ref={edit}
-              className="ui-control"
-              disabled={locked || busy}
-              onClick={onEdit}
-            >
+            <Button ref={edit} className="ui-control" disabled={locked || busy} onClick={onEdit}>
               {m.library_my_ratings_edit()}
             </Button>
           ) : null}
@@ -201,21 +189,12 @@ export function OwnVoteEditor({
       ) ? (
         <div className="flex flex-wrap gap-2">
           {canRetry ? (
-            <Button
-              className="ui-control"
-              disabled={busy}
-              onClick={onRetry}
-            >
+            <Button className="ui-control" disabled={busy} onClick={onRetry}>
               {m.library_my_ratings_retry_original()}
             </Button>
           ) : null}
           {isAdmittedVoteAction(entry, entry.actions, 'GET') ? (
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={busy}
-              onClick={onReview}
-            >
+            <Button className="ui-control" variant="outline" disabled={busy} onClick={onReview}>
               {m.library_my_ratings_review_original()}
             </Button>
           ) : null}
@@ -236,9 +215,7 @@ export function OwnVoteEditor({
             <AlertDialogDescription>{m.library_my_ratings_confirm_clear_text()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control">
-              {m.library_my_ratings_cancel()}
-            </AlertDialogCancel>
+            <AlertDialogCancel className="ui-control">{m.library_my_ratings_cancel()}</AlertDialogCancel>
             <AlertDialogAction
               className="ui-control"
               onClick={(event) => {

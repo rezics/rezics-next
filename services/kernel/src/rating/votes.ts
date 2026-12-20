@@ -79,7 +79,10 @@ export type RatingQuestion = RatingQuestionScale & {
   lifecycleRevision: number;
 };
 
+export type VoteAudience = 'public' | 'private';
+
 export type Vote = {
+  audience: VoteAudience;
   voterId: string;
   questionId: string;
   targetId: string;
@@ -90,6 +93,8 @@ export type Vote = {
 };
 
 export type PutVoteInput = {
+  audience?: VoteAudience;
+  expectedRevision?: number | null;
   questionId: string;
   targetId: string;
   units: number | null;
@@ -180,6 +185,7 @@ function asVote(row: VoteRow): Vote {
   if (row.changedAt === null) throw new Error('Rating vote has no change time');
   return {
     voterId: row.voterId,
+    audience: row.audience === 'public' ? 'public' : 'private',
     questionId: row.questionId,
     targetId: row.targetId,
     units: row.units === null ? null : Number(row.units),
@@ -292,6 +298,11 @@ function normalizePutVoteInput(input: PutVoteInput, participant: IdentityRatingC
     throw new VoteInvalidError('vote');
   if (input.units !== null && typeof input.units !== 'number') throw new VoteInvalidError('units');
 
+  if (input.audience !== undefined && input.audience !== 'public' && input.audience !== 'private')
+    throw new VoteInvalidError('audience');
+  if (input.expectedRevision != null && (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 1))
+    throw new VoteInvalidError('expectedRevision');
+
   let observation: VoteObservation | undefined;
   if (input.observation !== undefined) {
     try {
@@ -324,6 +335,8 @@ function normalizePutVoteInput(input: PutVoteInput, participant: IdentityRatingC
       questionId: input.questionId,
       targetId: input.targetId,
       units: input.units,
+      ...(input.audience === undefined ? {} : { audience: input.audience }),
+      ...(input.expectedRevision === undefined ? {} : { expectedRevision: input.expectedRevision }),
       ...(guard ? { guard } : {}),
       ...(observation ? { observation } : {}),
     },
@@ -527,11 +540,19 @@ export function createVoteCommands(config: Dependencies) {
           }
           const previous = previousRow ? asVote(previousRow) : null;
           const isAlreadyCurrent = previousRow?.countedTarget === resolved.subjectId;
-          if (observation?.ownVoteRevision !== undefined) {
+          const audience =
+            input.units === null
+              ? 'private'
+              : (input.audience ??
+                (countedRow?.units != null && countedRow.audience === 'public' ? 'public' : 'private'));
+          if (input.expectedRevision !== undefined && input.targetId !== resolved.subjectId)
+            throw new VoteReviewStaleError('subject_changed');
+          if (observation?.ownVoteRevision !== undefined || input.expectedRevision !== undefined) {
             // GET observes the exact target. Never displace a vote counted here from a different original.
             const visibleRevision = previous && previous.units !== null ? previous.revision : null;
             if (
-              observation.ownVoteRevision !== visibleRevision ||
+              (input.expectedRevision !== undefined && input.expectedRevision !== visibleRevision) ||
+              (observation?.ownVoteRevision !== undefined && observation.ownVoteRevision !== visibleRevision) ||
               (countedRow && countedRow.targetId !== resolved.subjectId) ||
               (previous && previous.units !== null && !isAlreadyCurrent)
             )
@@ -539,7 +560,7 @@ export function createVoteCommands(config: Dependencies) {
           }
           if (
             (!previous && !countedRow && input.units === null) ||
-            (isAlreadyCurrent && previous?.units === input.units)
+            (isAlreadyCurrent && previous !== null && previous.units === input.units && previous.audience === audience)
           )
             throw new VoteUnchanged(previous);
 
@@ -593,8 +614,11 @@ export function createVoteCommands(config: Dependencies) {
             countedRevision = nextCountedRevision;
           } else if (countedRow) countedRevision = Number(countedRow.countedRevision) + 1;
 
+          // Visibility alone must never reorder two accounts competing for one controller's latest score.
+          const audienceOnly = isAlreadyCurrent && previous?.units === input.units;
           if (previousRow) {
             nextRow = await voteUpdate.run(tx, {
+              audience_only: audienceOnly,
               route,
               voter_id: owner.accountId,
               question_id: question.id,
@@ -602,6 +626,7 @@ export function createVoteCommands(config: Dependencies) {
               revision: previousRow.revision,
               counted_target: resolved.subjectId,
               counted_revision: countedRevision,
+              audience,
               units: input.units,
               changed_at: time,
               transaction_id: command.transactionId,
@@ -614,6 +639,7 @@ export function createVoteCommands(config: Dependencies) {
               target_id: resolved.subjectId,
               counted_target: resolved.subjectId,
               counted_revision: countedRevision,
+              audience,
               units: input.units,
               changed_at: time,
               transaction_id: command.transactionId,
@@ -621,6 +647,19 @@ export function createVoteCommands(config: Dependencies) {
           }
           if (!nextRow) throw new Error('Rating vote changed while its row was locked');
           const vote = asVote(nextRow);
+          if (audienceOnly) {
+            events.push({
+              type: 'com.rezics.rating.vote.audience-changed.v1',
+              subject: owner.accountId,
+              data: {
+                voterId: owner.accountId,
+                questionId: question.id,
+                targetId: resolved.subjectId,
+                revision: vote.revision,
+              },
+            });
+            return { value: vote, events };
+          }
           const populations = await readVotePopulations(tx, {
             route,
             voterId: owner.accountId,

@@ -583,6 +583,7 @@ const typed = [
   'DELETE /v1/subjects/:id/ratings/:questionId/vote',
   'GET /v1/subjects/:id/ratings/:questionId/vote',
   'GET /v1/me/rating-votes',
+  'GET /v1/accounts/:accountId/rating-votes',
   'PUT /v1/subjects/:id/classification-associations/:associationId/assessment',
   'DELETE /v1/subjects/:id/classification-associations/:associationId/assessment',
   'GET /v1/subjects/:id/classification-associations/:associationId/assessment',

@@ -391,6 +391,7 @@ const viewerVote = v.variant('state', [
     state: v.literal('present'),
     questionId: resourceId,
     questionRevision: v.pipe(v.number(), v.integer(), v.minValue(1)),
+    audience: v.picklist(['private', 'public']),
     units: v.pipe(v.number(), v.integer()),
     revision: v.pipe(v.number(), v.integer(), v.minValue(1)),
   }),

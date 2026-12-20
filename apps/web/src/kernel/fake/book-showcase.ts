@@ -123,12 +123,12 @@ function bookHistory() {
 }
 
 function createBookVisit(scenario: BookScenario) {
-  const votes = new Map<string, { units: number; revision: number }>();
+  const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
   const libraryEntries = new Map<string, { state: string; revision: number }>();
   const history = scenario === 'entry-history' ? bookHistory() : undefined;
   if (scenario !== 'sparse')
     for (const { id } of [book, bookLong]) {
-      votes.set(id, { units: 17, revision: 1 });
+      votes.set(id, { units: 17, audience: 'private', revision: 1 });
       const latest = id === book.id ? history?.changes[0] : undefined;
       libraryEntries.set(id, { state: latest?.afterState ?? recordedBookState(1)!, revision: latest?.revision ?? 1 });
     }
@@ -634,8 +634,12 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (visit.scenario === 'limited' && request.method !== 'GET') return { status: 403, code: 'forbidden' };
   if (request.method === 'PUT') {
-    const { units } = (await request.json()) as { units: number };
-    votes.set(id!, { units, revision: (votes.get(id!)?.revision ?? 0) + 1 });
+    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
+    votes.set(id!, {
+      units,
+      audience: audience ?? votes.get(id!)?.audience ?? 'private',
+      revision: (votes.get(id!)?.revision ?? 0) + 1,
+    });
   }
   if (request.method === 'DELETE') {
     votes.delete(id!);

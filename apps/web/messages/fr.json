@@ -8561,7 +8561,7 @@
   "library_my_ratings_confirm_clear_text": "Cela efface votre réponse pour l’œuvre et la question d’origine affichées ci-dessus.",
   "library_my_ratings_confirm_clear_title": "Effacer cette réponse ?",
   "library_my_ratings_continue": "Continuer vers la page suivante",
-  "library_my_ratings_denied": "Vous n’avez actuellement pas accès à ces évaluations privées.",
+  "library_my_ratings_denied": "Vous n’avez actuellement pas accès à ces notes.",
   "library_my_ratings_departure_description": "Votre brouillon non enregistré sera supprimé si vous partez.",
   "library_my_ratings_departure_locked": "Vérifiez le résultat exact de cette demande avant de partir.",
   "library_my_ratings_departure_title": "Quitter cette évaluation ?",
@@ -8577,7 +8577,7 @@
   "library_my_ratings_nav": "Mes évaluations",
   "library_my_ratings_original_key": "Œuvre et question d’origine",
   "library_my_ratings_page_order": "Jusqu’à 20 réponses par page, dans l’ordre des questions et des sujets.",
-  "library_my_ratings_preparing": "Préparation de vos évaluations privées…",
+  "library_my_ratings_preparing": "Préparation de vos notes…",
   "library_my_ratings_previous": "Page précédente des évaluations",
   "library_my_ratings_read_only": "Vous pouvez lire cette réponse, mais sa modification ou sa vérification est actuellement indisponible. Vous pouvez toujours ouvrir l’œuvre.",
   "library_my_ratings_readback_unavailable": "La demande a été acceptée, mais la réponse exacte n’a pas pu être confirmée. Vérifiez la réponse d’origine avant toute autre action.",
@@ -15905,7 +15905,7 @@
   "thread_post_withheld": "Retenu en réponse à un avis de modération.",
   "thread_posts_empty": "Il n’y a pas encore de publication dans ce fil.",
   "thread_posts_heading": "Publications",
-  "thread_provenance_current_vote": "Votre note privée actuelle",
+  "thread_provenance_current_vote": "Votre note actuelle",
   "thread_provenance_heading": "Détails de la révision",
   "thread_provenance_rating": "Note lors de la rédaction",
   "thread_provenance_subject_reference": "ID du sujet : {id}",
@@ -16608,5 +16608,9 @@
   "zones_owner_unlisted": "Non répertoriée",
   "zones_owner_unnamed": "Zone sans nom",
   "zones_owner_views": "Listes des Zones",
-  "zones_owner_working": "Enregistrement…"
+  "zones_owner_working": "Enregistrement…",
+  "rating_visibility": "Visibilité de la note",
+  "rating_keep_visibility": "Conserver la visibilité actuelle (privée pour les nouvelles notes)",
+  "rating_public_loading": "Chargement des notes publiques…",
+  "rating_public_unavailable": "Les notes publiques sont indisponibles."
 }

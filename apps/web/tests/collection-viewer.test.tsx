@@ -52,7 +52,7 @@ const facts: CollectionViewerFacts = {
         entryState: 'in_progress',
         revision: 7,
       },
-      vote: { state: 'present', questionId, questionRevision: 1, units: 14, revision: 9 },
+      vote: { state: 'present', questionId, questionRevision: 1, audience: 'private' as const, units: 14, revision: 9 },
     },
     {
       rowKey: memberIds[1]!,

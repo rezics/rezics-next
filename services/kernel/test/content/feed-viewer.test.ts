@@ -53,7 +53,7 @@ test('Home keeps native private states, duplicate occurrence keys and independen
           entry: index === 0 ? { state: 'absent' } : { state: 'unavailable', reason: 'scope' },
           vote:
             index === 0
-              ? { state: 'present', questionId, questionRevision: 1, units: 0, revision: 1 }
+              ? { state: 'present', questionId, questionRevision: 1, units: 0, audience: 'private', revision: 1 }
               : { state: 'absent', questionId, questionRevision: 1 },
           actions: { state: 'current', allowed: [] },
         })),

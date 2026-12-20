@@ -59,7 +59,7 @@ export type GameShowcaseState =
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number }>();
-const votes = new Map<string, { units: number; revision: number }>();
+const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
 type SubjectReaction = (typeof subjectReactionKinds)[number];
 const reactions = new Map<string, SubjectReaction>();
 const reactionSummary = (id: string) => {
@@ -82,7 +82,7 @@ export function selectGameShowcase(state: GameShowcaseState = 'rich') {
   reactions.clear();
   if (state !== 'sparse') {
     entries.set(game.id, { state: gameEntryState(1), revision: 1 });
-    votes.set(game.id, { units: 17, revision: 1 });
+    votes.set(game.id, { units: 17, audience: 'private', revision: 1 });
   }
 }
 let fixturePreferences: 'blur' | 'show' | undefined;
@@ -442,8 +442,12 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   if (!isGameShowcase(id)) return;
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (request.method === 'PUT') {
-    const { units } = (await request.json()) as { units: number };
-    votes.set(id, { units, revision: (votes.get(id)?.revision ?? 0) + 1 });
+    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
+    votes.set(id, {
+      units,
+      audience: audience ?? votes.get(id)?.audience ?? 'private',
+      revision: (votes.get(id)?.revision ?? 0) + 1,
+    });
   } else if (request.method === 'DELETE') {
     votes.delete(id);
     return { status: 204 };

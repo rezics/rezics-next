@@ -118,7 +118,10 @@ function makePort(navigation?: NavigationState): MalImportPort {
       return { kind: 'question', question };
     },
     async readVote() {
-      return { kind: 'vote', value: { kind: 'current', units: 0, revision: 3, at: '2026-10-01T12:00:00.000Z' } };
+      return {
+        kind: 'vote',
+        value: { kind: 'current', audience: 'private', units: 0, revision: 3, at: '2026-10-01T12:00:00.000Z' },
+      };
     },
     async review(command) {
       const input = command.input;

@@ -36,7 +36,10 @@ const imported: Statistic = {
   asOf: '2025-01-01',
 };
 
-type VoteResponse = { status: number; data?: { units: number } | null };
+type VoteResponse = {
+  status: number;
+  data?: { units: number; audience: 'private' | 'public'; revision: number } | null;
+};
 function client(
   figures: Figure[],
   statistics: Statistic[] = [],
@@ -136,7 +139,7 @@ test('imported scores show after the native figures with their source, own scale
 test('public rating acquisition never consumes membership choices or an own vote, which has its separate native reader', async () => {
   const fake = client([figure(GLOBAL, 0), ...realms.map(({ id }) => figure(id, 8, { mean: 15, histogram }))], [], {
     status: 200,
-    data: { units: 17 },
+    data: { units: 17, audience: 'public', revision: 4 },
   });
   const data = await readRatings(fake.client, subjectId);
   const html = render(data);
@@ -151,7 +154,7 @@ test('public rating acquisition never consumes membership choices or an own vote
     {},
     subjectId,
   );
-  expect(own).toMatchObject({ kind: 'ready', units: 17 });
+  expect(own).toMatchObject({ kind: 'ready', units: 17, audience: 'public', revision: 4 });
   expect(fake.calls.vote).toHaveLength(1);
 });
 

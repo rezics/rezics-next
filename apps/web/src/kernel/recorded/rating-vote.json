@@ -1,5 +1,6 @@
 {
   "status": 200,
+  "audience": "private",
   "units": 16,
   "revision": 4,
   "at": "2026-10-25T18:22:28.427Z"

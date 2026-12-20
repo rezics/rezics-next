@@ -8561,7 +8561,7 @@
   "library_my_ratings_confirm_clear_text": "上に表示された、元の作品と質問への回答を消去します。",
   "library_my_ratings_confirm_clear_title": "この回答を消去しますか？",
   "library_my_ratings_continue": "次のページへ",
-  "library_my_ratings_denied": "現在、これらの非公開の評価にはアクセスできません。",
+  "library_my_ratings_denied": "現在、これらの評価にはアクセスできません。",
   "library_my_ratings_departure_description": "離れると未保存の下書きは破棄されます。",
   "library_my_ratings_departure_locked": "このリクエストは、まだ処理中の可能性があります。離れる前に、正確な結果を確認してください。",
   "library_my_ratings_departure_title": "この評価を離れますか？",
@@ -8577,7 +8577,7 @@
   "library_my_ratings_nav": "自分の評価",
   "library_my_ratings_original_key": "元の作品と質問",
   "library_my_ratings_page_order": "1ページ最大20件。質問とSubjectの順に表示します。",
-  "library_my_ratings_preparing": "非公開の評価を準備しています…",
+  "library_my_ratings_preparing": "あなたの評価を準備しています…",
   "library_my_ratings_previous": "前の評価ページ",
   "library_my_ratings_read_only": "この回答は読めますが、変更や確認は現在できません。作品は引き続き開けます。",
   "library_my_ratings_readback_unavailable": "リクエストは受け付けられましたが、正確な回答は確認できませんでした。再度操作する前に、元の回答を確認してください。",
@@ -15905,7 +15905,7 @@
   "thread_post_withheld": "この投稿はモデレーション通知により非表示です。",
   "thread_posts_empty": "このスレッドにはまだ投稿がありません。",
   "thread_posts_heading": "投稿",
-  "thread_provenance_current_vote": "現在の非公開評価",
+  "thread_provenance_current_vote": "あなたの現在の評価",
   "thread_provenance_heading": "改訂の詳細",
   "thread_provenance_rating": "執筆時の評価",
   "thread_provenance_subject_reference": "対象ID：{id}",
@@ -16608,5 +16608,9 @@
   "zones_owner_unlisted": "限定公開",
   "zones_owner_unnamed": "名前のない Zone",
   "zones_owner_views": "Zone の一覧",
-  "zones_owner_working": "保存中…"
+  "zones_owner_working": "保存中…",
+  "rating_visibility": "評価の公開範囲",
+  "rating_keep_visibility": "現在の公開範囲を維持（新規は非公開）",
+  "rating_public_loading": "公開評価を読み込んでいます…",
+  "rating_public_unavailable": "公開評価を表示できません。"
 }

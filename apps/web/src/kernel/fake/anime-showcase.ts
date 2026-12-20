@@ -53,7 +53,7 @@ let scenario: AnimeScenario | undefined;
 let failureShown = false;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
 const entries = new Map<string, { state: string; revision: number }>();
-const votes = new Map<string, { units: number; revision: number }>();
+const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
 type ProgressState = {
   amount: string | null;
   revision: number;
@@ -104,7 +104,7 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   if (!scenario) return;
   for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
     entries.set(id, { state: activeState(id)!, revision: 1 });
-    votes.set(id, { units: 17, revision: 1 });
+    votes.set(id, { units: 17, audience: 'private', revision: 1 });
     if (id !== animeSpecial.id) progress.set(id, { amount: '3', revision: 1, state: 'active', completedAt: null });
   }
 }
@@ -398,8 +398,12 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   if (!isAnimeShowcase(id)) return;
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (request.method === 'PUT') {
-    const body = (await request.json()) as { units: number };
-    votes.set(id, { units: body.units, revision: (votes.get(id)?.revision ?? 0) + 1 });
+    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
+    votes.set(id, {
+      units,
+      audience: audience ?? votes.get(id)?.audience ?? 'private',
+      revision: (votes.get(id)?.revision ?? 0) + 1,
+    });
   }
   if (request.method === 'DELETE') {
     votes.delete(id);

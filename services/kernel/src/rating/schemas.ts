@@ -1,6 +1,10 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
-import { RatingQuestionLifecycleSchema, RatingQuestionResponseSchema } from './vote-response-schemas.ts';
+import {
+  VoteAudienceSchema,
+  RatingQuestionLifecycleSchema,
+  RatingQuestionResponseSchema,
+} from './vote-response-schemas.ts';
 export { RatingQuestionResponseSchema, RatingVoteResponseSchema } from './vote-response-schemas.ts';
 import { SourceFiguresSchema } from './source-figures.ts';
 import { SourceFenceQuerySchema } from '../content/source-fence-schemas.ts';
@@ -20,7 +24,18 @@ export {
 } from './question-management-schemas.ts';
 
 export function RatingVoteInputSchema() {
-  return memoizedValue(RatingVoteInputSchema, () => strictContentSchema(t.Object({ units: t.Integer() }, closed)));
+  return memoizedValue(RatingVoteInputSchema, () =>
+    strictContentSchema(
+      t.Object(
+        {
+          units: t.Integer(),
+          audience: t.Optional(VoteAudienceSchema),
+          expectedRevision: t.Optional(t.Union([t.Integer({ minimum: 1, maximum: 2_147_483_647 }), t.Null()])),
+        },
+        closed,
+      ),
+    ),
+  );
 }
 
 export function ClassificationBallotInputSchema() {
