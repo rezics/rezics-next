@@ -53,7 +53,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<Result> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    await prepareSession(request, env as Partial<SessionEnv>);
+    if (await prepareSession(request, env as Partial<SessionEnv>)) throw new Error('Library reader changed');
     const authorization = viewerCredential(request);
     if ((sessionSubject(request) ?? null) !== data.viewer || (!data.accountId && (!authorization || !data.viewer)))
       throw new Error('Library reader changed');
@@ -66,7 +66,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
       ...(data.profileId ? { profileId: data.profileId } : {}),
     };
     const options = {
-      headers: authorization ? { authorization } : {},
+      headers: !data.accountId && authorization ? { authorization } : {},
       fetch: { signal: request.signal, cache: 'no-store' as const, redirect: 'manual' as const },
     };
     const result = data.accountId
@@ -80,7 +80,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
     const records: RecordRow[] = result.data.records.map((row) => {
       if (
         (data.audience !== 'all' && row.audience !== data.audience) ||
-        (data.accountId && (!row.subject || !row.state || row.revision !== undefined))
+        (data.accountId && (!row.subject || !row.state || 'revision' in row || 'incarnationId' in row))
       )
         throw new Error('Mismatched Library audience');
       const item = row.subject;
@@ -100,7 +100,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
           row.state && release && item
             ? (libraryStateLabel(release, item.type, row.state, locale)?.text ?? null)
             : null,
-        ...(!data.accountId && row.revision !== undefined
+        ...(!data.accountId && 'revision' in row && row.revision !== undefined
           ? { revision: row.revision, incarnationId: row.incarnationId ?? null }
           : {}),
       };
@@ -118,4 +118,29 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
       next: result.data.next,
       stateLabel: data.state && release ? (libraryAnyStateLabel(release, data.state, locale)?.text ?? null) : null,
     };
+  });
+
+/** Resolve the link from the account ID. Never trust a caller-supplied handle or label. */
+export const loadRecordOwner = createServerFn({ method: 'GET' })
+  .validator((input: { accountId: string }) => {
+    if (typeof input?.accountId !== 'string' || !accountPattern.test(input.accountId))
+      throw new Error('Invalid record owner');
+    return { accountId: input.accountId };
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { accountOf } = await import('../features/pages/account-profile-reading');
+    const { isCanonicalPublicHandle } = await import('../accounts/public-profile/handle');
+    const result = await kernelClient().accounts.get({
+      query: { ids: data.accountId },
+      fetch: { signal: getRequest().signal, cache: 'no-store', redirect: 'manual' },
+    });
+    if (result.error || result.status !== 200) return null;
+    const account = accountOf(result.data);
+    return account?.id === data.accountId &&
+      account.publicViews.collections &&
+      !account.movedTo &&
+      isCanonicalPublicHandle(account.handle)
+      ? account.handle
+      : null;
   });

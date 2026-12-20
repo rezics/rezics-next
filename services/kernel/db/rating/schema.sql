@@ -1061,6 +1061,8 @@ CREATE TABLE rating.vote (
     transaction_id uuid NOT NULL,
     counted_target uuid,
     counted_revision integer DEFAULT 1 NOT NULL,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT vote_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT vote_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11)))),
     CONSTRAINT vote_counted_revision_check CHECK ((counted_revision >= 1)),
     CONSTRAINT vote_revision_check CHECK ((revision >= 1)),
@@ -1555,6 +1557,13 @@ CREATE UNIQUE INDEX source_statistic_observation_local_order_idx ON rating.sourc
 --
 
 CREATE UNIQUE INDEX source_statistic_observation_seek_order_idx ON rating.source_statistic_observation USING btree (route, subject_id, source, seek_order DESC);
+
+
+--
+-- Name: vote_audience_current_page_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX vote_audience_current_page_idx ON rating.vote USING btree (route, voter_id, audience, question_id, target_id) INCLUDE (units, revision, changed_at, counted_target) WHERE (units IS NOT NULL);
 
 
 --

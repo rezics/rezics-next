@@ -687,3 +687,29 @@ test('a readable owner whose update is disallowed still returns current reading 
       .response.status,
   ).toBe(403);
 });
+
+test('record defaults merge independently and a display reset preserves them', async () => {
+  const { accountId, bearer } = await fixture.person('record-defaults');
+  const first = await call(accountId, bearer, {
+    expectedVersion: 0,
+    shelf: { layouts: { all: 'grid' }, recordAudiences: { state: 'public', like: 'private' } },
+  });
+  expect(first.response.status).toBe(200);
+  const next = await call(accountId, bearer, {
+    expectedVersion: first.value.version,
+    shelf: { recordAudiences: { rating: 'public', like: 'public' } },
+  });
+  expect(next.response.status).toBe(200);
+  const defaults = { state: 'public', like: 'public', rating: 'public' };
+  expect(next.value.shelf).toEqual({ layouts: { all: 'grid' }, recordAudiences: defaults });
+  const reset = await call(accountId, bearer, {
+    expectedVersion: next.value.version,
+    shelf: { layouts: null, sorts: null, gridSize: null, tableColumns: null },
+  });
+  expect(reset.value.shelf).toEqual({ recordAudiences: defaults });
+  for (const recordAudiences of [{ state: 'unlisted' }, { vote: 'public' }]) {
+    const denied = await call(accountId, bearer, { expectedVersion: reset.value.version, shelf: { recordAudiences } });
+    expect(denied.response.status).toBe(400);
+  }
+  expect((await call(accountId, bearer)).value.shelf).toEqual({ recordAudiences: defaults });
+});

@@ -84,6 +84,8 @@ export function RecordDefaultsProvider({ children }: { children: ReactNode }) {
     staleTime: 30_000,
   });
   const choices =
-    owner && defaults.isSuccess && defaults.data?.accountId === owner.subject ? defaults.data.choices : {};
+    owner && defaults.isSuccess && !defaults.isFetching && defaults.data?.accountId === owner.subject
+      ? defaults.data.choices
+      : {};
   return <Defaults value={{ choices, request }}>{children}</Defaults>;
 }

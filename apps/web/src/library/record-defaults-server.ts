@@ -10,7 +10,7 @@ export const readRecordDefaults = createServerFn({ method: 'GET' }).handler(
   async (): Promise<{ accountId: string; choices: AudienceDefaults } | null> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    await prepareSession(request, env as Partial<SessionEnv>);
+    if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
     const accountId = sessionSubject(request);
     const authorization = viewerCredential(request);
     if (!accountId || !authorization) return null;
@@ -18,6 +18,6 @@ export const readRecordDefaults = createServerFn({ method: 'GET' }).handler(
       .accounts({ accountId })
       .preferences.get({ headers: { authorization }, fetch: { signal: request.signal, cache: 'no-store' } });
     if (result.error || !result.data) return null;
-    return { accountId, choices: result.data.shelf.recordAudiences ?? {} };
+    return { accountId, choices: result.data.shelf?.recordAudiences ?? {} };
   },
 );

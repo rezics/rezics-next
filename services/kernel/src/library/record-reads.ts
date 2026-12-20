@@ -6,7 +6,6 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
-
 import { systemClock } from '../clock.ts';
 import { admitGroup, readAccount, readPublicViews } from './access-port.ts';
 import { withCollectionReadSnapshot } from './collection-read-connection.ts';
@@ -163,7 +162,7 @@ export async function readLibraryRecords(
   if (JSON.stringify(current) !== JSON.stringify(observed)) throw new ProblemError('stale_cursor');
   const last = candidates.at(-1);
   return {
-    records: presented.records.filter((row) => !profile || (!!row.subject && row.subject.id === row.subjectId)),
+    records: presented.records,
     next:
       last && observed.rows.length > size
         ? encodeCursor(deps.tokens, binding, { epoch: observed.epoch, after: [last.subjectId] })

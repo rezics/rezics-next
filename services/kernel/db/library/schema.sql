@@ -4682,6 +4682,8 @@ CREATE TABLE library.entry (
     incarnation_id uuid,
     library_profile_pin jsonb,
     owner_write_seq bigint,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT entry_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT entry_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT entry_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
     CONSTRAINT entry_owner_write_seq_check CHECK ((owner_write_seq > 0)),
@@ -4819,6 +4821,8 @@ CREATE TABLE library.entry_deleted (
     restore_until timestamp with time zone NOT NULL,
     partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
     owner_write_seq bigint,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT entry_deleted_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT entry_deleted_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT entry_deleted_legacy_state_check CHECK (((library_profile_pin IS NOT NULL) OR (state = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'dropped'::text])))),
     CONSTRAINT entry_deleted_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
@@ -4958,6 +4962,8 @@ CREATE TABLE library.follow (
     updated_at timestamp with time zone NOT NULL,
     transaction_id uuid NOT NULL,
     target_account_kind text,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT follow_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT follow_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT follow_check1 CHECK (((reason = 'explicit'::text) OR (state = 'following'::text))),
     CONSTRAINT follow_reason_check CHECK ((reason = ANY (ARRAY['explicit'::text, 'library'::text, 'membership'::text]))),
@@ -10775,6 +10781,20 @@ CREATE INDEX entry_annotation_review_owner_retention ON library.entry_annotation
 
 
 --
+-- Name: entry_audience_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX entry_audience_page ON library.entry USING btree (route, account_id, audience, subject_id);
+
+
+--
+-- Name: entry_audience_state_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX entry_audience_state_page ON library.entry USING btree (route, account_id, audience, state, subject_id);
+
+
+--
 -- Name: entry_deleted_due; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -10803,10 +10823,24 @@ CREATE INDEX entry_personal_live_annotation_subject ON library.entry_personal_fa
 
 
 --
+-- Name: entry_profile_audience_state_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX entry_profile_audience_state_page ON library.entry USING btree (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, audience, subject_id);
+
+
+--
 -- Name: entry_profile_pending; Type: INDEX; Schema: library; Owner: -
 --
 
 CREATE INDEX entry_profile_pending ON library.entry USING btree (route, account_id, subject_id) WHERE (library_profile_pin IS NULL);
+
+
+--
+-- Name: entry_profile_state_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX entry_profile_state_page ON library.entry USING btree (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, subject_id);
 
 
 --
@@ -10915,6 +10949,13 @@ CREATE INDEX entry_state_change_subject_retention ON library.entry_state_change 
 
 
 --
+-- Name: entry_state_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX entry_state_page ON library.entry USING btree (route, account_id, state, subject_id);
+
+
+--
 -- Name: entry_type_source; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -11017,6 +11058,20 @@ CREATE INDEX follow_count_source_pending ON library.follow_count_source USING bt
 --
 
 CREATE INDEX follow_count_terminal_source_pending ON library.follow_count_terminal_source USING btree (partition_no, oldest_pending_at, account_id) WHERE (NOT local_complete);
+
+
+--
+-- Name: follow_record_audience_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX follow_record_audience_page ON library.follow USING btree (route, account_id, audience, updated_at, target_id) WHERE (state = 'following'::text);
+
+
+--
+-- Name: follow_record_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX follow_record_page ON library.follow USING btree (route, account_id, updated_at, target_id) WHERE (state = 'following'::text);
 
 
 --
@@ -12374,7 +12429,7 @@ CREATE TRIGGER follow_count_new_collection AFTER INSERT ON library.collection FO
 -- Name: follow follow_count_source_change; Type: TRIGGER; Schema: library; Owner: -
 --
 
-CREATE TRIGGER follow_count_source_change AFTER INSERT OR DELETE OR UPDATE ON library.follow FOR EACH ROW EXECUTE FUNCTION library.record_follow_count_source();
+CREATE TRIGGER follow_count_source_change AFTER INSERT OR DELETE OR UPDATE OF route, account_id, target_type, target_id, target_account_kind, state, reason, created_at, updated_at, transaction_id ON library.follow FOR EACH ROW EXECUTE FUNCTION library.record_follow_count_source();
 
 
 --

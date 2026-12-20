@@ -1,5 +1,13 @@
 # Saved Library views
 
+## Record visibility
+
+`/library/records` binds a kind, audience and optional state filter. An account address always selects the
+profile view. The owner can change one record or visit the same kind under All, Public or Private. Use the
+[shared product contract](../../../../docs/library-and-collections.md#public-and-private-records) for what each
+action shares. The reader observation scopes private data and drafts. `RecordDefaultsProvider` loads starting
+choices on demand for a matching account. Failed or absent defaults fall back to private.
+
 ## Manage one Subject’s status
 
 The last item in a Subject’s status menu and the matching action on a Library row open

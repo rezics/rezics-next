@@ -1,5 +1,11 @@
 # Library capability acceptance inventory
 
+LIB-DUAL-01 through LIB-DUAL-05 integrate [simultaneous public and private records](../library-and-collections.md#public-and-private-records).
+Source review covers owner filters, independent actions, default choices and the public account projection.
+The Library FULL view case covers coexisting audiences, inherited state visibility, withdrawal, stale writes
+and profile suppression. Producer cases cover Likes and votes, Ratings, Follows and saved links. Runtime and
+release qualification remain unmeasured.
+
 The owner-only `GET /v1/libraryReportedYearSummary?year=...` and typed
 `libraryReportedYearSummary.get({query:{year}})` extend the delivered native journal and all-time counters.
 The [reported-year contract](../library-reported-year-summary.md) owns precision, independent bucket grouping,

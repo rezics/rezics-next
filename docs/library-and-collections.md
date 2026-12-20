@@ -28,10 +28,42 @@ Specialized behavior lives with its owner: [profiles](library-profile-consumers.
 and [deletion](deletion.md). This shared owner defines the common facts and visit/admission rules; it does not restate
 those specialized contracts.
 
+## Public and private records
+
+An account can use both audiences in the same built-in view. Each current fact has one audience. All shows the
+union for the owner. Public and Private narrow that same view, including a selected state. Moving a record between
+them keeps its identity. There is still one exclusive entry state per owner and Subject. Different facts on the
+same Subject are independent. For example, someone can show a completed book, hide their score and keep a public
+Like. Personal notes, exact progress, dates, history, labels and holdings stay private.
+
+| Record | What a visitor can see |
+| --- | --- |
+| Explicit state | The accessible Subject and its current state |
+| Like | The accessible Subject, thread or post |
+| Rating | The accessible Subject, question and score |
+| Follow | The accessible target |
+| Saved link | The accessible target without notes or its save destination |
+| Upvote or downvote | No individual vote or voter identity |
+
+New records default to private. Web lets people set separate starting choices in Settings under Privacy.
+Preferences apply to new interactive choices. Omitted audiences on creation, automatic state-triggered follows
+and imports default to private. Omission on an edit preserves the stored audience. Changing a default never
+publishes existing records. A state transition carries the previous audience unless the user chooses another.
+Changing just the audience does not record another state transition or repeat a follow. Restoring a deleted
+entry restores its audience. Both audiences contribute to ordinary aggregates under the existing counting rules.
+An audience controls attribution in the live views.
+
+The public profile uses the Collections switch for every record type. Even the owner gets only the public view
+when visiting a profile link. Each page checks the current audience, account eligibility, profile switch and
+target access. Hiding a record or closing the switch removes it from subsequent public reads. A private record
+never contributes a public count or a public page boundary. Returning to a previously published Collection,
+post or log is a separate action. An explicit publication keeps its selected titles until the curator changes
+or withdraws that publication.
+
 ## Personal facts and profile meaning
 
 For one owner and stored subject, an explicit exclusive entry state, labels, progress sessions, holdings and personal
-annotations are independent private facts. Ratings remain with Rating. A label does not create state, progress,
+annotations are independent personal facts. Ratings remain with Rating. A label does not create state, progress,
 holding, follow or presence. Clearing one fact preserves every other live fact and its contribution to Library
 membership. Clearing the last qualifying fact removes the subject from Everything; a follow, curated occurrence,
 rating, trash snapshot or published-log snapshot alone does not add it.
@@ -561,8 +593,8 @@ and current delivery inventory.
   siblings. Labels and soft-deleted snapshots support none. No current or historical type is guessed from metadata.
   Support is derived representation, never a second authority; digest ordering is not semantic chronology.
 - **Liked** derives from the owner's current SUBJECT `like` or `love` reaction. Switching between those preserves
-  membership; clearing or another kind removes it. Thread/post reactions do not qualify. A reaction alone adds
-  nothing to Everything or explicit state. Every account has a stable logical Liked that is always private, including a genuine
+  membership. Clearing the Like removes it. Votes and thread/post reactions do not affect this Subject view. A reaction alone adds
+  nothing to Everything or explicit state. Every account has a stable logical Liked that is private as a Collection, including a genuine
   empty `200`. Content owns the owner-scoped reaction adapter; copying into a curated Collection creates independent
   occurrences. Native [logical identity](../services/kernel/src/library/builtin-identity.ts) and the
   [Content reaction source adapter](../services/kernel/src/library/liked-source.ts) are installed. Complete useful

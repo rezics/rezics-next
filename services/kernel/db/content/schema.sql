@@ -2868,7 +2868,9 @@ CREATE TABLE content.favorite (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     ranked_at timestamp with time zone NOT NULL,
+    audience text DEFAULT 'private'::text NOT NULL,
     CONSTRAINT favorite_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT favorite_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
     CONSTRAINT favorite_note_check CHECK ((char_length(note) <= 1000)),
     CONSTRAINT favorite_post_route_check CHECK ((SUBSTRING(uuid_send(target_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
@@ -5763,8 +5765,12 @@ CREATE TABLE content.reaction (
     target_id uuid NOT NULL,
     kind text NOT NULL,
     updated_at timestamp with time zone NOT NULL,
+    is_vote boolean GENERATED ALWAYS AS ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text]))) STORED NOT NULL,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT reaction_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT reaction_check CHECK ((route = ((get_byte(uuid_send(actor_account_id), 10) * 256) + get_byte(uuid_send(actor_account_id), 11)))),
     CONSTRAINT reaction_check1 CHECK ((target_route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
+    CONSTRAINT reaction_check2 CHECK (((audience = 'private'::text) OR (kind = ANY (ARRAY['like'::text, 'love'::text])))),
     CONSTRAINT reaction_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT reaction_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT reaction_target_kind_check CHECK ((target_kind = ANY (ARRAY['thread'::text, 'post'::text, 'subject'::text]))),
@@ -5783,6 +5789,8 @@ CREATE TABLE content.reaction_contribution (
     kind text,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
+    cleared_vote boolean DEFAULT false NOT NULL,
+    is_vote boolean GENERATED ALWAYS AS (COALESCE((kind = ANY (ARRAY['upvote'::text, 'downvote'::text])), cleared_vote)) STORED NOT NULL,
     CONSTRAINT reaction_contribution_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT reaction_contribution_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT reaction_contribution_route_check CHECK (((route >= 0) AND (route <= 65535))),
@@ -6566,6 +6574,7 @@ CREATE TABLE content.subject_reactor (
     subject_id uuid NOT NULL,
     actor_account_id uuid NOT NULL,
     kind text NOT NULL,
+    is_vote boolean GENERATED ALWAYS AS ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text]))) STORED NOT NULL,
     CONSTRAINT subject_reactor_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT subject_reactor_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT subject_reactor_route_check CHECK (((route >= 0) AND (route <= 65535)))
@@ -8217,7 +8226,7 @@ ALTER TABLE ONLY content.publication_policy
 --
 
 ALTER TABLE ONLY content.reaction_contribution
-    ADD CONSTRAINT reaction_contribution_pkey PRIMARY KEY (route, target_id, actor_account_id);
+    ADD CONSTRAINT reaction_contribution_pkey PRIMARY KEY (route, target_id, actor_account_id, is_vote);
 
 
 --
@@ -8241,7 +8250,7 @@ ALTER TABLE ONLY content.reaction_liked_version
 --
 
 ALTER TABLE ONLY content.reaction
-    ADD CONSTRAINT reaction_pkey PRIMARY KEY (route, actor_account_id, target_id);
+    ADD CONSTRAINT reaction_pkey PRIMARY KEY (route, actor_account_id, target_id, is_vote);
 
 
 --
@@ -8545,7 +8554,7 @@ ALTER TABLE ONLY content.source_fences
 --
 
 ALTER TABLE ONLY content.subject_reactor
-    ADD CONSTRAINT subject_reactor_pkey PRIMARY KEY (route, subject_id, actor_account_id);
+    ADD CONSTRAINT subject_reactor_pkey PRIMARY KEY (route, subject_id, actor_account_id, is_vote);
 
 
 --
@@ -8946,6 +8955,20 @@ CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, accoun
 --
 
 CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, collection_id, ranked_at, favorite_id);
+
+
+--
+-- Name: favorite_record_audience_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_record_audience_page ON content.favorite USING btree (route, account_id, audience, created_at, favorite_id);
+
+
+--
+-- Name: favorite_record_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_record_page ON content.favorite USING btree (route, account_id, created_at, favorite_id);
 
 
 --
@@ -9703,6 +9726,20 @@ CREATE INDEX publication_policy_community_feed_idx ON content.publication_policy
 --
 
 CREATE INDEX reaction_liked_subject ON content.reaction USING btree (route, actor_account_id, target_id) WHERE ((target_kind = 'subject'::text) AND (kind = ANY (ARRAY['like'::text, 'love'::text])));
+
+
+--
+-- Name: reaction_likes; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX reaction_likes ON content.reaction USING btree (route, actor_account_id, updated_at, target_id) WHERE (kind = ANY (ARRAY['like'::text, 'love'::text]));
+
+
+--
+-- Name: reaction_likes_audience; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX reaction_likes_audience ON content.reaction USING btree (route, actor_account_id, audience, updated_at, target_id) WHERE (kind = ANY (ARRAY['like'::text, 'love'::text]));
 
 
 --

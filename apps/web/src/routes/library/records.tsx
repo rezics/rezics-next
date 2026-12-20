@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
-import { accountPattern } from '../../library/record-entries-server';
+import { accountHref } from '../../subject/subject-href';
+import { accountPattern, loadRecordOwner } from '../../library/record-entries-server';
 import { RecordEntries } from '../../library/record-entries';
 import {
   recordHref,
@@ -51,6 +52,25 @@ export const Route = createFileRoute('/library/records')({
   component: RecordsPage,
 });
 
+function ProfileLink({ accountId }: { accountId: string }) {
+  const handle = useQuery({
+    queryKey: ['library-record-owner', accountId],
+    queryFn: ({ signal }) => loadRecordOwner({ data: { accountId }, signal }),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: 'always',
+  });
+  if (!handle.isSuccess || handle.isFetching || !handle.data) return null;
+  return (
+    <a
+      className="ui-control inline-flex items-center text-sm font-medium text-primary hover:underline"
+      href={accountHref(getLocale(), handle.data)}
+    >
+      @{handle.data}
+    </a>
+  );
+}
+
 function RecordsPage() {
   const selection = Route.useSearch();
   const locale = getLocale();
@@ -70,6 +90,7 @@ function RecordsPage() {
   return (
     <section className="mx-auto w-full min-w-0 max-w-4xl space-y-4">
       <PageHeading>{accountId ? m.library_public_records() : m.library_records()}</PageHeading>
+      {accountId && kind !== 'ratings' && <ProfileLink accountId={accountId} />}
       {!accountId && <p className="text-sm text-muted-foreground">{m.library_records_help()}</p>}
       <RecordKinds selection={selection} />
       <RecordAudienceLinks selection={selection} />

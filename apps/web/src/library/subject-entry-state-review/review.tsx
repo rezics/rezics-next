@@ -285,6 +285,7 @@ function EntryStateEditor({
 }: Props) {
   const preference = useRecordDefault('state');
   const [firstAudience, setFirstAudience] = useState<RecordAudience | null>(null);
+  if (entry && firstAudience !== null) setFirstAudience(null);
   const savedAudience = entry ? (entry.audience ?? 'private') : (firstAudience ?? preference);
   const headingId = useId();
   const [draft, setDraft] = useState<ReviewedEntryState | null>(null);

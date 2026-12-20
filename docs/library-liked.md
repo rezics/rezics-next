@@ -140,6 +140,10 @@ Native suspension revokes the pre-suspension bearer: 401 `invalid_credentials` a
 `WWW-Authenticate: Bearer error="invalid_token"`. Do not invent a valid suspended actor to obtain a
 hypothetical 403; [owner queries](library-owner-queries.md#viewer-self-binding-and-admission) owns this correction.
 
+The live [Like records](library-and-collections.md#public-and-private-records) have a separate per-reaction
+audience and may also include threads and posts. The public page never exposes the owner-only Collection key,
+private membership, or any upvote or downvote.
+
 This private default introduces no new permission or public fresh-query policy. Where general explicit
 publication is actually supported, public readers consume only completed published membership with current
 subject disclosure, never fresh private Liked evaluation. Public fields/cursors do not change for private

@@ -1,3 +1,13 @@
+## Live Library records
+
+[Record audiences](../../../../docs/library-and-collections.md#public-and-private-records) live with each producer.
+`GET /v1/libraryRecords` selects owner entries by state and audience. Owner Everything uses the native member index
+when other facts can support membership. `GET /v1/accounts/:accountId/libraryRecords` always selects public
+entries. Both readers bind the selector and reader to a sealed cursor, present a bounded window, then compare
+a fresh source observation before returning. Membership grants no Subject access. The profile projection omits
+entry revisions, incarnations, timestamps, progress and profile pins. The existing PUT owns state audience changes
+under its incarnation, revision and receipt guards. A visibility-only write leaves activity ordering unchanged.
+
 Decision: Continue page and session schemas live in `contract/continue-schema.ts`, parameterized by the caller's
 disclosed Subject schema. Session measure limits come from the literal-only public `@rezics/progress/limits`
 contract, so schema consumers do not load progress execution. Native Continue transport composes the Semantic contract schema without importing its

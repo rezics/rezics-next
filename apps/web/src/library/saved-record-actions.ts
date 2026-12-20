@@ -54,7 +54,7 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
     if ((await prepareSession(request, env)) || (sessionSubject(request) ?? null) !== data.subject)
       throw new Error('Reader changed');
     const authorization = viewerCredential(request);
-    const client = kernelClient(undefined, authorization ?? undefined);
+    const client = kernelClient(undefined, data.accountId ? undefined : (authorization ?? undefined));
     const fetch = { cache: 'no-store', redirect: 'manual', signal: request.signal } as const;
     const seek = data.cursor ? { cursor: data.cursor } : {};
     const publicView = data.accountId !== undefined;

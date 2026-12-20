@@ -187,13 +187,28 @@ function copyInventorySchema() {
     t.Object({ kinds: copyInventoryFacetSchema(), statuses: copyInventoryFacetSchema() }, closed),
   );
 }
-const entryAudience = t.Union([t.Literal('private'), t.Literal('public')]);
+const recordAudience = t.Union([t.Literal('private'), t.Literal('public')]);
 const recordSelection = {
   scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
   state: t.Optional(stateInput()),
   profileId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
   cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
 };
+function profileRecordResponse() {
+  return t.Object(
+    {
+      records: t.Array(
+        t.Object(
+          { subjectId: id, state: libraryStoredVocabularySchema, audience: t.Literal('public'), ...subjectFields() },
+          closed,
+        ),
+        { maxItems: 20 },
+      ),
+      next: nullable,
+    },
+    closed,
+  );
+}
 function recordResponse() {
   return t.Object(
     {
@@ -202,7 +217,7 @@ function recordResponse() {
           {
             subjectId: id,
             state: t.Union([libraryStoredVocabularySchema, t.Null()]),
-            audience: entryAudience,
+            audience: recordAudience,
             revision: t.Optional(revision),
             incarnationId: t.Optional(t.Union([incarnationId, t.Null()])),
             ...subjectFields(),
@@ -223,7 +238,7 @@ function entrySchema() {
         subjectId: id,
         incarnationId: t.Optional(t.Union([incarnationId, t.Null()])),
         state: libraryStoredVocabularySchema,
-        audience: entryAudience,
+        audience: recordAudience,
         revision,
         createdAt: id,
         updatedAt: id,
@@ -432,7 +447,6 @@ function copyListContextSchema() {
     ]),
   );
 }
-const recordAudience = t.Union([t.Literal('public'), t.Literal('private')]);
 const recordCursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
 const followRecords = t.Object(
   {
@@ -1384,7 +1398,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
     .get(
       '/v1/libraryRecords',
       {
-        query: t.Object({ ...recordSelection, audience: t.Optional(entryAudience) }, closed),
+        query: t.Object({ ...recordSelection, audience: t.Optional(recordAudience) }, closed),
         response: { 200: recordResponse(), ...shelfFailures() },
         detail: { ...detail('library_record.list', 'library_entry:list'), 'x-private-response': true },
       },
@@ -1401,7 +1415,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
       {
         params: t.Object({ accountId: id }, closed),
         query: t.Object(recordSelection, closed),
-        response: { 200: recordResponse(), ...shelfFailures() },
+        response: { 200: profileRecordResponse(), ...shelfFailures() },
         detail: {
           operationId: 'account.library_records',
           'x-action': 'collection:read',
@@ -1413,7 +1427,16 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
       async ({ actor, admission, job, params, query, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
-          command(() => readLibraryRecords(config(), actor, query, job.deadline, params.accountId)),
+          command(async () => {
+            const page = await readLibraryRecords(config(), actor, query, job.deadline, params.accountId);
+            // Use an allowlist even for an owner opening their own public address.
+            const records = page.records.flatMap(({ subjectId, state, audience, subject }) =>
+              audience === 'public' && state && subject && subject.id === subjectId
+                ? [{ subjectId, state, audience, subject }]
+                : [],
+            );
+            return { records, next: page.next };
+          }),
         );
       },
     )
@@ -1813,7 +1836,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         body: t.Object(
           {
             state: stateInput(),
-            audience: t.Optional(entryAudience),
+            audience: t.Optional(recordAudience),
             revision: t.Optional(revision),
             incarnationId: t.Optional(incarnationId),
           },

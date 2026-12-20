@@ -169,6 +169,16 @@ candidates. A private or unknown Collection has the same not-found response for 
 visibility continue to use the existing direct-read and listing rules. A pending saved Publication supplies no
 shared members until complete output exists, including on the curator's ordinary shared read.
 
+The [live audience views](library-and-collections.md#public-and-private-records) on a built-in read current facts,
+even when the curator has explicitly published the Collection. Public Everything contains the accessible Subjects
+with a public state. Private Everything also includes Subjects supported only by private non-state facts. A public
+state does not expose the supporting facts. Liked opens the current Like records separately from its private
+Subject-only Collection. These views need no saved query or publication job.
+
+The whole-query confirmation explains that an explicit publication includes every matching title, even a match from
+a private record. Its published membership is independent of later audience changes. It does not publish private
+record values.
+
 An owner reads a published or unlisted built-in through the same current selected output as other readers.
 The shared descriptor keeps the built-in kind while its owner-only tuple stays private. Its full members page
 uses the admitted subject presentation and compares the native member rows again before returning private viewer

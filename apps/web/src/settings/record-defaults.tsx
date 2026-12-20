@@ -62,7 +62,9 @@ export function RecordDefaults({
       }
       setRetry(null);
       if (result?.ok) {
+        setBaseline(result.preferences);
         setEdits({});
+        await client.invalidateQueries({ queryKey: defaultAudienceQuery });
         onVersionChange(result.preferences.version);
       }
       const page = await io.read().catch(() => null);
@@ -72,7 +74,8 @@ export function RecordDefaults({
       }
       setBaseline(page.preferences);
       onVersionChange(page.preferences.version);
-      await client.invalidateQueries({ queryKey: defaultAudienceQuery });
+      if (!result?.ok || result.preferences.version !== page.preferences.version)
+        await client.invalidateQueries({ queryKey: defaultAudienceQuery });
       setStatus(result?.ok ? 'saved' : result ? 'conflict' : 'idle');
     } catch {
       if (status !== 'reload') setRetry(input);

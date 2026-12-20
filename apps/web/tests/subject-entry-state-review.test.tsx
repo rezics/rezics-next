@@ -299,3 +299,29 @@ test('management requires a changed choice, retires stale drafts and rechecks th
     await close();
   }
 });
+
+test('changing just the audience preserves the entry and later state selections use its saved audience', async () => {
+  const entry = {
+    subjectId: subject.id,
+    state: 'planned',
+    audience: 'private' as const,
+    revision: 3,
+    incarnationId: 'entry-a',
+  };
+  const { host, saves, render, choose, close } = scenario({ mode: 'quick', entry, receivedLabel: 'Planned' });
+  try {
+    await render();
+    await chooseSelect(selectTrigger(host, 1), m.library_visibility_public());
+    expect(saves).toHaveLength(1);
+    expect(saves[0]).toMatchObject({
+      state: 'planned',
+      audience: 'public',
+      basis: { revision: 3, incarnationId: 'entry-a' },
+    });
+    await render({ entry: { ...entry, audience: 'public', revision: 4 } });
+    await choose('Completed');
+    expect(saves[1]).toMatchObject({ state: 'completed', audience: 'public', basis: { revision: 4 } });
+  } finally {
+    await close();
+  }
+});
