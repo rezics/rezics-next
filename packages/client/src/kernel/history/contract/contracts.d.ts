@@ -411,6 +411,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.library.entry.annotations.updated.v1': EventClassification;
     'com.rezics.library.entry.source-observation.admitted.v1': EventClassification;
     'com.rezics.library.entry.source-observation.corrected.v1': EventClassification;
+    'com.rezics.library.follow.audience.v1': EventClassification;
     'com.rezics.library.follow.updated.v1': EventClassification;
     'com.rezics.library.geo-subscription.changed.v1': EventClassification;
     'com.rezics.geo.subscription.source.changed.v1': Readonly<{
@@ -465,6 +466,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.rating.vote.audience-changed.v1': EventClassification;
     'com.rezics.rating.vote.changed.v1': EventClassification;
     'com.rezics.rating.voter-realm.changed.v1': EventClassification;
     'com.rezics.search.identity_writer.changed.v1': Readonly<{

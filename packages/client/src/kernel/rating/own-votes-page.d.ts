@@ -5,6 +5,7 @@ import type { KernelClock } from '../clock.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type RatingQuestionView } from './question-directory.ts';
+import { type VoteAudience } from './votes.ts';
 export declare const OWN_VOTES_PAGE_SIZE = 20;
 type Key = {
     questionId: string;
@@ -40,6 +41,7 @@ export type OwnVoteEntry = {
     subjectHref: string;
     question: RatingQuestionView;
     own: {
+        audience: VoteAudience;
         units: number;
         revision: number;
         at: string;
@@ -58,6 +60,7 @@ export declare function readOwnVotesRawPage(client: Pick<PoolClient, 'query'>, a
     votes: {
         questionId: string;
         targetId: string;
+        audience: "private" | "public";
         units: number;
         revision: number;
         changedAt: string;
@@ -73,6 +76,21 @@ export declare function readOwnVotesRawPage(client: Pick<PoolClient, 'query'>, a
 export declare function createOwnVotesReader(deps: Dependencies): {
     page(actor: Actor, input: {
         cursor?: string;
+        audience?: VoteAudience;
     }, deadline: number): Promise<OwnVotesPage>;
+    publicPage(actor: Actor, accountId: string, input: {
+        cursor?: string;
+    }, deadline: number): Promise<{
+        account: {
+            accountId: string;
+            handle: string;
+        };
+        votes: {
+            subject: import("../semantic/summaries.ts").SubjectSummary;
+            question: RatingQuestionView;
+            units: number;
+        }[];
+        next: string | null;
+    }>;
 };
 export {};

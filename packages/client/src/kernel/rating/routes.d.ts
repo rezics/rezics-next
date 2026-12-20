@@ -22,6 +22,7 @@ export declare function ratingRouteDeclarations(): {
         options: {
             query: import("typebox").TObject<{
                 cursor: import("typebox").TOptional<import("typebox").TString>;
+                audience: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>>;
             }>;
             response: {
                 400: import("typebox").TObject<{
@@ -158,6 +159,7 @@ export declare function ratingRouteDeclarations(): {
                             }>;
                         }>;
                         own: import("typebox").TObject<{
+                            audience: import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>;
                             units: import("typebox").TInteger;
                             revision: import("typebox").TInteger;
                             at: import("typebox").TString;
@@ -188,6 +190,166 @@ export declare function ratingRouteDeclarations(): {
                     bearerAuth: never[];
                 }[];
                 'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            };
+        };
+    };
+    publicVotes: {
+        method: 'GET';
+        path: '/v1/accounts/:accountId/rating-votes';
+        options: {
+            params: import("typebox").TObject<{
+                accountId: import("typebox").TString;
+            }>;
+            query: import("typebox").TObject<{
+                cursor: import("typebox").TOptional<import("typebox").TString>;
+            }>;
+            response: {
+                400: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                401: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                403: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                404: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                503: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                200: import("typebox").TObject<{
+                    account: import("typebox").TObject<{
+                        accountId: import("typebox").TString;
+                        handle: import("typebox").TString;
+                    }>;
+                    votes: import("typebox").TArray<import("typebox").TObject<{
+                        subject: import("typebox").TObject<{
+                            id: import("typebox").TString;
+                            type: import("typebox").TString;
+                            types: import("typebox").TArray<import("typebox").TString>;
+                            label: import("typebox").TUnion<[import("typebox").TObject<{
+                                value: import("typebox").TString;
+                                language: import("typebox").TString;
+                            }>, import("typebox").TNull]>;
+                            creativeWork: import("typebox").TBoolean;
+                            cover: import("typebox").TUnion<[import("typebox").TObject<{
+                                media: import("typebox").TString;
+                                width: import("typebox").TInteger;
+                                height: import("typebox").TInteger;
+                                placeholder: import("typebox").TObject<{
+                                    thumbhash: import("typebox").TString;
+                                    color: import("typebox").TString;
+                                }>;
+                                variants: import("typebox").TArray<import("typebox").TObject<{
+                                    format: import("typebox").TUnion<[import("typebox").TLiteral<"avif">, import("typebox").TLiteral<"webp">]>;
+                                    width: import("typebox").TInteger;
+                                }>>;
+                                focalPoint: import("typebox").TUnion<[import("typebox").TObject<{
+                                    x: import("typebox").TNumber;
+                                    y: import("typebox").TNumber;
+                                }>, import("typebox").TNull]>;
+                                credit: import("typebox").TObject<{
+                                    rightsHolder: import("typebox").TString;
+                                    via: import("typebox").TObject<{
+                                        name: import("typebox").TString;
+                                        url: import("typebox").TString;
+                                    }>;
+                                    license: import("typebox").TString;
+                                    obligations: import("typebox").TArray<import("typebox").TString>;
+                                }>;
+                            }>, import("typebox").TNull]>;
+                        }>;
+                        question: import("typebox").TObject<{
+                            id: import("typebox").TString;
+                            revision: import("typebox").TInteger;
+                            realmId: import("typebox").TOptional<import("typebox").TString>;
+                            canonicalLabel: import("typebox").TOptional<import("typebox").TString>;
+                            labelRevision: import("typebox").TOptional<import("typebox").TInteger>;
+                            meaning: import("typebox").TOptional<import("typebox").TString>;
+                            label: import("typebox").TString;
+                            grain: import("typebox").TUnion<[import("typebox").TLiteral<"work">, import("typebox").TLiteral<"release">, import("typebox").TLiteral<"episode">, import("typebox").TLiteral<"character">]>;
+                            lifecycle: import("typebox").TOptional<import("typebox").TObject<{
+                                state: import("typebox").TUnion<[import("typebox").TLiteral<"active">, import("typebox").TLiteral<"retired">]>;
+                                revision: import("typebox").TInteger;
+                            }>>;
+                            scale: import("typebox").TObject<{
+                                min: import("typebox").TInteger;
+                                max: import("typebox").TInteger;
+                                displayStep: import("typebox").TInteger;
+                            }>;
+                        }>;
+                        units: import("typebox").TInteger;
+                    }>>;
+                    next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                }>;
+            };
+            detail: {
+                operationId: string;
+                'x-action': string;
+                'x-exposure': string;
+                security: ({
+                    bearerAuth: never[];
+                } | {
+                    bearerAuth?: never;
+                })[];
+                'x-resource-types': string[];
             };
         };
     };
@@ -737,14 +899,20 @@ export declare function ratingRouteDeclarations(): {
                     types: {
                         input: {
                             units: number;
+                            audience?: "private" | "public";
+                            expectedRevision?: number | null;
                         };
                         output: {
                             units: number;
+                            audience?: "private" | "public";
+                            expectedRevision?: number | null;
                         };
                     } | undefined;
                     validate(value: unknown): {
                         value: {
                             units: number;
+                            audience?: "private" | "public";
+                            expectedRevision?: number | null;
                         };
                         issues?: never;
                     } | {
@@ -756,9 +924,13 @@ export declare function ratingRouteDeclarations(): {
                     jsonSchema: {
                         input: () => import("typebox").TObject<{
                             units: import("typebox").TInteger;
+                            audience: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>>;
+                            expectedRevision: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>>;
                         }>;
                         output: () => import("typebox").TObject<{
                             units: import("typebox").TInteger;
+                            audience: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>>;
+                            expectedRevision: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>>;
                         }>;
                     };
                 };
@@ -863,6 +1035,7 @@ export declare function ratingRouteDeclarations(): {
                     }>>>;
                 }>;
                 200: import("typebox").TObject<{
+                    audience: import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>;
                     units: import("typebox").TInteger;
                     revision: import("typebox").TInteger;
                     at: import("typebox").TString;
@@ -1119,6 +1292,7 @@ export declare function ratingRouteDeclarations(): {
                     }>>>;
                 }>;
                 200: import("typebox").TObject<{
+                    audience: import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>;
                     units: import("typebox").TInteger;
                     revision: import("typebox").TInteger;
                     at: import("typebox").TString;
@@ -3083,6 +3257,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
         options: {
             query: import("typebox").TObject<{
                 cursor: import("typebox").TOptional<import("typebox").TString>;
+                audience: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>>;
             }>;
             response: {
                 400: import("typebox").TObject<{
@@ -3219,6 +3394,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                             }>;
                         }>;
                         own: import("typebox").TObject<{
+                            audience: import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>;
                             units: import("typebox").TInteger;
                             revision: import("typebox").TInteger;
                             at: import("typebox").TString;
@@ -3249,6 +3425,166 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     bearerAuth: never[];
                 }[];
                 'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            };
+        };
+    };
+    publicVotes: {
+        method: 'GET';
+        path: '/v1/accounts/:accountId/rating-votes';
+        options: {
+            params: import("typebox").TObject<{
+                accountId: import("typebox").TString;
+            }>;
+            query: import("typebox").TObject<{
+                cursor: import("typebox").TOptional<import("typebox").TString>;
+            }>;
+            response: {
+                400: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                401: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                403: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                404: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                503: import("typebox").TObject<{
+                    type: import("typebox").TSchema;
+                    title: import("typebox").TSchema;
+                    status: import("typebox").TLiteral<number>;
+                    code: import("typebox").TSchema;
+                    retryable: import("typebox").TSchema;
+                    effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                    request_id: import("typebox").TString;
+                    detail?: import("typebox").TOptional<import("typebox").TString>;
+                    errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                        pointer: import("typebox").TString;
+                        code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                    }>>>;
+                }>;
+                200: import("typebox").TObject<{
+                    account: import("typebox").TObject<{
+                        accountId: import("typebox").TString;
+                        handle: import("typebox").TString;
+                    }>;
+                    votes: import("typebox").TArray<import("typebox").TObject<{
+                        subject: import("typebox").TObject<{
+                            id: import("typebox").TString;
+                            type: import("typebox").TString;
+                            types: import("typebox").TArray<import("typebox").TString>;
+                            label: import("typebox").TUnion<[import("typebox").TObject<{
+                                value: import("typebox").TString;
+                                language: import("typebox").TString;
+                            }>, import("typebox").TNull]>;
+                            creativeWork: import("typebox").TBoolean;
+                            cover: import("typebox").TUnion<[import("typebox").TObject<{
+                                media: import("typebox").TString;
+                                width: import("typebox").TInteger;
+                                height: import("typebox").TInteger;
+                                placeholder: import("typebox").TObject<{
+                                    thumbhash: import("typebox").TString;
+                                    color: import("typebox").TString;
+                                }>;
+                                variants: import("typebox").TArray<import("typebox").TObject<{
+                                    format: import("typebox").TUnion<[import("typebox").TLiteral<"avif">, import("typebox").TLiteral<"webp">]>;
+                                    width: import("typebox").TInteger;
+                                }>>;
+                                focalPoint: import("typebox").TUnion<[import("typebox").TObject<{
+                                    x: import("typebox").TNumber;
+                                    y: import("typebox").TNumber;
+                                }>, import("typebox").TNull]>;
+                                credit: import("typebox").TObject<{
+                                    rightsHolder: import("typebox").TString;
+                                    via: import("typebox").TObject<{
+                                        name: import("typebox").TString;
+                                        url: import("typebox").TString;
+                                    }>;
+                                    license: import("typebox").TString;
+                                    obligations: import("typebox").TArray<import("typebox").TString>;
+                                }>;
+                            }>, import("typebox").TNull]>;
+                        }>;
+                        question: import("typebox").TObject<{
+                            id: import("typebox").TString;
+                            revision: import("typebox").TInteger;
+                            realmId: import("typebox").TOptional<import("typebox").TString>;
+                            canonicalLabel: import("typebox").TOptional<import("typebox").TString>;
+                            labelRevision: import("typebox").TOptional<import("typebox").TInteger>;
+                            meaning: import("typebox").TOptional<import("typebox").TString>;
+                            label: import("typebox").TString;
+                            grain: import("typebox").TUnion<[import("typebox").TLiteral<"work">, import("typebox").TLiteral<"release">, import("typebox").TLiteral<"episode">, import("typebox").TLiteral<"character">]>;
+                            lifecycle: import("typebox").TOptional<import("typebox").TObject<{
+                                state: import("typebox").TUnion<[import("typebox").TLiteral<"active">, import("typebox").TLiteral<"retired">]>;
+                                revision: import("typebox").TInteger;
+                            }>>;
+                            scale: import("typebox").TObject<{
+                                min: import("typebox").TInteger;
+                                max: import("typebox").TInteger;
+                                displayStep: import("typebox").TInteger;
+                            }>;
+                        }>;
+                        units: import("typebox").TInteger;
+                    }>>;
+                    next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                }>;
+            };
+            detail: {
+                operationId: string;
+                'x-action': string;
+                'x-exposure': string;
+                security: ({
+                    bearerAuth: never[];
+                } | {
+                    bearerAuth?: never;
+                })[];
+                'x-resource-types': string[];
             };
         };
     };
@@ -3798,14 +4134,20 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     types: {
                         input: {
                             units: number;
+                            audience?: "private" | "public";
+                            expectedRevision?: number | null;
                         };
                         output: {
                             units: number;
+                            audience?: "private" | "public";
+                            expectedRevision?: number | null;
                         };
                     } | undefined;
                     validate(value: unknown): {
                         value: {
                             units: number;
+                            audience?: "private" | "public";
+                            expectedRevision?: number | null;
                         };
                         issues?: never;
                     } | {
@@ -3817,9 +4159,13 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     jsonSchema: {
                         input: () => import("typebox").TObject<{
                             units: import("typebox").TInteger;
+                            audience: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>>;
+                            expectedRevision: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>>;
                         }>;
                         output: () => import("typebox").TObject<{
                             units: import("typebox").TInteger;
+                            audience: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>>;
+                            expectedRevision: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>>;
                         }>;
                     };
                 };
@@ -3924,6 +4270,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     }>>>;
                 }>;
                 200: import("typebox").TObject<{
+                    audience: import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>;
                     units: import("typebox").TInteger;
                     revision: import("typebox").TInteger;
                     at: import("typebox").TString;
@@ -4180,6 +4527,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     }>>>;
                 }>;
                 200: import("typebox").TObject<{
+                    audience: import("typebox").TUnion<[import("typebox").TLiteral<"private">, import("typebox").TLiteral<"public">]>;
                     units: import("typebox").TInteger;
                     revision: import("typebox").TInteger;
                     at: import("typebox").TString;
@@ -14739,6 +15087,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                     params: {};
                     query: {
                         cursor?: string;
+                        audience?: "private" | "public";
                     };
                     headers: unknown;
                     response: {
@@ -14806,6 +15155,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     };
                                 };
                                 own: {
+                                    audience: "private" | "public";
                                     units: number;
                                     revision: number;
                                     at: string;
@@ -14899,6 +15249,163 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                         };
                     };
                     error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        accounts: {
+            ":accountId": {
+                "rating-votes": {
+                    get: {
+                        body: unknown;
+                        params: {
+                            accountId: string;
+                        };
+                        query: {
+                            cursor?: string;
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                account: {
+                                    accountId: string;
+                                    handle: string;
+                                };
+                                votes: {
+                                    subject: {
+                                        id: string;
+                                        type: string;
+                                        types: string[];
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        creativeWork: boolean;
+                                        cover: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                        } | null;
+                                    };
+                                    question: {
+                                        id: string;
+                                        revision: number;
+                                        realmId?: string;
+                                        canonicalLabel?: string;
+                                        labelRevision?: number;
+                                        meaning?: string;
+                                        label: string;
+                                        grain: "character" | "episode" | "release" | "work";
+                                        lifecycle?: {
+                                            state: "active" | "retired";
+                                            revision: number;
+                                        };
+                                        scale: {
+                                            min: number;
+                                            max: number;
+                                            displayStep: number;
+                                        };
+                                    };
+                                    units: number;
+                                }[];
+                                next: string | null;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
                 };
             };
         };
@@ -15434,6 +15941,8 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                             put: {
                                 body: {
                                     units: number;
+                                    audience?: "private" | "public";
+                                    expectedRevision?: number | null;
                                 };
                                 params: {
                                     id: string;
@@ -15446,6 +15955,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 };
                                 response: {
                                     200: {
+                                        audience: "private" | "public";
                                         units: number;
                                         revision: number;
                                         at: string;
@@ -15659,6 +16169,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 headers: unknown;
                                 response: {
                                     200: {
+                                        audience: "private" | "public";
                                         units: number;
                                         revision: number;
                                         at: string;

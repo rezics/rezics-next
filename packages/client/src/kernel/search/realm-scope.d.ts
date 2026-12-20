@@ -47,11 +47,11 @@ export declare function createRealmScopeSource(input: {
     }>>;
     /** Raw producer input for finite preparation. Never a successful Search result page. */
     sourcePrefix(scope: PreparedRealmScope, realm: string, after: string | null, limit: number, allowance: WorkAllowance): Promise<{
+        basis: string;
+        work: WorkReceipt;
         subjects: readonly string[];
         after: string | null;
         exhausted: boolean;
-        basis: string;
-        work: WorkReceipt;
     }>;
     /** Preparation-only full catalogue/Realm predicate, using the existing native
      * catalogue evaluator and its ledger. Final Search disclosure still requires the

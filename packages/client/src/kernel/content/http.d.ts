@@ -1,6 +1,6 @@
 import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
-import { contentRoutes, subjectReactionRoutes } from './routes.ts';
+import { contentRoutes, likeRoutes, subjectReactionRoutes } from './routes.ts';
 import type { Dependencies as NoticeDependencies } from './notice-routes.ts';
 import { noticeRoutes } from './notice-routes.ts';
 import type { Dependencies as MediaDependencies } from './media-routes.ts';
@@ -44145,7 +44145,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
     }>;
 };
 /** The route surface Content contributes to the kernel's composed type. */
-export type ContentHttpRoutes = ReturnType<typeof contentRoutes> & ReturnType<typeof communityPollDirectoryRoutes> & ReturnType<typeof hostedChapterRoutes> & ReturnType<typeof favoriteRoutes> & ReturnType<typeof revisionDisclosureRoutes> & ReturnType<typeof knowledgeRoutes> & ReturnType<typeof knowledgeCollaborationRoutes> & ReturnType<typeof benchmarkRoutes> & ReturnType<typeof conversationRoutes> & ReturnType<typeof noticeRoutes> & ReturnType<typeof subjectReactionRoutes> & ReturnType<typeof mediaRoutes>;
+export type ContentHttpRoutes = ReturnType<typeof contentRoutes> & ReturnType<typeof communityPollDirectoryRoutes> & ReturnType<typeof hostedChapterRoutes> & ReturnType<typeof favoriteRoutes> & ReturnType<typeof revisionDisclosureRoutes> & ReturnType<typeof knowledgeRoutes> & ReturnType<typeof knowledgeCollaborationRoutes> & ReturnType<typeof benchmarkRoutes> & ReturnType<typeof conversationRoutes> & ReturnType<typeof noticeRoutes> & ReturnType<typeof subjectReactionRoutes> & ReturnType<typeof likeRoutes> & ReturnType<typeof mediaRoutes>;
 export { prepareContentHttpValidators } from './routes.ts';
 /** HTTP composition reads the same declaration as the worker: events, operations, permissions, work,
  * effects, plus the mount function this module owns. */

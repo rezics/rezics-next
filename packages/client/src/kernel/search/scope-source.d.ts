@@ -122,11 +122,11 @@ export declare function createSearchScopeSource({ pool, client, prefix, source: 
             work: WorkReceipt;
         }>>;
         sourcePrefix(scope: PreparedRealmScope, realm: string, after: string | null, limit: number, allowance: WorkAllowance): Promise<{
+            basis: string;
+            work: WorkReceipt;
             subjects: readonly string[];
             after: string | null;
             exhausted: boolean;
-            basis: string;
-            work: WorkReceipt;
         }>;
         evaluate(scope: PreparedRealmScope, subjects: readonly string[], allowance: WorkAllowance): Promise<{
             basis: string;

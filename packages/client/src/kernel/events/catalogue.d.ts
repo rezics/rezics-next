@@ -1481,6 +1481,7 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.library.subject.listed.v1': Type.TObject<{
         subjectId: Type.TString;
     }>;
+    readonly 'com.rezics.library.follow.audience.v1': Type.TObject<{}>;
     readonly 'com.rezics.library.follow.updated.v1': Type.TObject<{
         targetId: Type.TString;
     }>;
@@ -1689,6 +1690,12 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.rating.voter-realm.changed.v1': Type.TObject<{
         voterId: Type.TString;
         realmId: Type.TString;
+    }>;
+    readonly 'com.rezics.rating.vote.audience-changed.v1': Type.TObject<{
+        voterId: Type.TString;
+        questionId: Type.TString;
+        targetId: Type.TString;
+        revision: Type.TInteger;
     }>;
     readonly 'com.rezics.rating.vote.changed.v1': Type.TObject<{
         voterId: Type.TString;

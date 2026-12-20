@@ -5,8 +5,11 @@ const id = t.String({ format: 'uuid' });
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_647 });
 const grain = t.Union([t.Literal('work'), t.Literal('release'), t.Literal('episode'), t.Literal('character')]);
 
+export const VoteAudienceSchema = t.Union([t.Literal('private'), t.Literal('public')]);
+
 export const RatingVoteResponseSchema = t.Object(
   {
+    audience: VoteAudienceSchema,
     units: t.Integer(),
     revision,
     at: t.String({ format: 'date-time' }),

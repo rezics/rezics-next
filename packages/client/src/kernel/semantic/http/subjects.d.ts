@@ -2,7 +2,7 @@ import { type Admission, type AdmissionYield } from '../../http/admission.ts';
 import type { SubjectReadingApplication } from '../subject-reading-application.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import type { Pool } from 'pg';
-import type { Access, AccessCheck, AccountActor, Resource } from '../../request/access.ts';
+import type { Access, AccessCheck, AccountActor, Actor, Resource } from '../../request/access.ts';
 import { createApp } from '../../http/app.ts';
 import { type SubjectRelationCountResponse } from '../counts.ts';
 import type { ViewerActionBindings } from '../../access/index.ts';
@@ -159,8 +159,15 @@ type SubjectRouteDependencies = {
     clock: () => Date;
     viewerActionBindings?: () => ViewerActionBindings;
     reading?: SubjectReadingApplication;
+    checkIntroduction: (subject: string, target: {
+        postId: string;
+        revisionId: string;
+    }, context: {
+        actor: Actor;
+        deadline: number;
+    }) => Promise<boolean>;
 };
-declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeKey, tokens, access, clock, viewerActionBindings, reading }: SubjectRouteDependencies): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
+declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeKey, tokens, access, clock, viewerActionBindings, reading, checkIntroduction }: SubjectRouteDependencies): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
     typebox: {};
     error: [{
         error: Error;

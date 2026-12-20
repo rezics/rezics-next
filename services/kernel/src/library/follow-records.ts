@@ -55,14 +55,24 @@ export async function listFollowRecords(
     isPublic ? { ...query, audience: 'public' } : query,
     epoch,
     (after) => {
-      const statement = records.extend(
-        ...(audience ? [where`${records.$audience} = ${audience}::text`] : []),
-        ...(after
-          ? [where`(${records.$savedAt}, ${records.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`]
-          : []),
-        orderBy`${records.$savedAt} DESC, ${records.$id} DESC`,
-        limit(RECORD_WINDOW + 1),
-      );
+      const order = orderBy`${records.$savedAt} DESC, ${records.$id} DESC`;
+      const take = limit(RECORD_WINDOW + 1);
+      const statement =
+        after && audience
+          ? records.extend(
+              where`${records.$audience} = ${audience}::text AND (${records.$savedAt}, ${records.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`,
+              order,
+              take,
+            )
+          : after
+            ? records.extend(
+                where`(${records.$savedAt}, ${records.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`,
+                order,
+                take,
+              )
+            : audience
+              ? records.extend(where`${records.$audience} = ${audience}::text`, order, take)
+              : records.extend(order, take);
       return withFollowCountReadConnection(deps.pool, deadline, (client) =>
         nativeSourceQuery(client, statement, { route, account_id: accountId }),
       );

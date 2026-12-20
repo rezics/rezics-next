@@ -37,8 +37,12 @@ import {
 type Client = Pick<PoolClient, 'query'>;
 type ProfileReadWork = CopyOperationWork['sessionProfileMigrationWork'];
 type WriteContext = { transactionId: string; time: string };
-type EntryResult = Omit<NonNullable<Awaited<ReturnType<typeof entryRead.run>>>, 'state' | 'libraryProfilePin'> & {
+type EntryResult = Omit<
+  NonNullable<Awaited<ReturnType<typeof entryRead.run>>>,
+  'state' | 'libraryProfilePin' | 'audience'
+> & {
   state: string;
+  audience: string;
   libraryProfilePin?: unknown;
 };
 type CopyResult = Omit<

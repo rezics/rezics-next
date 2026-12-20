@@ -7667,6 +7667,236 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
 } & {
     v1: {
         contentFavorites: {
+            records: {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        audience?: "private" | "public";
+                        cursor?: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            entries: {
+                                id?: string;
+                                audience?: "private" | "public";
+                                target: {
+                                    threadId: string;
+                                    postId: string | null;
+                                    title: string | null;
+                                } | {
+                                    resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
+                                    resourceId: string;
+                                    title: string | null;
+                                } | null;
+                            }[];
+                            next: string | null;
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: 'validation';
+                            code: 'validation';
+                            title: 'Validation Error';
+                            status: 422;
+                            detail?: string;
+                            on: string;
+                            found?: unknown;
+                            property?: string;
+                            expected?: unknown;
+                            errors?: {
+                                message?: string;
+                                [key: string]: unknown;
+                            }[];
+                        };
+                        500: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        publicFavoriteRecords: {
+            get: {
+                body: unknown;
+                params: {};
+                query: {
+                    accountId: string;
+                    cursor?: string;
+                };
+                headers: unknown;
+                response: {
+                    200: {
+                        entries: {
+                            id?: string;
+                            audience?: "private" | "public";
+                            target: {
+                                threadId: string;
+                                postId: string | null;
+                                title: string | null;
+                            } | {
+                                resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
+                                resourceId: string;
+                                title: string | null;
+                            } | null;
+                        }[];
+                        next: string | null;
+                    };
+                    400: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    401: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    403: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    404: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    422: Response | {
+                        type: 'validation';
+                        code: 'validation';
+                        title: 'Validation Error';
+                        status: 422;
+                        detail?: string;
+                        on: string;
+                        found?: unknown;
+                        property?: string;
+                        expected?: unknown;
+                        errors?: {
+                            message?: string;
+                            [key: string]: unknown;
+                        }[];
+                    };
+                    500: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                    };
+                    503: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                };
+                error: never;
+            };
+        };
+    };
+} & {
+    v1: {
+        contentFavorites: {
             states: {
                 get: {
                     body: unknown;
@@ -7789,12 +8019,14 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 put: {
                     body: {
                         collectionId?: string;
+                        audience?: "private" | "public";
                         threadId: string;
                         postId?: string;
                     } | {
                         resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                         resourceId: string;
                         collectionId?: string;
+                        audience?: "private" | "public";
                     };
                     params: {};
                     query: unknown;
@@ -7927,6 +8159,8 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             ":id": {
                 patch: {
                     body: {
+                        audience: "private" | "public";
+                    } | {
                         note: string | null;
                         expectedNote: string | null;
                         moveToFirst?: true;

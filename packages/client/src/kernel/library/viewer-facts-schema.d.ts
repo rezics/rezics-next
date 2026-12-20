@@ -21,6 +21,7 @@ export declare const viewerFactSchema: import("typebox").TObject<{
         questionId: import("typebox").TString;
         questionRevision: import("typebox").TInteger;
         units: import("typebox").TInteger;
+        audience: import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"private">]>;
         revision: import("typebox").TInteger;
     }>, import("typebox").TObject<{
         state: import("typebox").TLiteral<"absent">;
@@ -65,6 +66,7 @@ export declare const viewerFactsResponseSchema: import("typebox").TUnion<[import
             questionId: import("typebox").TString;
             questionRevision: import("typebox").TInteger;
             units: import("typebox").TInteger;
+            audience: import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"private">]>;
             revision: import("typebox").TInteger;
         }>, import("typebox").TObject<{
             state: import("typebox").TLiteral<"absent">;

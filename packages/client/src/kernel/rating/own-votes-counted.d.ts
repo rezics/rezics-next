@@ -81,6 +81,7 @@ export type OwnCountedVotePrepareResult = Readonly<{
     }>[];
 }>;
 export type OwnCountedVoteRow = Readonly<{
+    audience: 'public' | 'private';
     countingTargetId: string;
     originalTargetId: string;
     units: number | null;

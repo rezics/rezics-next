@@ -31,6 +31,7 @@ export type ViewerVoteFact = Readonly<{
     questionId: string;
     questionRevision: number;
     units: number;
+    audience: 'public' | 'private';
     revision: number;
 }> | Readonly<{
     state: 'absent';

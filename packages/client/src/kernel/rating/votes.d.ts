@@ -22,7 +22,9 @@ export type RatingQuestion = RatingQuestionScale & {
     lifecycleState: 'active' | 'retired';
     lifecycleRevision: number;
 };
+export type VoteAudience = 'public' | 'private';
 export type Vote = {
+    audience: VoteAudience;
     voterId: string;
     questionId: string;
     targetId: string;
@@ -32,6 +34,8 @@ export type Vote = {
     transactionId: string;
 };
 export type PutVoteInput = {
+    audience?: VoteAudience;
+    expectedRevision?: number | null;
     questionId: string;
     targetId: string;
     units: number | null;

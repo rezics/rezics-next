@@ -22,7 +22,7 @@ export declare function readEntryFact(client: Client, route: number, accountId: 
     entry: Entry;
     pin: LibraryProfilePin | null;
 } | null>;
-export declare function updateEntryState(client: Client, route: number, accountId: string, subjectId: string, revision: number, state: EntryState, context: WriteContext, pin?: LibraryProfilePin, expectedIncarnationId?: string): Promise<Entry | null>;
+export declare function updateEntryState(client: Client, route: number, accountId: string, subjectId: string, revision: number, state: EntryState, context: WriteContext, pin?: LibraryProfilePin, expectedIncarnationId?: string, audience?: Entry['audience']): Promise<Entry | null>;
 export declare function deleteEntry(client: Client, route: number, accountId: string, subjectId: string, revision: number, expectedIncarnationId?: string): Promise<Entry | null>;
 export declare function pageEntries(client: Client, route: number, accountId: string, page: EntryPage): Promise<Entry[]>;
 export declare function insertCopy(client: Client, route: number, copy: CopyDraft, context: WriteContext, accepted?: CopyAcceptance): Promise<Copy>;

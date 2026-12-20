@@ -8705,6 +8705,13 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 spoilerLevel: 0 | 1 | 2;
                                 suitability: "blur" | "show";
                                 shelf: {
+                                    recordAudiences?: {
+                                        state?: "private" | "public";
+                                        like?: "private" | "public";
+                                        rating?: "private" | "public";
+                                        follow?: "private" | "public";
+                                        favorite?: "private" | "public";
+                                    };
                                     layouts?: Record<string, "grid" | "list" | "table">;
                                     sorts?: {
                                         [x: string]: {
@@ -8804,6 +8811,13 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         scopePattern: "^(?:all|[A-Za-z][A-Za-z0-9+.-]*:\\S+)$";
                                     };
                                     effective: {
+                                        recordAudiences?: {
+                                            state?: "private" | "public";
+                                            like?: "private" | "public";
+                                            rating?: "private" | "public";
+                                            follow?: "private" | "public";
+                                            favorite?: "private" | "public";
+                                        };
                                         layouts?: Record<string, "grid" | "list" | "table">;
                                         sorts?: {
                                             [x: string]: {
@@ -8905,6 +8919,13 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                             spoilerLevel?: 0 | 1 | 2;
                             suitability?: "blur" | "show";
                             shelf?: {
+                                recordAudiences?: {
+                                    state?: "private" | "public";
+                                    like?: "private" | "public";
+                                    rating?: "private" | "public";
+                                    follow?: "private" | "public";
+                                    favorite?: "private" | "public";
+                                };
                                 layouts?: Record<string, "grid" | "list" | "table" | null> | null;
                                 sorts?: {
                                     [x: string]: {
@@ -8959,6 +8980,13 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 spoilerLevel: 0 | 1 | 2;
                                 suitability: "blur" | "show";
                                 shelf: {
+                                    recordAudiences?: {
+                                        state?: "private" | "public";
+                                        like?: "private" | "public";
+                                        rating?: "private" | "public";
+                                        follow?: "private" | "public";
+                                        favorite?: "private" | "public";
+                                    };
                                     layouts?: Record<string, "grid" | "list" | "table">;
                                     sorts?: {
                                         [x: string]: {
@@ -9058,6 +9086,13 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         scopePattern: "^(?:all|[A-Za-z][A-Za-z0-9+.-]*:\\S+)$";
                                     };
                                     effective: {
+                                        recordAudiences?: {
+                                            state?: "private" | "public";
+                                            like?: "private" | "public";
+                                            rating?: "private" | "public";
+                                            follow?: "private" | "public";
+                                            favorite?: "private" | "public";
+                                        };
                                         layouts?: Record<string, "grid" | "list" | "table">;
                                         sorts?: {
                                             [x: string]: {

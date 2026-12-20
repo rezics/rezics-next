@@ -20,14 +20,23 @@ export type ReactionTarget = Readonly<{
 export type SetReactionInput = ReactionTarget & Readonly<{
     kind: ReactionKind;
 }>;
+export type LikeAudience = 'public' | 'private';
 /** Every accepted set or clear retains its original command receipt, including an unchanged slot. */
 export declare function setReaction(deps: ReactionDependencies, actor: Actor, input: SetReactionInput, context: RequestContext): Promise<import("../command/command.ts").CommandOutcome<{
     targetKind: "post" | "subject" | "thread";
     targetId: string;
     kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
+    likeAudience?: LikeAudience | null;
 }>>;
-export declare function clearReaction(deps: ReactionDependencies, actor: Actor, input: ReactionTarget, context: RequestContext): Promise<import("../command/command.ts").CommandOutcome<{
+export declare function clearReaction(deps: ReactionDependencies, actor: Actor, input: ReactionTarget, context: RequestContext, vote?: boolean | null): Promise<import("../command/command.ts").CommandOutcome<{
     targetKind: "post" | "subject" | "thread";
     targetId: string;
     kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
+    likeAudience?: LikeAudience | null;
+}>>;
+export declare function changeLike(deps: ReactionDependencies, actor: Actor, input: ReactionTarget, audience: LikeAudience | null, context: RequestContext): Promise<import("../command/command.ts").CommandOutcome<{
+    targetKind: "post" | "subject" | "thread";
+    targetId: string;
+    kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
+    likeAudience?: LikeAudience | null;
 }>>;

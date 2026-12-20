@@ -52,15 +52,25 @@ export async function listLikes(deps: FavoriteDependencies, actor: Actor, input:
     profile ? { ...input, audience: 'public' } : input,
     epoch,
     (after) => {
-      const statement = likes.extend(
-        ...(input.targetId ? [where`${likes.$id} = ${input.targetId}::uuid`] : []),
-        ...(audience ? [where`${likes.$audience} = ${audience}::text`] : []),
-        ...(after
-          ? [where`(${likes.$savedAt}, ${likes.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`]
-          : []),
-        orderBy`${likes.$savedAt} DESC, ${likes.$id} DESC`,
-        limit(input.targetId ? 1 : RECORD_WINDOW + 1),
-      );
+      const order = orderBy`${likes.$savedAt} DESC, ${likes.$id} DESC`;
+      const take = limit(RECORD_WINDOW + 1);
+      const statement = input.targetId
+        ? likes.extend(where`${likes.$id} = ${input.targetId}::uuid`, order, limit(1))
+        : after && audience
+          ? likes.extend(
+              where`${likes.$audience} = ${audience}::text AND (${likes.$savedAt}, ${likes.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`,
+              order,
+              take,
+            )
+          : after
+            ? likes.extend(
+                where`(${likes.$savedAt}, ${likes.$id}) < (${after.savedAt}::timestamptz, ${after.id}::uuid)`,
+                order,
+                take,
+              )
+            : audience
+              ? likes.extend(where`${likes.$audience} = ${audience}::text`, order, take)
+              : likes.extend(order, take);
       return withBoundedReadConnection(
         deps.pool,
         deadline,

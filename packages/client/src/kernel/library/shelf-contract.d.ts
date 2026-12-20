@@ -37,6 +37,7 @@ export type ShelfEntry = {
     subjectId: string;
     incarnationId?: string | null;
     state: EntryState;
+    audience?: string | null;
     revision: number;
     createdAt: string;
     updatedAt: string;

@@ -1,4 +1,5 @@
 import type { CopyConditionFacts } from './copy-condition.ts';
+export type EntryAudience = 'private' | 'public';
 export type EntryState = string;
 export type CopyStatus = string;
 /** Database projection for one account's entry on a subject. */
@@ -9,6 +10,7 @@ export type EntryRow = {
     requestedSubjectId: string | null;
     incarnationId: string | null;
     state: string;
+    audience?: EntryAudience;
     revision: number;
     createdAt: string;
     updatedAt: string;
@@ -24,6 +26,7 @@ export type EntryDraft = {
     subjectId: string;
     requestedSubjectId: string | null;
     state: EntryState;
+    audience?: EntryAudience;
 };
 export type EntryPage = {
     after: {

@@ -2128,6 +2128,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         questionId: string;
                                         questionRevision: number;
                                         units: number;
+                                        audience: "private" | "public";
                                         revision: number;
                                     } | {
                                         state: "absent";
