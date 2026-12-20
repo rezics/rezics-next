@@ -118,6 +118,11 @@ in the application.
 
 ## Sidebar organization
 
+The global **Collapse all** command folds every root (including `Zones`), nested folder and composed Storybook
+reference without changing the open story. Reopening a reference shows its folded roots. **Expand all** opens
+the references and their trees. The [Storybook patch](../../../patches/storybook@11.0.7.patch) handles both
+commands for the menu and keyboard shortcuts.
+
 Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the
 feature that uses them, such as `Discover/Components/Discovery Card`. Browse general-purpose components
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.

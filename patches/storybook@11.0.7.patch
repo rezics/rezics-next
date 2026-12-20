@@ -23,3 +23,69 @@
      logger10.warn("Change detection: adapter initialisation failed"), logger10.debug(err instanceof Error ? err.stack ?? err.message : String(err));
    }
    resolveChangeDetectionAdapter(adapter), changeDetectionService.start();
+# Global sidebar actions include roots and composed refs, including trees mounted after the action.
+--- a/dist/manager/sb-manager-chunks/runtime-BURLRi62.js
++++ b/dist/manager/sb-manager-chunks/runtime-BURLRi62.js
+@@ -2258,3 +2258,3 @@
+ 	};
+-	useExpanded = ({ data, selectedStoryId }) => {
++	useExpanded = ({ data, selectedStoryId, bulkAction }) => {
+ 		const api = useStorybookApi();
+@@ -2276,3 +2276,7 @@
+ 			selectedStoryId
+-		}, initializeExpanded);
++		}, (options) => {
++			if (bulkAction === "collapse") return new Set();
++			if (bulkAction === "expand") return new Set(Object.keys(data).filter((id) => "children" in data[id]));
++			return initializeExpanded(options);
++		});
+ 		useEffect(() => {
+@@ -2298,4 +2302,4 @@
+ 		const collapseAll = useCallback(() => {
+-			setExpanded({ ids: [...initialExpanded] });
+-		}, [initialExpanded]);
++			setExpanded({ ids: [] });
++		}, []);
+ 		const expandAll = useCallback(() => {
+@@ -2418,3 +2422,3 @@
+ 	});
+-	Tree = _storybook_global_react_default.memo(function Tree({ allStatuses, includedStatusFilters, refId, data, selectedStoryId, onSelectStoryId: onSelectStoryIdProp }) {
++	Tree = _storybook_global_react_default.memo(function Tree({ allStatuses, includedStatusFilters, refId, data, bulkAction, selectedStoryId, onSelectStoryId: onSelectStoryIdProp }) {
+ 		const containerRef = useRef(null);
+@@ -2456,3 +2460,4 @@
+ 			data: hoistedData,
+-			selectedStoryId: selectedRowId
++			bulkAction,
++			selectedStoryId: bulkAction === "collapse" ? null : selectedRowId
+ 		});
+@@ -2962,5 +2967,24 @@
+ 		const [isExpanded, setExpanded] = useState(expanded);
++		// A closed ref unmounts its tree. Replay the global action when it mounts again.
++		const [bulkAction, setBulkAction] = useState(null);
+ 		useEffect(() => {
+-			if (index && selectedStoryId && index[selectedStoryId]) setExpanded(true);
+-		}, [index, selectedStoryId]);
++			const collapse = () => {
++				setBulkAction("collapse");
++				if (!isMain) setExpanded(false);
++			};
++			const expand = () => {
++				setBulkAction("expand");
++				setExpanded(true);
++			};
++			api.on(STORIES_COLLAPSE_ALL, collapse);
++			api.on(STORIES_EXPAND_ALL, expand);
++			return () => {
++				api.off(STORIES_COLLAPSE_ALL, collapse);
++				api.off(STORIES_EXPAND_ALL, expand);
++			};
++		}, [api, isMain]);
++		useEffect(() => setBulkAction(null), [selectedStoryId]);
++		useEffect(() => {
++			if (bulkAction !== "collapse" && index && selectedStoryId && index[selectedStoryId]) setExpanded(true);
++		}, [index, selectedStoryId, bulkAction]);
+ 		const handleClick = useCallback(() => setExpanded((value) => !value), []);
+@@ -2992,2 +3016,3 @@
+ 			data: index,
++			bulkAction,
+ 			selectedStoryId,
