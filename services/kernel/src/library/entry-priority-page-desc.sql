@@ -5,7 +5,7 @@ WITH args AS MATERIALIZED (
          :after_priority::nullable(smallint) AS after_priority,
          :after_subject_id::uuid AS after_subject_id, :limit::integer AS page_limit
 ), scoped AS NOT MATERIALIZED (
-  SELECT e.subject_id, e.incarnation_id, e.state, e.revision, e.created_at, e.updated_at,
+  SELECT e.subject_id, e.incarnation_id, e.state, e.audience, e.revision, e.created_at, e.updated_at,
          e.activity_at, e.finished_at, fact.priority
   FROM library.entry AS e
   LEFT JOIN library.entry_personal_fact AS fact
@@ -23,7 +23,7 @@ WITH args AS MATERIALIZED (
   ORDER BY scoped.priority DESC NULLS LAST, scoped.subject_id ASC
   LIMIT (SELECT page_limit FROM args)
 )
-SELECT subject_id AS "subjectId", incarnation_id AS "incarnationId", state, revision,
+SELECT subject_id AS "subjectId", incarnation_id AS "incarnationId", state, audience, revision,
        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
        to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedAt",
        to_char(activity_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastActivityAt",

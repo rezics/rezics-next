@@ -34,6 +34,7 @@ export type { LibraryEntryStateWrite };
 export type LibraryEntryStateRead = string;
 export type SubjectSlotEntry = {
   subjectId: string;
+  audience?: 'private' | 'public';
   state: LibraryEntryStateRead;
   revision: number;
   updatedAt?: string;
@@ -96,6 +97,7 @@ export type SubjectLibraryMutation = {
   expectedReader?: string;
   expectedCredential?: string;
   action?: 'save' | 'clear';
+  audience?: 'private' | 'public';
   state?: LibraryEntryStateWrite;
   revision?: number;
   incarnationId?: string | null;

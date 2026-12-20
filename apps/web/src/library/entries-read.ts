@@ -44,6 +44,7 @@ export type PersonalLibraryEntry = {
   facts?: ShelfFacts;
   workContext?: ShelfWorkContext | null;
   subjectId: string;
+  audience?: 'private' | 'public';
   state: LibraryEntryStateRead;
   revision: number;
   incarnationId?: string | null;
@@ -83,6 +84,7 @@ export type PersonalLibraryView =
 
 export type SavedLibraryEntry = {
   subjectId: string;
+  audience?: 'private' | 'public';
   state: LibraryEntryStateRead;
   revision: number;
   incarnationId?: string | null;
@@ -107,6 +109,7 @@ export type LibraryMutationResult =
 
 export type LibraryChangeInput = Partial<ExpectedReader> & {
   subjectId: string;
+  audience?: 'private' | 'public';
   state: LibraryEntryStateWrite;
   revision?: number;
   incarnationId?: string | null;
@@ -163,6 +166,7 @@ export type LibraryRestoreResult =
 type RawEntry = {
   facts?: ShelfFacts;
   subjectId: string;
+  audience?: 'private' | 'public';
   state: LibraryEntryStateRead;
   revision: number;
   incarnationId?: string | null;
@@ -179,6 +183,7 @@ function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
   return {
     subjectId: entry.subjectId,
     state: entry.state,
+    ...(entry.audience ? {audience:entry.audience} : {}),
     revision: entry.revision,
     ...(entry.incarnationId === undefined ? {} : { incarnationId: entry.incarnationId }),
     createdAt: entry.createdAt,
@@ -466,6 +471,7 @@ export async function changePersonalLibraryEntry(
     const result = await client.libraryEntries({ subjectId: input.subjectId }).put(
       {
         state: input.state,
+        ...(input.audience ? {audience:input.audience} : {}),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
         ...(typeof input.incarnationId === 'string' ? { incarnationId: input.incarnationId } : {}),
       },
@@ -477,6 +483,7 @@ export async function changePersonalLibraryEntry(
         !saved ||
         saved.subjectId !== input.subjectId ||
         saved.state !== input.state ||
+        (input.audience !== undefined && saved.audience !== input.audience) ||
         !Number.isSafeInteger(saved.revision) ||
         saved.revision < 1 ||
         typeof saved.updatedAt !== 'string'
@@ -487,6 +494,7 @@ export async function changePersonalLibraryEntry(
         entry: {
           subjectId: saved.subjectId,
           state: saved.state,
+          ...(saved.audience ? {audience:saved.audience} : {}),
           revision: saved.revision,
           ...(saved.incarnationId === undefined ? {} : { incarnationId: saved.incarnationId }),
           updatedAt: saved.updatedAt,

@@ -127,7 +127,7 @@ export function createShelfScoreReader(): ShelfDateReader {
       const statement = pg`WITH selected AS MATERIALIZED (
            SELECT route,account_id,subject_id,units,${order} AS score_key FROM library.shelf_score
            WHERE ${and(conditions)} ORDER BY ${order},subject_id LIMIT ${query.limit + 1}::integer
-         ) SELECT e.subject_id AS "subjectId",e.incarnation_id AS "incarnationId",e.state,e.revision,
+         ) SELECT e.subject_id AS "subjectId",e.incarnation_id AS "incarnationId",e.state,e.audience,e.revision,
            e.created_at::text AS "createdAt",e.updated_at::text AS "updatedAt",
            e.activity_at::text AS "lastActivityAt",e.finished_at::text AS "finishedAt",s.units AS "personalScore"
            FROM selected s JOIN library.entry e USING(route,account_id,subject_id)

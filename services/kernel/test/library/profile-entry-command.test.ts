@@ -213,7 +213,9 @@ test('game recipe and record states use one HTTP entry slot and descriptive acti
       201,
     );
     expect(first.libraryEntry.state).toBe(entryStates[vertical]);
+    expect(first.libraryEntry.audience).toBe('private');
     expect(Object.keys(first.libraryEntry).sort()).toEqual([
+      'audience',
       'createdAt',
       'incarnationId',
       'revision',

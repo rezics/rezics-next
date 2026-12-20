@@ -15,6 +15,7 @@ import type { LibraryPinsRead } from './pins-read';
 import { dynamicCollectionTitle } from './dynamic-collection';
 
 export type LibraryDestination =
+  | 'records'
   | 'tracked'
   | 'continue'
   | 'collections'
@@ -78,6 +79,12 @@ export function libraryNavigationEntries(
       label: m.library_nav_tracked_entries(),
       href: `/${locale}/library`,
       current: current === 'tracked',
+    },
+    {
+      id:'records',
+      label:m.library_records(),
+      href:`/${locale}/library/records`,
+      current:current==='records',
     },
     {
       id: 'continue',

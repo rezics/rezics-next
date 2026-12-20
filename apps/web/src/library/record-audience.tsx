@@ -1,0 +1,64 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { GlobeIcon, LockKeyholeIcon } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { m } from '../paraglide/messages.js';
+import { browserObservation } from '../session/observation';
+import { useSession } from '../session/query';
+import type { ShelfPreferences } from './settings-contract';
+
+export type RecordAudience = 'private' | 'public';
+export type AudienceDefaults = NonNullable<ShelfPreferences['recordAudiences']>;
+export type RecordAction = keyof AudienceDefaults;
+export const defaultAudienceQuery = ['library-record-defaults'] as const;
+
+export function audienceLabel(value:RecordAudience) {
+  return value === 'public' ? m.library_visibility_public() : m.library_visibility_private();
+}
+
+export function RecordAudienceField({value,onChange,disabled=false,label}:{
+  value:RecordAudience; onChange:(value:RecordAudience)=>void; disabled?:boolean; label?:string;
+}) {
+  return (
+    <Select value={value} disabled={disabled} onValueChange={next=>{
+      if (next === 'private' || next === 'public') onChange(next);
+    }}>
+      <SelectTrigger aria-label={label ?? m.library_record_visibility()} className="w-fit max-w-full">
+        {value==='public' ? <GlobeIcon aria-hidden className="size-4"/> : <LockKeyholeIcon aria-hidden className="size-4"/>}
+        <SelectValue>{audienceLabel(value)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false}>
+        {(['private','public'] as const).map(option=><SelectItem key={option} value={option}>{audienceLabel(option)}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** A default is only a starting choice for a new record. An existing receipt always wins. */
+const Defaults = createContext<{choices:AudienceDefaults;request:()=>void}>({choices:{},request:()=>{}});
+export function useRecordDefault(kind:RecordAction): RecordAudience {
+  const {choices,request}=useContext(Defaults);
+  useEffect(request,[request]);
+  return choices[kind] === 'public' ? 'public':'private';
+}
+
+export function RecordDefaultsProvider({children}:{children:ReactNode}) {
+  const [requested,setRequested]=useState(false);
+  const [request]=useState(()=>()=>setRequested(true));
+  const session = useSession();
+  const source = browserObservation(useQueryClient());
+  const snapshot = useSyncExternalStore(source.subscribe,source.getSnapshot,source.getServerSnapshot);
+  const owner = snapshot.state==='signed-in' && session.state==='signed-in' &&
+    session.subject===snapshot.observation.subject ? snapshot.observation : null;
+  const defaults = useQuery({
+    queryKey: [...defaultAudienceQuery,owner?.id,owner?.subject],
+    enabled:requested && !!owner,
+    queryFn:async ({signal}) => {
+      const { readRecordDefaults } = await import('./record-defaults-server');
+      return readRecordDefaults({signal});
+    },
+    retry:false, gcTime:0, staleTime:30_000,
+  });
+  const choices = owner && defaults.isSuccess && defaults.data?.accountId === owner.subject ? defaults.data.choices : {};
+  return <Defaults value={{choices,request}}>{children}</Defaults>;
+}

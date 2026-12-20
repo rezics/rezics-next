@@ -31,6 +31,7 @@ const bearer = new Map<string, string>();
 const fullType = `schema:${'A'.repeat(8192)}`;
 const subjectId = newId(0x2200);
 const baseEntry = {
+  audience:'private' as const,
   subjectId,
   state: 'in_progress' as const,
   revision: 2,

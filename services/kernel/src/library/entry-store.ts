@@ -70,6 +70,7 @@ function asEntry(row: EntryResult): Entry {
     requestedSubjectId: row.requestedSubjectId,
     incarnationId: row.incarnationId,
     state: row.state,
+    audience: row.audience === 'public' ? 'public' : 'private',
     revision: row.revision,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -155,6 +156,7 @@ export async function insertEntry(
     last_changed_at: shelf?.head.lastChangedAt ?? null,
     last_completed_at: shelf?.head.lastCompletedAt ?? null,
     state: entry.state,
+    audience: entry.audience ?? 'private',
     library_profile_pin: acceptedPin,
     ...write(context),
   });
@@ -196,6 +198,7 @@ export async function updateEntryState(
   context: WriteContext,
   pin?: LibraryProfilePin,
   expectedIncarnationId?: string,
+  audience?: Entry['audience'],
 ): Promise<Entry | null> {
   const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
   if (acceptedPin === null) assertState(state);
@@ -205,6 +208,7 @@ export async function updateEntryState(
     subject_id: subjectId,
     revision,
     state,
+    audience: audience ?? null,
     library_profile_pin: acceptedPin,
     expected_incarnation_id: expectedIncarnationId ?? null,
     ...write(context),

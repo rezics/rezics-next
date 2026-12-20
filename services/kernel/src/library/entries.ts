@@ -62,6 +62,7 @@ import { prepareEntryRestoration } from './entry-restore-preparation.ts';
 import { retainEntryDeletion, restoreRetainedEntryDeletion } from './entry-retention-store.ts';
 import stampLegacyIncarnation from './entry-legacy-incarnation-stamp.sql';
 import restoreState from './entry-restore-state.sql';
+import updateAudience from './entry-audience.sql';
 import mutationState from './entry-mutation-state.sql';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
 import { admitVndbEntry, vndbSourceFingerprint, type VndbEntryReview } from './list-import-vndb-admission.ts';
@@ -93,7 +94,7 @@ export type ReviewedEntrySource = {
   binding?: { subject: string; route: number; source: string; externalId: string };
 };
 
-type PutEntryInput = { state: EntryState; revision?: number; incarnationId?: string };
+type PutEntryInput = { audience?: 'public' | 'private'; state: EntryState; revision?: number; incarnationId?: string };
 type ListEntryOptions = { state?: EntryState; cursor?: string; limit?: number };
 type EntryStateHistoryOptions = { cursor?: string; limit?: number };
 type QueryClient = Pick<PoolClient, 'query'>;
@@ -142,9 +143,13 @@ function putInput(input: unknown): PutEntryInput {
   if (typeof input !== 'object' || input === null || Array.isArray(input))
     throw new TypeError('Library entry input must be an object');
   const value = input as Record<string, unknown>;
-  if (Object.keys(value).some((key) => key !== 'state' && key !== 'revision' && key !== 'incarnationId'))
+  if (Object.keys(value).some((key) => key !== 'state' && key !== 'audience' && key !== 'revision' && key !== 'incarnationId'))
     throw new TypeError('Library entry input contains an unknown field');
   const parsed: PutEntryInput = { state: state(value.state) };
+  if (value.audience !== undefined) {
+    if (value.audience !== 'public' && value.audience !== 'private') throw new LibraryEntryInvalidError();
+    parsed.audience = value.audience;
+  }
   if (value.revision !== undefined) parsed.revision = revision(value.revision);
   if (value.incarnationId !== undefined) {
     if (parsed.revision === undefined) throw new LibraryEntryInvalidError('Entry incarnation requires a revision');
@@ -168,6 +173,7 @@ function asEntry(row: EntryPageRow): Entry {
     requestedSubjectId: row.requestedSubjectId,
     incarnationId: row.incarnationId,
     state: asState(row.state),
+    audience: row.audience === 'public' ? 'public' : 'private',
     revision: row.revision,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
@@ -449,6 +455,7 @@ export function createEntryCommands(config: Dependencies) {
       subjectId: resolved.subjectId,
       requestedSubjectId: resolved.requestedSubjectId,
       state: parsed.state,
+      ...(parsed.audience === undefined ? {} : { audience: parsed.audience }),
       ...(reviewGuard === undefined ? {} : { reviewGuard }),
       revision: parsed.revision ?? null,
       ...(parsed.incarnationId === undefined ? {} : { incarnationId: parsed.incarnationId }),
@@ -605,6 +612,20 @@ export function createEntryCommands(config: Dependencies) {
             );
             if ((current.rows[0]?.subject_id ?? null) !== claim.subjectId) throw new LibraryConflictError();
           }
+          // A privacy edit preserves the accepted state, history, activity and follow decision.
+          // Owners can withdraw even if the Subject or its profile is no longer available.
+          if (!guard && parsed.audience && previous?.state === parsed.state && updateIncarnationId) {
+            if (parsed.audience === 'public' && 'error' in prepared) throw prepared.error;
+            const changed = await updateAudience.run(tx, {
+              route, account_id: owner.accountId, subject_id: resolved.subjectId,
+              incarnation_id: updateIncarnationId, revision: previous.revision,
+              audience: parsed.audience, transaction_id: command.transactionId,
+            });
+            if (!changed) throw new LibraryConflictError();
+            const entry = await store.readEntry(tx, route, owner.accountId, resolved.subjectId);
+            if (!entry) throw new LibraryConflictError();
+            return {value: {entry, created: false}, events: [entryEvent(UPDATED_EVENT, owner.accountId, entry.subjectId)]};
+          }
           if ('error' in prepared) throw prepared.error;
           if (vndbReview) await admitVndbEntry(tx, owner.accountId, route, vndbReview);
           const source = prepared.source;
@@ -632,6 +653,7 @@ export function createEntryCommands(config: Dependencies) {
                 subjectId: resolved.subjectId,
                 requestedSubjectId: resolved.requestedSubjectId,
                 state: parsed.state,
+                audience: parsed.audience ?? 'private',
               },
               context,
               source.pin,
@@ -648,6 +670,7 @@ export function createEntryCommands(config: Dependencies) {
               context,
               source.pin,
               updateIncarnationId,
+              parsed.audience,
             );
             if (!changed) throw new LibraryConflictError();
             entry = changed;

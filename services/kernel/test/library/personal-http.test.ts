@@ -244,6 +244,7 @@ test('entry states revisions deletion and signed pages use the frozen HTTP views
     subjectId: id,
     incarnationId: expect.any(String),
     state: 'planned',
+    audience: 'private',
     revision: 1,
     createdAt: expect.any(String),
     updatedAt: expect.any(String),

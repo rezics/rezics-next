@@ -69,6 +69,7 @@ export function shelfEntrySchema() {
           subjectId: text,
           incarnationId: t.Optional(t.Union([uuid, t.Null()])),
           state: libraryStoredVocabularySchema,
+          audience: t.Union([t.Literal('public'), t.Literal('private')]),
           revision,
           createdAt: text,
           updatedAt: text,

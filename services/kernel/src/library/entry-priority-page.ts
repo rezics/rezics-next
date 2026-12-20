@@ -58,6 +58,7 @@ function createReader(direction: ShelfDirection): ShelfPriorityReader {
           subjectId: row.subjectId,
           incarnationId: row.incarnationId,
           state: row.state,
+          audience: row.audience,
           revision: row.revision,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,

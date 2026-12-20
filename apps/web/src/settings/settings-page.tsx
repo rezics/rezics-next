@@ -45,6 +45,7 @@ import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from './adap
 import { ReadingNavigation, SettingsNavigationProvider, useSettingsNavigationOwner } from './reading-navigation';
 import { DisplayPreferences } from './display-preferences';
 import { SearchPreferences } from './search-preferences';
+import { RecordDefaults } from './record-defaults';
 import { EditorPreferencesCard } from './editor-preferences-card';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { NotificationsCard } from './notifications';
@@ -564,7 +565,10 @@ function SettingsSections({
     watches: (
       <SettingsWatchesOwner io={watchesIO} mutedDiscussionsIO={mutedDiscussionsIO} initialReturn={watchReturn} />
     ),
-    privacy: <PrivacySection />,
+    privacy: <div className="space-y-6">
+        {'preferences' in page && <RecordDefaults initial={page.preferences} io={io.shelf} enabled={!!csrfToken && owner.isCurrent() && page.preferences.advice?.allowedActions.update.allowed === true} onVersionChange={io.notifications.confirmed}/>}
+        <PrivacySection />
+      </div>,
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
         <VerificationSection />

@@ -12,6 +12,7 @@ import { Loader2Icon, SettingsIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { RecordAudienceField, audienceLabel, useRecordDefault, type RecordAudience } from '../record-audience';
 import { libraryEntryTitle } from '../entry-title';
 import type { LibraryStateChoice } from '../profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse, LibraryEntryStateWrite } from '../subject-slot';
@@ -35,6 +36,7 @@ export type EntryStateBasis = {
 } | null;
 
 export type ReviewedEntryState = {
+  audience: RecordAudience;
   subjectId: string;
   subjectLabel: string;
   state: LibraryEntryStateWrite;
@@ -46,6 +48,7 @@ export type ReviewedEntryState = {
 };
 
 export type EntryStateConflictIntent = {
+  audience?: RecordAudience;
   state: string;
   stateLabel: string;
   stateLabelLanguage: string;
@@ -244,7 +247,7 @@ function ConflictReview({
         </dd>
         <dt className="font-medium text-muted-foreground">{m.library_entry_review_proposed()}</dt>
         <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
-          {conflict.stateLabel}
+          {conflict.stateLabel} {conflict.audience && audienceLabel(conflict.audience)}
         </dd>
       </dl>
       {canReview ? (
@@ -280,6 +283,9 @@ function EntryStateEditor({
   onManage,
   onDismissConflict,
 }: Props) {
+  const preference = useRecordDefault('state');
+  const [firstAudience,setFirstAudience]=useState<RecordAudience|null>(null);
+  const savedAudience = entry ? entry.audience ?? 'private' : firstAudience ?? preference;
   const headingId = useId();
   const [draft, setDraft] = useState<ReviewedEntryState | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -314,7 +320,7 @@ function EntryStateEditor({
       choice.lifetime === lifetime &&
       choice.subjectId === subject.id &&
       choice.subjectLabel === subject.label &&
-      choice.state !== entry?.state &&
+      (choice.state !== entry?.state || choice.audience !== savedAudience) &&
       entryStateBasisMatches(choice.basis, entry) &&
       supported(choice)
     );
@@ -360,7 +366,7 @@ function EntryStateEditor({
     }
   }
 
-  function choose(value: string) {
+  function choose(value: string, audience:RecordAudience=draft?.audience ?? savedAudience) {
     if (!current()) return;
     if (mode === 'quick' && value === manageValue) {
       onManage?.();
@@ -368,11 +374,12 @@ function EntryStateEditor({
     }
     const option = stateOptions.find(({ id }) => id === value);
     if (!option) return;
-    if (option.id === entry?.state) {
+    if (option.id === entry?.state && audience === savedAudience) {
       if (draft) discard();
       return;
     }
     const choice: ReviewedEntryState = {
+      audience,
       subjectId: subject.id,
       subjectLabel: subject.label,
       state: option.id,
@@ -399,6 +406,13 @@ function EntryStateEditor({
     focus.current = 'control';
   }
 
+  const audienceField=<RecordAudienceField value={draft?.audience ?? savedAudience} disabled={locked}
+    onChange={(value)=>{
+      if (!current()) return;
+      if (!entry && !draft) { setFirstAudience(value); return; }
+      const state=draft?.state ?? entry?.state;
+      if (state) choose(state,value);
+    }}/>;
   const discardButton = draft && (
     <Button type="button" variant="outline" className="ui-control" disabled={saving || busy} onClick={discard}>
       {m.library_entry_review_discard()}
@@ -426,6 +440,7 @@ function EntryStateEditor({
             {m.library_entry_review_heading()}
           </h3>
           <ReviewValues draft={draft} receivedLabel={receivedLabel} />
+          {audienceField}
           <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
             {saveButton}
             <Button
@@ -461,6 +476,7 @@ function EntryStateEditor({
             onChoose={choose}
             control={control}
           />
+          {audienceField}
           {mode === 'manage' ? (
             <>
               {saveButton}
@@ -494,8 +510,8 @@ function EntryStateEditor({
           conflict={currentConflict}
           entry={basis}
           receivedLabel={receivedLabel}
-          canReview={!locked && currentConflict.state !== entry?.state && supported(currentConflict)}
-          onReview={() => choose(currentConflict.state)}
+          canReview={!locked && (currentConflict.state !== entry?.state || (currentConflict.audience ?? savedAudience)!==savedAudience) && supported(currentConflict)}
+          onReview={() => choose(currentConflict.state,currentConflict.audience)}
         />
       ) : null}
     </div>

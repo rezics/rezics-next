@@ -8,10 +8,10 @@ WITH input AS NOT MATERIALIZED (
   FOR UPDATE OF d
 ), inserted AS (
   INSERT INTO library.entry
-    (route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at,
+    (route, account_id, subject_id, requested_subject_id, state, audience, revision, created_at, updated_at,
      transaction_id, activity_at, finished_at, type_id, type_source_id, type_source_partition,
      type_source_epoch, type_source_position, incarnation_id, library_profile_pin, owner_write_seq)
-  SELECT route, account_id, subject_id, requested_subject_id, state, deleted_revision + 1, created_at, updated_at,
+  SELECT route, account_id, subject_id, requested_subject_id, state, audience, deleted_revision + 1, created_at, updated_at,
          :transaction_id::uuid, activity_at, finished_at, type_id, type_source_id, type_source_partition,
          type_source_epoch, type_source_position, incarnation_id,
          COALESCE(library_profile_pin, (
@@ -31,7 +31,7 @@ WITH input AS NOT MATERIALIZED (
   RETURNING d.deletion_id
 )
 SELECT route, account_id AS "accountId", subject_id AS "subjectId",
-       requested_subject_id AS "requestedSubjectId", state, revision,
+       requested_subject_id AS "requestedSubjectId", state, audience, revision,
        created_at::text AS "createdAt", updated_at::text AS "updatedAt",
        transaction_id AS "transactionId", activity_at::text AS "activityAt",
        finished_at::text AS "finishedAt", type_id AS "typeId", type_source_id AS "typeSourceId",

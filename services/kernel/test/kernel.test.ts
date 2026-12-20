@@ -475,6 +475,8 @@ const typed = [
   'POST /v1/libraryImports/bangumi/:uploadId/$cancel',
   'DELETE /v1/libraryImports/bangumi/:uploadId',
   'GET /v1/libraryEntries',
+  'GET /v1/libraryRecords',
+  'GET /v1/accounts/:accountId/libraryRecords',
   'POST /v1/libraryExports',
   'GET /v1/libraryExports/:id',
   'GET /v1/libraryExports/:id/pages',

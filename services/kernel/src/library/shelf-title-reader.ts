@@ -88,7 +88,7 @@ export function createShelfTitleReader(): ShelfDateReader {
              (SELECT * FROM library.shelf_title_key WHERE ${missing}
                ORDER BY key ${order},subject_id ${order} LIMIT ${count})
            ) candidates ORDER BY missing,key ${order},subject_id ${order} LIMIT ${count}
-         ) SELECT s.subject_id AS "subjectId",e.incarnation_id AS "incarnationId",e.state,e.revision,
+         ) SELECT s.subject_id AS "subjectId",e.incarnation_id AS "incarnationId",e.state,e.audience,e.revision,
            e.created_at::text AS "createdAt",e.updated_at::text AS "updatedAt",
            e.activity_at::text AS "lastActivityAt",e.finished_at::text AS "finishedAt",s.key,s.missing,
            (e.subject_id IS NOT NULL AND e.incarnation_id=s.incarnation_id AND e.transaction_id=s.transaction_id

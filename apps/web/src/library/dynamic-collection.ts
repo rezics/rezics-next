@@ -51,6 +51,7 @@ export type DynamicCollectionPage = CollectionPresentationData & {
   id: string;
   title: string;
   builtinKind?: DynamicBuiltinKind | undefined;
+  recordState?: {state:string;profileId:string};
   revision?: number;
   curatorAccountId?: string;
   /** Present only in the authenticated owner's current detail read. */

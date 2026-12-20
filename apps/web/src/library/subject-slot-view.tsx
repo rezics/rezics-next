@@ -1041,6 +1041,7 @@ function SubjectLibrarySlotView({
         const choice = stateOptions.find(({ id }) => id === operation.input.state);
         setEntryConflict({
           state: operation.input.state,
+          ...(operation.input.audience ? {audience:operation.input.audience} : {}),
           stateLabel: choice?.label.text ?? operation.review?.stateLabel ?? m.library_other(),
           stateLabelLanguage: choice?.label.lang ?? operation.review?.stateLabelLanguage ?? locale,
           originKey: entryReviewOrigin,
@@ -1178,7 +1179,7 @@ function SubjectLibrarySlotView({
       !data.csrfToken ||
       removalReview ||
       uncertainRestore.current ||
-      review.state === entry?.state ||
+      (review.state === entry?.state && review.audience === (entry.audience ?? 'private')) ||
       review.subjectId !== subject.id ||
       review.subjectLabel !== subject.label ||
       review.originKey !== entryReviewOrigin ||
@@ -1198,6 +1199,7 @@ function SubjectLibrarySlotView({
       intent: 'entry',
       action: 'save',
       state: review.state,
+      audience: review.audience,
       ...(review.basis
         ? {
             revision: review.basis.revision,

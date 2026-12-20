@@ -6,17 +6,17 @@ WITH input AS NOT MATERIALIZED (SELECT :time::timestamptz AS time), removed AS (
   RETURNING *
 )
 INSERT INTO library.entry_deleted
-  (route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at,
+  (route, account_id, subject_id, requested_subject_id, state, audience, revision, created_at, updated_at,
    transaction_id, activity_at, finished_at, type_id, type_source_id, type_source_partition,
    type_source_epoch, type_source_position, incarnation_id, library_profile_pin, owner_write_seq,
    deletion_id, deleted_revision, deleted_at, restore_until)
-SELECT route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at,
+SELECT route, account_id, subject_id, requested_subject_id, state, audience, revision, created_at, updated_at,
        transaction_id, activity_at, finished_at, type_id, type_source_id, type_source_partition,
        type_source_epoch, type_source_position, incarnation_id, library_profile_pin, owner_write_seq,
        :transaction_id::uuid, revision + 1, input.time, input.time + interval '720 hours'
 FROM removed CROSS JOIN input
 RETURNING route, account_id AS "accountId", subject_id AS "subjectId",
-       requested_subject_id AS "requestedSubjectId", state, revision,
+       requested_subject_id AS "requestedSubjectId", state, audience, revision,
        created_at::text AS "createdAt", updated_at::text AS "updatedAt",
        transaction_id AS "transactionId", activity_at::text AS "activityAt",
        finished_at::text AS "finishedAt", type_id AS "typeId", type_source_id AS "typeSourceId",

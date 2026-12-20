@@ -68,6 +68,7 @@ export type ShelfSort = {
   direction: (typeof SHELF_SORT_DIRECTIONS)[number];
 };
 export type Shelf = {
+  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite', 'public' | 'private'>>;
   layouts?: Record<string, ShelfLayout>;
   sorts?: Partial<Record<ShelfTab, ShelfSort>>;
   gridSize?: (typeof SHELF_GRID_SIZES)[number];
@@ -75,6 +76,7 @@ export type Shelf = {
 };
 /** A JSON Merge Patch (RFC 7396) over {@link Shelf}: `null` removes, an array replaces. */
 export type ShelfPatch = {
+  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite', 'public' | 'private'>>;
   layouts?: Record<string, ShelfLayout | null> | null;
   sorts?: Partial<
     Record<ShelfTab, { field?: ShelfSort['field'] | null; direction?: ShelfSort['direction'] | null } | null>
@@ -155,6 +157,7 @@ export type PreferencePageObservation = PreferenceReadingAdvice & { shelfAdvice:
 
 function copyShelf(shelf: Shelf): Shelf {
   return {
+    ...(shelf.recordAudiences !== undefined ? { recordAudiences: { ...shelf.recordAudiences } } : {}),
     ...(shelf.layouts !== undefined ? { layouts: { ...shelf.layouts } } : {}),
     ...(shelf.sorts !== undefined ? { sorts: structuredClone(shelf.sorts) } : {}),
     ...(shelf.gridSize !== undefined ? { gridSize: shelf.gridSize } : {}),
@@ -305,9 +308,16 @@ export async function notificationAllowed(
   );
 }
 
+function validRecordAudiences(value: unknown) {
+  return value === undefined || (isObject(value) &&
+    onlyKeys(value, ['state','rating','like','follow','favorite']) &&
+    Object.values(value).every((item) => item === 'private' || item === 'public'));
+}
+
 /** Shape of a patch: every known part may be `null`; unknown keys are refused at every level. */
 export function validShelfPatch(patch: unknown): boolean {
-  if (!isObject(patch) || !onlyKeys(patch, ['layouts', 'sorts', 'gridSize', 'tableColumns'])) return false;
+  if (!isObject(patch) || !onlyKeys(patch, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'])) return false;
+  if (!validRecordAudiences(patch.recordAudiences)) return false;
   const { layouts, sorts, gridSize, tableColumns } = patch;
   if (layouts !== undefined && layouts !== null) {
     if (!isObject(layouts)) return false;
@@ -329,7 +339,8 @@ export function validShelfPatch(patch: unknown): boolean {
 
 /** Rules for a stored shelf: complete sort entries, bounded maps, distinct ordered columns. */
 function validShelf(shelf: unknown): shelf is Shelf {
-  if (!isObject(shelf) || !onlyKeys(shelf, ['layouts', 'sorts', 'gridSize', 'tableColumns'])) return false;
+  if (!isObject(shelf) || !onlyKeys(shelf, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'])) return false;
+  if (!validRecordAudiences(shelf.recordAudiences)) return false;
   const { layouts, sorts, gridSize, tableColumns } = shelf;
   if (layouts !== undefined) {
     if (!isObject(layouts) || Object.keys(layouts).length > SHELF_MAX_LAYOUTS) return false;

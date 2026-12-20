@@ -1,3 +1,4 @@
+import { RecordAudienceLinks } from './record-links';
 import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
@@ -1003,6 +1004,7 @@ function ShelfEntriesPage({
     return empty ?? null;
   return (
     <>
+      <RecordAudienceLinks embedded selection={{kind:'tracked',audience:'all',...(state?{state}:{})}}/>
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">
           {m.library_bulk_status_review_required()}

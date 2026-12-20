@@ -74,6 +74,7 @@ export async function loadLibraryEntryVisit(
         entryAvailable: true,
         entry: entry && {
           subjectId,
+          audience: entry.audience,
           state: entry.state,
           revision: entry.revision,
           ...(entry.incarnationId === undefined ? {} : { incarnationId: entry.incarnationId }),

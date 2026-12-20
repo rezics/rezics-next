@@ -43,6 +43,7 @@ export const entrySchema = v.object({
   incarnationId: v.optional(v.nullable(incarnation)),
   revision,
   state,
+  audience:v.optional(v.union([v.literal('public'),v.literal('private')])),
   createdAt: v.pipe(v.string(), v.minLength(1)),
   updatedAt: v.pipe(v.string(), v.minLength(1)),
 });

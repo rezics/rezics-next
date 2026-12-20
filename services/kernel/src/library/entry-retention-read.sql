@@ -1,5 +1,5 @@
 SELECT route, account_id AS "accountId", subject_id AS "subjectId",
-       requested_subject_id AS "requestedSubjectId", state, revision,
+       requested_subject_id AS "requestedSubjectId", state, audience, revision,
        created_at::text AS "createdAt", updated_at::text AS "updatedAt",
        transaction_id AS "transactionId", activity_at::text AS "activityAt",
        finished_at::text AS "finishedAt", type_id AS "typeId", type_source_id AS "typeSourceId",

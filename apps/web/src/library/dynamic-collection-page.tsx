@@ -1,3 +1,4 @@
+import { RecordAudienceLinks } from './record-links';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionFilteredActions } from './collection-filtered-actions';
@@ -367,6 +368,9 @@ function DynamicCollectionPageLifetime({
             </>
           }
         />
+        {viewerId && current.curatorAccountId===viewerId && (current.builtinKind==='everything'||current.builtinKind==='liked'||current.recordState) && (
+          <RecordAudienceLinks embedded selection={{kind:current.builtinKind==='liked'?'likes':current.recordState?'tracked':'everything',audience:'all',...current.recordState}}/>
+        )}
         {canPublishBuiltin && readCurrent && current.revision !== undefined && current.visibility ? (
           <BuiltinCollectionMetadata
             collectionId={current.id}

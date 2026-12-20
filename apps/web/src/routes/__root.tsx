@@ -33,6 +33,7 @@ import { LocaleNavigationProvider } from '../shell/locale-navigation/context';
 import { LibraryApplicationBoundary } from '../session/library-application';
 import { PageVisitBinding } from '../subject/page-visit-binding';
 import { RecentSearchBinding } from '../session/recent-search-binding';
+import { RecordDefaultsProvider } from '../library/record-audience';
 import { OwnVotesReturnProvider } from '../ratings/own-votes/return';
 import { InboxAmbientProvider } from '../inbox/adapters/ambient-view.tsx';
 import { SettingsAmbientProvider } from '../settings/adapters/ambient-view.tsx';
@@ -99,7 +100,7 @@ function RootRoutes() {
   return (
     <PageVisitBinding>
       <OwnVotesReturnProvider>
-        <CurrentReadingOutlet />
+        <RecordDefaultsProvider><CurrentReadingOutlet /></RecordDefaultsProvider>
       </OwnVotesReturnProvider>
     </PageVisitBinding>
   );

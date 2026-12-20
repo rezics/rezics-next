@@ -43,6 +43,7 @@ export type PreferenceShelfSortDirection = (typeof PREFERENCE_SHELF_SORT_DIRECTI
 export type PreferenceShelfGridSize = (typeof PREFERENCE_SHELF_GRID_SIZES)[number];
 export type PreferenceShelfColumn = (typeof PREFERENCE_SHELF_TABLE_COLUMNS)[number];
 export type PreferenceShelfStored = {
+  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite', 'public' | 'private'>>;
   layouts?: Partial<Record<string, PreferenceShelfLayout>>;
   sorts?: Partial<
     Record<PreferenceShelfTab, { field: PreferenceShelfSortField; direction: PreferenceShelfSortDirection }>
@@ -150,8 +151,13 @@ function catalogue<T extends string>(value: unknown, allowed: readonly T[]): T[]
 }
 
 function storedShelf(value: unknown): PreferenceShelfStored | undefined {
-  if (!isRecord(value) || !onlyKeys(value, ['layouts', 'sorts', 'gridSize', 'tableColumns'])) return undefined;
+  if (!isRecord(value) || !onlyKeys(value, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'])) return undefined;
   const stored: PreferenceShelfStored = {};
+  if (value.recordAudiences !== undefined) {
+    if (!isRecord(value.recordAudiences) || !onlyKeys(value.recordAudiences, ['state','rating','like','follow','favorite']) ||
+      Object.values(value.recordAudiences).some(a => a !== 'private' && a !== 'public')) return undefined;
+    stored.recordAudiences = {...value.recordAudiences} as NonNullable<PreferenceShelfStored['recordAudiences']>;
+  }
   if (value.layouts !== undefined) {
     if (
       !isRecord(value.layouts) ||

@@ -240,10 +240,15 @@ function shelfColumns() {
     }),
   );
 }
+const audienceChoice = t.Optional(t.Union([t.Literal('public'),t.Literal('private')]));
+const recordAudiences = t.Optional(t.Object({
+  state: audienceChoice, like: audienceChoice, rating: audienceChoice, follow: audienceChoice, favorite: audienceChoice,
+}, closed));
 function shelf() {
   return memoizedValue(shelf, () =>
     t.Object(
       {
+        recordAudiences,
         layouts: t.Optional(t.Record(shelfScope(), literals(SHELF_LAYOUTS), { maxProperties: SHELF_MAX_LAYOUTS })),
         sorts: t.Optional(
           shelfTabs(
@@ -391,6 +396,7 @@ function shelfPatch() {
   return memoizedValue(shelfPatch, () =>
     t.Object(
       {
+        recordAudiences,
         layouts: t.Optional(nullable(t.Record(shelfScope(), nullable(literals(SHELF_LAYOUTS))))),
         sorts: t.Optional(
           nullable(

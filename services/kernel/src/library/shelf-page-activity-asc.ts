@@ -75,10 +75,10 @@ export function createShelfActivityAscReader(): ShelfDateReader {
             ? await statePage.run(client, { ...parameters, state: query.state })
             : await stateTypePage.run(client, { ...parameters, state: query.state, type_id: query.typeId });
       const entries: ShelfDateRows['entries'] = rows.slice(0, query.limit).map((row) => {
-        const { subjectId, incarnationId, state, revision, createdAt, updatedAt, lastActivityAt, finishedAt } = row;
+        const { subjectId, incarnationId, state, audience, revision, createdAt, updatedAt, lastActivityAt, finishedAt } = row;
         if (createdAt === null || updatedAt === null || lastActivityAt === null || revision === null || state === null)
           throw new Error('Shelf activity backfill is incomplete');
-        return { subjectId, incarnationId, state, revision, createdAt, updatedAt, lastActivityAt, finishedAt };
+        return { subjectId, incarnationId, state, audience, revision, createdAt, updatedAt, lastActivityAt, finishedAt };
       });
       return {
         entries,

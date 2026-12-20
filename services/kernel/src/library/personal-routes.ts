@@ -41,6 +41,7 @@ import { attachCopyListContext } from './copy-list-context.ts';
 import type { CopyListContext } from './copy-list-context.ts';
 import type { CopyInventory } from './copy-inventory.ts';
 import type { CopyPresentation } from './copy-model.ts';
+import { readLibraryRecords } from './record-reads.ts';
 import { createEntryCommands } from './entries.ts';
 import {
   LibraryEntryInvalidError,
@@ -185,6 +186,20 @@ function copyInventorySchema() {
     t.Object({ kinds: copyInventoryFacetSchema(), statuses: copyInventoryFacetSchema() }, closed),
   );
 }
+const entryAudience = t.Union([t.Literal('private'), t.Literal('public')]);
+const recordSelection = {
+  scope:t.Optional(t.Union([t.Literal('everything'),t.Literal('tracked')])),
+  state:t.Optional(stateInput()),
+  profileId:t.Optional(t.String({minLength:1,maxLength:256})),
+  cursor:t.Optional(t.String({minLength:1,maxLength:4096})),
+};
+function recordResponse() {
+  return t.Object({records:t.Array(t.Object({
+    subjectId:id, state:t.Union([libraryStoredVocabularySchema,t.Null()]), audience:entryAudience,
+    revision:t.Optional(revision), incarnationId:t.Optional(t.Union([incarnationId,t.Null()])),
+    ...subjectFields(),
+  },closed),{maxItems:20}),next:nullable}, closed);
+}
 function entrySchema() {
   return memoizedValue(entrySchema, () =>
     t.Object(
@@ -192,6 +207,7 @@ function entrySchema() {
         subjectId: id,
         incarnationId: t.Optional(t.Union([incarnationId, t.Null()])),
         state: libraryStoredVocabularySchema,
+        audience: entryAudience,
         revision,
         createdAt: id,
         updatedAt: id,
@@ -905,14 +921,16 @@ function entryView({
   subjectId,
   incarnationId,
   state,
+  audience,
   revision,
   createdAt,
   updatedAt,
-}: Pick<Entry, 'subjectId' | 'incarnationId' | 'state' | 'revision' | 'createdAt' | 'updatedAt'>) {
+}: Pick<Entry, 'subjectId' | 'incarnationId' | 'state' | 'revision' | 'createdAt' | 'updatedAt'> & {audience?: string | null}) {
   return {
     subjectId,
     ...(incarnationId === undefined ? {} : { incarnationId }),
     state,
+    audience: audience === 'public' ? 'public' as const : 'private' as const,
     revision,
     createdAt,
     updatedAt,
@@ -1312,6 +1330,24 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         );
       },
     )
+    .get('/v1/libraryRecords', {
+      query:t.Object({...recordSelection,audience:t.Optional(entryAudience)},closed),
+      response:{200:recordResponse(),...shelfFailures()},
+      detail:{...detail('library_record.list','library_entry:list'),'x-private-response':true},
+    }, async ({actor,admission,job,query,set}) => {
+      account(actor);
+      set.headers['cache-control']='private, no-store';
+      return admission.run('normal', job, () => command(() => readLibraryRecords(config(), actor, query, job.deadline)));
+    })
+    .get('/v1/accounts/:accountId/libraryRecords', {
+      params:t.Object({accountId:id},closed), query:t.Object(recordSelection,closed),
+      response:{200:recordResponse(),...shelfFailures()},
+      detail:{operationId:'account.library_records', 'x-action':'collection:read', 'x-exposure':'gate:collections',
+        'x-resource-types':['library.collection'], security:[{bearerAuth:[]},{}]},
+    }, async ({actor,admission,job,params,query,set}) => {
+      set.headers['cache-control']='private, no-store';
+      return admission.run('normal', job, () => command(() => readLibraryRecords(config(), actor, query, job.deadline, params.accountId)));
+    })
     .get(
       '/v1/libraryEntries',
       {
@@ -1706,7 +1742,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         params: t.Object({ subjectId: id }),
         headers: headers(),
         body: t.Object(
-          { state: stateInput(), revision: t.Optional(revision), incarnationId: t.Optional(incarnationId) },
+          { state: stateInput(), audience: t.Optional(entryAudience), revision: t.Optional(revision), incarnationId: t.Optional(incarnationId) },
           closed,
         ),
         response: {

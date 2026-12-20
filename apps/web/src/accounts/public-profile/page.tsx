@@ -2,6 +2,7 @@ import { ProfileAchievementBadges } from '../../features/achievement-live/projec
 import { AccountPageApplication } from '../../features/pages/account-page-application';
 import { pageProfile } from '../../features/pages/account-profile-reading';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';
+import { recordHref } from '../../library/record-links';
 import { useOperation, useOperationAdmission } from '../../kernel/exposure';
 import { accountProfilePageBinding } from './page-binding';
 import type { QueryKey } from '@tanstack/react-query';
@@ -114,6 +115,12 @@ export function PublicProfilePage({
                       labels={props.tabLabels?.names}
                       active={active}
                     />
+                  )}
+                  {publicProfile && publicProfile.publicViews.collections && collections && (
+                    <a className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                       href={recordHref(props.locale,{kind:'tracked',audience:'public',accountId:publicProfile.id})}>
+                      {m.library_public_records()}
+                    </a>
                   )}
                   {publicProfile && active === 'overview' && <ProfileAchievementBadges accountId={publicProfile.id} />}
                   {reading && <ProfileReadingStatus reading={reading} locale={props.locale} />}
