@@ -16617,5 +16617,7 @@
   "zones_owner_views": "Listas de Zones",
   "zones_owner_working": "Guardando…",
   "saved_manage_audience": "Gestionar visibilidad",
-  "saved_page_empty": "No hay enlaces que mostrar en esta página."
+  "saved_page_empty": "No hay enlaces que mostrar en esta página.",
+  "like_remove": "Quitar Me gusta",
+  "like_records_empty": "No hay Me gusta visibles."
 }

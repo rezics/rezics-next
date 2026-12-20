@@ -16617,5 +16617,7 @@
   "zones_owner_views": "Zone の一覧",
   "zones_owner_working": "保存中…",
   "saved_manage_audience": "公開範囲を管理",
-  "saved_page_empty": "このページに表示できるリンクはありません。"
+  "saved_page_empty": "このページに表示できるリンクはありません。",
+  "like_remove": "いいねを取り消す",
+  "like_records_empty": "表示できる「いいね」はありません。"
 }

@@ -613,3 +613,54 @@ test.serial(
     }
   },
 );
+
+test.serial('Like records separate votes, enforce public visibility and omit a withdrawn target', async () => {
+  const { thread, posts } = await insertThread('published', 2, 'A liked discussion');
+  const post = posts[1]!;
+  const profile = `/v1/likes?accountId=${member.accountId}`;
+  const bearer = member.bearer;
+  const set = async (path: string, body: object) => {
+    expect((await call('PUT', path, { bearer, key: crypto.randomUUID(), body })).response.ok).toBe(true);
+  };
+  const publishedLikes = async () => (await call('GET', profile)).value?.entries;
+  const visibility = async (enabled: boolean) =>
+    db.admin.query(
+      "UPDATE access.account SET public_views=jsonb_set(public_views,'{collections}',$2::jsonb) WHERE account_id=$1",
+      [member.accountId, JSON.stringify(enabled)],
+    );
+  await visibility(true);
+  await set(`/v1/posts/${post}/reaction`, { kind: 'downvote' });
+  await set(`/v1/likes/post/${post}`, {});
+  await call('DELETE', `/v1/posts/${post}/reaction`, { bearer, key: crypto.randomUUID() });
+  expect((await call('GET', `/v1/likes?targetId=${post}`, { bearer })).value?.entries).toHaveLength(1);
+  await set(`/v1/posts/${post}/reaction`, { kind: 'downvote' });
+  await set(`/v1/likes/thread/${thread}`, { audience: 'public' });
+  const expected = {
+    targetId: thread,
+    targetKind: 'thread',
+    threadId: thread,
+    title: 'A liked discussion',
+    audience: 'public',
+  };
+  expect(await publishedLikes()).toEqual([expected]);
+  expect((await call('GET', profile, { bearer })).value?.entries).toEqual([expected]);
+  expect((await call('GET', '/v1/likes?audience=private', { bearer })).value?.entries).toEqual([
+    { ...expected, targetId: post, targetKind: 'post', audience: 'private' },
+  ]);
+  await visibility(false);
+  expect(await publishedLikes()).toEqual([]);
+  await visibility(true);
+  await set(`/v1/likes/post/${post}`, { audience: 'public' });
+  expect(await publishedLikes()).toHaveLength(2);
+  await set(`/v1/likes/thread/${thread}`, { audience: 'private' });
+  expect(await publishedLikes()).toEqual([{ ...expected, targetId: post, targetKind: 'post' }]);
+  await call('DELETE', `/v1/likes/post/${post}`, { bearer, key: crypto.randomUUID() });
+  expect(await publishedLikes()).toEqual([]);
+  expect((await call('GET', `/v1/posts/${post}`, { bearer })).value?.post).toHaveProperty('viewerReaction', 'downvote');
+  await set(`/v1/likes/thread/${thread}`, { audience: 'public' });
+  await db.admin.query(
+    "UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE thread_id=$1",
+    [thread],
+  );
+  expect(await publishedLikes()).toEqual([]);
+});

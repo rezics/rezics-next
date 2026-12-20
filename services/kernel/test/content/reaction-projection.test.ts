@@ -52,8 +52,8 @@ async function append(
   actorId: string,
   targetId: string,
   targetKind: 'thread' | 'post',
-  previousKind: 'upvote' | 'like' | null,
-  kind: 'upvote' | 'like' | null,
+  previousKind: 'upvote' | 'downvote' | 'like' | null,
+  kind: 'upvote' | 'downvote' | 'like' | null,
 ) {
   return runCommand(db.pool, { partition: partitionOf(actorRoute) }, async () => ({
     value: null,
@@ -164,13 +164,13 @@ test('replayed, reordered or duplicate events never double count, and a cleared 
   const partition = partitionOf(actorRoute);
   const ordered = {
     set: await append(actorRoute, actorId, orderedTarget, 'post', null, 'upvote'),
-    change: await append(actorRoute, actorId, orderedTarget, 'post', 'upvote', 'like'),
-    clear: await append(actorRoute, actorId, orderedTarget, 'post', 'like', null),
+    change: await append(actorRoute, actorId, orderedTarget, 'post', 'upvote', 'downvote'),
+    clear: await append(actorRoute, actorId, orderedTarget, 'post', 'downvote', null),
   };
   const reordered = {
     set: await append(actorRoute, actorId, reorderedTarget, 'post', null, 'upvote'),
-    change: await append(actorRoute, actorId, reorderedTarget, 'post', 'upvote', 'like'),
-    clear: await append(actorRoute, actorId, reorderedTarget, 'post', 'like', null),
+    change: await append(actorRoute, actorId, reorderedTarget, 'post', 'upvote', 'downvote'),
+    clear: await append(actorRoute, actorId, reorderedTarget, 'post', 'downvote', null),
   };
   const captured = await capture(partition);
   const orderedEvents = captured.filter((event) => event.subject === orderedTarget && event.type === changed);
@@ -191,14 +191,14 @@ test('replayed, reordered or duplicate events never double count, and a cleared 
   await effect.run(orderedEvents[1]!);
   const changedCounts = await readCounts(orderedTarget);
   expect(countOf(set, 'upvote') - countOf(changedCounts, 'upvote')).toBe(1);
-  expect(countOf(changedCounts, 'like') - countOf(set, 'like')).toBe(1);
+  expect(countOf(changedCounts, 'downvote') - countOf(set, 'downvote')).toBe(1);
   expect(sum(changedCounts)).toBe(sum(set));
-  expect(changedCounts.counts).toEqual([{ kind: 'like', count: 1 }]);
+  expect(changedCounts.counts).toEqual([{ kind: 'downvote', count: 1 }]);
   expect(changedCounts.watermark).toEqual({ epoch: ordered.change.epoch, position: ordered.change.position });
 
   await effect.run(orderedEvents[2]!);
   const cleared = await readCounts(orderedTarget);
-  expect(countOf(changedCounts, 'like') - countOf(cleared, 'like')).toBe(1);
+  expect(countOf(changedCounts, 'downvote') - countOf(cleared, 'downvote')).toBe(1);
   expect(sum(cleared)).toBe(sum(changedCounts) - 1);
   expect(cleared.counts).toEqual([]);
   expect(cleared.watermark).toEqual({ epoch: ordered.clear.epoch, position: ordered.clear.position });

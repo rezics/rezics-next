@@ -33,6 +33,7 @@ import {
 } from './media-parent.ts';
 import type { RequestContext } from './model.ts';
 import { withConnection } from '../database/pool.ts';
+import { lockErasureFence } from './erasure-fence.ts';
 import slotStatement from './reaction-slot.sql';
 import targetStatement from './reaction-target.sql';
 
@@ -67,16 +68,25 @@ async function subjectRedirect(pool: Pool, subjectId: string): Promise<string | 
   );
 }
 
+export type LikeAudience = 'public' | 'private';
+type ReactionSlot = { like: true; audience: LikeAudience } | { vote: boolean | null };
+
 async function mutate(
   deps: ReactionDependencies,
   actor: Actor,
   input: ReactionTarget,
   kind: ReactionKind | null,
   context: RequestContext,
+  slot: ReactionSlot,
 ) {
   if (!['thread', 'post', 'subject'].includes(input.targetKind)) throw new TypeError('Invalid reaction target kind');
   if (actor.kind !== 'account') throw new GrantDeniedError();
-  const body = { targetKind: input.targetKind, targetId: input.targetId, kind };
+  const body = {
+    targetKind: input.targetKind,
+    targetId: input.targetId,
+    kind,
+    ...('like' in slot ? { likeAudience: kind ? slot.audience : null } : {}),
+  };
   const home = route(actor.accountId);
   let targetId = body.targetId;
   if (body.targetKind === 'subject') {
@@ -268,7 +278,11 @@ async function mutate(
       },
     },
     async (tx, command) => {
+      if ('like' in slot && (await lockErasureFence(tx, actor.accountId))) throw new ContentNotFoundError();
       const rows = await slotStatement.run(tx, {
+        audience: 'like' in slot ? slot.audience : 'private',
+        is_vote: 'vote' in slot ? slot.vote : false,
+        like_only: 'like' in slot,
         route: home,
         actor_id: actor.accountId,
         target_kind: body.targetKind,
@@ -310,13 +324,27 @@ export function setReaction(
   context: RequestContext,
 ) {
   if (!REACTION_KINDS.includes(input.kind)) return Promise.reject(new TypeError('Invalid reaction kind'));
-  return mutate(deps, actor, input, input.kind, context);
+  return mutate(deps, actor, input, input.kind, context, { vote: isEnabledContentVote(input.kind) });
 }
 export function clearReaction(
   deps: ReactionDependencies,
   actor: Actor,
   input: ReactionTarget,
   context: RequestContext,
+  vote: boolean | null = null,
 ) {
-  return mutate(deps, actor, input, null, context);
+  return mutate(deps, actor, input, null, context, { vote });
+}
+
+export function changeLike(
+  deps: ReactionDependencies,
+  actor: Actor,
+  input: ReactionTarget,
+  audience: LikeAudience | null,
+  context: RequestContext,
+) {
+  return mutate(deps, actor, input, audience === null ? null : 'like', context, {
+    like: true,
+    audience: audience ?? 'private',
+  });
 }

@@ -76,23 +76,26 @@ async function mergeActorReaction(
         merged_id: mergedId,
         survivor_id: survivorId,
       });
-      const merged = slots.find((slot) => slot.target_id === mergedId);
-      if (!merged) throw new Unchanged();
+      const sources = slots.filter((slot) => slot.target_id === mergedId);
+      if (!sources.length) throw new Unchanged();
       if (slots.some((slot) => slot.target_id === survivorId && slot.kind === null))
         throw new TypeError('Invalid survivor reaction slot');
-      const kept = slots.find((slot) => slot.target_id === survivorId);
-      const at = authoritativeTimeValue(command.time);
-      await slotStatement.run(tx, {
-        route: actorRoute,
-        actor_id: actorId,
-        target_kind: 'subject',
-        target_route: mergedRoute,
-        target_id: mergedId,
-        kind: null,
-        at,
-      });
-      const events: CommandEvent[] = [
-        {
+      const events: CommandEvent[] = [];
+      for (const merged of sources) {
+        const kept = slots.find((slot) => slot.target_id === survivorId && slot.is_vote === merged.is_vote);
+        const slotFields = { audience: merged.audience, is_vote: merged.is_vote, like_only: false };
+        const at = authoritativeTimeValue(command.time);
+        await slotStatement.run(tx, {
+          ...slotFields,
+          route: actorRoute,
+          actor_id: actorId,
+          target_kind: 'subject',
+          target_route: mergedRoute,
+          target_id: mergedId,
+          kind: null,
+          at,
+        });
+        events.push({
           type: 'com.rezics.content.reaction.changed.v1',
           subject: mergedId,
           data: {
@@ -102,29 +105,30 @@ async function mergeActorReaction(
             previousKind: merged.kind,
             kind: null,
           },
-        },
-      ];
-      if (!kept) {
-        await slotStatement.run(tx, {
-          route: actorRoute,
-          actor_id: actorId,
-          target_kind: 'subject',
-          target_route: survivorRoute,
-          target_id: survivorId,
-          kind: merged.kind,
-          at,
         });
-        events.push({
-          type: 'com.rezics.content.reaction.changed.v1',
-          subject: survivorId,
-          data: {
-            actorId,
-            targetKind: 'subject',
-            targetId: survivorId,
-            previousKind: null,
+        if (!kept) {
+          await slotStatement.run(tx, {
+            ...slotFields,
+            route: actorRoute,
+            actor_id: actorId,
+            target_kind: 'subject',
+            target_route: survivorRoute,
+            target_id: survivorId,
             kind: merged.kind,
-          },
-        });
+            at,
+          });
+          events.push({
+            type: 'com.rezics.content.reaction.changed.v1',
+            subject: survivorId,
+            data: {
+              actorId,
+              targetKind: 'subject',
+              targetId: survivorId,
+              previousKind: null,
+              kind: merged.kind,
+            },
+          });
+        }
       }
       return { value: null, events };
     });

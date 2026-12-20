@@ -6,7 +6,7 @@ their existing curated, Everything and state outcomes remain unchanged. The addi
 unconditional discovery below supersede the older dynamic document's two-kind enumeration only.
 [Owner queries](library-owner-queries.md), [profile consumers](library-profile-consumers.md),
 [Collection source](collection-source.md) and [filtered lists](filtered-lists.md) retain their authorities.
-This is specification and native acceptance delivery, not an implemented or exposed Liked reader.
+The built-in Collection and the Likes activity list share Content reactions as their source.
 
 Decision: registered native capture carries the exact caller Collection Source and its `logical` request. Preparation
 resolves that key against current owner Access, owner-index/state support or Content's indexed Liked version. This is
@@ -26,8 +26,7 @@ Adding Liked therefore needs no conditional-discovery exception or change to tha
 Use the existing `derivedId` scheme, the owner's UUID namespace and the owner's route. The exact name is
 `JSON.stringify(['library.collection.builtin', 1, 'liked'])`. The domain and version are unchanged from
 Everything and state identities. Materialization, renaming, reaction changes, definitions releases and
-emptying the Collection never change its ID. A conflicting nonmatching stored row fails closed. The native
-`builtinCollectionId` helper does not yet admit this tag; this document does not add a runtime helper.
+emptying the Collection never change its ID. A conflicting nonmatching stored row fails closed.
 
 Use the existing common routes:
 
@@ -74,10 +73,9 @@ currently eligible original support and terminal. Either kind qualifies. Multipl
 for one canonical subject yield one member. Clearing one contribution preserves membership while another
 qualifying contribution remains; clearing the last removes it on the owner's next read.
 
-The current Content table has one slot per actor and target, so `PUT` replaces that target's kind rather
-than adding a second kind. Switching like to love preserves membership; replacing it with laugh, insightful
-or sad removes it. Clearing deletes that slot. The OR rule also covers canonical groups with more than one
-stored qualifying target; it does not invent simultaneous kinds in one slot or rewrite original facts.
+Each actor can Like a target independently of voting. Both private and public Subject Likes qualify.
+Changing the audience or voting leaves membership intact. Historical Like and Love reactions default to private.
+Changing a Love's audience preserves its kind. Clearing the Like removes that contribution.
 
 Bob's reactions never qualify for Alice. Thread and post reactions never qualify, even when they reference
 the same subject. Catalogue metadata, tags, profile support, reaction counts and reactor projections cannot
@@ -89,12 +87,16 @@ accepted profile pin or state sibling. Liked and Everything are separate populat
 [owner presence union](library-owner-queries.md#presence) remains unchanged, and this adoption adds no
 `owner.reaction` filter leaf. Existing profile, dynamic and curated suites keep their contracts.
 
-The actual Content HTTP write is `PUT /v1/subjects/{id}/reaction` with the closed JSON body
-`{"kind":"like"}` (or `love`, `laugh`, `insightful`, `sad`) and a structured `Idempotency-Key`; it returns
-`200 {kind}`. `DELETE` on that path has no body and returns 204. Own reaction GET returns `{kind}` with null
-for absence; merged reads retain Content's native redirect behavior. These are current commands, not a
-new Collection write or reader adapter. Current subject reaction Access and original/terminal eligibility
-remain Content/native boundaries.
+## Likes by audience
+
+The [Content Like commands](../services/kernel/src/content/README.md#likes-and-votes) let a person Like a
+Subject, thread or post, change who can see the Like, and remove it. A new Like starts private unless
+the reader chooses public or sets a public default. Changing the default leaves existing records alone.
+The owner's Likes list can show both audiences together or either separately. Only the public subset can
+appear on the profile, and only while the account allows Collections and the target is publicly readable.
+This view never exposes a built-in Collection identity or a vote. Thread and post Likes belong to this
+activity list and do not create Subject membership. Both audiences contribute to anonymous totals.
+
 For subject writes, the actual reaction command authorizes `reaction:set` on Global and independently checks
 current subject readability. `setupContent` installs the active-account standing grant, including in the native
 outcome driver. Ordinary reacting owners need no per-subject grant; the subject creator has no implied grant
@@ -102,12 +104,12 @@ administration role. Thread/post reactions retain their actual resource and comm
 
 ## Indexed source, canonical pages and privacy
 
-Content owns the future owner-partition subject-reaction indexed reader, SQL, partial index and native cost
+Content owns the owner-partition subject-reaction indexed reader, SQL, partial index and native cost
 tests. The selected raw candidate order is stored subject ID (`target_id`), with the actor's route and ID
 leading the keyset. Only subject targets whose current kind is like or love qualify. Do not sort or count
 an actor's entire reaction history, scan every kind behind LIMIT, or use target-home reactor/count
-projections as owner truth. Content must publish its actual reviewed reader ABI before Library consumes it;
-no callable `liked-read.ts`, native-source callback or source adapter is defined by this document.
+projections as owner truth. The native [Liked reader](../services/kernel/src/content/liked-read.ts) supplies
+these candidates to Library.
 
 That stored-ID keyset is a **raw candidate source**, not a canonical public-page proof. Maintained canonical
 indexes or unique prepared owner rows must establish canonical order and cross-page uniqueness. Resolving

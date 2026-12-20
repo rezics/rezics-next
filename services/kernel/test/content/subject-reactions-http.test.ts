@@ -179,7 +179,7 @@ test('subject reaction HTTP routes are mounted with the thread write contract', 
   expect(subjectOperations?.delete?.['x-rate-limit']).toEqual(threadOperations?.delete?.['x-rate-limit']);
 });
 
-test('mounted Subject reactions accept votes and retain reads and clears of existing emoji reactions', async () => {
+test('clearing a Subject vote leaves an existing emoji reaction readable', async () => {
   const id = await subject('Subject reaction writes');
   const bearer = fixture.bearer();
   const path = reactionPath(id);
@@ -218,11 +218,11 @@ test('mounted Subject reactions accept votes and retain reads and clears of exis
   const cleared = await call('DELETE', path, { bearer, key: 'subject-clear' });
   expect(cleared.response.status).toBe(204);
   const empty = await fixture.db.admin.query(
-    `SELECT 1 FROM content.reaction WHERE route=$1 AND actor_account_id=$2 AND target_id=$3`,
+    `SELECT 1 FROM content.reaction WHERE route=$1 AND actor_account_id=$2 AND target_id=$3 AND is_vote`,
     [fixture.home, fixture.accountId, id],
   );
   expect(empty.rows).toHaveLength(0);
-  expect((await call('GET', path, { bearer })).value).toEqual({ kind: null });
+  expect((await call('GET', path, { bearer })).value).toEqual({ kind: 'insightful' });
   expect(cleared.response.headers.get(SESSION_HEADER)).toBeTruthy();
 });
 

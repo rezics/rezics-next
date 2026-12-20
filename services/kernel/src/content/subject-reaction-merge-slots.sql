@@ -1,4 +1,4 @@
-SELECT target_id::text AS target_id, kind
+SELECT target_id::text AS target_id, kind, audience, is_vote
 FROM content.reaction
 WHERE route = :route::integer
   AND actor_account_id = :actor_id::uuid

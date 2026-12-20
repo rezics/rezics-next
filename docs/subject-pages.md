@@ -2257,10 +2257,10 @@ Decision: render the existing composition-owned header and primary actions once 
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
    beside the title. The primary action area follows that row on phones. Both Library controls fill the
    available column width. The collection chooser includes progress and copies. Follow and Contribute retain
-   their own controls. On larger screens the header's top right holds the reaction cluster (like, love, laugh, insightful and sad, each with its count; a
-   subject has no upvote or downvote because its score is its rating) and an overflow menu that carries copy link
-   and report. One reaction per reader; choosing another kind replaces it. Signed-out readers see the counts and a
-   sign-in link. Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
+   their own controls. The Like control appears beside the Library actions. Its popover shows the current
+   audience and lets the reader change it or remove the Like independently of votes and ratings.
+   Public reaction counts include both audiences. The overflow menu carries copy link and report.
+   Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.
 2. **About.** The summary (spoiler-safe by default), a short set of key facts chosen by the type's template, genres
    and the most-used tags, and content warnings.

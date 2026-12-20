@@ -16617,5 +16617,7 @@
   "zones_owner_views": "Zone 목록",
   "zones_owner_working": "저장 중…",
   "saved_manage_audience": "공개 범위 관리",
-  "saved_page_empty": "이 페이지에 표시할 링크가 없습니다."
+  "saved_page_empty": "이 페이지에 표시할 링크가 없습니다.",
+  "like_remove": "좋아요 취소",
+  "like_records_empty": "표시할 좋아요가 없습니다."
 }

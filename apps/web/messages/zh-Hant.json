@@ -16617,5 +16617,7 @@
   "zones_owner_views": "Zone 清單",
   "zones_owner_working": "儲存中…",
   "saved_manage_audience": "管理可見範圍",
-  "saved_page_empty": "本頁沒有可顯示的連結。"
+  "saved_page_empty": "本頁沒有可顯示的連結。",
+  "like_remove": "取消喜歡",
+  "like_records_empty": "暫無可見的喜歡紀錄。"
 }

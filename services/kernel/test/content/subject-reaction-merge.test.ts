@@ -169,6 +169,12 @@ test('a real subject merge queues one event-derived job and reactions converge w
     { targetKind: 'subject', targetId: merged, kind: 'laugh' },
     request(),
   );
+  await commands.setReaction(
+    { clock: () => new Date(), pool: f.db.pool, access: f.access },
+    actorA,
+    { targetKind: 'subject', targetId: merged, kind: 'upvote' },
+    request(),
+  );
   await relayReactionPartitions([f.accountId, f.managerId]);
 
   const mergedResult = await merge(first, second);
@@ -210,15 +216,17 @@ test('a real subject merge queues one event-derived job and reactions converge w
   expect((await reactionCount(survivor)).counts).toEqual([
     { kind: 'laugh', count: 1 },
     { kind: 'love', count: 1 },
+    { kind: 'upvote', count: 1 },
   ]);
   const reactors = await f.db.admin.query<{ actor_account_id: string; kind: string }>(
     `SELECT actor_account_id,kind FROM content.subject_reactor WHERE route=$1 AND subject_id=$2
-     ORDER BY actor_account_id`,
+     ORDER BY actor_account_id,kind`,
     [routeOf(survivor), survivor],
   );
   expect(reactors.rows).toEqual(
     [
       { actor_account_id: f.accountId, kind: 'love' },
+      { actor_account_id: f.accountId, kind: 'upvote' },
       { actor_account_id: f.managerId, kind: 'laugh' },
     ].sort((a, b) => a.actor_account_id.localeCompare(b.actor_account_id)),
   );

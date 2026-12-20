@@ -92,6 +92,7 @@ import { BookOverviewSimilar } from './book-overview-similar';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
 import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
+import { LikeAction } from '../../threads/like-action';
 import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import {
@@ -675,7 +676,13 @@ export function SubjectPage({
       })
     : undefined;
   const returnSource = catalogueFileSourceId(fileSource);
-  const existingActions = read && actions ? actions({ id: read.subject.id, type: read.subject.type, locale }) : null;
+  const existingActions =
+    read && actions ? (
+      <>
+        {!page.account && !read.account && <LikeAction target={{ kind: 'subject', id: read.subject.id }} />}
+        {actions({ id: read.subject.id, type: read.subject.type, locale })}
+      </>
+    ) : null;
   const realm = subjectPageRealm(page);
   const currentAddress = currentHref
     ? (() => {

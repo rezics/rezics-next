@@ -7,6 +7,7 @@ import { WORK_QUEUES } from '../work/queues.ts';
 import readTargetOwner from './reaction-count-owner.sql';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, REACTION_KINDS, type ContentEventData } from './events.ts';
+import { isEnabledContentVote } from './contract/bounds.ts';
 import readSql from './reaction-count-read.sql';
 import contributionUpsert from './reaction-contribution-upsert.sql';
 import readBaseline from './reaction-projection-baseline.sql';
@@ -92,7 +93,9 @@ async function applyTarget(client: PoolClient, changes: readonly Change[]): Prom
     if (!prior || newer(change, prior)) winners.set(change.actorId, change);
   }
   const assignments = [...winners.values()];
+  const is_vote = isEnabledContentVote(first.kind ?? first.previousKind);
   const slots = {
+    is_vote,
     ...target,
     actor_ids: assignments.map((c) => c.actorId),
     kinds: assignments.map((c) => c.kind),
@@ -154,7 +157,7 @@ async function applyTarget(client: PoolClient, changes: readonly Change[]): Prom
       throw new Error('Reaction contribution update is missing');
   }
   if (cleared.length) {
-    const params = { route: target.route, subject_id: target.target_id, actor_ids: cleared };
+    const params = { route: target.route, subject_id: target.target_id, actor_ids: cleared, is_vote };
     await client.query(
       subjectReactorDelete.sql,
       subjectReactorDelete.params.map((name) => params[name as keyof typeof params]),
@@ -221,7 +224,9 @@ export function createReactionCountEffect(pool: Pool): Effect {
     types: [changed],
     async run(event) {
       const change = parse(event);
-      const key = change.targetKind + ':' + change.targetId;
+      // A Like and a vote from the same actor advance independent contribution watermarks.
+      const key =
+        change.targetKind + ':' + change.targetId + ':' + isEnabledContentVote(change.kind ?? change.previousKind);
       let group = collecting.get(key);
       if (!group) {
         const next: Group = {

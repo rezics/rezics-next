@@ -249,13 +249,13 @@ if (Bun.main === import.meta.path) {
     await f?.close();
   });
   const deps = () => ({ clock: () => new Date(), pool: f.db.pool, access: f.access });
-  test('one actor slot sets, changes and clears on readable thread and post, emitting exact actor-partition changes', async () => {
+  test('independent vote and emoji slots set, change and clear on readable thread and post, emitting exact actor-partition changes', async () => {
     const target = await f.target();
     const actor = await f.verified();
     for (const targetKind of ['thread', 'post'] as const) {
       const targetId = target[targetKind];
       let previousKind: string | null = null;
-      for (const kind of [...kinds, null]) {
+      for (const kind of [...kinds.slice(0, 2), null, ...kinds.slice(2), null]) {
         const trace = observeSql(f.db.pool);
         const before = await f.effects();
         const result =
