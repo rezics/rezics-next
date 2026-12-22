@@ -45,7 +45,7 @@ def stage_runtime(src, out, dest, target):
         if not (out / "v8_context_snapshot.bin").is_file():
             patterns.append("snapshot_blob.bin")
         for pattern in patterns:
-            if pattern in {"setup.exe", "interactive_ui_tests.exe"}:
+            if pattern in {"setup.exe", "interactive_ui_tests.exe", "chrome-wrapper"}:
                 continue
             for source in out.glob(pattern):
                 filename = dest / source.relative_to(out)
@@ -60,6 +60,11 @@ def stage_runtime(src, out, dest, target):
             required.extend(["chrome.exe", "chrome.dll", "chrome_elf.dll", "libEGL.dll", "libGLESv2.dll"])
         else:
             required.extend(["chrome", "chrome_crashpad_handler", "chrome_sandbox", "libEGL.so", "libGLESv2.so"])
+            # The upstream developer wrapper can register a Chromium launcher on startup.
+            # Registration of this archive is always an explicit per-user action.
+            shutil.copy2(ROOT / "tools/desktop.py", dest / "desktop.py")
+            shutil.copy2(ROOT / "ui/workspace/public/mark.svg", dest / "rezics-browser.svg")
+            required.extend(["desktop.py", "rezics-browser.svg"])
         require(dest, required)
         if not any((dest / name).is_file() for name in ("v8_context_snapshot.bin", "snapshot_blob.bin")):
             raise RuntimeError("Missing V8 snapshot")

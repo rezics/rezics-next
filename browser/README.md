@@ -59,6 +59,32 @@ and uses Chromium's runtime file lists or the complete macOS app bundle. The san
 on the host. No release signing, notarization, installer registration or upload occurs. A public
 distribution also needs the applicable dependency notices, source and release qualification.
 
+### Register an unpacked Linux build
+
+Keep the unpacked `rezics-browser/` directory in a stable location. Run
+`python3 desktop.py install` inside it as the desktop user. The optional launcher follows
+the [desktop entry format](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html)
+under the user's [XDG data directory](https://specifications.freedesktop.org/basedir/latest/).
+It advertises support for web links and leaves default browser selection to the desktop.
+Run `python3 desktop.py remove` from the same directory before moving or removing it.
+This only removes the matching launcher. To change builds, close the old browser, remove
+its launcher and register the new directory. Keep profile data separate for development.
+
+### Desktop identity
+
+The [product](patches/001-product.patch) and [platform](patches/007-platform-identity.patch)
+patches separate browser paths and launch identifiers from Chromium. Linux uses the
+`org.rezics.browser` desktop ID. The Linux Secret Service, KWallet and macOS Keychain
+use product-specific names for browser data. These names are independent of Vault unlock.
+Use a fresh disposable profile for builds predating this change. Older development profiles
+can lose access to existing site data if the operating system storage name changes.
+
+Keep the Windows association prefixes within Chromium's 11-character limit and preserve
+the product's activation IDs across versions. The Windows archive omits setup and service
+installation. System-level installation still needs an independent review of COM type
+library registration and uninstall behavior alongside Chromium. Upstream Linux packages
+and their installer metadata are outside this archive flow.
+
 ## Change the product
 
 - `python3 browser/tools/browser.py components` builds the two internal clients without a Chromium checkout.
