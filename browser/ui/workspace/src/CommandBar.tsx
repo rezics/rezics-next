@@ -1,4 +1,4 @@
-import { ArrowUpRight, Globe2, Search, X, type LucideIcon } from "lucide-react"
+import { ArrowUpRight, Globe2, Search, Sparkles, X, type LucideIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { siteUrl, type Run } from "./library"
 
@@ -9,15 +9,22 @@ export type Command = {
   action: () => void
 }
 
-export function CommandBar({ commands, run }: { commands: Command[]; run: Run }) {
+export function CommandBar({ commands, run, ask }: { commands: Command[]; run: Run; ask?: (question: string) => void }) {
   const [query, setQuery] = useState("")
   const [focused, setFocused] = useState(false)
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const value = query.trim()
   const commandOnly = value.startsWith(">")
+  const asking = ask && /^>\s*ask(?:\s|$)/i.test(value)
+  const question = asking ? value.replace(/^>\s*ask\s*/i, "") : value
+  const reader = ask && (!commandOnly || asking) ? {
+    title: "Ask REZICS", detail: question || "Choose tabs and review before sending", icon: Sparkles,
+    action: () => ask(question),
+  } : undefined
   const needle = (commandOnly ? value.slice(1) : value).trim().toLowerCase()
-  const choices = commands.filter(c => (c.title + " " + (c.detail || "")).toLowerCase().includes(needle)).slice(0, 7)
+  const choices = asking && reader ? [reader] : commands.filter(c =>
+    (c.title + " " + (c.detail || "")).toLowerCase().includes(needle)).slice(0, 7)
   if (value && !commandOnly) {
     const address = !/\s/.test(value) && (
       /^(?:[a-z][a-z\d+.\-]*:|localhost(?:[:/]|$)|\[|[./~])/i.test(value) ||
@@ -47,6 +54,12 @@ export function CommandBar({ commands, run }: { commands: Command[]; run: Run })
 
   function choose(command?: Command) {
     if (!command) return
+    if (command === reader && question.length > 2000) {
+      input.current?.setCustomValidity("Shorten the question to 2,000 characters before opening the reader.")
+      input.current?.reportValidity()
+      return
+    }
+    input.current?.setCustomValidity("")
     setQuery("")
     setIndex(0)
     input.current?.blur()
@@ -62,7 +75,7 @@ export function CommandBar({ commands, run }: { commands: Command[]; run: Run })
       aria-controls={visible ? "results" : undefined}
       aria-activedescendant={visible && selected >= 0 ? "result-" + selected : undefined}
       placeholder="Search, enter a URL or type > for commands" onFocus={() => setFocused(true)}
-      onChange={e => { setQuery(e.currentTarget.value); setIndex(0) }}
+      onChange={e => { e.currentTarget.setCustomValidity(""); setQuery(e.currentTarget.value); setIndex(0) }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) return
         if (e.key === "Escape") { setQuery(""); input.current?.blur() }
@@ -77,6 +90,8 @@ export function CommandBar({ commands, run }: { commands: Command[]; run: Run })
       }} />
     {query ? <button className="icon" aria-label="Clear" onClick={() => { setQuery(""); input.current?.focus() }}><X /></button>
       : <kbd>/</kbd>}
+    {reader && <button className="ask" aria-label="Ask REZICS" title="Choose tabs and review before sending"
+      onClick={() => choose(reader)}><Sparkles /><span>Ask <span>REZICS</span></span></button>}
     {visible && <ul id="results" role="listbox">
       {choices.map((command, i) => <li key={i} id={"result-" + i} aria-selected={i === selected} role="option"
         onPointerDown={event => event.preventDefault()} onClick={() => choose(command)}>

@@ -50,10 +50,11 @@ export function useTasks() {
   return { tasks, connected, error, refresh }
 }
 
-export function Agents({ state, tabs, space }: {
+export function Agents({ state, tabs, space, draft }: {
   state: ReturnType<typeof useTasks>
   tabs: chrome.tabs.Tab[]
   space: Workspace
+  draft?: string
 }) {
   const { tasks, connected, error, refresh } = state
   const [busy, setBusy] = useState(false)
@@ -90,7 +91,7 @@ export function Agents({ state, tabs, space }: {
   }
 
   return <>
-    <Reader tabs={tabs} space={space} />
+    <Reader tabs={tabs} space={space} draft={draft} />
     <section className="agent-panel">
     <div className="section-head">
       <h2>External agents · MCP</h2>

@@ -15,8 +15,10 @@ const prompts = [
   ["Check claims", "Which claims in this text would benefit from more evidence, and why?"],
 ]
 
-export function Reader({ tabs, space, assistant = false }: { tabs: chrome.tabs.Tab[]; space: Workspace; assistant?: boolean }) {
-  const [questions, ask] = useState([prompts[0][1]])
+export function Reader({ tabs, space, assistant = false, draft }: {
+  tabs: chrome.tabs.Tab[]; space: Workspace; assistant?: boolean; draft?: string
+}) {
+  const [questions, ask] = useState([draft ?? prompts[0][1]])
   const [selected, select] = useState([""])
   const [names, list] = useState<string[]>([])
   const [model, choose] = useState("")
@@ -189,6 +191,7 @@ export function Reader({ tabs, space, assistant = false }: { tabs: chrome.tabs.T
       </div>}
       {questions.map((q, index) => <div key={index} className="reader-row">
         <label>Question {index + 1}<textarea rows={2} value={q} required maxLength={2000} disabled={!!busy}
+          autoFocus={draft === "" && index === 0}
           onChange={event => edit(questions.map((old, i) => i === index ? event.target.value : old))} /></label>
         {questions.length > 1 && <button type="button" className="icon" aria-label={"Remove question " + (index + 1)}
           disabled={!!busy} onClick={() => edit(questions.filter((_, i) => i !== index))}><X /></button>}

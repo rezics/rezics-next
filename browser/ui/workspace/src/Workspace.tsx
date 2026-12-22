@@ -98,7 +98,8 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
 }
 
 export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) {
-  const [section, setSection] = useState<Section>("Home")
+  const [view, setSection] = useState<Section | { question: string }>("Home")
+  const section = typeof view === "string" ? view : "Agents"
   const [editor, edit] = useState<Editor>()
   const [picker, setPicker] = useState(false)
   const [transfer, setTransfer] = useState<Direction>()
@@ -185,7 +186,8 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
       <header className="hero">
         <p>{new Date().toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" })}</p>
         <h1><bdi>{section === "Home" ? space.name : section}</bdi></h1>
-        <CommandBar run={run} commands={commands} />
+        <CommandBar key={section} run={run} commands={commands}
+          ask={section === "Agents" ? undefined : question => setSection({ question })} />
       </header>
 
       {section === "Home" && <>
@@ -225,7 +227,8 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
           <p className="empty">Add a server and choose how to connect to it.</p>}
       </section>}
 
-      {section === "Agents" && <Agents state={agents} tabs={tabs.tabs} space={space} />}
+      {section === "Agents" && <Agents state={agents} tabs={tabs.tabs} space={space}
+        draft={typeof view === "string" ? undefined : view.question} />}
     </main>
 
     {error && <div className="toast" role="alert">{error}
