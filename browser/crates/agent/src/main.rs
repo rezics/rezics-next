@@ -1,22 +1,32 @@
 //! Browser-launched native messaging host and local stdio MCP client.
 //! Only the browser UI can approve a request. No page data goes to disk.
-use interprocess::local_socket::{ListenerOptions, Stream, prelude::*};
+use interprocess::local_socket::{
+    ListenerOptions, Name,
+    tokio::{Stream, prelude::*},
+};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     env, fs,
-    io::{self, BufReader, prelude::*},
+    io::{self, Write},
     path::PathBuf,
-    sync::{Arc, Mutex, mpsc},
-    thread,
+    sync::{Arc, Mutex},
     time::Duration,
+};
+use tokio::{
+    io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    sync::oneshot,
+    task::{AbortHandle, JoinSet},
+    time::timeout,
 };
 use uuid::Uuid;
 
 const ORIGIN: &str = "chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/";
 const MAX: u64 = 512 * 1024;
 const WAIT: Duration = Duration::from_secs(300);
-type Requests = Arc<Mutex<HashMap<String, mpsc::SyncSender<Value>>>>;
+const IO_WAIT: Duration = Duration::from_secs(5);
+const MAX_CALLS: usize = 8;
+type Requests = Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>;
 
 fn directory() -> io::Result<PathBuf> {
     let path = dirs::runtime_dir()
@@ -41,7 +51,7 @@ fn directory() -> io::Result<PathBuf> {
     Ok(path)
 }
 
-fn endpoint() -> io::Result<interprocess::local_socket::Name<'static>> {
+fn endpoint() -> io::Result<Name<'static>> {
     #[cfg(unix)]
     {
         use interprocess::local_socket::GenericFilePath;
@@ -64,9 +74,9 @@ fn endpoint() -> io::Result<interprocess::local_socket::Name<'static>> {
     }
 }
 
-fn read_line(reader: &mut impl BufRead) -> io::Result<Option<Value>> {
+async fn read_line(reader: &mut (impl AsyncBufRead + Unpin)) -> io::Result<Option<Value>> {
     let mut line = String::new();
-    if reader.take(MAX).read_line(&mut line)? == 0 {
+    if reader.take(MAX).read_line(&mut line).await? == 0 {
         return Ok(None);
     }
     if !line.ends_with('\n') {
@@ -113,10 +123,15 @@ fn tool_payload(name: &str, args: &Value) -> Option<Value> {
     }
 }
 
-fn handle(mut socket: Stream, requests: Requests) -> io::Result<()> {
-    socket.set_recv_timeout(Some(Duration::from_secs(5)))?;
-    socket.set_send_timeout(Some(Duration::from_secs(5)))?;
-    let Some(request) = read_line(&mut BufReader::new(&mut socket))? else {
+// Native named pipes do not implement the synchronous timeout methods on Windows.
+// Apply deadlines to the whole operation, including partial frames, on all targets.
+async fn handle(
+    mut socket: Stream,
+    requests: Requests,
+    emit: impl Fn(Value) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut input = BufReader::new(&socket);
+    let Some(request) = timeout(IO_WAIT, read_line(&mut input)).await?? else {
         return Ok(());
     };
     let Some(mut payload) = request["tool"]
@@ -127,21 +142,32 @@ fn handle(mut socket: Stream, requests: Requests) -> io::Result<()> {
     };
     let id = Uuid::new_v4().to_string();
     payload["id"] = json!(id);
-    let (tx, rx) = mpsc::sync_channel(1);
+    let (tx, rx) = oneshot::channel();
     requests.lock().unwrap().insert(id.clone(), tx);
-    let result = native_write(payload).and_then(|_| {
-        rx.recv_timeout(WAIT)
-            .map_err(|_| io::Error::other("Request expired"))
-    });
-    requests.lock().unwrap().remove(&id);
-    if result.is_err() {
-        let _ = native_write(json!({"type":"cancel","id":id}));
+    if let Err(error) = emit(payload) {
+        requests.lock().unwrap().remove(&id);
+        return Err(error);
     }
-    writeln!(socket, "{}", result?)?;
-    socket.flush()
+    // One connection owns one task. EOF or any second frame withdraws only
+    // that task. Never take a cancellation target from an external caller.
+    let result = tokio::select! {
+        _ = input.read_u8() => None,
+        response = timeout(WAIT, rx) => response.ok().and_then(Result::ok),
+    };
+    requests.lock().unwrap().remove(&id);
+    let Some(response) = result else {
+        return emit(json!({"type":"cancel","id":id}));
+    };
+    drop(input);
+    timeout(
+        IO_WAIT,
+        socket.write_all(format!("{response}\n").as_bytes()),
+    )
+    .await??;
+    Ok(())
 }
 
-fn bridge() -> io::Result<()> {
+async fn bridge() -> io::Result<()> {
     // Exactly one profile may receive local agent work at a time.
     let lock = fs::OpenOptions::new()
         .create(true)
@@ -153,25 +179,29 @@ fn bridge() -> io::Result<()> {
     let listener = ListenerOptions::new()
         .name(endpoint()?)
         .try_overwrite(true)
-        .create_sync()?;
+        .create_tokio()?;
     let requests: Requests = Default::default();
     let shared = requests.clone();
     native_write(json!({"type":"ready"}))?;
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            if Arc::strong_count(&shared) >= 10 {
+    tokio::spawn(async move {
+        loop {
+            let Ok(socket) = listener.accept().await else {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                continue;
+            };
+            if Arc::strong_count(&shared) >= MAX_CALLS + 2 {
                 continue;
             }
             let state = shared.clone();
-            thread::spawn(move || {
-                let _ = handle(socket, state);
+            tokio::spawn(async move {
+                let _ = handle(socket, state, native_write).await;
             });
         }
     });
-    let mut input = io::stdin().lock();
+    let mut input = tokio::io::stdin();
     loop {
         let mut header = [0u8; 4];
-        if let Err(err) = input.read_exact(&mut header) {
+        if let Err(err) = input.read_exact(&mut header).await {
             if err.kind() == io::ErrorKind::UnexpectedEof {
                 return Ok(());
             }
@@ -182,26 +212,30 @@ fn bridge() -> io::Result<()> {
             return Err(io::Error::other("Frame too large"));
         }
         let mut bytes = vec![0; length as usize];
-        input.read_exact(&mut bytes)?;
+        input.read_exact(&mut bytes).await?;
         let reply: Value = serde_json::from_slice(&bytes)?;
         if let Some(id) = reply["id"].as_str() {
             if let Some(tx) = requests.lock().unwrap().remove(id) {
-                let _ = tx.try_send(reply);
+                let _ = tx.send(reply);
             }
         }
     }
 }
 
-fn request_browser(tool: &str, arguments: &Value) -> io::Result<Value> {
-    let mut socket = Stream::connect(endpoint()?)?;
-    socket.set_recv_timeout(Some(WAIT + Duration::from_secs(5)))?;
-    socket.set_send_timeout(Some(Duration::from_secs(5)))?;
-    writeln!(socket, "{}", json!({"tool":tool,"arguments":arguments}))?;
-    socket.flush()?;
-    read_line(&mut BufReader::new(socket))?.ok_or_else(|| io::Error::other("Disconnected"))
+async fn request_browser(
+    address: Name<'static>,
+    tool: &str,
+    arguments: &Value,
+) -> io::Result<Value> {
+    let mut socket = timeout(IO_WAIT, Stream::connect(address)).await??;
+    let request = json!({"tool":tool,"arguments":arguments});
+    timeout(IO_WAIT, socket.write_all(format!("{request}\n").as_bytes())).await??;
+    timeout(WAIT + IO_WAIT, read_line(&mut BufReader::new(socket)))
+        .await??
+        .ok_or_else(|| io::Error::other("Disconnected"))
 }
 
-fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
+async fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
     let params = &request["params"];
     match request["method"].as_str() {
         Some("initialize") => {
@@ -231,7 +265,9 @@ fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
             let args = &params["arguments"];
             tool_payload(name, args)
                 .ok_or((-32602, "Unknown browser tool or invalid HTTPS arguments"))?;
-            let response = request_browser(name, args).unwrap_or_else(
+            let address = endpoint().map_err(|_| (-32603, "Local browser channel unavailable"))?;
+            let result = request_browser(address, name, args).await;
+            let response = result.unwrap_or_else(
                 |_| json!({"error":"No confirmation. Check Agents in REZICS Browser before retrying."}),
             );
             let text = response["text"].as_str();
@@ -243,34 +279,93 @@ fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
     }
 }
 
-fn mcp() -> io::Result<()> {
-    let mut input = io::stdin().lock();
-    let mut out = io::stdout().lock();
-    while let Some(request) = read_line(&mut input)? {
-        let Some(id) = request.get("id") else {
-            continue;
-        };
-        let mut reply = json!({"jsonrpc":"2.0","id":id});
-        match dispatch(&request) {
-            Ok(value) => reply["result"] = value,
-            Err((code, message)) => reply["error"] = json!({"code":code,"message":message}),
-        }
-        writeln!(out, "{reply}")?;
-        out.flush()?;
+async fn response(request: Value) -> Value {
+    let mut reply = json!({"jsonrpc":"2.0","id":request["id"]});
+    match dispatch(&request).await {
+        Ok(value) => reply["result"] = value,
+        Err((code, message)) => reply["error"] = json!({"code":code,"message":message}),
     }
-    Ok(())
+    reply
 }
 
-fn main() -> io::Result<()> {
+fn send_reply(reply: Value) -> io::Result<()> {
+    let mut out = io::stdout().lock();
+    writeln!(out, "{reply}")?;
+    out.flush()
+}
+
+async fn mcp() -> io::Result<()> {
+    let mut input = BufReader::new(tokio::io::stdin());
+    let mut calls = JoinSet::<Value>::new();
+    let mut pending = HashMap::<String, AbortHandle>::new();
+    loop {
+        // Keep one bounded stdin read alive across completions. Dropping a
+        // partially consumed read would corrupt the next JSON-RPC frame.
+        let request = {
+            let next = read_line(&mut input);
+            tokio::pin!(next);
+            loop {
+                tokio::select! {
+                    frame = &mut next => break frame?,
+                    Some(result) = calls.join_next_with_id(), if !calls.is_empty() => {
+                        let (task, reply) = match result {
+                            Ok(response) => response,
+                            Err(err) if err.is_cancelled() => continue,
+                            Err(_) => return Err(io::Error::other("Agent call failed")),
+                        };
+                        let key = reply["id"].to_string();
+                        if pending.get(&key).is_some_and(|call| call.id() == task) {
+                            pending.remove(&key);
+                            send_reply(reply)?;
+                        }
+                    }
+                }
+            }
+        };
+        let Some(request) = request else {
+            // Dropping the task set closes every pending browser connection.
+            return Ok(());
+        };
+        let Some(id) = request.get("id") else {
+            if request["method"] == "notifications/cancelled" {
+                let key = request["params"]["requestId"].to_string();
+                if let Some(call) = pending.remove(&key) {
+                    call.abort();
+                }
+            }
+            continue;
+        };
+        let key = id.to_string();
+        if !(id.is_string() || id.is_i64() || id.is_u64()) || pending.contains_key(&key) {
+            send_reply(
+                json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid or duplicate request ID"}}),
+            )?;
+        } else if request["method"] != "tools/call" {
+            send_reply(response(request).await)?;
+        } else if calls.len() >= MAX_CALLS {
+            send_reply(
+                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"Too many pending requests"}}),
+            )?;
+        } else {
+            pending.insert(key, calls.spawn(response(request)));
+        }
+    }
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> io::Result<()> {
     // Unix socket paths are short even when XDG_RUNTIME_DIR is long.
     // Select the private directory once, before starting any threads.
     #[cfg(unix)]
     env::set_current_dir(directory()?)?;
     match env::args().nth(1).as_deref() {
-        Some(ORIGIN) => bridge(),
-        Some("mcp") => mcp(),
+        Some(ORIGIN) => bridge().await,
+        Some("mcp") => mcp().await,
         _ => Err(io::Error::other(
             "Use rezics-browser-agent mcp or launch from REZICS Browser",
         )),
     }
 }
+
+#[cfg(test)]
+mod transport_test;

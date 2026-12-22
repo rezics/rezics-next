@@ -97,6 +97,12 @@ dialog leaves the request pending. **Decline** rejects it. Disconnecting cancels
 requests. A save already submitted to local storage can finish after a disconnect.
 
 Disconnect to end all pending external requests and release the bridge.
+The bridge accepts up to eight concurrent calls. An MCP client can use
+[`notifications/cancelled`](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/cancellation)
+with the original request ID to withdraw one call while others continue. Closing the
+stdio client withdraws its remaining calls. A cancellation cannot undo a completed
+action. Check the task history before retrying an operation without confirmation.
+
 Each request expires within five minutes. Each read uses its own tab. Redirects, navigation, closed tabs,
 disconnected ports and revoked grants can stop a task. Pausing invalidates an in-flight result.
 A snapshot is limited to 24,000 characters in the top document. The reader skips standard forms,
