@@ -97,6 +97,10 @@ export type State = {
   emergency?: Emergency[];
 };
 export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
+// A browser pairing must still belong to the initiating account when redeemed.
+// Read the current subject on demand. Neither cookies nor session proofs leave the client.
+export type PairingAccount = { subject: string; current: () => Promise<string | null> };
+
 export interface Client {
   snapshot(): State;
   subscribe(listener: () => void): () => void;
@@ -114,7 +118,7 @@ export interface Client {
     server: string,
     purpose?: 'refresh' | 'assist',
     delegation?: string,
-    expectedAccount?: string,
+    expectedAccount?: PairingAccount,
   ): Promise<{ url: string; code: string }>;
   enroll(master: string, passphrase: string): Promise<void>;
   disableTrust(id: string): Promise<void>;
