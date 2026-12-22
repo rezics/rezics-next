@@ -32,6 +32,8 @@ def prepare(bundle, name, android):
     if manifest.get("key", info["key"]) != info["key"] or extension_id(info["key"]) != info["id"]:
         raise ValueError(f"Incorrect {name} component identity")
     manifest["key"] = info["key"]
+    # Chromium allows component extensions in Incognito by default.
+    manifest["incognito"] = "not_allowed"
     if name == "vault":
         manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*"]
     elif android:

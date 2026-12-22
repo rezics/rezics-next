@@ -1,4 +1,3 @@
-import { copyFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite"
 
@@ -15,6 +14,7 @@ export default defineConfig({
     target: "esnext",
     modulePreload: false,
     rolldownOptions: {
+      input: { index: "index.html", agent: "../agent/worker.js" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "[name].js",
@@ -22,10 +22,4 @@ export default defineConfig({
       }
     },
   },
-  plugins: [{
-    name: "rezics-agent",
-    writeBundle() {
-      copyFileSync("../agent/worker.js", "dist/agent.js")
-    }
-  }],
 })

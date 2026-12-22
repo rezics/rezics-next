@@ -240,7 +240,7 @@ a { color: var(--accent) }
   & form h2 { font-size: 1.26rem }
   & form footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 16px }
   & form label { display: grid; gap: 5px; font-size: .88rem; font-weight: 560; min-width: 0 }
-  & form :is(input, select) {
+  & form :is(input, select, textarea) {
     width: 100%;
     min-width: 0;
     padding: 10px 12px;
@@ -347,7 +347,7 @@ a { color: var(--accent) }
     & .hero h1 { margin-block: 5px 20px }
     & .hero p { font-size: .82rem }
     & .command { min-height: 52px; padding: 6px 13px; gap: 10px }
-    & .command input, & form :is(input, select) { font-size: 16px }
+    & .command input, & form :is(input, select, textarea) { font-size: 16px }
     & #results { max-height: 34dvh }
     & .section-head { gap: 6px }
     & section { margin-top: 27px }
@@ -370,3 +370,9 @@ a { color: var(--accent) }
 }
 
 .agent-excerpt { max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; padding: 1rem; border: 1px solid currentColor; border-radius: 10px; user-select: text; }
+
+.reader .task .actions, .reader .task p { margin-top: 0 }
+.reader .task > * { min-width: 0 }
+.reader .task code { overflow-wrap: anywhere; color: var(--muted) }
+.reader textarea { resize: vertical }
+.reader button[aria-pressed=true] { background: var(--soft); color: var(--accent) }

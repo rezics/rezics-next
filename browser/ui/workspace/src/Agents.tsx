@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from "lucide-react"
+import { Reader } from "./Reader"
+import { permissionFor } from "../../agent/page"
 import { errorText } from "./library"
 
 type Task = {
@@ -12,16 +14,8 @@ type Task = {
   preview?: string
 }
 
-type Action = "share" | "approve" | "stop" | "pause" | "resume" | "connect"
+type Action = "share" | "approve" | "stop" | "pause" | "resume" | "connect" | "disconnect"
 type Result = { ok: boolean; error?: string }
-
-function permissionFor(origin: string) {
-  const parsed = new URL(origin)
-  if (parsed.protocol !== "https:" || parsed.origin !== origin || parsed.port || parsed.hostname.includes("*"))
-    throw new Error("Only an exact HTTPS site can be approved.")
-  // Chrome grants host access across ports. The worker enforces the task's exact origin.
-  return "https://" + parsed.hostname + "/*"
-}
 
 export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([])
@@ -41,7 +35,7 @@ export function useTasks() {
       if (!Array.isArray(response?.tasks)) throw new Error("Agent service unavailable.")
       setTasks(response.tasks)
       setConnected(response.connected === true)
-      setGranted((permissions.origins ?? []).filter(o => o.startsWith("https://")))
+      setGranted((permissions.origins ?? []).filter(o => o.startsWith("https://") || o === "http://127.0.0.1/*"))
       setError("")
     } catch (e) {
       if (token === generation.current) setError(errorText(e))
@@ -60,7 +54,7 @@ export function useTasks() {
   return { tasks, connected, granted, error, refresh }
 }
 
-export function Agents({ state }: { state: ReturnType<typeof useTasks> }) {
+export function Agents({ state, tabs }: { state: ReturnType<typeof useTasks>; tabs: chrome.tabs.Tab[] }) {
   const { tasks, connected, granted, error, refresh } = state
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
@@ -86,19 +80,21 @@ export function Agents({ state }: { state: ReturnType<typeof useTasks> }) {
     }
     const result: Result = await chrome.runtime.sendMessage({ method: "tasks." + action, id: task?.id })
     if (!result?.ok) throw new Error(result?.error ?? "Agent service did not confirm the request.")
-    if (action === "connect") setMessage("Connection requested. Incoming tasks will appear here.")
+    if (action === "connect") setMessage("Connected. Incoming tasks will appear here.")
     if (takeOver && task?.tabId != null) {
       const tab = await chrome.tabs.update(task.tabId, { active: true })
       if (tab && chrome.windows) await chrome.windows.update(tab.windowId, { focused: true })
     }
   }
 
-  return <section className="agent-panel">
+  return <>
+    <Reader tabs={tabs} />
+    <section className="agent-panel">
     <div className="section-head">
-      <h2>Local agent</h2>
+      <h2>External agents · MCP</h2>
       <div className="actions">
         <button className="icon" aria-label="Refresh tasks" title="Refresh tasks" onClick={refresh}><RefreshCw /></button>
-        <button className="primary" disabled={busy || (connected && !error)} onClick={() => act(() => send("connect"))}><Cable />{connected && !error ? "Connected" : "Connect"}</button>
+        <button className="primary" disabled={busy} onClick={() => act(() => send(connected ? "disconnect" : "connect"))}><Cable />{connected ? "Disconnect" : "Connect"}</button>
       </div>
     </div>
     <p>Connect to the local bridge to receive task requests. Each task needs your approval to read page text.</p>
@@ -153,4 +149,5 @@ export function Agents({ state }: { state: ReturnType<typeof useTasks> }) {
       </div>)}
     </section>}
   </section>
+  </>
 }

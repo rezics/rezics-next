@@ -1,3 +1,5 @@
+import { capturePage, confirmPage, pageUrl } from './page'
+
 // The native bridge only requests work. Approval and disclosure belong to the
 // top-level workspace. A stopped worker loses its port, grants and pending data.
 const storageReady = chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
@@ -30,14 +32,8 @@ function receive(message) {
   const { id } = message
   if (message.type === 'cancel' && tasks.has(id)) return finish(tasks.get(id), 'Request cancelled')
   if (!connected || message.type !== 'read' || tasks.has(id)) return
-  let url
-  try {
-    url = new URL(message.url)
-    if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash ||
-        url.search || url.hostname.includes('*') || url.href.length > 2048 ||
-        /(^|\.)(auth|account|accounts|vault|vault-api)\.rezics\.com\.?$/.test(url.hostname))
-      throw new Error()
-  } catch {
+  const url = pageUrl(message.url)
+  if (!url) {
     port.postMessage({ id, error: 'Use a standard HTTPS URL without credentials, query or fragment.' })
     return
   }
@@ -85,29 +81,6 @@ async function connect() {
   })
 }
 
-function readVisiblePage(expected) {
-  // Runs in an isolated world. Never traverse frames, read input values or
-  // include form controls, editable content, scripts or hidden subtrees.
-  if (location.href !== expected || window.top !== window || !document.body ||
-      document.querySelector('input[type="password"],input[autocomplete="one-time-code"]')) return
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
-      if (node.matches('form,input,select,textarea,button,script,style,noscript,iframe,object,embed,[hidden],[aria-hidden="true"]') ||
-          node.isContentEditable || !node.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-        return NodeFilter.FILTER_REJECT
-      return NodeFilter.FILTER_SKIP
-    }
-  })
-  if (document.body.isContentEditable) return
-  let text = ''
-  for (let node = walker.nextNode(); node && text.length < 24000; node = walker.nextNode()) {
-    const line = node.textContent.slice(0, 24000).trim()
-    if (line) text += line + '\n'
-  }
-  return text.slice(0, 24000).trim()
-}
-
 async function snapshot(task) {
   if (task.status !== 'active' || task.reading) return
   const generation = task.generation
@@ -117,12 +90,9 @@ async function snapshot(task) {
     const tab = await chrome.tabs.get(task.tabId)
     if (generation !== task.generation || tab.status !== 'complete' || tab.pendingUrl) return
     if (tab.url !== task.url) throw Error()
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', func: readVisiblePage, args: [task.url]
-    })
+    const excerpt = await capturePage(tab.id, task.url)
     if (generation !== task.generation) return
-    if (result?.frameId !== 0 || !result.documentId || !result.result) throw Error()
-    task.preview = result.result
+    task.preview = excerpt
     log(task, 'paused', 'Review the excerpt before sharing it with the local agent')
   } catch {
     if (generation === task.generation) finish(task, 'Page changed, sign-in required, or text unavailable')
@@ -149,8 +119,16 @@ chrome.permissions.onRemoved.addListener(({ origins }) => {
 
 async function handle({method, id}) {
   if (method === 'tasks.list') return {connected, tasks: [...tasks.values()].reverse().map(
-    ({id, title, status, origin, tabId, events, preview}) => ({id, title, status, origin, tabId, events, preview})
+    ({id, title, status, origin, tabId, events, preview}) => ({id, title, status, origin, tabId, events, preview:preview?.text})
   )}
+  if (method === 'tasks.disconnect') {
+    const bridge = port
+    connected = false
+    port = undefined
+    for (const task of tasks.values()) finish(task, 'Disconnected by user')
+    bridge?.disconnect()
+    return {ok:true}
+  }
   if (method === 'tasks.connect') {
     await connect()
     return {ok:true}
@@ -166,7 +144,15 @@ async function handle({method, id}) {
     if (!await chrome.permissions.contains({origins:[task.origin + '/*']}) || version !== task.generation)
       throw Error('Approval changed. Review this request again.')
     if (task.preview) {
-      finish(task, undefined, task.preview)
+      const excerpt = task.preview
+      try {
+        await confirmPage(excerpt)
+      } catch {
+        finish(task, 'Document or site access changed')
+        throw Error('Review the page again before sharing.')
+      }
+      if (version !== task.generation) throw Error('The request changed.')
+      finish(task, undefined, excerpt.text)
     } else {
       log(task, 'active', 'Opening the approved page for local review')
       try {

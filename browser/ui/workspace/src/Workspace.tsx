@@ -59,7 +59,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const [error, setError] = useState("")
   const tabs = useTabs()
   const agents = useTasks()
-  const waiting = agents.tasks.filter(task => task.status === "waiting").length
+  const waiting = agents.tasks.filter(task => task.status === "waiting" || task.status === "paused").length
   const sites = space.items.filter((item): item is Site => item.kind === "site")
   const files = space.items.filter(isLocal)
   const servers = space.items.filter(isServer)
@@ -178,7 +178,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
           <p className="empty">Add a server and choose how to connect to it.</p>}
       </section>}
 
-      {section === "Agents" && <Agents state={agents} />}
+      {section === "Agents" && <Agents state={agents} tabs={tabs.tabs} />}
     </main>
 
     {error && <div className="toast" role="alert">{error}
