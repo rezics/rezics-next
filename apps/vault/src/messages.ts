@@ -476,6 +476,7 @@ const statuses = {
   offline: 'Offline',
   error: 'Sync failed',
   'sign-in': 'Sign in to sync',
+  'account-paused': 'Account changed · sync paused',
 } satisfies Record<State['status'], string>;
 
 export function syncLabel(state: State) {

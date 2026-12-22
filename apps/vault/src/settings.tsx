@@ -227,6 +227,16 @@ export function Settings({
             <div className="flex flex-wrap gap-2">
               {state.signedIn ? (
                 <>
+                  {browserClient && state.status === 'account-paused' && (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        window.open(chrome.runtime.getURL('index.html#account'), '_blank', 'noopener,noreferrer')
+                      }
+                    >
+                      Open REZICS Account
+                    </Button>
+                  )}
                   <Button
                     disabled={sync.pending || state.status === 'syncing'}
                     onClick={() => sync.run(() => client.sync())}

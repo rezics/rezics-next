@@ -65,7 +65,7 @@ export type Assistance = {
   code: string;
 };
 function locked(server: Remote) {
-  return new Remote(server.server, server.device, server.token);
+  return new Remote(server.server, server.device, server.token, undefined, server.account);
 }
 export async function askDevice(
   host: Platform,

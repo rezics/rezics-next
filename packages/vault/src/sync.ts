@@ -2,7 +2,7 @@ import { mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
 import { syncPassword } from './password';
 import type { Batch, Commit, Directory, Page, Receipt, Revision, SyncOverview, Profile } from './protocol';
-import type { Transfer } from './client';
+import type { PairingAccount, Transfer } from './client';
 import { log, root, type Reader, type Disk, type Replica } from './storage';
 import { downloadObjects, uploadObjects } from './objects';
 import type { Platform } from './ports';
@@ -67,6 +67,17 @@ function timedRequest(session: AbortSignal, ms: number) {
   };
 }
 
+export class AccountChanged extends Error {
+  constructor() {
+    super('Sync paused. Sign in with the paired REZICS Account or disconnect this device. Your local data stays here.');
+  }
+}
+
+export async function checkAccount(account: PairingAccount, signal: AbortSignal) {
+  if (!account.subject || (await account.current(signal)) !== account.subject) throw new AccountChanged();
+  signal.throwIfAborted();
+}
+
 export class Remote {
   readonly controller = new AbortController();
   constructor(
@@ -74,6 +85,7 @@ export class Remote {
     readonly device: string,
     readonly token?: string,
     readonly signer?: Platform,
+    readonly account?: PairingAccount,
   ) {}
   headers() {
     const result = new Headers({ 'X-Vault-Device': this.device });
@@ -81,6 +93,7 @@ export class Remote {
     return result;
   }
   async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    if (this.account) await checkAccount(this.account, this.controller.signal);
     const headers = this.headers();
     if (body !== undefined) headers.set('Content-Type', 'application/json');
     if (this.signer && method !== 'GET' && !path.startsWith('/login/')) {
@@ -123,14 +136,19 @@ export class Remote {
       attempt.dispose();
     }
   }
-  async listen(changed: () => void) {
+  async listen(changed: () => void, account?: PairingAccount) {
     const signal = this.controller.signal;
     let delay = 1000;
     while (!signal.aborted) {
       // The server sends an immediate hint. Give later attempts more time on a slow
       // connection and allow two missed ten-second heartbeats once data starts flowing.
-      const stream = timedRequest(signal, Math.min(delay * 5, 25000));
+      const wait = Math.min(delay * 5, 25000);
+      const stream = timedRequest(signal, account ? 30000 : wait);
       try {
+        if (account) {
+          await checkAccount(account, stream.signal);
+          stream.renew(wait);
+        }
         const res = await fetch(this.server + '/v1/events', {
           headers: this.headers(),
           signal: stream.signal,
@@ -160,8 +178,9 @@ export class Remote {
           }
           delay = 1000;
         }
-      } catch {
-        /* Polling remains active on servers without a streaming connection. */
+      } catch (error) {
+        if (error instanceof AccountChanged) changed();
+        // Polling remains active on servers without a streaming connection.
       } finally {
         stream.dispose();
         // The ordinary API may be reachable even when the events connection has stalled.

@@ -3,12 +3,12 @@ import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
 import { authorization, checksum, type Destruction, type Directory, type Identity } from './protocol';
 import { choosePassword, sameProfile } from './password';
-import type { Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
+import type { BrowserAccount, Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
 import type { Platform } from './ports';
 import { platform } from './platform';
 import { backup, recoverCopy } from './archive';
 import { ExternalChange, Store, fresh, log, type Append, type Disk } from './storage';
-import { endpoint, path, Refused, Remote, synchronize } from './sync';
+import { AccountChanged, checkAccount, endpoint, path, Refused, Remote, synchronize } from './sync';
 import { decrypt } from './history';
 import { Timeline, type Summaries } from './projection';
 import { readAttachment } from './objects';
@@ -33,13 +33,18 @@ function binding(d: Disk) {
 function checkPassword(password: string) {
   if (password.length < 12) throw Error('Choose a passphrase of at least 12 characters.');
 }
-export async function createClient(): Promise<Client> {
-  return connect(await platform());
+export async function createClient(browser?: BrowserAccount): Promise<Client> {
+  return connect(await platform(), browser);
 }
 
-export async function connect(host: Platform): Promise<Client> {
+export async function connect(host: Platform, browser?: BrowserAccount): Promise<Client> {
   const store = new Store(host);
   await store.load();
+  function browserAccount(server: string, subject?: string): PairingAccount | undefined {
+    if (browser?.server !== server) return;
+    // An incomplete persisted identity must not turn a hosted ticket into an unbound session.
+    return { subject: subject ?? '', current: browser.current };
+  }
   const listeners = new Set<() => void>();
   const channel =
     typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
@@ -240,7 +245,7 @@ export async function connect(host: Platform): Promise<Client> {
     failures = 0;
     void server.listen(() => {
       if (connection === server) schedule(75);
-    });
+    }, api.account);
     schedule(0);
   }
   function schedule(ms: number) {
@@ -274,6 +279,16 @@ export async function connect(host: Platform): Promise<Client> {
     error = undefined;
     emit();
     try {
+      // The background connection sends batches and object chunks within one
+      // cycle. Verify the current browser subject before even marking uploads.
+      if (api?.account) {
+        await checkAccount(api.account, server.controller.signal);
+        if (connection !== server) return;
+        if (source !== store.state) {
+          requested = true;
+          return;
+        }
+      }
       if (unlocked && source.replicas.some((r) => !r.published && !r.publishing)) {
         const next = {
           ...source,
@@ -342,7 +357,12 @@ export async function connect(host: Platform): Promise<Client> {
     } catch (e) {
       if (server !== connection) return;
       failures++;
-      if (e instanceof Refused && (e.status === 401 || e.status === 423)) {
+      if (e instanceof AccountChanged) {
+        // Preserve local edits and the sealed ticket. A foreground event or
+        // explicit Sync can reconnect after the original account returns.
+        detach();
+        status = 'account-paused';
+      } else if (e instanceof Refused && (e.status === 401 || e.status === 423)) {
         stop();
         status = 'sign-in';
         const d = store.state;
@@ -461,7 +481,8 @@ export async function connect(host: Platform): Promise<Client> {
       let resumed: Remote | undefined;
       if (!api && source.server && source.ticket) {
         const token = await host.open(binding(source), source.ticket.ciphertext, source.ticket.box);
-        resumed = new Remote(endpoint(source.server), source.device, token, host);
+        const url = endpoint(source.server);
+        resumed = new Remote(url, source.device, token, host, browserAccount(url, source.account));
       }
       if (entered !== generation || (refresh && refresh !== pairing)) throw Error('Vault locked.');
       if (approved || newPassword !== undefined || (next.ticket && !source.ticket)) {
@@ -509,7 +530,7 @@ export async function connect(host: Platform): Promise<Client> {
         { ticket: attempt.ticket, delegation: attempt.delegation },
       );
       if ('pending' in info) return 'pending';
-      const server = new Remote(attempt.api.server, attempt.api.device, info.token, host);
+      const server = new Remote(attempt.api.server, attempt.api.device, info.token, host, attempt.expectedAccount);
       if (attempt !== pairing || store.state.device !== attempt.api.device) {
         releaseApproval(server);
         throw Error('Start sign-in again.');
@@ -676,6 +697,10 @@ export async function connect(host: Platform): Promise<Client> {
     async startLogin(address, purpose, delegation, expectedAccount) {
       client.cancelLogin();
       const url = endpoint(address);
+      if (browser?.server === url) {
+        if (!expectedAccount?.subject) throw Error('Sign in to REZICS Account first.');
+        expectedAccount = browserAccount(url, expectedAccount.subject);
+      }
       const d = store.state;
       if (delegation && (!identifier(delegation) || d.profile || purpose))
         throw Error('Enter the delegation ID on an empty installation.');

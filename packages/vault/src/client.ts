@@ -95,7 +95,7 @@ export type State = {
   server?: string;
   signedIn: boolean;
   pairedAccount?: string;
-  status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in';
+  status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in' | 'account-paused';
   error?: string;
   lastSync?: string;
   passwordChange?: 'pending' | { review: string };
@@ -111,7 +111,8 @@ export type State = {
 };
 // A browser pairing must still belong to the initiating account when redeemed.
 // Read the current subject on demand. Neither cookies nor session proofs leave the client.
-export type PairingAccount = { subject: string; current: () => Promise<string | null> };
+export type PairingAccount = { subject: string; current: (signal?: AbortSignal) => Promise<string | null> };
+export type BrowserAccount = Pick<PairingAccount, 'current'> & { server: string };
 
 export type Edit = { attachment?: File; item: string; value: Content; deleted?: boolean; parents: string[] };
 export type HistoryQuery = {

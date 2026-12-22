@@ -8,7 +8,7 @@ import { Center } from './onboarding';
 import { Session } from './session';
 import { startBackups } from './backups';
 import { security, text } from './messages';
-import { accountEntry } from './browser';
+import { accountEntry, browserClient, browserSync, readBrowserAccount } from './browser';
 import { BrowserAccount } from './browser-account';
 import './styles.css';
 
@@ -17,7 +17,8 @@ function App() {
   const [error, setError] = useState(false);
   const [offlineError, setOfflineError] = useState(false);
   useEffect(() => {
-    void createClient().then(setClient, () => setError(true));
+    const identity = browserClient ? { server: browserSync, current: readBrowserAccount } : undefined;
+    void createClient(identity).then(setClient, () => setError(true));
     if (import.meta.env.PROD && import.meta.env.MODE !== 'extension' && !isTauri() && 'serviceWorker' in navigator) {
       void navigator.serviceWorker
         .register(document.querySelector('meta[name=vault-sync]') ? './sw.js?hosted' : './sw.js')

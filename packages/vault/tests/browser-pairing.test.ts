@@ -3,13 +3,15 @@ import { connect } from '../src/index';
 import { storage } from './memory';
 import type { Platform } from '../src/ports';
 import { Remote } from '../src/sync';
+import { Store } from '../src/storage';
 
 test('an account switch during device approval releases the device before any profile read or write', async () => {
   const client = await connect(storage().host as Platform);
   const requests: string[] = [];
   const api = spyOn(Remote.prototype, 'request').mockImplementation(async <T>(path: string): Promise<T> => {
     requests.push(path);
-    if (path === '/login/start') return { ticket: 'fixture', code: '0123456789AB', url: 'https://example.invalid' } as T;
+    if (path === '/login/start')
+      return { ticket: 'fixture', code: '0123456789AB', url: 'https://example.invalid' } as T;
     if (path === '/login/finish') return { account: 'first', token: 'fixture' } as T;
     if (path === '/login/end') return { signedOut: true } as T;
     throw Error('Unexpected access after account switch');
@@ -25,5 +27,64 @@ test('an account switch during device approval releases the device before any pr
     await expect(client.finishLogin()).rejects.toThrow('Start sign-in again.');
   } finally {
     api.mockRestore();
+  }
+});
+
+test('reopening a paired browser under another account leaves the local profile available and stops remote access', async () => {
+  const server = 'https://sync.example.invalid';
+  const memory = storage();
+  const store = new Store(memory.host);
+  const profile = {
+    id: crypto.randomUUID(),
+    publicKey: 'local',
+    signingKey: 'signing',
+    wrappedKey: 'wrapped',
+    recovery: 'recovery',
+  };
+  await store.put(store.state, {
+    ...store.state,
+    server,
+    profile,
+    account: 'original',
+    ticket: { ciphertext: 'sealed', box: 'box' },
+  });
+  const host = {
+    ...memory.host,
+    unlock: async () => {},
+    open: async () => 'fixture',
+    signingKey: async () => profile.signingKey,
+    lock: async () => {},
+  } as Platform;
+  let current: string | null = 'different';
+  const client = await connect(host, { server, current: async () => current });
+  const requests: string[] = [];
+  const network = spyOn(globalThis, 'fetch').mockImplementation((async (input) => {
+    const path = new URL(String(input)).pathname;
+    requests.push(path);
+    if (path === '/v1/login/end') return Response.json({ signedOut: true });
+    if (path === '/v1/people/recipient') return Response.json({ id: 'recipient' });
+    throw Error('Unexpected sync request');
+  }) as typeof fetch);
+  try {
+    await client.unlock('local fixture');
+    await expect(client.sync()).rejects.toThrow('Sync paused');
+    expect(client.snapshot()).toMatchObject({
+      locked: false,
+      status: 'account-paused',
+      pairedAccount: 'original',
+      profileId: profile.id,
+    });
+    current = null;
+    await expect(client.person('recipient')).rejects.toThrow('Sync paused');
+    expect(requests).toEqual([]);
+    current = 'original';
+    expect((await client.person('recipient')).id).toBe('recipient');
+    current = 'different';
+    await client.disconnect();
+    expect(requests).toEqual(['/v1/people/recipient', '/v1/login/end']);
+    expect(client.snapshot()).toMatchObject({ locked: false, signedIn: false, status: 'local' });
+  } finally {
+    if (client.snapshot().signedIn) await client.disconnect().catch(() => {});
+    network.mockRestore();
   }
 });
