@@ -4,7 +4,7 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /,
-/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /data, /connect/authorize and
+/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /admin, /data, /connect/authorize and
 /step-up. Each page contains the REZICS
 brand header and a localized heading.
 Paraglide supplies the eight launch locales.
@@ -183,7 +183,7 @@ checks remain on their owning flows. An uncertain result is never presented as d
 Whole-call home cost: rendering, task navigation and language changes make zero home requests. Mount, explicit Retry
 or persisted `pageshow` makes one `POST /account-identity` with `{activity:true}`. The shared `privateAuthRead` races a single
 five-second deadline through headers and body even if transport ignores abort; timeout becomes unavailable with Retry.
-The receiver bounds the successful DTO to the native contract's 1,597 UTF-8 bytes before parsing and passes that same
+The receiver bounds the successful DTO to 1,613 UTF-8 bytes including the optional governor link hint and passes that same
 effective read signal through body consumption.
 `pagehide` synchronously clears private data and aborts the old generation; source replacement makes one fresh read.
 Late results cannot restore identity or focus. There is no polling, automatic retry, inventory fan-out, command prepare,
@@ -193,6 +193,36 @@ without navigation or authentication.
 The local guide has phone/desktop and light/dark stories for current identity, missing email, loading, signed-out,
 denied, unavailable and current-read replacement. The mounted language chooser updates all guide copy without a reload
 or a required preference write. Native/browser and integrated acceptance remain controller-owned.
+
+## Platform administration
+
+1. Sign in as a [platform governor](../../services/kernel/src/access/README.md#platform-administration).
+   If you need a passkey, open **Security → Passkeys** at `/security#passkeys`, choose **Add a passkey**
+   and complete your device's verification. Keep a separate recovery method available.
+2. Choose **Platform administration** in the signed-in panel on Account Home or open `/admin` on the
+   same origin. Verify with the governor's passkey and complete any configured authenticator challenge.
+   Check the governor ID and expiry shown above the controls. Verification lasts five minutes.
+3. Choose **My account** or enter the complete account ID or current `@handle`. Check the account ID and state before selecting
+   an action. Each change requires separate confirmation. Suspension and restoration require a private
+   reason or case reference. Suspension blocks sign-in and invalidates existing sessions. Restoration
+   allows a new sign-in without reactivating old sessions. Governors cannot suspend themselves or other
+   governors here.
+4. **Direct product access** shows individual grants. Vault and Device authorization can be granted or
+   revoked. **Allow Authenticator app** enables setup at `/security#authenticator`. It leaves enrollment to
+   the account holder. This page cannot withdraw that grant and strand an enrolled account.
+5. Choose **Account activity** for the selected target or **Latest activity across all accounts** for the
+   staff feed. Each row shows local time, command, disposition, operator ID → target ID and any recorded
+   permissions. Page forward in batches of up to 20. Reasons and credentials stay private.
+
+If a change is unconfirmed, verify again, review the current account and check activity before considering
+another change. A new lookup shows current state only. Refusal clears the workspace. Losing a role or session
+prevents further access even if the link or an earlier review is still visible.
+
+Home requests its own optional `governor: true` hint as part of the existing identity response.
+The page sends private JSON to `POST /platform-admin`. No selection, reason, credential or cursor enters the
+URL or browser storage. One bounded request checks the session. Each lookup, audit page or confirmed
+mutation sends one request, with one fresh lookup after a confirmed mutation. Each call uses the existing
+five-second transport and 64 KiB reply limit. The page never polls or resubmits a change automatically.
 
 ## Sign-in
 
@@ -1644,7 +1674,7 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`, `/data`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`, `/admin`, `/data`,
 `/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset

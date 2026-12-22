@@ -7,7 +7,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../.
 import type { KeyRing } from '../../tokens/seal.ts';
 import { accessCheck, AuthenticationError, type Access, type Actor } from '../check.ts';
 import { within } from '../deadline.ts';
-import { admitGroup, PlatformClosedError } from '../gates/admission.ts';
+import { PlatformClosedError } from '../contract/index.ts';
 import { GLOBAL_CONTEXT } from '../gates/catalogue.ts';
 import { withManagementReadConnection, withManagementReadSnapshot } from '../management-read-connection.ts';
 import { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../unavailable.ts';
@@ -48,6 +48,7 @@ export async function readStaffAudit(deps: AuditDependencies, actor: Actor, quer
         const clientAction = 'account:verify_agent';
         if (!actor.scopes.includes(clientAction) || !(await permitted(clientAction))) return false;
         try {
+          const { admitGroup } = await import('../gates/admission.ts');
           await admitGroup({
             pool,
             actor,

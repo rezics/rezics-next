@@ -19,11 +19,12 @@ import { withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import accountRead from './account-read.sql';
 import { lockZoneGrantWriterTarget } from './zone-grant-cleanup.ts';
+import { adminRoleCurrent, type AdminReview } from './platform-admin-review.ts';
 
 /** Only kernel-authenticated actor objects belong in this context; request JSON
  * supplies the command input, never this context or an authorization decision.
  */
-export type GrantCommandContext = AccessContext & { actor: Actor };
+export type GrantCommandContext = AccessContext & { actor: Actor; adminReview?: AdminReview };
 export function validResource(resource: Resource): boolean {
   return resource && routeOf(resource.id) !== null && routeOf(resource.id) === resource.route;
 }
@@ -110,6 +111,11 @@ export async function grantCommand<T>(
             const account = await accountRead.run(bounded, { route, account_id: options.recipientAccountId! });
             if (!account || account.kind !== 'actor' || account.state !== 'active' || account.fenced)
               throw options.denied();
+            if (
+              context.adminReview &&
+              (account.operatorAccountId !== null || account.transactionId !== context.adminReview.accountTransaction)
+            )
+              throw options.denied();
           });
         }
         if (options.consentedActions?.some((action) => !actor.scopes.includes(action))) throw options.denied();
@@ -160,6 +166,8 @@ export async function grantCommand<T>(
       )
         throw options.denied();
       for (const check of prepared.checks) if (!(await check.check(tx, attempt.time))) throw options.denied();
+      if (isGlobalContext(options.resource) && !(await adminRoleCurrent(tx, attempt.time, actor)))
+        throw options.denied();
       requireAccessDeadline(context.deadline);
       return 'execute';
     },
@@ -188,6 +196,8 @@ export async function grantCommand<T>(
         requireAccessDeadline(context.deadline);
         if (
           options.zoneGrantTarget &&
+          // The reserved Global Context cannot be a Zone. Platform has no Zone storage.
+          !isGlobalContext(options.resource) &&
           !(await lockZoneGrantWriterTarget(tx, {
             resource: options.resource,
             ...('subjectAccountId' in options.zoneGrantTarget

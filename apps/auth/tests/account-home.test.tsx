@@ -104,6 +104,23 @@ test('signed-out, denied, unavailable and missing-email states stay distinct', a
   expect(missingEmail.host.querySelector('a[href="/login"]')?.textContent).toBe(m.auth_login_switch_account());
 });
 
+test('only the current governor receives an administration link and it carries no identity', async () => {
+  const page = await mount(async () => ({
+    kind: 'ready',
+    accountId: 'governor',
+    email: null,
+    governor: true,
+    unreviewed: false,
+  }));
+  expect(page.host.querySelector('a[href="/admin"]')?.textContent).toBe(m.auth_admin_heading());
+  const next = deferred<HomeIdentityResult>();
+  await page.render(() => next.promise);
+  expect(page.host.querySelector('a[href="/admin"]')).toBeNull();
+  next.resolve(identity('ordinary', null));
+  await flush();
+  expect(page.host.querySelector('a[href="/admin"]')).toBeNull();
+});
+
 test('independent home instances own separate reads and displayed identities', async () => {
   const firstRead = deferred<HomeIdentityResult>();
   const first = await mount(() => firstRead.promise);
