@@ -30,12 +30,13 @@ export function initialize(root: string, environment: Environment, domain: strin
   const db = {
     POSTGRES_PASSWORD: secret(),
     ACCOUNT_PASSWORD: secret(),
+    PLATFORM_PASSWORD: secret(),
     KERNEL_PASSWORD: secret(),
     VAULT_PASSWORD: secret(),
   };
   const connection = (name: string, password: string) =>
     'postgres://' + name + ':' + password + '@database:5432/' + name + '?sslmode=disable';
-  const DATABASE_URL = connection('kernel', db.KERNEL_PASSWORD);
+  const DATABASE_URL = connection('platform', db.PLATFORM_PASSWORD);
   const AUTH_DATABASE_URL = connection('account', db.ACCOUNT_PASSWORD);
   const AUTH_ISSUER = 'https://auth.' + domain;
   const AUTH_AUDIENCE = 'https://api.' + domain;
@@ -43,7 +44,7 @@ export function initialize(root: string, environment: Environment, domain: strin
   const VAULT_SYNC_ORIGIN = 'https://vault-api.' + domain;
   const identity = { AUTH_ISSUER, AUTH_AUDIENCE, AUTH_JWKS_URL: AUTH_ISSUER + '/.well-known/jwks.json' };
   const KERNEL_RECEIPT_KEYS = '1:' + secret();
-  const kernel = {
+  const account = {
     DATABASE_URL,
     KERNEL_RECEIPT_KEYS,
     KERNEL_ROUTE_KEY: secret(),
@@ -52,12 +53,20 @@ export function initialize(root: string, environment: Environment, domain: strin
   };
   const vault = key();
   const access = { VAULT_ACCESS_SECRET: secret() };
-  const hosted = { ...access, VAULT_ACCESS_ORIGIN: 'http://platform:8080', VAULT_PAIRING_SECRET: secret() };
+  const session = { VAULT_SESSION_SECRET: secret() };
+  const hosted = {
+    ...access,
+    ...session,
+    VAULT_SESSION_ORIGIN: 'http://account-api:8083',
+    VAULT_ACCESS_ORIGIN: 'http://platform:8080',
+    VAULT_PAIRING_SECRET: secret(),
+  };
   file('config.json', { domain, context: 'default', configRevision: '1' });
   file('database.env', db);
   file('account-api.env', {
-    ...kernel,
+    ...account,
     ...identity,
+    ...session,
     AUTH_DATABASE_URL,
     AUTH_SIGNING_JWK: key().private,
     AUTH_SECRET: secret(),
