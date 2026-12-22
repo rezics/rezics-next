@@ -14,7 +14,7 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
-from artifacts import MAC_APP, archive
+from artifacts import MAC_BINARIES, MAC_RESOURCES, archive
 from components import components, hosts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -237,10 +237,11 @@ def build(src, args, pin, expected=None, stage=print):
     tool("autoninja", "-C", out, "-j", args.jobs, *targets, cwd=src)
     if not args.android:
         stage("hosts")
-        dest = src / out
+        bundle = src / out
         if MAC:
-            dest = dest / MAC_APP / "Contents/MacOS"
-        hosts(dest)
+            hosts(bundle / MAC_BINARIES, resources=bundle / MAC_RESOURCES)
+        else:
+            hosts(bundle)
     if args.archive:
         stage("archive")
         modified = modified or git(REPO, "rev-parse", "HEAD") != source_revision or bool(git(REPO, "status", "--porcelain"))

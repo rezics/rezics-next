@@ -94,13 +94,14 @@ def components(destination, android=False):
         stage.rename(destination)
 
 
-def hosts(destination):
+def hosts(destination, *, resources=None):
     destination.mkdir(parents=True, exist_ok=True)
+    manifests = (resources or destination) / "NativeMessagingHosts"
     for name in ("agent", "remote"):
         crate = ROOT / "crates" / name
         out = crate / "target"
         run(crate, "cargo", "build", "--locked", "--release", "--target-dir", str(out))
         binary = "rezics-browser-" + name + (".exe" if os.name == "nt" else "")
         shutil.copy2(out / "release" / binary, destination / binary)
-        run(crate, sys.executable, "manifest.py", "--directory", str(destination / "NativeMessagingHosts"),
+        run(crate, sys.executable, "manifest.py", "--directory", str(manifests),
             "--binary", str(destination / binary))

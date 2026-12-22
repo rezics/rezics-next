@@ -31,22 +31,28 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/chrome/browser/extensions/api/messaging/launch_context.cc b/chrome/browser/extensions/api/messaging/launch_context.cc
 --- a/chrome/browser/extensions/api/messaging/launch_context.cc
 +++ b/chrome/browser/extensions/api/messaging/launch_context.cc
-@@ -183,8 +183,21 @@
+@@ -183,8 +183,27 @@
    }
  
    std::string error_message;
 -  base::FilePath manifest_path =
 -      FindManifest(native_host_name, allow_user_level_hosts, error_message);
 +  base::FilePath manifest_path;
-+  if (native_host_name == "org.rezics.browser.remote" ||
-+      native_host_name == "org.rezics.browser.agent") {
++  base::FilePath executable_dir;
++  const bool bundled = native_host_name == "org.rezics.browser.remote" ||
++                       native_host_name == "org.rezics.browser.agent";
++  if (bundled) {
 +    // Never fall back to a user-registered replacement for a bundled host.
-+    base::FilePath executable_dir;
 +    if (origin.host() != "ahdcelmknnjdmlmajacngngdgonjggde" ||
 +        !base::PathService::Get(base::DIR_EXE, &executable_dir)) {
 +      return BackgroundLaunchResult(NativeProcessLauncher::RESULT_FORBIDDEN);
 +    }
-+    manifest_path = executable_dir.AppendASCII("NativeMessagingHosts")
++    base::FilePath resources = executable_dir;
++#if BUILDFLAG(IS_MAC)
++    // Only code belongs in Contents/MacOS. Seal host metadata as resources.
++    resources = executable_dir.DirName().AppendASCII("Resources");
++#endif
++    manifest_path = resources.AppendASCII("NativeMessagingHosts")
 +                        .AppendASCII(native_host_name + ".json");
 +  } else {
 +    manifest_path =
@@ -55,12 +61,11 @@ diff --git a/chrome/browser/extensions/api/messaging/launch_context.cc b/chrome/
  
    if (manifest_path.empty()) {
      NM_LOG(WARNING) << "Can't find manifest for native messaging host "
-@@ -222,6 +235,18 @@
+@@ -222,6 +241,17 @@
    }
  
    base::FilePath host_path = manifest->path();
-+  if (native_host_name == "org.rezics.browser.remote" ||
-+      native_host_name == "org.rezics.browser.agent") {
++  if (bundled) {
 +    // The application may move after packaging. Resolve only the two
 +    // fixed sibling binaries, independently of the install-time path.
 +    std::string binary = native_host_name == "org.rezics.browser.remote"
@@ -69,7 +74,7 @@ diff --git a/chrome/browser/extensions/api/messaging/launch_context.cc b/chrome/
 +#if BUILDFLAG(IS_WIN)
 +    binary += ".exe";
 +#endif
-+    host_path = manifest_path.DirName().DirName().AppendASCII(binary);
++    host_path = executable_dir.AppendASCII(binary);
 +  }
    if (!host_path.IsAbsolute()) {
      // On Windows host path is allowed to be relative to the location of the

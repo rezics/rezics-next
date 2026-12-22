@@ -83,6 +83,13 @@ use product-specific names for browser data. These names are independent of Vaul
 Use a fresh disposable profile for builds predating this change. Older development profiles
 can lose access to existing site data if the operating system storage name changes.
 
+The macOS bundle places native host executables in `Contents/MacOS` and both JSON
+registrations in `Contents/Resources/NativeMessagingHosts`. The archiver checks the
+application ID, executable and allowed workspace origin. Start with a clean app
+bundle if a previous build put metadata in the executable directory. For public
+distribution, [sign nested code before the enclosing application](https://developer.apple.com/library/archive/technotes/tn2206/_index.html)
+after packaging the helpers and finalizing the resource files.
+
 Keep the Windows association prefixes within Chromium's 11-character limit and preserve
 the product's activation IDs across versions. The Windows archive omits setup and service
 installation. System-level installation still needs an independent review of COM type

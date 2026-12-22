@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import sys
 import tempfile
@@ -13,6 +14,8 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAC_APP = "REZICS Browser.app"
+MAC_RESOURCES = Path(MAC_APP) / "Contents/Resources"
+MAC_BINARIES = Path(MAC_APP) / "Contents/MacOS"
 
 
 def digest(file):
@@ -34,7 +37,12 @@ def stage_runtime(src, out, dest, target):
     if target == "mac":
         # Preserve Chromium framework symlinks, helpers and application metadata.
         shutil.copytree(out / MAC_APP, dest / MAC_APP, symlinks=True)
-        binaries = dest / MAC_APP / "Contents/MacOS"
+        binaries = dest / MAC_BINARIES
+        if (binaries / "NativeMessagingHosts").exists():
+            raise RuntimeError("Unexpected data in Contents/MacOS. Build in a clean app bundle.")
+        info = plistlib.loads((dest / MAC_APP / "Contents/Info.plist").read_bytes())
+        if info.get("CFBundleIdentifier") != "org.rezics.browser" or info.get("CFBundleExecutable") != "REZICS Browser":
+            raise RuntimeError("Incorrect macOS browser identity")
         require(binaries, ["REZICS Browser"])
     else:
         # Use the upstream snapshot allowlist, never the whole developer output tree.
@@ -69,8 +77,12 @@ def stage_runtime(src, out, dest, target):
         if not any((dest / name).is_file() for name in ("v8_context_snapshot.bin", "snapshot_blob.bin")):
             raise RuntimeError("Missing V8 snapshot")
 
-    manifests = binaries / "NativeMessagingHosts"
+    resources = MAC_RESOURCES if target == "mac" else Path(".")
+    manifests = dest / resources / "NativeMessagingHosts"
+    if manifests.parent.is_symlink() or manifests.is_symlink():
+        raise RuntimeError("Expected a local browser resources directory")
     manifests.mkdir(exist_ok=True)
+    workspace = json.loads((ROOT / "components.json").read_text())["workspace"]["id"]
     for name in ("agent", "remote"):
         binary = f"rezics-browser-{name}" + (".exe" if target == "win" else "")
         manifest = f"org.rezics.browser.{name}.json"
@@ -79,8 +91,11 @@ def stage_runtime(src, out, dest, target):
         require(binaries, [binary])
         # The Chromium integration resolves the bundled binary beside the browser.
         # Never include the build machine's absolute path in the archive.
-        source = out / (MAC_APP + "/Contents/MacOS" if target == "mac" else ".")
-        data = json.loads((source / "NativeMessagingHosts" / manifest).read_text())
+        source = out / resources / "NativeMessagingHosts" / manifest
+        data = json.loads(source.read_text())
+        if (source.is_symlink() or data.get("name") != f"org.rezics.browser.{name}" or
+                data.get("type") != "stdio" or data.get("allowed_origins") != [f"chrome-extension://{workspace}/"]):
+            raise RuntimeError(f"Invalid bundled host registration: {manifest}")
         data["path"] = binary
         (manifests / manifest).write_text(json.dumps(data, indent=2) + "\n")
 
