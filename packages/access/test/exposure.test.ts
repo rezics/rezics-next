@@ -14,6 +14,7 @@ test('route declarations and native opening groups keep their separate admitted 
   expect(isRouteExposureGroup('feature-name')).toBe(false);
   expect(isExposureGroup('feature-name')).toBe(true);
   expect(exposureAuthorityActions('feature-name')).toEqual(['gate:feature-name', 'gate:any']);
+  expect(exposureAuthorityActions('vault')).toEqual(['gate:vault']);
   for (const value of ['gate:feature-name', 'gate:any', 'gate:open', 'gate:close', 'gate:feature1']) {
     expect(() => parseExposureDeclaration(value)).toThrow();
   }
@@ -44,6 +45,10 @@ test('exposure combines public, current opening, client scope and native gate au
   expect(decide()).toMatchObject({ allowed: false, reason: 'gate' });
   expect(decide({ gateAuthority: true })).toMatchObject({ allowed: true, reason: 'gate-authority' });
   expect(decide({ open: true, actor: 'anonymous' })).toMatchObject({ allowed: true, reason: 'open' });
+  expect(decide({ exposure: { kind: 'gate', group: 'vault' }, open: true })).toEqual({
+    allowed: false,
+    reason: 'gate',
+  });
 });
 
 test('catalogue facts are normalized, bounded to installed groups and immutable', () => {

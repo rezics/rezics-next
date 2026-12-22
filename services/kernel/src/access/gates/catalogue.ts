@@ -18,7 +18,7 @@ import { hasQueryAccounting, withBoundedReadConnection } from '../../database/po
 import { remaining } from '../deadline.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
-import { exposureAuthorityActions, isExposureGroup } from '@rezics/access';
+import { exposureAuthorityActions, isExposureGroup, VAULT_GATE } from '@rezics/access';
 import { withManagementReadConnection, withManagementReadSnapshot } from '../management-read-connection.ts';
 import openGroupsAtPartition from './open-groups-at-partition.sql';
 import openingAdmission from './opening-admission.sql';
@@ -62,6 +62,7 @@ export function isGeoExposureGroup(group: string): boolean {
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
     group === ACCOUNT_AUTHENTICATOR_GATE ||
+    group === VAULT_GATE ||
     studioFeatureGates.has(group) ||
     group === PAYMENT_METHODS_GATE ||
     group === 'application_data' ||
@@ -102,7 +103,7 @@ export async function readExplicitExposureGrant(
     action: `gate:${group}`,
     at: at ?? '',
   });
-  return row?.granted === true;
+  return row?.transactionId != null;
 }
 
 export type ExposureState = { open: boolean; at: string };
@@ -333,7 +334,10 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
       context.pool !== config.pool ||
       !isExposureGroup(group) ||
       (operation === 'open' &&
-        (isGeoExposureGroup(group) || group === ACCOUNT_AUTHENTICATOR_GATE || group === PAYMENT_METHODS_GATE)) ||
+        (isGeoExposureGroup(group) ||
+          group === ACCOUNT_AUTHENTICATOR_GATE ||
+          group === PAYMENT_METHODS_GATE ||
+          group === VAULT_GATE)) ||
       typeof key !== 'string' ||
       key.length < 1 ||
       key.length > 255 ||

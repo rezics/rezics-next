@@ -1,5 +1,8 @@
 export type Exposure = Readonly<{ kind: 'public' } | { kind: 'gate'; group: string }>;
 
+export const VAULT_GATE = 'vault';
+export const VAULT_GATE_ACTION = `gate:${VAULT_GATE}` as const;
+
 const reservedGroups = new Set(['any', 'open', 'close']);
 const routeGroup = /^[a-z][a-z_]{0,62}$/;
 const openingGroup = /^[a-z][a-z_-]{0,62}$/;
@@ -27,7 +30,8 @@ export function parseExposureDeclaration(value: unknown): Exposure {
 }
 
 /** The only gate actions a closed exposure may borrow from native Global authority. */
-export function exposureAuthorityActions(group: string): readonly [string, 'gate:any'] {
+export function exposureAuthorityActions(group: string): readonly [string] | readonly [string, 'gate:any'] {
   if (!isExposureGroup(group)) throw new TypeError('Invalid exposure group');
+  if (group === VAULT_GATE) return Object.freeze([VAULT_GATE_ACTION] as const);
   return Object.freeze([`gate:${group}`, 'gate:any'] as [string, 'gate:any']);
 }

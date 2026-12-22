@@ -273,6 +273,8 @@
         "services/kernel/src/access/account-discovery-source.ts",
         "services/kernel/src/access/handle-policy.ts",
         "services/kernel/src/access/authenticate.ts",
+        "services/kernel/src/access/auth-consent.ts",
+        "services/kernel/src/access/session-revocation-work.ts",
         "services/kernel/src/access/write-rate.ts",
         "services/kernel/src/access/write-rate-stage.ts",
         "services/kernel/src/access/membership-work-config.ts",
@@ -297,6 +299,7 @@
         "services/kernel/src/access/gates/admission.ts",
         "services/kernel/src/access/gates/catalogue.ts",
         "services/kernel/src/access/gates/messaging-admission.ts",
+        "services/kernel/src/access/gates/vault-admission.ts",
         "services/kernel/src/access/account-share.sql",
         "services/kernel/src/access/account-share.ts",
         "services/kernel/src/access/account-public-read.sql",
@@ -1242,7 +1245,12 @@
       "id": "kernel-composition",
       "kind": "composition root",
       "owner": "platform",
-      "paths": ["services/kernel/src/server.ts", "services/kernel/src/worker.ts", "services/kernel/src/composition/**"],
+      "paths": [
+        "services/kernel/src/server.ts",
+        "services/kernel/src/worker.ts",
+        "services/kernel/src/vault-access.ts",
+        "services/kernel/src/composition/**"
+      ],
       "publicEntries": [],
       "allowedDependencies": [
         "definitions",

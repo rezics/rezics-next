@@ -145,5 +145,10 @@ export function registrationHost(
     return issue(actor.email, actor.scopes, `urn:rezics:request:${principalId}:${requestId}`);
   }
 
-  return { auth, routeKey, tokens, start, close, establish, tokenFrom, issue, person, delegatedBearer };
+  async function registerClient(input: Parameters<typeof host.service.internal.registerClient>[0]) {
+    await host.service.internal.registerClient(input);
+    return { password, send: (request: Request) => host.service.handler(request) };
+  }
+
+  return { auth, routeKey, tokens, start, close, establish, tokenFrom, issue, person, delegatedBearer, registerClient };
 }

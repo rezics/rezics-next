@@ -14,7 +14,9 @@ Kernel's `gates/declaration.ts` adapter reads trusted mounted `x-exposure` metad
 display text nor operation ID creates permission semantics. The package compiles sorted, deduplicated groups and
 stable digest entries from those facts. `decideExposure` grants exposure for a public declaration, an open group, or
 a closed group when an account has the mounted client scope and Kernel's native Global gate check succeeds.
-`exposureAuthorityActions` supplies only `gate:<group>` and `gate:any`; Kernel retains exact Global resource checks,
+`exposureAuthorityActions` supplies `gate:<group>` and `gate:any` for ordinary gates. For hosted Vault it returns
+only `gate:vault`, and `decideExposure` ignores any opening. Kernel retains the
+[direct Global grant check](../../services/kernel/src/access/gates/README.md#hosted-vault),
 actor and authenticated-principal evidence, permission preparation, refusal and unavailable handling.
 
 Route declarations keep `^[a-z][a-z_]{0,62}$`. Native opening and gate-action inputs keep

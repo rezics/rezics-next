@@ -1,3 +1,4 @@
+import { VAULT_GATE } from '@rezics/access';
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { hasNativeRealmGrantCommands, type createGrantCommands } from './grant-commands.ts';
 import type { Pool } from 'pg';
@@ -116,6 +117,7 @@ export async function readResourceGrants(
       ? [
           ACCOUNT_AUTHENTICATOR_GATE,
           DEVICE_AUTHORIZATION_GATE,
+          VAULT_GATE,
           ...(deps.routes ? mountedExposureCatalogue(deps.routes).groups : []),
           ...(deps.routes ? studioFeatureGates.keys() : []),
         ].map((group) => `gate:${group}`)
