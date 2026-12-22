@@ -81,6 +81,7 @@ export type State = {
   vaults: View[];
   server?: string;
   signedIn: boolean;
+  pairedAccount?: string;
   status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in';
   error?: string;
   lastSync?: string;

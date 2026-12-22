@@ -65,6 +65,11 @@ export const text = {
   importHelp:
     'Restore offline with the master password used at export. If you forgot it, use your Vault recovery code and set a new master password for this copy.',
   connect: 'Connect to a server',
+  browserAccount: 'REZICS Account and Vault sync',
+  browserSignIn: 'Sign in to REZICS Browser',
+  browserHelp:
+    'Approve this device with REZICS Account to sync Vault. Hosted sync requires beta access. Your master password stays on this device.',
+  pairedAccount: 'Paired REZICS Account',
   connectAccount: 'Sync with REZICS',
   signedInAccount: 'Signed in to REZICS',
   approveBrowser: 'Connect this browser',

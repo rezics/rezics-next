@@ -8,6 +8,7 @@ import { Center } from './onboarding';
 import { Session } from './session';
 import { startBackups } from './backups';
 import { security, text } from './messages';
+import { accountEntry } from './browser';
 import './styles.css';
 
 function App() {
@@ -38,7 +39,7 @@ function App() {
   return (
     <ClientContext value={client}>
       {offlineError && <Failure message={security.offline} />}
-      <Session backups={startBackups} />
+      <Session initialPage={accountEntry ? 'settings' : 'all'} backups={startBackups} />
     </ClientContext>
   );
 }

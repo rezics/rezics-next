@@ -79,6 +79,18 @@ unavailable, reopen the same browser profile and check storage permissions and f
 Private windows can discard their data when closed. Clearing site data or removing the extension
 can also delete local data. Keep an encrypted backup outside the browser.
 
+## REZICS Browser
+
+Build the bundled client with `VITE_REZICS_BROWSER=true bun run build:extension` in a dedicated checkout.
+The browser packages the resulting assets with a fixed extension identity and grants network access to
+`https://vault-api.rezics.com`. The standalone extension keeps its own device identity and server selection.
+
+Open `index.html#account` from the browser profile menu. On an empty installation, sign in to an existing
+synced profile or cancel to create a local profile first. With a local profile, unlock before connecting it.
+Approve the displayed code on `https://vault.rezics.com/auth/vault` using REZICS Account. Verify the paired
+account in Settings. Disconnect there to stop sync on this device. Hosted sync still requires a current
+Vault grant. Browser components never receive the profile password, decrypted entries or device session.
+
 ## Run on a phone
 
 Follow [Tauri’s mobile prerequisites](https://v2.tauri.app/start/prerequisites/) for the target.

@@ -6,6 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Brand, Failure, Field, useClient, useTask, Value } from './ui';
+import { accountEntry, browserClient } from './browser';
 import { SignIn, hostedSync } from './sign-in';
 import { text, recovery as words } from './messages';
 
@@ -80,7 +81,7 @@ type GateProps = {
 
 export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode }: GateProps) {
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
-  const [route, go] = useState<Route>();
+  const [route, go] = useState<Route>(accountEntry && !profileId ? 'connect' : undefined);
   if (
     (!profileId && (route === 'connect' || route === 'restore' || route === 'takeover')) ||
     route === 'assist' ||
@@ -95,6 +96,11 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
           server={route === 'assist' ? assistServer : refreshServer}
           mode={route}
         />
+        {browserClient && (
+          <Button variant="ghost" onClick={() => go(undefined)}>
+            {text.cancel}
+          </Button>
+        )}
       </Center>
     );
   const mode = profileId
@@ -215,7 +221,7 @@ function Credentials({
           <h2 className="text-sm font-medium">{text.returning}</h2>
           <Button variant="outline" disabled={pending} onClick={() => go('connect')}>
             <Cloud />
-            {hostedSync ? text.connectAccount : text.connect}
+            {hostedSync || browserClient ? text.connectAccount : text.connect}
           </Button>
           <Button variant="outline" disabled={pending} onClick={() => go('restore')}>
             <KeyRound />

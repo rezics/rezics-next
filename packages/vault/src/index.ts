@@ -102,6 +102,8 @@ export async function connect(host: Platform): Promise<Client> {
           : undefined,
       transfer: status === 'syncing' ? transfer : undefined,
       signedIn: !!api || !!store.state.ticket,
+      pairedAccount:
+        unlocked && (api || store.state.ticket) && !store.state.delegation ? store.state.account : undefined,
       devices: unlocked ? devices : [],
       recovery: unlocked ? recovery : undefined,
       delegation: store.state.delegation,

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import { browserClient, browserSync } from './browser';
 import { isTauri } from '@tauri-apps/api/core';
 import { ExternalLink } from 'lucide-react';
 import { Refused } from '@rezics/vault/view';
@@ -216,7 +217,8 @@ export function SignIn({
   const trusted = mode === 'trusted';
   const refresh = mode === 'refresh' || trusted;
   const recovering = mode === 'restore' || mode === 'assist' || trusted;
-  const [address, setAddress] = useState(server ?? hostedSync ?? '');
+  const [address, setAddress] = useState(server ?? hostedSync ?? (browserClient ? browserSync : ''));
+  const browserAccount = browserClient && address === browserSync && mode === 'connect';
   const [viewer, setViewer] = useState<Viewer>();
   const [manual, setManual] = useState(false);
   const hosted = !manual && !!hostedSync && address === hostedSync && (mode === 'connect' || mode === 'restore');
@@ -263,7 +265,7 @@ export function SignIn({
   return (
     <FormSection
       headingLevel={headingLevel}
-      title={hosted && mode === 'connect' ? text.connectAccount : title[mode]}
+      title={browserAccount ? text.browserSignIn : hosted && mode === 'connect' ? text.connectAccount : title[mode]}
       description={
         confirm
           ? trusted
@@ -273,7 +275,9 @@ export function SignIn({
             ? undefined
             : hosted
               ? text.hostedHelp
-              : help[mode]
+              : browserAccount
+                ? text.browserHelp
+                : help[mode]
       }
     >
       {confirm ? (
@@ -319,6 +323,12 @@ export function SignIn({
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))
                   throw Error(text.pairingUnavailable);
+                if (
+                  browserClient &&
+                  new URL(address).origin === browserSync &&
+                  challenge.url !== 'https://vault.rezics.com/auth/vault'
+                )
+                  throw Error(text.invalidUrl);
                 if (hosted && viewer && challenge.url === location.origin + '/auth/vault') {
                   // Only approve the challenge we just requested from the configured Sync origin.
                   await connectBrowser(viewer, challenge.code);
@@ -335,7 +345,11 @@ export function SignIn({
             });
           }}
         >
-          {hosted ? (
+          {browserClient && address === browserSync ? (
+            <p dir="ltr" className="break-all">
+              {browserSync}
+            </p>
+          ) : hosted ? (
             <div className="grid gap-1 rounded-xl bg-muted p-4">
               <span className="font-medium">{text.signedInAccount}</span>
               <span className="break-all font-mono text-xs" dir="ltr">

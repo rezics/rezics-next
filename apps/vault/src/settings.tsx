@@ -7,6 +7,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
+import { accountEntry, browserClient, browserSync } from './browser';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
@@ -185,19 +186,29 @@ export function Settings({
   backupStatus?: BackupStatus | null;
 }) {
   const client = useClient();
-  const [connect, setConnect] = useState(false);
+  const [connect, setConnect] = useState(accountEntry && !state.signedIn);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
   const backup = useTask();
   return (
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
       <h1 className="text-2xl font-bold tracking-tight">{text.backupAndSync}</h1>
-      <FormSection title={text.syncSettings}>
+      <FormSection title={browserClient ? text.browserAccount : text.syncSettings}>
+        {browserClient && state.server === browserSync && state.pairedAccount && (
+          <Value label={text.pairedAccount} value={state.pairedAccount} />
+        )}
         {state.profileId && <Value label={text.profile} value={state.profileId} />}
         {state.publicKey && <Value label={text.key} value={state.publicKey} />}
         {state.signingKey && <Value label={security.key} value={state.signingKey} />}
         {connect ? (
-          <SignIn server={state.server} done={close} />
+          <>
+            <SignIn server={state.server} done={close} />
+            {browserClient && (
+              <Button variant="ghost" onClick={close}>
+                {text.cancel}
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <div className="grid gap-1 rounded-xl bg-muted p-4">
@@ -230,7 +241,9 @@ export function Settings({
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => setConnect(true)}>{hostedSync ? text.connectAccount : text.connect}</Button>
+                <Button onClick={() => setConnect(true)}>
+                  {hostedSync || browserClient ? text.connectAccount : text.connect}
+                </Button>
               )}
             </div>
           </>
