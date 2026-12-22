@@ -1,4 +1,4 @@
-import { ConfigError } from '../commerce/config.ts';
+import { ConfigError } from '../database/config-error.ts';
 
 export const KERNEL_POOL_MAX = 10;
 const DEFAULT_ACQUIRE_TIMEOUT_MILLIS = 200;

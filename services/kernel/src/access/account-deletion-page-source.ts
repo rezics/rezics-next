@@ -10,7 +10,7 @@ import { authoritativeTimeValue, mintReadTime, releaseOperationalTime } from '..
 import { readPartition } from '../partition/partition.ts';
 import { accessCheck, type Access } from './check.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { withReadTransaction } from './read-snapshot.ts';
 import { accessClock } from './access-clock.ts';
 import { readAccount } from './account-data.ts';
 import { within } from './deadline.ts';

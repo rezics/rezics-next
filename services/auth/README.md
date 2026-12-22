@@ -2575,7 +2575,11 @@ or HTTP client registration:
 Decision: derive website scopes from every mounted action, including anonymous-capable private branches,
 plus Auth's `organization:create`, `account:manage`, `account:delete`. Never use a hand list or wildcard.
 `mountedWebsiteConfiguration(actionCatalogue(kernel))` deduplicates/sorts actions with OpenID
-scopes. Local setup, host and launch share this composition. Auth's Access-supplied `siteActions` refuses
+scopes. Local setup, host and launch share this composition. The standalone host reads the compact
+`contracts/actions.json` generated alongside Kernel OpenAPI by `services/kernel/scripts/action-manifest.ts`.
+It applies the same Website scope selection to those declarations. Internal actions augment only the
+Account catalogue. The default Kernel composition test compares every action and its metadata with
+the shipped declaration. Auth's Access-supplied `siteActions` refuses
 unmounted names.
 
 Development database admission resolves the supplied environment (or Kernel's local `.env`) before registering

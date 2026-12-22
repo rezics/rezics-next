@@ -1,12 +1,21 @@
 /** Standalone Account origin. No local credentials, fixture clients or Kernel listener. */
 import { Pool } from 'pg';
 import type { JWK } from 'jose';
-import { DEVICE_STATUS_PATH, securityScopeLimit } from '@rezics/auth-contract';
+import {
+  AUTH_MANAGEMENT_SCOPES,
+  AUTH_PAGE_OPERATION_SCOPES,
+  AUTH_READING_PREVIEW_SCOPES,
+  DEVICE_STATUS_PATH,
+  MAX_CONSENTED_SCOPES,
+  PLATFORM_ADMIN_PROFILE,
+  securityScopeLimit,
+} from '@rezics/auth-contract';
 import type { AuthService, AuthServiceOptions, PublicJwks } from '../src/index.ts';
 import { issuerOrigin } from '../src/issuer.ts';
 import { withAuthTransport } from '../src/rate-limit.ts';
 import { sanitizedClientIp } from '../src/turnstile.ts';
 import { mountedWebsiteConfiguration } from './website-composition.ts';
+import { accessActionCatalogue, declaredAccountActions } from '../../kernel/src/access/action-declarations.ts';
 import { vaultGrantorRegistration } from '../../kernel/scripts/vault-grantor.ts';
 
 class ConfigurationError extends Error {}
@@ -176,16 +185,29 @@ function settings() {
       identities.add(identity);
     }
   }
+  const libraryOrigin =
+    process.env.AUTH_LIBRARY_ORIGIN === undefined ? undefined : configured('AUTH_LIBRARY_ORIGIN', origin);
+  if (libraryOrigin && (!website || libraryOrigin !== audience)) throw new ConfigurationError('AUTH_LIBRARY_ORIGIN');
+  const vaultSessionSecret =
+    process.env.VAULT_SESSION_SECRET === undefined
+      ? undefined
+      : configured('VAULT_SESSION_SECRET', (value) => {
+          if (!vault || value.length !== 43 || Buffer.from(value, 'base64url').toString('base64url') !== value)
+            throw new Error();
+          return value;
+        });
   const privateConsent = privateListener();
   return {
     vault,
     website,
+    libraryOrigin,
     host: {
       issuer,
       audience,
       secret,
       stagingKey,
       signing,
+      ...(vaultSessionSecret && { vaultSessionSecret }),
       installedWebClients: { vault: !!vault, website: !!website },
       ...enrollment(),
       ...(privateConsent && { privateConsent }),
@@ -202,99 +224,84 @@ async function run() {
     const urls = databases();
     const kernel = await import('../../kernel/scripts/migrations.ts');
     const auth = await import('./migrations.ts');
-    kernel.migrateExisting(urls.kernel);
+    await kernel.migratePlatform(urls.kernel);
     auth.migrateExisting(urls.auth);
     return;
   }
 
-  const production = mode === 'serve' || mode === 'provision' ? { ...settings(), urls: databases() } : undefined;
-  // The SQL loader must see the migrated Kernel schema before its first import.
-  const kernelUrl = configured('DATABASE_URL', databaseUrl);
+  const catalogue = declaredAccountActions();
+  const actions = accessActionCatalogue(catalogue);
+  const privateActions = [
+    ...Object.values(AUTH_MANAGEMENT_SCOPES).flat(),
+    ...Object.values(AUTH_PAGE_OPERATION_SCOPES).flat(),
+    ...PLATFORM_ADMIN_PROFILE.scope,
+    ...vaultGrantorRegistration.scopes,
+  ];
+  if (actions.size > MAX_CONSENTED_SCOPES || privateActions.some((name) => actions.get(name)?.anonymous !== false))
+    throw new ConfigurationError('Account action declarations');
+  const website = mountedWebsiteConfiguration(catalogue);
+  if (mode === 'bindings') {
+    console.log(
+      JSON.stringify({
+        AUTH_SECURITY_SCOPE_CONFIGURATION: 'catalogue:' + securityScopeLimit(actions.keys()),
+        WEBSITE_SCOPES: website.WEBSITE_SCOPES,
+      }),
+    );
+    return;
+  }
+
+  const production = { ...settings(), urls: databases() };
+  if (production.libraryOrigin && AUTH_READING_PREVIEW_SCOPES.some((name) => !catalogue.has(name)))
+    throw new ConfigurationError('Library action declarations');
   await import('reylo/register');
-  const [
-    auth,
-    { createKernel, createKernelActionCatalogue },
-    { actionCatalogue },
-    { createAccess, accessActionCatalogue },
-    { createNativeAccountBindings },
-    { createKernelRuntimeDefaults, decodeKey },
-  ] = await Promise.all([
-    import('../src/index.ts'),
-    import('../../kernel/src/http/kernel.ts'),
-    import('../../kernel/src/http/request.ts'),
-    import('../../kernel/src/access/index.ts'),
-    import('../../kernel/src/access/native-account-bindings.ts'),
-    import('../../kernel/src/composition/runtime-defaults.ts'),
-  ]);
+  const [auth, { createAccess }, { createNativeAccountBindings }, { installAccountRuntime }, { remoteConnectLibrary }] =
+    await Promise.all([
+      import('../src/index.ts'),
+      import('../../kernel/src/access/factory.ts'),
+      import('../../kernel/src/access/native-account-bindings.ts'),
+      import('../../kernel/src/composition/account-runtime.ts'),
+      import('../../kernel/src/access/connect-reading.ts'),
+    ]);
   let service: AuthService;
-  const jwksUrl = production ? `${production.host.issuer}/.well-known/jwks.json` : '';
-  const defaults = createKernelRuntimeDefaults({
-    // Catalogue preparation does not use the deployed HTTP verifier.
-    ...(!production && {
-      env: {
-        KERNEL_SESSION_KEYS: required('KERNEL_SESSION_KEYS'),
-        KERNEL_RECEIPT_KEYS: required('KERNEL_RECEIPT_KEYS'),
-      },
-    }),
-    ...(production && {
-      auth: {
-        issuer: production.host.issuer,
-        audience: production.host.audience,
-        jwksUrl,
-        fetch: (url: string | URL, init?: RequestInit) => {
-          if (String(url) !== jwksUrl) throw new Error('Unrecognized JWKS endpoint');
-          return service.handler(new Request(jwksUrl, init));
-        },
-        deviceStatusFetch(request: Request) {
-          if (request.url !== production.host.issuer + DEVICE_STATUS_PATH || request.method !== 'POST')
-            throw new Error('Unrecognized device status endpoint');
-          return service.handler(request);
-        },
-      },
-    }),
-  });
-  const kernelPool = new Pool({ connectionString: kernelUrl.href, connectionTimeoutMillis: 5000 });
-  const dependencies = {
-    pool: kernelPool,
-    tokens: defaults.tokens,
-    routeKey: decodeKey(required('KERNEL_ROUTE_KEY'), 'KERNEL_ROUTE_KEY', 32),
-    receiptKeys: defaults.receiptKeys,
-    access: defaults.access,
+  const jwksUrl = production.host.issuer + '/.well-known/jwks.json';
+  const verifier = {
+    issuer: production.host.issuer,
+    audience: production.host.audience,
+    jwksUrl,
+    fetch: (url: string | URL, init?: RequestInit) => {
+      if (String(url) !== jwksUrl) throw new Error('Unrecognized JWKS endpoint');
+      return service.handler(new Request(jwksUrl, init));
+    },
+    deviceStatusFetch(request: Request) {
+      if (request.url !== production.host.issuer + DEVICE_STATUS_PATH || request.method !== 'POST')
+        throw new Error('Unrecognized device status endpoint');
+      return service.handler(request);
+    },
   };
+  const kernelPool = new Pool({ connectionString: production.urls.kernel, connectionTimeoutMillis: 5000 });
   let stopAuth: (() => Promise<void>) | undefined;
   let publicServer: ReturnType<typeof Bun.serve> | undefined;
   let privateServer: ReturnType<typeof Bun.serve> | undefined;
+  let vaultServer: ReturnType<typeof Bun.serve> | undefined;
   const shutdown = new AbortController();
   const stop = () => shutdown.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   try {
-    if (!production) {
-      const catalogue = createKernelActionCatalogue(dependencies);
-      const actions = accessActionCatalogue(catalogue);
-      console.log(
-        JSON.stringify({
-          AUTH_SECURITY_SCOPE_CONFIGURATION: `catalogue:${securityScopeLimit(actions.keys())}`,
-          WEBSITE_SCOPES: mountedWebsiteConfiguration(catalogue).WEBSITE_SCOPES,
-        }),
-      );
-      return;
-    }
-
-    const kernel = createKernel(dependencies);
-    const catalogue = actionCatalogue(kernel);
-    const actions = accessActionCatalogue(catalogue);
+    const { routeKey, tokens } = await installAccountRuntime(kernelPool);
     const database = new Pool({ connectionString: production.urls.auth, connectionTimeoutMillis: 5000 });
     stopAuth = async () => {
       if (!database.ending && !database.ended) await database.end();
     };
     const bindings = createNativeAccountBindings({
-      connectLibrary: kernel,
+      ...(production.libraryOrigin && {
+        connectLibrary: remoteConnectLibrary(production.libraryOrigin, production.host.audience),
+      }),
       pool: kernelPool,
       actions,
-      access: createAccess({ actions, auth: defaults.auth! }),
-      routeKey: dependencies.routeKey,
-      referenceKeys: defaults.tokens,
+      access: createAccess({ actions, auth: verifier }),
+      routeKey,
+      referenceKeys: tokens,
       auth: () => service,
       proofs: {
         workflow: auth.createNativeWorkflowProofPorts({ database }),
@@ -326,7 +333,7 @@ async function run() {
         publicJwks,
         redirectUris: origins.map((site) => `${site}/auth/callback`),
         postLogoutRedirectUris: origins.map((site) => `${site}/`),
-        scopes: mountedWebsiteConfiguration(catalogue).scopes,
+        scopes: website.scopes,
       });
     }
     await host.start();
@@ -371,6 +378,21 @@ async function run() {
         fetch: host.privateConsentHandler,
         error: failure,
       });
+    const vaultSessionPath = '/internal/vault/session';
+    if (production.host.vaultSessionSecret)
+      vaultServer = Bun.serve({
+        hostname: '0.0.0.0',
+        port: 8083,
+        idleTimeout: 5,
+        maxRequestBodySize: 4096,
+        error: failure,
+        fetch(request) {
+          const url = new URL(request.url);
+          if (request.method !== 'POST' || url.pathname !== vaultSessionPath || url.search)
+            return new Response(null, { status: 404 });
+          return service.handler(new Request(production.host.issuer + vaultSessionPath, request));
+        },
+      });
     const issuerHost = new URL(production.host.issuer).host;
     publicServer = Bun.serve({
       hostname: '0.0.0.0',
@@ -379,6 +401,7 @@ async function run() {
       error: failure,
       async fetch(request) {
         const url = new URL(request.url);
+        if (url.pathname.startsWith('/internal/')) return new Response(null, { status: 404 });
         if (request.method === 'GET' && url.pathname === '/health') {
           const probe = { text: 'SELECT 1', query_timeout: 3000 };
           await Promise.all([database, kernelPool].map((pool) => pool.query(probe)));
@@ -399,7 +422,7 @@ async function run() {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
     try {
-      await Promise.all([publicServer?.stop(), privateServer?.stop()]);
+      await Promise.all([publicServer?.stop(), privateServer?.stop(), vaultServer?.stop()]);
     } finally {
       try {
         await stopAuth?.();

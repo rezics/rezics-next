@@ -122,6 +122,7 @@ describe('affected test selection', () => {
       'tsconfig.base.json',
       '.oxlintrc.json',
       'contracts/openapi.json',
+      'contracts/actions.json',
     ]) {
       expect(select(path)).toEqual({ kind: 'all', reason: path });
     }

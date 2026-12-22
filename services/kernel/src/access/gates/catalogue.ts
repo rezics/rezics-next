@@ -1,3 +1,5 @@
+import { DEVICE_AUTHORIZATION_GATE } from '../action-declarations.ts';
+export { DEVICE_AUTHORIZATION_GATE, DEVICE_AUTHORIZATION_GATE_ACTION } from '../action-declarations.ts';
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';
@@ -41,8 +43,6 @@ export const CHECKIN_REALM_XP_GATE = 'checkin_realm_xp';
 export const KNOWLEDGE_COLLABORATION_GATE = 'knowledge_collaboration';
 export const KNOWLEDGE_PORTABILITY_GATE = 'knowledge_portability';
 export const PAYMENT_METHODS_GATE = 'payment_methods';
-export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
-export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
 export const LAUNCHER_RELEASE_HANDOFF_GATE = 'launcher_release_handoff';
 export const GEO_READ_GATE = 'geo_read';
 export const GEO_IMPORT_GATE = 'geo_import';
