@@ -54,7 +54,24 @@ export function candidate(component: Target, revision: string, run: string, dige
 
 export const migrationTargets: readonly Target[] = ['account-api', 'platform', 'main-api', 'main-worker'];
 export type Installed = Partial<Record<Target, Candidate & { configRevision: string }>>;
+// A rollback uses today's storage and credentials. The pre-split issuer would run
+// Knowledge migrations against Platform, and old Vault clients ignore revoked sessions.
+export function supportsPlatform(c: Candidate) {
+  switch (c.component) {
+    case 'account-api':
+      return c.provides.includes('vault-session:1') && c.provides.includes('account-admin:1');
+    case 'account-web':
+      return c.requires.includes('account-admin:1');
+    case 'vault-sync':
+    case 'vault-web':
+      return c.requires.includes('vault-session:1');
+    default:
+      return true;
+  }
+}
+
 export function plan(current: Installed, next: Candidate) {
+  if (!supportsPlatform(next)) throw Error('Candidate predates Platform isolation or session revocation');
   const before = current[next.component];
   if (before && before.dataFormat !== next.dataFormat)
     throw Error('Persistent format changed. Qualify the data transition and recovery separately.');
