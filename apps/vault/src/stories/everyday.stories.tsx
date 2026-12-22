@@ -10,6 +10,6 @@ export const EditLogin: Story = {
     await context.userEvent.click(await context.canvas.findByRole('button', { name: 'Edit' }));
   },
 };
-export const Authenticator: Story = { args: { page: 'totp' }, play: openItem(/^Studio verification/) };
+export const Authenticator: Story = { name: 'Linked authenticator', play: openItem(/^Studio verification/) };
 export const SpentRecoveryCode: Story = { play: openItem(/^Mail recovery codes/) };
 export const DeletedNote: Story = { args: { page: 'trash' }, play: openItem(/^Old printer setup/) };

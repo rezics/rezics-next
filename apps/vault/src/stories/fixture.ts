@@ -1,7 +1,15 @@
-import type { Client, Content, Edit, Entry, Member, Moment, State, View } from '@rezics/vault';
-import { at, heads, restorePlan, safeContent } from '@rezics/vault/view';
+import type { Client, Content, Edit, Entry, Member, Moment, State as Snapshot, View as Preview } from '@rezics/vault';
+import { at, heads, restorePlan, safeContent, summary } from '@rezics/vault/view';
+
+type View = Preview & { history: Moment[] };
+type State = Omit<Snapshot, 'vaults'> & { vaults: View[] };
 
 export type Scenario =
+  | 'codes'
+  | 'codeConflict'
+  | 'manyCodes'
+  | 'codeReader'
+  | 'noCodes'
   | 'recovery'
   | 'assist'
   | 'assisted'
@@ -123,6 +131,160 @@ function studio(scenario: Scenario): View {
   };
 }
 
+// Nested folders, repeated services in different vaults and embedded codes all
+// share the same manager and editor as ordinary logins.
+export const studioFolder = id(510);
+const web = id(511);
+const operations = id(512);
+const privateFolder = id(610);
+const seed = 'ONXW2ZLTMVRXEZLU';
+const standard = { algorithm: 'SHA1', digits: 6, period: 30 } as const;
+const longer = { algorithm: 'SHA256', digits: 8, period: 60 } as const;
+
+function codeVault(n: number, name: string, drafts: Content[], readOnly: boolean, conflict: boolean): View {
+  const key = id(500 + n);
+  const directory = {
+    id: key,
+    owner: readOnly ? reader : profile,
+    epoch: 1,
+    head: drafts.length,
+    destroyKey: 'preview-only',
+    members: readOnly
+      ? [
+          { ...owner, ...identity(reader) },
+          { ...identity(profile), item: null, write: false, history: false },
+        ]
+      : [owner],
+  };
+  const entries = drafts.map((value, i) => revision(1000 * n + i, id(510 + (n - 1) * 100 + i), value));
+  if (conflict) {
+    const first = entries.find((entry) => entry.value.kind === 'login')!;
+    entries.push(
+      revision(1000 * n + entries.length, first.item, { ...first.value, username: 'editor@example.invalid' }),
+    );
+  }
+  const history = entries.map((entry, i) => ({
+    id: id(8000 + n * 100 + i),
+    seq: i + 1,
+    recorded: stamp(i),
+    created: stamp(i),
+    actor: directory.owner,
+    device: i % 3 ? desktop : phone,
+    entries: [entry],
+  }));
+  return { name, directory: { ...directory, head: history.length }, heads: entries, history };
+}
+
+function codeVaults(scenario: Scenario) {
+  const work = codeVault(
+    1,
+    'North Quay Studio',
+    [
+      { kind: 'folder', title: 'Studio tools' },
+      { kind: 'folder', title: 'Design', folder: studioFolder },
+      { kind: 'folder', title: 'Infrastructure', folder: studioFolder },
+      {
+        kind: 'login',
+        title: 'Figma',
+        username: 'mina@studio.example.invalid',
+        url: 'https://design.example.invalid',
+        folder: web,
+        secret: 'fictional-figma',
+        otp: standard,
+        otpSecret: seed,
+      },
+      {
+        kind: 'login',
+        title: 'GitHub',
+        username: 'studio-releases',
+        folder: operations,
+        secret: 'fictional-git',
+        otpSecret: seed,
+        otp: longer,
+      },
+      {
+        kind: 'totp',
+        title: 'Cloudflare',
+        username: 'mina@studio.example.invalid',
+        folder: operations,
+        otp: standard,
+        secret: seed,
+      },
+      {
+        kind: 'totp',
+        title: 'Linear',
+        username: 'design@studio.example.invalid',
+        folder: web,
+        otp: standard,
+        secret: seed,
+      },
+      { kind: 'totp', title: 'Slack', username: 'North Quay', folder: studioFolder, otp: standard, secret: seed },
+      { kind: 'folder', title: 'Client accounts' },
+      { kind: 'folder', title: 'Archive' },
+      { kind: 'note', title: 'Brand guidelines', folder: web, notes: 'Keep the print and web palettes together.' },
+      { kind: 'login', title: 'Studio printer', username: 'print', folder: studioFolder, secret: 'fictional-printer' },
+    ],
+    false,
+    scenario === 'codeConflict',
+  );
+  const personal: Content[] = [
+    { kind: 'folder', title: 'Personal' },
+    {
+      kind: 'totp',
+      title: 'Fastmail',
+      username: 'mina@example.invalid',
+      folder: privateFolder,
+      secret: seed,
+      otp: standard,
+    },
+    {
+      kind: 'login',
+      title: 'GitHub',
+      username: 'mina-sketches',
+      secret: 'fictional-code',
+      otpSecret: seed,
+      otp: standard,
+    },
+    { kind: 'totp', title: 'Proton', username: 'mina@example.invalid', secret: seed, otp: { ...standard, period: 45 } },
+  ];
+  if (scenario === 'manyCodes') {
+    for (let n = 1; n <= 17; n++)
+      personal.push({
+        kind: 'totp',
+        title: 'Lab ' + String(n).padStart(2, '0'),
+        username: 'preview-' + n + '@example.invalid',
+        secret: seed,
+        otp: standard,
+      });
+  }
+  const club = codeVault(
+    3,
+    'Book club',
+    [{ kind: 'totp', title: 'Mastodon', username: '@northquay@books.example.invalid', otp: standard, secret: seed }],
+    true,
+    false,
+  );
+  if (scenario === 'codeReader') return [club];
+  if (scenario === 'noCodes')
+    return [codeVault(1, 'Home', [{ kind: 'login', title: 'Router', secret: 'fictional' }], false, false)];
+  return [work, codeVault(2, 'Home', personal, false, false), club];
+}
+
+// Keep full synthetic revisions private to the fixture, just like a real session.
+function snapshot(state: State): Snapshot {
+  return {
+    ...state,
+    vaults: state.locked
+      ? []
+      : state.vaults.map(({ history, heads, ...view }) => ({
+          ...view,
+          total: history.length,
+          latest: history.at(-1)?.id,
+          heads: heads.map(summary),
+        })),
+  };
+}
+
 function initial(scenario: Scenario): State {
   if (scenario === 'approved')
     return {
@@ -167,7 +329,12 @@ function initial(scenario: Scenario): State {
     profileId: scenario === 'new' ? undefined : member,
     publicKey: identity(member).publicKey,
     signingKey: identity(member).signingKey,
-    vaults: local || loading ? [] : [studio(scenario)],
+    vaults:
+      local || loading
+        ? []
+        : ['codes', 'codeConflict', 'manyCodes', 'codeReader', 'noCodes'].includes(scenario)
+          ? codeVaults(scenario)
+          : [studio(scenario)],
     signedIn: !local && scenario !== 'revoked',
     server: local ? undefined : server,
     refreshServer: scenario === 'locked' ? server : undefined,
@@ -239,9 +406,11 @@ function initial(scenario: Scenario): State {
 // One projected client per mounted story. No worker, persistence, credential handling or remote calls.
 export function previewClient(scenario: Scenario): Client {
   let state = initial(scenario);
+  let published = snapshot(state);
   const listeners = new Set<() => void>();
   function publish(changes: Partial<State>) {
     state = { ...state, ...changes };
+    published = snapshot(state);
     for (const listener of listeners) listener();
   }
   const view = (key: string) => state.vaults.find((v) => v.directory.id === key)!;
@@ -290,7 +459,7 @@ export function previewClient(scenario: Scenario): Client {
     throw Error('This action needs a real Vault installation. Use only sample data in Storybook.');
   }
   return {
-    snapshot: () => state,
+    snapshot: () => published,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -326,9 +495,56 @@ export function previewClient(scenario: Scenario): Client {
       publish(initial('new'));
     },
     async save(key, edits) {
+      if (edits.some((edit) => edit.attachment)) return unavailable();
       append(key, edits);
     },
-    at: (key, moment) => at(view(key), moment),
+    async entries(key, ids) {
+      const history = view(key).history;
+      const revisions = history.flatMap((m) => m.entries);
+      return history.flatMap(({ actor, recorded, entries }) =>
+        entries
+          .filter((e) => ids.includes(e.id))
+          .map((e) => ({
+            ...e,
+            moment: { actor, recorded },
+            value:
+              e.value.kind === 'recovery'
+                ? safeContent(
+                    e.value,
+                    revisions.filter((r) => r.item === e.item),
+                  )
+                : e.value,
+          })),
+      );
+    },
+    async choices(key) {
+      const history = view(key).history;
+      return {
+        actors: [...new Set(history.map((m) => m.actor))],
+        devices: [...new Set(history.map((m) => m.device).filter(Boolean))],
+      };
+    },
+    async history(key, query) {
+      const source = view(key).history;
+      const matches = source
+        .filter(
+          (m, index) =>
+            (!query.before || index + 1 < query.before) &&
+            (!query.device || query.device === m.device) &&
+            (!query.actor || query.actor === m.actor) &&
+            (query.cutoff === undefined || Date.parse(m.recorded) <= query.cutoff) &&
+            (!query.item || m.entries.some((entry) => entry.item === query.item)),
+        )
+        .reverse();
+      const project = (m: Moment) => ({ ...m, entries: m.entries.map(summary) });
+      const selected = source.find((m) => m.id === query.selected);
+      return {
+        moments: matches.slice(0, 50).map(project),
+        next: matches.length > 50 ? source.indexOf(matches[50]!) + 2 : undefined,
+        selected: selected && project(selected),
+      };
+    },
+    at: async (key, moment) => at(view(key), moment).map(summary),
     async restore(key, moment, expected, items) {
       append(key, restorePlan(view(key), state.profileId!, moment, expected, items));
     },
@@ -359,8 +575,13 @@ export function previewClient(scenario: Scenario): Client {
     async resolvePassword() {
       publish({ passwordChange: undefined });
     },
-    async otp() {
-      return '482610';
+    async otp(value) {
+      // Fictional rotating digits. Never derive a code from a pasted setup key.
+      const digits = value.otp?.digits ?? 6;
+      const step = Math.floor(Date.now() / 1000 / (value.otp?.period ?? 30));
+      const name = value.title + (value.username ?? '');
+      const offset = Array.from(name).reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
+      return String((step * 27941 + offset * 7019) % 10 ** digits).padStart(digits, '0');
     },
     async audit(key, after) {
       const events = view(key)
@@ -424,7 +645,12 @@ export function previewClient(scenario: Scenario): Client {
     setPassword: unavailable,
     recoverUnsent: unavailable,
     destroy: unavailable,
-    backup: unavailable,
+    backup() {
+      throw Error('Export needs a real Vault installation. Use only sample data in Storybook.');
+    },
+    async *attachment() {
+      return unavailable();
+    },
     importBackup: unavailable,
   };
 }

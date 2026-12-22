@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Content } from '@rezics/vault';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { FormFields } from '@rezics/ui/form-layout';
+import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { type AuthenticatorSetup, readSetupLink } from './authenticator';
+import { type AuthenticatorSetup, defaultOtp, readSetupLink } from './authenticator';
 import { items, setup } from './messages';
-import { Failure, Field } from './ui';
+import { Failure, Field, useReveal } from './ui';
 
 export function SetupPreview({
   link,
@@ -91,6 +94,131 @@ export function SetupPreview({
           {setup.discard}
         </Button>
       </div>
+    </div>
+  );
+}
+
+export function AuthenticatorFields({
+  value,
+  change,
+  importing,
+  setImporting,
+  pending,
+}: {
+  value: Content;
+  change: (patch: Partial<Content>) => void;
+  importing: boolean;
+  setImporting: (active: boolean) => void;
+  pending: boolean;
+}) {
+  const [link, setLink] = useState('');
+  const [show, setShow] = useReveal();
+  const seed = useRef<HTMLInputElement>(null);
+  const otp = value.otp ?? defaultOtp;
+  const standalone = value.kind === 'totp';
+  const secret = standalone ? value.secret : value.otpSecret;
+  const update = (secret: string) => change(standalone ? { secret } : { otpSecret: secret });
+  function preview(raw: string | null) {
+    setShow(false);
+    setLink(raw ?? '');
+    setImporting(raw !== null);
+    if (raw === null) requestAnimationFrame(() => seed.current?.focus());
+  }
+  return (
+    <div className="grid min-w-0 gap-3">
+      {importing ? (
+        <SetupPreview
+          link={link}
+          update={preview}
+          value={{ ...value, secret, otp: secret ? value.otp : undefined }}
+          apply={({ secret, ...patch }) => {
+            change({ ...patch, ...(standalone ? { secret } : { otpSecret: secret }) });
+            preview(null);
+          }}
+        />
+      ) : (
+        <Button
+          type="button"
+          className="ui-control justify-self-start"
+          variant="outline"
+          disabled={pending}
+          onClick={() => preview('')}
+        >
+          {setup.open}
+        </Button>
+      )}
+      <div className="flex min-w-0 items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field
+            ref={seed}
+            disabled={importing}
+            label={items.seed}
+            type={show ? 'text' : 'password'}
+            required
+            value={secret ?? ''}
+            onPaste={(event) => {
+              const input = event.clipboardData.getData('text/plain');
+              if (!/^otpauth:/i.test(input.trimStart())) return;
+              event.preventDefault();
+              preview(input);
+            }}
+            onChange={(event) => {
+              const input = event.currentTarget.value;
+              if (/^otpauth:\/\//i.test(input.trimStart())) preview(input);
+              else update(input);
+            }}
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={importing}
+          onClick={() => setShow(!show)}
+        >
+          {show ? items.hide : items.reveal}
+        </Button>
+      </div>
+      <NativeDisclosure
+        label={otp.algorithm + ' · ' + items.digits + ' ' + otp.digits + ' · ' + items.remaining(otp.period)}
+      >
+        <FormFields>
+          <Label className="grid gap-2">
+            {items.algorithm}
+            <NativeSelect
+              className="w-full"
+              disabled={importing}
+              value={otp.algorithm}
+              onChange={(e) => change({ otp: { ...otp, algorithm: e.target.value as typeof otp.algorithm } })}
+            >
+              {['SHA1', 'SHA256', 'SHA512'].map((id) => (
+                <option key={id}>{id}</option>
+              ))}
+            </NativeSelect>
+          </Label>
+          <Label className="grid gap-2">
+            {items.digits}
+            <NativeSelect
+              className="w-full"
+              disabled={importing}
+              value={otp.digits}
+              onChange={(e) => change({ otp: { ...otp, digits: Number(e.target.value) as typeof otp.digits } })}
+            >
+              <option>6</option>
+              <option>8</option>
+            </NativeSelect>
+          </Label>
+          <Field
+            label={items.period}
+            disabled={importing}
+            required
+            type="number"
+            min={1}
+            value={otp.period || ''}
+            onChange={(e) => change({ otp: { ...otp, period: Number(e.target.value) } })}
+          />
+        </FormFields>
+      </NativeDisclosure>
     </div>
   );
 }
