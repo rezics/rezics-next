@@ -101,6 +101,12 @@ async function login() {
   assert.equal((await visit(path, cookie(start))).status, 400);
   return result;
 }
+// The sign-in and closed-beta notices must render before a session exists.
+const style = await (await visit('/auth/style.css')).text();
+const font = /url\(\.\/([^)]*\.woff2)\)/.exec(style);
+assert.ok(font);
+assert.equal((await visit('/auth/' + font[1])).status, 200);
+assert.equal((await visit('/auth/missing.woff2')).status, 404);
 assert.equal((await login()).status, 403);
 grant = secret();
 const signed = await login();
@@ -108,6 +114,7 @@ assert.equal(signed.headers.get('location'), '/auth/vault');
 const session = cookie(signed);
 const form = await visit('/auth/vault', session);
 const html = await form.text();
+assert.ok(html.includes('<title>Connect a device · REZICS Vault</title>'));
 assert.ok(html.includes(account) && !html.includes(relay) && !html.includes(sid));
 const body = new URLSearchParams({ code: 'abcd 0123-Efff' });
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
@@ -152,7 +159,7 @@ assert.equal(disconnects, 1);
 const browser = cookie(await login());
 const viewerNow = (await (await visit('/auth/session', browser)).json()) as { csrf: string };
 const end = await visit('/auth/sign-out', browser, new URLSearchParams({ csrf_token: viewerNow.csrf }));
-assert.match(await end.text(), /Signed out of Vault/);
+assert.ok((await end.text()).includes('<title>Signed out of Vault · REZICS Vault</title>'));
 assert.equal(disconnects, 2);
 const marker = end.headers
   .getSetCookie()
