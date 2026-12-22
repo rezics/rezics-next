@@ -44,7 +44,11 @@ misrepresent a model or retain inputs. Use a trusted installation. After reviewi
 **Send to** for the displayed model. The [chat request](https://docs.ollama.com/api/chat)
 contains the questions and numbered excerpts. Page locations are shown for review on the
 device. Text may itself include links and personal data. Verify source numbers in the
-answer against the preview. The response renders as plain text. Clear the result or
+answer under **Check against the original text**. Expand any address to inspect
+the exact excerpt sent, even when the model omitted a citation. The reader marks
+individual bracketed numbers such as `[1]` that appear in the answer. It flags
+missing or out-of-range references. A matching number does not establish that a
+claim is correct. Model text stays inert. Clear the result or
 leave Agents to discard it. Stop cancels an outstanding request and cannot recall sent data.
 
 ### Keep source links

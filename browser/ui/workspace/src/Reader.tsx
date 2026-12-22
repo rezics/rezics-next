@@ -6,6 +6,7 @@ import { errorText, type Workspace } from "./library"
 import { Workflows } from "./Workflows"
 import { ReviewSources } from "./ReviewSources"
 import { saveSources } from "./store"
+import { Answer } from "./Answer"
 
 const prompts = [
   ["Summarize", "Summarize the key points of each source."],
@@ -199,7 +200,7 @@ export function Reader({ tabs, space, assistant = false }: { tabs: chrome.tabs.T
           aria-pressed={questions.at(-1) === prompt}
           onClick={() => edit([...questions.slice(0, -1), prompt])}>{label}</button>)}
       </div>
-      {excerpts && <div>
+      {excerpts && !reply && <div>
         <h3>Text to send with your questions</h3>
         {excerpts.map((e, i) => <div className="source-preview" key={e.documentId}>
           <strong>[{i + 1}] <bdi>{e.url}</bdi></strong>
@@ -223,9 +224,7 @@ export function Reader({ tabs, space, assistant = false }: { tabs: chrome.tabs.T
         </button>}
       </div>
       {saved && <div role="status">Links saved. Open the workspace switcher to find them.</div>}
-      {reply && <div aria-live="polite"><strong>Answer from <bdi>{model}</bdi></strong>
-        <pre className="agent-excerpt">{reply}</pre>
-      </div>}
+      {excerpts && reply && <Answer text={reply} model={model} sources={excerpts} />}
     </form>
     {saving && excerpts && !busy && <ReviewSources urls={[...new Set(excerpts.map(e => e.url))]}
       close={() => setSaving(false)} save={async (name, links) => {

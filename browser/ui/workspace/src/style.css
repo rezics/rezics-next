@@ -388,6 +388,16 @@ a { color: var(--accent) }
 .reader .task .actions, .reader .task p { margin-top: 0 }
 .reader .task > * { min-width: 0 }
 .reader .task code { overflow-wrap: anywhere; color: var(--muted) }
+.reader .task .answer { margin: 0; display: grid; gap: 9px; font-size: 1rem; font-weight: 400 }
+.reader .answer > * { min-width: 0 }
+.reader .agent-excerpt { font-size: .96rem; font-weight: 400; border-color: var(--line); background: var(--canvas) }
+.reader .answer [aria-live] pre { margin: 10px 0; border-left: 3px solid var(--accent) }
+.reader .task .answer details { margin: 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.reader .answer summary { padding: 12px 0; color: var(--ink) }
+.reader .answer summary strong { color: var(--accent) }
+.reader .answer summary span { display: inline-block; margin-left: 8px; border-radius: 6px; padding: 2px 7px;
+  background: var(--soft); color: var(--accent); font-weight: 540; font-size: .8rem }
+.reader .answer details pre { margin: 0 0 6px }
 .reader textarea { resize: vertical }
 .reader button[aria-pressed=true] { background: var(--soft); color: var(--accent) }
 .reader .workflows, .reader .source-preview { margin-top: 14px }
