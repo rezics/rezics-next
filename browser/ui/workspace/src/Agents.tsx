@@ -8,46 +8,60 @@ import { errorText, type Workspace } from "./library"
 
 type Task = {
   id: string
+  generation: number
   title: string
-  status: "waiting" | "active" | "paused" | "saving" | "stopped" | "complete"
+  status: "waiting" | "active" | "review" | "paused" | "saving" | "stopped" | "complete"
   tabId?: number
   events: string[]
   preview?: string
 } & ({ kind: "read"; origin: string } | { kind: "save_sources"; urls?: string[] })
 
-type Action = "share" | "approve" | "stop" | "pause" | "resume" | "connect" | "disconnect"
+type Action = "share" | "approve" | "stop" | "pause" | "takeOver" | "resume" | "connect" | "disconnect"
 type Result = { ok: boolean; error?: string }
 
-export function useTasks() {
+export function useTasks(details: boolean) {
   const [tasks, setTasks] = useState<Task[]>([])
+  const [waiting, setWaiting] = useState(0)
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState("")
   const generation = useRef(0)
   const refresh = useCallback(async () => {
     const token = ++generation.current
+    if (!details || document.hidden) setTasks([])
     if (document.hidden) return
     try {
-      const response = await chrome.runtime.sendMessage({ method: "tasks.list" })
+      const response = await chrome.runtime.sendMessage({ method: "tasks.list", details })
       if (token !== generation.current) return
       if (!Array.isArray(response?.tasks)) throw new Error("Agent service unavailable.")
       setTasks(response.tasks)
+      setWaiting(response.waiting)
       setConnected(response.connected === true)
       setError("")
     } catch (e) {
-      if (token === generation.current) setError(errorText(e))
+      if (token === generation.current) {
+        setTasks([])
+        setWaiting(0)
+        setConnected(false)
+        setError(errorText(e))
+      }
     }
-  }, [])
+  }, [details])
   useEffect(() => {
+    const onChange = (message: { method?: string }) => {
+      if (message?.method === "tasks.changed") void refresh()
+    }
+    chrome.runtime.onMessage.addListener(onChange)
     void refresh()
-    const timer = setInterval(refresh, 4000)
+    const timer = setInterval(refresh, 30000)
     document.addEventListener("visibilitychange", refresh)
     return () => {
       ++generation.current
+      chrome.runtime.onMessage.removeListener(onChange)
       clearInterval(timer)
       document.removeEventListener("visibilitychange", refresh)
     }
   }, [refresh])
-  return { tasks, connected, error, refresh }
+  return { tasks, waiting, connected, error, refresh }
 }
 
 export function Agents({ state, tabs, space, draft }: {
@@ -75,19 +89,17 @@ export function Agents({ state, tabs, space, draft }: {
     }
   }
 
-  async function send(action: Action, task?: Task, takeOver = false) {
+  async function send(action: Action, task?: Task) {
     if ((action === "approve" || action === "resume") && task?.kind === "read") {
       const origins = [permissionFor(task.origin)]
       if (!await chrome.permissions.request({ origins }))
         throw new Error("Site access was declined. The task was not started.")
     }
-    const result: Result = await chrome.runtime.sendMessage({ method: "tasks." + action, id: task?.id })
+    const result: Result = await chrome.runtime.sendMessage({
+      method: "tasks." + action, id: task?.id, generation: task?.generation,
+    })
     if (!result?.ok) throw new Error(result?.error ?? "Agent service did not confirm the request.")
     if (action === "connect") setMessage("Connected. Incoming tasks will appear here.")
-    if (takeOver && task?.tabId != null) {
-      const tab = await chrome.tabs.update(task.tabId, { active: true })
-      if (tab && chrome.windows) await chrome.windows.update(tab.windowId, { focused: true })
-    }
   }
 
   return <>
@@ -101,7 +113,7 @@ export function Agents({ state, tabs, space, draft }: {
       </div>
     </div>
     <p>Connect to the local bridge to receive requests. Sharing page text and saving links require separate approvals.</p>
-    {message && <p role="status">{message}</p>}
+    {message && connected && <p role="status">{message}</p>}
     {failure && <p role="alert">{failure}</p>}
     {error && <p role="alert">Could not refresh tasks. {error}</p>}
     {!tasks.length && !error && <p className="empty">No agent tasks yet.</p>}
@@ -109,6 +121,7 @@ export function Agents({ state, tabs, space, draft }: {
       const active = task.status === "active"
       const waiting = task.status === "waiting"
       const paused = task.status === "paused"
+      const reviewing = task.status === "review"
       return <article key={task.id} className="task">
         <div className="section-head">
           <h3><bdi>{task.title}</bdi></h3>
@@ -118,28 +131,31 @@ export function Agents({ state, tabs, space, draft }: {
         {task.kind === "save_sources" && waiting && <p>
           Review {task.urls?.length} proposed {task.urls?.length === 1 ? "link" : "links"}. Saving grants no site access.
         </p>}
-        {task.kind === "read" && (waiting || paused) && <p>
+        {task.kind === "read" && waiting && <p>
           Review one page locally before sharing any text with the requesting agent. Chrome grants the workspace
           access to this HTTPS host across ports until you revoke it.
         </p>}
+        {paused && <p>Nothing has been shared. Resume to review a fresh copy of the page text.</p>}
         {task.preview && <div>
           <strong>Text to send to the local agent</strong>
-          <pre className="agent-excerpt">{task.preview}</pre>
+          <pre className="agent-excerpt" dir="auto">{task.preview}</pre>
+          <p>Take over to inspect the tab yourself. Return here and resume for a new preview.</p>
         </div>}
         {task.events.length > 0 && <details>
           <summary>Activity · {task.events.length}</summary>
           <ol>{task.events.map((event, i) => <li key={i}><bdi>{event}</bdi></li>)}</ol>
         </details>}
-        {(active || waiting || paused) && <div className="actions">
+        {(active || waiting || paused || reviewing) && <div className="actions">
           {waiting && task.kind === "save_sources" && <button className="primary" disabled={busy || !!error}
             onClick={() => setReview(task.id)}><ShieldCheck />Review links</button>}
-          {task.kind === "read" && (waiting || paused) && <button className="primary" disabled={busy || !!error}
-            onClick={() => act(() => send(task.preview ? "share" : waiting ? "approve" : "resume", task))}>
-            {waiting ? <ShieldCheck /> : <Play />}{task.preview ? "Share this text" : waiting ? "Open for review" : "Resume"}
+          {task.kind === "read" && (waiting || paused || (reviewing && task.preview)) && <button
+            className="primary" disabled={busy || !!error}
+            onClick={() => act(() => send(reviewing ? "share" : waiting ? "approve" : "resume", task))}>
+            {waiting ? <ShieldCheck /> : <Play />}{reviewing ? "Share this text" : waiting ? "Open for review" : "Resume"}
           </button>}
-          {active && <button disabled={busy} onClick={() => act(() => send("pause", task))}><Pause />Pause</button>}
-          {active && task.tabId != null && <button disabled={busy}
-            onClick={() => act(() => send("pause", task, true))}><Hand />Take over</button>}
+          {active && task.tabId != null && <button disabled={busy} onClick={() => act(() => send("pause", task))}><Pause />Pause</button>}
+          {task.kind === "read" && task.tabId != null && <button disabled={busy}
+            onClick={() => act(() => send("takeOver", task))}><Hand />Take over</button>}
           <button className="danger" disabled={busy} onClick={() => act(() => send("stop", task))}>
             <Ban />{waiting ? "Decline" : "Stop"}
           </button>

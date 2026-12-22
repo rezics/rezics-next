@@ -21,11 +21,17 @@ const tasks = new Map()
 let port
 let connected = false
 
+function changed() {
+  // Views fetch their own state. Never broadcast URLs or excerpts.
+  void chrome.runtime.sendMessage({method:'tasks.changed'}).catch(() => {})
+}
+
 function log(task, status, event) {
   task.status = status
   task.events.push(new Date().toLocaleTimeString() + ' · ' + event)
   task.events = task.events.slice(-20)
   task.generation++
+  changed()
 }
 
 function finish(task, error, text, committed = false) {
@@ -48,6 +54,7 @@ function finish(task, error, text, committed = false) {
 function receive(message) {
   if (message.type === 'ready') {
     connected = true
+    changed()
     return
   }
   const { id } = message
@@ -97,6 +104,7 @@ async function connect() {
       port = undefined
       connected = false
       for (const task of tasks.values()) finish(task, 'Local agent disconnected')
+      changed()
       reject(Error('Cannot connect. Check the native host and active browser profile.'))
     })
     bridge.onMessage.addListener(message => {
@@ -111,9 +119,9 @@ async function connect() {
 }
 
 async function snapshot(task) {
-  if (task.status !== 'active' || task.reading) return
+  if (task.status !== 'active' || task.reading === task.generation) return
   const generation = task.generation
-  task.reading = true
+  task.reading = generation
   try {
     await storageReady
     const tab = await chrome.tabs.get(task.tabId)
@@ -122,11 +130,11 @@ async function snapshot(task) {
     const excerpt = await capturePage(tab.id, task.url)
     if (generation !== task.generation) return
     task.preview = excerpt
-    log(task, 'paused', 'Review the excerpt before sharing it with the local agent')
+    log(task, 'review', 'Review the excerpt before sharing it with the local agent')
   } catch {
     if (generation === task.generation) finish(task, 'Page changed, sign-in required, or text unavailable')
   } finally {
-    task.reading = false
+    if (task.reading === generation) delete task.reading
   }
 }
 
@@ -169,19 +177,26 @@ async function approveSources(task, name, urls) {
   finish(task, undefined, 'The approved links were saved in a new workspace.', true)
 }
 
-async function handle({method, id, name, urls}, sender) {
-  if (method === 'tasks.list') return {connected, tasks: [...tasks.values()].reverse().map(
-    ({id, kind, title, status, origin, urls, tabId, events, preview}) =>
-      ({id, kind, title, status, origin, urls, tabId, events, preview:preview?.text})
-  )}
+async function handle({method, id, name, urls, generation, details}, sender) {
+  if (method === 'tasks.list') {
+    const all = [...tasks.values()]
+    const waiting = all.filter(task => ['waiting', 'review', 'paused'].includes(task.status)).length
+    const entries = details === true && sender.tab.active ? all.reverse().map(
+      ({id, kind, generation, title, status, origin, urls, tabId, events, preview}) =>
+        ({id, kind, generation, title, status, origin, urls, tabId, events, preview:preview?.text})
+    ) : []
+    return {connected, waiting, tasks:entries}
+  }
   if (method === 'tasks.disconnect') {
     const bridge = port
     connected = false
     port = undefined
     for (const task of tasks.values()) finish(task, 'Disconnected by user')
     bridge?.disconnect()
+    changed()
     return {ok:true}
   }
+  if (sender.tab.active !== true) throw Error('Review this request in the active workspace tab.')
   if (method === 'tasks.connect') {
     await connect()
     return {ok:true}
@@ -189,34 +204,45 @@ async function handle({method, id, name, urls}, sender) {
   const task = tasks.get(id)
   if (!task || !connected || task.status === 'saving' || Date.now() >= task.expires)
     throw Error('The request is no longer available.')
-  if (method === 'tasks.stop') finish(task, 'Declined by user')
+  if (method === 'tasks.stop') finish(task, task.status === 'waiting' ? 'Declined by user' : 'Stopped by user')
   else if (task.kind === 'save_sources') {
-    if (method !== 'tasks.save' || task.status !== 'waiting' || sender.tab.active !== true)
+    if (method !== 'tasks.save' || task.status !== 'waiting')
       throw Error('Review this request in the active workspace tab.')
     await approveSources(task, name, urls)
-  } else if (method === 'tasks.pause' && task.status === 'active') log(task, 'paused', 'User took control')
-  else if ((method === 'tasks.approve' && task.status === 'waiting') ||
-           (method === 'tasks.resume' && task.status === 'paused' && !task.preview) ||
-           (method === 'tasks.share' && task.status === 'paused' && task.preview)) {
+  } else if (generation !== task.generation) {
+    // Another workspace window may have resumed and captured a different excerpt.
+    throw Error('The request changed. Review the latest text before sharing.')
+  } else if (method === 'tasks.pause' && task.status === 'active') {
+    log(task, 'paused', 'Paused by user')
+  } else if (method === 'tasks.takeOver' && task.tabId != null &&
+             ['active', 'review', 'paused'].includes(task.status)) {
+    delete task.preview
+    log(task, 'paused', 'User took control. Resume to review a fresh excerpt.')
+    const tab = await chrome.tabs.update(task.tabId, {active:true})
+    if (tab && chrome.windows) await chrome.windows.update(tab.windowId, {focused:true})
+  } else if ((method === 'tasks.approve' && task.status === 'waiting') ||
+             (method === 'tasks.resume' && task.status === 'paused') ||
+             (method === 'tasks.share' && task.status === 'review' && task.preview)) {
     const version = task.generation
     if (!await chrome.permissions.contains({origins:[task.origin + '/*']}) || version !== task.generation)
       throw Error('Approval changed. Review this request again.')
-    if (task.preview) {
+    if (method === 'tasks.share') {
       const excerpt = task.preview
       try {
         await confirmPage(excerpt)
       } catch {
-        finish(task, 'Document or site access changed')
+        if (version === task.generation) finish(task, 'Document or site access changed')
         throw Error('Review the page again before sharing.')
       }
-      if (version !== task.generation) throw Error('The request changed.')
+      if (version !== task.generation || Date.now() >= task.expires) throw Error('The request changed.')
       finish(task, undefined, excerpt.text)
     } else {
-      log(task, 'active', 'Opening the approved page for local review')
+      log(task, 'active', method === 'tasks.resume' ? 'Resumed on the approved page' : 'Opening the approved page for local review')
       try {
         if (task.tabId === undefined) {
           const tab = await chrome.tabs.create({url:task.url, active:false})
           task.tabId = tab.id
+          changed()
         }
         void snapshot(task)
       } catch {
