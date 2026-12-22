@@ -72,7 +72,7 @@ function available(state: State) {
 }
 
 function manager() {
-  return trustedPage(vaultPage) || trustedPage(vaultPage + '#account') || trustedPage(vaultPage + '#authenticator');
+  return trustedPage(vaultPage) || trustedPage(vaultPage + '#sync') || trustedPage(vaultPage + '#authenticator');
 }
 
 async function send(update: Delivery) {

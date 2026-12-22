@@ -23,6 +23,7 @@ import { Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
 import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
 import { useWorkspaceLinks } from './browser-workspace-links';
+import { browserClient } from './browser';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { AuthenticatorPage } from './authenticator-page';
@@ -86,7 +87,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           ? 'workspace'
           : location.hash === '#authenticator'
             ? 'totp'
-            : location.hash === '#account'
+            : browserClient && location.hash === '#sync'
               ? 'settings'
               : 'all',
       );
@@ -98,10 +99,12 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
     if (next !== 'totp') setCodeFolder(undefined);
     if (
       routing &&
-      ((next === 'totp') !== (location.hash === '#authenticator') || (direction && next !== 'workspace'))
+      ((next === 'totp') !== (location.hash === '#authenticator') ||
+        (direction && next !== 'workspace') ||
+        (browserClient && location.hash === '#sync' && next !== 'settings'))
     ) {
       const url = new URL(location.href);
-      url.hash = next === 'totp' ? 'authenticator' : next === 'settings' && initialPage === 'settings' ? 'account' : '';
+      url.hash = next === 'totp' ? 'authenticator' : next === 'settings' && initialPage === 'settings' ? 'sync' : '';
       window.history.pushState(null, '', url);
     }
     navigate(next);

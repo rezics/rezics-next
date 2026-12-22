@@ -8,7 +8,7 @@ import { Center } from './onboarding';
 import { Session } from './session';
 import { startBackups } from './backups';
 import { security, text } from './messages';
-import { accountEntry, browserClient, browserSync, readBrowserAccount } from './browser';
+import { browserClient, browserSync, readBrowserAccount, syncEntry } from './browser';
 import { BrowserAccount } from './browser-account';
 import './styles.css';
 
@@ -41,14 +41,28 @@ function App() {
   return (
     <ClientContext value={client}>
       {offlineError && <Failure message={security.offline} />}
-      <Session routing initialPage={accountEntry ? 'settings' : 'all'} backups={startBackups} />
+      <Session routing initialPage={syncEntry ? 'settings' : 'all'} backups={startBackups} />
     </ClientContext>
   );
 }
 
-function Entry() {
-  const [account, showAccount] = useState(accountEntry);
-  return account ? <BrowserAccount next={() => showAccount(false)} /> : <App />;
+// Chromium can rewrite a browser command to a fragment in the current Vault
+// document. Cross this boundary with a real navigation so pagehide locks any
+// open client and the account screen never starts encrypted storage.
+if (browserClient) {
+  window.addEventListener('hashchange', (event) => {
+    if (new URL(event.oldURL).hash === '#account' || location.hash === '#account') location.reload();
+  });
 }
 
-createRoot(document.getElementById('root')!).render(<Entry />);
+const root = createRoot(document.getElementById('root')!);
+if (browserClient && location.hash === '#account') {
+  document.title = 'REZICS Account';
+  root.render(
+    <BrowserAccount
+      next={() => {
+        location.hash = 'sync';
+      }}
+    />,
+  );
+} else root.render(<App />);

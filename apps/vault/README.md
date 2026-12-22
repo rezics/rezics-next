@@ -123,6 +123,12 @@ Disconnect remains available during a pause. Losing connectivity alone leaves th
 optional read-only lists. Following a snapshot authorizes future destination changes on the same paired device.
 Only a visible unlocked manager sends updates after sync. Stop following on Workspace Home to clear cached links.
 
+Opening REZICS Account from the browser leaves the Vault document and locks an open vault in that tab.
+Choose **Open Vault and sync settings** to enter Vault again. To diagnose same-tab routing in an
+unpacked development browser, run `node apps/vault/acceptance/browser-account.mjs /absolute/path/to/chrome`
+from the repository root. It follows the browser's Settings command into Account and back through
+history with a temporary offline profile.
+
 ## Run on a phone
 
 Follow [Tauri’s mobile prerequisites](https://v2.tauri.app/start/prerequisites/) for the target.

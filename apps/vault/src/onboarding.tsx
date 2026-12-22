@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Brand, Failure, Field, useClient, useTask, Value } from './ui';
-import { accountEntry, browserClient } from './browser';
+import { browserClient, syncEntry } from './browser';
 import { SignIn, hostedSync } from './sign-in';
 import { text, recovery as words } from './messages';
 
@@ -81,7 +81,7 @@ type GateProps = {
 
 export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode }: GateProps) {
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
-  const [route, go] = useState<Route>(accountEntry && !profileId ? 'connect' : undefined);
+  const [route, go] = useState<Route>(syncEntry && !profileId ? 'connect' : undefined);
   if (
     (!profileId && (route === 'connect' || route === 'restore' || route === 'takeover')) ||
     route === 'assist' ||

@@ -7,7 +7,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
-import { accountEntry, browserClient, browserSync } from './browser';
+import { browserClient, browserSync, syncEntry } from './browser';
 import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
@@ -187,7 +187,7 @@ export function Settings({
   backupStatus?: BackupStatus | null;
 }) {
   const client = useClient();
-  const [connect, setConnect] = useState(accountEntry && !state.signedIn);
+  const [connect, setConnect] = useState(syncEntry && !state.signedIn);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
   const backup = useTask();

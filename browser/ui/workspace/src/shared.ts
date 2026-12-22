@@ -72,7 +72,7 @@ async function deliver(message: Delivery) {
 export function receiveUpdates(ready: Promise<void>) {
   chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
     if (sender.id !== vaultId || sender.origin !== "chrome-extension://" + vaultId ||
-      ![vaultPage, vaultPage + "#account", vaultPage + "#authenticator"].includes(sender.url ?? "") ||
+      ![vaultPage, vaultPage + "#sync", vaultPage + "#authenticator"].includes(sender.url ?? "") ||
       sender.frameId !== 0 || !sender.documentId || sender.tab?.incognito !== false || !sender.tab.active) return
     const update = delivery(message)
     // Only a user-initiated exchange in the requesting tab may start a subscription.
