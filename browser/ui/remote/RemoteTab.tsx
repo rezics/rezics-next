@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useState } from 'react'
 import { ArrowRight, Power, ShieldCheck } from 'lucide-react'
-import { address, type Connection } from './catalog'
+import { address, supportedSystems, type Connection } from './catalog'
 import { useConnectionForm } from './ConnectionForm'
 import { RemoteError, RemoteHost, UNAVAILABLE } from './host'
 import './remote.css'
 
 export function RemoteTab({ initial }: { initial: Connection }) {
   const [connection, setConnection] = useState(initial)
-  const { fields, read, protocol, available } = useConnectionForm(connection)
+  const { fields, read, protocol, available, ready } = useConnectionForm('connect', connection)
   const [session, setSession] = useState<RemoteHost>()
   const [reason, setReason] = useState('')
   const [notice, setNotice] = useState('')
@@ -15,6 +15,20 @@ export function RemoteTab({ initial }: { initial: Connection }) {
   const { adapter, icon: Icon } = protocol
 
   useEffect(() => () => session?.close(), [session])
+
+  if (!ready) return null
+  if (!available) return <main className="remote-tab remote-setup">
+    <section>
+      <h1>{protocol.title}</h1>
+      <label>Server address
+        <input readOnly dir="ltr" value={address({ ...initial, username: undefined })} onFocus={e => e.target.select()} />
+      </label>
+      <p>Connect on {supportedSystems(protocol)}. For a saved link, choose <strong>Save snapshot
+        to Vault</strong> in the workspace switcher to use it on another device.
+        Sign-in details stay on each device.</p>
+      <a href="./index.html">Return to workspace</a>
+    </section>
+  </main>
 
   if (session && adapter.type === 'tab') {
     const Pane = adapter.Pane

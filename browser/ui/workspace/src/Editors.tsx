@@ -1,4 +1,5 @@
 import { useConnectionForm } from "../../remote/ConnectionForm"
+import { supportedSystems } from "../../remote/catalog"
 import { Dialog, field } from "./common"
 import {
   removeItem, removeSpace, saveItem, saveSpace, siteUrl, type Item, type Local,
@@ -13,7 +14,7 @@ export type Editor =
   | { kind: "remove"; item: Item }
 
 function ServerEditor({ item, space, close }: { item?: Server; space: Workspace; close: () => void }) {
-  const { fields, read } = useConnectionForm(item)
+  const { fields, read, protocol, available, ready } = useConnectionForm("save", item)
   return <Dialog title={item ? "Edit server" : "Add a server"} close={close} save={async data => {
     const connection = read(data)
     return saveItem(space.id, {
@@ -22,7 +23,8 @@ function ServerEditor({ item, space, close }: { item?: Server; space: Workspace;
   }}>
     <label>Name<input name="name" maxLength={120} placeholder="Use host name" defaultValue={item?.name} /></label>
     {fields}
-    <p>Only connection details are saved. Open the server tab to connect.</p>
+    {ready && <p>{available ? "Save the address now. Open its server tab to connect." :
+      `Save the address here. Share a Vault snapshot to connect on ${supportedSystems(protocol)}.`}</p>}
   </Dialog>
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { type Connection, defaultProtocol, isProtocol, protocolIds, protocols } from './catalog'
 import { RemoteError } from './host'
+import { nativeMessaging } from '../native'
 
 function validHost(host: string) {
   if (/^[a-f\d:.]+$/i.test(host) && host.includes(':')) {
@@ -11,14 +12,16 @@ function validHost(host: string) {
     /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
 }
 
-// Saving and opening a connection must apply the same fields and platform rules.
-export function useConnectionForm(initial?: Connection) {
+// Destination metadata travels through Vault. Only the actual connection
+// requires a supported local adapter and any protocol-specific username.
+export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connection) {
+  const saving = purpose === 'save'
   const [kind, setKind] = useState(initial?.kind ?? defaultProtocol)
   const [platform, setPlatform] = useState<string>()
   const protocol = protocols[kind]
   const available = protocol.platforms.includes(platform ?? '')
   useEffect(() => {
-    if (!globalThis.chrome?.runtime?.getPlatformInfo) {
+    if (!nativeMessaging() || !chrome.runtime.getPlatformInfo) {
       setPlatform('unknown')
       return
     }
@@ -26,13 +29,14 @@ export function useConnectionForm(initial?: Connection) {
   }, [])
 
   function read(data: FormData): Connection {
-    if (!available) throw new RemoteError('This connection type is unavailable on this platform.')
+    if (!saving && !available) throw new RemoteError('This connection type is unavailable on this platform.')
     const host = String(data.get('host') ?? '').trim()
     const port = Number(data.get('port'))
     if (!validHost(host)) throw new RemoteError('Enter a hostname or IP address without a protocol or port.')
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RemoteError('Enter a port from 1 to 65535.')
     if (!protocol.username) return { kind, host, port }
     const username = String(data.get('username') ?? '').trim()
+    if (saving && !username) return { kind, host, port }
     if (!protocol.username.test(username)) throw new RemoteError('Enter a valid server username.')
     return { kind, host, port, username }
   }
@@ -45,8 +49,8 @@ export function useConnectionForm(initial?: Connection) {
       }}>
         {protocolIds.map(id => {
           const supported = protocols[id].platforms.includes(platform ?? '')
-          if (!supported && id !== kind) return null
-          return <option key={id} value={id} disabled={!supported}>{protocols[id].title}</option>
+          if (!saving && !supported && id !== kind) return null
+          return <option key={id} value={id} disabled={!saving && !supported}>{protocols[id].title}</option>
         })}
       </select>
     </label>
@@ -59,11 +63,11 @@ export function useConnectionForm(initial?: Connection) {
         <input key={protocol.port} name="port" required type="number" min={1} max={65535} defaultValue={initialPort} />
       </label>
     </div>
-    {protocol.username && <label>Username
-      <input name="username" required autoComplete="off" maxLength={64} autoCapitalize="none"
+    {protocol.username && (!saving || available || initial?.username) && <label>
+      {saving ? 'Username (optional, this device only)' : 'Username'}
+      <input name="username" required={!saving} autoComplete="off" maxLength={64} autoCapitalize="none"
         spellCheck={false} defaultValue={initial?.username} />
     </label>}
-    {!available && platform && <p role="alert">This connection type is unavailable on this platform.</p>}
   </>
-  return { fields, read, available, protocol }
+  return { fields, read, available, protocol, ready: platform !== undefined }
 }

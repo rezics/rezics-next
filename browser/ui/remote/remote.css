@@ -66,7 +66,7 @@
   background: var(--canvas);
 }
 
-.remote-setup > form {
+.remote-setup > :is(form, section) {
   display: grid;
   gap: 19px;
   width: min(440px, 100%);

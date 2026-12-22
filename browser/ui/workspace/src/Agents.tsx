@@ -4,6 +4,7 @@ import { Reader } from "./Reader"
 import { GrantedSites } from "./GrantedSites"
 import { ReviewSources } from "./ReviewSources"
 import { permissionFor } from "../../agent/page"
+import { nativeMessaging } from "../../native"
 import { errorText, type Workspace } from "./library"
 
 type Task = {
@@ -47,6 +48,7 @@ export function useTasks(details: boolean) {
     }
   }, [details])
   useEffect(() => {
+    if (!nativeMessaging()) return
     const onChange = (message: { method?: string }) => {
       if (message?.method === "tasks.changed") void refresh()
     }
@@ -115,7 +117,7 @@ export function Agents({ state, tabs, space, draft }: {
 
   return <>
     <Reader tabs={tabs} space={space} draft={draft} />
-    <section className="agent-panel">
+    {nativeMessaging() && <section className="agent-panel">
     <div className="section-head">
       <h2>External agents · MCP</h2>
       <div className="actions">
@@ -181,7 +183,7 @@ export function Agents({ state, tabs, space, draft }: {
           if (!result?.ok) throw new Error(result?.error ?? "Check your workspaces before trying again.")
           setMessage("Links saved. Open the workspace switcher to find them.")
         }} />}
-  </section>
+  </section>}
   <GrantedSites />
   </>
 }

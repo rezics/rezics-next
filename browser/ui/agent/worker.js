@@ -1,4 +1,5 @@
 import { capturePage, confirmPage, pageUrl } from './page'
+import { nativeMessaging } from '../native'
 import { saveSources, sourceLinks } from '../workspace/src/store'
 import { receiveUpdates } from '../workspace/src/shared'
 
@@ -86,7 +87,7 @@ function receive(message) {
 async function connect() {
   if (connected) return
   if (port) throw Error('Already connecting.')
-  if (!chrome.runtime.connectNative) throw Error('Local agent connections require desktop REZICS Browser.')
+  if (!nativeMessaging()) throw Error('Local agent connections require desktop REZICS Browser.')
   const bridge = chrome.runtime.connectNative('org.rezics.browser.agent')
   port = bridge
   return new Promise((resolve, reject) => {

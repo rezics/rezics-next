@@ -1,6 +1,8 @@
 # Remote connections
 
-Under **Servers**, save the protocol, host, port and any required username. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535.
+Under **Servers**, save the protocol, host and port. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session.
+
+All platforms can save and edit destinations. On a device without a compatible client, the tab displays the address and lists supported systems. Use a [Vault snapshot](workspace.md#optional-vault-snapshots) to take the link to another device. Desktop users can optionally save an SSH or SFTP username in the local profile. Enter a username before connecting. Snapshots exclude usernames.
 
 | Protocol | Platforms | Default port | Where to continue |
 | --- | --- | ---: | --- |
@@ -45,7 +47,7 @@ The [protocol catalog](../ui/remote/catalog.ts) defines each protocol's ID, labe
 
 1. Register a catalog entry. For a browser session, provide a lazy tab component and keep its messages and state in its own module. For an external client, provide a handoff action that confirms the destination and sends one explicit request.
 2. Add the corresponding variant to the [native dispatcher](../crates/remote/src/main.rs). Accept only the expected typed fields. Validate the address in the host and reject extra fields. Resolve any executable through a platform integration with fixed arguments.
-3. Document client requirements and ownership of sign-in, data and session lifetime. Keep unavailable protocols out of the platform's choices. Never add a URL handler, automatic connection or agent command to launch a client.
+3. Document client requirements and ownership of sign-in, data and session lifetime. Keep unavailable protocols out of the connection form. Saving a link never requires a native host. Never add a URL handler, automatic connection or agent command to launch a client.
 
 ## Integration
 

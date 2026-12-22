@@ -54,6 +54,12 @@ export const protocolIds = Object.keys(catalog) as ProtocolId[]
 export const defaultProtocol: ProtocolId = 'ssh'
 export const isProtocol = (value: string): value is ProtocolId => Object.hasOwn(catalog, value)
 
+const platformNames: Record<string, string> = { linux: 'Linux', mac: 'macOS', win: 'Windows' }
+export function supportedSystems(protocol: Protocol) {
+  return new Intl.ListFormat('en', { type: 'disjunction' }).format(
+    protocol.platforms.map(platform => platformNames[platform] ?? platform))
+}
+
 export interface Connection {
   kind: ProtocolId
   host: string

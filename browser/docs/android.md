@@ -51,6 +51,12 @@ or its pinned action. It opens a dedicated reader tab. Choose the source pages t
 The Android component omits the desktop panel, keyboard shortcut and native messaging.
 Inference needs a compatible local service on the same device.
 
+**Servers** can organize destinations on a phone or tablet. Choose **Add server**,
+enter the protocol, host and port, then save. Opening the link shows the address.
+Use **Save snapshot to Vault** in the workspace switcher to select the link and
+bring it to a [supported desktop](remote.md) through a paired Vault. External MCP
+connections and desktop protocol clients are absent from the Android build.
+
 The Android sign-in service reports browser sign-in through Google as unsupported.
 The toolbar omits its Google sign-in and identity buttons. Vault replaces the Google
 Password Manager entry in the app menu. The Autofill settings page and its search
