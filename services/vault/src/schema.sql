@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
     parents uuid[] NOT NULL,
     restored_from uuid,
     ciphertext text,
+    chunks text[],
     is_head boolean NOT NULL DEFAULT true,
     PRIMARY KEY (vault, id),
     FOREIGN KEY (vault, seq) REFERENCES vault_commits ON DELETE CASCADE
@@ -106,6 +107,27 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
 CREATE UNIQUE INDEX IF NOT EXISTS vault_changes ON vault_revisions (vault, seq, ordinal);
 CREATE INDEX IF NOT EXISTS vault_items ON vault_revisions (vault, item);
 CREATE INDEX IF NOT EXISTS vault_heads ON vault_revisions (vault, item) WHERE is_head;
+-- A private staging object becomes visible in the transaction that commits the revision.
+-- Different writers cannot supply or replace one another's uncommitted parts.
+CREATE TABLE IF NOT EXISTS vault_objects (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    vault uuid NOT NULL REFERENCES vaults,
+    revision uuid NOT NULL,
+    actor uuid NOT NULL REFERENCES vault_profiles,
+    item uuid NOT NULL,
+    parts bigint NOT NULL CHECK (parts>0),
+    touched timestamptz DEFAULT clock_timestamp(), -- NULL once committed
+    UNIQUE (vault, revision, actor)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS vault_committed_objects ON vault_objects (vault, revision) WHERE touched IS NULL;
+CREATE INDEX IF NOT EXISTS vault_staged_objects ON vault_objects (touched) WHERE touched IS NOT NULL;
+CREATE TABLE IF NOT EXISTS vault_chunks (
+    object_id bigint NOT NULL REFERENCES vault_objects ON DELETE CASCADE,
+    position bigint NOT NULL CHECK (position>=0),
+    digest text NOT NULL,
+    data bytea NOT NULL,
+    PRIMARY KEY (object_id, position)
+);
 -- Overlapping item and vault grants have independent lifetimes and visibility boundaries.
 -- The immutable position locates a revision and orders the envelopes for each grant.
 CREATE TABLE IF NOT EXISTS vault_boxes (

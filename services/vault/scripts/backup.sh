@@ -42,7 +42,7 @@ if [ "$mode" = compose ]; then
 fi
 postgres_tool "$@" >"$snapshot/vault.dump"
 postgres_tool pg_restore --list <"$snapshot/vault.dump" >"$snapshot/contents"
-for relation in vault_profiles vault_devices vaults vault_grants vault_commits vault_revisions vault_boxes vault_erasures vault_journal vault_audit vault_trust vault_emergency vault_emergency_audit vault_takeovers; do
+for relation in vault_profiles vault_devices vaults vault_grants vault_commits vault_revisions vault_objects vault_chunks vault_boxes vault_erasures vault_journal vault_audit vault_trust vault_emergency vault_emergency_audit vault_takeovers; do
     if ! grep -Fq " TABLE DATA public $relation " "$snapshot/contents"; then
         echo 'Missing a required Vault table in the archive.' >&2
         exit 1

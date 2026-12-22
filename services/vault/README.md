@@ -3,8 +3,8 @@
 [Vault behavior](../../docs/vault.md) · [Wire types](../../packages/vault/src/protocol.ts) · [Account setup](identity.md)
 
 Run one API process against a dedicated PostgreSQL 15+ database and a separate durable POSIX volume.
-Use a fresh database for this preview. Its key envelopes reference the sequence and ordinal of
-each revision. Earlier preview database dumps use a different schema. Keep them with the matching
+Use a fresh database for this preview. Revisions reference independently stored encrypted
+attachment chunks. Earlier preview database dumps use a different schema. Keep them with the matching
 service version and keep independent encrypted client exports.
 The Compose example binds the API to loopback and keeps the database private. The service uses a session
 advisory lock, so connect directly to PostgreSQL or through a session pooler.
@@ -16,6 +16,7 @@ Register the account provider and configure a TLS reverse proxy. Forward the ent
 disable buffering for `GET /v1/events`, and allow idle connections for at least 30 seconds.
 Exclude credentials, request bodies and query strings from logs. Limit unauthenticated login traffic
 at the proxy and align its request size limit with the largest encrypted batch or sharing request.
+Allow at least 350 KiB for a single encoded attachment chunk.
 
 Keep the following settings in a private environment file outside the image and repository. For local
 development use the primary checkout's `.temp/.vault/vault.env`. Generate separate random database passwords
@@ -96,6 +97,22 @@ ciphertext, timestamp and parent links. Key envelopes can change with membership
 retry returns its original sequence and `recorded: null`. Only a history read can establish the
 original device and current visibility. Never reconstruct a retried commit from the draft.
 
+For an attachment, the writer stages encrypted 256 KiB parts before submitting the batch.
+`GET /v1/vaults/{id}/objects/{revision}?item={item}&batch={batch}` returns the writer's available
+`[position, checksum]` pairs. An already accepted operation by that writer returns
+`{ accepted: true }` so it can skip uploading the parts again. Retry the commit in either case
+to verify its exact digest and obtain the receipt. A signed `PUT /v1/vaults/{id}/objects/{revision}/{position}`
+carries `{ item, parts, data }` for one missing part. Positions start at zero. Each checksum
+is SHA-256 over the UTF-8 bytes of the canonical base64 data. Only a complete, ordered match
+against the revision's `chunks` list can be committed. A failed group leaves its parts private for retry.
+Revoking the last applicable write grant removes outstanding uploads. The service also removes
+uploads inactive for seven days at startup and hourly. A local writer can resend them.
+
+History pages include the checksums. A `GET` at the part URL returns `{ data }` only when the
+requester has a live key envelope for that exact committed revision. The same rule applies
+to historical, item-only and emergency grants. PostgreSQL stores the encrypted parts and
+their upload state alongside the history. Include both tables in database backups.
+
 Refresh the directory on an epoch conflict (409). With a current epoch, an unavailable parent
 or restore source is an access refusal (403). Keep those drafts private and continue independent uploads.
 Read pages through their returned cursor, including empty pages. Each page contains at most
@@ -116,8 +133,9 @@ Keep the journal current across database restores. A local Compose volume alone 
 the host. Arrange synchronous durable storage and an independently protected copy to meet the deployment's
 recovery requirements. Never roll both stores back together. The server cannot detect matching stale copies.
 
-An owner can erase a superseded revision, a whole item or a vault. SQL removes affected ciphertext and
-key envelopes, retaining tombstones and audit metadata. PostgreSQL backups, WAL and storage snapshots
+An owner can erase a superseded revision, a whole item or a vault. SQL removes affected ciphertext,
+attachment chunks, pending uploads and key envelopes, retaining tombstones and audit metadata.
+PostgreSQL backups, WAL and storage snapshots
 can retain old bytes until retired under the operator's retention policy. A previously downloaded or
 exported copy remains outside the service's control.
 
@@ -177,7 +195,7 @@ For disaster recovery, keep the proxy closed throughout the following procedure.
    is uncertain, leave the service offline.
 2. Start the database with `vault_compose up -d database`. Run
    `vault_compose run --rm -e VAULT_RECOVER=1 api`. This one-shot process checks the installation and
-   receipt signatures, replays missing erasures, clears restored sessions and pending approvals, removes
+   receipt signatures, replays missing erasures, clears restored sessions, partial uploads and pending approvals, removes
    all non-owner grants, clears emergency arrangements and delegated transfers, disables trusted
    device recovery and advances access epochs. It exits without listening. On failure, preserve both
    stores and resolve the discrepancy before continuing.

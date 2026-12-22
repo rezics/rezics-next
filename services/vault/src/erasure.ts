@@ -49,16 +49,25 @@ async function apply(s: Session, entry: Receipt) {
   await audit(s, vault, 'destroy-' + kind, target);
   if (kind === 'vault') {
     await clearEmergency(s.tx, { ...s, vault });
+    await s.tx.rows('DELETE FROM vault_objects WHERE vault=$1', vault);
     await s.tx.rows('DELETE FROM vault_commits WHERE vault=$1', vault);
     await s.tx.rows('DELETE FROM vault_grants WHERE vault=$1', vault);
     await s.tx.rows('UPDATE vaults SET destroyed=true,epoch=epoch+1 WHERE id=$1', vault);
     return;
   }
   const field = kind === 'item' ? 'item' : 'id';
+  // The journal can be newer than the backup. Also erase any in-flight upload
+  // that had not yet acquired a committed revision when the snapshot was taken.
+  await s.tx.rows(
+    `DELETE FROM vault_objects WHERE vault=$1 AND ${kind === 'item' ? 'item' : 'revision'}=$2`,
+    vault,
+    target,
+  );
   // Keep edges and prior visibility, without any ciphertext or decryption envelope.
   await s.tx.rows(
     `WITH purged AS (
-       UPDATE vault_revisions SET ciphertext=NULL,is_head=false WHERE vault=$1 AND ${field}=$2 RETURNING seq,ordinal
+       UPDATE vault_revisions SET ciphertext=NULL,chunks=NULL,is_head=false
+       WHERE vault=$1 AND ${field}=$2 RETURNING seq,ordinal
      )
      UPDATE vault_boxes SET box=NULL WHERE vault=$1 AND (seq,ordinal) IN (SELECT seq,ordinal FROM purged)`,
     vault,
