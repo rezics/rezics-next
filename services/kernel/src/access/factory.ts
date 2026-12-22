@@ -1,3 +1,4 @@
+import { VAULT_GATE_ACTION } from '@rezics/access';
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { installSubjectPreparation } from './subject-birth-admission.ts';
 import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
@@ -81,6 +82,7 @@ export type AccessConfig = KernelAccessConfig & { auth?: AuthenticationConfig };
 export const INTERNAL_ACTIONS: ActionCatalogue = new Map([
   ['gate:any', { anonymous: false }],
   [`gate:${ACCOUNT_AUTHENTICATOR_GATE}`, { anonymous: false }],
+  [VAULT_GATE_ACTION, { anonymous: false }],
   ['account:manage', { anonymous: false }],
   ['account:delete', { anonymous: false, replay: 'self-account-read' }],
   ['account:assign_reserved_handle', { anonymous: false }],

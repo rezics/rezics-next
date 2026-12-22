@@ -951,17 +951,24 @@ continue without waiting for those remaining owner operands.
 
 Every mounted route declares `x-exposure: public` or `gate:<group>`; composition refuses missing or invalid
 declarations. Groups use feature names matching `^[a-z][a-z_]{0,62}$`, excluding `any`, `open` and `close`.
-A closed group needs `gate:<group>` or `gate:any` on the Global Context for both actor and optional principal,
+An ordinary closed group needs `gate:<group>` or `gate:any` on the Global Context for both actor and optional principal,
 within the route action's client scope. Anonymous and ungranted callers receive the same `403 platform_closed`
 before domain reads. See [declaration.ts][gate-declaration], [admission.ts][gate-admission] and
 [Platform gates][gates].
 
-Ordinary grants administer gate access; `gate:any` covers all gate groups and no unrelated action. Opening or
+Ordinary grants administer gate access. On Global, `gate:any` covers delegation of individual gates.
+Grant-only groups require an explicit account grant for entry and cannot open to the public. Opening or
 closing a group changes temporal catalogue data through idempotent
 `POST /v1/platform/exposure/{group}:open` or `:close`, authorized by `exposure:open` or `exposure:close`.
 Gate state is read at each request's T without caching. Organization creation also uses the `organizations`
 group through the internal admission port; deletion is never gated. See [gate routes][gate-routes],
 [gate catalogue][gate-catalogue] and [account operation transport][account-transport].
+
+The hosted [Vault](vault.md) beta requires an active, unfenced actor with a current direct `gate:vault`
+grant on Global. A staff role, `gate:any`, group membership and a platform opening give no Vault access.
+Revoking the grant stops future hosted use. Regranting or raising the authentication floor requires fresh
+pairing. The gate has no effect on local unlock or offline use. See
+[hosted Vault administration](../services/kernel/src/access/gates/README.md#hosted-vault).
 
 Decision: after a recorded open or close, an explicit new review can select the next operation in the same visit.
 The previous operation and receipt remain visible until that selection. Failed current-state readback requires a

@@ -36,7 +36,7 @@ over the resource. Agent discovery and the Website controls consume the compact 
 
 ### Admission
 
-A gate is closed when `access.exposure_opening` has no row for its group containing the request's T. A closed route
+An ordinary gate is closed when `access.exposure_opening` has no row for its group containing the request's T. A closed route
 first checks the actor's authentication, then checks `gate:<group>` or `gate:any` on the Global Context for both the
 actor and any authenticated principal. The check uses the route's `x-action` scope and happens before the route's own
 authorization and domain reads. Anonymous and ungranted account callers receive the same `403 platform_closed`.
@@ -78,7 +78,7 @@ Ordinary grant commands issue Geo gate grants to individual active accounts on t
 assign them through its existing delegation authority. A platform opening, a wildcard, a resource role, or a
 group grant confers no Geo admission. In-process Geo call sites use the same gate for every protected result.
 
-Entries that are not mounted routes apply the same rule through `admitGroup` (`admission.ts`), which `admitExposure`
+Ordinary entries without mounted routes apply the same rule through `admitGroup` (`admission.ts`), which `admitExposure`
 also calls: an open group admits everyone, a closed one only an account holding `gate:<group>` or `gate:any` on the
 Global Context. The `organizations` group closes organization creation. The Auth host's account-operation approval for
 an `organization` request calls `admitGroup` for it before approving and answers `403 platform_closed` to an ungranted
@@ -90,7 +90,7 @@ receive `gate:any`, `access:grant`, `exposure:open`, and `exposure:close` throug
 
 The mounted operator page links to ordinary Global resource-access management for tester grant/revoke. That
 reader prepares the current native Context owner, forwards authoritative T, and offers installed mounted gate
-actions and the device authorization gate when current native grant authority can delegate them, including the
+actions, device authorization and hosted Vault when current native grant authority can delegate them, including the
 existing `gate:any` covering rule.
 The link supplies no authority; grant refusal remains independent of management-read and open/close advice.
 
@@ -120,6 +120,75 @@ direct Global identity grant. Device drafts require the installed `post:revise` 
 `thread:create` and `post:revise`. These groups appear in Global grant management and stay closed to broad grants
 and platform opening. The normal discovery read has no Studio feature probes. The receiving Studio operation still
 checks the selected Post or Book with the existing native owner.
+
+## Hosted Vault
+
+Hosted Vault Web and [Sync](../../../../vault/identity.md) ask the private [Access listener](../../vault-access.ts)
+to check the REZICS account on each admission. Only an active, unfenced actor with an individual, current
+`gate:vault` identity grant on Global qualifies. Wildcards, roles, broad grants and openings give no admission.
+The [native read](vault-admission.ts) uses one read-only snapshot, at most two active partition keys, one
+account key and one temporal grant key. The opaque generation binds the account, grant transaction and minimum
+authentication epoch. A new grant or higher floor invalidates earlier generations even if Sync missed the
+intervening denial. Keep all authority in Access. Never cache the decision or store a separate beta list.
+
+### Run the listener
+
+Run `bun services/kernel/src/vault-access.ts` in the private Platform network. Supply the migrated Platform
+`DATABASE_URL`, a dedicated random 32-byte `VAULT_ACCESS_SECRET` in unpadded base64url shared only with the
+dedicated hosted Vault Web server and Sync, and `VAULT_ACCESS_ENABLED=true`. The secret stays off browsers
+and devices. The container listens on `HOST` and `PORT`, defaulting to `0.0.0.0:8080`.
+Do not expose this listener publicly or log request headers or bodies. The read-only service needs no
+governance keys. Set `VAULT_ACCESS_ENABLED=false` and restart every instance to stop hosted admission.
+This returns 503 without changing grants. Revoke individual grants to invalidate existing pairings permanently.
+An unset or invalid switch prevents startup. Enabled instances also refuse missing or malformed configuration.
+
+- `GET /health` returns 200 for liveness, including during a deliberate stop.
+- `POST /internal/vault/access` takes `Authorization: Bearer <VAULT_ACCESS_SECRET>` and `application/json`
+  with exactly `{"account":"<routed UUID>"}`. It returns 200 with `{"generation":"<opaque string>"}`
+  or 403 for an ineligible account. A wrong service credential returns 401. A failed authority read,
+  timeout or overload returns 503. All responses are private and uncached.
+- Each process allows eight concurrent requests with a two-second deadline and at most 256 request body bytes.
+
+### Grant or revoke without Main
+
+Run the operator commands from the repository root on a trusted deployment host with `DATABASE_URL`,
+`KERNEL_RECEIPT_KEYS`, `AUTH_ISSUER`, `AUTH_AUDIENCE` and `AUTH_JWKS_URL` for the same deployment.
+For the first governor only, use [the one-time bootstrap](../../../README.md#first-governance-grant)
+after that human registers. Governance confers authority to administer the gate. The governor needs a
+separate direct grant to use hosted Vault.
+
+1. Configure [Auth](../../../../auth/production.md) for hosted Vault so it registers the first-party
+   [grantor client](../../../scripts/vault-grantor.ts) `rezics-vault-grantor` with `access:grant`, `gate:any`
+   and `gate:vault`. The last scope allows the governor to renounce their own grant. Set `AUTH_JWKS_URL`
+   to `${AUTH_ISSUER}/.well-known/jwks.json` on the HTTPS issuer. Use the API audience configured in Auth.
+2. Set `GOVERNOR_ID` and `ACCOUNT_ID` to the governor and recipient UUIDs. Select one operation and set
+   `KEY` to a new UUID for each intentional change. Pipe the governor's password on standard input. For a
+   governor with an authenticator, supply the current six-digit code on a second line. This example uses
+   hidden prompts and keeps credentials out of arguments, shell history and files.
+
+   ```sh
+   # Grant with password sign-in.
+   systemd-ask-password 'Governor password' |
+     bun services/kernel/scripts/vault-grant.ts grant "$ACCOUNT_ID" "$KEY" --governor "$GOVERNOR_ID"
+
+   # Revoke with password and authenticator sign-in. Use a fresh KEY.
+   { systemd-ask-password 'Governor password' && systemd-ask-password 'Authenticator code'; } |
+     bun services/kernel/scripts/vault-grant.ts revoke "$ACCOUNT_ID" "$KEY" --governor "$GOVERNOR_ID"
+   ```
+
+3. The command calls [Auth](../../../../auth/README.md#public-http-contract) at `POST /signin`, completes
+   any `/signin/authenticator` challenge and sends the session cookie with JSON `{}` to `POST /token`.
+   It uses the resulting bearer in memory and signs out in cleanup. If sign-out fails, revoke the grantor
+   session from Account settings. To use another supported sign-in method, omit `--governor` and pipe the
+   raw `access_token` from a trusted Auth client directly to the command. That client owns sign-out.
+4. Record the returned operation, account, transaction ID and replay flag. After an ambiguous failure,
+   repeat the identical operation with the same key and a fresh bearer if needed. A replay confirms the
+   original commit. It does not restore a subsequently revoked grant.
+
+The [operator command](../../../scripts/vault-grant.ts) uses the ordinary Global grant writer, its
+authorization checks, receipts and audit events. It targets the unbounded `(,)` interval. Use the ordinary
+grant controls for other intervals. No write route is mounted on the private Access listener.
+[Grant and generation coverage](../../../test/access/gates/granting.test.ts)
 
 ## Current management configuration
 

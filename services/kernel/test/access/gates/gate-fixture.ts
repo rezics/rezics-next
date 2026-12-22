@@ -106,6 +106,6 @@ export function gateFixture(
     expect(result.response.status, JSON.stringify(result.body)).toBe(201);
   }
 
-  const { person, issue, delegatedBearer } = registration;
-  return { pool, start, close, bootstrap, person, issue, delegatedBearer, get, post, grant };
+  const { auth, person, issue, delegatedBearer, registerClient } = registration;
+  return { pool, start, close, bootstrap, person, issue, delegatedBearer, get, post, grant, auth, registerClient };
 }

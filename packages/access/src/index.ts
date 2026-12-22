@@ -1,4 +1,6 @@
 export {
+  VAULT_GATE,
+  VAULT_GATE_ACTION,
   exposureAuthorityActions,
   isExposureGroup,
   isRouteExposureGroup,

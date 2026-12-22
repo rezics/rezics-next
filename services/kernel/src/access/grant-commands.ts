@@ -1,3 +1,4 @@
+import { VAULT_GATE_ACTION } from '@rezics/access';
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, currentCommand, type CommandOutcome } from '../command/command.ts';
@@ -72,6 +73,7 @@ function isDirectPlatformGateAction(action: string): boolean {
   return (
     action === `gate:${ACCOUNT_AUTHENTICATOR_GATE}` ||
     action === DEVICE_AUTHORIZATION_GATE_ACTION ||
+    action === VAULT_GATE_ACTION ||
     action === 'gate:knowledge_collaboration' ||
     (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
   );

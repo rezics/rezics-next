@@ -9,6 +9,11 @@ const { withConnection } = await import('../../../src/database/pool.ts');
 const { accessCheck } = await import('../../../src/request/access.ts');
 const { createDeviceAuthorizationAdmission } =
   await import('../../../src/access/gates/device-authorization-admission.ts');
+const { changeVaultGrant } = await import('../../../scripts/vault-grant.ts');
+const { vaultGrantorRegistration, withVaultGrantor } = await import('../../../scripts/vault-grantor.ts');
+const { readVaultGeneration } = await import('../../../src/access/gates/vault-admission.ts');
+const { vaultAccessHandler } = await import('../../../src/vault-access.ts');
+const { routeOf } = await import('../../../src/route/route.ts');
 const { DEVICE_AUTHORIZATION_GATE_ACTION, DEVICE_AUTHORIZATION_GATE, readExposure } =
   await import('../../../src/access/gates/catalogue.ts');
 
@@ -81,7 +86,7 @@ async function formula(bearer: string, action: string): Promise<{ allowed: boole
 
 beforeAll(
   async () => {
-    const broad = ['access:grant', 'gate:any', group, otherGroup, 'thread:create'];
+    const broad = ['access:grant', 'gate:any', group, otherGroup, 'thread:create', 'gate:vault'];
     ({ kernel, access } = await fixture.start(broad, { gates }));
     // Staff can administer the group using gate:any despite not requesting that specific scope.
     staff = await person('gate_staff', ['access:grant', 'gate:any', 'thread:create']);
@@ -202,4 +207,66 @@ test('device authorization requires a direct Global grant and leaves other accou
   const boundary = () => ({ pool, deadline: Date.now() + 10_000 });
   expect(await access.authenticate(recipient.bearer, boundary())).toMatchObject({ accountId: recipient.accountId });
   expect(await access.authenticate(staff.bearer, boundary())).toMatchObject({ accountId: staff.accountId });
+}, 60_000);
+
+test('Vault fences earlier pairings after regrant or an account reset', async () => {
+  const issuer = await fixture.registerClient(vaultGrantorRegistration);
+  const target = await person('gate_vault', ['gate:vault']);
+  const secret = Buffer.alloc(32, 7).toString('base64url');
+  const handle = vaultAccessHandler(secret, (account, deadline) => readVaultGeneration(pool, account, deadline));
+  const request = (account: string, token = secret) =>
+    new Request('http://platform/internal/vault/access', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ account }),
+    });
+  const generation = async () => {
+    const response = await handle(request(target.accountId));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { generation: string };
+    expect(body).toEqual({ generation: expect.any(String) });
+    return body.generation;
+  };
+  expect((await handle(request(staff.accountId))).status).toBe(403);
+  expect(
+    await call(staff.bearer, '/v1/grants', {
+      ...grantBody(target.accountId, ['gate:vault']),
+      subject: { kind: 'active_accounts' },
+    }),
+  ).toMatchObject({ status: 403 });
+  const beforeReset = await withVaultGrantor(
+    fixture.auth.issuer,
+    staff.accountId,
+    issuer.password,
+    async (bearer) => {
+      const change = (operation: 'grant' | 'revoke', key = Bun.randomUUIDv7()) =>
+        changeVaultGrant(pool, bearer, operation, target.accountId, key, fixture.auth);
+      const key = Bun.randomUUIDv7();
+      await change('grant', key);
+      expect((await handle(request(target.accountId, 'wrong'))).status).toBe(401);
+      expect((await vaultAccessHandler(secret, undefined)(request(target.accountId))).status).toBe(503);
+      const first = await generation();
+      expect((await change('grant', key)).replayed).toBe(true);
+      expect(await generation()).toBe(first);
+      await change('revoke');
+      expect((await handle(request(target.accountId))).status).toBe(403);
+      await change('grant');
+      const second = await generation();
+      expect(second).not.toBe(first);
+      await changeVaultGrant(pool, target.bearer, 'revoke', target.accountId, Bun.randomUUIDv7(), fixture.auth);
+      expect((await handle(request(target.accountId))).status).toBe(403);
+      await change('grant');
+      return generation();
+    },
+    issuer.send,
+  );
+  const recipientKey = [routeOf(target.accountId), target.accountId];
+  await pool.query('UPDATE access.account SET authn_fenced = true WHERE route = $1 AND account_id = $2', recipientKey);
+  expect((await handle(request(target.accountId))).status).toBe(403);
+  await pool.query(
+    `UPDATE access.account SET authn_fenced = false, minimum_authn_epoch = minimum_authn_epoch + 1
+     WHERE route = $1 AND account_id = $2`,
+    recipientKey,
+  );
+  expect(await generation()).not.toBe(beforeReset);
 }, 60_000);

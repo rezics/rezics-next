@@ -300,6 +300,8 @@ function mountedAction(
 test('internal actions are additive, keep identical route metadata and reject conflicts at composition', () => {
   const names = [
     'gate:any',
+    'gate:account_authenticator',
+    'gate:vault',
     'account:manage',
     'account:delete',
     'account:assign_reserved_handle',
