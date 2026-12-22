@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import config from '../cloudflare.config';
 import { classifyAuthRequest } from '../src/route-failure';
 
 const browser = {
@@ -67,4 +68,13 @@ test('assets do not become HTML recovery pages', async () => {
   expect(response.status).toBe(404);
   expect(response.headers.get('content-type') ?? '').not.toContain('text/html');
   expect(await response.text()).toBe('Not Found');
+});
+
+test('issuer redirects with queries reach the Worker without rendering native endpoints', () => {
+  const routes = config.worker.triggers.map(({ pattern }) => pattern);
+  for (const path of ['/login', '/consent', '/device', '/recovery', '/step-up']) {
+    expect(routes).toContain('auth.rezics.com' + path + '*');
+    expect(classifyAuthRequest(new Request('https://auth.rezics.com' + path + '?state=opaque'), path)).toBe('ui-page');
+  }
+  expect(routes).not.toContain('auth.rezics.com/*');
 });

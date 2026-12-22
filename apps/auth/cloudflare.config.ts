@@ -1,29 +1,4 @@
-const pageRoutes = [
-  '/',
-  '/login',
-  '/.well-known/rezics-build',
-  '/signup',
-  '/consent',
-  '/device',
-  '/developers',
-  '/apps',
-  '/activity',
-  '/data',
-  '/sharing',
-  '/connect/authorize',
-  '/recovery',
-  '/privacy-contact',
-  '/security',
-  '/step-up',
-  '/account/delete',
-  '/organizations/new',
-  '/automated/new',
-  '/automated/open',
-  '/organizations/delete',
-  '/account/rename',
-  '/organizations/members',
-  '/operators/transfer',
-];
+import { authUiPagePaths } from './src/route-failure.ts';
 
 export default {
   worker: {
@@ -47,7 +22,12 @@ export default {
       TURNSTILE_SCRIPT_URL: { type: 'text', value: process.env.TURNSTILE_SCRIPT_URL ?? '' },
     },
     triggers: [
-      ...pageRoutes.map((path) => ({ type: 'fetch' as const, pattern: 'auth.rezics.com' + path })),
+      // Routes match the query too. The Worker checks the exact pathname before rendering.
+      ...Array.from(authUiPagePaths, (path) => ({
+        type: 'fetch' as const,
+        pattern: 'auth.rezics.com' + path + (path === '/' ? '' : '*'),
+      })),
+      { type: 'fetch' as const, pattern: 'auth.rezics.com/.well-known/rezics-build' },
       { type: 'fetch' as const, pattern: 'auth.rezics.com/_serverFn/*' },
       { type: 'fetch' as const, pattern: 'auth.rezics.com/auth-assets/*' },
     ],

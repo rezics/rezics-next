@@ -1,15 +1,14 @@
-import { env } from 'cloudflare:workers';
 import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 import { paraglideMiddleware } from './paraglide/server.js';
 import { installAuthLocaleNegotiation } from './locale-choice';
-import { authUiPagePaths, classifyAuthRequest } from './route-failure';
+import { classifyAuthRequest } from './route-failure';
 
 installAuthLocaleNegotiation();
 
 const fetchHandler = createStartHandler(defaultStreamHandler);
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, bindings?: { BUILD_ID?: string; RELEASE_DIGEST?: string }): Promise<Response> {
     const url = new URL(request.url);
     // The mounted test bridge reaches Vite over loopback. Start and the issuer
     // must validate the browser's Origin against the fixture's public URL.
@@ -22,8 +21,8 @@ export default {
     if (url.pathname === '/.well-known/rezics-build' && request.method === 'GET')
       return Response.json(
         {
-          revision: (env as { BUILD_ID?: string }).BUILD_ID,
-          digest: (env as { RELEASE_DIGEST?: string }).RELEASE_DIGEST,
+          revision: bindings?.BUILD_ID,
+          digest: bindings?.RELEASE_DIGEST,
         },
         { headers: { 'Cache-Control': 'no-store' } },
       );
@@ -57,6 +56,9 @@ export default {
 
     if (requestClass === 'asset') return new Response('Not Found', { status: 404 });
 
+    // Prefix routes also match native paths such as /device/status. Continue to the issuer origin.
+    if (!import.meta.env.DEV) return fetch(request);
+
     if (requestClass === 'browser-document')
       return privateNoStore(await paraglideMiddleware(request, () => fetchHandler(request)));
 
@@ -66,9 +68,6 @@ export default {
       target.search = url.search;
       return fetch(new Request(target, request), { redirect: 'manual' });
     }
-
-    // On the issuer host, fetch continues to Auth at the origin behind this route.
-    if (authUiPagePaths.has(url.pathname)) return fetch(request);
 
     return new Response('Not Found', { status: 404 });
   },

@@ -1648,8 +1648,10 @@ The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consen
 `/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset
-prefix. Auth's own issuer endpoints stay on that host without passing through this Worker. Production does not set
-`AUTH_ORIGIN`.
+prefix. The [route configuration](cloudflare.config.ts) also sends server functions and the build
+probe to this Worker. Non-root page patterns end in a wildcard so [redirects with query strings](https://developers.cloudflare.com/workers/configuration/routing/routes/)
+match. Only exact page paths render. Native requests sharing a prefix or posting to a page continue to
+the issuer origin. Production does not set `AUTH_ORIGIN`.
 
 ## Cost
 

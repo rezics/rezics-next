@@ -12,10 +12,10 @@ explicitly rather than supplying a mock deletion certificate.
 
 ## Inventory from the current source
 
-The repository supplies an injected host, not a production deployment manifest.
-No production mail vendor, log collector, backup destination, replica topology or
-restore operator is configured here. That limits what can be certified; it does
-not establish absence of historical copies. Inventory each actual deployment
+The [production host](../production.md) supplies Resend delivery for password recovery.
+Sending alone provides no receiving erasure evidence. The actual vendor account, log collector,
+backup destination, replica topology and restore operator remain deployment choices.
+This limits what can be certified and does not establish absence of historical copies. Inventory each actual deployment
 before opening these writers. Do not mutate secrets or provision resources to
 satisfy this specification.
 
