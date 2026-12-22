@@ -496,6 +496,23 @@ export function websiteRoutes(input: {
       const proof = invalidationProof.getStore();
       return proof?.live === true && proof.input === input;
     },
+    async invalidateReviewedSession(id: string, account: string, epoch: number) {
+      const session = await nativeSession(id);
+      if (session.userId !== account || session.authnEpoch !== epoch || session.expiresAt <= new Date())
+        deny('invalid_grant');
+      await invalidate(session, 'session-revocation');
+    },
+    async vaultSession(account: string, id: string) {
+      try {
+        const session = await nativeSession(id);
+        if (session.userId !== account) return false;
+        await proof(VAULT_WEB_CLIENT_ID, session, ['openid']);
+        return true;
+      } catch (error) {
+        if (error instanceof ProtocolRefused) return false;
+        throw error;
+      }
+    },
     async beforeDeleteSession(deleted: { id: string }) {
       if (!logoutAdmission.getStore()) return;
       const session = await nativeSession(deleted.id);
@@ -515,6 +532,7 @@ export function websiteRoutes(input: {
         if (payload.sub !== selected.session.userId || payload.aud !== selected.clientId)
           throw new Error('Inconsistent Vault identity');
         await recheck(selected.clientId, selected.session, selected.scopes);
+        return { ...payload, sid: selected.session.id };
       }
       return payload;
     },

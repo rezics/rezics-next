@@ -355,6 +355,9 @@ export function SignIn({
               <span className="break-all font-mono text-xs" dir="ltr">
                 {viewer?.account ?? text.checkAccount}
               </span>
+              <a href="/auth/account" className="w-fit font-semibold text-primary">
+                {text.hostedAccount}
+              </a>
             </div>
           ) : (
             <Field

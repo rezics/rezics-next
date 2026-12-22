@@ -67,6 +67,7 @@ export async function createWebsiteIssuer({
       audience,
       signing,
       secret: 'website-security-test-persistent-secret-32-bytes',
+      vaultSessionSecret: randomBytes(32).toString('base64url'),
       trustedAccess: trustedAccessPorts({
         async readAccount(id) {
           beforeRead?.();
@@ -235,6 +236,7 @@ export async function createWebsiteIssuer({
     }
     return {
       accounts,
+      vaultSessionSecret: config.vaultSessionSecret!,
       invalidations,
       pool,
       issuer,

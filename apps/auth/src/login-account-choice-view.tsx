@@ -11,6 +11,7 @@ export function LoginAccountChoiceView({
   children,
   pending,
   passkeyPending,
+  accountPending,
   onContinue,
   onSwitch,
   onReview,
@@ -20,6 +21,7 @@ export function LoginAccountChoiceView({
   children?: ReactNode;
   pending: boolean;
   passkeyPending: boolean;
+  accountPending?: boolean;
   onContinue: () => void;
   onSwitch: () => void;
   onReview: () => void;
@@ -51,7 +53,7 @@ export function LoginAccountChoiceView({
         {choice.kind === 'ready' && choice.observation === 'reviewed' ? <p>{m.auth_login_reviewed()}</p> : null}
         {viewer ? (
           <p className="font-medium text-base">
-            {m.auth_login_current_account({ account: viewer.email ?? m.auth_security_rezics_account() })}
+            {m.auth_login_current_account({ account: viewer.email ?? viewer.account_id })}
           </p>
         ) : null}
         {choice.kind === 'ready' && choice.mode === 'credentials' && choice.page.viewer.kind === 'signed-in' ? (
@@ -60,7 +62,15 @@ export function LoginAccountChoiceView({
         {choice.kind === 'ready' && choice.page.continuation.requires_sign_in ? (
           <p>{m.auth_login_sign_in_required()}</p>
         ) : null}
-        {pending ? <p>{passkeyPending ? m.auth_login_pending_passkey() : m.auth_login_pending_password()}</p> : null}
+        {pending ? (
+          <p>
+            {accountPending
+              ? m.auth_inventory_loading()
+              : passkeyPending
+                ? m.auth_login_pending_passkey()
+                : m.auth_login_pending_password()}
+          </p>
+        ) : null}
       </AuthNotice>
       {choice.kind === 'unavailable' ? <ErrorAlert>{m.auth_login_page_unavailable()}</ErrorAlert> : null}
       {choice.kind === 'unavailable' ? (

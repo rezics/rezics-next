@@ -89,6 +89,7 @@ import { PasswordChangeReturnView } from './password-change-return-view';
 type LoadState = 'loading' | 'ready' | 'signed-out' | 'failure';
 type OtherSessionsOperation = {
   kind: 'other-sessions';
+  all: boolean;
   target: OtherSessionsTarget;
   generation: number;
 } & (
@@ -873,7 +874,7 @@ function SecurityPageView({
     finishAction(target, result, current);
   }
 
-  function reviewOtherSessions() {
+  function reviewOtherSessions(all = false) {
     if (
       activeOperation.current ||
       renderGeneration !== authorityGeneration.current ||
@@ -882,13 +883,14 @@ function SecurityPageView({
       page.viewer.account_id !== activeAccount.current ||
       page.sessions.kind !== 'ready' ||
       page.sessions.truncated ||
-      !sessions.some((session) => !session.current) ||
+      (!all && !sessions.some((session) => !session.current)) ||
       !canAct(page.actions.revoke_other_sessions)
     )
       return;
     targetOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     updateOperation({
       kind: 'other-sessions',
+      all,
       phase: 'review',
       target: { accountId: page.viewer.account_id, sessionId: page.viewer.session_id },
       generation: authorityGeneration.current,
@@ -974,6 +976,27 @@ function SecurityPageView({
     updateOperation(attempt);
     setSessionNotice('');
     setSessionError('');
+    if (attempt.all) {
+      // This command clears the native cookie as well as retiring the account's sessions.
+      const response = await fetch('/sessions/revoke-all', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_session_id: attempt.target.sessionId }),
+        signal: AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(12000)]),
+      }).catch(() => null);
+      if (!sameOtherSessionsAuthority(attempt)) return;
+      updateOperation(null);
+      if (response?.status === 200) {
+        clearPrivateData('signed-out');
+        window.location.assign('/');
+      } else {
+        clearPrivateData('failure', m.auth_security_action_unverified());
+      }
+      return;
+    }
     const result = await performOtherSessionsAction(
       attempt.target,
       lifetime.current.signal,
@@ -1729,13 +1752,19 @@ function SecurityPageView({
                 {otherSessions?.phase === 'review' ? (
                   <SecurityActionReview
                     title={
-                      otherSessionsRequireStepUp ? m.auth_step_up_heading() : m.auth_security_other_sessions_review()
+                      otherSessionsRequireStepUp
+                        ? m.auth_step_up_heading()
+                        : otherSessions.all
+                          ? m.auth_security_all_sessions()
+                          : m.auth_security_other_sessions_review()
                     }
                     consequence={
                       <p>
                         {otherSessionsRequireStepUp
                           ? m.auth_security_other_sessions_step_up_consequence()
-                          : m.auth_security_other_sessions_consequence()}
+                          : otherSessions.all
+                            ? m.auth_security_all_sessions_help()
+                            : m.auth_security_other_sessions_consequence()}
                       </p>
                     }
                     confirmLabel={
@@ -1783,21 +1812,35 @@ function SecurityPageView({
                 >
                   {m.auth_inventory_reload()}
                 </Button>
-                {page?.sessions.kind === 'ready' && orderedSessions.some((session) => !session.current) ? (
+                {page?.sessions.kind === 'ready' ? (
                   <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-describedby={
-                        page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
-                      }
-                      disabled={
-                        operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                      }
-                      onClick={reviewOtherSessions}
-                    >
-                      {m.auth_security_other_sessions_action()}
-                    </Button>
+                    {!initial && !securitySource && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={
+                          operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                        }
+                        onClick={() => reviewOtherSessions(true)}
+                      >
+                        {m.auth_security_all_sessions()}
+                      </Button>
+                    )}
+                    {orderedSessions.some((session) => !session.current) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-describedby={
+                          page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
+                        }
+                        disabled={
+                          operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                        }
+                        onClick={() => reviewOtherSessions()}
+                      >
+                        {m.auth_security_other_sessions_action()}
+                      </Button>
+                    )}
                     <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
                   </>
                 ) : null}

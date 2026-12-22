@@ -4,7 +4,7 @@ import { account, click, onboard, pair, save, shown, title } from './actors.mjs'
 import { fixture } from './fixture.mjs';
 
 await fixture(async (ctx) => {
-  const { grants, submit } = ctx.access;
+  const { grants, submit, open, sessions } = ctx.access;
   const device = randomUUID();
   const login = (step, body) =>
     fetch(ctx.sync + '/v1/login/' + step, {
@@ -106,6 +106,30 @@ await fixture(async (ctx) => {
   const renewed = await (await redeem(fresh)).json();
   assert.equal((await get(renewed.token)).status, 200);
   console.info('Passed · hosted pairing, outage retry, grant replacement and delegated stream closure');
+
+  const generation = grants.get(account);
+  for (const revoke of ['account', 'product']) {
+    const session = open(account);
+    const connected = await start();
+    const waiting = await start();
+    await submit(account, connected.code, generation, session);
+    await submit(account, waiting.code, generation, session);
+    const { token } = await (await redeem(connected)).json();
+    const feed = await stream(token);
+    if (revoke === 'account') {
+      sessions.delete(session);
+      assert.equal((await redeem(waiting)).status, 401);
+      assert.equal((await submit(account, (await start()).code, generation, session)).status, 401);
+    } else {
+      assert.equal((await submit(account, undefined, generation, session)).status, 200);
+      assert.equal((await redeem(waiting)).status, 410);
+      assert.equal(sessions.get(session), account);
+    }
+    assert.equal((await get(token)).status, 401);
+    assert.equal((await get(renewed.token)).status, 200);
+    assert.equal((await feed.read()).done, true);
+  }
+  console.info('Passed · native revocation and product sign-out close only their own approvals and streams');
 
   // Signal while the service is awaiting Access. Its stream must close while
   // the pending ticket exchange still owns the writer lease and pairing pool.

@@ -250,6 +250,14 @@ and can continue or open the existing sign-in form to switch accounts. A `prompt
 interactive sign-in. The projection is advice only; `/authorize` and `/signin` still evaluate the current native
 session and request when used.
 
+**Add an account** retains the current login on a trusted browser and starts an empty sign-in
+form. Up to four retained accounts can appear alongside the active account. Selecting one always
+returns to review. Signing out a saved account revokes its original session. Continue rechecks the
+displayed account and destination before leaving the chooser. Vault's explicit account switch
+opens this chooser, while forced authentication and third-party prompts keep their credential checks.
+Security → Sessions offers **Sign out everywhere** after a fresh review. This ends the reviewed
+account's active sessions and hosted Vault access. Other accounts and offline copies survive.
+
 The page read accepts 4,096 UTF-8 query bytes and returns at most 16 KiB: two fixed method flags, at most one current
 viewer and one same-origin continuation, with one exact user-key identity read. It sends no credential inventory
 or entered email. Auth/Access failure offers Retry, never inferred sign-out or an empty method list.
@@ -1687,7 +1695,9 @@ the issuer origin. Production does not set `AUTH_ORIGIN`.
 
 Static frames make no service calls. Development forwarding streams without buffering: one Auth request per
 forwarded request. Auth pages make no kernel calls. Sign-in reads `POST /signin/page` once on entry/BFCache return
-or explicit Retry/Review. Switching adds no read; review never retries authentication. Password sign-in adds one
+or explicit Retry/Review and again before continuing as a displayed account. A browser with a
+current or retained login also reads `POST /signin/accounts` on chooser entry. Selecting, adding
+or signing out a saved login sends one command there and returns to review. A review never retries authentication. Password sign-in adds one
 `POST /signin` and navigation; passkey sign-in adds two Auth requests and navigation. No preparation token enters
 submission. Recovery and step-up each make one Auth request per submit. Successful sign-up makes one browser
 `POST /signup` and one browser `POST /signin`.

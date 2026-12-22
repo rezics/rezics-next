@@ -25,11 +25,11 @@ approval at `/auth/vault` on its own origin. Configure that origin as `VAULT_WEB
 and configure Sync's public origin as `VAULT_SYNC_ORIGIN` on Web. Use exact HTTPS origins without
 paths, user information or trailing slashes. HTTP loopback is for local fixtures only.
 Share a dedicated random 32-byte base64url `VAULT_PAIRING_SECRET` between Web and Sync.
-The browser sees no service credentials. Web sends the authenticated account subject, the current
-grant generation and the pairing code over this back channel. Sync must observe that same generation
-before accepting the approval.
+The browser sees no service credentials. Web sends the authenticated account subject, the native
+Account session ID from the signed ID token, the current grant generation and the pairing code over
+this back channel. Sync requires both the same grant and the same live Account session.
 
-For the hosted browser's own connection, `GET /auth/session` checks the active grant and returns
+For the hosted browser's own connection, `GET /auth/session` checks both authorities and returns
 the account and a session-bound CSRF token with caching disabled. After confirmation, the browser
 submits its own fresh code to the same-origin approval endpoint. A changed session invalidates the
 confirmation. Other servers and devices keep the manual code flow.
@@ -37,28 +37,39 @@ confirmation. Other servers and devices keep the manual code flow.
 Configure `VAULT_ACCESS_ORIGIN` and a separate random 32-byte base64url `VAULT_ACCESS_SECRET`
 on Web and Sync for the internal Access service. Use HTTPS for Access across hosts. On the
 private deployment network, Sync also accepts exactly `http://platform:8080` for
-`VAULT_ACCESS_ORIGIN`. Keep this traffic inside the isolated Docker network. Keep both server
-credentials out of clients and logs. Do not configure an OIDC issuer on hosted Sync. A missing
-or mixed hosted configuration blocks access. Use a fresh preview database for the approval
-and session schema.
+`VAULT_ACCESS_ORIGIN`. Set `VAULT_SESSION_ORIGIN` to Account's private HTTPS endpoint or exactly
+`http://account-api:8083` on that network. Use a separate random 32-byte base64url
+`VAULT_SESSION_SECRET` shared only by Account, Web and Sync. Keep private HTTP inside the
+isolated Docker network. Keep credentials, request bodies and session IDs out of logs.
+Do not configure an OIDC issuer on hosted Sync. Missing or mixed configuration blocks access.
+
+During a rollout with no paired devices, install Account first, Web second and Sync last.
+Keep hosted access paused during the transition. Existing generation columns store the grant
+and session ID together. Startup adds lookup indexes. Old unbound approvals cannot be redeemed.
 
 An unauthenticated start creates a challenge with no account authority. On approval, Sync posts
 only the account subject to `/internal/vault/access`. Access checks the active account and its
-direct Vault grant. Sync stores the returned generation with the approval and checks it again
-before the device can consume the ticket. Every authenticated operation checks the session's
-generation anew. Streams check before each later hint and every ten-second heartbeat, and close
-on denial or failure. The service never caches a successful decision across requests.
+direct Vault grant. In parallel Sync posts the subject and approving session ID to Account at
+`/internal/vault/session`. It checks both again at redemption and on every data request.
+Streams check both at open and every ten-second heartbeat. Data-free change hints between
+heartbeats also check the current grant and local device session. Denial or failure closes the stream.
+
+A browser sign-out or account switch calls `POST /v1/login/disconnect` with the pairing secret
+and exact subject, generation and native session ID. Sync removes pending approvals and issued
+sessions for that login, including devices enrolled before a Web restart. Other Account logins and
+other products keep their own authority. Revoking the native login through Account Security also
+ends those devices' hosted access. Neither operation erases encrypted copies or unlocks a profile.
 
 Revocation, expiry or an inactive account stops hosted sync. A new grant cannot revive an
 existing approval or session. HTTP 401 tells the device to pair again. A failed or unavailable
-Access check, including the operator's emergency stop, returns 503. Retry the same ticket if
+Account or Access check, including the operator's emergency stop, returns 503. Retry the same ticket if
 it is still valid. Sign-out remains available. An operator can suspend hosted access by disabling
 `VAULT_ACCESS_ENABLED` at Access, independently of any Vault client or Sync rollout. This
 suspension alone does not rotate grants. Resume only after verifying account and grant state.
 
 ## Self-hosted OpenID Connect
 
-Leave all four hosted settings unset. Register a confidential authorization-code client
+Leave all six hosted settings unset. Register a confidential authorization-code client
 using PKCE S256 and client_secret_basic. Set `VAULT_ISSUER` to the HTTPS discovery issuer,
 `VAULT_CLIENT_ID`, `VAULT_CLIENT_SECRET` and `VAULT_REDIRECT_URI` to the exact registered values.
 Use the public Vault service origin with path `/v1/login/callback` for the redirect URI.

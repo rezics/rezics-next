@@ -6,6 +6,7 @@ import { readJsonBounded } from './private-auth-json';
 export type SignInPageViewer = { kind: 'signed-out' } | { kind: 'signed-in'; account_id: string; email: string | null };
 
 export type SignInPage = {
+  chooser?: boolean;
   methods: { password: boolean; passkey: boolean };
   viewer: SignInPageViewer;
   continuation: { href: string; requires_sign_in: boolean };
@@ -65,7 +66,7 @@ export async function loadSignInPage(query: string, origin: string, caller?: Abo
           actual.startsWith('/developers?'))
       )
         return null;
-      return page;
+      return response.headers.get('X-Rezics-Account-Chooser') === '1' ? { ...page, chooser: true } : page;
     }, caller);
     return page ? { kind: 'ready', page } : { kind: 'unavailable' };
   } catch {

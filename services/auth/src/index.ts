@@ -244,6 +244,8 @@ export interface AuthServiceOptions {
   clock?: () => Date;
   /** The production host admits only clients present in this deployment, even after a restart. */
   installedWebClients?: Readonly<{ vault: boolean; website: boolean }>;
+  /** Dedicated bearer for the private, read-only Vault session check. */
+  vaultSessionSecret?: string;
   /** Trusted mounted x-action catalogue, supplied by production composition. */
   siteActions?: ReadonlyMap<string, { anonymous: boolean; replay?: 'self-account-read' }>;
   recoveryDelivery?: {
