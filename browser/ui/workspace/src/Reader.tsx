@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Ban, BookOpen, Cpu, Plus, Send, X } from "lucide-react"
+import { ArrowUpRight, Ban, BookOpen, Cpu, Plus, Send, Star, X } from "lucide-react"
 import { capturePage, confirmPage, pageUrl, permissionFor, type Excerpt } from "../../agent/page"
 import { answer, endpoint, localGrant, models } from "../../agent/ollama"
 import { errorText, type Workspace } from "./library"
 import { Workflows } from "./Workflows"
+import { ReviewSources } from "./ReviewSources"
+import { saveSources } from "./store"
 
 const prompts = [
   ["Summarize", "Summarize the key points of each source."],
@@ -19,6 +21,9 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
   const [model, choose] = useState("")
   const [excerpts, preview] = useState<Excerpt[]>()
   const [reply, result] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const approval = useRef<AbortController | undefined>(undefined)
   const [failure, fail] = useState("")
   const [busy, status] = useState("")
   const pending = useRef<AbortController | undefined>(undefined)
@@ -37,6 +42,9 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
   }
 
   function reset(message = "") {
+    approval.current?.abort()
+    setSaving(false)
+    setSaved(false)
     pending.current?.abort()
     pending.current = undefined
     preview(undefined)
@@ -56,6 +64,8 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
   }, [])
   useEffect(() => {
     if (!excerpts) return
+    const controller = new AbortController()
+    approval.current = controller
     const includes = (id: number) => excerpts.some(e => e.tabId === id)
     const changed = (id: number, change: chrome.tabs.OnUpdatedInfo) => {
       if (includes(id) && (change.status === "loading" || change.url || change.discarded))
@@ -67,6 +77,7 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
     chrome.tabs.onRemoved.addListener(closed)
     chrome.tabs.onDetached.addListener(closed)
     return () => {
+      controller.abort()
       clearTimeout(timer)
       chrome.tabs.onUpdated.removeListener(changed)
       chrome.tabs.onRemoved.removeListener(closed)
@@ -186,13 +197,24 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
           <button className="primary" disabled={!ready || !!busy}>
             {excerpts ? <><Send />Send to {model}</> : <><BookOpen />Preview text</>}
           </button>}
+        {excerpts && <button type="button" disabled={!!busy} onClick={() => setSaving(true)}>
+          <Star />Save sources
+        </button>}
         {(busy || excerpts) && <button className="danger" type="button" onClick={() => reset()}>
           <Ban />{busy ? "Stop" : "Clear"}
         </button>}
       </div>
+      {saved && <div role="status">Links saved. Open the workspace switcher to find them.</div>}
       {reply && <div aria-live="polite"><strong>Answer from <bdi>{model}</bdi></strong>
         <pre className="agent-excerpt">{reply}</pre>
       </div>}
     </form>
+    {saving && excerpts && !busy && <ReviewSources urls={[...new Set(excerpts.map(e => e.url))]}
+      close={() => setSaving(false)} save={async (name, links) => {
+        const signal = approval.current?.signal
+        if (!signal) throw new Error("Review the sources again.")
+        await saveSources(name, links, () => signal.throwIfAborted())
+        if (!signal.aborted) setSaved(true)
+      }} />}
   </section>
 }

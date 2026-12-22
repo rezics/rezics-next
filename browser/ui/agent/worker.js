@@ -1,7 +1,8 @@
 import { capturePage, confirmPage, pageUrl } from './page'
+import { saveSources, sourceLinks } from '../workspace/src/store'
 
 // The native bridge only requests work. Approval and disclosure belong to the
-// top-level workspace. A stopped worker loses its port, grants and pending data.
+// top-level workspace. A stopped worker loses its port, approvals and pending data.
 const storageReady = chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
 const tasks = new Map()
 let port
@@ -14,14 +15,21 @@ function log(task, status, event) {
   task.generation++
 }
 
-function finish(task, error, text) {
+function finish(task, error, text, committed = false) {
   if (['complete', 'stopped'].includes(task.status)) return
+  // Once local storage has accepted a write, disconnecting can't roll it back.
+  if (task.status === 'saving' && !committed) {
+    task.detached = true
+    return
+  }
   clearTimeout(task.timer)
-  log(task, error ? 'stopped' : 'complete', error || 'Shared the reviewed text')
+  const saving = task.kind === 'save_sources'
+  log(task, error ? 'stopped' : 'complete', error || (saving ? 'Saved approved links' : 'Shared the reviewed text'))
   task.preview = undefined
-  task.title = 'Read ' + task.origin
+  task.title = saving ? 'Save sources' : 'Read ' + task.origin
   delete task.url
-  if (connected) port.postMessage({ id: task.id, error, text })
+  delete task.urls
+  if (connected && !task.detached) port.postMessage({ id: task.id, error, text })
 }
 
 function receive(message) {
@@ -31,14 +39,21 @@ function receive(message) {
   }
   const { id } = message
   if (message.type === 'cancel' && tasks.has(id)) return finish(tasks.get(id), 'Request cancelled')
-  if (!connected || message.type !== 'read' || tasks.has(id)) return
-  const url = pageUrl(message.url)
-  if (!url) {
-    port.postMessage({ id, error: 'Use a standard HTTPS URL without credentials, query or fragment.' })
-    return
-  }
-  const task = { id, origin: url.origin, url: url.href, title: 'Open ' + url.href, events: [], generation: 0 }
-  log(task, 'waiting', 'Requested a single page')
+  if (!connected || tasks.has(id)) return
+  const task = { id, kind: message.type, events: [], generation: 0, expires: Date.now() + 285000 }
+  if (task.kind === 'read') {
+    const url = pageUrl(message.url)
+    if (!url) return port.postMessage({ id, error: 'Use a standard HTTPS URL without credentials, query or fragment.' })
+    task.origin = url.origin
+    task.url = url.href
+    task.title = 'Open ' + url.href
+    log(task, 'waiting', 'Requested a single page')
+  } else if (task.kind === 'save_sources') {
+    try { task.urls = sourceLinks(message.urls) }
+    catch { return port.postMessage({ id, error: 'Invalid or duplicate source links.' }) }
+    task.title = 'Save sources to a new workspace'
+    log(task, 'waiting', 'Proposed links for local review')
+  } else return
   task.timer = setTimeout(() => finish(task, 'Approval expired'), 285000)
   tasks.set(id, task)
   while (tasks.size > 32) {
@@ -56,6 +71,7 @@ async function connect() {
   port = bridge
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
+      if (port !== bridge) return reject(Error('Connection cancelled.'))
       if (connected) return
       bridge.disconnect()
       port = undefined
@@ -114,12 +130,36 @@ chrome.tabs.onRemoved.addListener(id => {
 })
 chrome.permissions.onRemoved.addListener(({ origins }) => {
   if (origins?.length) for (const task of tasks.values())
-    if (origins.includes(task.origin + '/*')) finish(task, 'Site access revoked')
+    if (task.kind === 'read' && origins.includes(task.origin + '/*')) finish(task, 'Site access revoked')
 })
 
-async function handle({method, id}) {
+async function approveSources(task, name, urls) {
+  const version = task.generation
+  const links = sourceLinks(urls)
+  if (typeof name !== 'string' || links.some((link, i) => link !== urls[i] || !task.urls.includes(link)))
+    throw Error('Review the proposed links again.')
+  await storageReady
+  let committing = false
+  try {
+    await saveSources(name.trim(), links, () => {
+      if (!connected || tasks.get(task.id) !== task || task.generation !== version ||
+          task.status !== 'waiting' || Date.now() >= task.expires) throw Error('This approval is no longer valid.')
+      committing = true
+      clearTimeout(task.timer)
+      log(task, 'saving', 'Saving approved links')
+      delete task.urls
+    })
+  } catch (error) {
+    if (committing) finish(task, 'Could not save the approved links', undefined, true)
+    throw error
+  }
+  finish(task, undefined, 'The approved links were saved in a new workspace.', true)
+}
+
+async function handle({method, id, name, urls}, sender) {
   if (method === 'tasks.list') return {connected, tasks: [...tasks.values()].reverse().map(
-    ({id, title, status, origin, tabId, events, preview}) => ({id, title, status, origin, tabId, events, preview:preview?.text})
+    ({id, kind, title, status, origin, urls, tabId, events, preview}) =>
+      ({id, kind, title, status, origin, urls, tabId, events, preview:preview?.text})
   )}
   if (method === 'tasks.disconnect') {
     const bridge = port
@@ -134,9 +174,14 @@ async function handle({method, id}) {
     return {ok:true}
   }
   const task = tasks.get(id)
-  if (!task || !connected) throw Error('The request is no longer available.')
+  if (!task || !connected || task.status === 'saving' || Date.now() >= task.expires)
+    throw Error('The request is no longer available.')
   if (method === 'tasks.stop') finish(task, 'Declined by user')
-  else if (method === 'tasks.pause' && task.status === 'active') log(task, 'paused', 'User took control')
+  else if (task.kind === 'save_sources') {
+    if (method !== 'tasks.save' || task.status !== 'waiting' || sender.tab.active !== true)
+      throw Error('Review this request in the active workspace tab.')
+    await approveSources(task, name, urls)
+  } else if (method === 'tasks.pause' && task.status === 'active') log(task, 'paused', 'User took control')
   else if ((method === 'tasks.approve' && task.status === 'waiting') ||
            (method === 'tasks.resume' && task.status === 'paused' && !task.preview) ||
            (method === 'tasks.share' && task.status === 'paused' && task.preview)) {
@@ -172,6 +217,6 @@ async function handle({method, id}) {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab ||
       sender.url !== chrome.runtime.getURL('index.html') || sender.tab.incognito) return
-  handle(message).then(reply, error => reply({ok:false, error:error.message}))
+  handle(message, sender).then(reply, error => reply({ok:false, error:error.message}))
   return true
 })

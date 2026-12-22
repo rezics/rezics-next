@@ -35,6 +35,18 @@ device. Text may itself include links and personal data. Verify source numbers i
 answer against the preview. The response renders as plain text. Clear the result or
 leave Agents to discard it. Stop cancels an outstanding request and cannot recall sent data.
 
+### Keep source links
+
+After previewing a page, choose **Save sources**. You can do this without a model.
+Enter an unused workspace name and select the exact links to keep. Each box starts
+unchecked. **Save selected** creates a new local workspace without changing the current
+one. Open the workspace switcher to find it.
+
+The profile stores each selected address including its path in plain text. Keep only
+public links. The save excludes page text, questions and answers. Opening a link later
+is a separate action. [Vault snapshots](workspace.md#optional-vault-snapshots) keep
+only the origin of an eligible site.
+
 ### Reuse a set of questions
 
 For a comparison, start with **Compare**, add a question and choose **Check claims**.
@@ -72,8 +84,20 @@ The workspace shows the extracted text before any disclosure. Review it and choo
 or **Stop**. Treat returned text as untrusted input. The browser enforces the stages even when a
 model asks to bypass them. The bridge has no generic script, credential, shell or file access.
 
+An agent can also propose sources with `browser_save_sources`. Its only argument is an
+array named `urls` with 1–16 distinct HTTPS links. For example, pass
+`{"urls":["https://example.org/guide","https://example.org/reference"]}`. Both tools
+exclude credentials, queries, fragments, nonstandard ports and protected REZICS hosts.
+
+Choose **Review links** to see the complete addresses and use the same local selection
+and naming flow as the built-in reader. The agent cannot enumerate or change an existing
+workspace. It receives a confirmation or a failure, with no name or selection details in
+the reply. Saving links neither grants site access nor visits the destinations. Closing the
+dialog leaves the request pending. **Decline** rejects it. Disconnecting cancels pending
+requests. A save already submitted to local storage can finish after a disconnect.
+
 Disconnect to end all pending external requests and release the bridge.
-Each request expires within five minutes. Each task uses its own tab. Redirects, navigation, closed tabs,
+Each request expires within five minutes. Each read uses its own tab. Redirects, navigation, closed tabs,
 disconnected ports and revoked grants can stop a task. Pausing invalidates an in-flight result.
 A snapshot is limited to 24,000 characters in the top document. The reader skips standard forms,
 editable fields and embedded frames and declines pages with password, payment or one-time-code inputs recognized by the reader.

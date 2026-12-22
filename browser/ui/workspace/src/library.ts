@@ -1,27 +1,16 @@
 import { useEffect, useState } from "react"
-import { type Connection, isProtocol } from "../../remote/catalog"
+import { isProtocol } from "../../remote/catalog"
 import { validateSnapshot, vaultPage, type Snapshot } from "../../../../apps/vault/src/browser-workspace-snapshot"
-
-type Saved = { id: string; name: string }
-export type Site = Saved & { kind: "site"; url: string }
-export type Server = Saved & Connection
-export type Local = Saved & { kind: "file" | "directory" }
-export type Item = Site | Server | Local
-export type Workflow = Saved & { questions: string[] }
-export type Workspace = Saved & { items: Item[]; workflows?: Workflow[] }
-type Library = { current: string; spaces: Workspace[] }
+import {
+  edit, initial, key, readLibrary, workspace, writeSpace,
+  type Item, type Library, type Local, type Server,
+} from "./store"
+export { readLibrary, type Item, type Local, type Server, type Site, type Workflow, type Workspace } from "./store"
 
 export const isLocal = (item: Item): item is Local => item.kind === "directory" || item.kind === "file"
 export const isServer = (item: Item): item is Server => isProtocol(item.kind)
 export const errorText = (e: unknown) => e instanceof Error ? e.message : "This action could not be completed."
 export type Run = (action: () => Promise<unknown>) => void
-
-const key = "workspaceLibrary"
-const initial: Library = { current: "personal", spaces: [{ id: "personal", name: "Personal", items: [] }] }
-
-export async function readLibrary(): Promise<Library> {
-  return (await chrome.storage.local.get<{ [key]?: Library }>(key))[key] ?? structuredClone(initial)
-}
 
 export function useLibrary() {
   const [library, setLibrary] = useState<Library>()
@@ -42,21 +31,6 @@ export function useLibrary() {
     return () => chrome.storage.local.onChanged.removeListener(changed)
   }, [])
   return { library, error }
-}
-
-// Every new tab can edit the same profile. Apply changes to the latest copy under one lock.
-function edit(change: (data: Library) => void) {
-  return navigator.locks.request(key, async () => {
-    const data = await readLibrary()
-    change(data)
-    await chrome.storage.local.set({ [key]: data })
-  })
-}
-
-function workspace(data: Library, id: string) {
-  const found = data.spaces.find(s => s.id === id)
-  if (!found) throw new Error("This workspace was removed in another tab.")
-  return found
 }
 
 export function selectSpace(id: string) {
@@ -99,19 +73,6 @@ export function importSpace(name: string, snapshot: Snapshot) {
     return { id, name: resource.host, kind: resource.kind, host: resource.host, port: resource.port }
   })
   return writeSpace(name.trim(), undefined, items)
-}
-
-function writeSpace(name: string, id?: string, items: Item[] = []) {
-  return edit(data => {
-    if (!name) throw new Error("Enter a workspace name.")
-    if (data.spaces.some(s => s.name.toLowerCase() === name.toLowerCase() && s.id !== id))
-      throw new Error("That workspace name is already in use.")
-    if (id) workspace(data, id).name = name
-    else {
-      data.current = crypto.randomUUID()
-      data.spaces.push({ id: data.current, name, items })
-    }
-  })
 }
 
 export async function removeSpace(id: string) {

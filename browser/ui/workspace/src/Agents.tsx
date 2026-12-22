@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from "lucide-react"
 import { Reader } from "./Reader"
+import { ReviewSources } from "./ReviewSources"
 import { permissionFor } from "../../agent/page"
 import { errorText, type Workspace } from "./library"
 
 type Task = {
   id: string
   title: string
-  status: "waiting" | "active" | "paused" | "stopped" | "complete"
-  origin: string
+  status: "waiting" | "active" | "paused" | "saving" | "stopped" | "complete"
   tabId?: number
   events: string[]
   preview?: string
-}
+} & ({ kind: "read"; origin: string } | { kind: "save_sources"; urls?: string[] })
 
 type Action = "share" | "approve" | "stop" | "pause" | "resume" | "connect" | "disconnect"
 type Result = { ok: boolean; error?: string }
@@ -63,6 +63,8 @@ export function Agents({ state, tabs, space }: {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const [failure, setFailure] = useState("")
+  const [review, setReview] = useState<string>()
+  const proposal = tasks.find(task => task.id === review && task.status === "waiting")
 
   async function act(operation: () => Promise<void>) {
     setBusy(true)
@@ -77,7 +79,7 @@ export function Agents({ state, tabs, space }: {
   }
 
   async function send(action: Action, task?: Task, takeOver = false) {
-    if ((action === "approve" || action === "resume") && task) {
+    if ((action === "approve" || action === "resume") && task?.kind === "read") {
       const origins = [permissionFor(task.origin)]
       if (!await chrome.permissions.request({ origins }))
         throw new Error("Site access was declined. The task was not started.")
@@ -101,7 +103,7 @@ export function Agents({ state, tabs, space }: {
         <button className="primary" disabled={busy} onClick={() => act(() => send(connected ? "disconnect" : "connect"))}><Cable />{connected ? "Disconnect" : "Connect"}</button>
       </div>
     </div>
-    <p>Connect to the local bridge to receive task requests. Each task needs your approval to read page text.</p>
+    <p>Connect to the local bridge to receive requests. Sharing page text and saving links require separate approvals.</p>
     {message && <p role="status">{message}</p>}
     {failure && <p role="alert">{failure}</p>}
     {error && <p role="alert">Could not refresh tasks. {error}</p>}
@@ -115,8 +117,11 @@ export function Agents({ state, tabs, space }: {
           <h3><bdi>{task.title}</bdi></h3>
           <span data-status={task.status} className="status">{task.status}</span>
         </div>
-        <code>{task.origin}</code>
-        {(waiting || paused) && <p>
+        {task.kind === "read" && <code>{task.origin}</code>}
+        {task.kind === "save_sources" && waiting && <p>
+          Review {task.urls?.length} proposed {task.urls?.length === 1 ? "link" : "links"}. Saving grants no site access.
+        </p>}
+        {task.kind === "read" && (waiting || paused) && <p>
           Review one page locally before sharing any text with the requesting agent. Chrome grants the workspace
           access to this HTTPS host across ports until you revoke it.
         </p>}
@@ -129,7 +134,9 @@ export function Agents({ state, tabs, space }: {
           <ol>{task.events.map((event, i) => <li key={i}><bdi>{event}</bdi></li>)}</ol>
         </details>}
         {(active || waiting || paused) && <div className="actions">
-          {(waiting || paused) && <button className="primary" disabled={busy || !!error}
+          {waiting && task.kind === "save_sources" && <button className="primary" disabled={busy || !!error}
+            onClick={() => setReview(task.id)}><ShieldCheck />Review links</button>}
+          {task.kind === "read" && (waiting || paused) && <button className="primary" disabled={busy || !!error}
             onClick={() => act(() => send(task.preview ? "share" : waiting ? "approve" : "resume", task))}>
             {waiting ? <ShieldCheck /> : <Play />}{task.preview ? "Share this text" : waiting ? "Open for review" : "Resume"}
           </button>}
@@ -142,6 +149,14 @@ export function Agents({ state, tabs, space }: {
         </div>}
       </article>
     })}
+    {proposal?.kind === "save_sources" && proposal.urls && connected && !error &&
+      <ReviewSources key={proposal.id} urls={proposal.urls} external close={() => setReview(undefined)}
+        save={async (name, urls) => {
+          const result: Result = await chrome.runtime.sendMessage({ method: "tasks.save", id: proposal.id, name, urls })
+          void refresh()
+          if (!result?.ok) throw new Error(result?.error ?? "Check your workspaces before trying again.")
+          setMessage("Links saved. Open the workspace switcher to find them.")
+        }} />}
     {granted.length > 0 && <section>
       <h2>Granted sites</h2>
       {granted.map(origin => <div key={origin} className="section-head">
