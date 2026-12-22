@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Check, KeyRound } from "lucide-react"
+import { KeyRound } from "lucide-react"
 import {
   additions, delivery, describe, maxDestinations, project, received, requireGesture, reviewRequest, snapshotOf, transferPage,
   trustedPage, validateSnapshot, vaultId, workspacePage, type Destination, type Direction, type Snapshot,
@@ -163,16 +163,20 @@ export function WorkspaceTransfer({ space, direction, close }: {
       </> : saving ? <>
         {updating && <p>Choose the complete list for the next revision. Review additions and removals in Vault before saving.</p>}
         <p>Select up to {maxDestinations} destinations. Check that these hosts are safe to share. HTTPS links become site home pages. Links with queries or fragments and local files are excluded.</p>
-        {resources.length ? <div className="choices">
-          {resources.map(resource => {
-            const active = selected.includes(resource)
-            return <button key={describe(resource)} type="button" aria-pressed={active}
-              disabled={working || (!active && selected.length >= maxDestinations)}
-              onClick={() => setSelected(active ? selected.filter(r => r !== resource) : [...selected, resource])}>
-              <bdi>{describe(resource)}</bdi>{active && <Check />}
-            </button>
-          })}
-        </div> : <p>No eligible destinations. Pin an HTTPS site or add a server first.</p>}
+        {resources.length ? <>
+          <strong role="status">{selected.length} of {resources.length} selected</strong>
+          <div className="source-links">
+            {resources.map(resource => {
+              const active = selected.includes(resource)
+              return <label key={describe(resource)}>
+                <input type="checkbox" checked={active}
+                  disabled={working || (!active && selected.length >= maxDestinations)}
+                  onChange={event => setSelected(event.target.checked ? [...selected, resource] : selected.filter(r => r !== resource))} />
+                <bdi dir="ltr">{describe(resource)}</bdi>
+              </label>
+            })}
+          </div>
+        </> : <p>No eligible destinations. Pin an HTTPS site or add a server first.</p>}
       </> : <p>Choose a saved snapshot in Vault. Review it here before creating a workspace or adding missing links. No destination opens automatically.</p>}
     {error && <p role="alert">{error}</p>}
     <footer className="actions">
