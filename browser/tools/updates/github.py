@@ -2,10 +2,11 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 
-from check import PLATFORMS, ROOT, TAGS, version
+from check import PLATFORMS, ROOT, TAGS, fetch, version
 
 MARKER = "<!-- rezics-next:browser:chromium-stable -->"
 COMPONENTS = "<!-- rezics-next:browser:components -->"
@@ -142,6 +143,48 @@ Leave progress in comments. Another failed run updates this description.
 """)
 
 
+def native(report):
+    source, upstream, tag = report["source"], report["upstream"], report["tag"]
+    target, outcome = report["target"], report["outcome"]
+    if target not in ("linux", "win", "mac", "android") or outcome not in (
+        "sync", "patches", "components", "generation", "compilation", "hosts", "archive", "built",
+    ):
+        raise ValueError("Invalid native build report")
+    version(tag)
+    if not all(re.fullmatch("[a-f0-9]{40}", sha) for sha in (source, upstream)):
+        raise ValueError("Expected full commit IDs")
+    if source != BASE and api(f"compare/{source}...{BASE}?per_page=1")["status"] != "ahead":
+        raise ValueError("The reported source is outside the published dev history")
+    if fetch(f"{TAGS}{tag}?format=JSON")["commit"] != upstream:
+        raise ValueError("Reported revision does not match the upstream tag")
+    print(f"Builder reported {target} {tag} ({upstream}) on {source}: {outcome}")
+    marker = f"<!-- rezics-next:browser:native:{target}:{tag} -->"
+    issues = open_issues()
+    if number := issues.get(marker):
+        body = api(f"issues/{number}")["body"]
+        previous = re.search(r"^Product commit `([a-f0-9]{40})`", body, re.M)
+        if not previous:
+            raise ValueError("Preserve the manually edited issue for review")
+        prior = previous.group(1)
+        if prior != source and api(f"compare/{prior}...{source}?per_page=1")["status"] != "ahead":
+            raise ValueError("A newer or unrelated build owns the issue")
+    if outcome == "built":
+        return publish(issues, marker)
+    android = " --android" if target == "android" else ""
+    publish(issues, marker, f"REZICS Browser {target} build blocked on Chromium {tag} during {outcome}",
+            f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
+
+A dedicated builder [reported]({RUN}) a failure during **{outcome}**. This report contains no compiler log.
+Use a clean checkout of the product commit on a suitable host with the
+[build prerequisites]({URL}/blob/{source}/browser/README.md).
+Run `python3 browser/tools/candidate.py --version {tag}{android}`.
+
+Inspect the first failing operation on the builder. Preserve any local edits and repair the owning module.
+Run the same command with `--report` after publishing the fix on dev. Only a successful archive
+for this target and tag can automatically close this issue. Record progress in comments.
+""")
+
+
 def track(report):
     issues = open_issues()
     if COMPONENTS in issues:
@@ -182,5 +225,5 @@ Leave progress in comments. The next failed attempt replaces this description.
 if __name__ == "__main__":
     if REPO != "rezics/rezics-next" or os.environ["GITHUB_REF"] != "refs/heads/dev":
         raise RuntimeError("Only the dev workflow may publish updates")
-    action = {"propose": propose, "track": track, "components": components}[sys.argv[1]]
+    action = {"propose": propose, "track": track, "components": components, "native": native}[sys.argv[1]]
     action(json.loads(os.environ["REPORT"] or "{}"))

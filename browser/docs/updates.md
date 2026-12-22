@@ -48,6 +48,42 @@ log and reproduction commands. A later successful matrix closes it. A successful
 check alone leaves it open. A cancelled workflow may need a fresh manual dispatch.
 Full native Chromium builds still require dedicated storage and platform dependencies.
 
+## Dedicated builders
+
+Use a clean checkout of an approved `dev` commit on each build host. Install the
+[prerequisites](../README.md) and prepare the Vault dependencies before building. Set
+`REZICS_BROWSER_WORK` to dedicated storage for that builder. Keep the pinned developer
+checkout separate. Run one job per directory. Do not attach a personal workstation as a
+[public Actions runner](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
+
+```sh
+python3 browser/tools/candidate.py --jobs 12
+python3 browser/tools/candidate.py --android --jobs 6
+```
+
+The command uses the same Stable discovery and patch check as the scheduled workflow.
+It exits without compiling if there is no newer candidate. It fetches the verified tag,
+checks the upstream commit before dependency hooks, builds and archives the result locally.
+It never checks out a PR branch or edits the repository pin. To reproduce a particular
+build, append `--version <four-part-tag>`. This explicitly selects that upstream tag
+without consulting release feeds. Keep a build log on the host.
+
+Add `--report` on a trusted builder to send the outcome through the GitHub CLI.
+The CLI needs permission to dispatch the
+[report workflow](../../.github/workflows/browser-native-result.yml) on `dev`.
+Use a dedicated environment without personal data or signing material. The command
+removes GitHub token environment variables from build subprocesses. This does not isolate
+the machine's credential store from build code. Only run trusted sources.
+
+The workflow accepts a platform, tag, upstream and product commits and either the failed
+stage or a successful archive report. It checks the product revision against published
+`dev` history and the upstream revision against the tag. Each platform and tag has
+its own issue. A report from an older product revision cannot close a newer failure.
+The bot receives no local logs, filenames or binaries. Release approval and independent
+verification are separate decisions. Dispatch is asynchronous. Inspect the
+returned run for tracker failures. Cancellations and modified checkouts do not report
+success. Discovery failures remain with Chromium Stable.
+
 ## Review a candidate
 
 On success, the updater creates a pin-only commit on `codex/browser-chromium-<version>` and opens a

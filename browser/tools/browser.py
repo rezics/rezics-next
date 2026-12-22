@@ -148,23 +148,34 @@ def install(src):
         (stage / "signature").write_text(signature(src))
 
 
-def sync(src, android):
+def sync(src, android, pin=PIN, expected=None, stage=print):
     bootstrap()
     target = src.parent
     target.mkdir(exist_ok=True)
     if src.exists():
         revert(src)
     else:
-        run("git", "clone", "--no-tags", "--branch", PIN, "--single-branch", "--depth=1",
+        run("git", "clone", "--no-tags", "--branch", pin, "--single-branch", "--depth=1",
             UPSTREAM + ".git", src, cwd=target)
-    git(src, "fetch", "--depth=1", "--no-tags", "origin", "refs/tags/" + PIN)
+    git(src, "fetch", "--depth=1", "--no-tags", "origin", "refs/tags/" + pin)
     git(src, "checkout", "--detach", "FETCH_HEAD")
     revision = git(src, "rev-parse", "HEAD")
+    if expected is not None and revision != expected:
+        raise RuntimeError("The fetched Chromium tag differs from the verified candidate")
     config = {"name": "src", "url": UPSTREAM + ".git", "managed": False, "custom_deps": {}, "custom_vars": {}}
     (target / ".gclient").write_text(f"solutions = [{config!r}]\n" + ("target_os = ['android']\n" if android else ""))
+    (target / "synced").unlink(missing_ok=True)
     tool("gclient", "sync", "--no-history", "--revision", "src@" + revision, "--jobs", "8", cwd=target)
-    (target / "synced").write_text(f"{PIN} {revision}\n")
+    (target / "synced").write_text(f"{pin} {revision}\n")
+    stage("patches")
     install(src)
+
+
+def prepare(android):
+    WORK.mkdir(parents=True, exist_ok=True)
+    os.environ.update(PATH=str(DEPOT) + os.pathsep + os.environ["PATH"], DEPOT_TOOLS_UPDATE="0",
+                      DEPOT_TOOLS_WIN_TOOLCHAIN="0")
+    return WORK / ("android" if android else "chromium") / "src"
 
 
 def main():
@@ -185,10 +196,7 @@ def main():
         parser.error("Only build supports --archive")
     if args.jobs < 1:
         parser.error("Use at least one build job")
-    WORK.mkdir(parents=True, exist_ok=True)
-    os.environ.update(PATH=str(DEPOT) + os.pathsep + os.environ["PATH"], DEPOT_TOOLS_UPDATE="0",
-                      DEPOT_TOOLS_WIN_TOOLCHAIN="0")
-    src = WORK / ("android" if args.android else "chromium") / "src"
+    src = prepare(args.android)
     if args.command == "check":
         return check(args.version)
     if args.command == "sync":
@@ -199,33 +207,44 @@ def main():
         return components(WORK / "components", args.android)
     if args.command == "hosts":
         return hosts(WORK / "hosts")
+    build(src, args, PIN)
+
+
+def build(src, args, pin, expected=None, stage=print):
     revision = git(src, "rev-parse", "HEAD")
-    if (src.parent / "synced").read_text().strip() != f"{PIN} {revision}":
-        parser.error("Pin changed. Run sync for this platform first.")
+    if ((expected is not None and revision != expected) or
+            (src.parent / "synced").read_text().strip() != f"{pin} {revision}"):
+        raise RuntimeError("Pin changed. Run sync for this platform first.")
     if args.archive:
         source_revision = git(REPO, "rev-parse", "HEAD")
         modified = bool(git(REPO, "status", "--porcelain"))
+    stage("patches")
     install(src)
     if args.command == "patch":
         return
+    stage("components")
     components(src / "chrome/browser/resources/rezics", args.android)
     out = "out/Rezics"
     gn_args = (ROOT / "config/common.gn").read_text()
     if args.android:
         gn_args += (ROOT / "config/android.gn").read_text()
+    stage("generation")
     tool("gn", "gen", out, "--args=" + gn_args, "--fail-on-unused-args", cwd=src)
     targets = ["chrome_public_apk" if args.android else "chrome"]
     if not args.android and sys.platform == "linux":
         targets.append("chrome_sandbox")
+    stage("compilation")
     tool("autoninja", "-C", out, "-j", args.jobs, *targets, cwd=src)
     if not args.android:
+        stage("hosts")
         dest = src / out
         if MAC:
             dest = dest / MAC_APP / "Contents/MacOS"
         hosts(dest)
     if args.archive:
+        stage("archive")
         modified = modified or git(REPO, "rev-parse", "HEAD") != source_revision or bool(git(REPO, "status", "--porcelain"))
-        archive(WORK, src, src / out, args.android, PIN, revision, source_revision, modified)
+        archive(WORK, src, src / out, args.android, pin, revision, source_revision, modified)
 
 
 if __name__ == "__main__":

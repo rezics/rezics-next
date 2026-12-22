@@ -1,0 +1,45 @@
+name: Browser native build report
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        required: true
+        options: [linux, win, mac, android]
+      tag:
+        type: string
+        required: true
+      upstream:
+        type: string
+        required: true
+      source:
+        type: string
+        required: true
+      outcome:
+        type: choice
+        required: true
+        options: [sync, patches, components, generation, compilation, hosts, archive, built]
+
+permissions: {}
+concurrency:
+  group: browser-native-${{ inputs.target }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  track:
+    if: github.repository == 'rezics/rezics-next' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: browser
+      - run: python3 browser/tools/updates/github.py native
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ toJSON(inputs) }}
