@@ -74,11 +74,11 @@ export function CommandBar({ commands, run, ask }: { commands: Command[]; run: R
       autoComplete="off" spellCheck={false} autoCapitalize="none" aria-expanded={visible}
       aria-controls={visible ? "results" : undefined}
       aria-activedescendant={visible && selected >= 0 ? "result-" + selected : undefined}
-      placeholder="Search, enter a URL or type > for commands" onFocus={() => setFocused(true)}
+      placeholder="Search or enter a URL" title="Type > for commands" onFocus={() => setFocused(true)}
       onChange={e => { e.currentTarget.setCustomValidity(""); setQuery(e.currentTarget.value); setIndex(0) }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) return
-        if (e.key === "Escape") { setQuery(""); input.current?.blur() }
+        if (e.key === "Escape") { e.currentTarget.setCustomValidity(""); setQuery(""); input.current?.blur() }
         if (!visible) return
         if (e.key === "Enter") { e.preventDefault(); choose(choices[selected]) }
         if (choices.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -88,7 +88,11 @@ export function CommandBar({ commands, run, ask }: { commands: Command[]; run: R
           document.getElementById("result-" + next)?.scrollIntoView({ block: "nearest" })
         }
       }} />
-    {query ? <button className="icon" aria-label="Clear" onClick={() => { setQuery(""); input.current?.focus() }}><X /></button>
+    {query ? <button className="icon" aria-label="Clear" onClick={() => {
+      input.current?.setCustomValidity("")
+      setQuery("")
+      input.current?.focus()
+    }}><X /></button>
       : <kbd>/</kbd>}
     {reader && <button className="ask" aria-label="Ask REZICS" title="Choose tabs and review before sending"
       onClick={() => choose(reader)}><Sparkles /><span>Ask <span>REZICS</span></span></button>}
