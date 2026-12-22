@@ -6,7 +6,7 @@ on:
       target:
         type: choice
         required: true
-        options: [linux, win, mac, android, android-arm64-startup, android-x86_64-startup]
+        options: [linux, win, mac, android, android-arm64-startup, android-x86_64-startup, linux-upgrade, win-upgrade, mac-upgrade]
       tag:
         type: string
         required: true
@@ -19,11 +19,20 @@ on:
       outcome:
         type: choice
         required: true
-        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash]
+        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash, workspace, account, vault, upgraded]
+      cpu:
+        type: string
+        description: Desktop upgrade architecture
+      previous_tag:
+        type: string
+        description: Desktop baseline Chromium tag
+      previous_source:
+        type: string
+        description: Desktop baseline product commit
 
 permissions: {}
 concurrency:
-  group: browser-native-${{ inputs.target }}-${{ inputs.tag }}
+  group: browser-native-${{ inputs.target }}-${{ inputs.tag }}-${{ inputs.cpu }}-${{ inputs.previous_tag }}-${{ inputs.previous_source }}
   cancel-in-progress: false
 
 jobs:

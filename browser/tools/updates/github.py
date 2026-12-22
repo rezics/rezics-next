@@ -184,7 +184,19 @@ def native(report):
     source, upstream, tag = report["source"], report["upstream"], report["tag"]
     target, outcome = report["target"], report["outcome"]
     startup = target in ("android-arm64-startup", "android-x86_64-startup")
-    if startup:
+    upgrade = target in ("linux-upgrade", "mac-upgrade", "win-upgrade")
+    key = f"{target}:{tag}"
+    if upgrade:
+        cpu, before, baseline = report["cpu"], report["previous_tag"], report["previous_source"]
+        if (outcome not in ("workspace", "account", "vault", "upgraded")
+                or cpu not in ("x86_64", "amd64", "arm64", "aarch64")
+                or version(before) > version(tag) or (before == tag and baseline == source)
+                or not re.fullmatch("[a-f0-9]{40}", baseline)):
+            raise ValueError("Invalid desktop upgrade report")
+        if baseline != BASE and api(f"compare/{baseline}...{BASE}?per_page=1")["status"] != "ahead":
+            raise ValueError("The baseline is outside the published dev history")
+        key += f":{cpu}:{before}:{baseline}"
+    elif startup:
         if outcome not in ("launch-timeout", "tab-crash", "app-crash", "ready"):
             raise ValueError("Invalid startup report")
     elif target not in ("linux", "win", "mac", "android") or outcome not in (
@@ -198,7 +210,7 @@ def native(report):
     if fetch(f"{TAGS}{tag}?format=JSON")["commit"] != upstream:
         raise ValueError("Reported revision does not match the upstream tag")
     print(f"Builder reported {target} {tag} ({upstream}) on {source}: {outcome}")
-    marker = f"<!-- rezics-next:browser:native:{target}:{tag} -->"
+    marker = f"<!-- rezics-next:browser:native:{key} -->"
     issues = open_issues()
     if number := issues.get(marker):
         body = api(f"issues/{number}")["body"]
@@ -208,8 +220,24 @@ def native(report):
         prior = previous.group(1)
         if prior != source and api(f"compare/{prior}...{source}?per_page=1")["status"] != "ahead":
             raise ValueError("A newer or unrelated build owns the issue")
-    if outcome in ("built", "ready"):
+    if outcome in ("built", "ready", "upgraded"):
         return publish(issues, marker)
+    if upgrade:
+        platform = target.removesuffix("-upgrade")
+        stage = {"workspace": "Workspace", "account": "REZICS Account", "vault": "Vault"}[outcome]
+        return publish(issues, marker, f"REZICS Browser {platform} {cpu} · {stage} failed after upgrade to {tag}",
+                       f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
+
+The [desktop upgrade check]({RUN}) reopened a disposable offline profile successfully on the baseline
+and failed at **{stage}** on the candidate. Inspect the local failure before changing the product.
+
+1. Use trusted {platform} {cpu} archives. The baseline used product `{baseline}` with Chromium `{before}`.
+2. Follow the [profile upgrade instructions]({URL}/blob/dev/browser/docs/updates.md#desktop-profile-upgrades)
+   to check the same pair with a fresh, fictional profile. Keep browser profiles and logs local.
+3. Publish the fix on dev and report the new result with the same baseline, target and Chromium tag.
+
+Only a successful profile upgrade from that baseline closes this issue automatically.
+""")
     if startup:
         abi = target.split("-")[1]
         flag = " --android-cpu x64" if abi == "x86_64" else ""

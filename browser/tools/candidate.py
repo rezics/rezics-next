@@ -1,14 +1,15 @@
 """Build a Stable candidate from trusted product sources without changing the pin."""
 
 import argparse
-import json
 import os
+from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 
 import browser
+from desktop_upgrade import upgrade
+from qualification import dispatch
 from updates.check import TAGS, check, fetch, version
 
 
@@ -25,22 +26,17 @@ def resolve(requested):
     return report["candidate"], report["revision"]
 
 
-def dispatch(gh, env, data):
-    # Send only typed metadata. Local paths, logs, build products and errors stay on the host.
-    subprocess.run(
-        [gh, "workflow", "run", "browser-native-result.yml", "--repo", "rezics/rezics-next",
-         "--ref", "dev", "--json"], env=env, input=json.dumps(data), text=True, check=True,
-    )
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--android", action="store_true")
+    parser.add_argument("--upgrade-from", type=Path, help="Check a desktop upgrade from a local build.json")
     parser.add_argument("--jobs", type=int, default=12)
     parser.add_argument("--version", help="Reproduce an exact tag instead of checking for a newer Stable")
     parser.add_argument("--report", action="store_true", help="Send the outcome to the dev issue workflow")
     parser.set_defaults(command="build", archive=True, android_cpu=None)
     args = parser.parse_args()
+    if args.android and args.upgrade_from:
+        parser.error("Use android_launch.py for Android")
     if args.jobs < 1 or (args.android and sys.platform != "linux"):
         parser.error("Use at least one job and build Android on Linux")
     gh = shutil.which("gh")
@@ -75,7 +71,7 @@ def main():
         if (not marker.exists() or marker.read_text().strip() != f"{tag} {revision}" or
                 not src.exists() or browser.git(src, "rev-parse", "HEAD") != revision):
             browser.sync(src, args.android, tag, revision, stage)
-        browser.build(src, args, tag, revision, stage)
+        receipt = browser.build(src, args, tag, revision, stage)
     except Exception:
         if args.report and clean():
             dispatch(gh, env, data)
@@ -85,6 +81,8 @@ def main():
     stage("built")
     if args.report:
         dispatch(gh, env, data)
+    if args.upgrade_from:
+        upgrade(args.upgrade_from, receipt, gh if args.report else None, env)
 
 
 if __name__ == "__main__":

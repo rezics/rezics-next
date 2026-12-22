@@ -1,7 +1,6 @@
 """Install a trusted local APK on a disposable Android emulator and verify Workspace."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 import re
@@ -10,10 +9,8 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-from artifacts import digest
 from browser import WORK
-from candidate import dispatch
-from updates.check import version
+from qualification import dispatch, verified
 
 PACKAGE = "org.rezics.browser"
 ABIS = {"arm64": "arm64-v8a", "x86_64": "x86_64"}
@@ -25,17 +22,9 @@ def run(*args, timeout=30, env=None):
 
 
 def verify(receipt):
-    data = json.loads(receipt.read_text())
+    apk, data = verified(receipt, "android", ABIS, ".apk")
     cpu = data["cpu"]
     tag = data["chromium"]["tag"]
-    version(tag)
-    if (data["target"] != "android" or cpu not in ABIS or data["channel"] != "local-development"
-            or data["modified"] is not False or not re.fullmatch(r"[\w.-]+\.apk", data["artifact"])
-            or not all(re.fullmatch("[a-f0-9]{40}", sha) for sha in (data["source"], data["chromium"]["commit"]))):
-        raise ValueError("Expected a clean Android development build")
-    apk = receipt.parent / data["artifact"]
-    if apk.is_symlink() or digest(apk) != data["sha256"]:
-        raise ValueError("APK does not match the local build receipt")
     tools = WORK / "android/src/third_party"
     sdk = tools / "android_sdk/public/build-tools"
     signers = [p for p in sdk.glob("*/apksigner") if re.fullmatch(r"\d+(?:\.\d+)*", p.parent.name)]

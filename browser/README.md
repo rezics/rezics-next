@@ -63,6 +63,9 @@ and uses Chromium's runtime file lists or the complete macOS app bundle. The san
 on the host. No release signing, notarization, installer registration or upload occurs. A public
 distribution also needs the applicable dependency notices, source and release qualification.
 
+Before reusing a development profile, run the [offline profile upgrade](docs/updates.md#desktop-profile-upgrades)
+against the previous and current desktop archives. Keep a backup of any data you need.
+
 ### Register an unpacked Linux build
 
 Keep the unpacked `rezics-browser/` directory in a stable location. Run

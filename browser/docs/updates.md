@@ -93,6 +93,35 @@ with separate targets for ARM64 and x86-64. Startup and compilation have indepen
 issues. A successful build cannot close a startup failure, and a successful emulator
 launch cannot close a failed build.
 
+## Desktop profile upgrades
+
+Use two trusted local development archives for the same platform and architecture.
+Install Node.js and the Vault workspace dependencies, including Playwright. Use a
+current Python release with [tarfile extraction filters](https://docs.python.org/3/library/tarfile.html#extraction-filters)
+on Linux and macOS. Pass the receipts beside the archives. The checker verifies
+the local checksums and versions. It cannot authenticate a publisher.
+
+```sh
+python3 browser/tools/desktop_upgrade.py --upgrade-from /baseline/build.json /candidate/build.json
+```
+
+The checker extracts both builds to temporary storage under `REZICS_BROWSER_WORK`.
+It creates an offline, sandboxed profile, pins a fictional site and stores a random
+login in a new local vault. The baseline must reopen its own profile successfully
+before the candidate gets it. The baseline exits unlocked. The candidate must show
+the saved link and REZICS Account, start with Vault locked, restore the same login
+after unlock and lock again. The checker discards the profile and both extractions.
+Keep real profiles out of this flow.
+
+Add `--upgrade-from /baseline/build.json` to the desktop `candidate.py` command
+to run this check after archiving. Add `--report` to either command to report the
+outcome. Baseline, environment, launch and teardown errors fail locally. A candidate
+failure in Workspace, Account or Vault opens or updates an issue for this platform,
+architecture, baseline revision, baseline Chromium tag and candidate tag. Only a
+successful upgrade covering the same combination can close it. The build result
+remains separate. A local upgrade does not qualify installation, signed updates,
+hosted sync or removal.
+
 ## Review a candidate
 
 On success, the updater creates a pin-only commit on `codex/browser-chromium-<version>` and opens a

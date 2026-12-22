@@ -1,0 +1,87 @@
+import assert from "node:assert/strict"
+import { mkdirSync } from "node:fs"
+import { createRequire } from "node:module"
+import {
+  button, click, dialog, field, onboard, restored, save, shown, title, unlock
+} from "../../apps/vault/acceptance/actors.mjs"
+
+const require = createRequire(new URL("../../apps/vault/package.json", import.meta.url))
+const { chromium } = require("playwright")
+const [, , profile, previous, previousTag, current, currentTag] = process.argv
+const label = "Upgrade journal"
+let stage = "baseline"
+
+async function run(executablePath, tag, inspect) {
+  const context = await chromium.launchPersistentContext(profile, {
+    executablePath,
+    headless: true,
+    chromiumSandbox: true,
+    locale: "en-US",
+    ignoreDefaultArgs: [
+      "--disable-extensions", "--disable-component-extensions-with-background-pages", "--test-type",
+      "--enable-automation"
+    ],
+    args: ["--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND"]
+  })
+  try {
+    assert.equal(context.browser().version(), tag)
+    await context.setOffline(true)
+    context.setDefaultTimeout(30000)
+    const page = await context.newPage()
+    await inspect(page)
+  } finally {
+    await context.close()
+  }
+}
+
+try {
+  // Refuse any existing profile, even if called outside the Python launcher.
+  mkdirSync(profile, { mode: 0o700 })
+  // Seed through the real UI. Only a baseline which can restore its own
+  // locked Vault and pin can establish an upgrade regression.
+  await run(previous, previousTag, async page => {
+    await page.goto("chrome://newtab/")
+    await click(page, "Pin site")
+    await field(dialog(page), "Address").fill("https://journal.example.invalid/review")
+    await field(dialog(page), "Name").fill(label)
+    await click(dialog(page), "Pin site")
+    await shown(page, label)
+    await page.goto("chrome://vault/")
+    await onboard(page)
+    await save(page, title)
+  })
+
+  async function inspect(page, check) {
+    if (check) stage = "workspace"
+    await page.goto("chrome://newtab/")
+    await shown(page, label)
+    await button(page, "Ask REZICS").waitFor()
+    if (check) stage = "account"
+    await page.goto("chrome://settings/rezicsAccount", { waitUntil: "commit" })
+    await page.getByRole("heading", { name: "REZICS Account", exact: true }).waitFor()
+    if (check) stage = "vault"
+    await page.goto("chrome://vault/")
+    await field(page, "Master password").waitFor()
+    assert.equal(await page.getByText(title, { exact: true }).count(), 0)
+    await unlock(page)
+    await restored(page)
+    // Exit the baseline while unlocked. The candidate must require a new unlock.
+    if (check) {
+      await click(page, "Lock")
+      await field(page, "Master password").waitFor()
+      stage = "shutdown"
+    }
+  }
+
+  await run(previous, previousTag, page => inspect(page, false))
+  stage = "launch"
+  await run(current, currentTag, page => inspect(page, true))
+  console.log("upgraded")
+} catch (error) {
+  // A Playwright call log can include input values. Keep diagnostics to
+  // the stage, exception class and code location in the qualification flow.
+  const location = error.stack?.match(/desktop_upgrade\.mjs:\d+(:\d+)?/)?.[0]
+  console.error("Desktop upgrade stopped at", stage, error.name, location ?? "")
+  if (["workspace", "account", "vault"].includes(stage)) console.log(stage)
+  else process.exitCode = 1
+}

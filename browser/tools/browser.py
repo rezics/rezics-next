@@ -267,7 +267,7 @@ def build(src, args, pin, expected=None, stage=print):
     if args.archive:
         stage("archive")
         modified = modified or git(REPO, "rev-parse", "HEAD") != source_revision or bool(git(REPO, "status", "--porcelain"))
-        archive(WORK, src, src / out, android_cpu, pin, revision, source_revision, modified)
+        return archive(WORK, src, src / out, android_cpu, pin, revision, source_revision, modified)
 
 
 if __name__ == "__main__":

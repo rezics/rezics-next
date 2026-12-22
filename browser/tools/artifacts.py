@@ -158,3 +158,4 @@ def archive(work, src, out, android_cpu, version, revision, source_revision, mod
         # An interrupted archive never replaces another build.
         os.rename(result, final)
     print(f"Local development build: {final / artifact.name}")
+    return final / "build.json"
