@@ -14,6 +14,8 @@ Select Workspace to open the [reader](docs/agents.md#ask-about-open-pages) along
 the current page on desktop or in another tab on Android. On a loaded
 HTTPS page, invoke the action to [add or fill a login](../apps/vault/AUTOFILL.md).
 Vault is the only bundled client that requests temporary access to the active page.
+The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords and
+autofill for the remaining browser settings, including payment methods and addresses.
 Opening Vault from Settings, the profile menu or Workspace grants no page access.
 For release checks, try a blocked site, revoke an optional Workspace grant and confirm
 the results after a restart. Check that Incognito shows neither bundled action nor page.
