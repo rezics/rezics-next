@@ -29,6 +29,11 @@ The browser sees no service credentials. Web sends the authenticated account sub
 grant generation and the pairing code over this back channel. Sync must observe that same generation
 before accepting the approval.
 
+For the hosted browser's own connection, `GET /auth/session` checks the active grant and returns
+the account and a session-bound CSRF token with caching disabled. After confirmation, the browser
+submits its own fresh code to the same-origin approval endpoint. A changed session invalidates the
+confirmation. Other servers and devices keep the manual code flow.
+
 Configure `VAULT_ACCESS_ORIGIN` and a separate random 32-byte base64url `VAULT_ACCESS_SECRET`
 on Web and Sync for the internal Access service. Use HTTPS for Access across hosts. On the
 private deployment network, Sync also accepts exactly `http://platform:8080` for

@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Brand, Failure, Field, useClient, useTask, Value } from './ui';
-import { SignIn } from './sign-in';
+import { SignIn, hostedSync } from './sign-in';
 import { text, recovery as words } from './messages';
 
 export function Center({ children }: { children: ReactNode }) {
@@ -138,7 +138,7 @@ function Credentials({
   const title = { create: text.welcome, unlock: text.locked, import: text.import, recover: text.recover };
   const labels = { create: text.create, unlock: text.unlock, import: text.import, recover: text.recover };
   const help = {
-    create: text.welcomeDetail,
+    create: hostedSync ? text.hostedWelcome : text.welcomeDetail,
     unlock: approved ? text.approved : undefined,
     import: text.importHelp,
     recover: approved ? text.recoverApproved : text.recoverLocal,
@@ -215,7 +215,7 @@ function Credentials({
           <h2 className="text-sm font-medium">{text.returning}</h2>
           <Button variant="outline" disabled={pending} onClick={() => go('connect')}>
             <Cloud />
-            {text.connect}
+            {hostedSync ? text.connectAccount : text.connect}
           </Button>
           <Button variant="outline" disabled={pending} onClick={() => go('restore')}>
             <KeyRound />

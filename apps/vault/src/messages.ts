@@ -65,6 +65,16 @@ export const text = {
   importHelp:
     'Restore offline with the master password used at export. If you forgot it, use your Vault recovery code and set a new master password for this copy.',
   connect: 'Connect to a server',
+  connectAccount: 'Sync with REZICS',
+  signedInAccount: 'Signed in to REZICS',
+  approveBrowser: 'Connect this browser',
+  switchServer: 'Use another server',
+  hostedHelp:
+    'Connect this browser to sync encrypted items with your signed-in account. Your Vault master password stays on this device.',
+  hostedWelcome: 'Choose a separate Vault master password to protect this device, or open your synced profile below.',
+  checkAccount: 'Checking your account…',
+  connectFailed: 'Couldn’t confirm this browser. Try connecting again.',
+  sessionChanged: 'Your sign-in changed or expired. Reopen Vault to confirm your account.',
   server: 'Vault server URL',
   serverHelp: 'Enter the address of a Vault server you trust. You’ll sign in to your account in a browser.',
   invalidUrl: 'Use HTTPS or a local development server.',

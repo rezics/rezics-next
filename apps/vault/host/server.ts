@@ -186,7 +186,10 @@ async function pair(request: Request, session: Session) {
       code,
       generation: session.generation,
     });
-    if (response.ok && ((await response.json()) as { approved?: boolean }).approved === true) return page('approved');
+    if (response.ok && ((await response.json()) as { approved?: boolean }).approved === true)
+      return request.headers.get('accept') === 'application/json'
+        ? Response.json({ approved: true }, { headers })
+        : page('approved');
     if (response.status === 401) return accessPage(403, true);
     if (response.status === 403 || response.status === 410)
       return page({
@@ -205,23 +208,27 @@ async function pair(request: Request, session: Session) {
 export async function handle(request: Request) {
   const { pathname: path, search, searchParams } = new URL(request.url);
   const pairing = path === '/auth/vault';
+  const viewer = path === '/auth/session';
   if (request.method !== 'GET' && !(pairing && request.method === 'POST')) return new Response(null, { status: 405 });
   if (path === '/health') return new Response('ok');
   if (path === '/auth/style.css') return new Response(Bun.file(join(dist, style!)), { headers });
   if (path === '/auth/callback') return complete(request, search);
   if (path === '/auth/switch') return login(searchParams.get('pair') === '1', true);
   const shell = path === '/' || path === '/index.html';
-  if (!shell && !pairing && path !== '/sw.js' && !assets.has(path)) return new Response(null, { status: 404 });
+  if (!shell && !pairing && !viewer && path !== '/sw.js' && !assets.has(path))
+    return new Response(null, { status: 404 });
   const session = sessions.read(request);
   if (!session) {
     if (request.method === 'POST') return accessPage(400);
     return shell || pairing ? login(pairing, false) : denied();
   }
   // One grant decision per shell or pairing action. Cached static dependencies carry no account data.
-  if ((shell || pairing) && (await generation(session.account)) !== session.generation) {
+  if ((shell || pairing || viewer) && (await generation(session.account)) !== session.generation) {
     sessions.read(request, true);
     return accessPage(403, pairing);
   }
+  // Never embed account-specific tokens in the offline shell or service worker cache.
+  if (viewer) return Response.json({ account: session.account, csrf: session.csrf }, { headers });
   if (pairing) return pair(request, session);
   if (shell)
     return new Response(html, {

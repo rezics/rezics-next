@@ -7,6 +7,25 @@ import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';
 import { text, recovery as words } from './messages';
 
+export const hostedSync =
+  typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLMetaElement>('meta[name=vault-sync]')?.content;
+type Viewer = { account: string; csrf: string };
+
+async function connectBrowser(viewer: Viewer, code: string) {
+  const response = await fetch('/auth/vault', {
+    method: 'POST',
+    headers: { accept: 'application/json' },
+    body: new URLSearchParams({ csrf_token: viewer.csrf, code }),
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.status === 400 || response.status === 403) throw Error(text.sessionChanged);
+  if (!response.ok || (await response.json()).approved !== true) throw Error(text.connectFailed);
+}
+
 type Challenge = { url: string; code: string; expires: number };
 const lifetime = 10 * 60 * 1000;
 const pollInterval = 3000;
@@ -197,9 +216,29 @@ export function SignIn({
   const trusted = mode === 'trusted';
   const refresh = mode === 'refresh' || trusted;
   const recovering = mode === 'restore' || mode === 'assist' || trusted;
-  const [address, setAddress] = useState(
-    () => server ?? document.querySelector<HTMLMetaElement>('meta[name=vault-sync]')?.content ?? '',
-  );
+  const [address, setAddress] = useState(server ?? hostedSync ?? '');
+  const [viewer, setViewer] = useState<Viewer>();
+  const [manual, setManual] = useState(false);
+  const hosted = !manual && !!hostedSync && address === hostedSync && (mode === 'connect' || mode === 'restore');
+  useEffect(() => {
+    if (!hosted) return;
+    const abort = new AbortController();
+    void fetch('/auth/session', {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(6500)]),
+    })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const info = (await response.json()) as Viewer;
+        if (!info.account || !info.csrf) throw Error();
+        if (!abort.signal.aborted) setViewer(info);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setManual(true);
+      });
+    return () => abort.abort();
+  }, [hosted]);
   const [request, setRequest] = useState<Challenge>();
   const [confirm, setConfirm] = useState(false);
   const { pending, error, run } = useTask();
@@ -224,8 +263,18 @@ export function SignIn({
   return (
     <FormSection
       headingLevel={headingLevel}
-      title={title[mode]}
-      description={confirm ? (trusted ? words.ownApproved : text.refreshApproved) : request ? undefined : help[mode]}
+      title={hosted && mode === 'connect' ? text.connectAccount : title[mode]}
+      description={
+        confirm
+          ? trusted
+            ? words.ownApproved
+            : text.refreshApproved
+          : request
+            ? undefined
+            : hosted
+              ? text.hostedHelp
+              : help[mode]
+      }
     >
       {confirm ? (
         <form
@@ -270,6 +319,14 @@ export function SignIn({
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))
                   throw Error(text.pairingUnavailable);
+                if (hosted && viewer && challenge.url === location.origin + '/auth/vault') {
+                  // Only approve the challenge we just requested from the configured Sync origin.
+                  await connectBrowser(viewer, challenge.code);
+                  const result = await client.finishLogin();
+                  if (result === 'password') setConfirm(true);
+                  if (result === 'connected') done();
+                  if (result !== 'pending') return;
+                }
                 setRequest({ code: challenge.code, url: trustedUrl(challenge.url), expires: Date.now() + lifetime });
               } catch (cause) {
                 client.cancelLogin();
@@ -278,22 +335,36 @@ export function SignIn({
             });
           }}
         >
-          <Field
-            label={text.server}
-            name="server"
-            type="url"
-            value={address}
-            readOnly={refresh || (mode === 'assist' && !!server)}
-            onChange={(event) => setAddress(event.currentTarget.value)}
-            disabled={pending}
-            placeholder="https://vault.example.org"
-            required
-          />
+          {hosted ? (
+            <div className="grid gap-1 rounded-xl bg-muted p-4">
+              <span className="font-medium">{text.signedInAccount}</span>
+              <span className="break-all font-mono text-xs" dir="ltr">
+                {viewer?.account ?? text.checkAccount}
+              </span>
+            </div>
+          ) : (
+            <Field
+              label={text.server}
+              name="server"
+              type="url"
+              value={address}
+              readOnly={refresh || (mode === 'assist' && !!server)}
+              onChange={(event) => setAddress(event.currentTarget.value)}
+              disabled={pending}
+              placeholder="https://vault.example.org"
+              required
+            />
+          )}
           {mode === 'takeover' && <Field label={words.delegation} name="delegation" required disabled={pending} />}
           <Failure message={error} />
-          <Button type="submit" disabled={pending}>
-            {text.continue}
+          <Button type="submit" disabled={pending || (hosted && !viewer)}>
+            {hosted ? text.approveBrowser : text.continue}
           </Button>
+          {hosted && (
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setManual(true)}>
+              {text.switchServer}
+            </Button>
+          )}
         </form>
       )}
       {recovering && <p className="text-sm text-muted-foreground">{text.recoverAccount}</p>}

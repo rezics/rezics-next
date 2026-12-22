@@ -98,7 +98,21 @@ assert.equal((await visit('/auth/vault', session, body)).status, 403);
 body.set('csrf_token', /name="csrf_token" value="([^"]+)"/.exec(html)![1]!);
 assert.equal((await visit('/auth/vault', session, body)).status, 200);
 assert.equal(approvals, 1);
+assert.equal((await visit('/auth/session')).status, 403);
+const viewer = await visit('/auth/session', session);
+assert.match(viewer.headers.get('cache-control')!, /no-store/);
+assert.deepEqual(await viewer.json(), { account, csrf: body.get('csrf_token') });
+const approved = await handle(
+  new Request(origin + '/auth/vault', {
+    method: 'POST',
+    body,
+    headers: { cookie: session, origin, accept: 'application/json' },
+  }),
+);
+assert.deepEqual(await approved.json(), { approved: true });
+assert.equal(approvals, 2);
 assert.equal((await visit('/', session)).status, 200);
 grant = secret();
+assert.equal((await visit('/auth/session', session)).status, 403);
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
-assert.equal(approvals, 1);
+assert.equal(approvals, 2);

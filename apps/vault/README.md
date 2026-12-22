@@ -141,7 +141,10 @@ the screen before Vault receives the suspension signal.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
 3. Open **Settings** to export an encrypted backup containing history. Keep it outside the app for
    [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
-4. For optional sync, enter the trusted API origin under **Settings**. Open the approval site and
+4. For optional sync in hosted Vault Web, choose **Sync with REZICS** under **Settings**, check
+   the signed-in account and choose **Connect this browser**. On an empty browser, start from
+   **Sync with REZICS** on the opening screen and unlock your synced profile locally.
+   On other clients, enter the trusted API origin under **Settings**. Open the approval site and
    enter the 12 characters shown on your device before the displayed expiry time. Check the server
    and account before approving. Never approve someone else's code. To pair another empty installation,
    choose **Connect to a server** on the opening screen, then unlock locally. Interrupted uploads retry automatically. Downloads resume from

@@ -7,7 +7,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
-import { SignIn } from './sign-in';
+import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
 import { download } from './files';
@@ -230,7 +230,7 @@ export function Settings({
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => setConnect(true)}>{text.connect}</Button>
+                <Button onClick={() => setConnect(true)}>{hostedSync ? text.connectAccount : text.connect}</Button>
               )}
             </div>
           </>
