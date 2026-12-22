@@ -200,6 +200,9 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
         <button type="button" onClick={() => { setPicker(false); setTransfer("save") }}>
           <KeyRound />Save snapshot to Vault
         </button>
+        <button type="button" onClick={() => { setPicker(false); setTransfer("update") }}>
+          <Pencil />Update snapshot in Vault
+        </button>
         <button type="button" onClick={() => { setPicker(false); setTransfer("import") }}>
           <LayoutGrid />Import snapshot from Vault
         </button>

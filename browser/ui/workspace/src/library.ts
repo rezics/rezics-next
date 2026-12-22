@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react"
 import { isProtocol } from "../../remote/catalog"
-import { validateSnapshot, vaultPage, type Snapshot } from "../../../../apps/vault/src/browser-workspace-snapshot"
+import {
+  additions, project, validateSnapshot, vaultPage, type Destination, type Snapshot,
+} from "../../../../apps/vault/src/browser-workspace-snapshot"
 import {
   edit, initial, key, readLibrary, workspace, writeSpace,
-  type Item, type Library, type Local, type Server,
+  type Item, type Library, type Local, type Server, type Workspace,
 } from "./store"
 export { readLibrary, type Item, type Local, type Server, type Site, type Workflow, type Workspace } from "./store"
 
@@ -62,9 +64,8 @@ export function saveSpace(name: string, id?: string) {
   return writeSpace(name, id)
 }
 
-export function importSpace(name: string, snapshot: Snapshot) {
-  const { resources } = validateSnapshot(snapshot)
-  const items: Item[] = resources.map(resource => {
+function importedItems(resources: Destination[]): Item[] {
+  return resources.map(resource => {
     const id = crypto.randomUUID()
     if (resource.kind === "site") {
       const url = new URL(resource.origin)
@@ -72,7 +73,27 @@ export function importSpace(name: string, snapshot: Snapshot) {
     }
     return { id, name: resource.host, kind: resource.kind, host: resource.host, port: resource.port }
   })
-  return writeSpace(name.trim(), undefined, items)
+}
+
+export function importSpace(name: string, snapshot: Snapshot) {
+  return writeSpace(name.trim(), undefined, importedItems(validateSnapshot(snapshot).resources))
+}
+
+export function missingDestinations(space: Workspace, snapshot: Snapshot) {
+  const known = space.items.map(project).filter((item): item is Destination => !!item)
+  return additions(known, validateSnapshot(snapshot).resources)
+}
+
+export function addDestinations(space: Workspace, snapshot: Snapshot) {
+  const reviewed = missingDestinations(space, snapshot)
+  return edit(data => {
+    const current = workspace(data, space.id)
+    const missing = missingDestinations(current, snapshot)
+    if (space.name !== current.name || data.current !== space.id || !missing.length ||
+        JSON.stringify(missing) !== JSON.stringify(reviewed))
+      throw new Error("Your workspace changed. Review its destinations again.")
+    current.items.push(...importedItems(missing))
+  })
 }
 
 export async function removeSpace(id: string) {

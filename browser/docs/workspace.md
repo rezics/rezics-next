@@ -13,14 +13,25 @@ REZICS Workspace is the bundled Manifest V3 new tab page. It works without an ac
 
 ## Optional Vault snapshots
 
-Open the workspace switcher in a regular browser window. **Save snapshot to Vault** lists the exact destinations eligible for sharing. Select up to 64, choose **Continue in Vault**, unlock Vault and select the destination vault before requesting review. Check the list, enter a title and choose **Save as new encrypted note**. Every save creates a separate note. Check the selected vault’s members before saving because its current readers may receive the note.
+Open the workspace switcher in a regular browser window. **Save snapshot to Vault** lists the exact destinations eligible for sharing. Select up to 64, choose **Continue in Vault**, unlock Vault and select the destination vault before requesting review. Check the destinations and profiles with access, enter a title and choose **Save as new encrypted note**.
 
 Vault handles [encryption, device pairing, sync and access](../../docs/vault.md). A local vault works offline. To use another device, pair and sync that Vault profile through the existing REZICS Account flow. To distribute a snapshot to a team, save in an existing shared vault or use the owner’s access controls to grant a recipient access to just that note. No sharing grant is created by saving a snapshot.
 
-To copy a snapshot back, choose **Import snapshot from Vault** in the workspace switcher. Select a vault and choose **Find snapshots in this vault**. Choose one readable snapshot and review its destinations before sending. Return to the original workspace tab, review again and enter an unused workspace name. **Create workspace** creates a new local collection with fresh identifiers. No site or connection opens. Enter the username locally when connecting to a server that requires one.
+### Publish a revision
+
+Choose **Update snapshot in Vault** and select the complete list to share. In Vault select **Find writable snapshots**. Select the original note, check its title, readers, additions, removals and final list. **Update this encrypted note** appends a revision to the same item with its existing grants and history. Only the note title and the reviewed snapshot go into that revision. A note with extra fields cannot be updated here. A concurrent revision, conflict or change to the displayed audience requires fresh review. Sync Vault to share changes with other devices.
+
+### Bring changes into a profile
+
+Choose **Import snapshot from Vault** in the workspace switcher. Select a vault and choose **Find snapshots in this vault**. Choose one readable snapshot and review its destinations before sending. Return to the original workspace tab for a second review. No site or connection opens. Enter the username locally when connecting to a server that requires one.
+
+- **New workspace** creates a local collection with fresh identifiers. Enter an unused name.
+- **Add missing links** shows only additions to the selected workspace. Sites match by eligible HTTPS origin. Servers match by protocol, host and port. Local usernames, file handles and links stay intact, even if the sender removed a destination. Remove unwanted links locally.
+
+### What travels
 
 - A snapshot contains distinct HTTPS origins and SSH, SFTP or RDP hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Titles, usernames, credentials, file information, browser tabs, account data and agent permissions never travel between components.
-- Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Changes to a local collection require a new snapshot to share. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
+- Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Local collection changes stay on the device until you publish a snapshot or revision. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
 - The requesting tab accepts messages for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../apps/vault/src/browser-workspace-snapshot.ts). The fixed route contains no snapshot data.
 
 ## Packaging and boundaries

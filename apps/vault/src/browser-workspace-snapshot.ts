@@ -4,7 +4,7 @@ export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
 export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
 export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
 export const workspacePage = 'chrome-extension://' + workspaceId + '/index.html';
-export type Direction = 'save' | 'import';
+export type Direction = 'save' | 'update' | 'import';
 export const transferPage = (direction: Direction) => vaultPage + '#workspace-' + direction;
 export const reviewRequest = 'rezics.workspace.review.v1';
 export const received = 'rezics.workspace.received.v1';
@@ -46,8 +46,11 @@ function hostName(value: unknown): value is string {
 
 function exact(value: unknown, keys: string[]): value is Record<string, unknown> {
   return (
-    !!value && typeof value === 'object' && !Array.isArray(value) &&
-    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key))
+    !!value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === keys.length &&
+    keys.every((key) => Object.hasOwn(value, key))
   );
 }
 
@@ -62,9 +65,14 @@ function destination(value: unknown): Destination {
   if (exact(value, ['kind', 'host', 'port'])) {
     const { kind, host, port } = value;
     if (
-      (kind === 'ssh' || kind === 'sftp' || kind === 'rdp') && hostName(host) &&
-      typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65535
-    ) return { kind, host, port };
+      (kind === 'ssh' || kind === 'sftp' || kind === 'rdp') &&
+      hostName(host) &&
+      typeof port === 'number' &&
+      Number.isInteger(port) &&
+      port > 0 &&
+      port <= 65535
+    )
+      return { kind, host, port };
   }
   throw invalid();
 }
@@ -107,7 +115,19 @@ export function validateSnapshot(value: unknown): Snapshot {
 
 export const snapshotOf = (resources: Destination[]) => validateSnapshot({ format, resources });
 
-export function readSnapshot(notes: string): Snapshot | undefined {
+// A destination's identity includes the protocol as well as the host and port.
+// Order alone does not change a snapshot's membership.
+export function additions(existing: Destination[], incoming: Destination[]) {
+  const known = new Set(existing.map(describe));
+  return incoming.filter((resource) => !known.has(describe(resource)));
+}
+
+// A new reader may only see the next revision. Never drop or republish
+// private fields added to a snapshot note outside the browser.
+export function noteSnapshot(value: { kind: string; notes?: string }, updating: boolean): Snapshot | undefined {
+  if (value.kind !== 'note' || !value.notes) return;
+  if (updating && Object.keys(value).some((key) => !['kind', 'title', 'notes'].includes(key))) return;
+  const notes = value.notes;
   if (notes.length > 24_000 || !notes.startsWith('{"format":"' + format + '",')) return;
   try {
     const snapshot = validateSnapshot(JSON.parse(notes));

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
 import { Check, KeyRound } from "lucide-react"
 import {
-  describe, maxDestinations, project, received, requireGesture, reviewRequest, snapshotOf, transferPage,
+  additions, describe, maxDestinations, project, received, requireGesture, reviewRequest, snapshotOf, transferPage,
   trustedPage, validateSnapshot, vaultId, workspacePage, type Destination, type Direction, type Snapshot,
 } from "../../../../apps/vault/src/browser-workspace-snapshot"
 import { Dialog } from "./common"
-import { errorText, importSpace, type Workspace } from "./library"
+import { addDestinations, errorText, importSpace, missingDestinations, type Workspace } from "./library"
 
 type Pending = { tab: number; until: number; outgoing?: Snapshot }
 
@@ -21,10 +21,14 @@ function eligible(space: Workspace) {
 export function WorkspaceTransfer({ space, direction, close }: {
   space: Workspace; direction: Direction; close: () => void
 }) {
-  const [resources] = useState(() => direction === "save" ? eligible(space) : [])
+  const saving = direction !== "import"
+  const updating = direction === "update"
+  const [resources] = useState(() => saving ? eligible(space) : [])
   const [selected, setSelected] = useState<Destination[]>([])
   const [pending, setPending] = useState<Pending>()
   const [incoming, setIncoming] = useState<Snapshot>()
+  const [target, setTarget] = useState<Workspace>()
+  const missing = incoming && target ? missingDestinations(target, incoming) : undefined
   const [name, setName] = useState("")
   const [sent, setSent] = useState(false)
   const [working, setWorking] = useState(false)
@@ -87,29 +91,45 @@ export function WorkspaceTransfer({ space, direction, close }: {
     try {
       requireGesture(event, workspacePage)
       if (incoming) {
-        await importSpace(name, incoming)
+        if (target) await addDestinations(target, incoming)
+        else await importSpace(name, incoming)
         close()
       } else {
-        const outgoing = direction === "save" ? snapshotOf(selected) : undefined
+        if (saving && additions(eligible(space), selected).length)
+          throw Error("A selected destination is no longer in this workspace. Start again.")
+        const outgoing = saving ? snapshotOf(selected) : undefined
         const tab = await chrome.tabs.create({ url: transferPage(direction) })
         if (tab.id == null || tab.incognito !== false) throw Error("Could not open a regular Vault tab.")
         setPending({ tab: tab.id, until: Date.now() + 5 * 60_000, outgoing })
       }
-    } catch (e) { setError(errorText(e)) }
+    } catch (e) {
+      if (target) setTarget(undefined)
+      setError(errorText(e))
+    }
     finally { setWorking(false) }
   }
 
-  const saving = direction === "save"
-  return <Dialog title={saving ? "Save snapshot to Vault" : "Import snapshot from Vault"} close={close}>
+  const title = updating ? "Update snapshot in Vault" : saving ? "Save snapshot to Vault" : "Import snapshot from Vault"
+  return <Dialog title={title} close={close}>
     {sent ? <p role="status">Destinations sent for review. Finish saving in Vault.</p>
       : pending ? <p role="status">Continue in the Vault tab within five minutes. Keep this dialog open until the review is complete.</p>
       : incoming ? <>
         <p>Check each destination. Imported links stay in this local browser profile even after Vault access ends.</p>
-        <ul>{incoming.resources.map(resource => <li key={describe(resource)}><p><bdi>{describe(resource)}</bdi></p></li>)}</ul>
-        <label>New workspace name
-          <input autoComplete="off" maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+        <label>Destination
+          <select value={target ? "current" : "new"} disabled={working}
+            onChange={e => setTarget(e.target.value === "current" ? space : undefined)}>
+            <option value="new">New workspace</option>
+            <option value="current">Add missing links to {target?.name ?? space.name}</option>
+          </select>
         </label>
+        {missing && <p>{missing.length ? "Only these missing destinations will be added. Existing links stay as they are."
+          : "This workspace already has all the destinations."}</p>}
+        <ul>{(missing ?? incoming.resources).map(resource => <li key={describe(resource)}><p><bdi>{describe(resource)}</bdi></p></li>)}</ul>
+        {!target && <label>New workspace name
+          <input autoComplete="off" maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+        </label>}
       </> : saving ? <>
+        {updating && <p>Choose the complete list for the next revision. Review additions and removals in Vault before saving.</p>}
         <p>Select up to {maxDestinations} destinations. Check that these hosts are safe to share. HTTPS links become site home pages. Links with queries or fragments and local files are excluded.</p>
         {resources.length ? <div className="choices">
           {resources.map(resource => {
@@ -121,14 +141,14 @@ export function WorkspaceTransfer({ space, direction, close }: {
             </button>
           })}
         </div> : <p>No eligible destinations. Pin an HTTPS site or add a server first.</p>}
-      </> : <p>Choose a saved snapshot in Vault. You’ll review it here before creating a new workspace. No destination opens automatically.</p>}
+      </> : <p>Choose a saved snapshot in Vault. Review it here before creating a workspace or adding missing links. No destination opens automatically.</p>}
     {error && <p role="alert">{error}</p>}
     <footer className="actions">
-      <button type="button" onClick={close}>{sent ? "Done" : "Cancel"}</button>
+      <button type="button" disabled={working} onClick={close}>{sent ? "Done" : "Cancel"}</button>
       {!pending && !sent && <button type="button" className="primary"
-        disabled={working || (saving && !selected.length) || (!!incoming && !name.trim())}
+        disabled={working || (saving && !selected.length) || (!!incoming && (target ? !missing?.length : !name.trim()))}
         onClick={event => proceed(event.nativeEvent)}>
-        <KeyRound />{incoming ? "Create workspace" : "Continue in Vault"}
+        <KeyRound />{incoming ? target ? "Add missing links" : "Create workspace" : "Continue in Vault"}
       </button>}
     </footer>
   </Dialog>
