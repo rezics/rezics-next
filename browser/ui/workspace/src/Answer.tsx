@@ -1,4 +1,5 @@
 import type { Excerpt } from "../../agent/page"
+import type { Turn } from "../../agent/ollama"
 
 // Keep the model's text inert. Only the reviewed input determines which
 // excerpts exist and which addresses appear next to them.
@@ -13,9 +14,20 @@ function references(text: string, count: number) {
   return { used, missing }
 }
 
-export function Answer({ text, model, sources }: { text: string; model: string; sources: Excerpt[] }) {
+export function Answer({ history, model, sources }: { history: Turn[]; model: string; sources: Excerpt[] }) {
+  const { answer: text, questions } = history.at(-1)!
   const { used, missing } = references(text, sources.length)
   return <section className="answer">
+    {history.length > 1 && <>
+      <details>
+        <summary>Earlier questions and answers ({history.length - 1})</summary>
+        {history.slice(0, -1).map((turn, index) => <div key={index}>
+          {turn.questions.map((q, i) => <p key={i} dir="auto"><strong>{q}</strong></p>)}
+          <pre className="agent-excerpt" dir="auto">{turn.answer}</pre>
+        </div>)}
+      </details>
+      <p dir="auto"><strong>{questions[0]}</strong></p>
+    </>}
     <div aria-live="polite">
       <h3>Answer from <bdi>{model}</bdi></h3>
       <pre className="agent-excerpt" dir="auto">{text}</pre>

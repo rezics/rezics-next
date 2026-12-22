@@ -51,6 +51,23 @@ missing or out-of-range references. A matching number does not establish that a
 claim is correct. Model text stays inert. Clear the result or
 leave Agents to discard it. Stop cancels an outstanding request and cannot recall sent data.
 
+### Ask a follow-up
+
+The reader displays [streamed text](https://docs.ollama.com/capabilities/streaming)
+as it arrives. Only a completed answer enters the conversation. Type a follow-up
+and select **Send follow-up** to send the original excerpts and every completed
+question and answer back to the same model. Expand **Earlier questions and answers**
+to review previous turns. Check the source numbers in each new answer separately.
+The reader rechecks the original documents before each request. It sends no new
+page content without another preview.
+
+A conversation allows four follow-ups. A history over 24,000 characters also
+ends follow-ups. The initial five-minute review window applies to the entire
+conversation. Change the original questions or the model to discard the conversation
+and keep the preview. **Clear**, a source change or a revoked permission discards
+both. The browser keeps this history in memory. Saved workflows contain only the
+initial questions.
+
 ### Keep source links
 
 After previewing a page, choose **Save sources**. You can do this without a model.

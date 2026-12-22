@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, Ban, BookOpen, Cpu, Plus, Send, Star, X } from "lucide-react"
 import { capturePage, confirmPage, pageUrl, permissionFor, type Excerpt } from "../../agent/page"
-import { answer, endpoint, localGrant, models } from "../../agent/ollama"
+import { answer, canContinue, endpoint, localGrant, models, type Turn } from "../../agent/ollama"
 import { errorText, type Workspace } from "./library"
 import { Workflows } from "./Workflows"
 import { ReviewSources } from "./ReviewSources"
@@ -23,7 +23,9 @@ export function Reader({ tabs, space, assistant = false, draft }: {
   const [names, list] = useState<string[]>([])
   const [model, choose] = useState("")
   const [excerpts, preview] = useState<Excerpt[]>()
-  const [reply, result] = useState("")
+  const [history, setHistory] = useState<Turn[]>([])
+  const [followUp, setFollowUp] = useState("")
+  const [partial, setPartial] = useState("")
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const approval = useRef<AbortController | undefined>(undefined)
@@ -35,10 +37,18 @@ export function Reader({ tabs, space, assistant = false, draft }: {
   const active = assistant ? pages.find(t => t.active) : undefined
   const canAdd = !selected.includes(String(active?.id)) && (selected.includes("") || selected.length < 4)
   const ready = current.every(t => t?.url && t.id != null) && questions.every(q => q.trim())
+  const reply = history.at(-1)
+  const more = canContinue(history)
+
+  function clearConversation() {
+    setHistory([])
+    setFollowUp("")
+    setPartial("")
+  }
 
   function edit(steps: string[]) {
     ask(steps)
-    result("")
+    clearConversation()
   }
 
   function sources(ids: string[]) {
@@ -53,7 +63,7 @@ export function Reader({ tabs, space, assistant = false, draft }: {
     pending.current?.abort()
     pending.current = undefined
     preview(undefined)
-    result("")
+    clearConversation()
     status("")
     fail(message)
   }
@@ -118,7 +128,7 @@ export function Reader({ tabs, space, assistant = false, draft }: {
       const found = await models(signal)
       signal.throwIfAborted()
       list(found)
-      result("")
+      clearConversation()
       choose(found[0])
     })
   }
@@ -139,13 +149,19 @@ export function Reader({ tabs, space, assistant = false, draft }: {
   }
 
   function send() {
-    if (!excerpts || !ready || !model || document.hidden) return
+    if (!excerpts || !ready || !model || document.hidden || !more || (reply && !followUp.trim())) return
+    const next = reply ? [followUp.trim()] : questions.map(q => q.trim())
     void run("Waiting for " + model + "…", async signal => {
       await Promise.all(excerpts.map(confirmPage))
       signal.throwIfAborted()
-      const text = await answer(model, questions.map(q => q.trim()), excerpts.map(e => e.text), signal)
-      signal.throwIfAborted()
-      result(text)
+      try {
+        const text = await answer(model, next, excerpts.map(e => e.text), history, signal, setPartial)
+        signal.throwIfAborted()
+        setHistory([...history, { questions: next, answer: text }])
+        setFollowUp("")
+      } finally {
+        if (!signal.aborted) setPartial("")
+      }
     })
   }
 
@@ -169,7 +185,7 @@ export function Reader({ tabs, space, assistant = false, draft }: {
       event.preventDefault()
       if (event.nativeEvent.isTrusted && ready && !busy) excerpts ? send() : review()
     }}>
-      {!!names.length && <label>Model<select disabled={!!busy} value={model} onChange={e => { choose(e.target.value); result("") }}>
+      {!!names.length && <label>Model<select disabled={!!busy} value={model} onChange={e => { choose(e.target.value); clearConversation() }}>
         {names.map(name => <option key={name}>{name}</option>)}
       </select></label>}
       {current.map((tab, index) => <div key={index} className="reader-row">
@@ -212,12 +228,21 @@ export function Reader({ tabs, space, assistant = false, draft }: {
         <p>One request includes all questions and numbered excerpts. Page addresses are labels here.
           The service may keep a copy. Verify any references against the excerpts.</p>
       </div>}
+      {excerpts && reply && <>
+        <Answer history={history} model={model} sources={excerpts} />
+        {more ? <>
+          <label>Follow-up question<textarea rows={2} maxLength={2000} required disabled={!!busy}
+            autoComplete="off" value={followUp} onChange={event => setFollowUp(event.target.value)} /></label>
+          <p>Sending again includes the same excerpts and all questions and answers above.
+            Edit the original questions to start over.</p>
+        </> : <p>Conversation limit reached. Clear to start again.</p>}
+      </>}
       {failure && <div role="alert">{failure}</div>}
       {busy && <div role="status">{busy}</div>}
       <div className="actions">
         {excerpts && !model ? <button type="button" className="primary" disabled={!!busy} onClick={load}>Find models</button> :
-          <button className="primary" disabled={!ready || !!busy}>
-            {excerpts ? <><Send />Send to {model}</> : <><BookOpen />Preview text</>}
+          more && <button className="primary" disabled={!ready || !!busy || (!!reply && !followUp.trim())}>
+            {excerpts ? <><Send />{reply ? "Send follow-up to " : "Send to "}{model}</> : <><BookOpen />Preview text</>}
           </button>}
         {excerpts && <button type="button" disabled={!!busy} onClick={() => setSaving(true)}>
           <Star />Save sources
@@ -227,7 +252,7 @@ export function Reader({ tabs, space, assistant = false, draft }: {
         </button>}
       </div>
       {saved && <div role="status">Links saved. Open the workspace switcher to find them.</div>}
-      {excerpts && reply && <Answer text={reply} model={model} sources={excerpts} />}
+      {partial && <pre className="agent-excerpt" dir="auto" aria-busy="true">{partial}</pre>}
     </form>
     {saving && excerpts && !busy && <ReviewSources urls={[...new Set(excerpts.map(e => e.url))]}
       close={() => setSaving(false)} save={async (name, links) => {
