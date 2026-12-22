@@ -50,15 +50,26 @@ export function useTasks(details: boolean) {
     const onChange = (message: { method?: string }) => {
       if (message?.method === "tasks.changed") void refresh()
     }
+    // Chromium can reveal a tab before the worker sees it as active. Wait for
+    // both signals so the count-only response cannot replace the review list.
+    let frame = 0
+    const onActivation = () => {
+      cancelAnimationFrame(frame)
+      if (document.hidden) void refresh()
+      else frame = requestAnimationFrame(() => void refresh())
+    }
     chrome.runtime.onMessage.addListener(onChange)
+    chrome.tabs.onActivated.addListener(onActivation)
     void refresh()
     const timer = setInterval(refresh, 30000)
-    document.addEventListener("visibilitychange", refresh)
+    document.addEventListener("visibilitychange", onActivation)
     return () => {
       ++generation.current
+      cancelAnimationFrame(frame)
       chrome.runtime.onMessage.removeListener(onChange)
+      chrome.tabs.onActivated.removeListener(onActivation)
       clearInterval(timer)
-      document.removeEventListener("visibilitychange", refresh)
+      document.removeEventListener("visibilitychange", onActivation)
     }
   }, [refresh])
   return { tasks, waiting, connected, error, refresh }
