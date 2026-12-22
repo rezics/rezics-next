@@ -1,5 +1,5 @@
 import { DEVICE_STATUS_PATH } from '@rezics/auth-contract';
-import { ConfigError } from '../commerce/config.ts';
+import { ConfigError } from '../database/config-error.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);

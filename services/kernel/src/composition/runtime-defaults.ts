@@ -1,3 +1,5 @@
+import { readTokenKeys } from './runtime-keys.ts';
+export { required, decodeKey } from './runtime-keys.ts';
 import type { Pool } from 'pg';
 import { createNativeSearchDisclosure } from '../search/index.ts';
 import { composeLibraryDomain } from './library.ts';
@@ -16,7 +18,7 @@ import { installNativeHistory } from './history.ts';
 import { composeRatingDependencies } from './rating.ts';
 import { composeSemanticAdapters, composeSubjectReadingApplication } from './semantic.ts';
 import { composePresentationApplication } from './presentation.ts';
-import { ConfigError } from '../commerce/config.ts';
+import { ConfigError } from '../database/config-error.ts';
 import { assertReceiptKeyRing, readReceiptKeyRing } from '../command/receipt-key.ts';
 import { systemClock } from '../clock.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -65,23 +67,6 @@ export type KernelRuntimeOverrides = {
   /** Optional process-root producer instance; defaults to the real Search composition. */
   searchNativePorts?: SearchNativePorts;
 };
-
-function readTokenKeys(env: NodeJS.ProcessEnv): KeyRing {
-  const entries = required(env, 'KERNEL_SESSION_KEYS').split(',');
-  const keys = new Map<number, Uint8Array>();
-  for (const entry of entries) {
-    const match = /^(\d+):([A-Za-z0-9_-]+)$/.exec(entry);
-    const id = match?.[1] === undefined ? NaN : Number(match[1]);
-    const encoded = match?.[2];
-    if (!Number.isInteger(id) || id < 0 || id > 255 || encoded === undefined || keys.has(id)) {
-      throw new ConfigError('KERNEL_SESSION_KEYS');
-    }
-    keys.set(id, decodeKey(encoded, 'KERNEL_SESSION_KEYS'));
-  }
-  const current = keys.keys().next().value as number | undefined;
-  if (current === undefined) throw new ConfigError('KERNEL_SESSION_KEYS');
-  return { current, keys };
-}
 
 function readAuthConfig(env: NodeJS.ProcessEnv): AuthenticationConfig | undefined {
   const issuer = env.AUTH_ISSUER;
@@ -149,20 +134,4 @@ export function createKernelRuntimeDefaults(overrides: KernelRuntimeOverrides = 
     subjectReading: composeSubjectReadingApplication(),
     ...(auth === undefined ? {} : { auth }),
   };
-}
-
-export function required(env: NodeJS.ProcessEnv, variable: string): string {
-  const value = env[variable];
-  if (!value) throw new ConfigError(variable);
-  return value;
-}
-
-export function decodeKey(value: string, variable: string, exactLength?: number): Uint8Array {
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new ConfigError(variable);
-  const decoded = Buffer.from(value, 'base64url');
-  if (decoded.toString('base64url') !== value || decoded.byteLength < (exactLength ?? 32)) {
-    throw new ConfigError(variable);
-  }
-  if (exactLength !== undefined && decoded.byteLength !== exactLength) throw new ConfigError(variable);
-  return new Uint8Array(decoded);
 }

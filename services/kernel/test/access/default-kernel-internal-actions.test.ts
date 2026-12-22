@@ -301,6 +301,7 @@ test('internal actions are additive, keep identical route metadata and reject co
   const names = [
     'gate:any',
     'gate:account_authenticator',
+    'gate:device_authorization',
     'gate:vault',
     'account:manage',
     'account:delete',

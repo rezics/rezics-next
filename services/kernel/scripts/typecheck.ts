@@ -46,7 +46,7 @@ function returnedPaths(
   // requested generated outputs. Release analyses are generated separately by analyse.ts;
   // returning this cache would recursively include entries from unrelated databases/runs.
   const paths: string[] = emitClient ? [KERNEL_CLIENT_OUTPUT.transport] : [];
-  if (emitOpenApi) paths.push('contracts/openapi.json');
+  if (emitOpenApi) paths.push('contracts/openapi.json', 'contracts/actions.json');
   for (const module of schemaModules(emitSchema))
     paths.push(module === 'core' ? 'services/kernel/db/schema.sql' : `services/kernel/db/${module}/schema.sql`);
   return paths;

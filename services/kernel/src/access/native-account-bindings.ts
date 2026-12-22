@@ -106,7 +106,7 @@ export type NativeAccountBindingProofs = {
 };
 
 export type NativeAccountBindingsConfig = {
-  /** Exact in-process Library request via the ordinary mounted Kernel. */
+  /** Optional trusted transport to the ordinary admitted Library route. */
   connectLibrary?: ConnectLibrary;
   /** Borrowed kernel pool; its lifetime belongs to the caller. */
   pool: Pool;

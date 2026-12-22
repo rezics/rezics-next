@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { VAULT_GATE_ACTION } from '@rezics/access';
+import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import type { ActionCatalogue, ActionMetadata } from '../request/access.ts';
+
+/** Fixed native checks without mounted routes; call sites are listed in the Access README. */
+export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
+export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
+export const INTERNAL_ACTIONS: ActionCatalogue = new Map([
+  ['gate:any', { anonymous: false }],
+  [`gate:${ACCOUNT_AUTHENTICATOR_GATE}`, { anonymous: false }],
+  [DEVICE_AUTHORIZATION_GATE_ACTION, { anonymous: false }],
+  [VAULT_GATE_ACTION, { anonymous: false }],
+  ['account:manage', { anonymous: false }],
+  ['account:delete', { anonymous: false, replay: 'self-account-read' }],
+  ['account:assign_reserved_handle', { anonymous: false }],
+  ['organization:create', { anonymous: false }],
+  ['organization:membership', { anonymous: false }],
+  ['client:manage', { anonymous: false }],
+  ['access:delegate', { anonymous: false }],
+  ['account:renew_cleanup', { anonymous: false }],
+]);
+
+/** Also called at kernel startup, before its lazy Access is first used. */
+export function assertInternalActionDeclarations(actions: ActionCatalogue): void {
+  for (const [action, internal] of INTERNAL_ACTIONS) {
+    const mounted = actions.get(action);
+    if (
+      mounted &&
+      (mounted.anonymous !== internal.anonymous ||
+        mounted.replay !== internal.replay ||
+        mounted['x-resource-types'] !== internal['x-resource-types'])
+    )
+      throw new Error(`${action}: declaration conflicts with internal Access action`);
+  }
+}
+
+export function accessActionCatalogue(declared: ActionCatalogue) {
+  assertInternalActionDeclarations(declared);
+  const actions = new Map([...declared].map(([action, metadata]) => [action, { ...metadata }]));
+  for (const [action, metadata] of INTERNAL_ACTIONS) {
+    if (!actions.has(action)) actions.set(action, { ...metadata });
+  }
+  return actions;
+}
+
+/** Trusted release artifact only. Keep the declaration boundary independent of HTTP and SQL.
+ * Resource resolution and user-specific decisions still belong to native Access. */
+export function declaredAccountActions(): ActionCatalogue {
+  const rows: unknown = JSON.parse(
+    readFileSync(new URL('../../../../contracts/actions.json', import.meta.url), 'utf8'),
+  );
+  if (!Array.isArray(rows) || !rows.length) throw new Error('Missing action declarations');
+  const actions = new Map<string, ActionMetadata>();
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 2) throw new Error('Invalid action declaration');
+    const [name, metadata] = row;
+    if (
+      typeof name !== 'string' ||
+      !/^[a-z][a-z_]*:[a-z][a-z_]*$/.test(name) ||
+      actions.has(name) ||
+      !metadata ||
+      typeof metadata.anonymous !== 'boolean' ||
+      (metadata.authority !== undefined && metadata.authority !== 'own-account') ||
+      (metadata.replay !== undefined && metadata.replay !== 'self-account-read') ||
+      (metadata['x-resource-types'] !== undefined &&
+        (!Array.isArray(metadata['x-resource-types']) ||
+          !metadata['x-resource-types'].length ||
+          new Set(metadata['x-resource-types']).size !== metadata['x-resource-types'].length ||
+          metadata['x-resource-types'].some(
+            (value: unknown) => typeof value !== 'string' || !/^[a-z][a-z0-9_.-]*$/.test(value),
+          ))) ||
+      Object.keys(metadata).some((key) => !['anonymous', 'authority', 'replay', 'x-resource-types'].includes(key))
+    )
+      throw new Error('Invalid action declaration');
+    actions.set(name, metadata);
+  }
+  return actions;
+}

@@ -1,33 +1,33 @@
-import { historyComposition } from './composition.ts';
+import { commandHistoryComposition, historyComposition } from './composition.ts';
 import { type HistoryComposition } from '../contract/index.ts';
 /** Command declarations, record sources, gates, record purge and durable work locators. Each facade delegates to the installed native composition; adapters implement them. */
 
 export const declareCommandHistory: HistoryComposition['declareCommandHistory'] = (...args) =>
-  historyComposition().declareCommandHistory(...args);
+  commandHistoryComposition().declareCommandHistory(...args);
 
 export const bindCommandHistoryEvidence: HistoryComposition['bindCommandHistoryEvidence'] = (...args) =>
-  historyComposition().bindCommandHistoryEvidence(...args);
+  commandHistoryComposition().bindCommandHistoryEvidence(...args);
 
 export const commandHistoryIdentityAccounts: HistoryComposition['commandHistoryIdentityAccounts'] = (...args) =>
-  historyComposition().commandHistoryIdentityAccounts(...args);
+  commandHistoryComposition().commandHistoryIdentityAccounts(...args);
 
 export const validateCommandHistory: HistoryComposition['validateCommandHistory'] = (...args) =>
-  historyComposition().validateCommandHistory(...args);
+  commandHistoryComposition().validateCommandHistory(...args);
 
 export const validateCommandHistoryScope: HistoryComposition['validateCommandHistoryScope'] = (...args) =>
-  historyComposition().validateCommandHistoryScope(...args);
+  commandHistoryComposition().validateCommandHistoryScope(...args);
 
 export const recordCommandHistory: HistoryComposition['recordCommandHistory'] = (...args) =>
-  historyComposition().recordCommandHistory(...args);
+  commandHistoryComposition().recordCommandHistory(...args);
 
 export const releaseCommandHistory: HistoryComposition['releaseCommandHistory'] = (...args) =>
-  historyComposition().releaseCommandHistory(...args);
+  commandHistoryComposition().releaseCommandHistory(...args);
 
 export const beginRecordHistorySerialization: HistoryComposition['beginRecordHistorySerialization'] = (...args) =>
   historyComposition().beginRecordHistorySerialization(...args);
 
 export const commandRecordSources: HistoryComposition['commandRecordSources'] = (...args) =>
-  historyComposition().commandRecordSources(...args);
+  commandHistoryComposition().commandRecordSources(...args);
 
 export const declareCommandRecordSources: HistoryComposition['declareCommandRecordSources'] = (...args) =>
   historyComposition().declareCommandRecordSources(...args);
@@ -36,7 +36,7 @@ export const declareCommandRecordSourceSet: HistoryComposition['declareCommandRe
   historyComposition().declareCommandRecordSourceSet(...args);
 
 export const finalizeCommandRecordSources: HistoryComposition['finalizeCommandRecordSources'] = (...args) =>
-  historyComposition().finalizeCommandRecordSources(...args);
+  commandHistoryComposition().finalizeCommandRecordSources(...args);
 
 export const releaseCommandRecordSources: HistoryComposition['releaseCommandRecordSources'] = (...args) =>
   historyComposition().releaseCommandRecordSources(...args);
@@ -45,7 +45,7 @@ export const recordRecordHistoryCopy: HistoryComposition['recordRecordHistoryCop
   historyComposition().recordRecordHistoryCopy(...args);
 
 export const hasCommandRecordSourceSet: HistoryComposition['hasCommandRecordSourceSet'] = (...args) =>
-  historyComposition().hasCommandRecordSourceSet(...args);
+  commandHistoryComposition().hasCommandRecordSourceSet(...args);
 
 export const finalizeCommandRecordSourceSet: HistoryComposition['finalizeCommandRecordSourceSet'] = (...args) =>
   historyComposition().finalizeCommandRecordSourceSet(...args);
@@ -57,7 +57,7 @@ export const recordCommandRecordSourceSetCopy: HistoryComposition['recordCommand
   historyComposition().recordCommandRecordSourceSetCopy(...args);
 
 export const guardHistoryAccounts: HistoryComposition['guardHistoryAccounts'] = (...args) =>
-  historyComposition().guardHistoryAccounts(...args);
+  commandHistoryComposition().guardHistoryAccounts(...args);
 
 export const prepareRecordHistoryPurge: HistoryComposition['prepareRecordHistoryPurge'] = (...args) =>
   historyComposition().prepareRecordHistoryPurge(...args);
@@ -69,4 +69,4 @@ export const recordDurableWorkLocator: HistoryComposition['recordDurableWorkLoca
   historyComposition().recordDurableWorkLocator(...args);
 
 export const commandHistoryKind: HistoryComposition['commandHistoryKind'] = (...args) =>
-  historyComposition().commandHistoryKind(...args);
+  commandHistoryComposition().commandHistoryKind(...args);

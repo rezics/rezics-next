@@ -139,7 +139,7 @@ test('repository-root CLI requires DATABASE_URL and reports unavailable without 
   }
 });
 
-test('root CLI installs native History before storage and closes its owned pool on failure', () => {
+test('root CLI installs native command History before storage and closes its owned pool on failure', () => {
   mkdirSync(resolve(root, '.temp'), { recursive: true });
   const directory = mkdtempSync(resolve(root, '.temp/bootstrap-governance-'));
   try {
@@ -147,13 +147,13 @@ test('root CLI installs native History before storage and closes its owned pool 
     writeFileSync(
       preload,
       `import pg from ${JSON.stringify(import.meta.resolve('pg'))};
-import { historyComposition } from ${JSON.stringify(new URL('../../src/history/application/composition.ts', import.meta.url).href)};
+import { commandHistoryComposition } from ${JSON.stringify(new URL('../../src/history/application/composition.ts', import.meta.url).href)};
 let closed = 0;
 let historyInstalled = false;
 const end = pg.Pool.prototype.end;
 pg.Pool.prototype.end = function (...args) { closed++; return end.apply(this, args); };
 pg.Pool.prototype.query = pg.Pool.prototype.connect = () => {
-  historyInstalled = typeof historyComposition().releaseCommandHistory === 'function';
+  historyInstalled = typeof commandHistoryComposition().releaseCommandHistory === 'function';
   throw new Error('Storage touched');
 };
 process.on('exit', () => process.stderr.write('pools closed: ' + closed + '; History installed: ' + historyInstalled + '\\n'));

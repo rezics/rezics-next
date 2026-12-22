@@ -1,9 +1,6 @@
-import { registerErasureTurns } from './erasure-dispatch.ts';
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 import { jsonParameter } from '../database/json.ts';
-import { registerLiveCopyRecovery } from './live-copy-work.ts';
-import { registerNativeErasureWork } from './erasure-native.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkModule } from '../work/registry.ts';
 import canonicalize from 'canonicalize';
@@ -428,6 +425,9 @@ async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accou
 export const erasureWorkModule: WorkModule = {
   name: 'account_erasure',
   async register(context) {
+    const { registerNativeErasureWork } = await import('./erasure-native.ts');
+    const { registerLiveCopyRecovery } = await import('./live-copy-work.ts');
+    const { registerErasureTurns } = await import('./erasure-dispatch.ts');
     await registerLiveCopyRecovery(context);
     registerNativeErasureWork(context);
     const turns = registerErasureTurns(context, 'coordinator');

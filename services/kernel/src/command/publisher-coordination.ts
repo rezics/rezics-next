@@ -11,17 +11,17 @@ import {
   type CommandOutcome,
   type CommandResult,
 } from './command.ts';
-import {
-  publisherActivationInput,
-  preparePublisherActivationResult,
-  decodePublisherActivationResult,
-} from './publisher-activation-result.ts';
-import {
-  catalogueMechanicalSelection,
-  CATALOGUE_MECHANICAL_REPRESENTATION,
-} from '../semantic/definition-catalogue-mechanical.ts';
 import type { CatalogueMechanicalInput, CatalogueMechanicalResult } from '../semantic/definition-catalogue-types.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
+
+// Only the Publisher enters these codecs. Ordinary commands inspect the
+// association without initializing the Definitions compiler or its validators.
+function mechanical() {
+  return require('../semantic/definition-catalogue-mechanical.ts') as typeof import('../semantic/definition-catalogue-mechanical.ts');
+}
+function activationCodec() {
+  return require('./publisher-activation-result.ts') as typeof import('./publisher-activation-result.ts');
+}
 
 type Input = Extract<CatalogueMechanicalInput, { phase: 'activation-step' }>;
 type Result = Extract<CatalogueMechanicalResult, { phase: 'activation-step' }>;
@@ -74,8 +74,8 @@ export function PUBLISHER_COMMAND_COST() {
       controls: cost(2, 1, 9, 8192, 1),
       // Six payload passes: two for SQL wire transport, three Core digest inputs
       // and one Core defensive copy. Semantic encoding/decoding adds separately.
-      association: cost(4, 8, 3, 6 * CATALOGUE_MECHANICAL_REPRESENTATION.resultBytes + 16384, 2),
-      resolution: cost(1, 1, 1, 4 * CATALOGUE_MECHANICAL_REPRESENTATION.resultBytes + 4096, 1),
+      association: cost(4, 8, 3, 6 * mechanical().CATALOGUE_MECHANICAL_REPRESENTATION.resultBytes + 16384, 2),
+      resolution: cost(1, 1, 1, 4 * mechanical().CATALOGUE_MECHANICAL_REPRESENTATION.resultBytes + 4096, 1),
       cleanup: cost(200, 300, 1, 32768, 1),
     }),
   );
@@ -120,13 +120,14 @@ export type PublisherResolution =
   | Readonly<{ status: 'uncertain' }>;
 function resolve(input: Input, row: Row | undefined): PublisherResolution {
   if (!row) return { status: 'uncertain' };
-  if (row.input_digest !== catalogueMechanicalSelection(input).inputDigest) return { status: 'conflicting' };
+  if (row.input_digest !== mechanical().catalogueMechanicalSelection(input).inputDigest)
+    return { status: 'conflicting' };
   if (!row.result_bytes || !row.result_digest || row.epoch === null || row.position === null || !row.transaction_id)
     return { status: 'uncertain' };
   return {
     status: 'committed',
     outcome: {
-      value: decodePublisherActivationResult(input, {
+      value: activationCodec().decodePublisherActivationResult(input, {
         originalKey: row.original_key,
         inputDigest: row.input_digest,
         resultDigest: row.result_digest,
@@ -183,7 +184,7 @@ export function claimPublisherCoordination(pool: Pool, options: object) {
       assertLive();
       if (!scope.input) return;
       const input = scope.input;
-      const selected = catalogueMechanicalSelection(input);
+      const selected = mechanical().catalogueMechanicalSelection(input);
       // This uncommitted row serializes competing processes before either body.
       // It cannot be observed as a durable completion outside this transaction.
       const inserted = await tx.query(bindSQL, [0, selected.originalKey, selected.inputDigest, input.deadline]);
@@ -214,7 +215,7 @@ export function claimPublisherCoordination(pool: Pool, options: object) {
     ) {
       assertLive();
       if (!scope.input) return;
-      const result = preparePublisherActivationResult(scope.input, value as Result);
+      const result = activationCodec().preparePublisherActivationResult(scope.input, value as Result);
       const written = await tx.query(storeSQL, [
         0,
         result.originalKey,
@@ -242,7 +243,7 @@ export function runPublisherActivation(
   options: Readonly<{ input: Input; bodyWork: WorkDimensions; deadline?: number; clock?: (() => Date) | undefined }>,
   body: (tx: CommandTransaction, context: Context) => Promise<Result>,
 ): Promise<CommandOutcome<Result>> {
-  const input = publisherActivationInput(options.input);
+  const input = activationCodec().publisherActivationInput(options.input);
   const bodyWork = finite(options.bodyWork);
   publisherCommandWork(bodyWork);
   const selected: Options = {
@@ -254,8 +255,8 @@ export function runPublisherActivation(
   return scopes.run({ pool, options: selected, input, work: bodyWork, claimed: false }, () =>
     withSingleCommandAttempt(() =>
       runCommand(pool, selected, async (tx, context) => {
-        const prepared = preparePublisherActivationResult(input, await body(tx, context));
-        return { value: decodePublisherActivationResult(input, prepared), events: [] };
+        const prepared = activationCodec().preparePublisherActivationResult(input, await body(tx, context));
+        return { value: activationCodec().decodePublisherActivationResult(input, prepared), events: [] };
       }),
     ),
   );
@@ -268,8 +269,8 @@ export async function resolvePublisherActivation(
   input: Input,
   deadline: number,
 ): Promise<PublisherResolution> {
-  const selected = publisherActivationInput(input);
-  const key = catalogueMechanicalSelection(selected).originalKey;
+  const selected = activationCodec().publisherActivationInput(input);
+  const key = mechanical().catalogueMechanicalSelection(selected).originalKey;
   return (
     await withSingleCommandAttempt(() =>
       runCommand(pool, { partition: 0, deadline }, async (tx) =>

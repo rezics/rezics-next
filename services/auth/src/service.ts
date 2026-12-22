@@ -592,6 +592,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (
       clientId === WEBSITE_CLIENT_ID ||
       clientId === VAULT_WEB_CLIENT_ID ||
+      (clientId === AUTH_READING_PREVIEW_CLIENT_ID && !trustedAccess.readConnectReadingPreview) ||
       (clientId === 'rezics-vault-grantor' && options.installedWebClients?.vault === false) ||
       isDeveloperClientId(clientId)
     )
