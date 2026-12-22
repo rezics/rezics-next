@@ -44,7 +44,8 @@ The CLI never upgrades a neighbor. Missing capabilities must be deployed by thei
 Staging uses its own domain, Worker names, storage, database, Docker network and host ports increased by
 10000. Each Docker component has its own Compose project. Use the [catalogue](catalogue.ts) to declare
 new targets and their wire capabilities, add a matching workflow choice and supply their build and runtime.
-The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
+Native builds prepare the offline SQL project with `bun tools/release/prepare-sql.ts` against a temporary
+PostgreSQL container before building the image. The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
 procedures. Retain their supported protocols until old clients have a safe upgrade path.
 
 ## First Account and Vault deployment
@@ -54,11 +55,12 @@ procedures. Retain their supported protocols until old clients have a safe upgra
    for staging. Use `--domain` for a different staging domain. Initialize production separately with
    `--env production`. Init creates a new directory and never overwrites an existing issuer. Back it up
    securely. Use one operator directory per environment across updates. Do not print or commit profiles.
-2. In the new directory complete `account-api.env` with the Turnstile secret, verified sender and Resend
-   key, and `account-web.json` with the matching site key and a working privacy contact. Use one-line raw
+2. In the new directory complete `account-api.env` with the Turnstile secret, verified sender and mail
+   provider credentials, and `account-web.json` with the matching site key and a working privacy contact. Use one-line raw
    values without shell quotes in Docker files. Follow [Account configuration](../../services/auth/production.md).
    The generated profile registers Vault independently of Main. For Account alone remove both Vault client
    settings. Keep each environment's keys separate. Increment `configRevision` when changing settings.
+   If 3100 is occupied, set `accountPort` in `config.json` and point the ingress at the new port.
 3. Prepare the three databases and a dedicated journal. The example below runs on the Docker host.
    It creates a new **private** PostgreSQL cluster with three owners and no host database port. With managed
    databases, create the isolated network yourself and replace all generated URLs with your TLS connections.

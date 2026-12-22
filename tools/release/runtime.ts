@@ -38,9 +38,10 @@ export type Profile = {
   context: string;
   root: string;
   configRevision: string;
+  accountPort: number;
 };
 export function profile(environment: Environment, root: string): Profile {
-  const { domain, context, configRevision } = read(join(root, 'config.json'));
+  const { domain, context, configRevision, accountPort = 3100 } = read(join(root, 'config.json'));
   if (
     typeof domain !== 'string' ||
     !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ||
@@ -52,7 +53,9 @@ export function profile(environment: Environment, root: string): Profile {
     throw Error('Expected domain, Docker context and configRevision in config.json');
   if ((domain === 'rezics.com') !== (environment === 'production'))
     throw Error('Use separate production and staging domains');
-  return { environment, domain, context, root, configRevision };
+  if (!Number.isSafeInteger(accountPort) || accountPort < 1024 || accountPort > 55535)
+    throw Error('Expected a valid Account origin port');
+  return { environment, domain, context, root, configRevision, accountPort };
 }
 function project(p: Profile) {
   return 'rezics-' + p.environment;
@@ -99,7 +102,7 @@ export function containers(p: Profile, c: Candidate, dir: string) {
   if (!existsSync(env)) throw Error('Missing ' + env);
   const worker = name === 'main-worker';
   const port = (n: number) => '127.0.0.1:' + (p.environment === 'production' ? n : n + 10000);
-  const ports = entry.port ? [port(entry.port) + ':8080'] : [];
+  const ports = entry.port ? [port(name === 'account-api' ? p.accountPort : entry.port) + ':8080'] : [];
   if (name === 'account-api') ports.push(port(3101) + ':8081');
   const journal = name === 'vault-sync';
   const compose = {

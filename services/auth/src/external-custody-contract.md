@@ -12,7 +12,7 @@ explicitly rather than supplying a mock deletion certificate.
 
 ## Inventory from the current source
 
-The [production host](../production.md) supplies Resend delivery for password recovery.
+The [production host](../production.md) supplies Cloudflare or Resend delivery for password recovery.
 Sending alone provides no receiving erasure evidence. The actual vendor account, log collector,
 backup destination, replica topology and restore operator remain deployment choices.
 This limits what can be certified and does not establish absence of historical copies. Inventory each actual deployment

@@ -12,7 +12,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { typecheckCacheRoot } from '../../../scripts/typecheck.ts';
-import { reyloAnalysisCommand } from './reylo-project.ts';
+import { rekeyEntries, reyloAnalysisCommand } from './reylo-project.ts';
 import { POSTGRES_IMAGE, schemaDumps } from './database.ts';
 
 // Kernel's SQL analysis cache: shared by `typecheck`, `check` and every throwaway database consumer on a host.
@@ -299,23 +299,6 @@ function entryCount(queries: string): number {
   } catch (error) {
     if (isInvalidCachePath(error)) return 0;
     throw error;
-  }
-}
-
-/** Reylo hashes an empty server name when the compiler or test process reads its project offline. */
-function rekeyEntries(queries: string, database: URL | null): void {
-  const identity = database ? `${database.protocol}//${database.username}@${database.host}${database.pathname}` : '';
-  const server = createHash('sha256').update(identity).digest('hex').slice(0, 16);
-  let names: string[];
-  try {
-    names = readdirSync(queries);
-  } catch (error) {
-    if (isInvalidCachePath(error)) return;
-    throw error;
-  }
-  for (const name of names.sort()) {
-    const match = /^([0-9a-f]{32})-([0-9a-f]{16})\.json$/.exec(name);
-    if (match && match[2] !== server) renameSync(join(queries, name), join(queries, `${match[1]}-${server}.json`));
   }
 }
 

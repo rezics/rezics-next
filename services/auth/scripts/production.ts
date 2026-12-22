@@ -62,27 +62,44 @@ function publicJwks(value: string): PublicJwks {
 
 function recoveryDelivery(): NonNullable<AuthServiceOptions['recoveryDelivery']> {
   const from = required('AUTH_MAIL_FROM');
-  const apiKey = required('RESEND_API_KEY');
+  const cloud = process.env.CLOUDFLARE_EMAIL_API_TOKEN !== undefined || process.env.CLOUDFLARE_ACCOUNT_ID !== undefined;
+  const apiKey = required(cloud ? 'CLOUDFLARE_EMAIL_API_TOKEN' : 'RESEND_API_KEY');
+  const account = cloud ? required('CLOUDFLARE_ACCOUNT_ID') : '';
+  if (cloud && (!/^[a-f0-9]{32}$/.test(account) || process.env.RESEND_API_KEY))
+    throw new ConfigurationError('mail transport');
+  const endpoint = cloud
+    ? 'https://api.cloudflare.com/client/v4/accounts/' + account + '/email/sending/send'
+    : 'https://api.resend.com/emails';
   return {
     async deliver({ deliveryId, email, url, expiresAt }) {
-      const response = await fetch('https://api.resend.com/emails', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(4500),
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${apiKey}`,
-          'idempotency-key': `auth-recovery/${deliveryId}`,
+          ...(!cloud && { 'idempotency-key': `auth-recovery/${deliveryId}` }),
         },
         body: JSON.stringify({
           from,
-          to: [email],
+          to: cloud ? email : [email],
           subject: 'Reset your REZICS password',
           text: `Use this private link before ${expiresAt.toUTCString()} to reset your password.\n\n${url}\n\nIf you did not request this, you can ignore this email.`,
         }),
       });
-      await response.body?.cancel().catch(() => {});
-      if (!response.ok) throw new Error('Recovery delivery unavailable');
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error('Recovery delivery unavailable');
+      }
+      if (cloud) {
+        const result = (await response.json()) as {
+          success?: boolean;
+          result?: { delivered?: string[]; queued?: string[] };
+        };
+        if (!result.success || !(result.result?.delivered?.includes(email) || result.result?.queued?.includes(email)))
+          throw new Error('Recovery delivery unconfirmed');
+      } else await response.body?.cancel().catch(() => {});
     },
   };
 }
@@ -100,6 +117,21 @@ function privateListener() {
     jwksUrl: `${issuer}/cdn-cgi/access/certs`,
     audience: required('AUTH_ACCESS_AUDIENCE'),
     allowedServiceTokenIds: [required('AUTH_ACCESS_CLIENT_ID')],
+  };
+}
+
+function enrollment() {
+  const mode = process.env.AUTH_REGISTRATION_MODE ?? 'public';
+  if (mode !== 'operator' && mode !== 'public') throw new ConfigurationError('AUTH_REGISTRATION_MODE');
+  // A private installation has no public sign-up. Recovery stays unavailable until delivery is configured.
+  return {
+    ...(mode === 'public' && { turnstile: { secret: required('TURNSTILE_SECRET_KEY') } }),
+    ...((mode === 'public' ||
+      process.env.AUTH_MAIL_FROM ||
+      process.env.RESEND_API_KEY ||
+      process.env.CLOUDFLARE_EMAIL_API_TOKEN) && {
+      recoveryDelivery: recoveryDelivery(),
+    }),
   };
 }
 
@@ -155,8 +187,7 @@ function settings() {
       stagingKey,
       signing,
       installedWebClients: { vault: !!vault, website: !!website },
-      recoveryDelivery: recoveryDelivery(),
-      turnstile: { secret: required('TURNSTILE_SECRET_KEY') },
+      ...enrollment(),
       ...(privateConsent && { privateConsent }),
     },
   };
@@ -165,18 +196,18 @@ function settings() {
 async function run() {
   if (process.env.NODE_ENV !== 'production') throw new ConfigurationError('NODE_ENV');
   const mode = process.argv[2] ?? 'serve';
-  if (process.argv.length > 3 || !['serve', 'migrate', 'bindings'].includes(mode))
-    throw new ConfigurationError('command (serve, migrate or bindings)');
+  if (process.argv.length > 3 || !['serve', 'migrate', 'bindings', 'provision'].includes(mode))
+    throw new ConfigurationError('command (serve, migrate, bindings or provision)');
   if (mode === 'migrate') {
     const urls = databases();
     const kernel = await import('../../kernel/scripts/migrations.ts');
     const auth = await import('./migrations.ts');
-    kernel.migrate(urls.kernel);
-    auth.migrate(urls.auth);
+    kernel.migrateExisting(urls.kernel);
+    auth.migrateExisting(urls.auth);
     return;
   }
 
-  const production = mode === 'serve' ? { ...settings(), urls: databases() } : undefined;
+  const production = mode === 'serve' || mode === 'provision' ? { ...settings(), urls: databases() } : undefined;
   // The SQL loader must see the migrated Kernel schema before its first import.
   const kernelUrl = configured('DATABASE_URL', databaseUrl);
   await import('reylo/register');
@@ -300,6 +331,31 @@ async function run() {
     }
     await host.start();
     if (shutdown.signal.aborted) return;
+    if (mode === 'provision') {
+      // Run on a trusted operator host before serving traffic. No privileged HTTP route or first-user inference.
+      if (process.stdin.isTTY) throw new ConfigurationError('private registration input');
+      const input = JSON.parse(await Bun.stdin.text());
+      const { HANDLE_CLAIM_PATTERN } = await import('../src/workflows.ts');
+      const { REGISTRATION_EMAIL_MAX_LENGTH } = await import('../src/registration-page.ts');
+      const limits = await service.registrationPasswordLimits();
+      if (
+        typeof input?.key !== 'string' ||
+        !/^[a-zA-Z0-9_-]{16,128}$/.test(input.key) ||
+        typeof input.handle !== 'string' ||
+        !HANDLE_CLAIM_PATTERN.test(input.handle) ||
+        typeof input.email !== 'string' ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) ||
+        input.email.length > REGISTRATION_EMAIL_MAX_LENGTH ||
+        typeof input.password !== 'string' ||
+        input.password.length < limits.minLength ||
+        input.password.length > limits.maxLength
+      )
+        throw new ConfigurationError('private registration input');
+      const { key, handle, email, password } = input;
+      const { accountId } = await host.workflows.register({ key, handle, email, password });
+      console.log(JSON.stringify({ accountId }));
+      return;
+    }
     const failure = () =>
       Response.json(
         { error: 'unavailable' },

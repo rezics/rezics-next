@@ -79,10 +79,15 @@ function ensureDatabase(url: string, root: string): void {
 
 export function migrate(url: string, root = directory): void {
   ensureDatabase(url, root);
+  migrateExisting(url, root);
+}
+
+/** Production database owners can migrate their own store without cluster-wide CREATEDB. */
+export function migrateExisting(url: string, root = directory): void {
   installDbosSchema(url, root);
   dbmate(
     url,
-    [...migrationDirectories(root).flatMap((path) => ['--migrations-dir', path]), '--migration-lock', 'up'],
+    [...migrationDirectories(root).flatMap((path) => ['--migrations-dir', path]), '--migration-lock', 'migrate'],
     root,
   );
 }
@@ -93,7 +98,7 @@ if (import.meta.main) {
     const url = process.env.DATABASE_URL;
     if (!url || process.env.NODE_ENV !== 'production' || process.argv.length !== 2)
       throw new Error('Invalid migration environment');
-    migrate(url);
+    migrateExisting(url);
   } catch {
     console.error('Kernel migration failed. Check DATABASE_URL, database permissions and the selected image.');
     process.exitCode = 1;

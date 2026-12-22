@@ -12,6 +12,8 @@
 !packages/launcher-contract/*.json
 !packages/*/tsconfig.json
 !services/kernel/bunfig.toml
+!services/geo/src/**
+!services/geo/db/**
 !services/kernel/src/**
 !services/kernel/scripts/**
 !services/kernel/db/**
@@ -20,6 +22,8 @@
 !services/auth/db/**
 !contracts/**
 !scripts/*.ts
+!tools/release/analysis/.reylo.yaml
+!tools/release/analysis/reylo/.cache/queries/*.json
 **/.temp
 **/.env*
 **/node_modules

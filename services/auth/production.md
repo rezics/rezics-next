@@ -43,7 +43,7 @@ bun services/auth/scripts/production.ts serve
 | `AUTH_STAGING_KEY` | Separate persistent 32-byte random key in unpadded base64url. |
 | `AUTH_SIGNING_JWK` | One private P-256 JWK as JSON with `kty=EC`, `crv=P-256`, `alg=ES256`, unique `kid`, `x`, `y` and `d`. Native signing generations are durable. Never replace key material under an existing ID. |
 | `TURNSTILE_SECRET_KEY` | Real site verification secret for the Auth hostname and the signup action. Install the matching public `TURNSTILE_SITE_KEY` on Auth Pages. |
-| `AUTH_MAIL_FROM`, `RESEND_API_KEY` | Verified sender address and a sending credential for that domain. |
+| `AUTH_MAIL_FROM` | Verified sender. Configure either `CLOUDFLARE_ACCOUNT_ID` with a dedicated `CLOUDFLARE_EMAIL_API_TOKEN` or `RESEND_API_KEY`. |
 
 Expose `0.0.0.0:8080` only to the trusted TLS proxy. Preserve the public Host, Origin, path, query,
 cookies and method. Have the trusted edge replace `CF-Connecting-IP` with the real peer. Prevent direct
@@ -53,12 +53,26 @@ discovery, JWKS and token exchange, on the origin behind those routes. Never rou
 requests through this issuer. A private `GET /health` returns 200 only when both databases answer.
 It does not test external providers. Keep request bodies, cookies and authorization headers out of logs.
 
-Allow outbound HTTPS to Turnstile and the [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email).
+Allow outbound HTTPS to Turnstile and the selected [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/) or [Resend](https://resend.com/docs/api-reference/emails/send-email) API.
 The recovery adapter sends one plain-text message to the exact verified destination with the original
 five-minute Auth recovery link. Disable link rewriting and tracking so the fragment reaches the browser
-intact. A 4.5-second request timeout fits inside the Auth delivery deadline. The delivery identity is the
-idempotency key. A successful send leaves external copy custody unresolved under the
+intact. A 4.5-second request timeout fits inside the Auth delivery deadline. Resend uses the delivery identity as the idempotency key. Cloudflare must confirm the intended recipient as queued or delivered. A successful send leaves external copy custody unresolved under the
 [delivery contract](src/external-custody-contract.md). This adapter covers password recovery only.
+
+## Private provisioning
+
+An operator can create an ordinary human account with the deployed native workflows before opening
+traffic. Run `bun services/auth/scripts/production.ts provision` in a one-off Account API container
+with the migrated databases, the exact deployment settings and a private JSON document over standard
+input. Supply `key` (a fresh UUID), `handle`, `email` and `password`. Keep this document in private storage,
+never in an image, arguments or logs. The success receipt contains only `accountId`. Use the same input
+for a retry. Preserve the receipt and stop the provisioning container before starting the listener.
+This creates no grants. Use the explicitly named human for [first governance](../kernel/README.md#first-governance-grant)
+and grant Vault separately.
+
+The default public registration mode requires Turnstile and recovery delivery. A private installation
+can set `AUTH_REGISTRATION_MODE=operator` to leave public sign-up closed. In that mode an installation
+with no mail settings also leaves email recovery unavailable.
 
 ## Optional clients
 

@@ -32,6 +32,10 @@ jobs:
       - uses: ./.github/actions/setup-rezics-bun
       - if: endsWith(inputs.component, '-web')
         run: bun install --frozen-lockfile
+      - if: inputs.component != 'vault-sync' && !endsWith(inputs.component, '-web')
+        run: |
+          bun install --frozen-lockfile --ignore-scripts --filter @rezics/kernel
+          bun tools/release/prepare-sql.ts
       - if: inputs.component == 'vault-web'
         run: rustup target add wasm32-unknown-unknown
       - if: inputs.component != 'account-web' && inputs.component != 'main-web'

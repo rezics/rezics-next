@@ -7,7 +7,8 @@ COPY --chown=bun:bun . .
 FROM workspace AS native
 # The native loader resolves SQL at startup. Keep the shipped engine, migration CLI and SQL files.
 RUN bun install --frozen-lockfile --ignore-scripts --filter @rezics/auth --filter @rezics/kernel
-ENV NODE_ENV=production
+RUN test -s /srv/rezics/tools/release/analysis/.reylo.yaml
+ENV NODE_ENV=production REYLO_CONFIG=/srv/rezics/tools/release/analysis/.reylo.yaml
 USER bun
 
 FROM native AS account-api
