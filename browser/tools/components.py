@@ -47,7 +47,7 @@ def prepare(bundle, name, android):
             # Use the same reader in a regular tab on phones and tablets.
             manifest["permissions"].remove("nativeMessaging")
             manifest["permissions"].remove("sidePanel")
-            del manifest["side_panel"], manifest["commands"]
+            del manifest["side_panel"], manifest["commands"], manifest["omnibox"]
     if manifest.get("externally_connectable") or manifest.get("web_accessible_resources"):
         raise ValueError("Do not expose internal resources to web pages")
     for page in ("index.html", manifest["background"]["service_worker"]):

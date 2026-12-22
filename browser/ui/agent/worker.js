@@ -2,11 +2,13 @@ import { capturePage, confirmPage, pageUrl } from './page'
 import { nativeMessaging } from '../native'
 import { saveSources, sourceLinks } from '../workspace/src/store'
 import { receiveUpdates } from '../workspace/src/shared'
+import { registerKeyword } from './omnibox'
 
 // The native bridge only requests work. Approval and disclosure belong to the
 // top-level workspace. A stopped worker loses its port, approvals and pending data.
 const storageReady = chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
 receiveUpdates(storageReady)
+registerKeyword()
 
 // Opening the reader never selects a source, requests a site grant or starts
 // inference. Android packages omit the desktop side panel permission.

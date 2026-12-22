@@ -1,4 +1,6 @@
 import { createRoot } from "react-dom/client"
+import { useEffect, useState } from "react"
+import { takeDraft } from "../../agent/omnibox"
 import { PanelsTopLeft } from "lucide-react"
 import { assistantPage, trustedPage, workspacePage } from "../../../../apps/vault/src/browser-workspace-snapshot"
 import { GrantedSites } from "./GrantedSites"
@@ -10,8 +12,15 @@ import "./style.css"
 function Assistant() {
   const { library, error } = useLibrary()
   const tabs = useTabs()
+  const [draft, setDraft] = useState<string | undefined | null>(null)
+  useEffect(() => { void takeDraft().then(setDraft, () => setDraft(undefined)) }, [])
+  // Reader owns the editable question after the first mount. A workspace
+  // switch should never restore an earlier draft.
+  useEffect(() => {
+    if (library && draft != null) setDraft(undefined)
+  }, [library, draft])
   if (error || tabs.error) return <p role="alert">{error || tabs.error}</p>
-  if (!library) return null
+  if (!library || draft === null) return null
   const space = library.spaces.find(s => s.id === library.current) ?? library.spaces[0]
   return <main className="assistant">
     <header>
@@ -21,7 +30,7 @@ function Assistant() {
         <PanelsTopLeft />Workspace
       </button>
     </header>
-    <Reader key={space.id} space={space} tabs={tabs.tabs} assistant />
+    <Reader key={space.id} space={space} tabs={tabs.tabs} assistant draft={draft} />
     <GrantedSites />
   </main>
 }

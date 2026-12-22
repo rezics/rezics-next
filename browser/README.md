@@ -23,6 +23,9 @@ the results after a restart. Check that Incognito shows neither bundled action n
 ## Build a development browser
 
 Use a dedicated local build volume with ample room for the Chromium source, dependencies and outputs.
+If your Git client watches ignored directories, point `REZICS_BROWSER_WORK` at
+a private build directory outside the repository **before syncing**. Recursive
+watchers can exhaust the desktop user's file watch limit across Chromium trees.
 Follow Chromium's platform prerequisites for
 [Linux](https://chromium.googlesource.com/chromium/src/+/main/docs/linux/build_instructions.md),
 [Windows](https://chromium.googlesource.com/chromium/src/+/main/docs/windows_build_instructions.md),

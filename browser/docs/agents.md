@@ -9,6 +9,18 @@ is Ctrl+Shift+Y (Command+Shift+Y on macOS). Check `chrome://extensions/shortcuts
 the assigned key. Android and windows without a usable panel open a separate tab.
 You can also open **Agents** in a regular workspace.
 
+On desktop, type `rezics` in the address bar and press Tab. Wait for the
+[extension keyword](https://developer.chrome.com/docs/extensions/reference/api/omnibox)
+to activate before typing a question. Press Enter to open the reader in a new tab.
+The original tab stays open. The worker keeps the draft for that tab in memory
+for up to 30 seconds. It delivers it only once. Inputs over 2,000 characters open
+an empty editor. A reload does not recover a draft. Keep secrets out of the
+address bar. Outside keyword mode, ordinary text uses the browser's search settings.
+
+The search provider's [AI Mode shortcut](../patches/009-search-mode.patch)
+defaults to off. Users can opt in independently. A provider's AI service and the
+local reader handle requests separately.
+
 Opening the reader sends nothing to a model and grants no site access. **Add current tab**
 in the panel adds the displayed address to the selection. Switching tabs keeps the existing
 selection. Hiding the assistant page clears previews and answers and cancels pending inference.
