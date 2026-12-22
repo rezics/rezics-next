@@ -2,26 +2,30 @@
 
 The Account release runs the Auth Pages Worker and one native Bun origin at the same HTTPS issuer.
 The origin owns Auth sessions, credentials, recovery, OIDC, the Auth DBOS executor and maintenance.
-It calls the mounted Access and account workflows in process against the durable Kernel database.
-It opens no Kernel HTTP port, starts no Kernel worker and needs no running Website or Vault.
+It runs native Access, account workflows and the command executor against the Platform database.
+The process installs the same receipt protection and History command guards as Main. It accepts only
+Account event declarations and compiles those validators on first use. No Knowledge HTTP server,
+content handlers, product workers, Website or Vault are required.
 
 ## Provision and start
 
 Use the repository Bun version and the locked workspace install, including development and platform
 dependencies for Reylo and dbmate. Retain both services' SQL files, migrations, configuration and
-workspace dependencies. Give the runtime a writable Reylo cache. Run from the repository root with
+workspace dependencies. Ship `contracts/actions.json` alongside the matching server revision and use the pinned offline Reylo analysis. Run from the repository root with
 `NODE_ENV=production`. Inject secrets at runtime and keep them out of image layers and command logs.
 
-1. Provision separate PostgreSQL 19 databases for Auth and Kernel. Supply canonical PostgreSQL URLs with
-   explicit database names and the appropriate TLS settings. Allow schema setup, including `btree_gist`
-   in Kernel and the DBOS schemas. Use separate owner roles, with direct connections for DBOS and session
-   advisory locks. Back up both stores and protect the Auth signing material in the database.
-2. Run the migration job once per release before admitting traffic. It applies the Kernel DBOS and
-   module migrations, then Auth's migrations. It reads only the database URLs and production mode.
-   Keep the prior revision in service on failure. Rerun the job after addressing the database error.
-3. Produce bindings against that migrated Kernel with the three Kernel key settings below. The command
-   writes public JSON with `AUTH_SECURITY_SCOPE_CONFIGURATION` for Auth Pages and `WEBSITE_SCOPES` for
-   Main. Regenerate both on catalogue changes. Publish them after native registration succeeds.
+1. Provision separate PostgreSQL 19 databases for Auth and Platform. Supply canonical PostgreSQL URLs
+   with explicit database names and appropriate TLS settings. Allow schema setup and use separate owner
+   roles, with direct connections for DBOS and session advisory locks. Back up both stores and protect
+   the Auth signing material. Keep the Main application database separate from both.
+2. Run the migration job once per release before admitting traffic. It applies the Platform migrations
+   and then Auth's migrations. It reads only the database URLs and production mode. Both `serve` and
+   `provision` require the singleton installation marker in `platform_control.installation` before any
+   client registration or workflow starts. Keep the prior revision in service on failure.
+3. Produce public bindings from this revision's compact action declarations. This step requires only
+   `NODE_ENV=production`. It uses no database, deployment keys or HTTP host. The output provides
+   `AUTH_SECURITY_SCOPE_CONFIGURATION` for Auth Pages and `WEBSITE_SCOPES` for Main. Regenerate both
+   on catalogue changes and publish them after native registration succeeds.
 4. Start the origin with the remaining settings. It registers the installed clients and starts Auth
    workflows and maintenance before listening. SIGTERM or SIGINT drains listeners, workflows and pools.
 
@@ -33,10 +37,10 @@ bun services/auth/scripts/production.ts serve
 
 | Setting | Production value |
 | --- | --- |
-| `DATABASE_URL` | Kernel database hosting native Access. Share this store with Main when installed. |
+| `DATABASE_URL` | Platform database hosting native Access. Never point this at the Main application database. |
 | `AUTH_DATABASE_URL` | Separate Auth database. Keep it private to Auth. |
 | `KERNEL_ROUTE_KEY` | 32 random bytes in unpadded base64url. |
-| `KERNEL_SESSION_KEYS`, `KERNEL_RECEIPT_KEYS` | Independent comma-separated rings of `version:base64url` entries. Use 1–4 versions numbered 0–255, current first, with at least 32 random bytes each. Retain receipt key versions until their receipts are re-keyed. Share all three Kernel settings with the other consumers of this store. |
+| `KERNEL_SESSION_KEYS`, `KERNEL_RECEIPT_KEYS` | Independent comma-separated rings of `version:base64url` entries. Use 1–4 versions numbered 0–255, current first, with at least 32 random bytes each. Retain receipt key versions until their receipts are re-keyed. Keep these settings consistent across consumers of the same Platform store. |
 | `AUTH_ISSUER` | Canonical HTTPS origin, for example `https://auth.rezics.com`. Omit the trailing slash on every origin. |
 | `AUTH_AUDIENCE` | Canonical HTTPS API origin. This is the stable audience even if the API is offline. |
 | `AUTH_SECRET` | Dedicated, persistent, high-entropy secret of at least 32 characters. |
@@ -80,7 +84,7 @@ Omit both values in either row to leave that client disabled. Partial configurat
 
 | Client | Settings |
 | --- | --- |
-| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](README.md#website-client). Scopes come from the mounted catalogue. |
+| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](README.md#website-client). Scopes come from the default deployment action declarations. |
 | Vault `rezics-vault-web` | `VAULT_ORIGIN` is one distinct HTTPS origin, for example `https://vault.rezics.com`. Its sole redirect is `https://vault.rezics.com/auth/callback` in that example. `VAULT_PUBLIC_JWKS` authenticates the Vault backend. |
 
 Use a separate public JWKS JSON object per client, with one to three distinct key IDs in `keys`.
@@ -110,6 +114,28 @@ grantor issuance. Drain old replicas and close the affected backend sessions whe
 Already issued tokens keep their ordinary lifetime and Access checks. Use native revocation for an
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
+
+## Optional Connect Library preview
+
+Set `AUTH_LIBRARY_ORIGIN` only for an installed Website with a working Main Library API. It must equal
+the canonical HTTPS `AUTH_AUDIENCE` exactly. The dedicated preview client then uses its current
+interactive proof to request only `GET /v1/libraryEntries/<book-id>?view=FULL` from that origin.
+Main evaluates its normal bearer and Library access rules. Account sends no browser cookies or
+application-selected headers, refuses redirects and projects only the matching admitted book.
+Omit this setting to disable preview, including issuance for any retained preview registration.
+Configuring the Website alone never enables Library access.
+
+## Private Vault session listener
+
+Set `VAULT_SESSION_SECRET` on Account and the installed Vault Web and Sync services to the same
+dedicated 32 random bytes in unpadded base64url. Keep it separate from `VAULT_ACCESS_SECRET`.
+Account requires the Vault OIDC client when this secret is supplied. Set `VAULT_SESSION_ORIGIN` on
+Web and Sync to the private Account address, for example `http://account-api:8083` on the isolated
+service network. Permit only those callers. Never publish this port, including through the issuer proxy.
+
+Port 8083 accepts only `POST /internal/vault/session` with the bearer secret and a JSON object containing
+`account` and `session`. Only 204 confirms the current session. A failure cannot authorize a Vault
+request. The separate Access gate remains mandatory. Omitting the secret on Account closes the listener.
 
 ## Private worker listener
 

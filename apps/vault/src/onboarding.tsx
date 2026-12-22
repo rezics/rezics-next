@@ -148,6 +148,11 @@ function Credentials({
     <Center>
       <div className="grid gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{title[mode]}</h1>
+        {hostedSync && (
+          <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">
+            {text.hostedAccount}
+          </a>
+        )}
         {help[mode] && <p className="text-muted-foreground">{help[mode]}</p>}
         {(mode === 'create' || mode === 'import') && !isTauri() && import.meta.env.MODE !== 'extension' && (
           <p className="text-xs text-muted-foreground">{text.privateWindow}</p>

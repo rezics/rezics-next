@@ -1,5 +1,5 @@
-import { VAULT_GATE_ACTION } from '@rezics/access';
-import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import { accessActionCatalogue } from './action-declarations.ts';
+export { INTERNAL_ACTIONS, accessActionCatalogue, assertInternalActionDeclarations } from './action-declarations.ts';
 import { installSubjectPreparation } from './subject-birth-admission.ts';
 import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
 import { bindPublicSubjectPolicy, forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
@@ -54,7 +54,6 @@ import type {
   Actor,
   Resource,
   ReadDecisions,
-  ActionCatalogue,
 } from '../request/access.ts';
 import type {
   CaptureKindAudienceOriginInput,
@@ -77,44 +76,6 @@ import { installActionGrantOperandReader, observeActionGrantOperandRanges } from
 import { ACTIVE_ACCOUNTS, type GrantSubject } from './grant-subject.ts';
 
 export type AccessConfig = KernelAccessConfig & { auth?: AuthenticationConfig };
-
-/** Fixed native checks without mounted routes; call sites are listed in the Access README. */
-export const INTERNAL_ACTIONS: ActionCatalogue = new Map([
-  ['gate:any', { anonymous: false }],
-  [`gate:${ACCOUNT_AUTHENTICATOR_GATE}`, { anonymous: false }],
-  [VAULT_GATE_ACTION, { anonymous: false }],
-  ['account:manage', { anonymous: false }],
-  ['account:delete', { anonymous: false, replay: 'self-account-read' }],
-  ['account:assign_reserved_handle', { anonymous: false }],
-  ['organization:create', { anonymous: false }],
-  ['organization:membership', { anonymous: false }],
-  ['client:manage', { anonymous: false }],
-  ['access:delegate', { anonymous: false }],
-  ['account:renew_cleanup', { anonymous: false }],
-]);
-
-/** Also called at kernel startup, before its lazy Access is first used. */
-export function assertInternalActionDeclarations(actions: ActionCatalogue): void {
-  for (const [action, internal] of INTERNAL_ACTIONS) {
-    const mounted = actions.get(action);
-    if (
-      mounted &&
-      (mounted.anonymous !== internal.anonymous ||
-        mounted.replay !== internal.replay ||
-        mounted['x-resource-types'] !== internal['x-resource-types'])
-    )
-      throw new Error(`${action}: declaration conflicts with internal Access action`);
-  }
-}
-
-export function accessActionCatalogue(declared: ActionCatalogue) {
-  assertInternalActionDeclarations(declared);
-  const actions = new Map([...declared].map(([action, metadata]) => [action, { ...metadata }]));
-  for (const [action, metadata] of INTERNAL_ACTIONS) {
-    if (!actions.has(action)) actions.set(action, { ...metadata });
-  }
-  return actions;
-}
 
 type Prepared = IdentityExpiry & {
   actor: Actor;

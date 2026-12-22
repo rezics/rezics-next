@@ -64,6 +64,7 @@ import { createEmailChangeBarrierCapabilities } from './email-change-barriers.ts
 import { createEmailChangeManagement } from './email-change-management.ts';
 import { createCredentialCapability } from './auth-credential-capability.ts';
 import { createOperatorSessionCapability } from './auth-session-capability.ts';
+import { createPlatformAdmin } from './platform-admin.ts';
 import {
   createCommittedContinuations,
   ContinuationDeniedError,
@@ -106,7 +107,7 @@ export type NativeAccountBindingProofs = {
 };
 
 export type NativeAccountBindingsConfig = {
-  /** Exact in-process Library request via the ordinary mounted Kernel. */
+  /** Optional trusted transport to the ordinary admitted Library route. */
   connectLibrary?: ConnectLibrary;
   /** Borrowed kernel pool; its lifetime belongs to the caller. */
   pool: Pool;
@@ -316,6 +317,13 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
     AccountDeletionPageAccess &
     OperatorOpeningPageAccess &
     OperatorTransferPageAccess = {
+    platformAdmin: createPlatformAdmin({
+      pool,
+      access,
+      grants,
+      cursorKeys: referenceKeys,
+      accessTokenForProof: (proof) => config.auth().internal.accessTokenForProof(proof),
+    }),
     ...(config.connectLibrary
       ? {
           readConnectReadingPreview: connectReadingPreview(config.connectLibrary, (proof) =>

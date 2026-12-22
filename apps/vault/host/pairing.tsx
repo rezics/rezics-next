@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -40,8 +41,8 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
               <section className="grid min-w-0 gap-2 rounded-xl bg-muted p-4 text-sm">
                 <h2 className="font-semibold">REZICS account ID</h2>
                 <bdi className="font-mono wrap-anywhere">{account}</bdi>
-                <a className="w-fit font-semibold text-primary" href="/auth/switch?pair=1">
-                  Switch account
+                <a className="w-fit font-semibold text-primary" href="/auth/account?pair=1">
+                  Manage or switch account
                 </a>
                 <h2 className="mt-2 font-semibold">Vault server</h2>
                 <bdi className="wrap-anywhere">{origin}</bdi>
@@ -99,6 +100,73 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
 export function accessPage(status: 400 | 403 | 503, pairing = false) {
   const title =
     status === 403 ? 'Vault is in closed beta' : status === 400 ? 'Sign in again' : 'Vault is temporarily unavailable';
+  return notice(
+    status,
+    title,
+    <>
+      <p>
+        {status === 403
+          ? 'Only accounts with an invitation can open the hosted app. Try another REZICS account.'
+          : status === 400
+            ? 'The sign-in was interrupted or expired. Start again from Vault.'
+            : 'We could not confirm access. Please try again later.'}
+      </p>
+      <a
+        className="font-semibold text-primary"
+        href={status === 403 ? (pairing ? '/auth/switch?pair=1' : '/auth/switch') : pairing ? '/auth/vault' : '/'}
+      >
+        {status === 403 ? 'Switch account' : 'Try again'}
+      </a>
+    </>,
+  );
+}
+
+export function accountPage(issuer: string, login?: { account: string; csrf: string }, pairing = false) {
+  return notice(
+    200,
+    login ? 'Your Vault account' : 'Signed out of Vault',
+    <>
+      {login ? (
+        <>
+          <p className="grid gap-1 text-sm">
+            REZICS account ID
+            <bdi className="font-mono wrap-anywhere">{login.account}</bdi>
+          </p>
+          <p>
+            Signing out or switching stops sync on devices connected through this Account session. Encrypted local
+            copies stay on those devices. Signing out of Vault leaves other REZICS products signed in.
+          </p>
+          <form action={pairing ? '/auth/switch?pair=1' : '/auth/switch'} method="post">
+            <input type="hidden" name="csrf_token" value={login.csrf} />
+            <Button type="submit">Switch account</Button>
+          </form>
+          <form action="/auth/sign-out" method="post">
+            <input type="hidden" name="csrf_token" value={login.csrf} />
+            <Button type="submit" variant="outline">
+              Sign out of Vault
+            </Button>
+          </form>
+          <a href={pairing ? '/auth/vault' : '/'} className="font-semibold text-primary">
+            Back to Vault
+          </a>
+        </>
+      ) : (
+        <>
+          <p>To end access on other devices, review your sessions in REZICS Account.</p>
+          <a href={pairing ? '/auth/switch?pair=1' : '/auth/switch'} className="font-semibold text-primary">
+            Sign in to Vault
+          </a>
+        </>
+      )}
+      <a href={issuer + '/security#devices'} className="font-semibold text-primary">
+        Manage sessions and devices
+      </a>
+    </>,
+    issuer,
+  );
+}
+
+function notice(status: number, title: string, children: ReactNode, issuer = '') {
   const html = renderToStaticMarkup(
     <html lang="en">
       <head>
@@ -114,19 +182,7 @@ export function accessPage(status: 400 | 403 | 503, pairing = false) {
             REZICS Vault
           </div>
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p>
-            {status === 403
-              ? 'Only accounts with an invitation can open the hosted app. Try another REZICS account.'
-              : status === 400
-                ? 'The sign-in was interrupted or expired. Start again from Vault.'
-                : 'We could not confirm access. Please try again later.'}
-          </p>
-          <a
-            className="font-semibold text-primary"
-            href={status === 403 ? (pairing ? '/auth/switch?pair=1' : '/auth/switch') : pairing ? '/auth/vault' : '/'}
-          >
-            {status === 403 ? 'Switch account' : 'Try again'}
-          </a>
+          {children}
         </main>
       </body>
     </html>,
@@ -136,9 +192,11 @@ export function accessPage(status: 400 | 403 | 503, pairing = false) {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'private, no-store',
-      'Referrer-Policy': 'no-referrer',
+      'Referrer-Policy': 'same-origin',
       'Content-Security-Policy':
-        "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self' " +
+        issuer +
+        "; base-uri 'none'",
     },
   });
 }

@@ -32,10 +32,13 @@ export function signInPage(query: string, origin: string, viewer: SignInPageView
   const parameters = new URLSearchParams(query);
   const returns = parameters.getAll('return_to');
   const returnTo = returns.length === 1 ? returns[0]! : null;
+  // This installed product opens our chooser directly. Third-party prompts
+  // and explicit reauthentication requests retain their credential requirement.
+  const vault = parameters.getAll('client_id').length === 1 && parameters.get('client_id') === 'rezics-vault-web';
   const requiresSignIn =
     parameters.getAll('prompt').some((value) => {
       const prompts = value.trim().split(/\s+/u);
-      return prompts.includes('login') || prompts.includes('select_account');
+      return prompts.includes('login') || (!vault && prompts.includes('select_account'));
     }) || parameters.getAll('max_age').includes('0');
 
   for (const name of authorizationDrop) parameters.delete(name);

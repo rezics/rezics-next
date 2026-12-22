@@ -776,6 +776,33 @@ Fresh authentication itself replaces the previous issuer session when one is pre
 before that replacement still belongs to its original issuer session. After an interrupted response the Security
 page can read current sessions again, without claiming a count for the interrupted operation or reissuing it.
 
+#### Account chooser and global sign-out
+
+The private sign-in projection signals `X-Rezics-Account-Chooser: 1` when this browser has a login
+or a saved choice. Same-origin `POST /signin/accounts` lists the current session ID and up to four
+other available native logins. The issuer encrypts retained signed cookies in a seven-day HttpOnly
+host-only cookie. The browser receives display labels and session IDs, never the bearer values.
+Only interactive first-party logins can be retained. Every selection rechecks the original native
+session, client, account and consent. Selection issues no new session or authentication time.
+
+Use `action: list` for the read. Supply the reviewed `current` session ID (or null when signed out)
+for all changes. `add` moves the active login into the chooser and clears the active cookie.
+`select` swaps in a retained `target`. `forget` revokes that saved login. Revoked entries cannot
+be selected, even from an older encrypted cookie. An ordinary credential replacement without
+an explicit add keeps its existing session retirement behavior.
+
+`POST /sessions/revoke-all` requires the same fresh Security review and exact
+`current_session_id` as signing out other sessions. It advances the reviewed account's
+authentication floor, deletes native sessions from retired epochs and clears the active browser
+cookie. Logins at a newer epoch and other accounts survive. An interrupted command must be
+reviewed again before any further action.
+
+The installed Vault Web client's signed ID token includes its native `sid`. Its private
+`POST /internal/vault/session` accepts a JSON account and session ID with a dedicated bearer
+`VAULT_SESSION_SECRET` and no cookies. Only a live account, session, client and consent return
+204. Refusal returns 403. The listener belongs on Account's private port, never the issuer's public
+routes. [Vault pairing](../vault/identity.md#rezics-account) owns consumer configuration.
+
 #### Verified login and recovery email change
 
 Security opens a private change review for the cookie-authenticated interactive account after password or
@@ -2548,7 +2575,11 @@ or HTTP client registration:
 Decision: derive website scopes from every mounted action, including anonymous-capable private branches,
 plus Auth's `organization:create`, `account:manage`, `account:delete`. Never use a hand list or wildcard.
 `mountedWebsiteConfiguration(actionCatalogue(kernel))` deduplicates/sorts actions with OpenID
-scopes. Local setup, host and launch share this composition. Auth's Access-supplied `siteActions` refuses
+scopes. Local setup, host and launch share this composition. The standalone host reads the compact
+`contracts/actions.json` generated alongside Kernel OpenAPI by `services/kernel/scripts/action-manifest.ts`.
+It applies the same Website scope selection to those declarations. Internal actions augment only the
+Account catalogue. The default Kernel composition test compares every action and its metadata with
+the shipped declaration. Auth's Access-supplied `siteActions` refuses
 unmounted names.
 
 Development database admission resolves the supplied environment (or Kernel's local `.env`) before registering

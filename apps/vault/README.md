@@ -314,10 +314,18 @@ A restart loses short browser sessions and pending browser sign-ins. It preserve
 Set the bare HTTPS origins `VAULT_ORIGIN` (this app), `AUTH_ISSUER` and `VAULT_SYNC_ORIGIN`.
 Register `rezics-vault-web` with Account using the public key corresponding to `VAULT_CLIENT_KEY`
 (a private P-256 JWK with kid). Use the exact callback `/auth/callback`. Configure
-`VAULT_ACCESS_ORIGIN` on the private network and two different random 32-byte base64url values,
-`VAULT_ACCESS_SECRET` shared with Platform and Sync and `VAULT_PAIRING_SECRET` shared only with Sync.
-Use this app's origin as Sync's `VAULT_WEBSITE` and include it in `VAULT_ORIGINS`.
+`VAULT_ACCESS_ORIGIN` and `VAULT_SESSION_ORIGIN` on the private network. Set three different random
+32-byte base64url values. Share `VAULT_ACCESS_SECRET` with Platform and Sync, `VAULT_SESSION_SECRET`
+with Account and Sync and `VAULT_PAIRING_SECRET` only with Sync. Use this app's origin as Sync's
+`VAULT_WEBSITE` and include it in `VAULT_ORIGINS`. See [hosted pairing](../../services/vault/identity.md#rezics-account)
+for the private addresses, deployment order and revocation behavior.
 
-Every online shell and approval request checks the current grant generation. The approval form posts
+Choose **Manage or switch REZICS account** from the lock screen, pairing page or sync settings.
+Switching or signing out of Vault ends hosted sync for devices connected through that Account
+login. Signing out leaves other products signed in. For 30 days this browser waits for an explicit
+sign-in before starting SSO again. Use **Manage sessions and devices** to revoke a different login
+or sign out everywhere. A new account still needs the local master password to unlock an existing profile.
+
+Every online shell and approval checks the current grant and native Account session. The approval form posts
 the device code to the same origin. The service worker only falls back to a previously installed shell
 on a network failure. Revocation cannot withdraw an offline copy. Keep local export available.

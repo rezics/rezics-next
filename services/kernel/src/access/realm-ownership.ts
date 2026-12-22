@@ -1,9 +1,5 @@
 import type { Pool } from 'pg';
-import {
-  lockRealmOwnershipSource,
-  applyRealmOwnershipSuccession,
-  type LockedRealmOwnershipSource,
-} from '../community/realm-continuity.ts';
+import type { LockedRealmOwnershipSource } from '../community/realm-continuity.ts';
 import { resourceRoleHeld } from './resource-role-held.ts';
 import {
   authoritativeTimeValue,
@@ -450,6 +446,7 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
     const { resource, accountId } = prepared.input;
     const source = prepared.source;
     await lockRealmOwnership(tx, { resource, accountId, at: command.time });
+    const { lockRealmOwnershipSource, applyRealmOwnershipSuccession } = await import('../community/realm-continuity.ts');
     const ownerSource = await lockRealmOwnershipSource(tx, resource.id);
     if (!ownerSource || ownerSource.realmId !== resource.id) throw new ResourceAccessWriteDeniedError();
     consumed.add(tx);

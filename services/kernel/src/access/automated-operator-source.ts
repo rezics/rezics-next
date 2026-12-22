@@ -11,7 +11,7 @@ import { withBoundedReadConnection } from '../database/pool.ts';
 import { mintReadTime, releaseOperationalTime } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { withReadTransaction } from './read-snapshot.ts';
 import { accessClock } from './access-clock.ts';
 import { deadlineClient, within } from './deadline.ts';
 import { AuthBindingDeniedError } from './auth-bindings.ts';

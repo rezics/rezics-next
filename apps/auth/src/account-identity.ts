@@ -6,7 +6,7 @@ import { readJsonBounded } from './private-auth-json';
 // bytes each + the required one-byte `@` and `.`.
 const ACCOUNT_IDENTITY_MAX_BYTES = 1_578;
 
-const HOME_IDENTITY_MAX_BYTES = ACCOUNT_IDENTITY_MAX_BYTES + ',"unreviewed":false'.length;
+const HOME_IDENTITY_MAX_BYTES = ACCOUNT_IDENTITY_MAX_BYTES + ',"unreviewed":false,"governor":true'.length;
 
 type Identity = { kind: 'ready'; accountId: string; email: string | null };
 type IdentityFailure = { kind: 'signed-out' | 'denied' | 'unavailable' };
@@ -14,17 +14,20 @@ export type AccountIdentityResult = Identity | IdentityFailure;
 export type AccountIdentitySource = (signal: AbortSignal) => Promise<AccountIdentityResult>;
 export type AccountIdentityState = AccountIdentityResult | { kind: 'loading' };
 
-export type HomeIdentityResult = (Identity & { unreviewed: boolean | null }) | IdentityFailure;
+export type HomeIdentityResult = (Identity & { unreviewed: boolean | null; governor?: true }) | IdentityFailure;
 export type HomeIdentitySource = (signal: AbortSignal) => Promise<HomeIdentityResult>;
 export type HomeIdentityState = HomeIdentityResult | { kind: 'loading' };
 
-/** Only Home requests the activity flag. Other identity callers retain the original projection and byte bound. */
+/** Only Home requests activity and governance hints. Other callers retain the original byte bound. */
 export const loadAccountIdentity: AccountIdentitySource = (signal) => readIdentity(signal, false);
 export const loadHomeIdentity: HomeIdentitySource = (signal) => readIdentity(signal, true);
 
 function readIdentity(signal: AbortSignal, activity: true): Promise<HomeIdentityResult>;
 function readIdentity(signal: AbortSignal, activity: false): Promise<AccountIdentityResult>;
-async function readIdentity(signal: AbortSignal, activity: boolean): Promise<AccountIdentityResult | HomeIdentityResult> {
+async function readIdentity(
+  signal: AbortSignal,
+  activity: boolean,
+): Promise<AccountIdentityResult | HomeIdentityResult> {
   try {
     return await privateAuthRead(async (readSignal): Promise<AccountIdentityResult | HomeIdentityResult> => {
       const response = await fetch('/account-identity', {
@@ -44,7 +47,12 @@ async function readIdentity(signal: AbortSignal, activity: boolean): Promise<Acc
       if (!body || typeof body !== 'object' || Array.isArray(body)) return { kind: 'unavailable' };
       const value = body as Record<string, unknown>;
       if (
-        Object.keys(value).sort().join(',') !== (activity ? 'account_id,email,unreviewed' : 'account_id,email') ||
+        Object.keys(value).sort().join(',') !==
+          (activity
+            ? value.governor === true
+              ? 'account_id,email,governor,unreviewed'
+              : 'account_id,email,unreviewed'
+            : 'account_id,email') ||
         typeof value.account_id !== 'string' ||
         !value.account_id ||
         (value.email !== null &&
@@ -57,7 +65,7 @@ async function readIdentity(signal: AbortSignal, activity: boolean): Promise<Acc
       if (!activity) return identity;
       const { unreviewed } = value;
       if (typeof unreviewed !== 'boolean' && unreviewed !== null) return { kind: 'unavailable' };
-      return { ...identity, unreviewed };
+      return { ...identity, unreviewed, ...(value.governor === true && { governor: true as const }) };
     }, signal);
   } catch {
     return { kind: 'unavailable' };

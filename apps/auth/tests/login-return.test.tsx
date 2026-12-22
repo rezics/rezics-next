@@ -90,8 +90,10 @@ test('retained password dispatch clears private DOM synchronously, ignores late 
   expect(p.host.textContent).toContain('Sign-in could not be confirmed. It may have completed.');
   expect(p.host.querySelector<HTMLInputElement>('#login-password')?.value).toBeUndefined();
   await p.click('Continue');
+  expect(p.calls.at(-1)!.path).toBe('/signin/page');
+  await p.reply(advice('replacement', false));
   expect(p.assign).toHaveBeenCalledWith('/security');
-  expect(p.calls).toHaveLength(3);
+  expect(p.calls).toHaveLength(4);
 });
 
 test('unknown survives repeated read failure, replacement viewer, and a later credential refusal; dismissal sends nothing', async () => {

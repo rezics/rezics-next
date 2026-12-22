@@ -31,7 +31,8 @@ import {
 import { LoginAttempt, useLoginJourney } from '../login-attempt';
 import { LoginReturnView } from '../login-return-view';
 import { type LoginPhase } from '../login-return';
-import { loadSignInPageForJourney } from '../signin-page';
+import { changeAccount, savedAccounts, type AccountAction } from '../browser-accounts';
+import { loadSignInPage, loadSignInPageForJourney } from '../signin-page';
 import {
   initialLoginChoice,
   loginCanContinue,
@@ -155,6 +156,8 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   const [password, setPassword] = useState('');
   const [choice, setChoiceState] = useState<LoginAccountChoice>(initialLoginChoice);
   const currentChoice = useRef(choice);
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedAccounts>>>(null);
+  const [accountPending, setAccountPending] = useState(false);
   const [pageRetry, setPageRetry] = useState(0);
   const [pending, setPending] = useState(false);
   const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
@@ -284,6 +287,17 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     };
   }, []);
 
+  useEffect(() => {
+    setSaved(null);
+    if (stepUp || !pageData?.chooser || pageData.continuation.requires_sign_in) return;
+    const caller = new AbortController();
+    const account = pageData.viewer.kind === 'signed-in' ? pageData.viewer.account_id : null;
+    void savedAccounts(account, caller.signal).then((result) => {
+      if (!caller.signal.aborted) setSaved(result);
+    });
+    return () => caller.abort();
+  }, [pageData, stepUp]);
+
   // The browser offers passkeys in the email field once its autocomplete token is on the page.
   useEffect(() => {
     if (
@@ -354,10 +368,40 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     setPageRetry((value) => value + 1);
   }
 
-  function continueCurrentAccount() {
+  async function continueCurrentAccount() {
     if (currentChoice.current !== choice || !loginCanContinue(choice) || stepUp || choice.kind !== 'ready') return;
-    if (!attempt.begin('continue')) return;
-    complete(choice.page.continuation.href);
+    const completion = attempt.begin('continue');
+    if (!completion) return;
+    setPending(true);
+    setAccountPending(true);
+    const result = await loadSignInPage(query, window.location.origin);
+    if (!completion.finish()) return;
+    setPending(false);
+    setAccountPending(false);
+    const observed = observedLoginChoice(result, loginReview(choice), true);
+    if (
+      observed.kind !== 'ready' ||
+      observed.observation !== 'reviewed' ||
+      !loginCanContinue(observed) ||
+      observed.page.continuation.href !== choice.page.continuation.href
+    )
+      return setChoice(observed);
+    complete(observed.page.continuation.href);
+  }
+
+  async function chooseSaved(action: AccountAction, target?: string) {
+    if (currentChoice.current !== choice || !saved || stepUp || email || password || challengeRef.current) return;
+    const completion = attempt.begin('continue');
+    if (!completion) return;
+    setPending(true);
+    setAccountPending(true);
+    const accepted = await changeAccount(action, saved.current, target);
+    if (!completion.finish()) return;
+    setPending(false);
+    setAccountPending(false);
+    if (!accepted) return uncertain();
+    // Selection does not authorize the requesting app. Show the new viewer first.
+    reviewSession();
   }
 
   function credentialChoice() {
@@ -557,11 +601,46 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             choice={choice}
             pending={pending}
             passkeyPending={passkeyPending}
+            accountPending={accountPending}
             allowContinue={!stepUp}
             onContinue={continueCurrentAccount}
             onSwitch={switchAccount}
             onReview={reviewSession}
           >
+            {saved && choice.kind === 'ready' && !stepUp && !email && !password && (
+              <div className="grid min-w-0 gap-3">
+                {saved.others.map((other) => (
+                  <div key={other.id} className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-w-0"
+                      disabled={pending}
+                      onClick={() => void chooseSaved('select', other.id)}
+                    >
+                      <bdi className="truncate">{other.email ?? other.account_id}</bdi>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={pending}
+                      aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
+                      onClick={() => void chooseSaved('forget', other.id)}
+                    >
+                      {m.auth_security_sign_out()}
+                    </Button>
+                  </div>
+                ))}
+                {saved.current && choice.mode === 'current' && saved.others.length < 4 && (
+                  <div className="grid gap-1">
+                    <Button type="button" variant="outline" disabled={pending} onClick={() => void chooseSaved('add')}>
+                      {m.auth_login_add_account()}
+                    </Button>
+                    <p className="text-sm text-muted-foreground">{m.auth_login_add_help()}</p>
+                  </div>
+                )}
+              </div>
+            )}
             {showCredentials && pageData ? (
               <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>
                 {message ? (

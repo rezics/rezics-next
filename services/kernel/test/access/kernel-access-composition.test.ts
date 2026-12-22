@@ -1,3 +1,4 @@
+import { declaredAccountActions } from '../../src/access/action-declarations.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { createAuthService } from '@rezics/auth';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -43,6 +44,7 @@ test('the default kernel Access receives every mounted action and resolves the c
     const kernel = createKernel({ pool: db.pool, routeKey: testRouteKey(), receiptKeys: testReceiptKeys() });
     expect(factory).not.toHaveBeenCalled();
     const mounted = actionCatalogue(kernel);
+    expect(declaredAccountActions()).toEqual(mounted);
     const read = () => kernel.handle(new Request(`http://kernel.test/v1/contexts/${GLOBAL_CONTEXT}`));
     expect((await read()).status).toBe(200);
     expect((await read()).status).toBe(200);

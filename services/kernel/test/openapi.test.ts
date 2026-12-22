@@ -1,3 +1,4 @@
+import { ACTION_CONTRACT, actionManifest } from '../scripts/action-manifest.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { toOpenAPISchema, withHeaders } from '@elysia/openapi';
 import { Elysia, t } from 'elysia';
@@ -225,6 +226,8 @@ describe('mounted Kernel OpenAPI', () => {
   });
 
   test('the committed contract is the document generated from the kernel app', async () => {
+    if ((await Bun.file(ACTION_CONTRACT).text()) !== actionManifest(generated))
+      throw new Error('contracts/actions.json is stale; regenerate the Kernel contracts');
     if ((await Bun.file(CONTRACT).text()) !== generated)
       throw new Error('contracts/openapi.json is stale; run `bun run --cwd services/kernel openapi`');
   });

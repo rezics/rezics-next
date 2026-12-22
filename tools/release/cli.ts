@@ -7,6 +7,7 @@ import {
   migrationTargets,
   names,
   plan,
+  supportsPlatform,
   target,
   targets,
   type Candidate,
@@ -95,7 +96,7 @@ function prepare(p: Profile, c: Candidate, dir: string, archive: string, current
   return 'worker' in targets[c.component] ? worker(p, c, archive, dir, current['account-api']) : containers(p, c, dir);
 }
 
-async function verify(p: Profile, c: Candidate, attempts: number) {
+async function verify(p: Profile, c: Candidate & { configRevision?: string }, attempts: number) {
   for (let i = 0; i < attempts; i++) {
     try {
       if (await live(p, c)) return;
@@ -132,6 +133,7 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
       if (state.pending[component])
         throw Error('Resolve the interrupted deployment of ' + component + ' before migrating');
     const c = download(p, name, id!, dir);
+    if (!supportsPlatform(c)) throw Error('Use a Platform-compatible migration job');
     const runtime = containers(p, c, dir);
     runtime.pull();
     runtime.migrate();
@@ -165,7 +167,9 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
   const ready = prepare(p, next, join(dir, 'next'), archive, state.current);
   if (action === 'plan') return;
   const fallback =
-    prior && !rollback ? prepare(p, prior, join(dir, 'fallback'), archived(p, prior), state.current) : undefined;
+    prior && supportsPlatform(prior) && !rollback
+      ? prepare(p, prior, join(dir, 'fallback'), archived(p, prior), state.current)
+      : undefined;
   if (fallback) fallback.pull();
   ready.pull();
   if (!rollback && 'worker' in targets[name]) renameSync(archive, archived(p, next));
@@ -186,20 +190,25 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
   note('starting');
   try {
     ready.activate();
-    await verify(p, next, 30);
+    await verify(p, { ...next, configRevision: p.configRevision }, 30);
   } catch (error) {
     note('failed');
     if (fallback && prior) {
       console.error('Restoring the previous compatible artifact for ' + name);
       fallback.activate();
-      await verify(p, prior, 30);
+      const restored = { ...prior, configRevision: p.configRevision };
+      await verify(p, restored, 30);
+      state.current[name] = restored;
       delete state.pending[name];
       save(file, state);
       note('restored');
     }
     throw error;
   }
-  if (prior && prior.digest !== next.digest) state.previous[name] = prior;
+  if (prior && prior.digest !== next.digest) {
+    if (supportsPlatform(prior)) state.previous[name] = prior;
+    else delete state.previous[name];
+  }
   state.current[name] = { ...next, configRevision: p.configRevision };
   delete state.pending[name];
   save(file, state);

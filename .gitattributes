@@ -1,4 +1,5 @@
 contracts/openapi.json linguist-generated
+contracts/actions.json linguist-generated
 services/kernel/db/*/schema.sql linguist-generated
 packages/client/src/kernel/** linguist-generated
 packages/definitions/release/*.json linguist-generated

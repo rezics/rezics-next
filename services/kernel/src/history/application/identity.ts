@@ -1,4 +1,4 @@
-import { historyComposition } from './composition.ts';
+import { commandHistoryComposition, historyComposition } from './composition.ts';
 import { type HistoryComposition } from '../contract/index.ts';
 /** Agent identity source, inventories, retirement, SDK fence, work admission, Work accounting and identity effects. Each facade delegates to the installed native composition; adapters implement them. */
 
@@ -6,10 +6,10 @@ export const declareAgentIdentitySource: HistoryComposition['declareAgentIdentit
   historyComposition().declareAgentIdentitySource(...args);
 
 export const commandAgentIdentitySource: HistoryComposition['commandAgentIdentitySource'] = (...args) =>
-  historyComposition().commandAgentIdentitySource(...args);
+  commandHistoryComposition().commandAgentIdentitySource(...args);
 
 export const beginAgentIdentitySerialization: HistoryComposition['beginAgentIdentitySerialization'] = (...args) =>
-  historyComposition().beginAgentIdentitySerialization(...args);
+  commandHistoryComposition().beginAgentIdentitySerialization(...args);
 
 export const releaseAgentIdentitySource: HistoryComposition['releaseAgentIdentitySource'] = (...args) =>
   historyComposition().releaseAgentIdentitySource(...args);
@@ -58,7 +58,7 @@ export const finalizeAgentIdentityInventory: HistoryComposition['finalizeAgentId
   historyComposition().finalizeAgentIdentityInventory(...args);
 
 export const releaseAgentIdentityInventory: HistoryComposition['releaseAgentIdentityInventory'] = (...args) =>
-  historyComposition().releaseAgentIdentityInventory(...args);
+  commandHistoryComposition().releaseAgentIdentityInventory(...args);
 
 export const readAgentIdentityInventoryInTransaction: HistoryComposition['readAgentIdentityInventoryInTransaction'] = (
   ...args
