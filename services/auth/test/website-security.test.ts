@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { managementOperationProfile } from '@rezics/auth-contract';
-import { WEBSITE_CLIENT_ID, type PublicJwks } from '../src/index.ts';
+import { VAULT_WEB_CLIENT_ID, WEBSITE_CLIENT_ID, type PublicJwks } from '../src/index.ts';
 import { createWebsiteIssuer, mediaActions, audience, scopes, type WebsiteIssuer } from './support/website-issuer.ts';
 
 let available = true;
@@ -350,4 +350,79 @@ test('rotation racing revocation and code redemption racing logout cannot revive
   expect([200, 400]).toContain(redemption.status);
   if (redemption.status === 200) expect((await refresh((await redemption.json()).refresh_token)).status).toBe(400);
   expect((await fetch(`${issuer}/session`, { headers: { cookie: other.cookie } })).status).toBe(401);
+});
+
+test('Vault exchanges its own code for an account identity without Website or API authority', async () => {
+  const client = VAULT_WEB_CLIENT_ID;
+  const origin = 'https://vault.rezics.test';
+  const callback = `${origin}/auth/callback`;
+  const vault = await generateKeyPair('ES256', { extractable: true });
+  const publicJwks = {
+    keys: [{ ...(await exportJWK(vault.publicKey)), kid: 'vault', alg: 'ES256', use: 'sig' }],
+  } as PublicJwks;
+  await f.service.internal.registerVaultClient({ origin, publicJwks });
+  await expect(f.service.internal.registerClient({ clientId: client, firstParty: true, scopes: [] })).rejects.toThrow();
+  const { cookie, id } = await f.login();
+  const params = { client_id: client, redirect_uri: callback, scope: 'openid', resource: null };
+  try {
+    await f.restart({ vault: true, website: false });
+    const discovery = await (await fetch(`${f.issuer}/.well-known/openid-configuration`)).json();
+    expect(discovery.scopes_supported).toEqual(['openid']);
+    expect(discovery.grant_types_supported).toEqual(['authorization_code']);
+    expect((await f.authorization(cookie).response()).status).toBe(400);
+    for (const change of [
+      { redirect_uri: f.callback },
+      { scope: 'openid offline_access' },
+      { resource: audience },
+      { nonce: null },
+    ])
+      expect((await f.authorization(cookie, { ...params, ...change }).response()).status).toBe(400);
+
+    const request = f.authorization(cookie, params);
+    const granted = await request.response();
+    expect(granted.status).toBe(302);
+    const location = new URL(granted.headers.get('location')!);
+    expect(location.origin + location.pathname).toBe(callback);
+    expect(location.searchParams.get('state')).toBe(request.url.searchParams.get('state'));
+    const code = location.searchParams.get('code')!;
+    expect(code).toBeTruthy();
+    const body = async (key = vault.privateKey) => {
+      const fields = await f.fields(
+        {
+          client_id: client,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: callback,
+          code_verifier: request.verifier,
+        },
+        f.assertion({ iss: client, sub: client }, key, 'vault'),
+      );
+      fields.delete('resource');
+      return fields;
+    };
+    expect((await f.post('/token', await body(f.clientKey.privateKey))).status).toBe(401);
+    const response = await f.post('/token', await body());
+    expect(response.status).toBe(200);
+    const tokens = await response.json();
+    expect(tokens.scope).toBe('openid');
+    expect(tokens).not.toHaveProperty('refresh_token');
+    const keys = createLocalJWKSet(await (await fetch(discovery.jwks_uri)).json());
+    const { payload } = await jwtVerify(tokens.id_token, keys, {
+      algorithms: ['ES256'],
+      issuer: f.issuer,
+      audience: client,
+    });
+    expect(payload).toMatchObject({ sub: id, nonce: request.url.searchParams.get('nonce') });
+    expect((await f.post('/token', await body())).status).toBe(400);
+    const consent = await f.pool.query('SELECT scopes FROM auth_consent WHERE account_id=$1 AND client_id=$2', [
+      id,
+      client,
+    ]);
+    expect(consent.rows).toEqual([{ scopes: ['openid'] }]);
+
+    await f.restart({ vault: false, website: true });
+    expect((await f.authorization(cookie, params).response()).status).toBe(400);
+  } finally {
+    await f.restart();
+  }
 });

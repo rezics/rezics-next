@@ -1,0 +1,369 @@
+/** Standalone Account origin. No local credentials, fixture clients or Kernel listener. */
+import { Pool } from 'pg';
+import type { JWK } from 'jose';
+import { DEVICE_STATUS_PATH, securityScopeLimit } from '@rezics/auth-contract';
+import type { AuthService, AuthServiceOptions, PublicJwks } from '../src/index.ts';
+import { issuerOrigin } from '../src/issuer.ts';
+import { withAuthTransport } from '../src/rate-limit.ts';
+import { sanitizedClientIp } from '../src/turnstile.ts';
+import { mountedWebsiteConfiguration } from './website-composition.ts';
+import { vaultGrantorRegistration } from '../../kernel/scripts/vault-grantor.ts';
+
+class ConfigurationError extends Error {}
+
+function required(name: string) {
+  const value = process.env[name];
+  if (!value || value.trim() !== value) throw new ConfigurationError(name);
+  return value;
+}
+
+function configured<T>(name: string, parse: (value: string) => T) {
+  try {
+    return parse(required(name));
+  } catch {
+    throw new ConfigurationError(name);
+  }
+}
+
+function origin(value: string) {
+  const url = issuerOrigin(value);
+  if (url.protocol !== 'https:') throw new Error();
+  return url.origin;
+}
+
+function databaseUrl(value: string) {
+  const url = new URL(value);
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    !url.hostname ||
+    url.pathname.length < 2 ||
+    url.hash ||
+    ['host', 'hostaddr', 'port', 'database', 'dbname', 'service', 'options'].some((key) => url.searchParams.has(key))
+  )
+    throw new Error();
+  return url;
+}
+
+function databases() {
+  const kernel = configured('DATABASE_URL', databaseUrl);
+  const auth = configured('AUTH_DATABASE_URL', databaseUrl);
+  const identity = (url: URL) => `${url.hostname}:${url.port || '5432'}${decodeURIComponent(url.pathname)}`;
+  if (identity(auth) === identity(kernel)) throw new ConfigurationError('AUTH_DATABASE_URL');
+  return { kernel: kernel.href, auth: auth.href };
+}
+
+function publicJwks(value: string): PublicJwks {
+  const parsed = JSON.parse(value);
+  if (!Array.isArray(parsed?.keys) || !parsed.keys.length || parsed.keys.some((key: JWK) => 'd' in key))
+    throw new Error();
+  // Native registration validates the complete public keys before writing the client.
+  return parsed;
+}
+
+function recoveryDelivery(): NonNullable<AuthServiceOptions['recoveryDelivery']> {
+  const from = required('AUTH_MAIL_FROM');
+  const apiKey = required('RESEND_API_KEY');
+  return {
+    async deliver({ deliveryId, email, url, expiresAt }) {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(4500),
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${apiKey}`,
+          'idempotency-key': `auth-recovery/${deliveryId}`,
+        },
+        body: JSON.stringify({
+          from,
+          to: [email],
+          subject: 'Reset your REZICS password',
+          text: `Use this private link before ${expiresAt.toUTCString()} to reset your password.\n\n${url}\n\nIf you did not request this, you can ignore this email.`,
+        }),
+      });
+      await response.body?.cancel().catch(() => {});
+      if (!response.ok) throw new Error('Recovery delivery unavailable');
+    },
+  };
+}
+
+function privateListener() {
+  if (
+    process.env.AUTH_ACCESS_ISSUER === undefined &&
+    process.env.AUTH_ACCESS_AUDIENCE === undefined &&
+    process.env.AUTH_ACCESS_CLIENT_ID === undefined
+  )
+    return;
+  const issuer = configured('AUTH_ACCESS_ISSUER', origin);
+  return {
+    issuer,
+    jwksUrl: `${issuer}/cdn-cgi/access/certs`,
+    audience: required('AUTH_ACCESS_AUDIENCE'),
+    allowedServiceTokenIds: [required('AUTH_ACCESS_CLIENT_ID')],
+  };
+}
+
+function settings() {
+  const issuer = configured('AUTH_ISSUER', origin);
+  const audience = configured('AUTH_AUDIENCE', origin);
+  const secret = required('AUTH_SECRET');
+  if (secret.length < 32) throw new ConfigurationError('AUTH_SECRET');
+  const signing = configured('AUTH_SIGNING_JWK', (value) => {
+    const key: JWK = JSON.parse(value);
+    if (!key.kid || !key.d) throw new Error();
+    return { activeKid: key.kid, privateKeys: [key] };
+  });
+  const stagingKey = configured('AUTH_STAGING_KEY', (value) => {
+    const key = Buffer.from(value, 'base64url');
+    if (key.byteLength !== 32 || key.toString('base64url') !== value || value === secret) throw new Error();
+    return key;
+  });
+  const vault =
+    process.env.VAULT_ORIGIN === undefined && process.env.VAULT_PUBLIC_JWKS === undefined
+      ? undefined
+      : {
+          origin: configured('VAULT_ORIGIN', origin),
+          publicJwks: configured('VAULT_PUBLIC_JWKS', publicJwks),
+        };
+  const website =
+    process.env.SITE_ORIGINS === undefined && process.env.WEBSITE_PUBLIC_JWKS === undefined
+      ? undefined
+      : {
+          origins: configured('SITE_ORIGINS', (value) => value.split(',').map(origin)),
+          publicJwks: configured('WEBSITE_PUBLIC_JWKS', publicJwks),
+        };
+  if (website?.origins.includes(issuer)) throw new ConfigurationError('SITE_ORIGINS');
+  if (vault && (website?.origins.includes(vault.origin) || vault.origin === issuer))
+    throw new ConfigurationError('VAULT_ORIGIN');
+  // A compromised backend key must never authenticate the other client or sign issuer tokens.
+  const identities = new Set(signing.privateKeys.map((key) => JSON.stringify([key.x, key.y])));
+  for (const client of [website, vault]) {
+    for (const key of client?.publicJwks.keys ?? []) {
+      const identity = JSON.stringify([key.x, key.y]);
+      if (identities.has(identity)) throw new ConfigurationError('reused signing key');
+      identities.add(identity);
+    }
+  }
+  const privateConsent = privateListener();
+  return {
+    vault,
+    website,
+    host: {
+      issuer,
+      audience,
+      secret,
+      stagingKey,
+      signing,
+      installedWebClients: { vault: !!vault, website: !!website },
+      recoveryDelivery: recoveryDelivery(),
+      turnstile: { secret: required('TURNSTILE_SECRET_KEY') },
+      ...(privateConsent && { privateConsent }),
+    },
+  };
+}
+
+async function run() {
+  if (process.env.NODE_ENV !== 'production') throw new ConfigurationError('NODE_ENV');
+  const mode = process.argv[2] ?? 'serve';
+  if (process.argv.length > 3 || !['serve', 'migrate', 'bindings'].includes(mode))
+    throw new ConfigurationError('command (serve, migrate or bindings)');
+  if (mode === 'migrate') {
+    const urls = databases();
+    const kernel = await import('../../kernel/scripts/migrations.ts');
+    const auth = await import('./migrations.ts');
+    kernel.migrate(urls.kernel);
+    auth.migrate(urls.auth);
+    return;
+  }
+
+  const production = mode === 'serve' ? { ...settings(), urls: databases() } : undefined;
+  // The SQL loader must see the migrated Kernel schema before its first import.
+  const kernelUrl = configured('DATABASE_URL', databaseUrl);
+  await import('reylo/register');
+  const [
+    auth,
+    { createKernel, createKernelActionCatalogue },
+    { actionCatalogue },
+    { createAccess, accessActionCatalogue },
+    { createNativeAccountBindings },
+    { createKernelRuntimeDefaults, decodeKey },
+  ] = await Promise.all([
+    import('../src/index.ts'),
+    import('../../kernel/src/http/kernel.ts'),
+    import('../../kernel/src/http/request.ts'),
+    import('../../kernel/src/access/index.ts'),
+    import('../../kernel/src/access/native-account-bindings.ts'),
+    import('../../kernel/src/composition/runtime-defaults.ts'),
+  ]);
+  let service: AuthService;
+  const jwksUrl = production ? `${production.host.issuer}/.well-known/jwks.json` : '';
+  const defaults = createKernelRuntimeDefaults({
+    // Catalogue preparation does not use the deployed HTTP verifier.
+    ...(!production && {
+      env: {
+        KERNEL_SESSION_KEYS: required('KERNEL_SESSION_KEYS'),
+        KERNEL_RECEIPT_KEYS: required('KERNEL_RECEIPT_KEYS'),
+      },
+    }),
+    ...(production && {
+      auth: {
+        issuer: production.host.issuer,
+        audience: production.host.audience,
+        jwksUrl,
+        fetch: (url: string | URL, init?: RequestInit) => {
+          if (String(url) !== jwksUrl) throw new Error('Unrecognized JWKS endpoint');
+          return service.handler(new Request(jwksUrl, init));
+        },
+        deviceStatusFetch(request: Request) {
+          if (request.url !== production.host.issuer + DEVICE_STATUS_PATH || request.method !== 'POST')
+            throw new Error('Unrecognized device status endpoint');
+          return service.handler(request);
+        },
+      },
+    }),
+  });
+  const kernelPool = new Pool({ connectionString: kernelUrl.href, connectionTimeoutMillis: 5000 });
+  const dependencies = {
+    pool: kernelPool,
+    tokens: defaults.tokens,
+    routeKey: decodeKey(required('KERNEL_ROUTE_KEY'), 'KERNEL_ROUTE_KEY', 32),
+    receiptKeys: defaults.receiptKeys,
+    access: defaults.access,
+  };
+  let stopAuth: (() => Promise<void>) | undefined;
+  let publicServer: ReturnType<typeof Bun.serve> | undefined;
+  let privateServer: ReturnType<typeof Bun.serve> | undefined;
+  const shutdown = new AbortController();
+  const stop = () => shutdown.abort();
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  try {
+    if (!production) {
+      const catalogue = createKernelActionCatalogue(dependencies);
+      const actions = accessActionCatalogue(catalogue);
+      console.log(
+        JSON.stringify({
+          AUTH_SECURITY_SCOPE_CONFIGURATION: `catalogue:${securityScopeLimit(actions.keys())}`,
+          WEBSITE_SCOPES: mountedWebsiteConfiguration(catalogue).WEBSITE_SCOPES,
+        }),
+      );
+      return;
+    }
+
+    const kernel = createKernel(dependencies);
+    const catalogue = actionCatalogue(kernel);
+    const actions = accessActionCatalogue(catalogue);
+    const database = new Pool({ connectionString: production.urls.auth, connectionTimeoutMillis: 5000 });
+    stopAuth = async () => {
+      if (!database.ending && !database.ended) await database.end();
+    };
+    const bindings = createNativeAccountBindings({
+      connectLibrary: kernel,
+      pool: kernelPool,
+      actions,
+      access: createAccess({ actions, auth: defaults.auth! }),
+      routeKey: dependencies.routeKey,
+      referenceKeys: defaults.tokens,
+      auth: () => service,
+      proofs: {
+        workflow: auth.createNativeWorkflowProofPorts({ database }),
+        provisioning: auth.createProvisioningEvidenceVerifier({ database }),
+        barriers: auth.createBarrierProofVerifier({ database }),
+        emailChange: auth.createEmailChangeProofVerifier(database, production.host.secret),
+        recoveryEvidence: auth.createRecoveryEstablishmentVerifier({ database }).resolve,
+      },
+    });
+    const host = await auth.createAuthHost({
+      ...production.host,
+      database,
+      handleSignals: false,
+      siteActions: actions,
+      access: bindings.workflowPorts,
+      trustedAccess: bindings.trustedAccess,
+      accountOperations: bindings.accountOperations,
+      accountManagementReads: bindings.accountManagementReads,
+    });
+    stopAuth = host.stop;
+    service = host.service;
+    if (production.vault) {
+      await service.internal.registerVaultClient(production.vault);
+      await service.internal.registerClient(vaultGrantorRegistration);
+    }
+    if (production.website) {
+      const { publicJwks, origins } = production.website;
+      await service.internal.registerWebsiteClient({
+        publicJwks,
+        redirectUris: origins.map((site) => `${site}/auth/callback`),
+        postLogoutRedirectUris: origins.map((site) => `${site}/`),
+        scopes: mountedWebsiteConfiguration(catalogue).scopes,
+      });
+    }
+    await host.start();
+    if (shutdown.signal.aborted) return;
+    const failure = () =>
+      Response.json(
+        { error: 'unavailable' },
+        {
+          status: 503,
+          headers: { 'cache-control': 'no-store' },
+        },
+      );
+    if (host.privateConsentHandler)
+      privateServer = Bun.serve({
+        hostname: '0.0.0.0',
+        port: 8081,
+        fetch: host.privateConsentHandler,
+        error: failure,
+      });
+    const issuerHost = new URL(production.host.issuer).host;
+    publicServer = Bun.serve({
+      hostname: '0.0.0.0',
+      port: 8080,
+      idleTimeout: 60,
+      error: failure,
+      async fetch(request) {
+        const url = new URL(request.url);
+        if (request.method === 'GET' && url.pathname === '/health') {
+          const probe = { text: 'SELECT 1', query_timeout: 3000 };
+          await Promise.all([database, kernelPool].map((pool) => pool.query(probe)));
+          return Response.json({ status: 'ok' }, { headers: { 'cache-control': 'no-store' } });
+        }
+        // The TLS proxy preserves the public Host. Never derive an issuer from forwarded headers.
+        if (url.host !== issuerHost) return new Response(null, { status: 421 });
+        url.protocol = 'https:';
+        const incoming = new Request(url, request);
+        incoming.headers.delete('x-rezics-auth-peer');
+        const peer = sanitizedClientIp(incoming);
+        return peer ? withAuthTransport(peer, () => host.handler(incoming)) : host.handler(incoming);
+      },
+    });
+    console.info('Account origin ready');
+    await new Promise<void>((resolve) => shutdown.signal.addEventListener('abort', () => resolve(), { once: true }));
+  } finally {
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+    try {
+      await Promise.all([publicServer?.stop(), privateServer?.stop()]);
+    } finally {
+      try {
+        await stopAuth?.();
+      } finally {
+        await kernelPool.end();
+      }
+    }
+  }
+}
+
+if (import.meta.main) {
+  try {
+    await run();
+  } catch (error) {
+    // CLI failures can contain URLs, SQL parameters or provider bodies. Never log raw causes.
+    console.error(
+      error instanceof ConfigurationError
+        ? `Invalid Account configuration (${error.message})`
+        : 'Account startup failed',
+    );
+    process.exitCode = 1;
+  }
+}

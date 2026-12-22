@@ -23,6 +23,7 @@ import { installNativeHistory } from './composition/history.ts';
 import { startContentApplication } from './composition/content.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { createKernelWorkModules } from './composition/work-modules.ts';
+import { privateWorkAuth } from './composition/work-auth-transport.ts';
 import { installIdentityRatingRepairProducer } from './composition/identity-rating-repair.ts';
 import { composeWork, type WorkModule } from './work/registry.ts';
 import { effectsRelay, type EffectsRelayProbe } from './events/effects.ts';
@@ -164,6 +165,7 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
   const firstPostTrial = readFirstPostTrialConfig(env);
   return {
     databaseUrl: databaseUrl!,
+    ...privateWorkAuth(env),
     ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     poolSize: Number(size),
     ...(relationSessions && { relationSessions }),

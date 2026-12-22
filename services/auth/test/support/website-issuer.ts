@@ -90,8 +90,8 @@ export async function createWebsiteIssuer({
         },
       }),
     };
-    async function restart() {
-      service = await createAuthService(config);
+    async function restart(installedWebClients?: AuthServiceOptions['installedWebClients']) {
+      service = await createAuthService({ ...config, ...(installedWebClients && { installedWebClients }) });
     }
     service = await createAuthService(config);
     await register();
