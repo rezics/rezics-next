@@ -172,3 +172,19 @@ rollback, deploy compatible readers before new writers, and explicitly verify re
 Change the manifest's format boundary before incompatible writes. The ordinary command refuses a format
 transition. Keep configuration compatible with both candidate and fallback. Verify the actual product journey
 after activation. Healthy processes alone do not establish user-visible correctness.
+
+### Vault attachment storage
+
+Vault Web and Sync format 2 require encrypted attachment support. A format 1 writer cannot
+reconcile erasure receipts for chunks. Never switch back after opening the new store.
+The release tool rejects mixed formats and will not upgrade a preview database in place.
+Use a fresh Vault database for this preview. Preserve the old version, backup and journal
+reference together. Do not discard profiles, pending approvals, local drafts or any user data.
+
+For an empty installation only, close new entry and stop Web and the sole Sync writer.
+Fence the old database. Verify the absence of profiles, devices, approvals, sessions, revisions,
+uploads and erasure receipts. Archive the inactive Vault records and operator state, keeping
+release history and all other products intact. Retain the old database offline. Provision a fresh
+database with the same isolated permissions. Preserve the current journal and its installation
+identity. Deploy Sync first, check readiness and storage, then deploy Web. Capture a new backup.
+For a nonempty installation stop and qualify a separate data transition before switching.

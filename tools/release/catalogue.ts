@@ -15,14 +15,14 @@ export const targets = {
   platform: { product: 'platform', provides: ['vault-access:1'], requires: [], port: 0 },
   'vault-sync': {
     product: 'vault',
-    provides: ['vault-sync:1'],
+    provides: ['vault-sync:1', 'vault-objects:1'],
     requires: ['vault-access:1', 'vault-session:1'],
     port: 8080,
   },
   'vault-web': {
     product: 'vault',
     provides: [],
-    requires: ['oidc:1', 'account-ui:1', 'vault-access:1', 'vault-sync:1', 'vault-session:1'],
+    requires: ['oidc:1', 'account-ui:1', 'vault-access:1', 'vault-sync:1', 'vault-session:1', 'vault-objects:1'],
     port: 8082,
   },
   'main-api': { product: 'main', provides: ['kernel:1'], requires: ['oidc:1'], port: 4100 },
@@ -49,7 +49,8 @@ export type Candidate = {
 };
 export function candidate(component: Target, revision: string, run: string, digest: string): Candidate {
   const { provides, requires } = targets[component];
-  return { component, revision, run, digest, provides: [...provides], requires: [...requires], dataFormat: 1 };
+  const dataFormat = component === 'vault-sync' || component === 'vault-web' ? 2 : 1;
+  return { component, revision, run, digest, provides: [...provides], requires: [...requires], dataFormat };
 }
 
 export const migrationTargets: readonly Target[] = ['account-api', 'platform', 'main-api', 'main-worker'];
@@ -63,15 +64,17 @@ export function supportsPlatform(c: Candidate) {
     case 'account-web':
       return c.requires.includes('account-admin:1');
     case 'vault-sync':
+      return c.requires.includes('vault-session:1') && c.provides.includes('vault-objects:1');
     case 'vault-web':
-      return c.requires.includes('vault-session:1');
+      return c.requires.includes('vault-session:1') && c.requires.includes('vault-objects:1');
     default:
       return true;
   }
 }
 
 export function plan(current: Installed, next: Candidate) {
-  if (!supportsPlatform(next)) throw Error('Candidate predates Platform isolation or session revocation');
+  if (!supportsPlatform(next))
+    throw Error('Candidate predates Platform isolation, session revocation or encrypted attachment support');
   const before = current[next.component];
   if (before && before.dataFormat !== next.dataFormat)
     throw Error('Persistent format changed. Qualify the data transition and recovery separately.');
