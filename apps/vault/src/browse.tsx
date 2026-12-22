@@ -1,36 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Clock3, Folder, FolderPlus, GitMerge, KeyRound, NotebookPen, Plus, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Clock3,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  GitMerge,
+  Info,
+  KeyRound,
+  NotebookPen,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import type { Entry, Kind, View } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
+import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from '@rezics/ui/shadcn/breadcrumb';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
-import { Details } from './details';
 import { Editor, type Draft } from './editor';
-import { group, references, writable, type Groups } from './model';
+import { ItemDetails } from './entries';
+import { folderCounts, folderPath, liveFolder } from './folders';
+import { searchTerms, useItemList } from './item-list';
+import { group, writable, type Groups } from './model';
 import { kinds } from './ui';
 import { items } from './messages';
 
-export type Filter = 'all' | 'totp' | 'trash' | 'conflicts' | 'folders' | `folder:${string}`;
+export type Filter = 'all' | 'trash' | 'conflicts' | 'folders' | `folder:${string}`;
 
-function matches(rows: Entry[], filter: Filter, query: string, groups: Groups) {
-  if (filter === 'conflicts' && rows.length < 2) return false;
-  return rows.some(({ deleted, value }) => {
+function match(rows: Entry[], filter: Filter, query: string, groups: Groups) {
+  if (filter === 'conflicts' && rows.length < 2) return;
+  return rows.find(({ deleted, value }) => {
     if (filter !== 'conflicts' && (filter === 'trash') !== deleted) return false;
-    if (filter === 'totp' && value.kind !== 'totp') return false;
     if (filter === 'folders' && value.kind !== 'folder') return false;
     if (filter.startsWith('folder:') && filter.slice(7) !== value.folder) return false;
-    return (
-      !query ||
-      [
-        value.title,
-        value.username,
-        value.url,
-        kinds[value.kind],
-        ...references(value).flatMap((id) => groups.get(id)?.map((row) => row.value.title) ?? []),
-      ].some((s) => s?.toLocaleLowerCase().includes(query))
-    );
+    return !query || searchTerms(value, groups).some((s) => s?.toLocaleLowerCase().includes(query));
   });
 }
 
@@ -42,63 +47,146 @@ function icon(kind: Kind, conflict: boolean) {
   return KeyRound;
 }
 
+function FolderTrail({ path, open }: { path: Entry[]; open: (id?: string) => void }) {
+  const parent = path.at(-2);
+  return (
+    <Breadcrumb aria-label={items.folderLocation}>
+      <BreadcrumbList className="gap-1">
+        <BreadcrumbItem>
+          <Button type="button" size="sm" variant="ghost" className="ui-control-sm px-1" onClick={() => open()}>
+            <FolderOpen />
+            {items.folders}
+          </Button>
+        </BreadcrumbItem>
+        {parent && (
+          <>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem className="min-w-0 max-w-[54%]">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ui-control-sm min-w-0 px-1"
+                title={path
+                  .slice(0, -1)
+                  .map((row) => row.value.title)
+                  .join(' / ')}
+                onClick={() => open(parent.item)}
+              >
+                <span className="truncate">
+                  {path.length > 2 && '… / '}
+                  {parent.value.title}
+                </span>
+              </Button>
+            </BreadcrumbItem>
+          </>
+        )}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
+
 export function Browse({
   view,
   profile,
   filter,
   title,
+  openFolder,
 }: {
   view: View;
   profile: string;
   filter: Filter;
   title: string;
+  openFolder: (id?: string) => void;
 }) {
-  const [query, setQuery] = useState('');
+  const list = useItemList(50);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState<Draft>();
   const detail = useRef<HTMLElement>(null);
-  const search = useRef<HTMLInputElement>(null);
   const groups = useMemo(() => group(view.heads), [view.heads]);
+  const counts = useMemo(() => folderCounts(groups), [groups]);
+  const folder = filter.startsWith('folder:') ? filter.slice(7) : undefined;
+  const index = filter === 'folders';
   const rows = groups.get(selected);
+  useEffect(() => {
+    if (draft && !writable(view, profile, draft.item)) setDraft(undefined);
+  }, [draft, view, profile]);
   const canAdd = writable(view, profile) && filter !== 'trash' && filter !== 'conflicts';
-  const matchesQuery = query.trim().toLocaleLowerCase();
-  const results = [...groups.values()]
-    .filter((rows) => matches(rows, filter, matchesQuery, groups))
-    .sort((a, b) => a[0]!.value.title.localeCompare(b[0]!.value.title));
+  const results = useMemo(() => {
+    const matches: Entry[] = [];
+    for (const versions of groups.values()) {
+      const row = match(versions, filter, list.query, groups);
+      if (row) matches.push(row);
+    }
+    return matches.sort(
+      (a, b) =>
+        (folder ? Number(b.value.kind === 'folder') - Number(a.value.kind === 'folder') : 0) ||
+        a.value.title.localeCompare(b.value.title) ||
+        a.item.localeCompare(b.item),
+    );
+  }, [groups, filter, folder, list.query]);
+
   function create(kind: Kind) {
-    setDraft({
-      item: crypto.randomUUID(),
-      parents: [],
-      value: { kind, title: '', folder: filter.startsWith('folder:') ? filter.slice(7) : undefined },
-    });
+    setDraft({ item: crypto.randomUUID(), parents: [], value: { kind, title: '', folder } });
   }
-  const stale = draft?.parents.some(
-    (id) => !view.history.some((m) => m.entries.some((row) => row.id === id && !row.destroyed && !row.redacted)),
-  );
+  function follow(id: string) {
+    if (liveFolder(groups.get(id))) openFolder(id);
+    else setSelected(id);
+  }
   useEffect(() => {
     if (selected) {
       detail.current?.scrollTo(0, 0);
       detail.current?.focus();
     }
   }, [selected]);
-  const empty = query
+
+  const empty = list.query
     ? items.noResults
     : filter === 'trash'
       ? items.noTrash
       : filter === 'conflicts'
         ? items.noConflicts
-        : filter === 'totp'
-          ? items.noCodes
-          : items.noItems;
+        : index
+          ? items.noFolders
+          : folder
+            ? items.folderEmpty
+            : items.noItems;
+
   return (
-    <div className="grid min-w-0 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(17rem,2fr)_minmax(20rem,3fr)]">
-      <section className={cn('min-w-0 lg:overflow-y-auto lg:border-r', rows && 'hidden lg:block')}>
-        <div className="sticky top-0 z-10 grid gap-3 bg-background px-4 pt-5 pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 flex-1 text-lg font-bold">{title}</h1>
+    <div
+      className={cn(
+        'grid min-w-0 lg:h-full lg:min-h-0',
+        !index && 'lg:grid-cols-[minmax(17rem,2fr)_minmax(20rem,3fr)]',
+      )}
+    >
+      <section className={cn('min-w-0 lg:overflow-y-auto', !index && 'lg:border-r', rows && 'hidden lg:block')}>
+        <div className={cn('sticky top-0 z-10 grid gap-3 bg-background px-4 pt-5 pb-3', index && 'sm:px-8 sm:pt-8')}>
+          {folder && <FolderTrail path={folderPath(groups, folder)} open={openFolder} />}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1
+              className={cn(
+                'min-w-0 flex-1 text-xl font-bold tracking-tight',
+                index && 'text-2xl sm:text-3xl',
+                folder && 'basis-full',
+              )}
+            >
+              {title}
+            </h1>
+            {folder && (
+              <Button
+                variant="outline"
+                className={cn('ui-control mr-auto', !rows && 'lg:hidden')}
+                title={items.folderDetails}
+                aria-pressed={selected === folder}
+                onClick={() => setSelected(folder)}
+              >
+                <Info />
+                {items.folderDetails}
+              </Button>
+            )}
             {canAdd && (
               <>
-                {filter !== 'folders' && filter !== 'totp' && (
+                {!index && (
                   <Button
                     size="icon"
                     variant="ghost"
@@ -110,73 +198,74 @@ export function Browse({
                     <FolderPlus />
                   </Button>
                 )}
-                <Button
-                  className="ui-control"
-                  onClick={() => create(filter === 'totp' ? 'totp' : filter === 'folders' ? 'folder' : 'login')}
-                >
+                <Button className="ui-control" onClick={() => create(index ? 'folder' : 'login')}>
                   <Plus />
-                  {filter === 'folders' ? items.newFolder : items.new}
+                  {index ? items.newFolder : items.new}
                 </Button>
               </>
             )}
           </div>
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              ref={search}
-              type="search"
-              autoComplete="off"
-              spellCheck={false}
-              className="pl-9"
-              value={query}
-              aria-label={items.search}
-              placeholder={items.searchHint}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setSelected('');
-              }}
-            />
-          </div>
+          {list.input(items.search, index ? items.searchFolders : items.searchHint, () => setSelected(''))}
         </div>
         {results.length ? (
-          <ul className="space-y-1 px-2 pb-6">
-            {results.map((versions) => {
-              const row = versions.find((e) => e.deleted === (filter === 'trash')) ?? versions[0]!;
-              const Icon = icon(row.value.kind, versions.length > 1);
-              return (
-                <ListRow key={row.item} forceOverlay={row.item === selected}>
-                  <Button
-                    variant="ghost"
-                    className="list-row-overlay h-auto w-full min-w-0 justify-start gap-3 rounded-lg p-3 text-left"
-                    aria-current={row.item === selected}
-                    onClick={() => setSelected(row.item)}
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted">
-                      <Icon className="size-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">{row.value.title}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {versions.length > 1
-                          ? items.conflicts
-                          : row.value.username || row.value.url || kinds[row.value.kind]}
+          <>
+            <ul className={cn('grid gap-1 px-2 pb-4', index && 'gap-2 sm:grid-cols-2 sm:px-7 xl:grid-cols-3')}>
+              {list.slice(results).map((row) => {
+                const versions = groups.get(row.item)!;
+                const conflict = versions.length > 1;
+                const directory = row.value.kind === 'folder' && !row.deleted && filter !== 'conflicts';
+                const Icon = icon(row.value.kind, conflict);
+                const path = index
+                  ? folderPath(groups, row.value.folder)
+                      .map((e) => e.value.title)
+                      .join(' / ')
+                  : '';
+                return (
+                  <ListRow key={row.item} forceOverlay={row.item === selected} className="min-w-0">
+                    <Button
+                      variant="ghost"
+                      className="list-row-overlay h-auto w-full min-w-0 justify-start gap-3 rounded-lg p-3 text-left"
+                      aria-current={row.item === selected}
+                      onClick={() => (directory ? openFolder(row.item) : setSelected(row.item))}
+                    >
+                      <span
+                        className={cn(
+                          'grid size-10 shrink-0 place-items-center rounded-xl bg-muted',
+                          directory && 'bg-brand/10 text-brand',
+                        )}
+                      >
+                        <Icon className="size-4" />
                       </span>
-                    </span>
-                  </Button>
-                </ListRow>
-              );
-            })}
-          </ul>
+                      <span className="min-w-0 flex-1">
+                        <bdi className="block truncate font-semibold">{row.value.title}</bdi>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {conflict
+                            ? items.conflicts
+                            : directory
+                              ? [items.count(counts.get(row.item) ?? 0), path].filter(Boolean).join(' · ')
+                              : row.value.username || row.value.url || kinds[row.value.kind]}
+                        </span>
+                      </span>
+                      {directory && <ChevronRight className="text-muted-foreground" />}
+                      {row.value.otp && row.value.kind !== 'totp' && (
+                        <Clock3 className="text-muted-foreground" aria-label={items.otp} />
+                      )}
+                    </Button>
+                  </ListRow>
+                );
+              })}
+            </ul>
+            {list.controls(results.length)}
+          </>
         ) : (
           <EmptyState
             title={empty}
-            density="compact"
+            density={index ? 'page' : 'compact'}
+            description={index && !list.query && canAdd ? items.organize : undefined}
+            icon={index || folder ? <FolderOpen /> : filter === 'trash' ? <Trash2 /> : undefined}
             actions={
-              query && (
-                <Button variant="outline" onClick={() => setQuery('')}>
+              list.query && (
+                <Button variant="outline" onClick={list.clear}>
                   {items.clear}
                 </Button>
               )
@@ -184,44 +273,57 @@ export function Browse({
           />
         )}
       </section>
-      <article
-        tabIndex={-1}
-        ref={detail}
-        className={cn(
-          'min-w-0 px-5 py-6 focus:outline-none lg:overflow-y-auto lg:p-8',
-          !rows && 'hidden lg:grid lg:place-items-center',
-        )}
-      >
-        {rows ? (
-          <>
-            <h1 className="sr-only lg:hidden">{title}</h1>
-            <Button
-              variant="outline"
-              className="mb-5 lg:hidden"
-              onClick={() => {
-                setSelected('');
-                requestAnimationFrame(() => search.current?.focus());
-              }}
-            >
-              <ArrowLeft />
-              {items.back}
-            </Button>
-            <Details
-              key={selected}
-              view={view}
-              rows={rows}
-              groups={groups}
-              writable={writable(view, profile, selected)}
-              owner={view.directory.owner === profile}
-              follow={setSelected}
-              edit={(row) => setDraft({ item: row.item, value: row.value, parents: rows.map((version) => version.id) })}
+      {!index && (
+        <article
+          tabIndex={-1}
+          ref={detail}
+          className={cn(
+            'min-w-0 px-5 py-6 focus:outline-none lg:overflow-y-auto lg:p-8',
+            !rows && 'hidden lg:grid lg:place-items-center',
+          )}
+        >
+          {rows ? (
+            <>
+              <h1 className="sr-only lg:hidden">{title}</h1>
+              <Button
+                variant="outline"
+                className="ui-control mb-5 lg:hidden"
+                onClick={() => {
+                  setSelected('');
+                  requestAnimationFrame(() => list.search.current?.focus());
+                }}
+              >
+                <ArrowLeft />
+                {items.back}
+              </Button>
+              <ItemDetails
+                key={selected}
+                view={view}
+                profile={profile}
+                groups={groups}
+                versions={rows}
+                follow={follow}
+                edit={setDraft}
+              />
+            </>
+          ) : folder ? (
+            <EmptyState
+              title={title}
+              icon={<FolderOpen />}
+              description={items.count(counts.get(folder) ?? 0)}
+              actions={
+                <Button variant="outline" onClick={() => setSelected(folder)}>
+                  <Info />
+                  {items.folderDetails}
+                </Button>
+              }
             />
-          </>
-        ) : (
-          <EmptyState title={items.choose} icon={<KeyRound />} />
-        )}
-      </article>
-      {draft && !stale && (
+          ) : (
+            <EmptyState title={items.choose} icon={<KeyRound />} />
+          )}
+        </article>
+      )}
+      {draft && writable(view, profile, draft.item) && (
         <Editor
           view={view}
           groups={groups}
@@ -229,7 +331,8 @@ export function Browse({
           close={() => setDraft(undefined)}
           done={(id) => {
             setDraft(undefined);
-            setSelected(id);
+            if (!draft.parents.length && draft.value.kind === 'folder') openFolder(id);
+            else setSelected(id);
           }}
         />
       )}
