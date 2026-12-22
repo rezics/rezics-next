@@ -39,7 +39,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=12)
     parser.add_argument("--version", help="Reproduce an exact tag instead of checking for a newer Stable")
     parser.add_argument("--report", action="store_true", help="Send the outcome to the dev issue workflow")
-    parser.set_defaults(command="build", archive=True)
+    parser.set_defaults(command="build", archive=True, android_cpu=None)
     args = parser.parse_args()
     if args.jobs < 1 or (args.android and sys.platform != "linux"):
         parser.error("Use at least one job and build Android on Linux")

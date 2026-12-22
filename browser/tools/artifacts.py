@@ -113,9 +113,10 @@ def stage_runtime(src, out, dest, target):
         (manifests / manifest).write_text(json.dumps(data, indent=2) + "\n")
 
 
-def archive(work, src, out, android, version, revision, source_revision, modified):
+def archive(work, src, out, android_cpu, version, revision, source_revision, modified):
+    android = android_cpu is not None
     target = "android" if android else {"darwin": "mac", "win32": "win", "linux": "linux"}[sys.platform]
-    cpu = "arm64" if android else platform.machine().lower()
+    cpu = {"arm64": "arm64", "x64": "x86_64"}[android_cpu] if android else platform.machine().lower()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = f"rezics-browser-{target}-{cpu}-{version}-{source_revision[:12]}-{stamp}"
     parent = work / "artifacts"
@@ -131,6 +132,9 @@ def archive(work, src, out, android, version, revision, source_revision, modifie
             shutil.copy2(out / "apks/ChromePublic.apk", artifact)
             with ZipFile(artifact) as apk:
                 apk.getinfo("AndroidManifest.xml")
+                abi = "arm64-v8a" if cpu == "arm64" else cpu
+                if apk.getinfo(f"lib/{abi}/libchrome.so").file_size == 0:
+                    raise RuntimeError(f"Empty Chromium library for Android {abi}")
         else:
             runtime = stage / "rezics-browser"
             runtime.mkdir()

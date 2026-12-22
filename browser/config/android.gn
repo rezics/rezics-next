@@ -1,4 +1,3 @@
 target_os = "android"
-target_cpu = "arm64"
 is_desktop_android = true
 chrome_public_manifest_package = "org.rezics.browser"

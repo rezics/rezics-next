@@ -196,6 +196,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("sync", "build", "check", "components", "patch", "unpatch", "hosts"))
     parser.add_argument("--android", action="store_true")
+    parser.add_argument("--android-cpu", choices=("arm64", "x64"),
+                        help="Android ABI for build, defaults to arm64")
     parser.add_argument("--archive", action="store_true", help="Stage a local artifact after a successful build")
     parser.add_argument("--version", default=PIN)
     parser.add_argument("--jobs", type=int, default=12)
@@ -206,6 +208,8 @@ def main():
         parser.error("Only check may override chromium.pin")
     if args.android and not sys.platform.startswith("linux"):
         parser.error("Android builds require Linux")
+    if args.android_cpu and not (args.android and args.command == "build"):
+        parser.error("Only build --android accepts --android-cpu")
     if args.archive and args.command != "build":
         parser.error("Only build supports --archive")
     if args.jobs < 1:
@@ -239,9 +243,13 @@ def build(src, args, pin, expected=None, stage=print):
     stage("components")
     components(src / "chrome/browser/resources/rezics", args.android)
     out = "out/Rezics"
+    android_cpu = None
     gn_args = (ROOT / "config/common.gn").read_text()
     if args.android:
-        gn_args += (ROOT / "config/android.gn").read_text()
+        android_cpu = args.android_cpu or "arm64"
+        if android_cpu == "x64":
+            out = "out/RezicsX64"
+        gn_args += (ROOT / "config/android.gn").read_text() + f'\ntarget_cpu = "{android_cpu}"\n'
     stage("generation")
     tool("gn", "gen", out, "--args=" + gn_args, "--fail-on-unused-args", cwd=src)
     targets = ["chrome_public_apk" if args.android else "chrome"]
@@ -259,7 +267,7 @@ def build(src, args, pin, expected=None, stage=print):
     if args.archive:
         stage("archive")
         modified = modified or git(REPO, "rev-parse", "HEAD") != source_revision or bool(git(REPO, "status", "--porcelain"))
-        archive(WORK, src, src / out, args.android, pin, revision, source_revision, modified)
+        archive(WORK, src, src / out, android_cpu, pin, revision, source_revision, modified)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,18 @@ The ARM64 development build targets `org.rezics.browser` with the launcher label
 **REZICS Browser**. Chromium's build target still names the output `ChromePublic.apk`.
 Look in `.temp/browser/android/src/out/Rezics/apks/` when using the default build directory.
 
+For an x86-64 Android emulator use `python3 browser/tools/browser.py build --android --android-cpu x64 --archive`.
+This uses `out/RezicsX64`. Run the two builds sequentially because they share the generated
+components. The archiver checks for the expected native library in each APK. The Android
+Stable candidate job always uses ARM64. Exercise the ARM64 package on an ARM64 device before
+release. A translated process on an x86-64 image can crash in GPU or renderer startup.
+
+The REZICS package has no mandatory Chrome onboarding steps. It follows the normal
+startup intent without presenting Chrome account or metrics enrollment. The
+[first-launch patch](../patches/130-android-first-launch.patch) keeps the Chrome
+preference reconciliation path from inferring consent. It writes no agreement or
+telemetry choice. Account sign-in and Vault setup remain optional.
+
 A regular new tab uses `chrome://newtab/` even on the first launch before the extension
 override cache is populated. Keep Chromium's `ChromeNativeUrlOverriding` feature enabled
 as configured by the desktop Android build. Android hands this URL to Chromium, which
