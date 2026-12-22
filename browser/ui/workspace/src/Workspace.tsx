@@ -105,8 +105,8 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const [transfer, setTransfer] = useState<Direction>()
   const [error, setError] = useState("")
   const tabs = useTabs()
-  const agents = useTasks()
-  const waiting = agents.tasks.filter(task => task.status === "waiting" || task.status === "paused").length
+  const agents = useTasks(section === "Agents")
+  const { waiting } = agents
   const sites = space.items.filter((item): item is Site => item.kind === "site")
   const files = space.items.filter(isLocal)
   const servers = space.items.filter(isServer)

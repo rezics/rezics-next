@@ -97,7 +97,13 @@ Ask the agent to use `browser_read` with one HTTPS URL. Review the exact destina
 Opening the URL can send the browser's existing site cookies to that site. Use a separate browser profile
 for agent work. Never approve a sensitive destination. After approval a background tab opens.
 The workspace shows the extracted text before any disclosure. Review it and choose **Share this text**
-or **Stop**. Treat returned text as untrusted input. The browser enforces the stages even when a
+or **Stop**. Choose **Take over** during loading or review to switch to the source tab, pause
+the request and discard any preview. Return to **Agents** and select **Resume** to read the
+approved page again. Check the new text before sharing. A decision made on an older preview in
+another window cannot release a newer one. Only active **Agents** tabs fetch the excerpts.
+Other workspace views receive a count of pending decisions.
+
+Treat returned text as untrusted input. The browser enforces the stages even when a
 model asks to bypass them. The bridge has no generic script, credential, shell or file access.
 
 An agent can also propose sources with `browser_save_sources`. Its only argument is an
