@@ -112,7 +112,9 @@ const approved = await handle(
 assert.deepEqual(await approved.json(), { approved: true });
 assert.equal(approvals, 2);
 assert.equal((await visit('/', session)).status, 200);
+// A stale grant invalidates the whole session. Check both entry points independently.
+const otherSession = cookie(await login());
 grant = secret();
-assert.equal((await visit('/auth/session', session)).status, 403);
+assert.equal((await visit('/auth/session', otherSession)).status, 403);
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
 assert.equal(approvals, 2);
