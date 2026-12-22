@@ -80,7 +80,8 @@ docker volume create rezics-staging-erasures
    issuer origin. Neither the Main Worker nor a running Main API is required for the beta.
 5. Dispatch `account-api`, `account-web`, `platform`, `vault-sync` and `vault-web` builds. Run
    `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Kernel
-   and Auth migrations from the selected image and writes the public scope projection to `catalogue.json`.
+   and Auth migrations from the selected image. Each Account API activation produces public scope
+   bindings under its image digest. Workers read only the bindings of the last verified Account release.
    Rehearse and back up data before subsequent schema changes. An ordinary deploy never invokes this job.
    Use the same Account API candidate for migration and activation. Sync initializes its own fresh database.
 6. Deploy Account API and Web, then Platform, Sync and Vault Web. For production use the production
@@ -95,6 +96,33 @@ docker volume create rezics-staging-erasures
    accounts and credentials. Rehearse interruption, rollback, loss of Access, expiry and revoke/regrant
    while a stream is open. Prove restoration with the matching [database and independent journal](../../services/vault/README.md#recover-the-service).
    Complete the independent security review before using real passwords.
+
+### Administering the beta from Docker
+
+The generated connection URLs resolve inside the private Docker network. Run one-off commands there
+using the installed Platform image, with the operator credentials kept out of the listener. For example,
+on the staging host, set the account IDs and a fresh idempotency key as described in the
+[grant procedure](../../services/kernel/src/access/gates/README.md#grant-or-revoke-without-main).
+
+```sh
+rezics_governance() {
+  docker run --rm -i --network rezics-staging --env-file "$REZICS_PROFILE/governor.env" \
+    --workdir /srv/rezics "$(docker inspect --format '{{.Config.Image}}' rezics-staging-platform)" bun "$@"
+}
+# Once, with the first human's ID.
+rezics_governance services/kernel/scripts/bootstrap-governance.ts --account "$GOVERNOR_ID"
+# Use revoke with a fresh key to remove access. Supply a second input line when TOTP is enabled.
+systemd-ask-password 'Governor password' |
+  rezics_governance services/kernel/scripts/vault-grant.ts grant "$ACCOUNT_ID" "$KEY" --governor "$GOVERNOR_ID"
+```
+
+## Shared Kernel schema
+
+Account can prepare both stores on a fresh install. For an independent Main or Platform schema update
+run `bun run release migrate main-api <run-id>` with the matching candidate and environment. Substitute
+`main-worker` or `platform` for a release of that component. These jobs use only the Kernel database.
+No migration job activates a product. Changes to this shared store must support all installed readers
+and writers, including Account. Keep the old schema usable through the rollback window.
 
 ## Adding Main
 

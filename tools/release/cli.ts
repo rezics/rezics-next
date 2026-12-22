@@ -3,11 +3,20 @@ import { resolve, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { initialize } from './init.ts';
-import { names, plan, target, targets, type Candidate, type Installed, type Target } from './catalogue.ts';
+import {
+  migrationTargets,
+  names,
+  plan,
+  target,
+  targets,
+  type Candidate,
+  type Installed,
+  type Target,
+} from './catalogue.ts';
 import { containers, digest, live, profile, read, repository, run, worker, type Profile } from './runtime.ts';
 
 const usage = `bun run release init [--env staging|production] [--domain staging.rezics.com]
-bun run release migrate account-api <run-id> [--env staging|production]
+bun run release migrate <account-api|platform|main-api|main-worker> <run-id> [--env staging|production]
 bun run release build <component> [--ref main|dev]
 bun run release status [--env staging|production]
 bun run release plan <component> <run-id> [--env staging|production]
@@ -81,9 +90,9 @@ function save(file: string, state: State) {
 function archived(p: Profile, c: Candidate) {
   return join(p.root, c.digest.slice(7) + '.tar');
 }
-function prepare(p: Profile, c: Candidate, dir: string, archive: string) {
+function prepare(p: Profile, c: Candidate, dir: string, archive: string, current: Installed) {
   mkdirSync(dir);
-  return 'worker' in targets[c.component] ? worker(p, c, archive, dir) : containers(p, c, dir);
+  return 'worker' in targets[c.component] ? worker(p, c, archive, dir, current['account-api']) : containers(p, c, dir);
 }
 
 async function verify(p: Profile, c: Candidate, attempts: number) {
@@ -112,14 +121,16 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
       }
       const ok = await live(p, c).catch(() => false);
       if (!ok) failed = true;
-      console.log(n, ok ? 'healthy' : 'unknown or drifted', c.run, c.revision, c.digest);
+      console.log(n, ok ? 'healthy' : 'unknown or drifted', c.run, c.revision, c.digest, 'config', c.configRevision);
     }
     if (failed) process.exitCode = 1;
     return;
   }
   if (!name) throw Error(usage);
   if (action === 'migrate') {
-    if (state.pending[name]) throw Error('Resolve the interrupted Account deployment before migrating');
+    for (const component of migrationTargets)
+      if (state.pending[component])
+        throw Error('Resolve the interrupted deployment of ' + component + ' before migrating');
     const c = download(p, name, id!, dir);
     const runtime = containers(p, c, dir);
     runtime.pull();
@@ -146,15 +157,15 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
   const change = plan(state.current, next);
   console.log(JSON.stringify({ environment: p.environment, configRevision: p.configRevision, ...change }, null, 2));
   const archive = rollback ? archived(p, next) : join(dir, 'worker.tar');
-  const ready = prepare(p, next, join(dir, 'next'), archive);
-  const needs = new Set([...next.requires, ...(prior?.provides ?? [])]);
+  // The contract plan already protects downstream consumers. Their availability cannot block
+  // a repair of the provider, nor can a failed current version prevent its own replacement.
   for (const c of Object.values(state.current)) {
-    if (c.component === name && (pending || rollback)) continue;
-    if (c.component === name || c.provides.some((k) => needs.has(k)) || c.requires.some((k) => needs.has(k)))
-      await verify(p, c, 1);
+    if (c.component !== name && c.provides.some((k) => next.requires.includes(k))) await verify(p, c, 1);
   }
+  const ready = prepare(p, next, join(dir, 'next'), archive, state.current);
   if (action === 'plan') return;
-  const fallback = prior && !rollback ? prepare(p, prior, join(dir, 'fallback'), archived(p, prior)) : undefined;
+  const fallback =
+    prior && !rollback ? prepare(p, prior, join(dir, 'fallback'), archived(p, prior), state.current) : undefined;
   if (fallback) fallback.pull();
   ready.pull();
   if (!rollback && 'worker' in targets[name]) renameSync(archive, archived(p, next));
@@ -170,7 +181,7 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
         to: next,
       }) + '\n',
     );
-  state.pending[name] = next;
+  state.pending[name] = { ...next, configRevision: p.configRevision };
   save(file, state);
   note('starting');
   try {
@@ -189,7 +200,7 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
     throw error;
   }
   if (prior && prior.digest !== next.digest) state.previous[name] = prior;
-  state.current[name] = next;
+  state.current[name] = { ...next, configRevision: p.configRevision };
   delete state.pending[name];
   save(file, state);
   note('verified');
@@ -231,7 +242,7 @@ async function main() {
       environment,
       values.domain ?? (environment === 'production' ? 'rezics.com' : 'staging.rezics.com'),
     );
-  if (action === 'migrate' && name !== 'account-api') throw Error(usage);
+  if (action === 'migrate' && (!name || !migrationTargets.includes(name))) throw Error(usage);
   const p = profile(environment, root);
   // One operator host. The OS releases the environment lock even on an interrupted process.
   if (process.env.REZICS_RELEASE_LOCK !== root) {

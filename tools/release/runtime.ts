@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { targets, type Candidate, type Environment, type Target } from './catalogue.ts';
+import { migrationTargets, targets, type Candidate, type Environment, type Target } from './catalogue.ts';
 
 export const repository = 'rezics/rezics-next';
 export function run(args: string[], cwd?: string, visible = false) {
@@ -86,6 +86,10 @@ export async function live(p: Profile, c: Candidate) {
   return result === image(c) + ' running healthy';
 }
 
+function projection(p: Profile, account: Candidate) {
+  return join(p.root, 'catalogue-' + account.digest.slice(7) + '.json');
+}
+
 export function containers(p: Profile, c: Candidate, dir: string) {
   const name = c.component;
   const entry = targets[name];
@@ -111,7 +115,13 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         ...(journal
           ? {
               volumes: ['erasures:/var/lib/rezics'],
-              environment: { VAULT_HOST: '0.0.0.0', PORT: '8080', VAULT_JOURNAL: '/var/lib/rezics/journal' },
+              environment: {
+                VAULT_REQUIRE_HOSTED: 'true',
+                VAULT_RECOVER: '0',
+                VAULT_HOST: '0.0.0.0',
+                PORT: '8080',
+                VAULT_JOURNAL: '/var/lib/rezics/journal',
+              },
             }
           : {}),
         ...(worker ? { tmpfs: ['/tmp'], environment: { REZICS_WORKER_READY_FILE: '/tmp/worker-ready' } } : {}),
@@ -135,16 +145,13 @@ export function containers(p: Profile, c: Candidate, dir: string) {
   run([...command, 'config', '--quiet']);
   run([...docker(p), 'network', 'inspect', network, '--format', '{{.Name}}']);
   if (journal) run([...docker(p), 'volume', 'inspect', network + '-erasures', '--format', '{{.Name}}']);
+  const once = [...command, 'run', '--rm', '--no-deps', '-T', name, 'bun'];
   return {
     migrate() {
-      if (name !== 'account-api') throw Error('Expected Account migration image');
-      const once = [...command, 'run', '--rm', '--no-deps', '-T', name, 'bun', 'services/auth/scripts/production.ts'];
-      run([...once, 'migrate'], undefined, true);
-      // Store only the public catalogue projection. Never export the database or client credentials.
-      const values = JSON.parse(run([...once, 'bindings']));
-      if (typeof values.AUTH_SECURITY_SCOPE_CONFIGURATION !== 'string' || typeof values.WEBSITE_SCOPES !== 'string')
-        throw Error('Missing registered binding inputs');
-      writeFileSync(join(p.root, 'catalogue.json'), JSON.stringify(values, null, 2));
+      if (!migrationTargets.includes(name)) throw Error('Expected a native migration image');
+      const job =
+        name === 'account-api' ? ['services/auth/scripts/production.ts', 'migrate'] : ['scripts/migrations.ts'];
+      run([...once, ...job], undefined, true);
     },
     pull() {
       try {
@@ -165,6 +172,17 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         throw Error('Image revision mismatch');
     },
     activate() {
+      if (name === 'account-api') {
+        // Publish by digest. Workers select only the last verified Account deployment.
+        const { AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES } = JSON.parse(
+          run([...once, 'services/auth/scripts/production.ts', 'bindings']),
+        );
+        if (typeof AUTH_SECURITY_SCOPE_CONFIGURATION !== 'string' || typeof WEBSITE_SCOPES !== 'string')
+          throw Error('Missing registered binding inputs');
+        const file = projection(p, c);
+        writeFileSync(file + '.tmp', JSON.stringify({ AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES }));
+        renameSync(file + '.tmp', file);
+      }
       // One service per project. Compose stops the old writer before its replacement can acquire the journal lock.
       run([...command, 'up', '--wait', '--wait-timeout', '240', '--no-deps', '--pull', 'never', name], undefined, true);
     },
@@ -172,7 +190,7 @@ export function containers(p: Profile, c: Candidate, dir: string) {
 }
 
 // Bind a copy of the Build Output config. Never rebuild, edit Worker modules or put credentials into the archive.
-export function worker(p: Profile, c: Candidate, archive: string, dir: string) {
+export function worker(p: Profile, c: Candidate, archive: string, dir: string, account: Candidate | undefined) {
   const entry = targets[c.component];
   if (!('worker' in entry) || digest(archive) !== c.digest) throw Error('Worker digest mismatch');
   run(['tar', '-xf', archive, '--no-same-owner'], dir);
@@ -183,7 +201,8 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string) {
   const bindings = join(p.root, c.component + '.json');
   const values = read(bindings);
   const main = c.component === 'main-web';
-  const catalogue = read(join(p.root, 'catalogue.json'));
+  if (!account) throw Error('Deploy Account API before publishing a Worker');
+  const catalogue = read(projection(p, account));
   if (main) values.WEBSITE_SCOPES = catalogue.WEBSITE_SCOPES;
   else values.AUTH_SECURITY_SCOPE_CONFIGURATION = catalogue.AUTH_SECURITY_SCOPE_CONFIGURATION;
   const keys = main

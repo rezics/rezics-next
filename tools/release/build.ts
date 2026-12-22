@@ -29,7 +29,9 @@ if (component === 'account-web' || component === 'main-web') {
   const docker =
     component === 'vault-sync'
       ? ['--file', 'services/vault/Dockerfile']
-      : ['--file', 'tools/release/Dockerfile', '--target', component];
+      : component === 'vault-web'
+        ? ['--file', 'apps/vault/host/Dockerfile']
+        : ['--file', 'tools/release/Dockerfile', '--target', component];
   const image = 'ghcr.io/' + GITHUB_REPOSITORY.toLowerCase() + '/' + component;
   const metadata = '.temp/image.json';
   run(

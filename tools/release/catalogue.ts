@@ -17,7 +17,7 @@ export const targets = {
   },
   'main-api': { product: 'main', provides: ['kernel:1'], requires: ['oidc:1'], port: 4100 },
   'main-worker': { product: 'main', provides: [], requires: ['oidc:1'], port: 0 },
-  'main-web': { product: 'main', provides: [], requires: ['oidc:1', 'kernel:1'], worker: 'rezics-web' },
+  'main-web': { product: 'main', provides: [], requires: ['oidc:1', 'account-ui:1', 'kernel:1'], worker: 'rezics-web' },
 } as const;
 export type Target = keyof typeof targets;
 export type Environment = 'staging' | 'production';
@@ -42,7 +42,8 @@ export function candidate(component: Target, revision: string, run: string, dige
   return { component, revision, run, digest, provides: [...provides], requires: [...requires], dataFormat: 1 };
 }
 
-export type Installed = Partial<Record<Target, Candidate>>;
+export const migrationTargets: readonly Target[] = ['account-api', 'platform', 'main-api', 'main-worker'];
+export type Installed = Partial<Record<Target, Candidate & { configRevision: string }>>;
 export function plan(current: Installed, next: Candidate) {
   const before = current[next.component];
   if (before && before.dataFormat !== next.dataFormat)

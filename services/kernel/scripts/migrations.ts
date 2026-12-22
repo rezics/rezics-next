@@ -86,3 +86,16 @@ export function migrate(url: string, root = directory): void {
     root,
   );
 }
+
+// Standalone deployment job for Platform and Main. It has no access to the Auth store.
+if (import.meta.main) {
+  try {
+    const url = process.env.DATABASE_URL;
+    if (!url || process.env.NODE_ENV !== 'production' || process.argv.length !== 2)
+      throw new Error('Invalid migration environment');
+    migrate(url);
+  } catch {
+    console.error('Kernel migration failed. Check DATABASE_URL, database permissions and the selected image.');
+    process.exitCode = 1;
+  }
+}

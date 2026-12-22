@@ -20,8 +20,6 @@
 !services/auth/db/**
 !contracts/**
 !scripts/*.ts
-!apps/vault/host/**
-!apps/vault/dist/**
 **/.temp
 **/.env*
 **/node_modules

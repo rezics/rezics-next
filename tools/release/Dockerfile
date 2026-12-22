@@ -4,12 +4,6 @@ FROM oven/bun:1.5.0 AS workspace
 WORKDIR /srv/rezics
 COPY --chown=bun:bun . .
 
-FROM workspace AS vault-web
-RUN bun install --frozen-lockfile --ignore-scripts --production --filter @rezics/vault-app
-ENV NODE_ENV=production
-USER bun
-CMD ["bun", "apps/vault/host/server.ts"]
-
 FROM workspace AS native
 # The native loader resolves SQL at startup. Keep the shipped engine, migration CLI and SQL files.
 RUN bun install --frozen-lockfile --ignore-scripts --filter @rezics/auth --filter @rezics/kernel
