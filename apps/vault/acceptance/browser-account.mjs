@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -31,6 +32,20 @@ try {
   await heading('REZICS Account');
   await page.goBack({ waitUntil: 'commit' });
   await heading('Keep your credentials on this device');
+
+  // The manager reuses the review document. A missing subscription gets
+  // an explicit response only after the user returns to the manager.
+  await page.goto('chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html#workspace-update');
+  const replies = await page.evaluate(async () => {
+    const probe = { type: 'rezics.workspace.follow.v1', action: 'check', link: crypto.randomUUID() };
+    const check = () => chrome.runtime.sendMessage('ahdcelmknnjdmlmajacngngdgonjggde', probe);
+    const reviewing = await check();
+    history.pushState(null, '', 'index.html');
+    const viewed = await check();
+    history.pushState(null, '', '#workspace-update');
+    return [reviewing, viewed, await check()];
+  });
+  assert.deepEqual(replies, [undefined, 'rezics.workspace.unlinked.v1', undefined]);
 } finally {
   try {
     await context?.close();

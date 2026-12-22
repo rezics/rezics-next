@@ -3,13 +3,13 @@ import type { Client, State } from '@rezics/vault';
 import { browserClient, browserSync, readBrowserAccount } from './browser';
 import {
   disconnected,
+  managerPages,
   noteSnapshot,
   received,
   subscription,
   transferPage,
   trustedPage,
   validHandle,
-  vaultPage,
   workspaceId,
   type Delivery,
   type Snapshot,
@@ -71,10 +71,6 @@ function available(state: State) {
   );
 }
 
-function manager() {
-  return trustedPage(vaultPage) || trustedPage(vaultPage + '#sync') || trustedPage(vaultPage + '#authenticator');
-}
-
 async function send(update: Delivery) {
   const result: unknown = await chrome.runtime.sendMessage(workspaceId, update);
   if (result !== received && result !== disconnected) throw Error('Workspace did not confirm the update.');
@@ -123,7 +119,7 @@ export async function startFollowing(
 
 async function refresh(client: Client, state: State, signal: AbortSignal) {
   function current() {
-    return !signal.aborted && manager() && available(state) && state === client.snapshot();
+    return !signal.aborted && managerPages.some(trustedPage) && available(state) && state === client.snapshot();
   }
   if (!current() || !links().length) return;
   await navigator.locks.request(prefix, { signal }, async () => {
@@ -197,7 +193,7 @@ export function useWorkspaceLinks(client: Client, state: State) {
   useEffect(() => {
     if (!browserClient || state.status !== 'synced' || !state.lastSync || latest.current === state.lastSync) return;
     latest.current = state.lastSync;
-    if (!available(state) || !manager()) return;
+    if (!available(state) || !managerPages.some(trustedPage)) return;
     const controller = new AbortController();
     const { signal } = controller;
     document.addEventListener('visibilitychange', () => controller.abort(), { signal });

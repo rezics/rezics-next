@@ -1,5 +1,5 @@
 import {
-  delivery, describe, disconnected, project, received, validateSnapshot, vaultId, vaultPage,
+  delivery, describe, disconnected, managerPages, project, received, transferPage, validateSnapshot, vaultId, vaultPage,
   type Delivery, type Destination, type Snapshot,
 } from "../../../../apps/vault/src/browser-workspace-snapshot"
 import { edit, readLibrary, workspace, type Site, type Server, type Shared, type Workspace } from "./store"
@@ -69,11 +69,24 @@ async function deliver(message: Delivery) {
   return accepted ? received : disconnected
 }
 
+const vaultDocuments = new Set([
+  ...managerPages, transferPage("save"), transferPage("update"), transferPage("import"), transferPage("follow"),
+])
+
+function fromManager(sender: chrome.runtime.MessageSender) {
+  const tab = sender.tab
+  if (sender.id !== vaultId || sender.origin !== "chrome-extension://" + vaultId ||
+    sender.frameId !== 0 || !sender.documentId || tab?.incognito !== false || !tab.active || tab.pendingUrl ||
+    !vaultDocuments.has(sender.url ?? "")) return false
+  // Chromium retains the document's initial fragment in sender.url after
+  // pushState. Only the live tab URL tells us that the review has ended.
+  if (managerPages.includes(tab.url ?? "")) return true
+  return sender.url === vaultPage && (tab.url === "chrome://vault/" || tab.url === "chrome://password-manager/")
+}
+
 export function receiveUpdates(ready: Promise<void>) {
   chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
-    if (sender.id !== vaultId || sender.origin !== "chrome-extension://" + vaultId ||
-      ![vaultPage, vaultPage + "#sync", vaultPage + "#authenticator"].includes(sender.url ?? "") ||
-      sender.frameId !== 0 || !sender.documentId || sender.tab?.incognito !== false || !sender.tab.active) return
+    if (!fromManager(sender)) return
     const update = delivery(message)
     // Only a user-initiated exchange in the requesting tab may start a subscription.
     if (!update || update.action === "start") return

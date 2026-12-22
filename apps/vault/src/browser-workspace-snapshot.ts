@@ -3,6 +3,7 @@
 export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
 export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
 export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
+export const managerPages = [vaultPage, vaultPage + '#sync', vaultPage + '#authenticator'];
 export const workspacePage = 'chrome-extension://' + workspaceId + '/index.html';
 export const assistantPage = 'chrome-extension://' + workspaceId + '/assistant.html';
 export type Direction = 'save' | 'update' | 'import' | 'follow';
