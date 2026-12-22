@@ -1,0 +1,7 @@
+[Unit]
+Description=REZICS offsite database
+[Timer]
+OnCalendar=*-*-* *:00/15:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target

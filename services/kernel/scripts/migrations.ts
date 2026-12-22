@@ -1,8 +1,10 @@
 /** Shared by the deployment job and local CLI. No test placement, Docker or listener imports. */
 import { spawnSync } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, resolve } from 'node:path';
 import { resolveBinary } from 'dbmate';
+import { Client } from 'pg';
 
 const directory = resolve(import.meta.dir, '..');
 // src/events/effects.ts launches DBOS on this schema.
@@ -92,13 +94,67 @@ export function migrateExisting(url: string, root = directory): void {
   );
 }
 
+// Check the installation before DBOS or dbmate can write to a misconfigured store.
+async function checkTarget(url: string, target: 'platform' | 'main') {
+  const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000, query_timeout: 5000 });
+  try {
+    await client.connect();
+    const {
+      rows: [state],
+    } = await client.query(`SELECT
+     to_regclass('platform_control.installation') IS NOT NULL AS platform,
+     to_regclass('semantic.subject') IS NOT NULL AS main,
+     to_regclass('public."user"') IS NOT NULL OR to_regclass('public.vault_sessions') IS NOT NULL AS foreign_store`);
+    if (state.foreign_store || (target === 'platform' ? state.main : state.platform))
+      throw Error('Mismatched migration target');
+  } finally {
+    await client.end();
+  }
+}
+
+// Platform selects immutable shared DDL explicitly. A new Main migration never joins
+// an Account deploy through directory discovery. Its own migrations live outside Kernel.
+export async function migratePlatform(url: string, root = directory): Promise<void> {
+  await checkTarget(url, 'platform');
+  const database = resolve(root, '../platform/db');
+  const shared = readFileSync(resolve(database, 'shared.txt'), 'utf8').trim().split('\n');
+  const stage = mkdtempSync(resolve(tmpdir(), 'rezics-platform-'));
+  try {
+    const versions = new Set<string>();
+    for (const path of shared) {
+      const match = /^(?:(?:access|application_data)\/)?migrations\/(\d+)_[a-z0-9_]+\.sql$/.exec(path);
+      if (!match || versions.has(match[1]!)) throw Error('Invalid shared Platform migration entry');
+      versions.add(match[1]!);
+      copyFileSync(resolve(root, 'db', path), resolve(stage, basename(path)));
+    }
+    installDbosSchema(url, root);
+    dbmate(
+      url,
+      ['--migrations-dir', stage, '--migrations-dir', resolve(database, 'migrations'), '--migration-lock', 'migrate'],
+      root,
+    );
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
 // Standalone deployment job for Platform and Main. It has no access to the Auth store.
 if (import.meta.main) {
   try {
     const url = process.env.DATABASE_URL;
-    if (!url || process.env.NODE_ENV !== 'production' || process.argv.length !== 2)
+    const target = process.argv[2];
+    if (
+      !url ||
+      process.env.NODE_ENV !== 'production' ||
+      (target !== 'platform' && target !== 'main') ||
+      process.argv.length !== 3
+    )
       throw new Error('Invalid migration environment');
-    migrateExisting(url);
+    if (target === 'platform') await migratePlatform(url);
+    else {
+      await checkTarget(url, 'main');
+      migrateExisting(url);
+    }
   } catch {
     console.error('Kernel migration failed. Check DATABASE_URL, database permissions and the selected image.');
     process.exitCode = 1;

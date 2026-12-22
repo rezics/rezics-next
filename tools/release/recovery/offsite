@@ -1,0 +1,30 @@
+#!/bin/bash
+# Credentials come from a private systemd EnvironmentFile. The two repositories have
+# independent recovery keys. Never restore the journal from a database restore point.
+set -euo pipefail
+umask 077
+exec 9>/run/lock/rezics-offsite.lock
+flock -w 180 9
+case ${1:-} in
+  journal)
+    journal=$(docker volume inspect --format '{{.Mountpoint}}' rezics-production-erasures)
+    test -d "$journal/journal"
+    cd "$journal"
+    restic backup --quiet --tag journal journal
+    ;;
+  database)
+    /usr/local/sbin/rezics-postgres-recovery rotate
+    base=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Source}}{{end}}{{end}}' rezics-production-database-1)
+    test -n "$base"
+    cd "$base/recovery"
+    test -f base/latest/backup_manifest
+    target=$(readlink base/latest)
+    [[ "$target" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
+    restic backup --quiet --tag database --exclude '*.partial' "base/$target" wal
+    /usr/local/sbin/rezics-postgres-recovery trim
+    ;;
+  check)
+    restic check --quiet --read-data-subset=5%
+    ;;
+  *) exit 64 ;;
+esac
