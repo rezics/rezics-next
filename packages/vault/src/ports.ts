@@ -59,6 +59,7 @@ export interface Platform extends Persistence {
   open(context: string, ciphertext: string, box: string): Promise<string>;
   rebox(context: string, box: string, recipient: Recipient): Promise<string>;
   destruction(): Promise<{ publicKey: string; code: string }>;
+  localIndex(rows: [string, string][], read: boolean): Promise<string[]>;
   signingKey(): Promise<string>;
   attest(message: string): Promise<string>;
   verify(publicKey: string, message: string, signature: string): Promise<void>;

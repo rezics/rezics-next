@@ -62,13 +62,33 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
   );
 }
 
-function Manager({ state, initialPage, backups }: { state: State; initialPage: Page; backups?: StartBackups }) {
+type SessionOptions = { initialPage?: Page; backups?: StartBackups; routing?: boolean };
+function Manager({ state, initialPage = 'all', backups, routing }: SessionOptions & { state: State }) {
   const client = useClient();
   const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
   useEffect(() => backups?.(client, setBackup), [client, backups, state.device]);
   const [vault, setVault] = useState('');
+  const [codeFolder, setCodeFolder] = useState<string>();
   const [create, setCreate] = useState<'new' | 'recover'>();
-  const [page, setPage] = useState<Page>(initialPage);
+  const [page, navigate] = useState<Page>(() => (routing && location.hash === '#authenticator' ? 'totp' : initialPage));
+  useEffect(() => {
+    if (!routing) return;
+    const follow = () => {
+      setCodeFolder(undefined);
+      navigate(location.hash === '#authenticator' ? 'totp' : location.hash === '#account' ? 'settings' : 'all');
+    };
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [routing]);
+  function setPage(next: Page) {
+    if (next !== 'totp') setCodeFolder(undefined);
+    if (routing && (next === 'totp') !== (location.hash === '#authenticator')) {
+      const url = new URL(location.href);
+      url.hash = next === 'totp' ? 'authenticator' : next === 'settings' && initialPage === 'settings' ? 'account' : '';
+      window.history.pushState(null, '', url);
+    }
+    navigate(next);
+  }
   const [code, setCode] = useState('');
   const { pending, error, run } = useTask();
   const view = state.vaults.find((v) => v.directory.id === vault) ?? state.vaults[0];
@@ -185,7 +205,7 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
         <Autofill state={state} />
       </header>
-      <div className="grid min-h-0 min-w-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <div className="grid min-h-0 min-w-0 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
         <aside className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-2 lg:block lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4">
           {view && (
             <>
@@ -326,9 +346,19 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
               }
             />
           ) : active === 'totp' ? (
-            <AuthenticatorPage vaults={state.vaults} profile={profile} preferred={view.directory.id} />
+            <AuthenticatorPage
+              initialFolder={codeFolder}
+              vaults={state.vaults}
+              profile={profile}
+              preferred={view.directory.id}
+            />
           ) : active === 'history' ? (
-            <History view={view} profile={profile} devices={state.devices} />
+            <History
+              key={view.directory.id + '/' + view.directory.epoch}
+              view={view}
+              profile={profile}
+              devices={state.devices}
+            />
           ) : active === 'access' ? (
             <Access view={view} connected={state.signedIn} />
           ) : (
@@ -339,6 +369,10 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
               profile={profile}
               title={folder?.value.title ?? current.title}
               openFolder={openFolder}
+              showCodes={(folder) => {
+                setCodeFolder(view.directory.id + '/' + folder);
+                setPage('totp');
+              }}
             />
           )}
         </main>
@@ -417,7 +451,7 @@ function useIdleLock(client: Client, locked: boolean) {
   }, [client, locked]);
 }
 
-export function Session({ initialPage = 'all', backups }: { initialPage?: Page; backups?: StartBackups }) {
+export function Session(options: SessionOptions) {
   const client = useClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [recovery, setRecovery] = useState('');
@@ -438,5 +472,5 @@ export function Session({ initialPage = 'all', backups }: { initialPage?: Page; 
       />
     );
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;
-  return <Manager key={state.profileId} state={state} initialPage={initialPage} backups={backups} />;
+  return <Manager key={state.profileId} state={state} {...options} />;
 }

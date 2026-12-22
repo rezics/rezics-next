@@ -1,20 +1,34 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import type { Content } from '@rezics/vault';
+import type { Entry } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
+import { folderPath } from './folders';
 import { references, type Groups } from './model';
 import { items, kinds } from './messages';
 
-export function searchTerms(value: Content, groups: Groups) {
-  return [
-    value.title,
-    value.username,
-    value.url,
-    kinds[value.kind],
-    ...references(value).flatMap((id) => groups.get(id)?.map((row) => row.value.title) ?? []),
-  ];
+// Index only summary fields. Rebuild when this vault's visible heads change.
+export function searchIndex(groups: Groups) {
+  const index = new Map<string, string>();
+  for (const versions of groups.values())
+    for (const { id, value } of versions) {
+      index.set(
+        id,
+        [
+          value.title,
+          value.username,
+          value.url,
+          kinds[value.kind],
+          ...folderPath(groups, value.folder).map((row) => row.value.title),
+          ...references(value).flatMap((id) => groups.get(id)?.map((row) => row.value.title) ?? []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLocaleLowerCase(),
+      );
+    }
+  return (row: Entry) => index.get(row.id) ?? '';
 }
 
 export function useItemList(size: number) {

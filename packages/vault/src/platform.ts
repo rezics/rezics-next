@@ -36,6 +36,7 @@ function custody(execute: Execute): Custody {
     seal: (context, plaintext, recipients) => call('seal', { context, plaintext, recipients }),
     open: (context, ciphertext, envelope) => call('open', { context, ciphertext, envelope }),
     rebox: (context, envelope, recipient) => call('rebox', { context, envelope, recipient }),
+    localIndex: (rows, read) => call('localIndex', { rows, read }),
     signingKey: () => call('signingKey'),
     attest: (message) => call('attest', { message }),
     verify: (publicKey, message, signature) => call('verify', { publicKey, message, signature }),

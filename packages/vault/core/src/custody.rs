@@ -250,6 +250,27 @@ impl Session {
         Ok(STANDARD.encode(self.signing_key()?.sign(message.as_bytes()).to_bytes()))
     }
 
+    // Local summaries are never transferable revision envelopes. One IPC request
+    // processes a page and authenticates each row against its own log and address.
+    pub fn local_index(
+        &self,
+        rows: Vec<(String, super::Sensitive)>,
+        read: bool,
+    ) -> Result<Vec<String>> {
+        let key = self.derive(b"rezics-vault-local-index-v1")?;
+        rows.into_iter()
+            .map(|(context, value)| {
+                let aad = context.as_bytes();
+                if read {
+                    let record = STANDARD.decode(value.as_bytes()).map_err(|_| INVALID)?;
+                    String::from_utf8(decrypt(&key, aad, &record)?).map_err(|_| INVALID)
+                } else {
+                    Ok(STANDARD.encode(encrypt(&key, aad, value.as_bytes())?))
+                }
+            })
+            .collect()
+    }
+
     fn archive_mac(&self, digest: &str) -> Result<Hmac<Sha256>> {
         let key = self.derive(b"rezics-vault-archive-v1")?;
         let mut tag = <Hmac<Sha256> as Mac>::new_from_slice(key.as_slice()).map_err(|_| INVALID)?;

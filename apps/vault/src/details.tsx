@@ -1,64 +1,19 @@
 import { CertificateDetails } from './certificates';
-import { useEffect, useState } from 'react';
+import { AuthenticatorCode } from './authenticator-code';
 import { ArrowUpRight, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
-import type { Content, Entry, View } from '@rezics/vault';
+import type { Entry, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Progress } from '@rezics/ui/shadcn/progress';
-import { CopyButton, date, Failure, kinds, useClient, useTask, Value } from './ui';
+import { date, Failure, kinds, useClient, useTask, Value } from './ui';
 import { Destroy } from './access';
 import { downloadAttachment } from './files';
-import { references, spentCodes, type Groups } from './model';
+import { references, type Groups } from './model';
 import { items, text } from './messages';
-
-function Authenticator({ value }: { value: Content }) {
-  const client = useClient();
-  const period = value.otp?.period || 30;
-  const [now, setNow] = useState(Date.now);
-  const [result, setResult] = useState<{ step: number; code?: string; error?: string }>();
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const interval = window.setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, []);
-  const step = Math.floor(now / 1000 / period);
-  const remaining = period - (Math.floor(now / 1000) % period);
-  useEffect(() => {
-    let canceled = false;
-    void client.otp(value).then(
-      (code) => {
-        if (!canceled) setResult({ step, code });
-      },
-      (reason: unknown) => {
-        if (!canceled) setResult({ step, error: reason instanceof Error ? reason.message : text.failure });
-      },
-    );
-    return () => {
-      canceled = true;
-    };
-  }, [client, step, value]);
-  if (result?.error) return <Failure message={result.error} />;
-  const code = result?.step === step ? result.code : undefined;
-  return (
-    <div className="grid gap-3 rounded-xl bg-muted p-4">
-      <div className="flex items-center gap-3">
-        <strong className="flex-1 font-mono text-2xl tracking-wider">{code ?? '—'}</strong>
-        <span className="tabular-nums">{items.remaining(remaining)}</span>
-        {code && <CopyButton label={items.code} value={code} />}
-      </div>
-      <Progress value={remaining} max={period} aria-label={items.code} />
-    </div>
-  );
-}
 
 function RecoveryCodes({ view, row, canSpend }: { view: View; row: Entry; canSpend: boolean }) {
   const client = useClient();
   const { pending, error, run } = useTask();
-  const spent = spentCodes(view, row.item);
+  const spent = new Set(row.value.spent ?? []);
   const codes = new Set(
     row.value.secret
       ?.split(/\r?\n/)
@@ -148,6 +103,7 @@ type FieldsProps = {
 
 export function Fields({ view, row, groups, follow, canSpend = false, historical = false }: FieldsProps) {
   const { pending, error, run } = useTask();
+  const client = useClient();
   if (row.redacted || row.destroyed) return <p>{items.redacted}</p>;
   const v = row.value;
   const file = v.file;
@@ -160,9 +116,10 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
     <div className="grid min-w-0 gap-4">
       {v.username && <Value label={items.account} value={v.username} />}
       {v.url && <Value label={items.address} value={v.url} />}
-      {v.kind === 'totp' && (
+      {(v.kind === 'totp' || v.otpSecret) && (
         <>
-          {!historical && !row.deleted && <Authenticator value={v} />}
+          {!historical && !row.deleted && <AuthenticatorCode value={v} />}
+          {v.otpSecret && <Value secret label={items.seed} value={v.otpSecret} />}
           {v.otp && (
             <p className="text-xs text-muted-foreground">
               {v.otp.algorithm} · {items.digits} {v.otp.digits} · {items.remaining(v.otp.period)}
@@ -193,7 +150,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
             variant="outline"
             disabled={pending}
             className="ui-control justify-self-start"
-            onClick={() => run(async () => downloadAttachment(file))}
+            onClick={() => run(async () => downloadAttachment(file, client.attachment(file)))}
           >
             <Download />
             {items.download}
@@ -235,12 +192,13 @@ export function Details({
   const { pending, error, run } = useTask();
   const conflict = rows.length > 1;
   const first = rows[0]!;
-  const moments = new Map(view.history.flatMap((m) => m.entries.map((e) => [e.id, m] as const)));
+  const occupied =
+    rows.some((e) => e.value.kind === 'folder') && view.heads.some((e) => e.value.folder === first.item && !e.deleted);
   return (
     <div className="grid min-w-0 gap-6">
       {conflict && <p className="rounded-xl bg-muted p-4">{items.mergeHelp}</p>}
       {rows.map((row, index) => {
-        const m = moments.get(row.id);
+        const m = row.moment;
         return (
           <section key={row.id} className="grid gap-5 border-b pb-5">
             <header>
@@ -275,7 +233,7 @@ export function Details({
                 {(!conflict || row.deleted) && (
                   <Button
                     variant="outline"
-                    disabled={pending}
+                    disabled={pending || (occupied && (conflict || !row.deleted))}
                     onClick={() =>
                       run(() =>
                         client.save(view.directory.id, [
@@ -299,7 +257,8 @@ export function Details({
         );
       })}
       <Failure message={error} />
-      {owner && (
+      {occupied && <p className="text-sm text-muted-foreground">{items.folderOccupied}</p>}
+      {owner && !occupied && (
         <NativeDisclosure label={items.trash}>
           <Destroy view={view} kind="item" target={first.item} name={first.value.title} />
         </NativeDisclosure>

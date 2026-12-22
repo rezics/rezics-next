@@ -92,6 +92,10 @@ enum Request {
         envelope: String,
         recipient: Recipient,
     },
+    LocalIndex {
+        rows: Vec<(String, Sensitive)>,
+        read: bool,
+    },
     SigningKey,
     Attest {
         message: String,
@@ -295,6 +299,9 @@ impl Vault {
                 recipient,
             } => {
                 json!(self.active()?.rebox(&context, &envelope, recipient)?)
+            }
+            Request::LocalIndex { rows, read } => {
+                json!(self.active()?.local_index(rows, read)?)
             }
             Request::SigningKey => json!(self.active()?.public_signing_key()?),
             Request::Attest { message } => json!(self.active()?.attest(&message)?),

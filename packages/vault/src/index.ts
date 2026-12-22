@@ -1,16 +1,18 @@
 import { labelDevice, readDevices } from './devices';
 import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
-import { authorization, checksum, type Destruction, type Directory, type Identity, type Revision } from './protocol';
+import { authorization, checksum, type Destruction, type Directory, type Identity } from './protocol';
 import { choosePassword, sameProfile } from './password';
-import type { Client, Entry, State, View, Recipient, KnownDevice } from './client';
+import type { Client, State, View, Recipient, KnownDevice } from './client';
 import type { Platform } from './ports';
 import { platform } from './platform';
 import { backup, recoverCopy } from './archive';
-import { ExternalChange, Store, fresh, type Disk } from './storage';
+import { ExternalChange, Store, fresh, log, type Append, type Disk } from './storage';
 import { endpoint, path, Refused, Remote, synchronize } from './sync';
-import { project, at } from './history';
-import { encryptEdits, makeGrant, purgeLocal, restorePlan } from './operations';
+import { decrypt } from './history';
+import { Timeline, type Summaries } from './projection';
+import { readAttachment } from './objects';
+import { encryptEdits, makeGrant, purgeLocal, planRestore } from './operations';
 import { identifier } from './content';
 import {
   askDevice,
@@ -67,7 +69,7 @@ export async function connect(host: Platform): Promise<Client> {
   let failures = 0;
   let observedSync: string | undefined;
   let transfer: State['transfer'];
-  let cache = new WeakMap<Revision, Entry>();
+  let cache: Summaries = new Map();
   let views: View[] = [];
   let devices: KnownDevice[] = [];
   let status: State['status'] = store.state.server ? 'sign-in' : 'local';
@@ -132,12 +134,34 @@ export async function connect(host: Platform): Promise<Client> {
     if (!api) throw Error('Sign in to sync.');
     return api;
   }
+  function timeline(id: string) {
+    active();
+    const source = store.state,
+      started = generation;
+    const r = source.replicas.find((v) => v.directory.id === id);
+    if (!r) throw Error('Vault unavailable.');
+    return new Timeline(
+      store.reader(source),
+      host,
+      r,
+      () => unlocked && started === generation && store.state === source,
+      cache,
+    );
+  }
   async function render() {
     const d = store.state;
     const started = generation;
     if (unlocked) {
       const next = [];
-      for (const r of d.replicas) next.push(await project(host, d.profile!.id, r, cache));
+      const live = new Set(d.replicas.flatMap((r) => [r.commits.key, r.pending.key]));
+      for (const key of cache.keys()) if (!live.has(key)) cache.delete(key);
+      try {
+        for (const r of d.replicas) next.push(await timeline(r.directory.id).project());
+      } catch (error) {
+        if (started !== generation || store.state !== d) return;
+        await client.lock();
+        throw error;
+      }
       if (started !== generation || store.state !== d) return;
       views = next;
     }
@@ -145,7 +169,7 @@ export async function connect(host: Platform): Promise<Client> {
   }
   async function changedElsewhere(previous: Disk) {
     const current = store.state;
-    cache = new WeakMap();
+    cache = new Map();
     observedSync = undefined;
     if (
       previous.device !== current.device ||
@@ -174,9 +198,9 @@ export async function connect(host: Platform): Promise<Client> {
     }
     await render();
   }
-  async function write(before: Disk, next: Disk, synced = false) {
+  async function write(before: Disk, next: Disk, synced = false, append?: Append) {
     try {
-      await store.put(before, next, synced);
+      await store.put(before, next, synced, append);
     } catch (e) {
       // A second process may have committed without delivering a broadcast to this client.
       if (e instanceof ExternalChange) await changedElsewhere(before).catch(() => client.lock());
@@ -184,8 +208,8 @@ export async function connect(host: Platform): Promise<Client> {
     }
     channel?.postMessage('update');
   }
-  async function persist(before: Disk, next: Disk) {
-    await write(before, next);
+  async function persist(before: Disk, next: Disk, append?: Append) {
+    await write(before, next, false, append);
     await render();
   }
   async function saveTicket(server: Remote, next: Disk) {
@@ -263,20 +287,20 @@ export async function connect(host: Platform): Promise<Client> {
         server,
         source,
         unlocked,
+        store.reader(source),
         (step) => {
           if (connection !== server) return;
           transfer = step;
           emit();
         },
-        store.checkpoints(source),
         async (emergency) => {
-          if (connection !== server || source !== store.state) return;
+          if (connection !== server || source !== store.state) throw new ExternalChange();
           const next = { ...source, emergency };
           await write(source, next);
           source = next;
           emit();
           // Checkpoints compare against the disk object that owns the current manifest.
-          return store.checkpoints(source);
+          return store.reader(source);
         },
       );
       if (connection !== server) return;
@@ -288,7 +312,7 @@ export async function connect(host: Platform): Promise<Client> {
         (r) => source.replicas.find((s) => s.directory.id === r.directory.id)?.directory.epoch !== r.directory.epoch,
       );
       if (changed || source.replicas.length !== result.next.replicas.length) {
-        cache = new WeakMap();
+        cache = new Map();
       }
       const entered = generation;
       const known = unlocked ? await readDevices(host, source.profile!, result.devices) : [];
@@ -368,17 +392,31 @@ export async function connect(host: Platform): Promise<Client> {
   }
   async function mutate(id: string, changes: Parameters<typeof encryptEdits>[3]) {
     const current = view(id);
-    await verifyDirectory(host, active(), current.directory);
-    if (view(id) !== current) throw Error('The preview changed. Review your edit again.');
     const source = store.state;
+    if (!source.replicas.some((r) => r.directory === current.directory)) throw Error('Vault changed. Try again.');
+    await verifyDirectory(host, active(), current.directory);
+    if (view(id) !== current || store.state !== source) throw Error('The preview changed. Review your edit again.');
     if (changes.some((c) => c.item === id)) throw Error('Reserved item identifier.');
-    const batch = await encryptEdits(host, active().id, current.directory, changes, current);
+    const history = timeline(id);
+    const removed = new Set(changes.filter((edit) => edit.deleted).map((edit) => edit.item));
+    if (removed.size) {
+      const replaced = new Set(changes.flatMap((edit) => edit.parents));
+      const occupied = (e: { deleted?: boolean; value: { folder?: string } }) =>
+        !e.deleted && e.value.folder && removed.has(e.value.folder);
+      if (current.heads.some((e) => !replaced.has(e.id) && occupied(e)) || changes.some(occupied)) {
+        throw Error('Move the items and subfolders out of this folder before deleting it.');
+      }
+    }
+    const batch = await encryptEdits(host, active().id, current.directory, changes, current, history);
+    const { pending, append, next: projection } = await history.prepare(cache, batch);
     const next = {
       ...source,
-      replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r, pending: [...r.pending, batch] } : r)),
+      replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r, pending } : r)),
     };
     if (connection) status = 'pending';
-    await persist(source, next);
+    await write(source, next, false, append);
+    if (unlocked && store.state === next) cache.set(pending.key, projection);
+    await render();
     schedule(0);
   }
   async function changePassword(source: Disk, password: string): Promise<Disk> {
@@ -601,7 +639,7 @@ export async function connect(host: Platform): Promise<Client> {
       client.cancelAssistance();
       recovery = undefined;
       unlocked = false;
-      cache = new WeakMap();
+      cache = new Map();
       views = [];
       devices = [];
       emit();
@@ -804,6 +842,10 @@ export async function connect(host: Platform): Promise<Client> {
     async recoverUnsent() {
       const p = active(),
         source = store.state;
+      const entered = generation;
+      function check() {
+        if (!unlocked || entered !== generation || source !== store.state) throw Error('Vault changed. Try again.');
+      }
       if (!source.unsent?.length) throw Error('No unpublished edits.');
       const id = crypto.randomUUID();
       const { publicKey, code } = await host.destruction();
@@ -817,34 +859,40 @@ export async function connect(host: Platform): Promise<Client> {
           { id: p.id, publicKey: p.publicKey, signingKey: p.signingKey, item: null, write: true, history: true },
         ],
       };
-      const pending = [
+      const pending = log(),
+        reader = store.reader(source);
+      await reader.append(pending, [
         await encryptEdits(host, p.id, directory, [
           { item: id, parents: [], value: { kind: 'note', title: 'Recovered edits' } },
         ]),
-      ];
+      ]);
       for (const group of source.unsent) {
-        const original = await project(
-          host,
-          p.id,
-          { directory: group.directory, cursor: 0, published: false, commits: [], pending: group.batches },
-          new WeakMap(),
-          true,
-        );
-        for (const moment of original.history) {
-          for (const entry of moment.entries) {
+        for await (const batch of reader.batches(group.batches)) {
+          for (const row of batch.revisions) {
+            const entry = await decrypt(host, p.id, group.directory, batch, row, true);
             const value = entry.deleted
               ? { kind: 'note' as const, title: 'Unpublished deletion', notes: entry.item }
               : entry.value;
-            pending.push(
-              await encryptEdits(host, p.id, directory, [{ item: crypto.randomUUID(), parents: [], value }]),
-            );
+            await reader.append(pending, [
+              await encryptEdits(
+                host,
+                p.id,
+                directory,
+                [{ item: crypto.randomUUID(), parents: [], value }],
+                undefined,
+                undefined,
+                reader,
+                check,
+              ),
+            ]);
           }
         }
       }
+      check();
       await persist(source, {
         ...source,
         unsent: [],
-        replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: [], pending }],
+        replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: log(), pending }],
       });
       schedule(0);
       return { id, code };
@@ -867,17 +915,46 @@ export async function connect(host: Platform): Promise<Client> {
       const batch = await encryptEdits(host, p.id, directory, [
         { item: id, parents: [], value: { kind: 'note', title: name } },
       ]);
-      await persist(source, {
-        ...source,
-        replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: [], pending: [batch] }],
-      });
+      const replica = { directory, published: false, cursor: 0, commits: log(), pending: log() };
+      const entered = generation;
+      const history = new Timeline(
+        store.reader(source),
+        host,
+        replica,
+        () => unlocked && generation === entered && source === store.state,
+      );
+      const { pending, append } = await history.prepare(cache, batch);
+      await persist(source, { ...source, replicas: [...source.replicas, { ...replica, pending }] }, append);
       schedule(0);
       return { id, code };
     },
     save: mutate,
-    at: (id, moment) => at(view(id), moment),
+    async entries(id, ids) {
+      return timeline(id).entries(ids);
+    },
+    async at(id, moment) {
+      return timeline(id).at(moment);
+    },
+    async choices(id) {
+      return timeline(id).choices();
+    },
+    async history(id, query) {
+      return timeline(id).history(query);
+    },
     async restore(id, moment, expected, items) {
-      await mutate(id, restorePlan(view(id), active().id, moment, expected, items));
+      const history = timeline(id);
+      const past = await history.at(moment);
+      const plan = planRestore(view(id), active().id, past, expected, items);
+      for (const edit of plan) {
+        if (edit.restoredFrom && !edit.deleted) {
+          const entry = await history.entry(edit.restoredFrom);
+          if (!entry || entry.redacted || entry.item !== edit.item)
+            throw Error('The preview changed. Check the differences again.');
+          edit.value = entry.value;
+        }
+      }
+      history.check();
+      await mutate(id, plan);
     },
     async person(id) {
       active();
@@ -903,9 +980,14 @@ export async function connect(host: Platform): Promise<Client> {
         await host.confirm(profile, password, false);
         if (vault) {
           const r = owned(vault);
-          if (!r.published || view(vault).history.some((m) => m.entries.some((e) => e.invalid)))
+          if (!r.published || (await timeline(vault).invalid()))
             throw Error('Sync and verify the vault before sharing.');
-          grant = await makeGrant(host, r, { ...peer, emergency: id, item: null, write: false, history: false });
+          grant = await makeGrant(
+            host,
+            r,
+            { ...peer, emergency: id, item: null, write: false, history: false },
+            timeline(vault),
+          );
         } else transfer = await prepareTakeover(host, id, profile, peer);
       }
       if (generation !== entered || remote() !== server) throw Error('Vault locked.');
@@ -924,9 +1006,8 @@ export async function connect(host: Platform): Promise<Client> {
     async grant(id, member) {
       const r = owned(id);
       if (!r.published) throw Error('Sync this vault first.');
-      if (view(id).history.some((h) => h.entries.some((e) => e.invalid && (!member.item || e.item === member.item))))
-        throw Error('Cannot share unverified revisions.');
-      const grant = await makeGrant(host, r, member);
+      if (await timeline(id).invalid(member.item ?? undefined)) throw Error('Cannot share unverified revisions.');
+      const grant = await makeGrant(host, r, member, timeline(id));
       await remote().request(path(id) + '/grants', 'POST', grant);
       await synchronizeNow();
     },
@@ -940,6 +1021,8 @@ export async function connect(host: Platform): Promise<Client> {
     async destroy(id, kind, target, code) {
       const source = store.state;
       const { directory, published } = owned(id);
+      if (kind === 'item' && view(id).heads.some((e) => !e.deleted && e.value.folder === target))
+        throw Error('Move the items and subfolders out of this folder before deleting it.');
       const request: Destruction = { id: crypto.randomUUID(), vault: id, head: directory.head, kind, target };
       if (kind === 'vault' ? target !== id : target === id) throw Error('Invalid destruction target.');
       const signature = await host.sign(code, authorization(request), directory.destroyKey);
@@ -955,26 +1038,51 @@ export async function connect(host: Platform): Promise<Client> {
             next.replicas.find((r) => r.directory.id === id)!,
             kind,
             target,
+            timeline(id),
           );
-        cache = new WeakMap();
+        cache = new Map();
         await persist(source, next);
       }
     },
-    otp(value) {
+    async otp(value) {
       active();
+      const entered = generation;
       const { algorithm = 'SHA1', digits = 6, period = 30 } = value.otp ?? {};
-      return host.otp(value.secret ?? '', Date.now(), algorithm, digits, period);
+      const code = await host.otp(
+        (value.kind === 'totp' ? value.secret : value.otpSecret) ?? '',
+        Date.now(),
+        algorithm,
+        digits,
+        period,
+      );
+      if (entered !== generation || !unlocked) throw Error('Vault locked.');
+      return code;
     },
-    async backup() {
+    attachment(file) {
+      const history = timeline(file.vault);
+      return (async function* () {
+        const entry = await history.entry(file.revision);
+        if (!entry?.value.file || entry.value.file.key !== file.key) throw Error('Attachment unavailable.');
+        for await (const chunk of readAttachment(history.reader.objects, entry.value.file)) {
+          history.check();
+          yield chunk;
+        }
+      })();
+    },
+    backup() {
       active();
-      return backup(host, store.state);
+      const source = store.state,
+        started = generation;
+      return backup(host, store.reader(source), () => {
+        if (!unlocked || started !== generation || store.state !== source) throw Error('Vault changed. Export again.');
+      });
     },
     async importBackup(json, passwordOrCode, newPassword) {
       const source = store.state;
       if (source.profile) throw Error('Import into an empty profile.');
       if (newPassword !== undefined) checkPassword(newPassword);
       try {
-        const copy = await recoverCopy(host, json, passwordOrCode, newPassword !== undefined);
+        const copy = await recoverCopy(host, store.reader(source), json, passwordOrCode, newPassword !== undefined);
         const next = newPassword === undefined ? copy : await changePassword(copy, newPassword);
         await write(source, next);
         unlocked = true;

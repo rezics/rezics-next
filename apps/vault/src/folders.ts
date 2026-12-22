@@ -63,3 +63,13 @@ export function folderCounts(groups: Groups) {
   }
   return counts;
 }
+
+export function hasCode(row: Entry) {
+  return (
+    !row.deleted && !row.redacted && !row.invalid && !row.destroyed && (row.value.kind === 'totp' || !!row.value.otp)
+  );
+}
+
+export function inFolder(groups: Groups, row: Entry, folder: string) {
+  return folderPath(groups, row.value.folder).some((ancestor) => ancestor.item === folder);
+}

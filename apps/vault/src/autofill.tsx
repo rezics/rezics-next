@@ -70,17 +70,19 @@ function logins(state: State, site: string) {
     Array.from(group(view.heads).values()).flatMap((versions) => {
       const current = versions[0];
       if (!current || versions.length !== 1 || current.deleted || current.destroyed || current.redacted) return [];
-      const { kind, title, username, secret, url } = current.value;
-      if (
-        kind !== 'login' ||
-        typeof username !== 'string' ||
-        !username ||
-        typeof secret !== 'string' ||
-        !secret ||
-        origin(url) !== site
-      )
+      const { kind, title, username, url } = current.value;
+      if (kind !== 'login' || typeof username !== 'string' || !username || !current.hasSecret || origin(url) !== site)
         return [];
-      return [{ id: view.directory.id + '/' + current.id, title, username, secret, vault: view.name }];
+      return [
+        {
+          id: view.directory.id + '/' + current.id,
+          title,
+          username,
+          revision: current.id,
+          vaultId: view.directory.id,
+          vault: view.name,
+        },
+      ];
     }),
   );
 }
@@ -168,13 +170,21 @@ function Choose({ target, state }: { target: Target; state: State }) {
     if (busy || !selected || request !== target) return;
     setBusy(true);
     try {
+      const [entry] = await client.entries(selected.vaultId, [selected.revision]);
       const tab = await chrome.tabs.get(target.tabId);
       if (request !== target) return;
       const current = logins(client.snapshot(), target.origin).find((login) => login.id === choice);
       if (
         !current ||
         current.username !== selected.username ||
-        current.secret !== selected.secret ||
+        !entry ||
+        entry.deleted ||
+        entry.redacted ||
+        !entry.value.secret ||
+        entry.value.kind !== 'login' ||
+        entry.id !== current.revision ||
+        entry.value.username !== current.username ||
+        origin(entry.value.url) !== target.origin ||
         tab.pendingUrl ||
         tab.status !== 'complete' ||
         origin(tab.url) !== target.origin ||
@@ -187,7 +197,7 @@ function Choose({ target, state }: { target: Target; state: State }) {
         target: { tabId: target.tabId, documentIds: [target.documentId] },
         world: 'ISOLATED',
         func: fill,
-        args: [target, current.username, current.secret],
+        args: [target, current.username, entry.value.secret],
       });
       if (request !== target) return;
       if (frame?.frameId !== 0 || frame.documentId !== target.documentId || !frame.result) {

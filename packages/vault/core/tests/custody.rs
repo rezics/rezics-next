@@ -18,6 +18,14 @@ fn granting_one_revision_neither_opens_another_nor_exposes_the_unlocked_session(
         &mut reader,
         json!({"action":"create","id":"b","password":"fixture reader"}),
     );
+    let summaries = call(
+        &mut owner,
+        json!({"action":"localIndex","read":false,"rows":[["vault-a/1","title"],["vault-a/2","other"]]}),
+    );
+    let read = |slot: &str| json!({"action":"localIndex","read":true,"rows":[[slot,summaries[0]]]});
+    assert_eq!(call(&mut owner, read("vault-a/1")), json!(["title"]));
+    assert!(owner.execute(read("vault-a/2").to_string()).is_err());
+    assert!(reader.execute(read("vault-a/1").to_string()).is_err());
     let seal = |context: &str| json!({"action":"seal","context":context,"plaintext":"fixture","recipients":[a["profile"]]});
     let old = call(&mut owner, seal("older"));
     let current = call(&mut owner, seal("current"));

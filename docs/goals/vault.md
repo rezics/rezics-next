@@ -13,6 +13,10 @@ can grant one item or the vault without disclosing prior history. Removing acces
 Historical views show a consistent commit, including relationships and deleted items. Restoring a selection
 or the whole vault leaves later history intact. Independent destruction survives retries and disaster recovery.
 
+Daily unlock and editing on an indexed installation keep historical payloads and attachment bodies
+on disk. A person can organize nested folders and find standalone and embedded codes across all
+readable vaults on one offline Authenticator page. Files can resume transfer at chunk boundaries.
+
 A user can restore a separately saved archive with the recovery code offline or pair the original
 account to recover synced data. Enrolled devices can assist a locked requester. Emergency contacts
 receive only the confirmed scope after the selected delay. Denial, withdrawal and service recovery

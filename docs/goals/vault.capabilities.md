@@ -4,6 +4,25 @@
 These checks qualify an isolated private candidate with synthetic data. They do not contact a
 deployed REZICS account, a hosted storage provider or a production database.
 
+## Indexed storage and Authenticator
+
+The indexed client, chunk protocol and v2 portable archive require new qualification. Earlier
+transfer sizes, timings and receipts below describe their named revisions. They do not establish
+performance or compatibility for this format.
+
+- In [Storybook](../../apps/vault/src/stories/overview.mdx) open Studio tools and follow its code
+  count to Authenticator. Review nested folders, shared read-only accounts, competing setups, the
+  empty page and pagination. Check both embedded and standalone accounts in the
+  [offline browser walk](../../apps/vault/acceptance/vault.mjs).
+- The [projection case](../../packages/vault/tests/projection.test.ts) records reads on reopen,
+  history paging and detail access. The [storage cases](../../packages/vault/tests/storage.test.ts)
+  cover interruption and a competing editor. Measure first indexing and warm unlock separately.
+  Hold the active set fixed when varying history size. Record peak and steady memory separately.
+- Exercise an [interrupted object transfer](../../apps/vault/acceptance/transfer.mjs), an empty
+  attachment and the last partial chunk in the [offline file walk](../../apps/vault/acceptance/files.mjs).
+  Confirm isolated grants, erasure and recovery from a portable archive on the target host.
+  Browser downloads without a writable file handle can require a full browser-managed Blob.
+
 ## Reproduce the candidate
 
 The independent [Vault Storybook](../../apps/vault/README.md#explore-vault-in-storybook)

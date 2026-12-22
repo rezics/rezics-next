@@ -1,4 +1,13 @@
-import type { Device, Directory, Emergency, EmergencyAction, EmergencyEvent, EmergencyTerms, Member } from './protocol';
+import type {
+  Attachment,
+  Device,
+  Directory,
+  Emergency,
+  EmergencyAction,
+  EmergencyEvent,
+  EmergencyTerms,
+  Member,
+} from './protocol';
 import type { Profile, RecoveryInbox } from './protocol';
 export * from './protocol';
 export type Recipient = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
@@ -36,10 +45,13 @@ export type Content = {
   folder?: string;
   tags?: string[];
   otp?: { algorithm: 'SHA1' | 'SHA256' | 'SHA512'; digits: 6 | 8; period: number };
-  file?: { name: string; type: string; data: string };
+  otpSecret?: string;
+  file?: Attachment;
   spent?: string[];
 };
 export type Entry = {
+  moment?: Pick<Moment, 'actor' | 'recorded'>;
+  hasSecret?: boolean;
   redacted?: boolean;
   invalid?: boolean;
   destroyed?: boolean;
@@ -62,7 +74,8 @@ export type Moment = {
 export type View = {
   directory: Directory;
   name: string;
-  history: Moment[];
+  latest?: string;
+  total?: number;
   heads: Entry[];
 };
 export type KnownDevice = Omit<Device, 'label'> & { name?: string };
@@ -96,7 +109,17 @@ export type State = {
   assistance?: { code: string; expires: string; device: string; server: string };
   emergency?: Emergency[];
 };
-export type Edit = { item: string; value: Content; deleted?: boolean; parents: string[] };
+export type Edit = { attachment?: File; item: string; value: Content; deleted?: boolean; parents: string[] };
+export type HistoryQuery = {
+  item?: string;
+  device?: string;
+  actor?: string;
+  before?: number;
+  cutoff?: number;
+  selected?: string;
+};
+export type HistoryPage = { moments: Moment[]; next?: number; selected?: Moment };
+export type HistoryChoices = { actors: string[]; devices: string[] };
 export interface Client {
   snapshot(): State;
   subscribe(listener: () => void): () => void;
@@ -135,7 +158,10 @@ export interface Client {
   createVault(name: string): Promise<{ id: string; code: string }>;
   // generated crypto.randomUUID() for new item, parents:[]; edits name observed head(s)
   save(vault: string, edits: Edit[]): Promise<void>;
-  at(vault: string, momentId: string): Entry[];
+  entries(vault: string, ids: string[]): Promise<Entry[]>;
+  history(vault: string, query: HistoryQuery): Promise<HistoryPage>;
+  choices(vault: string): Promise<HistoryChoices>;
+  at(vault: string, momentId: string): Promise<Entry[]>;
   // undefined items -> restore entire vault. pass observed current head ids for stale preview guard
   restore(vault: string, momentId: string, expected: string[], items?: string[]): Promise<void>;
   person(id: string): Promise<Recipient>;
@@ -146,10 +172,11 @@ export interface Client {
   revoke(vault: string, recipient: string, item: string | null): Promise<void>;
   destroy(vault: string, kind: 'revision' | 'item' | 'vault', target: string, code: string): Promise<void>;
   otp(value: Content): Promise<string>;
-  backup(): Promise<string>;
+  attachment(file: Attachment): AsyncIterable<Uint8Array<ArrayBuffer>>;
+  backup(): AsyncIterable<string>;
   // import into empty client only
   // Supplying a new password selects recovery-code import. Verify the original before rewrapping.
-  importBackup(json: string, passwordOrCode: string, newPassword?: string): Promise<void>;
+  importBackup(json: string | Blob, passwordOrCode: string, newPassword?: string): Promise<void>;
 }
 export type AuditPage = {
   events: {

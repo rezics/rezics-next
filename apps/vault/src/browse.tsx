@@ -21,21 +21,22 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderCounts, folderPath, liveFolder } from './folders';
-import { searchTerms, useItemList } from './item-list';
-import { group, writable, type Groups } from './model';
+import { folderCounts, folderPath, hasCode, inFolder, liveFolder } from './folders';
+import { searchIndex, useItemList } from './item-list';
+import { group, writable } from './model';
 import { kinds } from './ui';
-import { items } from './messages';
+import { codes, items } from './messages';
 
 export type Filter = 'all' | 'trash' | 'conflicts' | 'folders' | `folder:${string}`;
 
-function match(rows: Entry[], filter: Filter, query: string, groups: Groups) {
+function match(rows: Entry[], filter: Filter, query: string, words: ReturnType<typeof searchIndex>) {
   if (filter === 'conflicts' && rows.length < 2) return;
-  return rows.find(({ deleted, value }) => {
+  return rows.find((row) => {
+    const { deleted, value } = row;
     if (filter !== 'conflicts' && (filter === 'trash') !== deleted) return false;
     if (filter === 'folders' && value.kind !== 'folder') return false;
     if (filter.startsWith('folder:') && filter.slice(7) !== value.folder) return false;
-    return !query || searchTerms(value, groups).some((s) => s?.toLocaleLowerCase().includes(query));
+    return !query || words(row).includes(query);
   });
 }
 
@@ -92,21 +93,28 @@ export function Browse({
   filter,
   title,
   openFolder,
+  showCodes,
 }: {
   view: View;
   profile: string;
   filter: Filter;
   title: string;
   openFolder: (id?: string) => void;
+  showCodes: (id: string) => void;
 }) {
   const list = useItemList(50);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState<Draft>();
   const detail = useRef<HTMLElement>(null);
   const groups = useMemo(() => group(view.heads), [view.heads]);
+  const words = useMemo(() => searchIndex(groups), [groups]);
   const counts = useMemo(() => folderCounts(groups), [groups]);
   const folder = filter.startsWith('folder:') ? filter.slice(7) : undefined;
   const index = filter === 'folders';
+  const codeCount = useMemo(
+    () => (folder ? view.heads.filter((row) => hasCode(row) && inFolder(groups, row, folder)).length : 0),
+    [view.heads, groups, folder],
+  );
   const rows = groups.get(selected);
   useEffect(() => {
     if (draft && !writable(view, profile, draft.item)) setDraft(undefined);
@@ -115,7 +123,7 @@ export function Browse({
   const results = useMemo(() => {
     const matches: Entry[] = [];
     for (const versions of groups.values()) {
-      const row = match(versions, filter, list.query, groups);
+      const row = match(versions, filter, list.query, words);
       if (row) matches.push(row);
     }
     return matches.sort(
@@ -124,7 +132,7 @@ export function Browse({
         a.value.title.localeCompare(b.value.title) ||
         a.item.localeCompare(b.item),
     );
-  }, [groups, filter, folder, list.query]);
+  }, [groups, filter, folder, list.query, words]);
 
   function create(kind: Kind) {
     setDraft({ item: crypto.randomUUID(), parents: [], value: { kind, title: '', folder } });
@@ -184,6 +192,12 @@ export function Browse({
                 {items.folderDetails}
               </Button>
             )}
+            {folder && codeCount > 0 && (
+              <Button variant="outline" className="ui-control lg:hidden" onClick={() => showCodes(folder)}>
+                <Clock3 />
+                {codes.count(codeCount)}
+              </Button>
+            )}
             {canAdd && (
               <>
                 {!index && (
@@ -192,13 +206,16 @@ export function Browse({
                     variant="ghost"
                     title={items.newFolder}
                     aria-label={items.newFolder}
-                    className="ui-touch-target"
+                    className={cn('ui-touch-target', folder && !rows && 'lg:hidden')}
                     onClick={() => create('folder')}
                   >
                     <FolderPlus />
                   </Button>
                 )}
-                <Button className="ui-control" onClick={() => create(index ? 'folder' : 'login')}>
+                <Button
+                  className={cn('ui-control', folder && !rows && 'lg:hidden')}
+                  onClick={() => create(index ? 'folder' : 'login')}
+                >
                   <Plus />
                   {index ? items.newFolder : items.new}
                 </Button>
@@ -307,17 +324,50 @@ export function Browse({
               />
             </>
           ) : folder ? (
-            <EmptyState
-              title={title}
-              icon={<FolderOpen />}
-              description={items.count(counts.get(folder) ?? 0)}
-              actions={
-                <Button variant="outline" onClick={() => setSelected(folder)}>
+            <section className="w-full max-w-md self-start pt-6">
+              <span className="mb-5 grid size-14 place-items-center rounded-2xl bg-brand/10 text-brand">
+                <FolderOpen />
+              </span>
+              <div className="text-sm text-muted-foreground">{view.name}</div>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight wrap-anywhere">
+                <bdi>{title}</bdi>
+              </h2>
+              <div className="mt-6 divide-y border-y">
+                <Button
+                  className="h-auto w-full justify-start gap-3 rounded-none px-1 py-4"
+                  variant="ghost"
+                  aria-label={items.folderDetails}
+                  onClick={() => setSelected(folder)}
+                >
                   <Info />
                   {items.folderDetails}
+                  <span className="ml-auto text-muted-foreground">{items.count(counts.get(folder) ?? 0)}</span>
+                  <ChevronRight />
                 </Button>
-              }
-            />
+                <Button
+                  className="h-auto w-full justify-start gap-3 rounded-none px-1 py-4"
+                  variant="ghost"
+                  onClick={() => showCodes(folder)}
+                >
+                  <Clock3 />
+                  {items.otp}
+                  <span className="ml-auto text-muted-foreground">{codes.count(codeCount)}</span>
+                  <ChevronRight />
+                </Button>
+              </div>
+              {canAdd && (
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => create('folder')}>
+                    <FolderPlus />
+                    {items.newFolder}
+                  </Button>
+                  <Button variant="outline" onClick={() => create('login')}>
+                    <Plus />
+                    {items.new}
+                  </Button>
+                </div>
+              )}
+            </section>
           ) : (
             <EmptyState title={items.choose} icon={<KeyRound />} />
           )}

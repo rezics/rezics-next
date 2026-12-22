@@ -7,6 +7,26 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+## Open Authenticator
+
+Choose **Authenticator** or bookmark the web app with `#authenticator` appended to its address.
+Unlock once to see standalone codes and codes attached to logins and other items in your vaults.
+Search by account, site, vault or folder. Select the digits to copy the current code. Open the
+account name to edit its source item. **Back to Authenticator** keeps the search and filters.
+
+Choose **Folders** to browse or move a folder. Its Authenticator shortcut includes subfolders.
+From Authenticator, select a vault and use **New folder** to create a folder under the current
+filter. **Add code** starts in the selected folder. To keep a password and code together, edit
+the login and choose **Add authenticator**. Moving the login moves its code too.
+
+## Development data format
+
+The indexed local store and streaming JSON backups use version 2. Earlier pre-release databases
+and archives are incompatible. Preserve any earlier installation with its matching client.
+Use a fresh profile for this version. Update the client and self-hosted service together for the
+chunked attachment protocol. Opening an indexed profile reads current summaries. Initial indexing
+and recovery must validate the full set of delivered revisions.
+
 ## Build from a source archive
 
 From a REZICS checkout, create `.temp/` and run `apps/vault/scripts/source.sh HEAD > .temp/vault.tar`. Replace `HEAD`

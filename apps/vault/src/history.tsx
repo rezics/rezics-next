@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import type { Entry, KnownDevice, Moment, View } from '@rezics/vault';
+import { useEffect, useMemo, useState } from 'react';
+import type { Entry, HistoryPage, HistoryChoices, KnownDevice, Moment, View } from '@rezics/vault';
 import { restorable } from '@rezics/vault/view';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -10,6 +10,7 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { date, Failure, Field, kinds, Prompt, useClient, useTask } from './ui';
 import { group, writable, type Groups } from './model';
 import { Destroy } from './access';
+import { useEntries, ReadStatus } from './entries';
 import { Fields } from './details';
 import { access, items, timeline } from './messages';
 
@@ -78,10 +79,10 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   if (a.title !== b.title) labels.push(items.title);
   if (a.username !== b.username) labels.push(items.account);
   if (a.url !== b.url) labels.push(items.address);
-  if (a.secret !== b.secret) labels.push(items.secret);
+  if (a.secret !== b.secret || a.otpSecret !== b.otpSecret) labels.push(items.secret);
   if (a.notes !== b.notes) labels.push(items.notes);
   if (a.folder !== b.folder) labels.push(items.folder);
-  if (a.file?.name !== b.file?.name || a.file?.type !== b.file?.type || a.file?.data !== b.file?.data)
+  if (a.file?.name !== b.file?.name || a.file?.type !== b.file?.type || a.file?.id !== b.file?.id)
     labels.push(kinds.attachment);
   for (const key of ['fields', 'tags', 'links', 'spent', 'otp'] as const) {
     if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) labels.push(items[key]);
@@ -89,8 +90,64 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   return labels;
 }
 
+function VersionsPanel({
+  view,
+  past,
+  current,
+  id,
+  owner,
+  changed,
+}: {
+  view: View;
+  past: Groups;
+  current: Groups;
+  id: string;
+  owner: boolean;
+  changed: boolean;
+}) {
+  const ids = [
+    ...new Set([...(past.get(id) ?? []), ...(current.get(id) ?? [])].filter((e) => !e.redacted).map((e) => e.id)),
+  ];
+  const { rows, failed, retry } = useEntries(view.directory.id, ids, view.heads);
+  if (ids.length && (!rows || ids.some((id) => !rows.has(id))))
+    return <ReadStatus retry={failed || rows ? retry : undefined} />;
+  function details(groups: Groups) {
+    const result = new Map(groups);
+    const entries = groups.get(id);
+    if (entries)
+      result.set(
+        id,
+        entries.map((e) => rows?.get(e.id) ?? e),
+      );
+    return result;
+  }
+  const before = details(past),
+    now = details(current);
+  return (
+    <>
+      {changed && <p className="text-xs">{changedFields(before, now, id).join(' · ')}</p>}
+      <FormFields className="gap-6 rounded-xl bg-muted/50 p-4">
+        <Versions view={view} groups={before} id={id} historical owner={owner} />
+        <Versions view={view} groups={now} id={id} historical={false} owner={owner} />
+      </FormFields>
+    </>
+  );
+}
+
 type Preview = { expected: string[]; items?: string[] };
-function Comparison({ view, moment, profile, focus }: { view: View; moment: Moment; profile: string; focus: string }) {
+function Comparison({
+  view,
+  moment,
+  profile,
+  focus,
+  past,
+}: {
+  past: Groups;
+  view: View;
+  moment: Moment;
+  profile: string;
+  focus: string;
+}) {
   const client = useClient();
   const [selected, setSelected] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(focus);
@@ -101,7 +158,7 @@ function Comparison({ view, moment, profile, focus }: { view: View; moment: Mome
   const [restored, setRestored] = useState(false);
   const { pending, error, run } = useTask();
   const owner = view.directory.owner === profile;
-  const past = useMemo(() => group(client.at(view.directory.id, moment.id)), [client, view, moment]);
+
   const current = useMemo(() => group(view.heads), [view]);
   const rows = [...new Set([...past.keys(), ...current.keys()])].map((id) => {
     const before = past.get(id);
@@ -194,15 +251,14 @@ function Comparison({ view, moment, profile, focus }: { view: View; moment: Mome
               </Button>
             </div>
             {expanded === id && (
-              <>
-                {change === timeline.change && (
-                  <p className="text-xs">{changedFields(past, current, id).join(' · ')}</p>
-                )}
-                <FormFields className="gap-6 rounded-xl bg-muted/50 p-4">
-                  <Versions view={view} groups={past} id={id} historical owner={owner} />
-                  <Versions view={view} groups={current} id={id} historical={false} owner={owner} />
-                </FormFields>
-              </>
+              <VersionsPanel
+                view={view}
+                id={id}
+                past={past}
+                current={current}
+                owner={owner}
+                changed={change === timeline.change}
+              />
             )}
           </li>
         ))}
@@ -251,55 +307,62 @@ export function History({ view, profile, devices }: { view: View; profile: strin
   const [id, setId] = useState<string>();
   const [filters, setFilters] = useState({ item: '', device: '', actor: '' });
   const [time, setTime] = useState('');
+  const client = useClient();
+  const vault = view.directory.id;
+  const [pages, setPages] = useState<number[]>([]);
+  const [attempt, retry] = useState(0);
+  const [results, setResults] = useState<{ key: string; page: HistoryPage; choices: HistoryChoices; past?: Groups }>();
+  const [failed, setFailed] = useState(false);
+  const before = pages.at(-1);
+  const key = JSON.stringify([vault, view.directory.epoch, filters, time, id, before]);
+  useEffect(() => {
+    let canceled = false;
+    setFailed(false);
+    async function read() {
+      const [page, choices] = await Promise.all([
+        client.history(vault, { ...filters, selected: id, cutoff: time ? Date.parse(time) : undefined, before }),
+        client.choices(vault),
+      ]);
+      if (canceled) return;
+      const moment = page.selected ?? page.moments[0];
+      const past = moment ? group(await client.at(vault, moment.id)) : undefined;
+      if (!canceled) setResults({ key, page, choices, past });
+    }
+    void read().catch(() => {
+      if (!canceled) setFailed(true);
+    });
+    return () => {
+      canceled = true;
+    };
+  }, [client, view, key, attempt]);
+  const result = results?.key === key && !failed ? results : undefined;
   const choices = useMemo(() => {
     const item = new Map<string, string>(),
       device = new Map<string, string>(),
       actor = new Map<string, string>();
+    for (const row of view.heads)
+      if (!row.destroyed)
+        item.set(row.item, row.value.title + (row.deleted ? ' · ' + items.deleted : '') + ' · ' + row.item.slice(0, 8));
     const names = new Map(devices.map((d) => [d.id, d.name]));
-    for (const m of view.history) {
-      if (m.device)
-        device.set(
-          m.device,
-          [m.actor === profile ? names.get(m.device) : undefined, m.device].filter(Boolean).join(' · '),
-        );
-      actor.set(m.actor, m.actor);
-      for (const row of m.entries)
-        if (!row.destroyed) {
-          item.set(
-            row.item,
-            row.value.title + (row.deleted ? ' · ' + items.deleted : '') + ' · ' + row.item.slice(0, 8),
-          );
-        }
-    }
+    for (const d of result?.choices.devices ?? []) device.set(d, [names.get(d), d].filter(Boolean).join(' · '));
+    for (const a of result?.choices.actors ?? []) actor.set(a, a);
     return { item, device, actor };
-  }, [view, devices, profile]);
-  const moments = useMemo(
-    () =>
-      view.history
-        .filter(
-          (m) =>
-            (!filters.actor || m.actor === filters.actor) &&
-            (!filters.device || m.device === filters.device) &&
-            (!filters.item || m.entries.some((row) => row.item === filters.item)),
-        )
-        .reverse(),
-    [view, filters],
-  );
-  // Pending commits acquire their server timestamp on sync. Re-evaluate a time selection
-  // against every new timeline, keeping an explicit commit selection pinned by identity.
-  const cutoff = Date.parse(time);
-  const moment = time
-    ? moments.find((m) => Date.parse(m.recorded) <= cutoff)
-    : id === undefined
-      ? moments[0]
-      : moments.find((m) => m.id === id);
+  }, [view, devices, result]);
+  const moments = result?.page.moments ?? [];
+  const moment = result?.page.selected ?? moments[0];
+  const options = moment && !moments.some((m) => m.id === moment.id) ? [moment, ...moments] : moments;
+  const next = result?.page.next;
+  function turn(stack: number[]) {
+    setPages(stack);
+    setId(undefined);
+  }
   return (
     <article className="mx-auto grid max-w-4xl gap-5 px-5 py-6 sm:p-8">
       <header className="grid gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{timeline.history}</h1>
         <p className="text-muted-foreground">{timeline.description}</p>
       </header>
-      {!!view.history.length && (
+      {!!view.total && (
         <FormFields className="sm:grid-cols-3">
           {(['item', 'actor', 'device'] as const).map((field) => (
             <Label key={field} className="grid min-w-0 gap-2">
@@ -308,6 +371,7 @@ export function History({ view, profile, devices }: { view: View; profile: strin
                 className="w-full"
                 value={filters[field]}
                 onChange={(event) => {
+                  setPages([]);
                   setFilters({ ...filters, [field]: event.target.value });
                   setTime('');
                   setId(undefined);
@@ -324,7 +388,47 @@ export function History({ view, profile, devices }: { view: View; profile: strin
           ))}
         </FormFields>
       )}
-      {moments.length ? (
+      {(!!pages.length || next !== undefined) && (
+        <div className="flex items-center gap-2">
+          <Button variant="outline" disabled={!pages.length} onClick={() => turn(pages.slice(0, -1))}>
+            {items.previous}
+          </Button>
+          <span className="text-sm tabular-nums">{pages.length + 1}</span>
+          <Button
+            variant="outline"
+            disabled={next === undefined}
+            onClick={() => {
+              if (next !== undefined) turn([...pages, next]);
+            }}
+          >
+            {items.next}
+          </Button>
+        </div>
+      )}
+      {view.total ? (
+        <Field
+          label={timeline.time}
+          type="datetime-local"
+          step="0.001"
+          value={time}
+          onChange={(event) => {
+            setTime(event.target.value);
+            turn([]);
+          }}
+        />
+      ) : null}
+      {!result ? (
+        <ReadStatus
+          retry={
+            failed
+              ? () => {
+                  turn([]);
+                  retry((a) => a + 1);
+                }
+              : undefined
+          }
+        />
+      ) : options.length ? (
         <>
           <FormFields>
             <Label className="grid gap-2">
@@ -342,29 +446,20 @@ export function History({ view, profile, devices }: { view: View; profile: strin
                     —
                   </option>
                 )}
-                {moments.map((m) => (
+                {options.map((m) => (
                   <option value={m.id} key={m.id}>
                     {stamp(m)} · {m.id.slice(0, 8)}
                   </option>
                 ))}
               </NativeSelect>
             </Label>
-            <Field
-              label={timeline.time}
-              type="datetime-local"
-              step="0.001"
-              value={time}
-              onChange={(event) => {
-                setTime(event.target.value);
-                setId(undefined);
-              }}
-            />
           </FormFields>
-          {moment ? (
+          {moment && result.past ? (
             <Comparison
               key={moment.id + filters.item}
               view={view}
               profile={profile}
+              past={result.past}
               moment={moment}
               focus={filters.item}
             />
@@ -373,7 +468,7 @@ export function History({ view, profile, devices }: { view: View; profile: strin
           )}
         </>
       ) : (
-        <p role="status">{view.history.length ? timeline.noMatches : timeline.empty}</p>
+        <p role="status">{view.total ? (time ? timeline.before : timeline.noMatches) : timeline.empty}</p>
       )}
     </article>
   );

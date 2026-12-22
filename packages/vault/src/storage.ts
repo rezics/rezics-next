@@ -1,186 +1,152 @@
 import type { Batch, Commit, Directory, Emergency, Page, Profile } from './protocol';
-import type { Platform, Snapshot } from './ports';
+import type { Persistence, Snapshot } from './ports';
+import { identifier } from './content';
+import type { ObjectStore } from './objects';
 
+// A position counts delivered batches, never server sequence numbers. Gaps are private history.
+export type Log = { key: string; length: number };
+export const log = (): Log => ({ key: crypto.randomUUID(), length: 0 });
+export const root = (l: Log) => 'c/l/' + l.key + '/';
+export const position = (n: number) => String(n).padStart(16, '0');
 export type Replica = {
   directory: Directory;
   published: boolean;
   publishing?: boolean;
   cursor: number;
-  commits: Commit[];
-  pending: Batch[];
+  commits: Log;
+  pending: Log;
 };
 export type Disk = {
-  version: 1;
+  version: 2;
   profile?: Profile;
   device: string;
-  // Bound to this installation. Never included in portable archives.
   trust?: { id: string; protected: string; server: string };
   delegation?: string;
   replicas: Replica[];
-  unsent?: { directory: Directory; batches: Batch[] }[];
+  unsent?: { directory: Directory; batches: Log }[];
   server?: string;
   account?: string;
   emergency?: Emergency[];
   ticket?: { ciphertext: string; box: string };
   lastSync?: string;
-  // Fingerprints only. Keeping a previous password wrapper here would also keep
-  // the old password usable against a new export made before the next sync.
   passwordChange?: { base: string; review?: string };
 };
-export const fresh = (): Disk => ({ version: 1, device: crypto.randomUUID(), replicas: [] });
-
-// A downloaded prefix is never a readable replica. It has no local queue and is absent
-// from Disk so neither projection nor portable exports can mistake it for complete history.
-export type Download = { directory: Directory; base: number; cursor: number; commits: Commit[] };
-export type Checkpoints = {
-  resume(vault: string): Download | undefined;
-  append(directory: Directory, after: number, page: Page): Promise<void>;
-};
-type Header = Omit<Disk, 'replicas' | 'unsent'> & {
+export const fresh = (): Disk => ({ version: 2, device: crypto.randomUUID(), replicas: [] });
+export type Download = { directory: Directory; base: number; cursor: number; commits: Log };
+type Header = {
   stamp: string;
-  replicas: (Omit<Replica, 'commits' | 'pending'> & { count: number; pending: string[] })[];
-  unsent: { directory: Directory; batches: string[] }[];
-  alternate?: string[];
-  incoming?: (Omit<Download, 'commits'> & { count: number })[];
+  disk: Disk;
+  incoming: Download[];
+  retired: Download[];
+  staging: string[];
+  chunks: number;
 };
-type Blocks = Map<string, Batch>;
-type Local = { blocks: Blocks; alternate: Set<string>; incoming: Map<string, Download> };
-const empty = (): Local => ({ blocks: new Map(), alternate: new Set(), incoming: new Map() });
-const committed = (vault: string, alternate: boolean, seq: number) =>
-  'c/' + vault + (alternate ? '/reload/' : '/commit/') + seq;
-const queued = (vault: string, id: string) => 'c/' + vault + '/pending/' + id;
-const isolated = (vault: string, id: string) => 'c/' + vault + '/isolated/' + id;
-
-// Incoming pages use the active rows above the visible cursor. An access change can replace
-// any earlier row, so rescan into the other slot and switch slots in one manifest transaction.
-function slot(local: Local, disk: Disk, d: Directory) {
-  const live = disk.replicas.find((r) => r.directory.id === d.id);
-  const rescan = !!live && live.directory.epoch !== d.epoch;
-  return local.alternate.has(d.id) !== rescan;
-}
-function info({ commits, ...rest }: Download) {
-  return { ...rest, count: commits.length };
-}
-
-function snapshot(previous: Disk, disk: Disk, prior: Local, synced: boolean) {
-  const local = empty();
-  const { blocks, alternate, incoming } = local;
-  const records: Snapshot['records'] = [];
-  function add(key: string, batch: Batch) {
-    if (blocks.has(key)) throw Error('Duplicate local operation.');
-    blocks.set(key, batch);
-    if (prior.blocks.get(key) !== batch) records.push([key, JSON.stringify(batch)]);
-    return batch.id;
-  }
-  const replicas = disk.replicas.map(({ commits, pending, ...r }) => {
-    const vault = r.directory.id;
-    const alt = slot(prior, previous, r.directory);
-    if (alt) alternate.add(vault);
-    for (const c of commits) add(committed(vault, alt, c.seq), c);
-    return { ...r, count: commits.length, pending: pending.map((b) => add(queued(vault, b.id), b)) };
-  });
-  const unsent = (disk.unsent ?? []).map(({ directory, batches }) => ({
-    directory,
-    batches: batches.map((b) => add(isolated(directory.id, b.id), b)),
-  }));
-  if (
-    !synced &&
-    disk.server &&
-    disk.server === previous.server &&
-    disk.account === previous.account &&
-    disk.device === previous.device &&
-    disk.profile?.id === previous.profile?.id
-  ) {
-    for (const [id, part] of prior.incoming) {
-      incoming.set(id, part);
-      const alt = slot(local, disk, part.directory);
-      for (const c of part.commits) add(committed(id, alt, c.seq), c);
-    }
-  }
-  const header: Header = {
-    ...disk,
-    replicas,
-    unsent,
-    stamp: crypto.randomUUID(),
-    alternate: [...alternate],
-    incoming: Array.from(incoming.values(), info),
-  };
-  const remove = Array.from(prior.blocks.keys()).filter((key) => !blocks.has(key));
-  return { local, patch: { manifest: JSON.stringify(header), records }, remove };
-}
-
-function decode(raw: Snapshot) {
-  const { stamp, replicas, unsent, alternate = [], incoming = [], ...header } = JSON.parse(raw.manifest) as Header;
-  const invalid = () => Error('Incomplete local vault. Preserve this copy and recover from a backup.');
-  if (header.version !== 1 || !stamp) throw invalid();
-  const local = empty();
-  local.alternate = new Set(alternate);
-  const { blocks } = local;
-  const groups = new Map<string, Commit[]>();
-  for (const [key, json] of raw.records) {
-    const batch = JSON.parse(json) as Batch | Commit;
-    if (blocks.has(key)) throw invalid();
-    blocks.set(key, batch);
-    if ('seq' in batch) {
-      const [, vault, kind] = key.split('/');
-      if (!vault || !Number.isSafeInteger(batch.seq) || key !== committed(vault, kind === 'reload', batch.seq))
-        throw invalid();
-      const slotKey = committed(vault, kind === 'reload', 0);
-      const rows = groups.get(slotKey) ?? [];
-      rows.push(batch);
-      groups.set(slotKey, rows);
-    }
-  }
-  const outstanding = new Set(blocks.keys());
-  function take(key: string, id: string) {
-    const b = blocks.get(key);
-    if (!b || b.id !== id || !outstanding.delete(key)) throw invalid();
-    return b;
-  }
-  function range(vault: string, alt: boolean, from: number, to: number, count: number) {
-    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || from > to) throw invalid();
-    const commits = (groups.get(committed(vault, alt, 0)) ?? [])
-      .filter((c) => c.seq > from && c.seq <= to)
-      .sort((a, b) => a.seq - b.seq);
-    if (commits.length !== count) throw invalid();
-    for (const c of commits) take(committed(vault, alt, c.seq), c.id);
-    return commits;
-  }
-  const disk: Disk = {
-    ...header,
-    replicas: replicas.map(({ count, pending, ...r }) => {
-      const vault = r.directory.id;
-      const commits = range(vault, local.alternate.has(vault), 0, r.cursor, count);
-      return { ...r, commits, pending: pending.map((id) => take(queued(vault, id), id)) };
-    }),
-    unsent: unsent.map(({ directory, batches }) => ({
-      directory,
-      batches: batches.map((id) => take(isolated(directory.id, id), id)),
-    })),
-  };
-  for (const { directory, base, cursor, count } of incoming) {
-    const live = disk.replicas.find((r) => r.directory.id === directory.id);
-    if (local.incoming.has(directory.id) || base !== (live?.directory.epoch === directory.epoch ? live.cursor : 0))
-      throw invalid();
-    const commits = range(directory.id, slot(local, disk, directory), base, cursor, count);
-    local.incoming.set(directory.id, { directory, base, cursor, commits });
-  }
-  if (outstanding.size) throw invalid();
-  return { disk, local };
-}
-
+export type Rows = Snapshot['records'];
+export type Append = { log: Log; batches: Batch[]; index?: { rows: Rows; remove: string[] } };
 export class ExternalChange extends Error {
   constructor() {
     super('Vault changed in another window. Review the latest version and try again.');
   }
 }
+export const incomplete = () => Error('Incomplete local vault. Preserve this copy and recover from a backup.');
+
+function logs({ disk, incoming, retired }: Header) {
+  return [
+    ...disk.replicas.flatMap((r) => [r.commits, r.pending]),
+    ...(disk.unsent ?? []).map((g) => g.batches),
+    ...incoming.map((p) => p.commits),
+    ...retired.map((p) => p.commits),
+  ];
+}
+
+function records(l: Log, batches: Batch[]): Rows {
+  const prefix = root(l);
+  const rows: Rows = [];
+  let n = l.length;
+  for (const b of batches) {
+    if (!identifier(b.id)) throw incomplete();
+    rows.push([prefix + 'b/' + position(++n), JSON.stringify(b)], [prefix + 'q/' + b.id, String(n)]);
+    for (const rev of b.revisions) if (rev.chunks?.length) rows.push([prefix + 'o/' + rev.id, String(n)]);
+  }
+  return rows;
+}
+
+// A reader is bound to a visible snapshot. Background downloads can extend an invisible
+// suffix but never change a reader's length. A competing promotion invalidates the reader.
+export class Reader {
+  constructor(
+    readonly store: Store,
+    readonly disk: Disk,
+  ) {}
+  get manifest() {
+    return this.store.expected(this.disk);
+  }
+  async rows(keys: string[]) {
+    const result = new Map<string, string>();
+    for (let i = 0; i < keys.length; i += 128) {
+      for (const [k, v] of await this.store.host.get(this.manifest, keys.slice(i, i + 128))) result.set(k, v);
+    }
+    return result;
+  }
+  async get(key: string) {
+    return (await this.rows([key])).get(key);
+  }
+  async json<T>(key: string): Promise<T | undefined> {
+    const value = await this.get(key);
+    return value === undefined ? undefined : JSON.parse(value);
+  }
+  async *scan(
+    prefix: string,
+    after = '',
+    reverse = false,
+    keysOnly = false,
+    size = 64,
+  ): AsyncGenerator<[string, string]> {
+    for (;;) {
+      const page = await this.store.host.scan(this.manifest, prefix, after, size, reverse, keysOnly);
+      yield* page;
+      if (page.length < size) return;
+      after = page.at(-1)![0];
+    }
+  }
+  async *batches<T extends Batch = Batch>(l: Log, from = 0): AsyncGenerator<T> {
+    if (from >= l.length) return;
+    const prefix = root(l) + 'b/';
+    for await (const [key, value] of this.scan(prefix, prefix + position(from))) {
+      if (key !== prefix + position(++from)) throw incomplete();
+      yield JSON.parse(value) as T;
+      if (from === l.length) return;
+    }
+    throw incomplete();
+  }
+  async batch(l: Log, n: number) {
+    if (n < 1 || n > l.length) throw incomplete();
+    const b = await this.json<Commit | Batch>(root(l) + 'b/' + position(n));
+    if (!b) throw incomplete();
+    return b;
+  }
+  async contains(l: Log, id: string) {
+    const n = Number(await this.get(root(l) + 'q/' + id));
+    return n > 0 && n <= l.length;
+  }
+  get objects(): ObjectStore {
+    return { get: (key) => this.get(key), put: (key, value) => this.store.chunk(this.disk, key, value) };
+  }
+  // Only use fresh (unpublished) logs for streaming work. A promotion switches
+  // the entire result into visibility in the same CAS as the cursor and queue.
+  async append(l: Log, batches: Batch[]) {
+    if (!batches.length) return;
+    await this.store.stage(this.disk, l, records(l, batches));
+    l.length += batches.length;
+  }
+}
 
 export class Store {
   #manifest: string | null = null;
-  #local = empty();
+  #header: Header = { stamp: crypto.randomUUID(), disk: fresh(), incoming: [], retired: [], staging: [], chunks: 0 };
   #tail = Promise.resolve();
-  state = fresh();
-  constructor(readonly host: Pick<Platform, 'read' | 'swap'>) {}
+  state = this.#header.disk;
+  constructor(readonly host: Persistence) {}
   private serial<T>(work: () => Promise<T>) {
     const next = this.#tail.then(work);
     this.#tail = next.then(
@@ -189,68 +155,214 @@ export class Store {
     );
     return next;
   }
+  expected(source: Disk) {
+    if (source !== this.state || !this.#manifest) throw new ExternalChange();
+    return this.#manifest;
+  }
+  reader(source = this.state) {
+    return new Reader(this, source);
+  }
   private async refresh() {
-    const raw = await this.host.read();
-    if ((raw?.manifest ?? null) === this.#manifest) return false;
-    const { disk, local } = raw ? decode(raw) : { disk: fresh(), local: empty() };
-    const prefixOnly = this.#manifest && raw && JSON.parse(this.#manifest).stamp === JSON.parse(raw.manifest).stamp;
-    this.#local = local;
-    this.#manifest = raw?.manifest ?? null;
-    if (prefixOnly) return false;
-    this.state = disk;
-    return true;
+    const raw = await this.host.manifest();
+    if (raw === this.#manifest) return false;
+    const header: Header = raw
+      ? JSON.parse(raw)
+      : { stamp: crypto.randomUUID(), disk: fresh(), incoming: [], retired: [], staging: [], chunks: 0 };
+    if (!header.stamp || header.disk?.version !== 2) throw incomplete();
+    const sizes = new Map<string, number>();
+    for (const l of logs(header)) {
+      if (!identifier(l.key) || !Number.isSafeInteger(l.length) || l.length < 0) throw incomplete();
+      sizes.set(l.key, Math.max(sizes.get(l.key) ?? 0, l.length));
+    }
+    for (const [key, length] of sizes) {
+      const prefix = root({ key, length });
+      if (
+        (await this.host.count(raw!, prefix + 'b/')) !== length ||
+        (await this.host.count(raw!, prefix + 'q/')) !== length
+      )
+        throw incomplete();
+    }
+    if (raw && (await this.host.count(raw, 'c/o/')) !== header.chunks) throw incomplete();
+    const changed = header.stamp !== this.#header.stamp;
+    this.#manifest = raw;
+    this.#header = header;
+    if (changed) this.state = header.disk;
+    return changed;
   }
   load() {
     return this.serial(() => this.refresh());
   }
   get resuming() {
-    return this.#local.incoming.size > 0;
+    return !!this.#header.incoming.length;
   }
-  checkpoints(source: Disk): Checkpoints {
-    return {
-      resume: (id) => this.#local.incoming.get(id),
-      append: (directory, after, page) =>
-        this.serial(async () => {
-          if (source !== this.state || !this.#manifest) return;
-          const { id, epoch } = directory;
-          const local = this.#local;
-          const old = local.incoming.get(id);
-          const same = old?.directory.epoch === epoch;
-          const live = source.replicas.find((r) => r.directory.id === id);
-          const base = live?.directory.epoch === epoch ? live.cursor : 0;
-          if (after !== (same ? old.cursor : base)) return;
-          const alt = slot(local, source, directory);
-          const records: Snapshot['records'] = page.commits.map((c) => [committed(id, alt, c.seq), JSON.stringify(c)]);
-          const remove =
-            old && !same ? old.commits.map((c) => committed(id, slot(local, source, old.directory), c.seq)) : [];
-          const header = JSON.parse(this.#manifest) as Header;
-          const part = { directory: { ...directory }, base, cursor: page.next, commits: same ? old.commits : [] };
-          header.incoming = [
-            ...(header.incoming ?? []).filter((p) => p.directory.id !== id),
-            { ...info(part), count: part.commits.length + page.commits.length },
-          ];
-          const manifest = JSON.stringify(header);
-          // Losing an optional checkpoint race is harmless. The final publish still checks the
-          // visible snapshot and cannot override a local edit or another tab's promotion.
-          if (!(await this.host.swap(this.#manifest, { manifest, records }, remove))) return;
-          for (const key of remove) local.blocks.delete(key);
-          for (const commit of page.commits) {
-            local.blocks.set(committed(id, alt, commit.seq), commit);
-            part.commits.push(commit);
-          }
-          local.incoming.set(id, part);
-          this.#manifest = manifest;
-        }),
-    };
+  resume(id: string) {
+    return this.#header.incoming.find((p) => p.directory.id === id);
   }
-  put(previous: Disk, next: Disk, synced = false) {
+  private async write(header: Header, rows: Rows, remove: string[] = [], clear: string[] = []) {
+    const manifest = JSON.stringify(header);
+    if (!(await this.host.swap(this.#manifest, { manifest, records: rows }, remove, clear))) return false;
+    this.#manifest = manifest;
+    this.#header = header;
+    return true;
+  }
+  // Cache updates never publish user data. Atomic pages include their verified-through position.
+  cache(source: Disk, rows: Rows, remove: string[] = [], clear: string[] = []) {
     return this.serial(async () => {
-      if (this.state !== previous) throw Error('Vault changed. Review the latest version and try again.');
+      this.expected(source);
+      if (!(await this.write(this.#header, rows, remove, clear))) throw new ExternalChange();
+    });
+  }
+  stage(source: Disk, l: Log, rows: Rows) {
+    return this.serial(async () => {
+      if (this.state !== source) throw new ExternalChange();
+      const h = this.#header;
+      if (logs(h).some((other) => other.key === l.key)) throw incomplete();
+      const staging = h.staging.includes(l.key) ? h.staging : [...h.staging, l.key];
+      if (!(await this.write({ ...h, staging }, rows))) throw new ExternalChange();
+    });
+  }
+  chunk(source: Disk, key: string, value: string) {
+    return this.serial(async () => {
+      if (this.state !== source || !key.startsWith('c/o/')) throw new ExternalChange();
+      const [, , vault, revision] = key.split('/');
+      if (!identifier(vault) || !identifier(revision)) throw incomplete();
+      const current = this.#manifest && (await this.reader().get(key));
+      if (current) {
+        if (current !== value) throw incomplete();
+        return;
+      }
+      if (
+        !(await this.write({ ...this.#header, chunks: this.#header.chunks + 1 }, [
+          [key, value],
+          ['c/tmp/' + vault + '/' + revision, '1'],
+        ]))
+      )
+        throw new ExternalChange();
+    });
+  }
+  checkpoint(source: Disk, r: Replica, page: Page) {
+    return this.serial(async () => {
+      this.expected(source);
+      const directory = { ...r.directory };
+      const old = this.resume(directory.id);
+      const live = source.replicas.find((v) => v.directory.id === directory.id);
+      const base = live?.directory.epoch === directory.epoch ? live.cursor : 0;
+      if (r.cursor !== (old?.directory.epoch === directory.epoch ? old.cursor : base)) throw new ExternalChange();
+      const commits = { ...r.commits, length: r.commits.length + page.commits.length };
+      const part = { directory, base, cursor: page.next, commits };
+      const incoming = [...this.#header.incoming.filter((p) => p.directory.id !== directory.id), part];
+      // A retired prefix can share its log with an older live cursor. Keep its physical
+      // extent known until the next promotion so a crash cannot make it look like a gap.
+      const retired = [...this.#header.retired];
+      if (old && old.commits.key !== commits.key) retired.push(old);
+      const header = { ...this.#header, incoming, retired };
+      if (!(await this.write(header, records(r.commits, page.commits)))) throw new ExternalChange();
+      r.commits = commits;
+      r.cursor = page.next;
+    });
+  }
+  // A promoted or retained reference wins over an outgoing log. This includes
+  // acknowledgements, interrupted downloads and independently recoverable edits.
+  private async collect(old: Header, next: Header, rows: Rows, clear: string[], remove: string[]) {
+    const reader = this.reader();
+    const references = (header: Header) => {
+      const refs = new Map<string, { vault: string; log: Log }>();
+      function add(vault: string, log: Log) {
+        if ((refs.get(log.key)?.log.length ?? -1) < log.length) refs.set(log.key, { vault, log });
+      }
+      for (const r of header.disk.replicas) {
+        add(r.directory.id, r.commits);
+        add(r.directory.id, r.pending);
+      }
+      for (const g of header.disk.unsent ?? []) add(g.directory.id, g.batches);
+      for (const part of [...header.incoming, ...header.retired]) add(part.directory.id, part.commits);
+      return refs;
+    };
+    const keep = references(next),
+      newRows = new Map(rows);
+    const seen = new Set<string>();
+    const consider = async (vault: string, revision: string) => {
+      const key = 'c/o/' + vault + '/' + revision + '/';
+      if (seen.has(key)) return;
+      seen.add(key);
+      for (const ref of keep.values()) {
+        if (ref.vault !== vault) continue;
+        const k = root(ref.log) + 'o/' + revision;
+        const n = Number(newRows.get(k) ?? (await reader.get(k)));
+        if (n > 0 && n <= ref.log.length) return;
+      }
+      next.chunks -= await this.host.count(reader.manifest, key);
+      clear.push(key);
+    };
+    for (const { log, vault } of references(old).values()) {
+      const retained = keep.get(log.key)?.log.length ?? 0;
+      if (retained >= log.length) continue;
+      for await (const [key, ordinal] of reader.scan(root(log) + 'o/')) {
+        if (Number(ordinal) > retained) await consider(vault, key.split('/').at(-1)!);
+      }
+    }
+    for await (const [key] of reader.scan('c/tmp/')) {
+      const [, , vault, revision] = key.split('/');
+      await consider(vault!, revision!);
+      remove.push(key);
+    }
+  }
+  put(previous: Disk, next: Disk, synced = false, append?: Append) {
+    return this.serial(async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const { patch, local, remove } = snapshot(previous, next, this.#local, synced);
-        if (await this.host.swap(this.#manifest, patch, remove)) {
-          this.#manifest = patch.manifest;
-          this.#local = local;
+        if (this.state !== previous) throw new ExternalChange();
+        // Cleanup uses snapshot reads before the final CAS. Refresh an older
+        // manifest first so a lost broadcast still reports the winning edit.
+        if (
+          (this.#header.chunks || this.#header.incoming.length || this.#header.retired.length) &&
+          (await this.refresh())
+        )
+          throw new ExternalChange();
+        const h = this.#header;
+        const incoming =
+          !synced &&
+          next.server &&
+          next.server === previous.server &&
+          next.account === previous.account &&
+          next.device === previous.device &&
+          next.profile?.id === previous.profile?.id
+            ? h.incoming
+            : [];
+        const header: Header = {
+          stamp: crypto.randomUUID(),
+          disk: next,
+          incoming,
+          staging: [],
+          retired: [],
+          chunks: h.chunks,
+        };
+        const keep = new Map(logs(header).map((l) => [l.key, l]));
+        const clear: string[] = [],
+          remove: string[] = [];
+        const rows = append ? records(append.log, append.batches) : [];
+        if (append?.index) {
+          rows.push(...append.index.rows);
+          remove.push(...append.index.remove);
+        }
+        if (!next.profile && previous.profile) {
+          clear.push('');
+          header.chunks = 0;
+        } else {
+          for (const key of new Set([...logs(h).map((l) => l.key), ...h.staging])) {
+            if (!keep.has(key)) clear.push(root({ key, length: 0 }));
+          }
+          // An abandoned same-epoch download may share its prefix with a live log.
+          for (const part of [...h.incoming, ...h.retired]) {
+            const l = keep.get(part.commits.key);
+            if (!l || l.length >= part.commits.length) continue;
+            for await (const [k, v] of this.reader().scan(root(l) + 'b/', root(l) + 'b/' + position(l.length))) {
+              const b = JSON.parse(v) as Batch;
+              remove.push(k, root(l) + 'q/' + b.id, ...b.revisions.map((rev) => root(l) + 'o/' + rev.id));
+            }
+          }
+        }
+        if (header.chunks) await this.collect(h, header, rows, clear, remove);
+        if (await this.write(header, rows, remove, clear)) {
           this.state = next;
           return;
         }

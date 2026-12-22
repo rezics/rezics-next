@@ -37,9 +37,20 @@ async function checkHistory(page, count) {
   await click(page, 'History');
   const commits = page.locator('select').filter({ has: page.locator('option', { hasText: '#66 ·' }) });
   await commits.waitFor();
-  assert.equal(await commits.locator('option').count(), count);
-  assert.equal(await commits.locator('option').filter({ hasText: '#1 ·' }).count(), 1);
-  assert.equal(await commits.locator('option').filter({ hasText: '#64 ·' }).count(), count === 66 ? 1 : 0);
+  assert.equal(await commits.locator('option').count(), Math.min(50, count));
+  const labels = await commits.locator('option').allTextContents();
+  if (count === 66) {
+    await click(page, 'Next page');
+    const earlier = page.locator('select').filter({ has: page.locator('option', { hasText: '#1 ·' }) });
+    await earlier.waitFor();
+    labels.push(...(await earlier.locator('option').allTextContents()));
+    await click(page, 'Previous page');
+    await commits.waitFor();
+  }
+  assert.deepEqual(
+    labels.map((s) => Number(s.match(/^#(\d+)/)[1])),
+    count === 66 ? Array.from({ length: 66 }, (_, i) => 66 - i) : [66, 1],
+  );
 }
 
 await fixture(async (ctx) => {

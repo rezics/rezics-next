@@ -35,7 +35,7 @@ export function Destroy({ view, kind, target, name }: Destruction) {
             target,
             name,
             head: view.directory.head,
-            latest: view.history.at(-1)?.id,
+            latest: view.latest,
             epoch: view.directory.epoch,
           })
         }
@@ -54,7 +54,7 @@ export function Destroy({ view, kind, target, name }: Destruction) {
                 if (
                   preview.head !== view.directory.head ||
                   preview.target !== target ||
-                  preview.latest !== view.history.at(-1)?.id ||
+                  preview.latest !== view.latest ||
                   preview.epoch !== view.directory.epoch
                 )
                   throw Error(access.targetChanged);
