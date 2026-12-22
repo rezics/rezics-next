@@ -74,6 +74,20 @@ Run `python3 desktop.py remove` from the same directory before moving or removin
 This only removes the matching launcher. To change builds, close the old browser, remove
 its launcher and register the new directory. Keep profile data separate for development.
 
+### Register an unpacked Windows build
+
+Extract the full archive to a stable directory. Run `chrome.exe` there to start the browser.
+For an optional launcher, open PowerShell in the extracted `rezics-browser` directory and
+run `.\desktop.ps1 install` as the desktop user. This adds **REZICS Browser (Development)**
+to the current user's [Start menu Programs folder](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
+using a [Windows shortcut](https://learn.microsoft.com/en-us/troubleshoot/windows-client/admin-development/create-desktop-shortcut-with-wsh).
+It leaves the default browser and file associations unchanged. Where script execution
+is restricted, launch the executable directly.
+
+To switch builds, close the old browser and run `.\desktop.ps1 remove` in its original
+directory before registering the replacement. Removal preserves browser and profile files
+and refuses to delete a shortcut with a different target or launch settings.
+
 ### Desktop identity
 
 The [product](patches/001-product.patch) and [platform](patches/007-platform-identity.patch)

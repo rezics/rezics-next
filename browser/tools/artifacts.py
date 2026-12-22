@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import plistlib
 import shutil
+import struct
 import sys
 import tempfile
 from zipfile import ZipFile
@@ -31,6 +32,16 @@ def require(root, names):
         file = root / name
         if not file.is_file() or not file.stat().st_size:
             raise RuntimeError(f"Missing required browser file: {file}")
+
+
+def windows_launcher(dest):
+    shutil.copy2(ROOT / "tools/desktop.ps1", dest / "desktop.ps1")
+    # A single-entry ICO can contain the workspace's original RGBA PNG.
+    png = (ROOT / "ui/workspace/public/mark.png").read_bytes()
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">IIBB", png[16:26]) != (48, 48, 8, 6):
+        raise RuntimeError("Expected a 48px RGBA workspace icon")
+    directory = struct.pack("<HHHBBBBHHII", 0, 1, 1, 48, 48, 0, 0, 1, 32, len(png), 22)
+    (dest / "rezics-browser.ico").write_bytes(directory + png)
 
 
 def stage_runtime(src, out, dest, target):
@@ -65,7 +76,9 @@ def stage_runtime(src, out, dest, target):
         binaries = dest
         required = ["icudtl.dat", "resources.pak", "chrome_100_percent.pak", "locales/en-US.pak"]
         if target == "win":
-            required.extend(["chrome.exe", "chrome.dll", "chrome_elf.dll", "libEGL.dll", "libGLESv2.dll"])
+            windows_launcher(dest)
+            required.extend(["chrome.exe", "chrome.dll", "chrome_elf.dll", "libEGL.dll", "libGLESv2.dll",
+                             "desktop.ps1", "rezics-browser.ico"])
         else:
             required.extend(["chrome", "chrome_crashpad_handler", "chrome_sandbox", "libEGL.so", "libGLESv2.so"])
             # The upstream developer wrapper can register a Chromium launcher on startup.
