@@ -84,6 +84,11 @@ export function AccountHomeView({
                   </a>
                 </AuthNotice>
               ) : null}
+              {state.governor ? (
+                <a className={authLinkClass('outline', 'w-full')} href="/admin">
+                  {m.auth_admin_heading()}
+                </a>
+              ) : null}
               <a className={authLinkClass('outline', 'w-full')} href="/login">
                 {m.auth_login_switch_account()}
               </a>

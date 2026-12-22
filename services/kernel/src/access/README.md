@@ -448,6 +448,37 @@ through the public path. This opening check alone cannot disclose chapter bytes.
 [Manuscript authority tests](../../test/content/manuscript-authority.test.ts) cover bootstrap, consent,
 current grants, account changes and receipt denial.
 
+## Platform administration
+
+The [Account page](../../../../apps/auth/README.md#platform-administration) calls the
+[Auth transport](../../../auth/src/platform-admin.ts) with same-origin JSON and the native session cookie.
+Auth registers the exact first-party [management profile](../../../../packages/auth-contract/src/platform-admin.ts)
+when the native binding is installed. A verified passkey and any configured second factor establish the
+session. Auth rejects password-only sign-in, caller-supplied bearers, foreign origins and token export for
+that client. Auth rechecks the current session before responding. The request body is capped at 8 KiB.
+
+The [Access binding](platform-admin.ts) requires the exact fresh profile, a live human proof, active
+unfenced account, current authentication epoch, current direct Global `platform.governance` role and native
+`staff:read_audit` permission. The bounded deadline is capped at five minutes from authentication. Auth
+supplies the bearer only inside its live proof callback. Account Home may ask whether its own interactive
+human holds the role. This private navigation hint opens no privileged operation. The
+[bootstrap command](../../scripts/bootstrap-governance.ts) remains deployment-only.
+
+Lookup checks authority before and after one optional exact handle claim, one account and three direct
+temporal grant predecessors. Every home must be active. Review revisions bind the account and current
+grant transactions. Native commands independently revalidate the role and their action on the Global
+anchor before receipt lookup, including retries. Suspension rejects a governor target. Suspension and
+reinstatement recheck the reviewed account transaction on the subject transaction. Revoke compares the
+current grant transaction and removes only its exact interval. Each command keeps its ordinary receipt,
+private reason semantics, event, authentication floor and any operator continuation.
+
+The management profile allows only direct Global Vault and device authorization grants or revocations
+and direct authenticator grants to active, unfenced individuals. New grants use `(,)`. There is no
+authenticator withdrawal, arbitrary scope selector, role administration or platform opening here.
+The activity view narrows [staff activity](#staff-activity) to the operator, target, command, disposition,
+time and bounded permission summary. It requires complete `core.partition_coverage` and the native staff
+receipt indexes. Missing dependencies fail closed. [Native passkey journey](../../test/access/platform-admin.test.ts)
+
 ## Staff activity
 
 `GET /v1/platform/staff/audit` requires the exact `staff:read_audit` scope and current Global authority for

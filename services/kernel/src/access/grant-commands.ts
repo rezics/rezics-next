@@ -13,6 +13,8 @@ import { grantCommand, validActions, validResource, type GrantCommandContext } f
 import createStatement from './grant-create.sql';
 import changeStatement from './grant-change.sql';
 import revokeStatement from './grant-revoke.sql';
+import adminGrant from './platform-admin-grant.sql';
+import { AdminReviewChanged } from './platform-admin-review.ts';
 import {
   assertRealmOwnerMayLeave,
   lockRealmOwnership,
@@ -155,6 +157,16 @@ export function createGrantCommands(config: {
         denied: () => new GrantDeniedError(),
       },
       async (tx, transactionId) => {
+        if (context.adminReview && operation === 'revoke') {
+          const current = await adminGrant.run(tx, {
+            resource_id: input.resource.id,
+            account_id: subject.id,
+            action: actions[0]!,
+            at: authoritativeTimeValue(currentCommand(tx).time),
+          });
+          if (!current || current.transactionId !== context.adminReview.grantTransaction)
+            throw new AdminReviewChanged();
+        }
         const parameters = {
           route: input.resource.route,
           resource_id: input.resource.id,

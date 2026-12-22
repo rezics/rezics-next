@@ -11,6 +11,7 @@ import {
   CONSENT_PAGE_MAX_SCOPES,
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_READING_PREVIEW_CLIENT_ID,
+  PLATFORM_ADMIN_PROFILE,
   AUTH_READING_PREVIEW_SCOPES,
   validConnectReadingPreview,
   AUTH_MANAGEMENT_SCOPES,
@@ -28,6 +29,7 @@ import {
   type CredentialEffectApprovalResponse,
   type CredentialEffectApplyResponse,
 } from '@rezics/auth-contract';
+import { platformAdminRequest } from './platform-admin.ts';
 import { securityId, securityDisplay, securityPasskey } from './security-response-bounds.ts';
 import { AuthRestoreAdmissionError, requireRestoredAuthAdmission } from './restore-admission.ts';
 import { configureClientLabel, scrubMetadataConfigurationPage } from './metadata-scrub.ts';
@@ -609,6 +611,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   async function allowed(accountId: string, selected: Binding): Promise<Client> {
     if (
       selected.scopes.includes('media:complete') ||
+      (selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
+        (!trustedAccess.platformAdmin ||
+          selected.opening ||
+          (selected.method !== undefined && selected.method !== 'pop' && selected.method !== 'pop otp mfa') ||
+          !sameScopeSet(selected.scopes, PLATFORM_ADMIN_PROFILE.scope))) ||
       (selected.clientId === AUTH_READING_PREVIEW_CLIENT_ID &&
         (selected.opening ||
           selected.method === 'private_key_jwt' ||
@@ -835,6 +842,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 )
                   throw new Denied();
                 const method = selected.method ?? 'pwd';
+                if (
+                  selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
+                  method !== 'pop' &&
+                  method !== 'pop otp mfa'
+                )
+                  throw new Denied();
                 // A device exchange carries a verified source session, rather than a new primary ceremony.
                 if (!selected.deviceEvidence && (method === 'pwd' || method === 'pop')) {
                   const attempt = selected.primaryAttempt;
@@ -1076,7 +1089,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if ((await activeActor(human.account_id)).automated || human.amr.includes('operator')) throw new Denied();
     return human;
   }
-  async function readAccountIdentity(headers: Headers, includeActivity = false) {
+  async function readAccountIdentity(headers: Headers, includeActivity = false, deadline = Date.now() + 3000) {
     const initial = await humanProof(headers);
     const currentClient = async () => {
       const admitted = await database.query<{ first_party: boolean }>(
@@ -1111,9 +1124,23 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         isInteractiveAuthenticationMethods(human.amr)
           ? await securityActivityPending(database, human.account_id)
           : null;
+      // Private navigation hint for this human only. No admin session or token is created.
+      const governor =
+        unreviewed !== null &&
+        !!trustedAccess.platformAdmin &&
+        (await trustedAccess
+          .platformAdmin({
+            human,
+            deadline,
+            request: { operation: 'discover', viewerId: human.account_id },
+          })
+          .then(
+            (result) => result.operation === 'discover' && result.viewerId === human.account_id,
+            () => false,
+          ));
       if ((await currentClient()) !== firstParty) throw new Denied();
       same(human, await humanProof(headers));
-      return includeActivity ? { ...identity, unreviewed } : identity;
+      return includeActivity ? { ...identity, unreviewed, ...(governor && { governor: true }) } : identity;
     });
   }
   async function readSecurityInventory<T>(
@@ -3043,6 +3070,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       };
       const deadline = Date.now() + 3000;
       try {
+        if (url.pathname === '/platform-admin')
+          return platformAdminRequest(service, trustedAccess.platformAdmin, request, deadline);
         if (url.pathname.startsWith('/connect/') || url.pathname === '/developer/apps') {
           const path = url.pathname;
           const directory = path === '/connect/apps' && request.method === 'GET';
@@ -3243,7 +3272,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (identityRead) {
             const home = body.activity === true;
             fields(body, home ? ['activity'] : []);
-            return respond(await readAccountIdentity(request.headers, home));
+            return respond(await readAccountIdentity(request.headers, home, deadline));
           }
           fields(
             body,
@@ -3931,6 +3960,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         }
         if (url.pathname === '/signin') {
           fields(body, ['email', 'account_id', 'password', 'client_id', 'scope']);
+          if (body.client_id === PLATFORM_ADMIN_PROFILE.client_id) throw new Denied();
           const previous = await presentedSession(request.headers);
           let response: Response;
           if (body.account_id !== undefined) {
@@ -3978,7 +4008,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             headers: request.headers,
             query: { disableCookieCache: true, disableRefresh: true },
           });
-          if (!native || native.session.clientId === AUTH_READING_PREVIEW_CLIENT_ID) throw new Denied();
+          if (
+            !native ||
+            native.session.clientId === AUTH_READING_PREVIEW_CLIENT_ID ||
+            native.session.clientId === PLATFORM_ADMIN_PROFILE.client_id
+          )
+            throw new Denied();
           return await withIssuance(native.session.clientId, async () => {
             const proof = await sessionProof(request.headers);
             const client = await clientFor(proof.client_id);
