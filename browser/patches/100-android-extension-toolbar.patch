@@ -1,0 +1,113 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+index 4de5939..67e362b 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+@@ -2830,7 +2830,7 @@ public class ToolbarManager
+                                                         mActivityTabProvider.asObservable(),
+                                                         mTabCreatorManager.getTabCreator(false),
+                                                         getBrowsingModeThemeColorProvider(),
+-                                                        (ToolbarTablet) mToolbarLayout,
++                                                        mToolbarLayout,
+                                                         contextMenuPopulatorFactory,
+                                                         selectionDropdownMenuDelegate,
+                                                         mTabModelSelector,
+diff --git a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
+index 9e1f21d..f0bc53e 100644
+--- a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
++++ b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
+@@ -74,6 +74,13 @@ found in the LICENSE file.
+             android:layout_height="match_parent"
+             android:visibility="gone"/>
+ 
++        <ViewStub
++            android:id="@+id/extensions_toolbar_container_stub"
++            android:layout_width="wrap_content"
++            android:layout_height="?attr/toolbarButtonHeight"
++            android:layout_marginVertical="?attr/toolbarButtonMarginVertical"
++            android:inflatedId="@+id/extensions_toolbar_container"/>
++
+         <org.chromium.chrome.browser.toolbar.top.ToggleTabStackButton
+             android:id="@+id/tab_switcher_button"
+             style="@style/ToolbarHoverableButton"
+diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java
+index 5c44a56..c95feab 100644
+--- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java
++++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java
+@@ -90,6 +90,7 @@ import org.chromium.chrome.browser.toolbar.ToolbarTabController;
+ import org.chromium.chrome.browser.toolbar.ToolbarVariationUtils;
+ import org.chromium.chrome.browser.toolbar.back_button.BackButtonCoordinator;
+ import org.chromium.chrome.browser.toolbar.download_button.DownloadButtonCoordinator;
++import org.chromium.chrome.browser.toolbar.extensions.ExtensionsToolbarCoordinator;
+ import org.chromium.chrome.browser.toolbar.forward_button.ForwardButtonCoordinator;
+ import org.chromium.chrome.browser.toolbar.home_button.HomeButtonCoordinator;
+ import org.chromium.chrome.browser.toolbar.menu_button.MenuButtonCoordinator;
+@@ -165,6 +166,8 @@ public class ToolbarPhone extends ToolbarLayout
+     private MonotonicObservableSupplier<Tracker> mTrackerSupplier;
+ 
+     private ViewGroup mToolbarButtonsContainer;
++    private @Nullable ExtensionsToolbarCoordinator mExtensions;
++    private @Nullable View mExtensionsContainer;
+     private @MonotonicNonNull OptionalButtonCoordinator mOptionalButtonCoordinator;
+     // Non-null after inflation occurs.
+     private ImageView mHomeButton;
+@@ -695,6 +698,28 @@ public class ToolbarPhone extends ToolbarLayout
+         return super.onTouchEvent(ev);
+     }
+ 
++    @Override
++    public void setExtensionsToolbarCoordinator(@Nullable ExtensionsToolbarCoordinator coordinator) {
++        mExtensions = coordinator;
++        mExtensionsContainer =
++                coordinator == null ? null : findViewById(R.id.extensions_toolbar_container);
++        requestLayout();
++    }
++
++    private void measureExtensionButtons(int width) {
++        if (mExtensions == null) return;
++
++        // Share one slot between the puzzle button and an active popup on narrow phones.
++        // Leave four controls and three button widths for the address bar before adding pins.
++        int slot = getResources().getDimensionPixelSize(R.dimen.toolbar_button_width);
++        int remaining = Math.max(slot, Math.min(3 * slot, width - 7 * slot));
++        remaining -= mExtensions.getPoppedOutActionWidthConsumer().updateVisibility(remaining);
++        remaining -= mExtensions.getMenuButtonWidthConsumer().updateVisibility(remaining);
++        remaining -= mExtensions.getRequestAccessButtonWidthConsumer().updateVisibility(
++                Math.max(0, remaining));
++        mExtensions.getActionListWidthConsumer().updateVisibility(Math.max(0, remaining));
++    }
++
+     @Override
+     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+         // In case the call came from the handler after we destroyed the dependencies, skip the work
+@@ -703,6 +728,7 @@ public class ToolbarPhone extends ToolbarLayout
+             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+             return;
+         }
++        measureExtensionButtons(MeasureSpec.getSize(widthMeasureSpec));
+         if (!mDisableLocationBarRelayout) {
+             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+ 
+@@ -1713,6 +1739,13 @@ public class ToolbarPhone extends ToolbarLayout
+             }
+         }
+ 
++        if (mExtensionsContainer != null && mExtensionsContainer.isShown()) {
++            canvas.save();
++            ViewUtils.translateCanvasToView(mToolbarButtonsContainer, mExtensionsContainer, canvas);
++            mExtensionsContainer.draw(canvas);
++            canvas.restore();
++        }
++
+         // Draw the tab stack button and associated text if necessary.
+         ToggleTabStackButtonCoordinator tabSwitcherButtonCoordinator =
+                 getTabSwitcherButtonCoordinator();
+@@ -2985,6 +3018,9 @@ public class ToolbarPhone extends ToolbarLayout
+                 isIncognitoBranded()
+                         ? R.drawable.search_box_icon_background_baseline
+                         : R.drawable.search_box_icon_background;
++        if (mExtensions != null) {
++            mExtensions.updateMenuButtonBackground(toolbarIconRippleId);
++        }
+         mHomeButton.setBackgroundResource(toolbarIconRippleId);
+         getMenuButtonCoordinator().updateButtonBackground(toolbarIconRippleId);
+         mLocationBar.updateButtonBackground(omniboxIconRippleId);

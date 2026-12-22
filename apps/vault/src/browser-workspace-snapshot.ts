@@ -1,0 +1,119 @@
+// Shared by the two browser components. Keep this module independent of Vault state,
+// remote adapters and the account client. A snapshot carries destinations only.
+export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
+export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
+export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
+export const workspacePage = 'chrome-extension://' + workspaceId + '/index.html';
+export type Direction = 'save' | 'import';
+export const transferPage = (direction: Direction) => vaultPage + '#workspace-' + direction;
+export const reviewRequest = 'rezics.workspace.review.v1';
+export const received = 'rezics.workspace.received.v1';
+
+export function trustedPage(url: string) {
+  return (
+    window === window.top &&
+    location.href === url &&
+    globalThis.chrome?.runtime?.getURL('index.html') === url.split('#')[0] &&
+    chrome.extension?.inIncognitoContext === false
+  );
+}
+
+export function requireGesture(event: Event, page: string) {
+  if (!event.isTrusted || !navigator.userActivation.isActive || document.hidden || !trustedPage(page))
+    throw Error('Open this action in a regular REZICS Browser tab.');
+}
+
+type Server = { kind: 'ssh' | 'sftp' | 'rdp'; host: string; port: number };
+export type Destination = { kind: 'site'; origin: string } | Server;
+const format = 'rezics.workspace.v1';
+export type Snapshot = { format: typeof format; resources: Destination[] };
+export const maxDestinations = 64;
+const invalid = () => Error('This workspace snapshot has an unsupported or unsafe destination.');
+
+function hostName(value: unknown): value is string {
+  if (typeof value !== 'string' || !value || value.length > 253) return false;
+  if (value.includes(':')) {
+    if (!/^[0-9a-f:]+$/.test(value)) return false;
+    try {
+      return new URL('https://[' + value + ']').hostname === '[' + value + ']';
+    } catch {
+      return false;
+    }
+  }
+  if (/(^|\.)(auth|account|accounts|vault|vault-api)\.rezics\.com$/.test(value)) return false;
+  return value.split('.').every((label) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+}
+
+function exact(value: unknown, keys: string[]): value is Record<string, unknown> {
+  return (
+    !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key))
+  );
+}
+
+function destination(value: unknown): Destination {
+  if (exact(value, ['kind', 'origin']) && value.kind === 'site' && typeof value.origin === 'string') {
+    if (value.origin.length > 280) throw invalid();
+    const url = new URL(value.origin);
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    if (url.protocol !== 'https:' || value.origin !== url.origin || !hostName(host)) throw invalid();
+    return { kind: 'site', origin: url.origin };
+  }
+  if (exact(value, ['kind', 'host', 'port'])) {
+    const { kind, host, port } = value;
+    if (
+      (kind === 'ssh' || kind === 'sftp' || kind === 'rdp') && hostName(host) &&
+      typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65535
+    ) return { kind, host, port };
+  }
+  throw invalid();
+}
+
+export function describe(resource: Destination) {
+  if (resource.kind === 'site') return resource.origin;
+  const host = resource.host.includes(':') ? '[' + resource.host + ']' : resource.host;
+  return resource.kind.toUpperCase() + ' · ' + host + ':' + resource.port;
+}
+
+// Explicit projection on export. Never spread an item into a message or serialize its display name.
+export function project(item: { kind: string; url?: string; host?: string; port?: number }): Destination | undefined {
+  try {
+    if (item.kind === 'site') {
+      if (!item.url || /[?#]/.test(item.url)) return;
+      const url = new URL(item.url);
+      if (url.username || url.password || url.href !== item.url || url.protocol !== 'https:') return;
+      return destination({ kind: 'site', origin: url.origin });
+    }
+    if (!item.host) return;
+    if (item.host.includes(':') && !/^[a-f0-9:.]+$/i.test(item.host)) return;
+    const host = item.host.includes(':')
+      ? new URL('https://[' + item.host + ']').hostname.slice(1, -1)
+      : item.host.toLowerCase();
+    return destination({ kind: item.kind, host, port: item.port });
+  } catch {
+    return;
+  }
+}
+
+export function validateSnapshot(value: unknown): Snapshot {
+  if (!exact(value, ['format', 'resources']) || value.format !== format || !Array.isArray(value.resources))
+    throw invalid();
+  const entries: unknown[] = value.resources;
+  if (!entries.length || entries.length > maxDestinations) throw invalid();
+  const resources = Array.from(entries, destination);
+  if (new Set(resources.map(describe)).size !== resources.length) throw invalid();
+  return { format, resources };
+}
+
+export const snapshotOf = (resources: Destination[]) => validateSnapshot({ format, resources });
+
+export function readSnapshot(notes: string): Snapshot | undefined {
+  if (notes.length > 24_000 || !notes.startsWith('{"format":"' + format + '",')) return;
+  try {
+    const snapshot = validateSnapshot(JSON.parse(notes));
+    // Reject duplicate JSON keys, hidden fields and alternate representations.
+    if (JSON.stringify(snapshot) === notes) return snapshot;
+  } catch {
+    return;
+  }
+}

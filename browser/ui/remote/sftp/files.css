@@ -1,0 +1,90 @@
+.remote-files,
+.remote-files fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.remote-tools,
+.remote-tools form,
+.remote-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.remote-tools,
+.remote-status { padding: 12px 18px; }
+.remote-tools form { flex: 1 1 360px; flex-wrap: nowrap; min-width: 0; }
+.remote-tools form input { flex: 1; font-family: monospace; }
+.remote-tools button:has(svg:only-child) { padding: 8px; }
+.remote-list {
+  flex: 1;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.remote-list p { padding: 10px 18px; }
+.remote-list table { width: 100%; border-collapse: collapse; }
+.remote-list :is(td, th) {
+  text-align: left;
+  white-space: nowrap;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.remote-list th {
+  background: var(--canvas);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-weight: 550;
+  font-size: 12px;
+}
+
+.remote-list tr:hover { background: var(--canvas); }
+.remote-list td:first-child { width: 100%; color: var(--ink); }
+.remote-list td:last-child { text-align: right; }
+.remote-list td button {
+  border: 0;
+  min-height: 32px;
+  padding: 6px 8px;
+  background: transparent;
+}
+
+.remote-list td:first-child :is(button, span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  justify-content: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.remote-list td:first-child button { padding: 5px 8px; margin-left: -8px; }
+.remote-list td:first-child button svg { color: var(--accent); }
+.remote-list td:last-child button:last-child:hover { color: var(--danger); }
+
+.remote-status {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  gap: 12px;
+}
+
+.remote-status progress { accent-color: var(--accent); }
+.remote-status bdi { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 680px) {
+  .remote-list :is(td, th):nth-child(3) { display: none; }
+  .remote-list :is(td, th) { padding-inline: 10px; }
+}

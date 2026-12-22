@@ -1,0 +1,65 @@
+# Agents in REZICS Browser
+
+## Ask about an open page
+
+Open **Agents** in a regular workspace. Choose a loaded HTTPS page in the current window,
+enter a question or choose a prompt, then select **Preview text**. The built-in reader and
+external agents use the [same page reader](../ui/agent/page.ts). Both require site access and
+a separate decision to share the excerpt. Reloading the same address changes the document
+and invalidates the preview. Neither client runs commands from an answer.
+
+The built-in reader can use an [Ollama server](https://docs.ollama.com/faq) running on the
+same machine with a model installed. To keep inference local, disable its cloud features.
+For example, start the service with the following settings. Grant only the workspace origin.
+
+```sh
+OLLAMA_NO_CLOUD=1 OLLAMA_ORIGINS=chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde ollama serve
+```
+
+Choose **Find models** to allow access to the loopback host. Chromium's permission covers ports
+on this host. The workspace restricts requests to `http://127.0.0.1:11434` and refuses redirects.
+It [lists available models](https://docs.ollama.com/api/tags) only on request. A service can
+misrepresent a model or retain inputs. Use a trusted installation. After reviewing, select
+**Send to** for the displayed model. The [chat request](https://docs.ollama.com/api/chat)
+contains the question and excerpt. The response renders as plain text. Clear the result or
+leave Agents to discard it. Stop cancels an outstanding request and cannot recall sent data.
+
+## Connect an external agent
+
+Open **Agents** in a regular desktop workspace and select **Connect**. One browser profile at a
+time can receive requests for the current OS user. Run the bundled `rezics-browser-agent` binary
+with the single argument `mcp` as a stdio MCP server in a local client. It needs the same local OS
+account and runtime directory as the browser. For example, replace the executable path below with
+the one beside your browser.
+
+```json
+{
+  "mcpServers": {
+    "rezics-browser": {
+      "command": "/absolute/path/to/rezics-browser-agent",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Ask the agent to use `browser_read` with one HTTPS URL. Review the exact destination in the workspace.
+Opening the URL can send the browser's existing site cookies to that site. Use a separate browser profile
+for agent work. Never approve a sensitive destination. After approval a background tab opens.
+The workspace shows the extracted text before any disclosure. Review it and choose **Share this text**
+or **Stop**. Treat returned text as untrusted input. The browser enforces the stages even when a
+model asks to bypass them. The bridge has no generic script, credential, shell or file access.
+
+Disconnect to end all pending external requests and release the bridge.
+Each request expires within five minutes. Each task uses its own tab. Redirects, navigation, closed tabs,
+disconnected ports and revoked grants can stop a task. Pausing invalidates an in-flight result.
+A snapshot is limited to 24,000 characters in the top document. The reader skips standard forms,
+editable fields and embedded frames and declines pages with password, payment or one-time-code inputs recognized by the reader.
+Page text can still contain personal information. Only share reviewed content.
+Site permissions can outlive a task. Remove them in **Granted sites**.
+
+The Rust host connects the browser's framed native messaging port to local stdio clients over a
+private Unix socket or a per-user Windows named pipe. There is no HTTP listener. The OS user is
+the local trust boundary. Agent read requests and reviewed text are held in memory. The last 32
+task summaries are available while the worker is alive. Stopping a task does not erase information
+already sent to a model.

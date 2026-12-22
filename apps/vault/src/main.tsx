@@ -9,6 +9,7 @@ import { Session } from './session';
 import { startBackups } from './backups';
 import { security, text } from './messages';
 import { accountEntry } from './browser';
+import { BrowserAccount } from './browser-account';
 import './styles.css';
 
 function App() {
@@ -44,4 +45,9 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+function Entry() {
+  const [account, showAccount] = useState(accountEntry);
+  return account ? <BrowserAccount next={() => showAccount(false)} /> : <App />;
+}
+
+createRoot(document.getElementById('root')!).render(<Entry />);

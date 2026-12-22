@@ -1,18 +1,28 @@
 // Change a capability only when a shipped wire format changes. A candidate can supply both during rollout.
 export const targets = {
-  'account-api': { product: 'account', provides: ['oidc:1', 'account-pages:1'], requires: [], port: 3100 },
+  'account-api': {
+    product: 'account',
+    provides: ['oidc:1', 'account-pages:1', 'account-admin:1', 'vault-session:1'],
+    requires: [],
+    port: 3100,
+  },
   'account-web': {
     product: 'account',
     provides: ['account-ui:1'],
-    requires: ['account-pages:1'],
+    requires: ['account-pages:1', 'account-admin:1'],
     worker: 'rezics-auth-pages',
   },
   platform: { product: 'platform', provides: ['vault-access:1'], requires: [], port: 0 },
-  'vault-sync': { product: 'vault', provides: ['vault-sync:1'], requires: ['vault-access:1'], port: 8080 },
+  'vault-sync': {
+    product: 'vault',
+    provides: ['vault-sync:1'],
+    requires: ['vault-access:1', 'vault-session:1'],
+    port: 8080,
+  },
   'vault-web': {
     product: 'vault',
     provides: [],
-    requires: ['oidc:1', 'account-ui:1', 'vault-access:1', 'vault-sync:1'],
+    requires: ['oidc:1', 'account-ui:1', 'vault-access:1', 'vault-sync:1', 'vault-session:1'],
     port: 8082,
   },
   'main-api': { product: 'main', provides: ['kernel:1'], requires: ['oidc:1'], port: 4100 },

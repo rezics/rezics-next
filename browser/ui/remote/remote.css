@@ -1,0 +1,129 @@
+.remote-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.remote-tab :is(button, input, select) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 36px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.remote-tab :is(input, select) {
+  min-width: 0;
+  padding: 7px 10px;
+  font-weight: 400;
+}
+
+.remote-tab button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 11px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.remote-tab svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+
+.remote-tab :is(input, button, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.remote-tab button:hover:enabled { background: var(--soft); }
+.remote-tab button:disabled { opacity: .55; cursor: default; }
+.remote-tab .remote-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+.remote-tab .remote-primary:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 90%, var(--ink));
+}
+
+.remote-tab .remote-error { color: var(--danger); }
+
+.remote-setup {
+  padding: 20px;
+  overflow: auto;
+  background: var(--canvas);
+}
+
+.remote-setup > form {
+  display: grid;
+  gap: 19px;
+  width: min(440px, 100%);
+  margin: auto;
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 8px 40px #0e193509;
+}
+
+.remote-setup h1 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+
+.remote-setup fieldset {
+  display: grid;
+  gap: 19px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.remote-setup label { display: grid; min-width: 0; gap: 6px; font-weight: 550; }
+.remote-setup :is(input, select, .remote-primary) { min-height: 42px; }
+.remote-endpoint { display: grid; grid-template-columns: 1fr 94px; gap: 12px; }
+.remote-trust { display: flex; align-items: start; gap: 9px; }
+.remote-trust svg { margin-top: 2px; color: var(--accent); }
+.remote-trust p { margin: 0; color: var(--muted); font-size: 13px; }
+
+.remote-tab > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.remote-tab > header > svg { color: var(--accent); }
+.remote-tab > header code {
+  margin-right: auto;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.remote-notice {
+  padding: 10px 18px;
+  background: var(--soft);
+}
+
+@media (max-width: 680px) {
+  .remote-tab > header > strong { display: none; }
+  .remote-setup > form { grid-template-columns: minmax(0, 1fr); }
+}

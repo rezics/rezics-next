@@ -1,0 +1,173 @@
+diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/values/ids.xml
+index 7714c85..f2c2f29 100644
+--- a/chrome/android/java/res/values/ids.xml
++++ b/chrome/android/java/res/values/ids.xml
+@@ -304,6 +304,9 @@ found in the LICENSE file.
+     <item type="id" name="report_issue_menu_id" />
+     <item type="id" name="request_desktop_site_check_id" />
+     <item type="id" name="request_desktop_site_id" />
++    <item type="id" name="rezics_account_menu_id" />
++    <item type="id" name="rezics_vault_menu_id" />
++    <item type="id" name="rezics_workspace_menu_id" />
+     <item type="id" name="save_and_share_parent_menu_id" />
+     <item type="id" name="send_feedback_about_tab_strip_menu_id" />
+     <item type="id" name="send_to_devices_menu_id" />
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 44e33fe..bc44d36 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -83,6 +83,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.base.supplier.SupplierUtils;
+ import org.chromium.base.task.PostTask;
+ import org.chromium.base.task.TaskTraits;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.Contract;
+ import org.chromium.build.annotations.Initializer;
+ import org.chromium.build.annotations.MonotonicNonNull;
+@@ -4553,7 +4554,30 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+                 Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
+                 tracker.notifyEvent(EventConstants.APP_MENU_NEW_INCOGNITO_TAB_CLICKED);
+             }
++        } else if (id == R.id.rezics_workspace_menu_id
++                || id == R.id.rezics_vault_menu_id
++                || id == R.id.rezics_account_menu_id) {
++            if (!BuildConfig.IS_DESKTOP_ANDROID
++                    || getCurrentTabModel().isIncognito()
++                    || isIncognitoModeForced()) {
++                return true;
++            }
++            // Never pass a web page, intent URL or referrer to a privileged component.
++            String url;
++            if (id == R.id.rezics_workspace_menu_id) {
++                url = "chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/index.html";
++            } else {
++                url = "chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html";
++                if (id == R.id.rezics_account_menu_id) url += "#account";
++            }
++            getTabCreator(/* incognito= */ false)
++                    .createNewTab(
++                            new LoadUrlParams(url, PageTransition.AUTO_TOPLEVEL),
++                            TabLaunchType.FROM_CHROME_UI,
++                            /* parent= */ null);
++            return true;
+         } else if (id == R.id.google_password_manager_menu_id) {
++            if (BuildConfig.IS_DESKTOP_ANDROID) return true;
+             var modalDialogManager = assertNonNull(getModalDialogManager());
+             PasswordManagerLauncher.showPasswordSettings(
+                     this,
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+index e989c89..b7e21ee 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+@@ -12,6 +12,8 @@ import android.graphics.drawable.Drawable;
+ import android.util.SparseArray;
+ import android.view.View;
+ 
++import androidx.annotation.DrawableRes;
++import androidx.annotation.IdRes;
+ import androidx.annotation.IntDef;
+ import androidx.annotation.StringRes;
+ import androidx.annotation.VisibleForTesting;
+@@ -26,6 +28,7 @@ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.base.supplier.NonNullObservableSupplier;
+ import org.chromium.base.supplier.NullableObservableSupplier;
+ import org.chromium.base.supplier.OneshotSupplier;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.Contract;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+@@ -345,6 +348,29 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+             UpdateMenuItemHelper.getInstance(profile).registerObserver(mUpdateStateChangeObserver);
+         }
+ 
++        if (BuildConfig.IS_DESKTOP_ANDROID
++                && profile != null
++                && !isIncognitoShowing()
++                && !IncognitoUtils.isIncognitoModeForced(profile)
++                && shouldShowExtensionsItem()) {
++            modelList.add(
++                    buildRezicsItem(
++                            R.id.rezics_workspace_menu_id,
++                            R.string.menu_rezics_workspace,
++                            R.drawable.ic_select_window));
++            modelList.add(
++                    buildRezicsItem(
++                            R.id.rezics_vault_menu_id,
++                            R.string.menu_rezics_vault,
++                            R.drawable.ic_lock_24dp));
++            modelList.add(
++                    buildRezicsItem(
++                            R.id.rezics_account_menu_id,
++                            R.string.menu_rezics_account,
++                            R.drawable.ic_person_24dp));
++            AppMenuItemUtils.maybeAddDividerLine(modelList, R.id.divider_line_id);
++        }
++
+         if (isSubmenusEnabled(mContext)) {
+             populatePageModeMenuWithSubmenus(
+                     modelList, currentTab, url, isNativePage, isFileScheme, isContentScheme);
+@@ -354,6 +380,19 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+         }
+     }
+ 
++    private ListItem buildRezicsItem(@IdRes int id, @StringRes int title, @DrawableRes int icon) {
++        boolean showIcon = shouldShowIconBeforeItem();
++        return AppMenuItemUtils.createStandardListItem(
++                AppMenuItemUtils.buildModelForStandardMenuItem(
++                        mContext,
++                        getAppMenuItemTheme(),
++                        id,
++                        title,
++                        showIcon ? icon : Resources.ID_NULL,
++                        isMenuIconAtStart()),
++                showIcon);
++    }
++
+     private void populatePageModeMenuWithoutSubmenus(
+             MVCListAdapter.ModelList modelList,
+             @Nullable Tab currentTab,
+@@ -1042,7 +1081,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+         assert shouldShowPasswordsAndAutofillParentItem();
+ 
+         List<ListItem> submenuItems = new ArrayList<>();
+-        submenuItems.add(buildGooglePasswordManagerItem());
++        if (!BuildConfig.IS_DESKTOP_ANDROID) {
++            submenuItems.add(buildGooglePasswordManagerItem());
++        }
+         submenuItems.add(buildPaymentsItem());
+         submenuItems.add(buildAddressesAndMoreItem());
+ 
+@@ -1052,7 +1093,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+                         mContext,
+                         getAppMenuItemTheme(),
+                         R.id.passwords_and_autofill_parent_menu_id,
+-                        R.string.menu_passwords_and_autofill,
++                        BuildConfig.IS_DESKTOP_ANDROID
++                                ? R.string.menu_rezics_autofill
++                                : R.string.menu_passwords_and_autofill,
+                         shouldShowIconBeforeItem()
+                                 ? R.drawable.ic_password_manager_24dp
+                                 : Resources.ID_NULL,
+diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+index 40d0079..7d56b46 100644
+--- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
++++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -4551,6 +4551,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+       <message name="IDS_MENU_WINDOW_TITLE_WITH_TAB_COUNT" desc="Format string to display a window title followed by the number of tabs in that window, for example 'Window 1 - 5 tabs'. [CHAR_LIMIT=27]">
+         <ph name="WINDOW_TITLE">%1$s<ex>Window name</ex></ph> - <ph name="TAB_COUNT">%2$s<ex>5 tabs</ex></ph>
+       </message>
++      <message name="IDS_MENU_REZICS_WORKSPACE" desc="Open the REZICS workspace." translateable="false">
++        REZICS Workspace
++      </message>
++      <message name="IDS_MENU_REZICS_VAULT" desc="Open the REZICS credential vault." translateable="false">
++        REZICS Vault
++      </message>
++      <message name="IDS_MENU_REZICS_ACCOUNT" desc="Open the browser account in REZICS Vault." translateable="false">
++        REZICS Account
++      </message>
++      <message name="IDS_MENU_REZICS_AUTOFILL" desc="Open options for addresses and payments." translateable="false">
++        Autofill
++      </message>
+       <message name="IDS_MENU_EXTENSIONS" desc="Menu item for opening the 'Extensions' page that allows the user to manage installed extensions. [CHAR_LIMIT=27]">
+         Extensions
+       </message>

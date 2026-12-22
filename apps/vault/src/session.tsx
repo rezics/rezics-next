@@ -21,6 +21,7 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useTask } from './ui';
 import { Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
+import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { AuthenticatorPage } from './authenticator-page';
@@ -34,7 +35,7 @@ import { group } from './model';
 import { access, automatic, items, syncLabel, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
-export type Page = Filter | 'totp' | 'history' | 'access' | 'settings';
+export type Page = Filter | 'totp' | 'history' | 'access' | 'settings' | 'workspace';
 type Created = { id: string; code: string };
 
 function NewVault({ recover, close, done }: { recover: boolean; close: () => void; done: (created: Created) => void }) {
@@ -70,16 +71,27 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
   const [vault, setVault] = useState('');
   const [codeFolder, setCodeFolder] = useState<string>();
   const [create, setCreate] = useState<'new' | 'recover'>();
-  const [page, navigate] = useState<Page>(() => (routing && location.hash === '#authenticator' ? 'totp' : initialPage));
+  const direction = state.delegation ? undefined : workspaceDirection();
+  const [page, navigate] = useState<Page>(() =>
+    direction ? 'workspace' : routing && location.hash === '#authenticator' ? 'totp' : initialPage,
+  );
   useEffect(() => {
     if (!routing) return;
     const follow = () => {
       setCodeFolder(undefined);
-      navigate(location.hash === '#authenticator' ? 'totp' : location.hash === '#account' ? 'settings' : 'all');
+      navigate(
+        !state.delegation && workspaceDirection()
+          ? 'workspace'
+          : location.hash === '#authenticator'
+            ? 'totp'
+            : location.hash === '#account'
+              ? 'settings'
+              : 'all',
+      );
     };
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
-  }, [routing]);
+  }, [routing, state.delegation]);
   function setPage(next: Page) {
     if (next !== 'totp') setCodeFolder(undefined);
     if (routing && (next === 'totp') !== (location.hash === '#authenticator')) {
@@ -110,6 +122,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
     { id: 'history', title: timeline.history, icon: Timeline },
   ];
   if (owner) nav.push({ id: 'access', title: access.manage, icon: Users });
+  if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
   const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
   const active: Page = page === 'settings' || page === 'totp' || folder ? page : current.id;
   function openFolder(item?: string) {
@@ -117,7 +130,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
   }
   function switchVault(id: string) {
     setVault(id);
-    setPage('all');
+    if (active !== 'workspace') setPage('all');
   }
   if (code) return <SaveCode code={code} recovery={false} done={() => setCode('')} />;
   return (
@@ -352,6 +365,16 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
               profile={profile}
               preferred={view.directory.id}
             />
+          ) : active === 'workspace' ? (
+            direction && (
+              <BrowserWorkspace
+                key={view.directory.id + '/' + view.directory.epoch + '/' + direction}
+                view={view}
+                profile={profile}
+                direction={direction}
+                close={() => setPage('all')}
+              />
+            )
           ) : active === 'history' ? (
             <History
               key={view.directory.id + '/' + view.directory.epoch}

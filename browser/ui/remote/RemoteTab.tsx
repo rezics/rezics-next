@@ -1,0 +1,70 @@
+import { Suspense, useEffect, useState } from 'react'
+import { ArrowRight, Power, ShieldCheck } from 'lucide-react'
+import { address, type Connection } from './catalog'
+import { useConnectionForm } from './ConnectionForm'
+import { RemoteError, RemoteHost, UNAVAILABLE } from './host'
+import './remote.css'
+
+export function RemoteTab({ initial }: { initial: Connection }) {
+  const [connection, setConnection] = useState(initial)
+  const { fields, read, protocol, available } = useConnectionForm(connection)
+  const [session, setSession] = useState<RemoteHost>()
+  const [reason, setReason] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const { adapter, icon: Icon } = protocol
+
+  useEffect(() => () => session?.close(), [session])
+
+  if (session && adapter.type === 'tab') {
+    const Pane = adapter.Pane
+    return <main className="remote-tab">
+      <header>
+        <Icon />
+        <strong>{protocol.title}</strong>
+        <code>{address(session.target)}</code>
+        <button onClick={() => {
+          session.close()
+          setSession(undefined)
+          setReason('')
+        }}><Power />{reason ? 'Back' : 'Disconnect'}</button>
+      </header>
+      {reason && <div className="remote-notice" role="status">{reason}</div>}
+      <Suspense fallback={<div className="remote-notice">Opening…</div>}>
+        <Pane host={session} ended={Boolean(reason)} />
+      </Suspense>
+    </main>
+  }
+
+  return <main className="remote-tab remote-setup">
+    <form autoComplete="off" onChange={() => { setReason(''); setNotice('') }} onSubmit={async event => {
+      event.preventDefault()
+      if (busy || !event.nativeEvent.isTrusted || !navigator.userActivation.isActive || window.top !== window) return
+      setReason('')
+      setNotice('')
+      try {
+        const target = read(new FormData(event.currentTarget))
+        setConnection(target)
+        if (adapter.type === 'handoff') {
+          setBusy(true)
+          setNotice(await adapter.launch(target))
+        } else {
+          setSession(new RemoteHost(target, setReason))
+        }
+      } catch (error) {
+        setReason(error instanceof RemoteError ? error.message : UNAVAILABLE)
+      } finally {
+        setBusy(false)
+      }
+    }}>
+      <h1>Connect to a server</h1>
+      <fieldset disabled={busy}>{fields}</fieldset>
+      <div className="remote-trust"><ShieldCheck /><p>{protocol.notice}</p></div>
+      {reason && <div className="remote-error" role="alert">{reason}</div>}
+      {notice && <div role="status">{notice}</div>}
+      <button className="remote-primary" disabled={busy || !available}>
+        {adapter.type === 'handoff' ? adapter.action : 'Connect'}<ArrowRight />
+      </button>
+    </form>
+  </main>
+}

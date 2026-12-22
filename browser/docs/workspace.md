@@ -1,0 +1,38 @@
+# Workspace
+
+REZICS Workspace is the bundled Manifest V3 new tab page. It works without an account. The workspace switcher creates, renames, selects and removes collections of sites, files and servers. Changes apply across the current profile. Removing a collection leaves open tabs and files on disk intact.
+
+## Using the workspace
+
+- With focus in the page, press `/` to focus search. Enter a web address or submit a search through the configured browser provider. Type `>` to restrict results to local commands, links and tabs. Use the arrow keys and Enter to choose a result or Escape to dismiss.
+- Pin a site from Home or star an open tab. The form omits query strings and fragments when prefilling from a tab. Save only public links. The Tabs view controls the current Chromium window, including other workspaces' tabs. Pinning a browser tab and saving a site are separate operations.
+- Choose a file or directory to open a read-only tab. The profile keeps a handle in IndexedDB. Chromium may require another access grant after a restart. The viewer renders text and common raster images, with text limited to the first MiB. HTML and scripts stay inert. Platforms without the File System Access pickers can preview individual files for the life of the tab.
+- Under Servers, choose an available [remote protocol](remote.md) and save its destination. Opening a link shows the connection form in a separate tab. A person must confirm the session or system client handoff there.
+- Use Agents to connect to the local bridge, review task requests, stop a task or take over its tab. Browser site grants persist independently of a task. Revoke them under Granted sites.
+- Vault and REZICS Account open the separate Vault component. The workspace stores no account tokens or connection credentials.
+
+## Optional Vault snapshots
+
+Open the workspace switcher in a regular browser window. **Save snapshot to Vault** lists the exact destinations eligible for sharing. Select up to 64, choose **Continue in Vault**, unlock Vault and select the destination vault before requesting review. Check the list, enter a title and choose **Save as new encrypted note**. Every save creates a separate note. Check the selected vault’s members before saving because its current readers may receive the note.
+
+Vault handles [encryption, device pairing, sync and access](../../docs/vault.md). A local vault works offline. To use another device, pair and sync that Vault profile through the existing REZICS Account flow. To distribute a snapshot to a team, save in an existing shared vault or use the owner’s access controls to grant a recipient access to just that note. No sharing grant is created by saving a snapshot.
+
+To copy a snapshot back, choose **Import snapshot from Vault** in the workspace switcher. Select a vault and choose **Find snapshots in this vault**. Choose one readable snapshot and review its destinations before sending. Return to the original workspace tab, review again and enter an unused workspace name. **Create workspace** creates a new local collection with fresh identifiers. No site or connection opens. Enter the username locally when connecting to a server that requires one.
+
+- A snapshot contains distinct HTTPS origins and SSH, SFTP or RDP hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Titles, usernames, credentials, file information, browser tabs, account data and agent permissions never travel between components.
+- Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Changes to a local collection require a new snapshot to share. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
+- The requesting tab accepts messages for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../apps/vault/src/browser-workspace-snapshot.ts). The fixed route contains no snapshot data.
+
+## Packaging and boundaries
+
+Run from the integrated repository with both the remote component and agent worker present.
+
+```sh
+cd browser/ui/workspace
+bun install --frozen-lockfile
+bun run build
+```
+
+Deploy the entire generated `dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the remote tab from `browser/ui/remote/RemoteTab.tsx`, local assets and `browser/ui/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
+
+The component needs Chromium extension support for new tab overrides, storage, tabs, search and agent messaging. Platform integrations supply the native services. Responsive layouts use a bottom navigation bar on narrow screens. Tab group controls and local folder pickers depend on the corresponding platform APIs.

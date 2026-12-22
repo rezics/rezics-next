@@ -153,7 +153,9 @@ export function containers(p: Profile, c: Candidate, dir: string) {
     migrate() {
       if (!migrationTargets.includes(name)) throw Error('Expected a native migration image');
       const job =
-        name === 'account-api' ? ['services/auth/scripts/production.ts', 'migrate'] : ['scripts/migrations.ts'];
+        name === 'account-api'
+          ? ['services/auth/scripts/production.ts', 'migrate']
+          : ['scripts/migrations.ts', name === 'platform' ? 'platform' : 'main'];
       run([...once, ...job], undefined, true);
     },
     pull() {

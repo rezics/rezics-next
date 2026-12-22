@@ -1,0 +1,84 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index bc44d36..95597de 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -2822,13 +2822,12 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             if (!mPendingInitialTabCreation) {
+                 Tab currentTab = getActivityTab();
+                 boolean isTabNtp = isTabRegularNtp(currentTab);
+-                boolean isTabWebUiNtp = UrlOverrideUtils.isWebUiNtpOverrideEnabled();
++                boolean expectsNativeNtp =
++                        !UrlOverrideUtils.isNtpOverrideEnabled()
++                                && !UrlOverrideUtils.isWebUiNtpOverrideEnabled();
+                 assumeNonNull(currentTab);
+-                if (isTabNtp && !currentTab.isNativePage() && !isTabWebUiNtp) {
+-                    // This will be a NTP, but the native page hasn't been created yet. Need to wait
+-                    // for this to be created before allowing the toolbar to draw. The WebUI NTP is
+-                    // not a native Tab, so we don't wait for it to be created, otherwise it hangs
+-                    // the rendering thread.
++                if (isTabNtp && !currentTab.isNativePage() && expectsNativeNtp) {
++                    // Only a native NTP will deliver the content change that unblocks drawing.
+                     currentTab.addObserver(
+                             new TabObserver() {
+                                 @Override
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tasks/ReturnToChromeUtil.java b/chrome/android/java/src/org/chromium/chrome/browser/tasks/ReturnToChromeUtil.java
+index 990367c..bb64e70 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tasks/ReturnToChromeUtil.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tasks/ReturnToChromeUtil.java
+@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
+ import org.chromium.chrome.browser.ui.native_page.NativePage;
+ import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
+ import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
++import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
+ import org.chromium.components.cached_flags.IntCachedFeatureParam;
+ import org.chromium.components.embedder_support.util.UrlUtilities;
+ import org.chromium.content_public.browser.LoadUrlParams;
+@@ -185,6 +186,9 @@ public final class ReturnToChromeUtil {
+                         new LoadUrlParams(urlConstantResolver.getNtpUrl()),
+                         TabLaunchType.FROM_STARTUP,
+                         null);
++        // An override owns the page and cannot host the native last-tab module.
++        if (UrlOverrideUtils.isNtpOverrideEnabled()) return ntpTab;
++
+         assumeNonNull(ntpTab);
+         boolean isNtpUrl = UrlUtilities.isNtpUrl(ntpTab.getUrl());
+         assert isNtpUrl : "The URL of the newly created NTP doesn't match NTP URL!";
+@@ -280,7 +284,9 @@ public final class ReturnToChromeUtil {
+ 
+                 // Sets the found NTP as home surface.
+                 TabModelUtils.setIndex(currentTabModel, indexOfFirstNtp);
+-                showHomeSurfaceUiOnNtp(ntpTab, lastActiveTab, homeSurfaceTracker);
++                if (!UrlOverrideUtils.isNtpOverrideEnabled()) {
++                    showHomeSurfaceUiOnNtp(ntpTab, lastActiveTab, homeSurfaceTracker);
++                }
+             } else {
+                 // There isn't any existing NTP, create one.
+                 createNewTabAndShowHomeSurfaceUi(
+diff --git a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
+index 9eb93c8..3d09dd6 100644
+--- a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
++++ b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
+@@ -5,6 +5,7 @@
+ package org.chromium.chrome.browser.url_constants;
+ 
+ import org.chromium.base.DeviceInfo;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.chrome.browser.flags.ChromeFeatureList;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+@@ -16,9 +17,13 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+  */
+ @NullMarked
+ public class UrlOverrideUtils {
+-    /** Returns true if the NTP is overridden. */
++    /** Returns true if the regular NTP is overridden. Incognito has a separate registry. */
+     public static boolean isNtpOverrideEnabled() {
+-        return ExtensionsUrlOverrideRegistry.getNtpOverrideEnabled()
++        // Workspace is bundled. On first launch the extension registry cache can still be empty.
++        // Use chrome://newtab/ so policy and user overrides retain Chromium's normal priority.
++        return (BuildConfig.IS_DESKTOP_ANDROID
++                        && ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled())
++                || ExtensionsUrlOverrideRegistry.getNtpOverrideEnabled()
+                 || PolicyUrlOverrideRegistry.getNewTabPageLocationOverrideEnabled();
+     }
+ 

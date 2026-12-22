@@ -61,8 +61,8 @@ procedures. Retain their supported protocols until old clients have a safe upgra
    The generated profile registers Vault independently of Main. For Account alone remove both Vault client
    settings. Keep each environment's keys separate. Increment `configRevision` when changing settings.
    If 3100 is occupied, set `accountPort` in `config.json` and point the ingress at the new port.
-3. Prepare the three databases and a dedicated journal. The example below runs on the Docker host.
-   It creates a new **private** PostgreSQL cluster with three owners and no host database port. With managed
+3. Prepare the four databases and a dedicated journal. The example below runs on the Docker host.
+   It creates a new **private** PostgreSQL cluster with four owners and no host database port. With managed
    databases, create the isolated network yourself and replace all generated URLs with your TLS connections.
    Keep the Vault database on direct connections or session pooling. Do not mount a different journal
    on an existing Vault installation. Store the journal and its independent backup on durable storage.
@@ -77,11 +77,10 @@ docker volume create rezics-staging-erasures
    Only admit trusted edge traffic. Preserve Host and accept the client IP header only from that edge.
    Exclude request bodies, bearer values, cookies, query strings and OAuth redirects from logs. Apply
    rate limits at the edge to login, registration, pairing and unauthenticated polling. Respect
-   [Vault transport limits](../../services/vault/README.md#first-start). Keep the private Auth listener
-   on 3101 off public routes. Cloudflare routes Auth pages to the Worker and native endpoints to the
+   [Vault transport limits](../../services/vault/README.md#first-start). Keep private Auth listeners on 3101 and the Docker-only session listener on 8083 off public routes. Cloudflare routes Auth pages to the Worker and native endpoints to the
    issuer origin. Neither the Main Worker nor a running Main API is required for the beta.
 5. Dispatch `account-api`, `account-web`, `platform`, `vault-sync` and `vault-web` builds. Run
-   `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Kernel
+   `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Platform
    and Auth migrations from the selected image. Each Account API activation produces public scope
    bindings under its image digest. Workers read only the bindings of the last verified Account release.
    Rehearse and back up data before subsequent schema changes. An ordinary deploy never invokes this job.
@@ -118,20 +117,37 @@ systemd-ask-password 'Governor password' |
   rezics_governance services/kernel/scripts/vault-grant.ts grant "$ACCOUNT_ID" "$KEY" --governor "$GOVERNOR_ID"
 ```
 
-## Shared Kernel schema
+## Independent storage and updates
 
-Account can prepare both stores on a fresh install. For an independent Main or Platform schema update
-run `bun run release migrate main-api <run-id>` with the matching candidate and environment. Substitute
-`main-worker` or `platform` for a release of that component. These jobs use only the Kernel database.
-No migration job activates a product. Changes to this shared store must support all installed readers
-and writers, including Account. Keep the old schema usable through the rollback window.
+[Platform](../../services/platform/README.md) and Account workflows use the platform store. The separate
+Auth store is account. Account migrations advance Platform and Auth. The platform job advances only
+Platform. Main API and Main worker jobs advance only kernel. Vault Sync has its own vault database.
+Use independent owners and block public database access. No migration job activates a product.
+Keep older consumers working through the rollback window. Ship Account API before dependent Account
+pages and hosted Vault clients. Share a random 32-byte VAULT_SESSION_SECRET only among Account API,
+Vault Web and Vault Sync. The latter two use VAULT_SESSION_ORIGIN=http://account-api:8083 internally.
+Never publish this listener or permit direct requests from browsers.
+
+### Initial split of an Account-only deployment
+
+Rehearse on synthetic records. Take and verify [independent backups](recovery/README.md).
+Prepare the new platform database and login using the same isolation as databases.sql. Migrate the
+fresh target using the selected Platform candidate. Keep account and vault intact. Stop the Account
+and Platform writers, close new entry, and set database connection limits on kernel and platform to
+zero. Confirm no clients remain. Run transfer-platform.sh inside the database container as its local
+administrator. It accepts only an unpopulated target, a bootstrapped pre-Main installation and the
+known schema. It compares all transferred fields before committing and preserves sequence positions.
+Bind Account, Platform and governor jobs to the new database. Restore its application connection limit.
+Keep the original store fenced. Before any fresh writes, reversing the configuration can return to
+the original installation. After writes, preserve current facts and only use Platform-compatible
+images. Never switch back to an obsolete authority. Verify bootstrap identity, grants, login, logout,
+authorization revocation and admission before reopening.
 
 ## Adding Main
 
 Keep the API and worker credentials separate from Auth credentials. Configure `main-api.env` and
 `main-worker.env` using the existing Kernel [HTTP configuration](../../services/kernel/src/server-host.ts)
-and [worker configuration](../../services/kernel/src/worker.ts). Use the same Kernel database and receipt
-ring as Account, the dedicated Kernel route and session keys where required, and the configured Auth
+and [worker configuration](../../services/kernel/src/worker.ts). Follow the [Main admission prerequisites](../../services/platform/README.md#future-main-admission). Use a separate kernel database, independent receipt, route and session keys, and the configured Auth
 issuer, audience and JWKS URL. Provide the [private Auth transport](../../services/auth/production.md)
 for worker continuations. Enable Main registration with the exact site origins and a separate Website
 public key set on Account. Refresh the mounted catalogue projection when changing the registration.

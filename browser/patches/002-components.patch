@@ -1,0 +1,141 @@
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -7796,6 +7796,26 @@
+     *url = url->ReplaceComponents(replacements);
+   }
+ 
++  // Keep browser-owned routes on immutable bundled resources. Do not
++  // forward arbitrary subpaths, queries or fragments into privileged pages.
++  if (url->SchemeIs(content::kChromeUIScheme) &&
++      Profile::FromBrowserContext(browser_context)->IsRegularProfile()) {
++    if (url->host() == "password-manager" || url->host() == "vault") {
++      *url = GURL("chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html");
++      return true;
++    }
++    if (url->host() == "rezics-account" ||
++        (url->host() == chrome::kChromeUISettingsHost &&
++         url->path() == "/rezicsAccount")) {
++      *url = GURL("chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html#account");
++      return true;
++    }
++    if (url->host() == "workspace") {
++      *url = GURL("chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/index.html");
++      return true;
++    }
++  }
++
+   // Rewrite chrome://help to chrome://settings/help.
+   if (url->SchemeIs(content::kChromeUIScheme) &&
+       url->host() == chrome::kChromeUIHelpHost) {
+diff --git a/chrome/browser/extensions/api/messaging/launch_context.cc b/chrome/browser/extensions/api/messaging/launch_context.cc
+--- a/chrome/browser/extensions/api/messaging/launch_context.cc
++++ b/chrome/browser/extensions/api/messaging/launch_context.cc
+@@ -183,8 +183,21 @@
+   }
+ 
+   std::string error_message;
+-  base::FilePath manifest_path =
+-      FindManifest(native_host_name, allow_user_level_hosts, error_message);
++  base::FilePath manifest_path;
++  if (native_host_name == "org.rezics.browser.remote" ||
++      native_host_name == "org.rezics.browser.agent") {
++    // Never fall back to a user-registered replacement for a bundled host.
++    base::FilePath executable_dir;
++    if (origin.host() != "ahdcelmknnjdmlmajacngngdgonjggde" ||
++        !base::PathService::Get(base::DIR_EXE, &executable_dir)) {
++      return BackgroundLaunchResult(NativeProcessLauncher::RESULT_FORBIDDEN);
++    }
++    manifest_path = executable_dir.AppendASCII("NativeMessagingHosts")
++                        .AppendASCII(native_host_name + ".json");
++  } else {
++    manifest_path =
++        FindManifest(native_host_name, allow_user_level_hosts, error_message);
++  }
+ 
+   if (manifest_path.empty()) {
+     NM_LOG(WARNING) << "Can't find manifest for native messaging host "
+@@ -222,6 +235,18 @@
+   }
+ 
+   base::FilePath host_path = manifest->path();
++  if (native_host_name == "org.rezics.browser.remote" ||
++      native_host_name == "org.rezics.browser.agent") {
++    // The application may move after packaging. Resolve only the two
++    // fixed sibling binaries, independently of the install-time path.
++    std::string binary = native_host_name == "org.rezics.browser.remote"
++                             ? "rezics-browser-remote"
++                             : "rezics-browser-agent";
++#if BUILDFLAG(IS_WIN)
++    binary += ".exe";
++#endif
++    host_path = manifest_path.DirName().DirName().AppendASCII(binary);
++  }
+   if (!host_path.IsAbsolute()) {
+     // On Windows host path is allowed to be relative to the location of the
+     // manifest file. On all other platforms the path must be absolute.
+diff --git a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+--- a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
++++ b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+@@ -102,6 +102,8 @@
+ #endif
+     case IDR_AIM_ELIGIBILITY_EXTENSION_MANIFEST_JSON:
+     case IDR_CONTEXTUAL_TASKS_EXTENSION_MANIFEST_JSON:
++    case IDR_REZICS_VAULT_MANIFEST:
++    case IDR_REZICS_WORKSPACE_MANIFEST:
+     case IDR_GLIC_EXTENSION_MANIFEST:
+ #if BUILDFLAG(ENABLE_WEBUI_NTP)
+     case IDR_NEW_TAB_PAGE_EXTENSION_MANIFEST_JSON:
+diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -817,7 +817,14 @@
+   }
+ 
+   AddAimEligibilityExtension();
+-  AddNewTabPageExtension();
++  if (!skip_session_components && profile_->IsRegularProfile()) {
++    Add(IDR_REZICS_VAULT_MANIFEST,
++        base::FilePath(FILE_PATH_LITERAL("rezics/vault")));
++    Add(IDR_REZICS_WORKSPACE_MANIFEST,
++        base::FilePath(FILE_PATH_LITERAL("rezics/workspace")));
++  } else {
++    AddNewTabPageExtension();
++  }
+   AddGlicExtension();
+   AddContextualTasksExtension();
+ 
+diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -257,8 +257,10 @@
+ if (enable_extensions_core) {
+   grit("component_extension_resources") {
+     source = "component_extension_resources.grd"
++    import("rezics/components.gni")
+ 
+     inputs = [
++      "rezics/components.grdp",
+       "glic/extension/manifest.json",
+       "network_speech_synthesis/mv3/audio.html",
+       "network_speech_synthesis/mv3/audio.js",
+@@ -285,6 +287,8 @@
+     if (enable_hangout_services_extension) {
+       defines += [ "enable_hangout_services_extension" ]
+     }
++
++    inputs += rezics_component_inputs
+ 
+     # Some resources within component_extension_resources.grd are generated at
+     # build time so we include them as explicit dependencies here
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -12,6 +12,7 @@
+   </outputs>
+   <release seq="1">
+     <includes>
++      <part file="rezics/components.grdp" />
+       <include name="IDR_NETWORK_SPEECH_SYNTHESIS_JS" file="network_speech_synthesis/tts_extension.js" type="BINDATA" />
+ 
+       <include name="IDR_NETWORK_SPEECH_SYNTHESIS_MV3_AUDIO_HTML" file="network_speech_synthesis/mv3/audio.html" type="BINDATA" />

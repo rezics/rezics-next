@@ -7,3 +7,4 @@ apps/web/src/kernel/recorded/definitions-release.json linguist-generated
 
 # Unified patch context retains whitespace as data.
 patches/*.patch -whitespace
+browser/patches/*.patch -whitespace

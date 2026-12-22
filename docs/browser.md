@@ -1,5 +1,7 @@
 # REZICS in the browser
 
+For the Chromium distribution, see [REZICS Browser](../browser/README.md).
+
 **Connect** brings a conversation, passage or external work into a reader's research.
 **Scripts** lets a reader choose code for individual sites. Install either extension on its own.
 [Vault](vault.md) keeps separate storage, grants, runtime and credentials. These Chromium clients

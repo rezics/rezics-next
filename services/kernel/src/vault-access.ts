@@ -76,6 +76,8 @@ if (import.meta.main) {
     const { createPool } = await import('./database/pool.ts');
     const { readVaultGeneration } = await import('./access/gates/vault-admission.ts');
     const database = createPool(DATABASE_URL, { max: CONCURRENCY, connectionTimeoutMillis: DEADLINE_MS });
+    const marker = await database.query('SELECT singleton FROM platform_control.installation WHERE singleton');
+    if (marker.rowCount !== 1) throw Error('Expected the Platform database');
     pool = database;
     read = (account, deadline) => readVaultGeneration(database, account, deadline);
   }

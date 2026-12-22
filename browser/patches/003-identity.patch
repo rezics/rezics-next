@@ -1,0 +1,156 @@
+diff --git a/chrome/browser/password_manager/chrome_password_manager_client.cc b/chrome/browser/password_manager/chrome_password_manager_client.cc
+--- a/chrome/browser/password_manager/chrome_password_manager_client.cc
++++ b/chrome/browser/password_manager/chrome_password_manager_client.cc
+@@ -287,55 +287,15 @@
+ bool ChromePasswordManagerClient::IsSavingAndFillingEnabled(
+     const url::Origin& origin,
+     base::optional_ref<const GURL> url) const {
+-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+-          switches::kEnableAutomation)) {
+-    // Disable the password saving UI for automated tests. It obscures the
+-    // page, and there is no API to access (or dismiss) UI bubbles/infobars.
+-    return false;
+-  }
+-  password_manager::PasswordManagerSettingsService* settings_service =
+-      PasswordManagerSettingsServiceFactory::GetForProfile(GetProfile());
+-  return settings_service &&
+-         settings_service->IsSettingEnabled(
+-             PasswordManagerSetting::kOfferToSavePasswords) &&
+-         !IsOffTheRecord() && IsFillingEnabled(origin, url);
++  // Vault owns login storage and explicit, document-bound filling.
++  return false;
+ }
+ 
+ bool ChromePasswordManagerClient::IsFillingEnabled(
+     const url::Origin& origin,
+     base::optional_ref<const GURL> url) const {
+-  if (origin.opaque() &&
+-      base::FeatureList::IsEnabled(
+-          password_manager::features::kPasswordBlockOpaqueOrigins)) {
+-    return false;
+-  }
+-
+-  const Profile* profile =
+-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+-  // Guest profiles don't have PasswordStore at all, so filling should be
+-  // disabled for them.
+-  if (!profile || profile->IsGuestSession()) {
+-    return false;
+-  }
+-
+-  // Filling is impossible if password store in unavailable.
+-  if (!GetProfilePasswordStore()) {
+-    return false;
+-  }
+-
+-  const bool ssl_errors = net::IsCertStatusError(GetMainFrameCertStatus());
+-  autofill::LogManager* log_manager = GetOrCreateLogManager();
+-  if (log_manager && log_manager->IsLoggingActive()) {
+-    password_manager::BrowserSavePasswordProgressLogger logger(log_manager);
+-    logger.LogBoolean(Logger::STRING_SSL_ERRORS_PRESENT, ssl_errors);
+-  }
+-
+-  if (url && !base::FeatureList::IsEnabled(
+-                 password_manager::features::kPasswordBlockOpaqueOrigins)) {
+-    return !ssl_errors && IsPasswordManagementEnabledForCurrentPage(*url);
+-  }
+-  return !ssl_errors &&
+-         IsPasswordManagementEnabledForCurrentPage(origin.GetURL());
++  // Vault owns login storage and explicit, document-bound filling.
++  return false;
+ }
+ 
+ bool ChromePasswordManagerClient::IsFieldFilledWithOtp(
+diff --git a/chrome/browser/signin/account_consistency_mode_manager.cc b/chrome/browser/signin/account_consistency_mode_manager.cc
+--- a/chrome/browser/signin/account_consistency_mode_manager.cc
++++ b/chrome/browser/signin/account_consistency_mode_manager.cc
+@@ -148,7 +148,7 @@
+ // static
+ void AccountConsistencyModeManager::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+-  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartup, true);
++  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartup, false);
+ }
+ 
+ // static
+@@ -177,7 +177,10 @@
+   bool is_oidc_sign_in_disallowed =
+       entry && !entry->GetProfileManagementOidcTokens().id_token.empty() &&
+       entry->IsDasherlessManagement();
+-  return CanEnableDiceForBuild() && IsBrowserSigninAllowedByCommandLine() &&
++  // REZICS Account owns the browser profile's online identity.
++  constexpr bool kGoogleBrowserSignIn = false;
++  return kGoogleBrowserSignIn && CanEnableDiceForBuild() &&
++         IsBrowserSigninAllowedByCommandLine() &&
+          !is_oidc_sign_in_disallowed &&
+          (!entry || entry->GetProfileManagementEnrollmentToken().empty());
+ }
+diff --git a/chrome/browser/ui/views/profiles/profile_menu_view.cc b/chrome/browser/ui/views/profiles/profile_menu_view.cc
+--- a/chrome/browser/ui/views/profiles/profile_menu_view.cc
++++ b/chrome/browser/ui/views/profiles/profile_menu_view.cc
+@@ -292,7 +292,7 @@
+   if (!perform_menu_actions()) {
+     return;
+   }
+-  chrome::ShowSettingsSubPage(&browser(), chrome::kPeopleSubPage);
++  chrome::ShowSettingsSubPage(&browser(), "rezicsAccount");
+ }
+ 
+ void ProfileMenuView::OnPasskeyUnlockButtonClicked() {
+@@ -1182,23 +1182,14 @@
+ 
+ void ProfileMenuView::BuildFeatureButtons() {
+   CHECK(!profile().IsGuestSession());
+-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+-  MaybeBuildCrossDeviceSigninButton();
+-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+-  signin::IdentityManager* identity_manager =
+-      IdentityManagerFactory::GetForProfile(&profile());
+-  // May add the button asynchronously, order is not be guaranteed.
+-  MaybeBuildBatchUploadButton();
++  AddFeatureButton(
++      u"REZICS Account",
++      base::BindRepeating(&ProfileMenuView::OnAccountSettingsButtonClicked,
++                          base::Unretained(this)),
++      vector_icons::kPasswordManagerIcon);
+   BuildAutofillSettingsButton();
+-  MaybeBuildManageGoogleAccountButton();
+   BuildCustomizeProfileButton();
+-  (!identity_manager ||
+-   !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync))
+-      ? MaybeBuildChromeAccountSettingsButton()
+-      : MaybeBuildChromeAccountSettingsButtonWithSync();
+-  MaybeBuildGoogleServicesSettingsButton();
+   MaybeBuildCloseBrowsersButton();
+-  MaybeBuildSignoutButton();
+ }
+ 
+ #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+diff --git a/components/password_manager/core/browser/password_manager.cc b/components/password_manager/core/browser/password_manager.cc
+--- a/components/password_manager/core/browser/password_manager.cc
++++ b/components/password_manager/core/browser/password_manager.cc
+@@ -547,10 +547,10 @@
+ void PasswordManager::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(
+-      prefs::kCredentialsEnableService, true,
++      prefs::kCredentialsEnableService, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF);
+   registry->RegisterBooleanPref(
+-      prefs::kCredentialsEnableAutosignin, true,
++      prefs::kCredentialsEnableAutosignin, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF);
+   registry->RegisterBooleanPref(
+       prefs::kWasAutoSignInFirstRunExperienceShown, false,
+diff --git a/components/signin/internal/identity_manager/primary_account_manager.cc b/components/signin/internal/identity_manager/primary_account_manager.cc
+--- a/components/signin/internal/identity_manager/primary_account_manager.cc
++++ b/components/signin/internal/identity_manager/primary_account_manager.cc
+@@ -343,7 +343,7 @@
+       prefs::kGoogleServicesSyncingUsernameMigratedToSignedIn, std::string());
+   registry->RegisterIntegerPref(prefs::kGoogleServicesSyncingUserMigrationType,
+                                 /*SyncToSigninMigrationType::kUnknown=*/0);
+-  registry->RegisterBooleanPref(prefs::kSigninAllowed, true);
++  registry->RegisterBooleanPref(prefs::kSigninAllowed, false);
+   registry->RegisterBooleanPref(prefs::kSignedInWithCredentialProvider, false);
+   registry->RegisterBooleanPref(prefs::kExplicitBrowserSignin, false);
+   registry->RegisterBooleanPref(

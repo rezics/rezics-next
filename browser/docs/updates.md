@@ -1,0 +1,80 @@
+# Updating Chromium Stable
+
+`browser/chromium.pin` holds one upstream source tag for Linux, Windows, macOS and Android.
+From the repository root, run `python3 browser/tools/updates/check.py` for a read-only check.
+It needs Git, Python 3.10+ and network access. It never changes the pin or contacts GitHub to publish results.
+
+The checker reads the latest ChromiumDash Stable entry for
+[Linux](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Linux&num=1),
+[Windows](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Windows&num=1),
+[Mac](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=1) and
+[Android](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Android&num=1).
+All four must respond. Releases can be staggered. To pick up fixes promptly, use the highest
+numeric four-part version published to **any** of those feeds. A candidate can lead another
+platform's release, so inspect the full platform list before adopting it.
+
+Equal or older versions leave the pin alone. A newer version must resolve at
+`chromium/src/+/refs/tags/<version>` to the Chromium commit reported by Dash.
+The checker then applies the ordered patches to a sparse copy of upstream sources.
+To reproduce just that step, check out the recorded REZICS commit in a worktree and run
+`python3 browser/tools/browser.py check --version <version>` using the candidate from the issue or PR.
+
+## Enable the workflow
+
+1. The workflow runs in `rezics/rezics-next` on the default branch `dev`. Enable Actions and Issues. Under
+   **Settings → Actions → General**, allow GitHub Actions to create pull requests.
+   Repository rules must allow the bot to create `codex/browser-chromium-*` branches and draft PRs.
+2. Start **Actions → Chromium Stable → Run workflow** on `dev`. The
+   [workflow](../../.github/workflows/chromium-stable.yml) also runs daily at 05:17 UTC.
+   Runs are serialized. A manual dispatch from another ref skips the jobs.
+
+The GitHub-hosted runner uses the repository's temporary token. Discovery and patch application
+have read-only access. Separate jobs can create branches and PRs or maintain issues.
+Each job checks out `browser/` at the same trusted commit on `dev`, with no persisted credentials.
+Commits elsewhere in the monorepo can land during the check. A concurrent change under
+`browser/` stops publication until the next check.
+No signing keys, external AI service or personal token are needed.
+
+## Review a candidate
+
+On success, the updater creates a pin-only commit on `codex/browser-chromium-<version>` and opens a
+draft PR against `dev`. An existing PR for the same branch, including a closed one, suppresses
+another proposal. Reopen a dismissed PR manually if the decision changes. A newer candidate
+gets its own branch. Review any manual work on superseded PRs before closing them.
+
+The sparse check covers patch applicability. Before merging, review the upstream changes
+and perform full builds on suitable hosts from the proposed commit.
+
+| Target | Sync | Build |
+| --- | --- | --- |
+| Linux, Windows or macOS on its own host | `python3 browser/tools/browser.py sync` | `python3 browser/tools/browser.py build` |
+| Android on Linux | `python3 browser/tools/browser.py sync --android` | `python3 browser/tools/browser.py build --android` |
+
+Use the Python launcher available on the host. Smoke-test startup, navigation, account and
+workspace behavior and each changed integration on the target. Record results in the PR.
+[GitHub may require approval](https://docs.github.com/en/actions/concepts/security/github_token)
+for PR workflows started by the temporary token. Review and merge manually.
+The updater neither merges nor distributes a browser.
+
+## Recover a failed update
+
+The updater maintains one open browser-specific bot issue for the latest failed attempt. It records the stage,
+available versions, source revision and workflow log. Keep investigation notes in comments.
+Further failures refresh the description. A successful cycle closes the issue, including when
+the release is already pinned or has already been proposed. If the runner or issue API itself
+is unavailable, check the failed Actions run directly.
+
+- **Discovery or tag mismatch.** The checker retries network and JSON failures twice.
+  Inspect all four feeds and the tag. Allow time for replication and retry. Keep the revision check in place.
+- **Patch failure.** Give the repair agent the issue, recorded commit and failing patch log.
+  Reproduce the check. Adapt the patch and affected product code to the upstream change.
+  Keep patch order and intended behavior. Confirm the current pin and the candidate both
+  apply before landing a repair on `dev`. If they require incompatible patches, review the
+  new pin and repaired series together in a manual PR with the same build checks.
+- **Publication failure.** Check branch rules and the Actions PR setting. A retry reuses a
+  branch without a PR only if its entire tree and single parent match the expected proposal.
+  If `dev` moved or a person edited the branch, inspect it and preserve those changes.
+  Finish a manual PR or move the branch aside before retrying. The bot never overwrites a branch.
+
+After landing a repair, dispatch a **new** run on `dev` to pick up its latest commit, or wait
+for the next daily run. Re-running an old attempt uses its original checkout.

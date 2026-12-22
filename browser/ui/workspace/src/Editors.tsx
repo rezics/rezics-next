@@ -1,0 +1,68 @@
+import { useConnectionForm } from "../../remote/ConnectionForm"
+import { Dialog, field } from "./common"
+import {
+  removeItem, removeSpace, saveItem, saveSpace, siteUrl, type Item, type Local,
+  type Server, type Site, type Workspace,
+} from "./library"
+
+export type Editor =
+  | { kind: "workspace"; mode: "create" | "rename" | "remove" }
+  | { kind: "site"; item?: Site; url?: string; name?: string }
+  | { kind: "server"; item?: Server }
+  | { kind: "local"; item: Local }
+  | { kind: "remove"; item: Item }
+
+function ServerEditor({ item, space, close }: { item?: Server; space: Workspace; close: () => void }) {
+  const { fields, read } = useConnectionForm(item)
+  return <Dialog title={item ? "Edit server" : "Add a server"} close={close} save={async data => {
+    const connection = read(data)
+    return saveItem(space.id, {
+      id: item?.id ?? crypto.randomUUID(), name: field(data, "name") || connection.host, ...connection,
+    }, !!item)
+  }}>
+    <label>Name<input name="name" maxLength={120} placeholder="Use host name" defaultValue={item?.name} /></label>
+    {fields}
+    <p>Only connection details are saved. Open the server tab to connect.</p>
+  </Dialog>
+}
+
+export function Editors({ editor, space, close }: { editor: Editor; space: Workspace; close: () => void }) {
+  if (editor.kind === "workspace") {
+    if (editor.mode === "remove")
+      return <Dialog title="Remove workspace?" close={close} danger label="Remove" save={() => removeSpace(space.id)}>
+        <p>Remove “<bdi>{space.name}</bdi>” and its saved links from this profile? Open tabs and files on disk stay intact.</p>
+      </Dialog>
+    const create = editor.mode === "create"
+    return <Dialog title={create ? "New workspace" : "Rename workspace"} close={close}
+      save={data => saveSpace(field(data, "name"), create ? undefined : space.id)}>
+      <label>Name<input name="name" required maxLength={60} defaultValue={create ? "" : space.name} /></label>
+    </Dialog>
+  }
+
+  const item = editor.item
+  if (editor.kind === "remove")
+    return <Dialog title="Remove from workspace?" close={close} danger label="Remove"
+      save={() => removeItem(space.id, editor.item)}>
+      <p>Remove “<bdi>{editor.item.name}</bdi>” from <bdi>{space.name}</bdi>? This only removes the saved link.</p>
+    </Dialog>
+  if (editor.kind === "local")
+    return <Dialog title="Rename file link" close={close}
+      save={data => saveItem(space.id, { ...editor.item, name: field(data, "name") }, true)}>
+      <label>Display name<input name="name" required maxLength={120} defaultValue={editor.item.name} /></label>
+    </Dialog>
+  if (editor.kind === "site")
+    return <Dialog title={item ? "Edit pinned site" : "Pin a site"} close={close}
+      label={item ? "Save" : "Pin site"} save={async data => {
+        const url = siteUrl(field(data, "url"))
+        return saveItem(space.id, {
+          id: item?.id ?? crypto.randomUUID(), kind: "site", url: url.href, name: field(data, "name") || url.host,
+        }, !!item)
+      }}>
+      <label>Address<input name="url" inputMode="url" autoComplete="off" required maxLength={4096}
+        placeholder="example.com" defaultValue={editor.item?.url ?? editor.url} /></label>
+      <label>Name<input name="name" maxLength={120} placeholder="Use site address"
+        defaultValue={editor.item?.name ?? editor.name?.slice(0, 120)} /></label>
+      <p>Save a public address without passwords or access tokens.</p>
+    </Dialog>
+  return <ServerEditor item={editor.item} space={space} close={close} />
+}

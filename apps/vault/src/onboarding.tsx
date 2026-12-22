@@ -96,11 +96,6 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
           server={route === 'assist' ? assistServer : refreshServer}
           mode={route}
         />
-        {browserClient && (
-          <Button variant="ghost" onClick={() => go(undefined)}>
-            {text.cancel}
-          </Button>
-        )}
       </Center>
     );
   const mode = profileId
