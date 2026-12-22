@@ -88,6 +88,11 @@ verification are separate decisions. Dispatch is asynchronous. Inspect the
 returned run for tracker failures. Cancellations and modified checkouts do not report
 success. Discovery failures remain with Chromium Stable.
 
+The [Android fresh-launch check](android.md#check-a-fresh-launch) uses this workflow
+with separate targets for ARM64 and x86-64. Startup and compilation have independent
+issues. A successful build cannot close a startup failure, and a successful emulator
+launch cannot close a failed build.
+
 ## Review a candidate
 
 On success, the updater creates a pin-only commit on `codex/browser-chromium-<version>` and opens a

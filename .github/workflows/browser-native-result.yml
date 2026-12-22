@@ -6,7 +6,7 @@ on:
       target:
         type: choice
         required: true
-        options: [linux, win, mac, android]
+        options: [linux, win, mac, android, android-arm64-startup, android-x86_64-startup]
       tag:
         type: string
         required: true
@@ -19,7 +19,7 @@ on:
       outcome:
         type: choice
         required: true
-        options: [sync, patches, components, generation, compilation, hosts, archive, built]
+        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash]
 
 permissions: {}
 concurrency:

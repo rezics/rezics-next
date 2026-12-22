@@ -96,6 +96,34 @@ the anchor. The renderer follows that viewport. A fixed-width extension can stil
 need scrolling. Tablets retain Chromium's content-driven popup sizing. Keep both
 sides of the Android JNI load call in sync when rebasing.
 
+## Check a fresh launch
+
+Use a dedicated Android emulator with a matching primary ABI, a clean user image,
+English UI and no command-line overrides. Start the emulator and wait for boot.
+Keep the Android source checkout and SDK used to compile the APK. On the builder,
+put [adb](https://developer.android.com/tools/adb) on PATH. Use only an archive and
+receipt you built from trusted sources. The checksum and [signature verification](https://developer.android.com/tools/apksigner)
+check integrity. They do not authenticate the publisher.
+
+```sh
+python3 browser/tools/android_launch.py /path/to/build.json --emulator emulator-5554
+```
+
+The command checks the receipt, package, ABI, version and emulator before installing.
+It leaves an existing installation alone. It opens the browser once. Handle prompts
+on the device yourself. The check runs for up to 90 seconds after a successful
+Activity Manager start. It looks for **Pin site** and **Add server** in the browser's
+accessibility tree. The browser stays installed for inspection. Use another clean image
+for the next fresh launch. Check upgrades and saved data separately.
+
+On a trusted builder, add `--report` to send only the typed outcome and build identifiers
+through the [native workflow](updates.md#dedicated-builders). An explicit launcher
+timeout, first-tab crash or new main-process crash in Android's exit history opens or
+updates a startup issue for this ABI and Chromium tag. An observed Workspace closes it.
+Missing prerequisites, translation, device errors
+and inconclusive screens fail locally without updating GitHub. This check only covers
+the initial workspace, leaving the checks below for separate qualification.
+
 ## Device checks before release
 
 - Check the launcher label and package. With a fresh regular profile, launch offline,

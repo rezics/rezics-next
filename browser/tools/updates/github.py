@@ -183,9 +183,12 @@ Leave progress in comments. Another failed run updates this description.
 def native(report):
     source, upstream, tag = report["source"], report["upstream"], report["tag"]
     target, outcome = report["target"], report["outcome"]
-    if target not in ("linux", "win", "mac", "android") or outcome not in (
-        "sync", "patches", "components", "generation", "compilation", "hosts", "archive", "built",
-    ):
+    startup = target in ("android-arm64-startup", "android-x86_64-startup")
+    if startup:
+        if outcome not in ("launch-timeout", "tab-crash", "app-crash", "ready"):
+            raise ValueError("Invalid startup report")
+    elif target not in ("linux", "win", "mac", "android") or outcome not in (
+            "sync", "patches", "components", "generation", "compilation", "hosts", "archive", "built"):
         raise ValueError("Invalid native build report")
     version(tag)
     if not all(re.fullmatch("[a-f0-9]{40}", sha) for sha in (source, upstream)):
@@ -205,8 +208,29 @@ def native(report):
         prior = previous.group(1)
         if prior != source and api(f"compare/{prior}...{source}?per_page=1")["status"] != "ahead":
             raise ValueError("A newer or unrelated build owns the issue")
-    if outcome == "built":
+    if outcome in ("built", "ready"):
         return publish(issues, marker)
+    if startup:
+        abi = target.split("-")[1]
+        flag = " --android-cpu x64" if abi == "x86_64" else ""
+        reason = {
+            "launch-timeout": "Activity Manager timed out",
+            "tab-crash": "the first tab crashed",
+            "app-crash": "the main browser process crashed",
+        }[outcome]
+        return publish(issues, marker, f"REZICS Browser Android {abi} on Chromium {tag} · {reason}",
+                       f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
+
+A [native emulator run]({RUN}) reported that {reason}. Check host load and the local device logs.
+The report includes no device identifiers, UI contents or log excerpts.
+
+1. Use a clean checkout of the recorded product commit and a disposable {abi} emulator.
+2. Sync the recorded Chromium tag and run `python3 browser/tools/browser.py build --android{flag} --archive` for that pin.
+3. Follow the [startup check]({URL}/blob/dev/browser/docs/android.md#check-a-fresh-launch)
+   with the new local receipt and a clean emulator. Publish changes on dev before reporting.
+
+Only a successful Workspace launch report for the same architecture and Chromium tag can close this issue automatically.
+""")
     android = " --android" if target == "android" else ""
     publish(issues, marker, f"REZICS Browser {target} build blocked on Chromium {tag} during {outcome}",
             f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
