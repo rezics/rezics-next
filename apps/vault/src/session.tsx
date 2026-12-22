@@ -21,6 +21,7 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useTask } from './ui';
 import { Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
+import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { History } from './history';
@@ -32,7 +33,7 @@ import { group } from './model';
 import { access, automatic, items, syncLabel, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
-export type Page = Filter | 'history' | 'access' | 'settings';
+export type Page = Filter | 'history' | 'access' | 'settings' | 'workspace';
 type Created = { id: string; code: string };
 
 function NewVault({ recover, close, done }: { recover: boolean; close: () => void; done: (created: Created) => void }) {
@@ -66,7 +67,8 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
   useEffect(() => backups?.(client, setBackup), [client, backups, state.device]);
   const [vault, setVault] = useState('');
   const [create, setCreate] = useState<'new' | 'recover'>();
-  const [page, setPage] = useState<Page>(initialPage);
+  const direction = state.delegation ? undefined : workspaceDirection();
+  const [page, setPage] = useState<Page>(direction ? 'workspace' : initialPage);
   const [code, setCode] = useState('');
   const { pending, error, run } = useTask();
   const view = state.vaults.find((v) => v.directory.id === vault) ?? state.vaults[0];
@@ -88,11 +90,12 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
   ];
   if (owner) nav.splice(5, 0, { id: 'access', title: access.manage, icon: Users });
   for (const f of folders) nav.push({ id: `folder:${f.item}`, title: f.value.title, icon: Folder });
+  if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
   const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
   const active = page === 'settings' ? page : current.id;
   function switchVault(id: string) {
     setVault(id);
-    setPage('all');
+    if (active !== 'workspace') setPage('all');
   }
   if (code) return <SaveCode code={code} recovery={false} done={() => setCode('')} />;
   return (
@@ -271,6 +274,8 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
                 </Button>
               }
             />
+          ) : active === 'workspace' ? (
+            direction && <BrowserWorkspace view={view} profile={profile} direction={direction} close={() => setPage('all')} />
           ) : active === 'history' ? (
             <History view={view} profile={profile} devices={state.devices} />
           ) : active === 'access' ? (

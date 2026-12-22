@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { type Connection, isProtocol } from "../../remote/catalog"
+import { validateSnapshot, vaultPage, type Snapshot } from "../../../../apps/vault/src/browser-workspace-snapshot"
 
 type Saved = { id: string; name: string }
 export type Site = Saved & { kind: "site"; url: string }
@@ -62,6 +63,23 @@ export function selectSpace(id: string) {
 }
 
 export function saveSpace(name: string, id?: string) {
+  return writeSpace(name, id)
+}
+
+export function importSpace(name: string, snapshot: Snapshot) {
+  const { resources } = validateSnapshot(snapshot)
+  const items: Item[] = resources.map(resource => {
+    const id = crypto.randomUUID()
+    if (resource.kind === "site") {
+      const url = new URL(resource.origin)
+      return { id, name: url.host, kind: "site", url: url.href }
+    }
+    return { id, name: resource.host, kind: resource.kind, host: resource.host, port: resource.port }
+  })
+  return writeSpace(name.trim(), undefined, items)
+}
+
+function writeSpace(name: string, id?: string, items: Item[] = []) {
   return edit(data => {
     if (!name) throw new Error("Enter a workspace name.")
     if (data.spaces.some(s => s.name.toLowerCase() === name.toLowerCase() && s.id !== id))
@@ -69,7 +87,7 @@ export function saveSpace(name: string, id?: string) {
     if (id) workspace(data, id).name = name
     else {
       data.current = crypto.randomUUID()
-      data.spaces.push({ id: data.current, name, items: [] })
+      data.spaces.push({ id: data.current, name, items })
     }
   })
 }
@@ -165,6 +183,5 @@ export async function openItem(item: Item) {
 }
 
 export function openVault(account = false) {
-  const url = "chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html"
-  return chrome.tabs.create({ url: account ? url + "#account" : url })
+  return chrome.tabs.create({ url: account ? vaultPage + "#account" : vaultPage })
 }
