@@ -61,7 +61,7 @@ globalThis.fetch = Object.assign(
         return grant ? Response.json({ generation: grant }) : new Response(null, { status: 403 });
       case sync + '/v1/login/approve':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + relay);
-        assert.deepEqual(await req.json(), { account, code: 'ABCD0123EFFF' });
+        assert.deepEqual(await req.json(), { account, code: 'ABCD0123EFFF', generation: grant });
         approvals++;
         return Response.json({ approved: true });
       default:

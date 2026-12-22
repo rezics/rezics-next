@@ -17,6 +17,7 @@ import {
   rewrap,
   type Session,
 } from './store.ts';
+import { hosted } from './access.ts';
 import { changes } from './changes.ts';
 import { commit, membership, push } from './history.ts';
 import { destroy, reconcile } from './erasure.ts';
@@ -383,6 +384,11 @@ const app = new Elysia()
 
 async function start() {
   if (!process.env.DATABASE_URL) throw Error('Missing DATABASE_URL');
+  if (process.env.VAULT_RECOVER !== '1') {
+    const site = hosted();
+    if (process.env.VAULT_REQUIRE_HOSTED === 'true' && (!site || !origins.has(site.website.origin)))
+      throw Error('Expected hosted Vault bindings and the Web origin');
+  }
   // One active writer per journal. Losing this connection also loses the advisory lock.
   const lease = await pool.connect();
   lease.on('error', stop);

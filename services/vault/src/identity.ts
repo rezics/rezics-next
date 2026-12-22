@@ -55,8 +55,9 @@ export async function authenticate(request: Request) {
   return { ...row, device };
 }
 
-async function approve(account: string, code: string) {
-  const grant = await generation(account);
+async function approve(account: string, code: string, grant: string) {
+  // A revoke and re-grant between the Web check and this request must not authorize an old browser.
+  await requireGeneration(account, grant);
   const result = await pool.query(
     'UPDATE vault_pairing SET account=$1,generation=$3 WHERE challenge=$2 AND expires>now() AND account IS NULL',
     [account, digest(code), grant],
@@ -289,7 +290,7 @@ const start = async (request: Request) => {
 export const identityRoutes = new Elysia({ name: 'vault-identity' })
   .post('/v1/login/start', ({ request }) => start(request))
   .post('/v1/login/approve', async ({ request, body }) => {
-    const input = body as { code?: unknown; account?: unknown; action?: unknown };
+    const input = body as { code?: unknown; account?: unknown; action?: unknown; generation?: unknown };
     const site = hosted();
     if (site) {
       const auth = request.headers.get('authorization') ?? '';
@@ -299,11 +300,14 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
         typeof input.account !== 'string' ||
         !input.account ||
         input.account.length > 512 ||
+        typeof input.generation !== 'string' ||
+        !input.generation ||
+        input.generation.length > 512 ||
         typeof input.code !== 'string' ||
         !/^[A-F0-9]{12}$/.test(input.code)
       )
         return reject();
-      return (await approve(input.account, input.code)) ? { approved: true } : reject();
+      return (await approve(input.account, input.code, input.generation)) ? { approved: true } : reject();
     }
     return browserApproval(request, input);
   })

@@ -168,11 +168,11 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
     await start();
     console.info('Ready · private PostgreSQL and Vault HTTP service');
     browser = await chromium.launch({ ...browserOptions, ...authority?.browserOptions });
-    const submit = (account, code) =>
+    const submit = (account, code, generation = grants.get(account) ?? 'missing') =>
       fetch(sync + '/v1/login/approve', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account, code }),
+        body: JSON.stringify({ account, code, generation }),
       });
     const approve = async (account, code) => {
       if (!grants.has(account)) grants.set(account, randomUUID());

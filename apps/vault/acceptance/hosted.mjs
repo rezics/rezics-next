@@ -31,6 +31,8 @@ await fixture(async (ctx) => {
   assert.equal(stale.url, ctx.url + '/auth/vault');
   assert.equal((await submit(account, stale.code)).status, 401);
   assert.equal((await (await redeem(stale)).json()).pending, true);
+  grants.set(account, randomUUID());
+  assert.equal((await submit(account, stale.code, 'old-browser-grant')).status, 401);
   await ctx.approve(account, stale.code);
   grants.set(account, randomUUID());
   assert.equal((await redeem(stale)).status, 401);

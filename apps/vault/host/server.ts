@@ -181,7 +181,11 @@ async function pair(request: Request, session: Session) {
     return page({ status: 400, error: 'Enter the 12 characters shown in Vault.' });
   const code = raw.replace(/[ -]/g, '').toUpperCase();
   try {
-    const response = await post(sync + '/v1/login/approve', pairingSecret, { account, code });
+    const response = await post(sync + '/v1/login/approve', pairingSecret, {
+      account,
+      code,
+      generation: session.generation,
+    });
     if (response.ok && ((await response.json()) as { approved?: boolean }).approved === true) return page('approved');
     if (response.status === 401) return accessPage(403, true);
     if (response.status === 403 || response.status === 410)

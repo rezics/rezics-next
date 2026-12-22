@@ -25,7 +25,9 @@ approval at `/auth/vault` on its own origin. Configure that origin as `VAULT_WEB
 and configure Sync's public origin as `VAULT_SYNC_ORIGIN` on Web. Use exact HTTPS origins without
 paths, user information or trailing slashes. HTTP loopback is for local fixtures only.
 Share a dedicated random 32-byte base64url `VAULT_PAIRING_SECRET` between Web and Sync.
-Only the authenticated account subject and pairing code cross this back channel.
+The browser sees no service credentials. Web sends the authenticated account subject, the current
+grant generation and the pairing code over this back channel. Sync must observe that same generation
+before accepting the approval.
 
 Configure `VAULT_ACCESS_ORIGIN` and a separate random 32-byte base64url `VAULT_ACCESS_SECRET`
 on Web and Sync for the internal Access service. Use HTTPS for Access across hosts. On the
