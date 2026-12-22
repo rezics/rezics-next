@@ -121,6 +121,27 @@ await fixture(async (ctx) => {
       assert.equal(sql('SELECT count(*),count(DISTINCT device) FROM vault_commits'), '5|3');
       console.info('Passed · all three engines converged after storage returned with the pending Firefox edit');
     });
+
+    // Losing the manifest alone must not offer to overwrite the orphaned rows.
+    await narrow.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('rezics-vault');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('records', 'readwrite');
+            tx.objectStore('records').delete('manifest');
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(tx.error);
+            db.close();
+          };
+        }),
+    );
+    await narrow.reload();
+    await narrow.getByRole('alert').filter({ hasText: 'Could not open encrypted storage' }).waitFor();
+    assert.equal(await field(narrow, 'New master password').count(), 0);
+    assert.equal(await backend(narrow), 'indexeddb');
   } finally {
     await browser.close();
   }

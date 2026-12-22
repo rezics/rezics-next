@@ -1,11 +1,27 @@
+import { chunkCount, type Revision } from './protocol';
 import { itemKinds, type Content } from './client';
 
 const id = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export const identifier = (v: unknown): v is string => typeof v === 'string' && id.test(v);
 const text = (v: unknown): v is string => typeof v === 'string';
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-function base64(v: unknown) {
-  return text(v) && v.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(v);
+export function encoded32(v: unknown): v is string {
+  return text(v) && /^[A-Za-z0-9+/]{43}=$/.test(v) && btoa(atob(v)) === v;
+}
+
+export function checkAttachment(value: Content, vault: string, row: Revision) {
+  const { file } = value;
+  if (
+    file
+      ? file.vault !== vault ||
+        file.item !== row.item ||
+        file.revision !== row.id ||
+        !Array.isArray(row.chunks) ||
+        row.chunks.length !== chunkCount(file.size) ||
+        !row.chunks.every(encoded32)
+      : row.chunks !== undefined
+  )
+    throw Error('Invalid attachment reference.');
 }
 
 // The signer can be a different client version or a team member. Never pass arbitrary
@@ -13,7 +29,7 @@ function base64(v: unknown) {
 export function content(v: unknown): asserts v is Content {
   const invalid = () => Error('Unsupported item format.');
   if (!record(v) || !itemKinds.some((k) => k === v.kind) || !text(v.title) || !v.title.trim()) throw invalid();
-  for (const field of ['username', 'secret', 'notes', 'url'])
+  for (const field of ['username', 'secret', 'notes', 'url', 'otpSecret'])
     if (v[field] !== undefined && !text(v[field])) throw invalid();
   if (v.folder !== undefined && !identifier(v.folder)) throw invalid();
   for (const list of [v.links, v.tags])
@@ -25,9 +41,25 @@ export function content(v: unknown): asserts v is Content {
   )
     throw invalid();
   const file = v.file;
-  if (file !== undefined && (!record(file) || !text(file.type) || !text(file.name) || !base64(file.data)))
+  if (
+    file !== undefined &&
+    (!record(file) ||
+      !text(file.type) ||
+      !text(file.name) ||
+      typeof file.size !== 'number' ||
+      !Number.isSafeInteger(file.size) ||
+      file.size < 0 ||
+      !identifier(file.id) ||
+      !identifier(file.vault) ||
+      !identifier(file.item) ||
+      !identifier(file.revision) ||
+      !encoded32(file.key) ||
+      'data' in file)
+  )
     throw invalid();
   const otp = v.otp;
+  if (v.kind === 'totp' ? !v.secret || v.otpSecret !== undefined : (otp !== undefined) !== !!v.otpSecret)
+    throw invalid();
   if (
     otp !== undefined &&
     (!record(otp) ||

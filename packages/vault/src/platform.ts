@@ -1,8 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { Platform, Snapshot } from './ports';
+import type { Persistence, Platform, Snapshot } from './ports';
+import { bounds, manifestSlot, type Query, validate, validateRows } from './records';
 import type { StorageRequest } from './sqlite-worker';
 
-type Persistence = Pick<Platform, 'read' | 'swap'>;
 type Custody = Omit<Platform, keyof Persistence>;
 type Execute = (request: string) => Promise<string>;
 
@@ -36,6 +36,7 @@ function custody(execute: Execute): Custody {
     seal: (context, plaintext, recipients) => call('seal', { context, plaintext, recipients }),
     open: (context, ciphertext, envelope) => call('open', { context, ciphertext, envelope }),
     rebox: (context, envelope, recipient) => call('rebox', { context, envelope, recipient }),
+    localIndex: (rows, read) => call('localIndex', { rows, read }),
     signingKey: () => call('signingKey'),
     attest: (message) => call('attest', { message }),
     verify: (publicKey, message, signature) => call('verify', { publicKey, message, signature }),
@@ -76,31 +77,32 @@ function workerBridge<Input>(start: () => Worker) {
   };
 }
 
-const manifestSlot = 'manifest';
-function invalidBlock(key: string) {
-  return typeof key !== 'string' || key === manifestSlot || !key || /[^\x01-\x7f]/.test(key);
-}
-
-function invalidSnapshot({ manifest, records }: Snapshot) {
-  return typeof manifest !== 'string' || records.some(([key, value]) => invalidBlock(key) || typeof value !== 'string');
-}
-
-function persistence(readRows: () => Promise<Snapshot['records']>, swap: Persistence['swap']): Persistence {
+function persistence(run: (query: Query) => Promise<unknown>): Persistence {
+  async function request<T extends Query>(query: T) {
+    validate(query);
+    return (await run(query)) as Awaited<ReturnType<Persistence[T['action']]>>;
+  }
   return {
-    async read() {
-      const records = await readRows();
-      if (!records.length) return null;
-      const index = records.findIndex(([key]) => key === manifestSlot);
-      if (index < 0) throw new Error('Missing local vault manifest.');
-      const snapshot = { manifest: records.splice(index, 1)[0]![1], records };
-      if (invalidSnapshot(snapshot)) throw new Error('Invalid local vault storage.');
-      return snapshot;
+    async manifest() {
+      const value = await request({ action: 'manifest' });
+      if (value !== null && (!value || typeof value !== 'string')) throw Error('Invalid local vault manifest.');
+      return value;
     },
-    async swap(expected, next, remove) {
-      if (invalidSnapshot(next) || remove.some(invalidBlock)) throw new Error('Invalid local vault update.');
-      return swap(expected, next, remove);
+    count: (expected, prefix) => request({ action: 'count', expected, prefix }),
+    async scan(expected, prefix, after, limit, reverse = false, keysOnly = false) {
+      return validateRows(await request({ action: 'scan', expected, prefix, after, limit, reverse, keysOnly }));
     },
+    async get(expected, keys) {
+      return validateRows(await request({ action: 'get', expected, keys }));
+    },
+    swap: (expected, next, remove, clearPrefixes = []) =>
+      request({ action: 'swap', expected, next, remove, clearPrefixes }),
   };
+}
+
+function range(prefix: string, after?: string, reverse?: boolean) {
+  const { lower, upper, exclusive } = bounds(prefix, after, reverse);
+  return IDBKeyRange.bound(lower, upper, exclusive, true);
 }
 
 async function browserStore(): Promise<Persistence> {
@@ -113,78 +115,108 @@ async function browserStore(): Promise<Persistence> {
   });
   db.onversionchange = () => db.close();
 
-  // Resolve a write only after the transaction has committed, including quota and disk errors.
-  function record<T>(
+  // Keep dependent requests in the success callback so the transaction stays
+  // live even on WebKit. Quota and I/O failures can still abort at commit.
+  function transaction<T>(
     key: string | number,
     mode: IDBTransactionMode,
-    apply: (current: string | null, store: IDBObjectStore) => T,
+    apply: (current: string | null, store: IDBObjectStore, done: (value: T) => void) => void,
   ) {
     return new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(records, mode, { durability: 'strict' });
-      const store = transaction.objectStore(records);
+      const tx = db.transaction(records, mode, { durability: 'strict' });
+      const store = tx.objectStore(records);
       const read = store.get(key);
       let result: T;
-      read.onsuccess = () => {
+      function start() {
         try {
-          result = apply(read.result ?? null, store);
+          if (read.result !== undefined && typeof read.result !== 'string') throw Error('Invalid Vault storage.');
+          apply(read.result ?? null, store, (value) => (result = value));
         } catch (error) {
-          transaction.abort();
+          tx.abort();
           reject(error);
         }
+      }
+      read.onsuccess = () => {
+        if (read.result !== undefined) return start();
+        // An empty installation has only its backend pin. A missing
+        // manifest must never turn orphaned rows into a new profile.
+        const count = store.count();
+        count.onsuccess = () => {
+          if (count.result !== (key === 0 ? 0 : 1)) {
+            tx.abort();
+            reject(Error('Missing Vault storage metadata.'));
+          } else start();
+        };
       };
-      transaction.oncomplete = () => resolve(result);
-      transaction.onabort = () => reject(transaction.error ?? new Error('Vault storage was interrupted.'));
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(tx.error ?? new Error('Vault storage was interrupted.'));
     });
   }
-  // Numeric IDB key 0 is reserved for the storage choice. Record keys are strings.
-  // Concurrent first opens share the first committed choice. Never fall back on a later I/O error.
+
+  // Numeric IDB key 0 is reserved for the storage choice. Concurrent first
+  // opens share the first committed choice. Never fall back after an I/O error.
   const sqlite = workerBridge<StorageRequest>(
     () => new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' }),
   );
-  let backend = await record(0, 'readonly', (value) => value);
+  let backend = await transaction<string | null>(0, 'readonly', (value, _, done) => done(value));
   if (backend === null) {
     const candidate = (await sqlite<boolean>({ action: 'initialize' })) ? 'sqlite' : 'indexeddb';
-    backend = await record(0, 'readwrite', (bound, store) => {
-      if (bound !== null) return bound;
-      store.put(candidate, 0);
-      return candidate;
+    backend = await transaction<string>(0, 'readwrite', (bound, store, done) => {
+      if (bound === null) store.put(candidate, 0);
+      done(bound ?? candidate);
     });
   }
   if (backend === 'sqlite') {
     db.close();
-    return persistence(
-      () => sqlite({ action: 'read' }),
-      (expected, next, remove) => sqlite({ action: 'swap', expected, next, remove }),
-    );
+    return persistence(sqlite);
   }
   if (backend !== 'indexeddb') throw new Error('Unsupported Vault storage format.');
-  function readRows() {
-    return new Promise<Snapshot['records']>((resolve, reject) => {
-      const transaction = db.transaction(records, 'readonly');
+  return persistence((query) =>
+    transaction(manifestSlot, query.action === 'swap' ? 'readwrite' : 'readonly', (current, store, done) => {
+      if (query.action === 'manifest') return done(current);
+      if (query.action === 'swap') {
+        if (current !== query.expected) return done(false);
+        for (const prefix of query.clearPrefixes) {
+          if (!prefix) {
+            store.clear();
+            store.put('indexeddb', 0);
+            break;
+          }
+          store.delete(range(prefix));
+        }
+        for (const key of query.remove) store.delete(key);
+        for (const [key, value] of query.next.records) store.put(value, key);
+        store.put(query.next.manifest, manifestSlot);
+        return done(true);
+      }
+      if (current !== query.expected) throw Error('Vault changed during the read.');
+      if (query.action === 'count') {
+        const count = query.prefix ? store.count(range(query.prefix)) : store.count();
+        // Include stray rows when checking the total. Only the pin and manifest are metadata.
+        count.onsuccess = () => done(query.prefix ? count.result : count.result - 2);
+        return;
+      }
       const rows: Snapshot['records'] = [];
-      // Iterate the string keys in one transaction, excluding the numeric backend pin.
-      const cursor = transaction.objectStore(records).openCursor(IDBKeyRange.lowerBound(''));
+      done(rows);
+      if (query.action === 'get') {
+        for (const key of query.keys) {
+          const read = store.get(key);
+          read.onsuccess = () => {
+            if (read.result !== undefined) rows.push([key, read.result]);
+          };
+        }
+        return;
+      }
+      if (query.reverse && query.after === (query.prefix || 'c/')) return;
+      const interval = range(query.prefix, query.after, query.reverse);
+      const direction = query.reverse ? 'prev' : 'next';
+      const cursor = query.keysOnly ? store.openKeyCursor(interval, direction) : store.openCursor(interval, direction);
       cursor.onsuccess = () => {
         const row = cursor.result;
         if (!row) return;
-        if (typeof row.key !== 'string') {
-          transaction.abort();
-          return;
-        }
-        rows.push([row.key, row.value]);
-        row.continue();
+        rows.push([row.key as string, query.keysOnly ? '' : (row as IDBCursorWithValue).value]);
+        if (rows.length < query.limit) row.continue();
       };
-      transaction.oncomplete = () => resolve(rows);
-      transaction.onabort = () => reject(transaction.error ?? new Error('Could not read local vault storage.'));
-    });
-  }
-  return persistence(readRows, (expected, next, remove) =>
-    record(manifestSlot, 'readwrite', (current, store) => {
-      if (current !== expected) return false;
-      for (const key of remove) store.delete(key);
-      for (const [key, value] of next.records) store.put(value, key);
-      store.put(next.manifest, manifestSlot);
-      return true;
     }),
   );
 }
@@ -206,10 +238,14 @@ export async function platform(): Promise<Platform> {
   const core = custody((request) => native('vault_request', { request }));
   await core.lock();
   return {
-    ...persistence(
-      () => native('vault_read'),
-      (expected, { manifest, records }, remove) => native('vault_swap', { expected, manifest, records, remove }),
-    ),
+    ...persistence((query) => {
+      if (query.action === 'swap') {
+        const { expected, next, remove, clearPrefixes } = query;
+        return native('vault_swap', { expected, ...next, remove, clearPrefixes });
+      }
+      const { action, ...args } = query;
+      return native('vault_' + action, args);
+    }),
     ...core,
   };
 }

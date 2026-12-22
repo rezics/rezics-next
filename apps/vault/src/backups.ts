@@ -64,15 +64,23 @@ export const startBackups: StartBackups = (client, update) => {
 
   async function write(chosen: Plan) {
     publish();
-    let reason: NonNullable<Plan['failure']>['reason'] = 'archive';
+    let reason: NonNullable<Plan['failure']>['reason'] = 'write';
+    async function* archive() {
+      try {
+        for await (const chunk of client.backup()) {
+          if (!current() || suspended) throw Error('Backup interrupted.');
+          yield chunk;
+        }
+      } catch (error) {
+        reason = 'archive';
+        throw error;
+      }
+    }
     try {
-      const archive = await client.backup();
-      if (!current() || suspended) return;
-      reason = 'write';
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      await folders!.write(chosen, archive, 'rezics-vault-' + stamp + '-' + crypto.randomUUID() + '.json');
+      await folders!.write(chosen, archive(), 'rezics-vault-' + stamp + '-' + crypto.randomUUID() + '.json');
     } catch (error) {
-      if (!current()) return;
+      if (!current() || suspended) return;
       if (error === 'backup-permission' || (error instanceof DOMException && error.name === 'NotAllowedError'))
         reason = 'permission';
       await save({ ...chosen, failure: { at: Date.now(), reason } });

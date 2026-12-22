@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Clock3,
@@ -24,6 +24,8 @@ import { Autofill } from './autofill';
 import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
+import { AuthenticatorPage } from './authenticator-page';
+import { liveFolder } from './folders';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
 import { WaitingForDevice } from './trusted';
@@ -33,7 +35,7 @@ import { group } from './model';
 import { access, automatic, items, syncLabel, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
-export type Page = Filter | 'history' | 'access' | 'settings' | 'workspace';
+export type Page = Filter | 'totp' | 'history' | 'access' | 'settings' | 'workspace';
 type Created = { id: string; code: string };
 
 function NewVault({ recover, close, done }: { recover: boolean; close: () => void; done: (created: Created) => void }) {
@@ -61,38 +63,71 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
   );
 }
 
-function Manager({ state, initialPage, backups }: { state: State; initialPage: Page; backups?: StartBackups }) {
+type SessionOptions = { initialPage?: Page; backups?: StartBackups; routing?: boolean };
+function Manager({ state, initialPage = 'all', backups, routing }: SessionOptions & { state: State }) {
   const client = useClient();
   const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
   useEffect(() => backups?.(client, setBackup), [client, backups, state.device]);
   const [vault, setVault] = useState('');
+  const [codeFolder, setCodeFolder] = useState<string>();
   const [create, setCreate] = useState<'new' | 'recover'>();
   const direction = state.delegation ? undefined : workspaceDirection();
-  const [page, setPage] = useState<Page>(direction ? 'workspace' : initialPage);
+  const [page, navigate] = useState<Page>(() =>
+    direction ? 'workspace' : routing && location.hash === '#authenticator' ? 'totp' : initialPage,
+  );
+  useEffect(() => {
+    if (!routing) return;
+    const follow = () => {
+      setCodeFolder(undefined);
+      navigate(
+        !state.delegation && workspaceDirection()
+          ? 'workspace'
+          : location.hash === '#authenticator'
+            ? 'totp'
+            : location.hash === '#account'
+              ? 'settings'
+              : 'all',
+      );
+    };
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [routing, state.delegation]);
+  function setPage(next: Page) {
+    if (next !== 'totp') setCodeFolder(undefined);
+    if (routing && (next === 'totp') !== (location.hash === '#authenticator')) {
+      const url = new URL(location.href);
+      url.hash = next === 'totp' ? 'authenticator' : next === 'settings' && initialPage === 'settings' ? 'account' : '';
+      window.history.pushState(null, '', url);
+    }
+    navigate(next);
+  }
   const [code, setCode] = useState('');
   const { pending, error, run } = useTask();
   const view = state.vaults.find((v) => v.directory.id === vault) ?? state.vaults[0];
   const profile = state.profileId!;
-  const heads = group(view?.heads ?? []);
-  const folders = [...heads.values()].flatMap((rows) => {
-    const folder = rows.find((row) => !row.deleted && row.value.kind === 'folder');
-    return folder ? [folder] : [];
-  });
+  const heads = useMemo(() => group(view?.heads ?? []), [view?.heads]);
+  const folder = page.startsWith('folder:') ? liveFolder(heads.get(page.slice(7))) : undefined;
+  const roots = [...heads.values()]
+    .map(liveFolder)
+    .filter((row) => row && !row.value.folder)
+    .sort((a, b) => a!.value.title.localeCompare(b!.value.title))
+    .slice(0, 6);
   const conflicts = [...heads.values()].filter((rows) => rows.length > 1).length;
   const owner = !!view && view.directory.owner === profile;
   const nav: { id: Page; title: string; icon: typeof KeyRound }[] = [
     { id: 'all', title: items.all, icon: KeyRound },
-    { id: 'totp', title: items.otp, icon: Clock3 },
+    { id: 'folders', title: items.folders, icon: FolderOpen },
     { id: 'conflicts', title: items.conflicts + (conflicts ? ' · ' + conflicts : ''), icon: GitMerge },
     { id: 'trash', title: items.trash, icon: Trash2 },
     { id: 'history', title: timeline.history, icon: Timeline },
-    { id: 'folders', title: items.folders, icon: FolderOpen },
   ];
-  if (owner) nav.splice(5, 0, { id: 'access', title: access.manage, icon: Users });
-  for (const f of folders) nav.push({ id: `folder:${f.item}`, title: f.value.title, icon: Folder });
+  if (owner) nav.push({ id: 'access', title: access.manage, icon: Users });
   if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
   const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
-  const active = page === 'settings' ? page : current.id;
+  const active: Page = page === 'settings' || page === 'totp' || folder ? page : current.id;
+  function openFolder(item?: string) {
+    setPage(item ? `folder:${item}` : 'folders');
+  }
   function switchVault(id: string) {
     setVault(id);
     if (active !== 'workspace') setPage('all');
@@ -103,7 +138,7 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
       <header className="border-b px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Brand />
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
             {!!state.unsent && (
               <Button variant="outline" onClick={() => setCreate('recover')}>
                 {text.recoverUnsent}
@@ -143,9 +178,9 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
             >
               <Settings2 />
             </Button>
-            <Button variant="outline" className="ui-control" onClick={() => void client.lock()}>
+            <Button variant="outline" className="ui-control max-sm:px-2" onClick={() => void client.lock()}>
               <LockKeyhole />
-              {text.lock}
+              <span className="max-sm:sr-only">{text.lock}</span>
             </Button>
           </div>
         </div>
@@ -183,9 +218,42 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
         <Autofill state={state} />
       </header>
-      <div className="grid min-h-0 min-w-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <aside className="min-w-0 border-b bg-muted/40 p-3 lg:overflow-y-auto lg:border-r lg:border-b-0">
-          <div className="flex items-center gap-2">
+      <div className="grid min-h-0 min-w-0 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+        <aside className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-2 lg:block lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4">
+          {view && (
+            <>
+              <Button
+                variant={active === 'totp' ? 'secondary' : 'ghost'}
+                className="ui-control hidden min-w-0 w-full justify-start gap-3 rounded-lg text-left lg:flex"
+                aria-current={active === 'totp' ? 'page' : undefined}
+                onClick={() => setPage('totp')}
+              >
+                <Clock3 className="text-brand" />
+                {items.otp}
+              </Button>
+              <NativeSelect
+                className="min-w-0 flex-1 lg:hidden"
+                aria-label={text.section}
+                value={folder ? 'folders' : active}
+                onChange={(event) => setPage(event.target.value as Page)}
+              >
+                <option value="totp">{items.otp}</option>
+                {nav.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+                <option value="settings">{text.settings}</option>
+              </NativeSelect>
+            </>
+          )}
+          <div
+            className={
+              active === 'totp'
+                ? 'mt-3 hidden items-center gap-2 border-t pt-4 lg:flex'
+                : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
+            }
+          >
             {view && (
               <NativeSelect
                 aria-label={text.vault}
@@ -212,38 +280,54 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
             </Button>
           </div>
           {view && (
-            <nav aria-label={text.section} className="mt-3">
-              <NativeSelect
-                className="w-full lg:hidden"
-                aria-label={text.section}
-                value={active}
-                onChange={(event) => setPage(event.target.value as Page)}
+            <nav aria-label={text.section}>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="ui-touch-target lg:hidden"
+                aria-label={active === 'totp' ? items.all : items.otp}
+                title={active === 'totp' ? items.all : items.otp}
+                onClick={() => setPage(active === 'totp' ? 'all' : 'totp')}
               >
-                {nav.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-                <option value="settings">{text.settings}</option>
-              </NativeSelect>
-              <div className="hidden gap-1 lg:grid">
+                {active === 'totp' ? <KeyRound /> : <Clock3 className="text-brand" />}
+              </Button>
+              <div className="mt-3 hidden gap-1 lg:grid">
                 {nav.map(({ id, title, icon: Icon }) => (
                   <Button
                     key={id}
                     variant={active === id ? 'secondary' : 'ghost'}
                     aria-current={active === id ? 'page' : undefined}
-                    className="ui-control min-w-0 justify-start rounded-md text-left"
+                    className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
                     onClick={() => setPage(id)}
                   >
-                    <Icon className={id.startsWith('folder:') ? 'ml-3' : undefined} />
+                    <Icon />
                     <span className="truncate">{title}</span>
                   </Button>
                 ))}
+                {!!roots.length && (
+                  <div className="mt-3 grid gap-1 border-t pt-3">
+                    {roots.map(
+                      (entry) =>
+                        entry && (
+                          <Button
+                            key={entry.item}
+                            variant={entry.item === folder?.item ? 'secondary' : 'ghost'}
+                            className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
+                            aria-current={entry.item === folder?.item ? 'page' : undefined}
+                            onClick={() => openFolder(entry.item)}
+                          >
+                            <Folder className="text-muted-foreground" />
+                            <span className="truncate">{entry.value.title}</span>
+                          </Button>
+                        ),
+                    )}
+                  </div>
+                )}
               </div>
             </nav>
           )}
         </aside>
-        <main key={view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
+        <main key={active === 'totp' ? active : view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
           {active === 'settings' ? (
             <Settings state={state} openVault={switchVault} backupStatus={backup} />
           ) : !view && state.signedIn && !state.lastSync ? (
@@ -274,14 +358,45 @@ function Manager({ state, initialPage, backups }: { state: State; initialPage: P
                 </Button>
               }
             />
+          ) : active === 'totp' ? (
+            <AuthenticatorPage
+              initialFolder={codeFolder}
+              vaults={state.vaults}
+              profile={profile}
+              preferred={view.directory.id}
+            />
           ) : active === 'workspace' ? (
-            direction && <BrowserWorkspace view={view} profile={profile} direction={direction} close={() => setPage('all')} />
+            direction && (
+              <BrowserWorkspace
+                key={view.directory.id + '/' + view.directory.epoch + '/' + direction}
+                view={view}
+                profile={profile}
+                direction={direction}
+                close={() => setPage('all')}
+              />
+            )
           ) : active === 'history' ? (
-            <History view={view} profile={profile} devices={state.devices} />
+            <History
+              key={view.directory.id + '/' + view.directory.epoch}
+              view={view}
+              profile={profile}
+              devices={state.devices}
+            />
           ) : active === 'access' ? (
             <Access view={view} connected={state.signedIn} />
           ) : (
-            <Browse key={active} filter={active} view={view} profile={profile} title={current.title} />
+            <Browse
+              key={active}
+              filter={active}
+              view={view}
+              profile={profile}
+              title={folder?.value.title ?? current.title}
+              openFolder={openFolder}
+              showCodes={(folder) => {
+                setCodeFolder(view.directory.id + '/' + folder);
+                setPage('totp');
+              }}
+            />
           )}
         </main>
       </div>
@@ -359,7 +474,7 @@ function useIdleLock(client: Client, locked: boolean) {
   }, [client, locked]);
 }
 
-export function Session({ initialPage = 'all', backups }: { initialPage?: Page; backups?: StartBackups }) {
+export function Session(options: SessionOptions) {
   const client = useClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [recovery, setRecovery] = useState('');
@@ -380,5 +495,5 @@ export function Session({ initialPage = 'all', backups }: { initialPage?: Page; 
       />
     );
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;
-  return <Manager key={state.profileId} state={state} initialPage={initialPage} backups={backups} />;
+  return <Manager key={state.profileId} state={state} {...options} />;
 }

@@ -1,13 +1,21 @@
 use crate::{Response, Shared, Storage, blocking};
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
+use serde::de::{Deserializer, Error, IgnoredAny, SeqAccess, Visitor};
 #[cfg(desktop)]
 use std::path::PathBuf;
-use std::{io::Write, sync::Mutex};
+use std::{
+    io::{self, BufReader, Seek, Write},
+    sync::{Arc, Mutex},
+};
 use tauri::{Manager, State};
-#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 #[cfg(mobile)]
 use tauri_plugin_vault_folders as mobile;
+
+#[cfg(desktop)]
+type ExportFile = std::fs::File;
+#[cfg(mobile)]
+type ExportFile = tempfile::NamedTempFile;
 
 const SETTINGS: &str = "Could not save the backup settings.";
 const WRITE: &str = "Could not save the encrypted backup.";
@@ -137,7 +145,7 @@ pub async fn vault_set_backup_plan(
                 .execute(
                     "INSERT OR REPLACE INTO backup_folder (device, path, plan)
                  SELECT ?1, ?2, ?3 FROM vault_records
-                 WHERE slot = 'manifest' AND json_extract(record, '$.device') = ?1",
+                 WHERE slot = 'manifest' AND json_extract(record, '$.disk.device') = ?1",
                     params![device, folder, plan],
                 )
                 .map_err(|_| SETTINGS)?;
@@ -174,26 +182,104 @@ pub async fn vault_set_backup_plan(
     .await
 }
 
+// An unfinished export is private to this webview. Closing its resource also
+// deletes the temporary file if generating the next chunk failed.
+struct Staged(Mutex<ExportFile>);
+impl tauri::Resource for Staged {}
+
+#[tauri::command]
+pub async fn vault_begin_backup(view: tauri::Webview) -> Response<tauri::ResourceId> {
+    let cache = view.path().app_cache_dir().map_err(|_| WRITE)?;
+    let file = tauri::async_runtime::spawn_blocking(move || {
+        std::fs::create_dir_all(&cache)?;
+        #[cfg(desktop)]
+        {
+            tempfile::tempfile_in(cache)
+        }
+        #[cfg(mobile)]
+        {
+            // The native provider bridge needs the path of a private cache file.
+            tempfile::Builder::new()
+                .prefix("vault-export-")
+                .tempfile_in(cache)
+        }
+    })
+    .await
+    .map_err(|_| WRITE)?
+    .map_err(|_| WRITE)?;
+    Ok(view.resources_table().add(Staged(Mutex::new(file))))
+}
+
 #[tauri::command]
 pub async fn vault_write_backup(
-    _app: tauri::AppHandle,
-    state: State<'_, Shared<Storage>>,
-    device: String,
-    expected: String,
-    archive: String,
-    name: String,
+    view: tauri::Webview,
+    rid: tauri::ResourceId,
+    chunk: String,
 ) -> Response<()> {
-    let folder: String = blocking(state, move |db| {
-        db.0.query_row(
-            "SELECT path FROM backup_folder WHERE device = ?1 AND plan = ?2",
-            params![device, expected],
-            |row| row.get(0),
-        )
-        .map_err(|_| SETTINGS)
-    })
-    .await?;
-    // A disconnected share must never block vault edits or locking.
+    let file = view
+        .resources_table()
+        .get::<Staged>(rid)
+        .map_err(|_| WRITE)?;
     tauri::async_runtime::spawn_blocking(move || {
+        file.0
+            .lock()
+            .map_err(|_| WRITE)?
+            .write_all(chunk.as_bytes())
+            .map_err(|_| WRITE)
+    })
+    .await
+    .map_err(|_| WRITE)?
+}
+
+// Check the envelope before publishing without retaining the records. The
+// portable archive reader verifies its MAC and authenticates each ciphertext.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Archive {
+    format: String,
+    #[serde(rename = "records", deserialize_with = "records")]
+    _records: (),
+    mac: String,
+}
+
+fn records<'de, D: Deserializer<'de>>(input: D) -> Result<(), D::Error> {
+    struct Records;
+    impl<'de> Visitor<'de> for Records {
+        type Value = ();
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Vault archive records")
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut rows: A) -> Result<(), A::Error> {
+            let first = rows.next_element::<(String, IgnoredAny)>()?;
+            if !first.is_some_and(|(kind, _)| kind == "profile") {
+                return Err(A::Error::custom("Missing backup profile."));
+            }
+            while rows.next_element::<IgnoredAny>()?.is_some() {}
+            Ok(())
+        }
+    }
+    input.deserialize_seq(Records)
+}
+
+#[tauri::command]
+pub async fn vault_finish_backup(
+    view: tauri::Webview,
+    state: State<'_, Shared<Storage>>,
+    rid: tauri::ResourceId,
+    target: Option<(String, String, String)>,
+) -> Response<()> {
+    let staged = view
+        .resources_table()
+        .take::<Staged>(rid)
+        .map_err(|_| WRITE)?;
+    let mut file = Arc::try_unwrap(staged)
+        .map_err(|_| WRITE)?
+        .0
+        .into_inner()
+        .map_err(|_| WRITE)?;
+    let destination = if let Some((device, expected, name)) = target {
         let stem = name
             .strip_prefix("rezics-vault-")
             .and_then(|s| s.strip_suffix(".json"))
@@ -201,31 +287,66 @@ pub async fn vault_write_backup(
         if stem.is_empty() || !stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
             return Err(WRITE);
         }
-        let data: serde_json::Value = serde_json::from_str(&archive).map_err(|_| WRITE)?;
-        if data["format"] != "rezics-vault-v1"
-            || !data["payload"].is_string()
-            || !data["mac"].is_string()
-        {
+        let folder: String = blocking(state, move |db| {
+            db.0.query_row(
+                "SELECT path FROM backup_folder WHERE device = ?1 AND plan = ?2",
+                params![device, expected],
+                |row| row.get(0),
+            )
+            .map_err(|_| SETTINGS)
+        })
+        .await?;
+        Some((folder, name))
+    } else {
+        None
+    };
+    let app = view.app_handle().clone();
+    // Never hold a database lock while waiting on a dialog, share or provider.
+    tauri::async_runtime::spawn_blocking(move || {
+        file.rewind().map_err(|_| WRITE)?;
+        let data: Archive =
+            serde_json::from_reader(BufReader::new(&mut file)).map_err(|_| WRITE)?;
+        if data.format != "rezics-vault-v2" || data.mac.is_empty() {
             return Err(WRITE);
         }
-        drop(data);
+        file.rewind().map_err(|_| WRITE)?;
+        if let Some((folder, name)) = destination {
+            #[cfg(mobile)]
+            return mobile::write(&app, &folder, &name, file.path());
+            #[cfg(desktop)]
+            {
+                let folder = PathBuf::from(folder);
+                if folder.canonicalize().map_err(|_| WRITE)? != folder {
+                    return Err(WRITE);
+                }
+                return publish(folder.join(name), file, false);
+            }
+        }
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_file_name("rezics-vault.json")
+            .add_filter("Encrypted backup", &["json"])
+            .blocking_save_file()
+        else {
+            return Ok(());
+        };
         #[cfg(desktop)]
         {
-            publish(folder, name, &archive)
+            publish(path.into_path().map_err(|_| WRITE)?, file, true)
         }
         #[cfg(mobile)]
         {
-            // Avoid copying a potentially large archive through the mobile JSON bridge.
-            // The native module accepts only a temporary encrypted file in our private cache.
-            let cache = _app.path().app_cache_dir().map_err(|_| WRITE)?;
-            std::fs::create_dir_all(&cache).map_err(|_| WRITE)?;
-            let mut file = tempfile::Builder::new()
-                .prefix("vault-export-")
-                .tempfile_in(cache)
-                .map_err(|_| WRITE)?;
-            file.write_all(archive.as_bytes()).map_err(|_| WRITE)?;
-            drop(archive);
-            mobile::write(&_app, &folder, &name, file.path())
+            use tauri_plugin_fs::{FsExt, OpenOptions};
+            let mut options = OpenOptions::new();
+            options.read(false).create(true).write(true).truncate(true);
+            let result = app.fs().open(path.clone(), options).and_then(|mut output| {
+                io::copy(&mut file, &mut output)?;
+                output.flush()
+            });
+            #[cfg(target_os = "ios")]
+            let _ = app.fs().stop_accessing_security_scoped_resource(path);
+            result.map_err(|_| WRITE)
         }
     })
     .await
@@ -233,22 +354,22 @@ pub async fn vault_write_backup(
 }
 
 #[cfg(desktop)]
-fn publish(folder: String, name: String, archive: &str) -> Response<()> {
-    let folder = PathBuf::from(folder);
-    if folder.canonicalize().map_err(|_| WRITE)? != folder {
-        return Err(WRITE);
-    }
+fn publish(path: PathBuf, mut archive: ExportFile, overwrite: bool) -> Response<()> {
+    let folder = path.parent().ok_or(WRITE)?;
     let mut file = tempfile::Builder::new()
         .prefix(".rezics-")
         .suffix(".part")
-        .tempfile_in(&folder)
+        .tempfile_in(folder)
         .map_err(|_| WRITE)?;
-    file.write_all(archive.as_bytes()).map_err(|_| WRITE)?;
+    io::copy(&mut archive, &mut file).map_err(|_| WRITE)?;
     file.as_file().sync_all().map_err(|_| WRITE)?;
-    file.persist_noclobber(folder.join(name))
-        .map_err(|_| WRITE)?;
+    if overwrite {
+        file.persist(&path).map_err(|_| WRITE)?;
+    } else {
+        file.persist_noclobber(&path).map_err(|_| WRITE)?;
+    }
     #[cfg(unix)]
-    std::fs::File::open(&folder)
+    std::fs::File::open(folder)
         .and_then(|dir| dir.sync_all())
         .map_err(|_| WRITE)?;
     Ok(())

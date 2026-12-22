@@ -6,6 +6,10 @@ import { fixture } from './fixture.mjs';
 // directory at the picker boundary. The browser still stores the handle and commits real files.
 function picker() {
   const folder = 'Private backups';
+  window.showSaveFilePicker = async ({ suggestedName }) => {
+    if (!navigator.userActivation.isActive) throw Error('The save picker needs a user gesture.');
+    return (await navigator.storage.getDirectory()).getFileHandle(suggestedName, { create: true });
+  };
   window.showDirectoryPicker = async () => {
     localStorage.picks = String(Number(localStorage.picks ?? 0) + 1);
     if (!navigator.userActivation.isActive) throw Error('Unexpected picker without a click.');
@@ -32,6 +36,14 @@ function picker() {
     if (this.name.startsWith('rezics-vault-') && localStorage.full) {
       stream.close = async () => {
         throw new DOMException('Full', 'QuotaExceededError');
+      };
+    }
+    if (this.name === 'rezics-vault.json' && localStorage.corrupt) {
+      // A provider reports success but changes a byte without changing file size.
+      const close = stream.close.bind(stream);
+      stream.close = async () => {
+        await stream.write({ type: 'write', position: 0, data: 'X' });
+        await close();
       };
     }
     return stream;
@@ -62,6 +74,21 @@ await fixture(async ({ browser, url }) => {
   const first = await copies(page);
   assert.equal(first.length, 1);
   assert.ok(![title, secret, pass].some((value) => first[0][1].includes(value)));
+
+  // An explicit save uses its own picker, checks the actual bytes and can retry
+  // the same destination without changing the scheduled folder.
+  await page.evaluate(() => (localStorage.corrupt = 'yes'));
+  await click(page, 'Export backup');
+  await page.getByRole('alert').filter({ hasText: 'Incomplete backup' }).waitFor();
+  await page.evaluate(() => delete localStorage.corrupt);
+  await click(page, 'Export backup');
+  await button(page, 'Export backup').and(page.locator(':enabled')).waitFor();
+  const manual = await page.evaluate(async () => {
+    const handle = await (await navigator.storage.getDirectory()).getFileHandle('rezics-vault.json');
+    return (await handle.getFile()).text();
+  });
+  assert.deepEqual(JSON.parse(manual), JSON.parse(first[0][1]));
+  assert.deepEqual(await copies(page), first);
 
   // Canceling a change must leave the original destination scheduled.
   await page.evaluate(() => (localStorage.cancel = 'yes'));

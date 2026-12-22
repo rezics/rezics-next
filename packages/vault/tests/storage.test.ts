@@ -1,73 +1,43 @@
 import { expect, test } from 'bun:test';
-import { Store, fresh, type Replica } from '../src/storage';
-import type { Snapshot } from '../src/ports';
+import { Store, fresh, log, root, position } from '../src/storage';
+import { storage } from './memory';
 
-function storage() {
-  let manifest: string | null = null;
-  const blocks = new Map<string, string>();
-  const patches: Snapshot[] = [];
-  const host = {
-    async read() {
-      return manifest === null ? null : { manifest, records: Array.from(blocks.entries()).reverse() };
-    },
-    async swap(expected: string | null, next: Snapshot, remove: string[]) {
-      if (expected !== manifest) return false;
-      manifest = next.manifest;
-      patches.push(next);
-      for (const key of remove) blocks.delete(key);
-      for (const [key, body] of next.records) blocks.set(key, body);
-      return true;
-    },
-  };
-  return { host, patches, blocks };
-}
-test('a receipt moves only that pending batch, including across a competing tab and a restart', async () => {
-  const { host, patches, blocks } = storage();
+const actor = crypto.randomUUID(),
+  device = crypto.randomUUID(),
+  vault = crypto.randomUUID();
+const directory = { id: vault, owner: actor, epoch: 1, head: 3, members: [], destroyKey: '' };
+const original = { id: crypto.randomUUID(), seq: 3, actor, device, recorded: '', created: '', revisions: [] };
+
+test('opening a ledger checks missing rows without loading history or pending payloads', async () => {
+  const { host, blocks, reads } = storage();
   const a = new Store(host),
-    b = new Store(host);
-  const device = crypto.randomUUID(),
-    actor = crypto.randomUUID();
-  const first = { id: crypto.randomUUID(), created: '2026-01-01T00:00:00.000Z', revisions: [] };
-  const commit = { ...first, recorded: first.created, seq: 3, actor, device };
-  const second = { ...first, id: crypto.randomUUID() };
-  const third = { ...first, id: crypto.randomUUID() };
-  const r: Replica = {
-    published: true,
-    directory: { id: crypto.randomUUID(), owner: actor, members: [], epoch: 1, head: 3, destroyKey: '' },
-    cursor: 3,
-    commits: [commit],
-    pending: [second, third],
-  };
+    commits = log(),
+    pending = log();
+  await a.reader().append(commits, [original]);
+  await a.reader().append(pending, [{ id: crypto.randomUUID(), created: '', revisions: [] }]);
+  const r = { directory, commits, pending, cursor: 3, published: true };
   await a.put(a.state, { ...fresh(), device, replicas: [r] });
+  const b = new Store(host);
+  reads.length = 0;
   await b.load();
-  const accepted = { ...second, recorded: second.created, seq: 6, actor, device };
-  const updated = {
-    ...r,
-    commits: [commit, accepted],
-    pending: [third],
-    cursor: 6,
-    directory: { ...r.directory, head: 6 },
-  };
-  await a.put(a.state, { ...a.state, replicas: [updated] });
-  expect(patches[1]?.records.map(([, v]) => JSON.parse(v))).toEqual([accepted]);
+  expect(b.state.replicas).toEqual([r]);
+  expect(reads).toEqual([]);
+  const ack = { ...original, id: crypto.randomUUID(), seq: 6 };
+  const next = { ...r, commits: { ...commits, length: 2 }, pending: log(), cursor: 6 };
+  await a.put(a.state, { ...a.state, replicas: [next] }, true, { log: commits, batches: [ack] });
   await expect(b.put(b.state, fresh())).rejects.toThrow('another window');
-  expect(b.state.replicas).toEqual([updated]);
-  const restarted = new Store(host);
-  await restarted.load();
-  expect(restarted.state.replicas).toEqual([updated]);
-  blocks.delete(patches[1]!.records[0]![0]);
+  expect(b.state.replicas).toEqual([next]);
+  expect(await b.reader().batch(next.commits, 2)).toEqual(ack);
+  blocks.delete(root(commits) + 'b/' + position(1));
   await expect(new Store(host).load()).rejects.toThrow('Incomplete');
 });
 
-test('an interrupted access rescan cannot replace live rows or overwrite a competing local edit', async () => {
-  const { host, patches, blocks } = storage();
-  const first = new Store(host);
-  const device = crypto.randomUUID(),
-    actor = crypto.randomUUID();
-  const vault = crypto.randomUUID();
-  const original = { seq: 1, id: crypto.randomUUID(), actor, device, recorded: '', created: '', revisions: [] };
-  const directory = { id: vault, owner: actor, members: [], epoch: 1, head: 1, destroyKey: '' };
-  const live = { published: true, directory, cursor: 1, commits: [original], pending: [] };
+test('interrupted epoch rescan cannot replace live rows or overwrite a competing local edit', async () => {
+  const { host, blocks } = storage();
+  const first = new Store(host),
+    commits = log();
+  await first.reader().append(commits, [original]);
+  const live = { directory, commits, pending: log(), cursor: 3, published: true };
   await first.put(first.state, {
     ...fresh(),
     device,
@@ -77,31 +47,28 @@ test('an interrupted access rescan cannot replace live rows or overwrite a compe
   });
   const tab = new Store(host);
   await tab.load();
+  const r = { ...live, directory: { ...directory, epoch: 2, head: 65 }, cursor: 0, commits: log() };
   const replacement = { ...original, id: crypto.randomUUID() };
-  const updated = { ...directory, epoch: 2, head: 65 };
-  await first.checkpoints(first.state).append(updated, 0, { head: 65, next: 64, epoch: 2, commits: [replacement] });
-  expect(blocks.size).toBe(2);
-  const pending = { id: crypto.randomUUID(), created: '', revisions: [] };
-  await tab.put(tab.state, { ...tab.state, replicas: [{ ...live, pending: [pending] }] });
+  await first.checkpoint(first.state, r, { head: 65, next: 64, epoch: 2, commits: [replacement] });
+  const edit = { id: crypto.randomUUID(), created: '', revisions: [] };
+  const pending = { ...live.pending, length: 1 };
+  await tab.put(tab.state, { ...tab.state, replicas: [{ ...live, pending }] }, false, {
+    log: live.pending,
+    batches: [edit],
+  });
   const resumed = new Store(host);
   await resumed.load();
-  expect(resumed.state.replicas[0]).toEqual({ ...live, pending: [pending] });
-  const part = resumed.checkpoints(resumed.state).resume(vault)!;
+  expect(await resumed.reader().batch(live.commits, 1)).toEqual(original);
+  const part = resumed.resume(vault)!;
   expect(part.cursor).toBe(64);
-  expect(part.commits).toEqual([replacement]);
+  expect(await resumed.reader().batch(part.commits, 1)).toEqual(replacement);
   const last = { ...original, id: crypto.randomUUID(), seq: 65 };
-  await resumed.put(
-    resumed.state,
-    {
-      ...resumed.state,
-      replicas: [{ ...live, directory: updated, cursor: 65, commits: [...part.commits, last], pending: [pending] }],
-    },
-    true,
-  );
-  expect(patches.at(-1)?.records.map(([, body]) => JSON.parse(body))).toEqual([last]);
+  await resumed.checkpoint(resumed.state, r, { head: 65, next: 65, epoch: 2, commits: [last] });
+  await resumed.put(resumed.state, { ...resumed.state, replicas: [{ ...r, pending }] }, true);
   const final = new Store(host);
   await final.load();
   expect(final.resuming).toBe(false);
-  expect(final.state.replicas[0]?.commits).toEqual([replacement, last]);
-  expect(blocks.size).toBe(3);
+  expect(await final.reader().batch(pending, 1)).toEqual(edit);
+  expect(await final.reader().batch(r.commits, 2)).toEqual(last);
+  expect(blocks.has(root(commits) + 'b/' + position(1))).toBe(false);
 });

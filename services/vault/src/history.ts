@@ -8,6 +8,7 @@ import {
   type Revision,
 } from '@rezics/vault/protocol';
 import { audit, directories, lockVault, person, requireThat, verifySignature, type Session } from './store.ts';
+import { discardRevokedUploads, publishObject } from './objects.ts';
 
 function exactSet(expected: Set<string>, supplied: string[]) {
   return expected.size === supplied.length && supplied.every((id) => expected.delete(id));
@@ -85,7 +86,10 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
   // Rewrapping for a new access epoch can change envelopes after an acknowledgement was lost.
   const digest = createHash('sha256')
     .update(
-      JSON.stringify([batch.created, revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext])]),
+      JSON.stringify([
+        batch.created,
+        revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext, r.chunks]),
+      ]),
     )
     .digest();
   const existing = await s.tx.first<{ actor: string; digest: Buffer; seq: number }>(
@@ -115,6 +119,7 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     );
   }
   await validateLineage(s, id, revisions);
+  for (const revision of revisions) if (revision.chunks) await publishObject(s, id, revision);
   const inserted = await s.tx.first<{ seq: number; recorded: Date }>(
     `WITH tick AS (
        UPDATE vaults SET head=head+1,
@@ -140,10 +145,11 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
       parents,
     );
   await s.tx.rows(
-    `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext)
+    `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext,chunks)
      SELECT $1,(r->>'id')::uuid,$2,ord,(r->>'item')::uuid,
        ARRAY(SELECT jsonb_array_elements_text(r->'parents')::uuid),
-       (r->>'restoredFrom')::uuid,r->>'ciphertext'
+       (r->>'restoredFrom')::uuid,r->>'ciphertext',
+       CASE WHEN r ? 'chunks' THEN ARRAY(SELECT jsonb_array_elements_text(r->'chunks')) END
      FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS incoming(r,ord)`,
     id,
     seq,
@@ -251,6 +257,7 @@ export async function membership(
     requireThat(removed, 404);
     s.changed.add(recipient);
   }
+  if (removed) await discardRevokedUploads(s, id, recipient);
   await s.tx.rows('UPDATE vaults SET epoch=epoch+1 WHERE id=$1', id);
   await audit(s, id, emergency ? 'emergency-confirm' : grant ? 'grant' : 'revoke', recipient, item);
   return { epoch: v.epoch + 1 };

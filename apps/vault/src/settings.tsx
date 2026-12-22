@@ -11,7 +11,7 @@ import { accountEntry, browserClient, browserSync } from './browser';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
-import { download } from './files';
+import { downloadBackup } from './download';
 import { automatic, security, syncLabel, text } from './messages';
 import type { BackupStatus } from './backups';
 
@@ -257,7 +257,7 @@ export function Settings({
           variant="outline"
           className="justify-self-start"
           disabled={backup.pending}
-          onClick={() => backup.run(async () => download('rezics-vault.json', await client.backup()))}
+          onClick={() => backup.run(async () => downloadBackup(client.backup()))}
         >
           <Download />
           {text.export}

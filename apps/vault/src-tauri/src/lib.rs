@@ -43,10 +43,47 @@ async fn vault_request(state: State<'_, Shared<Vault>>, request: String) -> Resp
     blocking(state, move |vault| vault.execute(request)).await
 }
 
+const READ: &str = "Vault changed or storage is unavailable. Reopen the vault and try again.";
+
 #[tauri::command]
-async fn vault_read(state: State<'_, Shared<Storage>>) -> Response<Records> {
+async fn vault_manifest(state: State<'_, Shared<Storage>>) -> Response<Option<String>> {
+    blocking(state, |db| db.manifest().map_err(|_| READ)).await
+}
+
+#[tauri::command]
+async fn vault_count(
+    state: State<'_, Shared<Storage>>,
+    expected: String,
+    prefix: String,
+) -> Response<i64> {
     blocking(state, move |db| {
-        db.read().map_err(|_| "Could not read local vault storage.")
+        db.count(&expected, &prefix).map_err(|_| READ)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn vault_get(
+    state: State<'_, Shared<Storage>>,
+    expected: String,
+    keys: Vec<String>,
+) -> Response<Records> {
+    blocking(state, move |db| db.get(&expected, &keys).map_err(|_| READ)).await
+}
+
+#[tauri::command]
+async fn vault_scan(
+    state: State<'_, Shared<Storage>>,
+    expected: String,
+    prefix: String,
+    after: String,
+    limit: i64,
+    reverse: bool,
+    keys_only: bool,
+) -> Response<Records> {
+    blocking(state, move |db| {
+        db.scan(&expected, &prefix, &after, limit, reverse, keys_only)
+            .map_err(|_| READ)
     })
     .await
 }
@@ -59,18 +96,17 @@ async fn vault_swap(
     manifest: String,
     records: Records,
     remove: Vec<String>,
+    clear_prefixes: Vec<String>,
 ) -> Response<bool> {
-    if records
-        .iter()
-        .map(|(key, _)| key)
-        .chain(&remove)
-        .any(|key| key.is_empty() || !key.is_ascii() || key.contains('\0') || key == "manifest")
-    {
-        return Err("Invalid vault block identifier.");
-    }
     blocking(state, move |db| {
         let (applied, _removed) = db
-            .swap(expected.as_deref(), &manifest, &records, &remove)
+            .swap(
+                expected.as_deref(),
+                &manifest,
+                &records,
+                &remove,
+                &clear_prefixes,
+            )
             .map_err(|_| "Could not commit the change to local vault storage.")?;
         #[cfg(target_os = "android")]
         if let Some(token) = _removed {
@@ -181,13 +217,18 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             vault_request,
-            vault_read,
+            vault_manifest,
+            vault_scan,
+            vault_count,
+            vault_get,
             vault_swap,
             vault_supports_backup_folders,
             backups::vault_pick_backup_folder,
             backups::vault_backup_plan,
             backups::vault_set_backup_plan,
-            backups::vault_write_backup
+            backups::vault_begin_backup,
+            backups::vault_write_backup,
+            backups::vault_finish_backup
         ])
         .run(tauri::generate_context!())
         .expect("failed to start REZICS Vault");

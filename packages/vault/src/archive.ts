@@ -1,40 +1,206 @@
-import type { Disk } from './storage';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { fresh, incomplete, log, type Disk, type Log, type Reader, type Replica } from './storage';
 import type { Platform } from './ports';
 import { verifyDirectory } from './attestation';
-import { project } from './history';
-import { checksum } from './protocol';
+import { decrypt } from './history';
+import { checksum, type Batch, type Commit, type Directory, type Profile } from './protocol';
+import { chunkKey, readAttachment } from './objects';
 
-export async function backup(host: Platform, disk: Disk) {
-  const { profile, replicas, unsent, passwordChange } = disk;
-  const payload = JSON.stringify({ version: 1, profile, replicas, unsent, passwordChange });
-  return JSON.stringify({
-    format: 'rezics-vault-v1',
-    payload,
-    mac: await host.authenticateArchive(await checksum(payload)),
-  });
+const encode = new TextEncoder();
+const first = '{"format":"rezics-vault-v2","records":[\n';
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+export async function streamDigest(source: AsyncIterable<Uint8Array>) {
+  const hash = sha256.create();
+  for await (const bytes of source) hash.update(bytes);
+  return base64(hash.digest());
 }
-export async function recoverCopy(host: Platform, json: string, password: string, recovery: boolean): Promise<Disk> {
-  const { format, payload, mac } = JSON.parse(json);
-  if (format !== 'rezics-vault-v1' || typeof payload !== 'string' || typeof mac !== 'string')
-    throw Error('Choose a Vault encrypted backup.');
-  const { version, profile, replicas, unsent, passwordChange } = JSON.parse(payload);
-  if (version !== 1 || !profile || !Array.isArray(replicas)) throw Error('Unsupported backup.');
-  await host.unlock(profile, password, recovery);
-  await host.verifyArchive(await checksum(payload), mac);
-  // Authenticate every retained ciphertext before replacing local state.
-  if ((await host.signingKey()) !== profile.signingKey) throw Error('Incorrect signing key.');
-  for (const r of replicas) {
-    await verifyDirectory(host, profile, r.directory);
-    await project(host, profile.id, r, new WeakMap(), true);
-  }
-  for (const group of unsent ?? [])
-    await project(
-      host,
-      profile.id,
-      { directory: group.directory, commits: [], cursor: 0, published: false, pending: group.batches },
-      new WeakMap(),
-      true,
-    );
 
-  return { version, profile, replicas, unsent, passwordChange, device: crypto.randomUUID() };
+async function* batches(reader: Reader, vault: string, kind: string, l: Log) {
+  for await (const batch of reader.batches(l)) {
+    yield JSON.stringify([kind, batch]);
+    for (const revision of batch.revisions) {
+      for (const [i, digest] of (revision.chunks ?? []).entries()) {
+        const data = await reader.get(chunkKey(vault, revision.id, i));
+        if (!data || (await checksum(data)) !== digest) throw incomplete();
+        yield JSON.stringify(['chunk', data]);
+      }
+    }
+  }
+}
+async function* records(reader: Reader) {
+  const { profile, replicas, unsent, passwordChange } = reader.disk;
+  yield JSON.stringify(['profile', { profile, passwordChange }]);
+  for (const { commits, pending, ...replica } of replicas) {
+    yield JSON.stringify(['replica', replica]);
+    yield* batches(reader, replica.directory.id, 'commit', commits);
+    yield* batches(reader, replica.directory.id, 'pending', pending);
+  }
+  for (const group of unsent ?? []) {
+    yield JSON.stringify(['unsent', group.directory]);
+    yield* batches(reader, group.directory.id, 'isolated', group.batches);
+  }
+}
+
+// One JSON array, one record per line, with an authenticated byte-exact prefix.
+// No device, session, enrollment, download prefix or derived index leaves this installation.
+export async function* backup(host: Platform, reader: Reader, check: () => void) {
+  const hash = sha256.create();
+  let previous = first;
+  for await (const record of records(reader)) {
+    check();
+    const line = previous === first ? first : previous + ',\n';
+    hash.update(encode.encode(line));
+    yield line;
+    previous = record;
+  }
+  hash.update(encode.encode(previous + '\n'));
+  yield previous + '\n';
+  check();
+  const mac = await host.authenticateArchive(base64(hash.digest()));
+  check();
+  yield '],"mac":' + JSON.stringify(mac) + '}\n';
+}
+
+async function* lines(file: Blob) {
+  const reader = file
+    .stream()
+    .pipeThrough(new TextDecoderStream('utf-8', { fatal: true }))
+    .getReader();
+  let prefix = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      let start = 0;
+      for (let i = value.indexOf('\n'); i >= 0; i = value.indexOf('\n', start)) {
+        yield prefix + value.slice(start, i + 1);
+        prefix = '';
+        start = i + 1;
+      }
+      prefix += value.slice(start);
+    }
+    if (prefix) throw incomplete();
+  } finally {
+    await reader.cancel();
+  }
+}
+
+async function* archive(file: Blob, host: Platform, password?: string, recovery = false) {
+  const hash = sha256.create();
+  let lineNo = 0,
+    ended = false,
+    comma = true;
+  for await (const line of lines(file)) {
+    if (ended) throw incomplete();
+    if (++lineNo === 1) {
+      if (line !== first) throw Error('Choose a Vault encrypted backup.');
+    } else if (!comma) {
+      if (!line.startsWith('],"mac":')) throw incomplete();
+      const mac = JSON.parse('{"records":[' + line).mac;
+      if (typeof mac !== 'string') throw incomplete();
+      await host.verifyArchive(base64(hash.digest()), mac);
+      ended = true;
+      continue;
+    } else {
+      comma = line.endsWith(',\n');
+      const row = JSON.parse(line.slice(0, comma ? -2 : -1));
+      if (!Array.isArray(row) || row.length !== 2) throw incomplete();
+      if (lineNo === 2) {
+        if (row[0] !== 'profile' || !row[1]?.profile) throw incomplete();
+        const profile: Profile = row[1].profile;
+        if (password !== undefined) await host.unlock(profile, password, recovery);
+        if ((await host.signingKey()) !== profile.signingKey) throw Error('Incorrect signing key.');
+      }
+      yield row as [string, unknown];
+    }
+    hash.update(encode.encode(line));
+  }
+  if (!ended) throw incomplete();
+}
+
+// Authenticate before staging anything, then strictly verify every revision and
+// every attachment before the single manifest switch. A Blob is immutable.
+export async function recoverCopy(
+  host: Platform,
+  reader: Reader,
+  input: string | Blob,
+  password: string,
+  recovery: boolean,
+): Promise<Disk> {
+  const file = typeof input === 'string' ? new Blob([input]) : input;
+  for await (const _ of archive(file, host, password, recovery)) {
+    /* Verify the complete archive first. */
+  }
+  const result = fresh();
+  let current: Replica | undefined;
+  let group: { directory: Directory; batches: Log } | undefined;
+  const stream = archive(file, host);
+  let queue: Batch[] = [],
+    destination: Log | undefined;
+  async function flush() {
+    if (destination && queue.length) await reader.append(destination, queue);
+    queue = [];
+  }
+  let last = 0;
+  for await (const [tag, data] of stream) {
+    if (tag === 'profile' && !result.profile) {
+      const { profile, passwordChange } = data as { profile: Profile; passwordChange?: Disk['passwordChange'] };
+      result.profile = profile;
+      result.passwordChange = passwordChange;
+      continue;
+    }
+    const profile = result.profile!;
+    if (tag === 'replica') {
+      const { directory, published, publishing, cursor } = data as Replica;
+      await verifyDirectory(host, profile, directory);
+      if (!Number.isSafeInteger(cursor) || cursor < 0 || result.replicas.some((r) => r.directory.id === directory.id))
+        throw incomplete();
+      current = { directory, published, publishing, cursor, commits: log(), pending: log() };
+      result.replicas.push(current);
+      last = 0;
+      group = undefined;
+      continue;
+    }
+    if (tag === 'unsent') {
+      group = { directory: data as Directory, batches: log() };
+      (result.unsent ??= []).push(group);
+      current = undefined;
+      continue;
+    }
+    const l =
+      tag === 'commit'
+        ? current?.commits
+        : tag === 'pending'
+          ? current?.pending
+          : tag === 'isolated'
+            ? group?.batches
+            : undefined;
+    const directory = current?.directory ?? group?.directory;
+    if (!l || !directory) throw incomplete();
+    if (l !== destination || queue.length >= 64) await flush();
+    destination = l;
+    const b = data as Batch | Commit;
+    if ('seq' in b) {
+      if (tag !== 'commit' || !Number.isSafeInteger(b.seq) || b.seq <= last || b.seq > current!.cursor)
+        throw incomplete();
+      last = b.seq;
+    } else if (tag === 'commit') throw incomplete();
+    for (const rev of b.revisions) {
+      const e = await decrypt(host, profile.id, directory, b, rev, true);
+      for (const [i, digest] of (rev.chunks ?? []).entries()) {
+        const next = await stream.next();
+        if (next.done || next.value[0] !== 'chunk') throw incomplete();
+        const chunk = next.value[1];
+        if (typeof chunk !== 'string' || (await checksum(chunk)) !== digest) throw incomplete();
+        await reader.objects.put(chunkKey(directory.id, rev.id, i), chunk);
+      }
+      if (e.value.file)
+        for await (const _ of readAttachment(reader.objects, e.value.file)) {
+          /* Authenticate each chunk. */
+        }
+    }
+    queue.push(b);
+  }
+  await flush();
+  return result;
 }

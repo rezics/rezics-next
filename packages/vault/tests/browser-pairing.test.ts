@@ -1,10 +1,11 @@
 import { expect, spyOn, test } from 'bun:test';
 import { connect } from '../src/index';
+import { storage } from './memory';
 import type { Platform } from '../src/ports';
 import { Remote } from '../src/sync';
 
 test('an account switch during device approval releases the device before any profile read or write', async () => {
-  const client = await connect({ read: async () => null } as Platform);
+  const client = await connect(storage().host as Platform);
   const requests: string[] = [];
   const api = spyOn(Remote.prototype, 'request').mockImplementation(async <T>(path: string): Promise<T> => {
     requests.push(path);

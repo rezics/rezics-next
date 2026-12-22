@@ -31,16 +31,51 @@ access epoch before resuming. A changed grant or erasure starts a new scan. Disc
 clears its download progress.
 
 A stale writer reloads the winning version and must review its edit. Sequence gaps can represent
-hidden commits. A missing local record stops loading. Opening a profile still loads all records into
-memory, including encrypted attachments. An unlocked view can contain the full readable history.
+hidden commits. Missing canonical rows stop loading. Verify record counts against the manifest on
+open. Keep separate indexes for delivered history and unpublished edits, including offline-only vaults.
+Store each verified summary under a local profile key bound to its log and revision. A local edit
+commits the batch, index changes and manifest together. After a download, verify new revisions
+in pages on unlock and checkpoint the derived index. Rebuild an incomplete index from the encrypted
+log. Exclude indexes from exports.
 
-History covers complete item contents, relationships, folders and trash. A commit selection keeps its
+Keep current titles, usernames, URLs, relationships and code settings available for offline search.
+Opening a previously indexed vault reads those summaries without opening historical batches or
+attachment bodies. Memory for browsing grows with current items and unresolved branches. Load full
+values for selected versions and visible codes on demand. Locking discards the summaries and open
+views and invalidates outstanding reads.
+
+### Folders and Authenticator
+
+Folders are ordinary versioned items. Keep parent links inside a vault, reject moves into descendants
+and require users to move children before deleting a folder. Retain access to visible items when a
+share omits its parent or concurrent moves create a cycle. Browse the folder library or open a
+folder to see its immediate children. A folder’s code count also includes its descendants.
+
+Open Authenticator directly with `#authenticator`. The address carries no item, account or folder
+identifiers. Show current standalone TOTP records and codes attached to other items across every
+readable vault. Exclude trash, erased values and unverified revisions. Distinguish conflicts,
+same-name accounts and same-name folders by version and path. Search and filter offline. Keep a
+code with its source item when moving, editing or sharing it. Only the visible page needs setup
+keys. Hiding the codes drops them. Opening a login from the grid also requires its full details.
+
+### History and attachments
+
+History covers complete item contents, relationships, folders and trash. List 50 batches per page.
+Use local delivery positions to index the set of live branches between successive edits to an item.
+Resolve each selected point against the accepted prefix and any applicable pending edits. Invalid
+edges cannot hide a verified parent. Erased markers keep their edges. A commit selection keeps its
 identity across sync. A time selection keeps its cutoff. Pending edits use their local creation time
 until the server assigns a recorded time. Review changes and restore by adding a new batch.
 Current authorization, revocation, spent recovery codes, external validity and destruction always
 prevail. A new member gets current and future contents
 by default. Sharing history is a separate choice. No credential, title, URL or relationship is needed
 in server plaintext. Item identities, recipient keys, timing and traffic sizes are observable metadata.
+
+Keep attached files available offline as separate encrypted 256 KiB chunks. Each file revision gets
+a fresh key. Authenticate the vault, item, revision, file ID, length and chunk position. Bind the
+ordered ciphertext digests to the signed revision. Verify downloaded ciphertext even while locked.
+Resume missing parts independently and publish the complete object with its commit. Access follows
+the revision envelope. Re-encrypt a restored file so erasing the earlier version leaves it readable.
 
 The owner's separate destruction authorization binds the exact operation. Normal editing or account
 recovery cannot grant it. A restored service must reconcile destruction before admission. Copies already
@@ -150,8 +185,9 @@ revision through a parent or restore source stay with it. Unrelated batches cont
 Recover them into a new private vault. Each retained edit becomes an independent item for review.
 References to inaccessible source items can remain unresolved.
 
-Export a protected copy outside the app. Import verifies the archive and its contents on an empty
-device before changing storage. The archive includes encrypted content, version history, unsent work
+Export a protected copy outside the app. The v2 JSON archive streams batches and encrypted chunks
+one record at a time. Import on an empty device authenticates the full archive before staging records,
+then verifies each revision and attachment before promoting the copy in one transaction. The archive includes encrypted content, version history, unsent work
 and visible sharing metadata. A restore assigns a fresh device identity. The Android
 [backup rules](https://developer.android.com/identity/data/autobackup) disable automatic backup and
 exclude private app data from phone transfers to keep the paired device identity and its upload

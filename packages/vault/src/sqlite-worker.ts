@@ -1,13 +1,11 @@
 import type { Database, SAHPoolUtil } from '@sqlite.org/sqlite-wasm';
-import type { Snapshot } from './ports';
+import { bounds, type Query } from './records';
 
-export type StorageRequest =
-  | { action: 'initialize' }
-  | { action: 'read' }
-  | { action: 'swap'; expected: string | null; next: Snapshot; remove: string[] };
+export type StorageRequest = { action: 'initialize' } | Query;
 
 const file = '/vault.sqlite3';
 let pool: SAHPoolUtil | undefined;
+class StaleRead extends Error {}
 
 function apply(db: Database, request: StorageRequest) {
   db.exec('PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;');
@@ -15,18 +13,53 @@ function apply(db: Database, request: StorageRequest) {
     db.exec('CREATE TABLE IF NOT EXISTS vault_records (slot TEXT PRIMARY KEY NOT NULL, record TEXT NOT NULL) STRICT');
     return true;
   }
-  if (request.action === 'read') {
-    // A single SELECT reads the manifest and all its blocks from the same snapshot.
-    return db.selectArrays('SELECT slot, record FROM vault_records');
-  }
-  const { expected, next, remove } = request;
-  return db.transaction('IMMEDIATE', () => {
+  return db.transaction(request.action === 'swap' ? 'IMMEDIATE' : 'DEFERRED', () => {
     const current = db.selectValue("SELECT record FROM vault_records WHERE slot = 'manifest'") ?? null;
-    if (current !== expected) return false;
-    if (remove.length) {
+    if (current === null && db.selectValue('SELECT 1 FROM vault_records LIMIT 1'))
+      throw Error('Missing local vault manifest.');
+    if (request.action === 'manifest') return current;
+    if (current !== request.expected) {
+      if (request.action === 'swap') return false;
+      throw new StaleRead();
+    }
+    if (request.action === 'count') {
+      if (!request.prefix) return db.selectValue('SELECT count(*) - 1 FROM vault_records');
+      const { lower, upper } = bounds(request.prefix);
+      return db.selectValue('SELECT count(*) FROM vault_records WHERE slot >= ? AND slot < ?', [lower, upper]);
+    }
+    if (request.action === 'get') {
+      const rows = [];
+      const select = db.prepare('SELECT record FROM vault_records WHERE slot = ?');
+      try {
+        for (const key of request.keys) {
+          if (select.bind([key]).step()) rows.push([key, select.get(0)]);
+          select.reset();
+        }
+        return rows;
+      } finally {
+        select.finalize();
+      }
+    }
+    if (request.action === 'scan') {
+      const { lower, upper, exclusive } = bounds(request.prefix, request.after, request.reverse);
+      return db.selectArrays(
+        `SELECT slot, ${request.keysOnly ? "''" : 'record'} FROM vault_records
+         WHERE slot ${exclusive ? '>' : '>='} ? AND slot < ? ORDER BY slot ${request.reverse ? 'DESC' : 'ASC'} LIMIT ?`,
+        [lower, upper, request.limit],
+      );
+    }
+    for (const prefix of request.clearPrefixes) {
+      if (!prefix) {
+        db.exec('DELETE FROM vault_records');
+        break;
+      }
+      const { lower, upper } = bounds(prefix);
+      db.exec('DELETE FROM vault_records WHERE slot >= ? AND slot < ?', { bind: [lower, upper] });
+    }
+    if (request.remove.length) {
       const del = db.prepare('DELETE FROM vault_records WHERE slot = ?');
       try {
-        for (const key of remove) del.bind([key]).stepReset();
+        for (const key of request.remove) del.bind([key]).stepReset();
       } finally {
         del.finalize();
       }
@@ -35,8 +68,8 @@ function apply(db: Database, request: StorageRequest) {
       'INSERT INTO vault_records (slot, record) VALUES (?, ?) ON CONFLICT(slot) DO UPDATE SET record = excluded.record',
     );
     try {
-      for (const pair of next.records) put.bind(pair).stepReset();
-      put.bind(['manifest', next.manifest]).stepReset();
+      for (const pair of request.next.records) put.bind(pair).stepReset();
+      put.bind(['manifest', request.next.manifest]).stepReset();
     } finally {
       put.finalize();
     }
@@ -93,10 +126,13 @@ globalThis.onmessage = async ({ data }: MessageEvent<{ id: number; request: Stor
   const { id, request } = data;
   try {
     globalThis.postMessage({ id, result: await execute(request) });
-  } catch {
+  } catch (error) {
     globalThis.postMessage({
       id,
-      error: 'Cannot access the local Vault database. Check browser storage and free space.',
+      error:
+        error instanceof StaleRead
+          ? 'Vault changed during the read.'
+          : 'Cannot access the local Vault database. Check browser storage and free space.',
     });
   }
 };

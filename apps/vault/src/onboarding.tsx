@@ -168,7 +168,7 @@ function Credentials({
             else if (mode === 'unlock') await client.unlock(password);
             else if (mode === 'recover') await client.recover(code, password);
             else {
-              const archive = await (data.get('file') as File).text();
+              const archive = data.get('file') as File;
               if (useRecovery) await client.importBackup(archive, code, password);
               else await client.importBackup(archive, password);
             }

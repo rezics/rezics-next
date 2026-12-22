@@ -7,6 +7,26 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+## Open Authenticator
+
+Choose **Authenticator** or bookmark the web app with `#authenticator` appended to its address.
+Unlock once to see standalone codes and codes attached to logins and other items in your vaults.
+Search by account, site, vault or folder. Select the digits to copy the current code. Open the
+account name to edit its source item. **Back to Authenticator** keeps the search and filters.
+
+Choose **Folders** to browse or move a folder. Its Authenticator shortcut includes subfolders.
+From Authenticator, select a vault and use **New folder** to create a folder under the current
+filter. **Add code** starts in the selected folder. To keep a password and code together, edit
+the login and choose **Add authenticator**. Moving the login moves its code too.
+
+## Development data format
+
+The indexed local store and streaming JSON backups use version 2. Earlier pre-release databases
+and archives are incompatible. Preserve any earlier installation with its matching client.
+Use a fresh profile for this version. Update the client and self-hosted service together for the
+chunked attachment protocol. Opening an indexed profile reads current summaries. Initial indexing
+and recovery must validate the full set of delivered revisions.
+
 ## Build from a source archive
 
 From a REZICS checkout, create `.temp/` and run `apps/vault/scripts/source.sh HEAD > .temp/vault.tar`. Replace `HEAD`
@@ -156,8 +176,9 @@ the screen before Vault receives the suspension signal.
    issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
    recovery codes one per line and mark each used code.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
-3. Open **Settings** to export an encrypted backup containing history. Keep it outside the app for
-   [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
+3. Open **Settings** to export an encrypted backup containing history. Choose a destination in the
+   file picker or find the JSON file in browser downloads if the picker is unavailable. Keep it outside
+   the app for [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
 4. For optional sync in hosted Vault Web, choose **Sync with REZICS** under **Settings**, check
    the signed-in account and choose **Connect this browser**. On an empty browser, start from
    **Sync with REZICS** on the opening screen and unlock your synced profile locally.
@@ -258,8 +279,9 @@ Manage retention and free space there. Periodically test an import on an empty i
   [directory bookmark](https://developer.apple.com/documentation/uikit/providing-access-to-directories)
   and opens it only while saving. Choose a provider that supports writing and moving files.
 
-Both phone apps use the same foreground schedule as desktop. Leave room for a temporary encrypted
-copy on the phone. On interruption, ignore unfinished `.part` files in the chosen folder.
+Both phone apps use the same foreground schedule as desktop. For manual and automatic exports,
+leave room on the computer or phone for a temporary encrypted copy in addition to the destination file.
+On interruption, ignore unfinished `.part` files in the chosen folder.
 If the device, browser or provider cannot retain access or publish a completed copy, choose
 another destination or use **Export backup** each time.
 

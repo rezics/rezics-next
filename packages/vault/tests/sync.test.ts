@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
-import { fresh, type Disk } from '../src/storage';
+import { log, Store, type Disk } from '../src/storage';
 import { Refused, Remote, synchronize } from '../src/sync';
 import type { Directory } from '../src/protocol';
 
-function fixture() {
+import { storage } from './memory';
+async function fixture() {
   const profile = {
     id: crypto.randomUUID(),
     publicKey: 'local',
@@ -42,11 +43,16 @@ function fixture() {
       },
     ],
   };
+  const { host: adapter } = storage();
+  const store = new Store(adapter);
+  const pending = log();
+  await store.reader().append(pending, [batch]);
   const disk: Disk = {
-    ...fresh(),
+    ...store.state,
     profile,
-    replicas: [{ directory, published: true, cursor: 0, commits: [], pending: [batch] }],
+    replicas: [{ directory, published: true, cursor: 0, commits: log(), pending }],
   };
+  await store.put(store.state, disk);
   // No operation should need to decrypt, seal or sign during a locked download.
   const host = {} as Platform;
   function server(read: (path: string) => unknown) {
@@ -57,11 +63,11 @@ function fixture() {
       }
     })('https://sync.example.org', disk.device);
   }
-  return { disk, host, batch, server };
+  return { disk, host, batch, server, reader: store.reader() };
 }
 
 test('a locked pull reconciles a lost acknowledgement across a visibility gap without mutating the stored queue', async () => {
-  const { disk, host, batch, server } = fixture();
+  const { disk, host, batch, server, reader } = await fixture();
   const api = server((path) => {
     if (path.endsWith('/changes?after=0&epoch=1'))
       return {
@@ -72,22 +78,24 @@ test('a locked pull reconciles a lost acknowledgement across a visibility gap wi
       };
     throw Error('Unexpected request');
   });
-  const { next, dirty } = await synchronize(host, api, disk, false);
+  const { next, dirty } = await synchronize(host, api, disk, false, reader);
   expect(dirty).toBe(true);
   expect(next.replicas[0]?.cursor).toBe(65);
-  expect(next.replicas[0]?.pending).toEqual([]);
-  expect(next.replicas[0]?.commits.map((c) => c.id)).toEqual([batch.id]);
-  expect(disk.replicas[0]?.pending).toEqual([batch]);
+  expect(next.replicas[0]?.pending.length).toBe(0);
+  expect((await reader.batch(next.replicas[0]!.commits, 1)).id).toBe(batch.id);
+  expect(await reader.batch(disk.replicas[0]!.pending, 1)).toEqual(batch);
   expect(disk.replicas[0]?.cursor).toBe(0);
 });
 
 test('a revoked grant causes a new directory read while a revoked device requires approval', async () => {
-  const { disk, host, server } = fixture();
+  const { disk, host, server, reader } = await fixture();
   for (const status of [403, 410, 423]) {
     const api = server(() => {
       throw new Refused(status);
     });
-    await expect(synchronize(host, api, disk, false)).rejects.toMatchObject({ status: status === 423 ? 423 : 409 });
-    expect(disk.replicas[0]?.pending).toHaveLength(1);
+    await expect(synchronize(host, api, disk, false, reader)).rejects.toMatchObject({
+      status: status === 423 ? 423 : 409,
+    });
+    expect(disk.replicas[0]?.pending.length).toBe(1);
   }
 });

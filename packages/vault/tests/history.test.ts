@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { at, heads, safeContent } from '../src/history';
+import { at, heads, safeContent, type PreviewView } from '../src/history';
 import { restorePlan } from '../src/operations';
-import type { Entry, View } from '../src/client';
+import type { Entry } from '../src/client';
 import { content } from '../src/content';
 
 const item = crypto.randomUUID();
@@ -14,7 +14,7 @@ function entry(title: string, parents: Entry[] = [], id = item): Entry {
     deleted: false,
   };
 }
-function timeline(...groups: Entry[][]): View {
+function timeline(...groups: Entry[][]): PreviewView {
   return {
     directory: {
       id: crypto.randomUUID(),

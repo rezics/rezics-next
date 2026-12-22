@@ -43,6 +43,10 @@ await fixture(async (ctx) => {
       if ([secret, pass, title].some((v) => request.postData()?.includes(v))) leaks.push(request.method());
     });
 
+    // Exercise the download fallback even on hosts that also offer a native picker.
+    await page.addInitScript(() => {
+      delete window.showSaveFilePicker;
+    });
     await page.goto(url);
     await page.evaluate(async () => {
       await Promise.race([
@@ -109,7 +113,7 @@ await fixture(async (ctx) => {
   await copy.setViewportSize({ width: 390, height: 844 });
   await copy.clock.setFixedTime(new Date(59000));
   await copy.getByRole('combobox', { name: 'View', exact: true }).selectOption('totp');
-  await click(copy, 'New item');
+  await click(copy, 'Add code');
   await click(dialog(copy), 'Import setup link');
   const link = field(dialog(copy), 'Authenticator setup link');
   const setup = 'otpauth://totp/Synthetic:fixture%40example.invalid?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8';
@@ -123,8 +127,63 @@ await fixture(async (ctx) => {
   await click(dialog(copy), 'Save');
   await shown(copy, '94287082');
   assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await click(copy, 'Hide codes');
+  assert.equal(await copy.getByText('94287082', { exact: true }).count(), 0);
+  await click(copy, 'Show codes');
+  await shown(copy, '94287082');
+
+  // Add an embedded code under a nested folder in a second, independent vault.
+  await click(copy, 'All items');
+  await click(copy, 'Create vault');
+  await field(dialog(copy), 'Vault name').fill('Archive');
+  await click(dialog(copy), 'Create vault');
+  await click(copy, 'I saved the code');
+  for (const name of ['Travel', 'Bookings']) {
+    await click(copy, 'New folder');
+    await field(dialog(copy), 'Title').fill(name);
+    await click(dialog(copy), 'Save');
+    await copy.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+  }
+  await click(copy, 'New item');
+  await field(dialog(copy), 'Title').fill('Rail pass');
+  await field(dialog(copy), 'Username or email').fill('traveler@example.invalid');
+  await field(dialog(copy), 'Secret').fill(secret);
+  await click(dialog(copy), 'Add authenticator');
+  await field(dialog(copy), 'Base32 setup key').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+  await click(dialog(copy), 'Save');
+  await click(copy, 'Reveal Secret');
+  await shown(copy, secret);
+  await click(copy, 'Authenticator');
+  await shown(copy, '94287082');
+  await shown(copy, '287082');
+  await field(copy, 'Search authenticators').fill('traveler');
+  await shown(copy, '287082');
+  assert.equal(await copy.getByText('94287082', { exact: true }).count(), 0);
+  await field(copy, 'Search authenticators').clear();
+  await field(copy, 'Filter codes by folder').selectOption({ label: 'Archive / Travel / Bookings' });
+  await shown(copy, '287082');
+  await click(copy, 'Add code');
+  const folder = dialog(copy).getByRole('combobox', { name: 'Folder', exact: true });
+  assert.equal(await folder.locator('option:checked').textContent(), 'Travel / Bookings');
+  await click(dialog(copy), 'Cancel');
+  await click(copy, 'All items');
+  await copy.getByRole('button', { name: /^Travel/ }).click();
+  await click(copy, 'Folder details');
+  await click(copy, 'Edit');
+  const parent = dialog(copy).getByRole('combobox', { name: 'Parent folder' });
+  await parent.waitFor();
+  assert.equal(
+    await parent
+      .locator('option')
+      .filter({ hasText: /Bookings/ })
+      .count(),
+    0,
+  );
+  await click(dialog(copy), 'Cancel');
+  assert.ok(await button(copy, 'Move to trash').isDisabled());
+  assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await copy.context().close();
-  console.info('Passed · narrow layout and known authenticator value');
+  console.info('Passed · narrow layout, standalone and embedded codes, cross-vault search and nested folders');
   console.info('Passed · offline create, lock, reload, unlock, encrypted export and import');
   await a.context().setOffline(false);
   await pair(a, ctx, account);

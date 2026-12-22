@@ -1,9 +1,24 @@
 import type { Envelope, Profile, KeyTransfer } from './protocol';
 export type Recipient = Pick<Profile, 'id' | 'publicKey'>;
 export type Snapshot = { manifest: string; records: [string, string][] };
-export interface Platform {
-  read(): Promise<Snapshot | null>;
-  swap(expected: string | null, next: Snapshot, remove: string[]): Promise<boolean>;
+// Each read checks the manifest and returns rows from that same transaction.
+// The cursor is exclusive in either direction. An empty cursor starts at the edge.
+export interface Persistence {
+  manifest(): Promise<string | null>;
+  scan(
+    expected: string,
+    prefix: string,
+    after: string,
+    limit: number,
+    reverse?: boolean,
+    keysOnly?: boolean,
+  ): Promise<Snapshot['records']>;
+  get(expected: string, keys: string[]): Promise<Snapshot['records']>;
+  count(expected: string, prefix: string): Promise<number>;
+  swap(expected: string | null, next: Snapshot, remove: string[], clearPrefixes?: string[]): Promise<boolean>;
+}
+
+export interface Platform extends Persistence {
   create(id: string, password: string): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
   confirm(profile: Profile, password: string, recovery: boolean): Promise<void>;
@@ -44,6 +59,7 @@ export interface Platform {
   open(context: string, ciphertext: string, box: string): Promise<string>;
   rebox(context: string, box: string, recipient: Recipient): Promise<string>;
   destruction(): Promise<{ publicKey: string; code: string }>;
+  localIndex(rows: [string, string][], read: boolean): Promise<string[]>;
   signingKey(): Promise<string>;
   attest(message: string): Promise<string>;
   verify(publicKey: string, message: string, signature: string): Promise<void>;

@@ -1,11 +1,15 @@
-import { content } from './content';
+import { checkAttachment, content } from './content';
 import { readContent } from './attestation';
-import type { Batch, Commit, Revision } from './protocol';
+import type { Batch, Commit, Directory, Revision } from './protocol';
 import type { Platform } from './ports';
-import type { Replica } from './storage';
+
 import type { Content, Entry, Moment, View } from './client';
 
-export const context = (vault: string, batch: Batch, r: Pick<Revision, 'id' | 'item' | 'parents' | 'restoredFrom'>) =>
+export const context = (
+  vault: string,
+  batch: Batch,
+  r: Pick<Revision, 'id' | 'item' | 'parents' | 'restoredFrom' | 'chunks'>,
+) =>
   JSON.stringify([
     'rezics-vault-item-v1',
     vault,
@@ -15,6 +19,7 @@ export const context = (vault: string, batch: Batch, r: Pick<Revision, 'id' | 'i
     r.id,
     r.parents,
     r.restoredFrom ?? null,
+    r.chunks ?? null,
   ]);
 
 export function ownBox(r: Revision, id: string) {
@@ -28,7 +33,8 @@ export function heads<T extends { id: string; parents: string[] }>(rows: T[]) {
   return rows.filter((r) => !replaced.has(r.id));
 }
 
-export function at(view: View, moment: string) {
+export type PreviewView = View & { history: Moment[] };
+export function at(view: PreviewView, moment: string) {
   const i = view.history.findIndex((h) => h.id === moment);
   if (i < 0) throw Error('This point in history is no longer available.');
   // Keep an unavailable marker in time views. An erased value is different from a
@@ -36,87 +42,71 @@ export function at(view: View, moment: string) {
   return heads(view.history.slice(0, i + 1).flatMap((h) => h.entries));
 }
 
-export async function project(
+export async function decrypt(
   host: Platform,
   profile: string,
-  replica: Replica,
-  cache: WeakMap<Revision, Entry>,
+  directory: Directory,
+  batch: Commit | Batch,
+  r: Revision,
   strict = false,
-) {
-  const { directory, commits, pending } = replica;
-  let name = 'Shared vault';
-  const history: Moment[] = [];
-  const all: Entry[] = [];
-  const byId = new Map<string, Entry>();
-  const timeline: (Commit | Batch)[] = [...commits, ...pending];
-  for (const batch of timeline) {
-    const committed = 'seq' in batch ? batch : undefined;
-    const entries: Entry[] = [];
-    for (const r of batch.revisions) {
-      // Keep parent edges after destruction so the previous password cannot become current.
-      if (!r.ciphertext) {
-        entries.push({
-          id: r.id,
-          item: r.item,
-          parents: r.parents,
-          deleted: true,
-          value: { kind: 'note', title: 'Destroyed version' },
-          destroyed: true,
-          redacted: true,
-        });
-        continue;
-      }
-      let entry = cache.get(r);
-      if (!entry) {
-        try {
-          const aad = context(directory.id, batch, r);
-          const box = ownBox(r, profile);
-          const author = committed?.actor ?? profile;
-          const { value, deleted } = JSON.parse(
-            await readContent(host, directory, author, r.item, aad, await host.open(aad, r.ciphertext, box)),
-          );
-          content(value);
-          if (typeof deleted !== 'boolean') throw Error('Invalid deletion.');
-          entry = { id: r.id, item: r.item, parents: r.parents, restoredFrom: r.restoredFrom, value, deleted };
-        } catch (error) {
-          if (strict) throw error;
-          // An unreadable update must not displace a readable password or prevent the owner
-          // from opening unrelated items. Keep it as a distinct, non-actionable conflict.
-          entry = {
-            id: r.id,
-            item: r.item,
-            parents: [],
-            redacted: true,
-            invalid: true,
-            deleted: false,
-            value: { kind: 'note', title: 'Unable to verify this revision' },
-          };
-        }
-        if (!entry.invalid) cache.set(r, entry);
-      }
-      if (r.item === directory.id && !entry.invalid) {
-        name = entry.value.title;
-        continue;
-      }
-      if (entry.deleted) {
-        const original = byId.get(entry.restoredFrom ?? entry.parents[0] ?? '');
-        entry = original && !original.redacted ? { ...entry, value: original.value } : { ...entry, redacted: true };
-      }
-      byId.set(entry.id, entry);
-      entries.push(entry);
-    }
-    all.push(...entries);
-    history.push({
-      id: batch.id,
-      created: batch.created,
-      seq: committed?.seq ?? null,
-      actor: committed?.actor ?? profile,
-      device: committed?.device ?? '',
-      recorded: committed?.recorded ?? batch.created,
-      entries,
-    });
+): Promise<Entry> {
+  const { id, item, parents, restoredFrom } = r;
+  const actor = 'actor' in batch ? batch.actor : profile;
+  const moment = { actor, recorded: 'recorded' in batch ? batch.recorded : batch.created };
+  if (!r.ciphertext) {
+    // Keep the edge so destroying this value can never revive its predecessor.
+    return {
+      id,
+      item,
+      parents,
+      deleted: true,
+      value: { kind: 'note', title: 'Destroyed version' },
+      destroyed: true,
+      redacted: true,
+      moment,
+    };
   }
-  return { directory, name, history, heads: heads(all).filter((e) => !e.destroyed) };
+  try {
+    const aad = context(directory.id, batch, r);
+    const { value, deleted } = JSON.parse(
+      await readContent(host, directory, actor, item, aad, await host.open(aad, r.ciphertext, ownBox(r, profile))),
+    );
+    content(value);
+    checkAttachment(value, directory.id, r);
+    if (typeof deleted !== 'boolean') throw Error('Invalid deletion.');
+    return { id, item, parents, restoredFrom, value, deleted, moment };
+  } catch (error) {
+    if (strict) throw error;
+    // Never allow an unverified parent edge to hide a readable credential.
+    return {
+      id,
+      item,
+      parents: [],
+      invalid: true,
+      redacted: true,
+      deleted: false,
+      value: { kind: 'note', title: 'Unable to verify this revision' },
+      moment,
+    };
+  }
+}
+
+export function summary(entry: Entry): Entry {
+  const { kind, title, username, url, links, tags, folder, otp } = entry.value;
+  return {
+    ...entry,
+    hasSecret: !!entry.value.secret,
+    value: {
+      kind,
+      title,
+      username,
+      url,
+      links,
+      tags,
+      folder,
+      otp: otp && { algorithm: otp.algorithm, digits: otp.digits, period: otp.period },
+    },
+  };
 }
 
 export function safeContent(value: Content, prior: Entry[]): Content {

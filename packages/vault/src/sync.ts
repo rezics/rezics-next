@@ -1,9 +1,10 @@
 import { mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
 import { syncPassword } from './password';
-import type { Batch, Directory, Page, Receipt, Revision, SyncOverview, Profile } from './protocol';
+import type { Batch, Commit, Directory, Page, Receipt, Revision, SyncOverview, Profile } from './protocol';
 import type { Transfer } from './client';
-import type { Checkpoints, Disk, Replica } from './storage';
+import { log, root, type Reader, type Disk, type Replica } from './storage';
+import { downloadObjects, uploadObjects } from './objects';
 import type { Platform } from './ports';
 import { context, ownBox } from './history';
 
@@ -103,7 +104,7 @@ export class Remote {
         signal: attempt.signal,
       });
       if (!res.ok) throw new Refused(res.status);
-      if (res.body && path.includes('/changes?')) {
+      if (res.body && method === 'GET' && (path.includes('/changes?') || path.includes('/objects/'))) {
         // A mobile download can take much longer than one timeout. Measure silence
         // between bytes and keep the session cancellation attached through the last chunk.
         attempt.renew();
@@ -222,18 +223,13 @@ async function send(api: Remote, d: Directory, batches: Batch[]) {
 }
 
 type Progress = (transfer: Transfer) => void;
-async function pull(api: Remote, replica: Replica, goal: number, progress: Progress, checkpoints?: Checkpoints) {
+async function pull(api: Remote, replica: Replica, goal: number, progress: Progress, reader: Reader) {
   const start = replica.cursor;
-  const part = checkpoints?.resume(replica.directory.id);
+  const part = reader.store.resume(replica.directory.id);
   if (part && part.directory.epoch === replica.directory.epoch) {
-    if (part.base !== start || part.cursor > goal)
+    if (part.cursor > goal || (part.base !== start && part.cursor !== start))
       throw Error('Server history changed during download. Local copy retained.');
-    const accepted = new Set<string>();
-    for (const commit of part.commits) {
-      replica.commits.push(commit);
-      accepted.add(commit.id);
-    }
-    replica.pending = replica.pending.filter((b) => !accepted.has(b.id));
+    replica.commits = part.commits;
     replica.cursor = part.cursor;
   }
   const { directory: d } = replica;
@@ -242,13 +238,14 @@ async function pull(api: Remote, replica: Replica, goal: number, progress: Progr
     let page: Page;
     try {
       page = await api.request<Page>(path(d.id) + '/changes?after=' + replica.cursor + '&epoch=' + d.epoch);
+      if (page.epoch !== d.epoch) throw new Refused(409);
+      await downloadObjects(reader.objects, api, d.id, page.commits, progress);
     } catch (error) {
       // Between listing and reading a vault, its owner can revoke our grant or erase it.
       // Relist before discarding a replica or interrupting any other vault.
       if (error instanceof Refused && (error.status === 403 || error.status === 410)) throw new Refused(409);
       throw error;
     }
-    if (page.epoch !== d.epoch) throw new Refused(409);
     if (
       !Number.isSafeInteger(page.next) ||
       !Number.isSafeInteger(page.head) ||
@@ -257,18 +254,12 @@ async function pull(api: Remote, replica: Replica, goal: number, progress: Progr
       page.head < goal
     )
       throw Error('Sync cursor moved backwards. Local history retained.');
-    const after = replica.cursor;
+    let last = replica.cursor;
     for (const c of page.commits) {
-      if (!Number.isSafeInteger(c.seq) || c.seq <= replica.cursor || c.seq > page.next)
-        throw Error('Invalid commit sequence.');
-      replica.commits.push(c);
-      replica.cursor = c.seq;
+      if (!Number.isSafeInteger(c.seq) || c.seq <= last || c.seq > page.next) throw Error('Invalid commit sequence.');
+      last = c.seq;
     }
-    const accepted = new Set(page.commits.map((c) => c.id));
-    replica.pending = replica.pending.filter((b) => !accepted.has(b.id));
-    replica.cursor = page.next;
-    // Keep the last page in the same transaction as promotion and queue acknowledgement.
-    if (page.next < goal) await checkpoints?.append(d, after, page);
+    await reader.store.checkpoint(reader.disk, replica, page);
     // Do not allow owner decisions at a server head beyond the contents actually reviewed.
     d.head = page.next;
   }
@@ -279,11 +270,12 @@ async function pull(api: Remote, replica: Replica, goal: number, progress: Progr
 function estimatedBytes(batch: Batch) {
   let bytes = 128;
   for (const row of batch.revisions)
-    bytes += 256 + row.ciphertext.length + 40 * row.parents.length + 256 * row.keys.length;
+    bytes +=
+      256 + row.ciphertext.length + 40 * row.parents.length + 256 * row.keys.length + 48 * (row.chunks?.length ?? 0);
   return bytes;
 }
 
-function confirm(replica: Replica, sent: Batch, receipt: Receipt, actor: string, device: string) {
+function confirm(cursor: number, sent: Batch, receipt: Receipt, actor: string, device: string) {
   if (!receipt || receipt.id !== sent.id || !Number.isSafeInteger(receipt.seq) || receipt.seq <= 0)
     throw Error('Invalid commit acknowledgement.');
   const { seq, recorded } = receipt;
@@ -291,88 +283,120 @@ function confirm(replica: Replica, sent: Batch, receipt: Receipt, actor: string,
   // page can tell us what information is still visible for the original write.
   if (recorded === null) return;
   if (
-    seq <= replica.cursor ||
+    seq <= cursor ||
     typeof recorded !== 'string' ||
     !Number.isFinite(Date.parse(recorded)) ||
     new Date(recorded).toISOString() !== recorded
   )
     throw Error('Invalid commit acknowledgement.');
   // Another device won the race. Pull from the last contiguous receipt.
-  if (seq !== replica.cursor + 1) return;
+  if (seq !== cursor + 1) return;
   const revisions = sent.revisions.map((row) => ({
     ...row,
     keys: [{ recipient: actor, box: ownBox(row, actor) }],
   }));
-  replica.commits.push({ ...sent, revisions, seq, recorded, actor, device });
-  replica.cursor = seq;
-  replica.directory.head = seq;
+  return { ...sent, revisions, seq, recorded, actor, device };
 }
 
-async function upload(host: Platform, api: Remote, profile: Profile, r: Replica, progress: Progress) {
+// Read the immutable source queue in order. Only a bounded upload window lives in memory.
+// A refusal and all dependent edits go to a private, encrypted recovery log.
+async function upload(
+  host: Platform,
+  api: Remote,
+  profile: Profile,
+  r: Replica,
+  progress: Progress,
+  reader: Reader,
+  unlocked: boolean,
+) {
   const { directory: d, pending } = r;
-  let goal = r.cursor;
-  const blocked = new Set<string>();
-  const isolated: Batch[] = [];
-  const retired = new Set<Batch>();
-  function isolate(batch: Batch) {
-    isolated.push(batch);
-    retired.add(batch);
-    for (const revision of batch.revisions) blocked.add(revision.id);
-  }
-  const eligible = (batch: Batch) =>
-    batch.revisions.every(
-      (row) =>
-        writable(d, profile.id, row.item) &&
-        !row.parents.some((p) => blocked.has(p)) &&
-        (!row.restoredFrom || !blocked.has(row.restoredFrom)),
-    );
+  const isolated = log(),
+    retained = log();
+  const blocked = root(isolated) + 'blocked/';
   let failure: Refused | undefined;
-  let singlesThrough = 0;
-  let index = 0;
-  while (index < pending.length) {
-    progress({ phase: 'upload', completed: index, total: pending.length });
-    const group: Batch[] = [];
-    let bytes = 0;
-    const stop = Math.min(pending.length, index + (index < singlesThrough ? 1 : pushLimit));
-    for (let i = index; i < stop; i++) {
-      const batch = pending[i]!;
-      if (!eligible(batch)) break;
-      bytes += estimatedBytes(batch);
-      if (group.length && bytes > 256 * 1024) break;
-      group.push(await prepare(host, profile, d, batch));
-    }
-    if (!group.length) {
-      isolate(pending[index++]!);
-      continue;
-    }
+  let group: Batch[] = [],
+    bytes = 0,
+    completed = 0;
+  async function isolate(batch: Batch) {
+    await reader.append(isolated, [batch]);
+    await reader.store.stage(
+      reader.disk,
+      isolated,
+      batch.revisions.map((v) => [blocked + v.id, '1']),
+    );
+  }
+  async function eligible(batch: Batch) {
+    if (!batch.revisions.every((v) => writable(d, profile.id, v.item))) return false;
+    if (!isolated.length) return true;
+    const dependencies = batch.revisions.flatMap((v) => [...v.parents, ...(v.restoredFrom ? [v.restoredFrom] : [])]);
+    return !(await reader.rows(dependencies.map((id) => blocked + id))).size;
+  }
+  async function publish(batches: Batch[]): Promise<void> {
+    if (failure) return reader.append(retained, batches);
+    const prepared: Batch[] = [];
+    for (const b of batches) prepared.push(await prepare(host, profile, d, b));
+    let receipts: Receipt[];
     try {
-      const receipts = await send(api, d, group);
-      if (!Array.isArray(receipts) || receipts.length !== group.length)
-        throw Error('Incomplete commit acknowledgement.');
-      for (let i = 0; i < group.length; i++) {
-        const receipt = receipts[i]!;
-        confirm(r, group[i]!, receipt, profile.id, api.device);
-        // The detached queue is only committed once any gap up to goal has been read.
-        retired.add(pending[index + i]!);
-        goal = Math.max(goal, receipt.seq);
-      }
-      index += group.length;
+      await uploadObjects(reader.objects, api, d.id, prepared, progress);
+      receipts = await send(api, d, prepared);
     } catch (error) {
       if (!(error instanceof Refused) || ![400, 403, 410, 413].includes(error.status)) throw error;
-      if (group.length > 1) {
-        // The transaction rolled back. Retry only this window individually to identify
-        // the refusal and keep its transitive dependants out of subsequent requests.
-        singlesThrough = index + group.length;
+      if (batches.length > 1) {
+        for (const b of batches) {
+          if (failure || (await eligible(b))) await publish([b]);
+          else await isolate(b);
+        }
       } else if (error.status === 400) {
         failure = error;
-        break;
-      } else {
-        isolate(pending[index++]!);
+        await reader.append(retained, batches);
+      } else await isolate(batches[0]!);
+      return;
+    }
+    if (!Array.isArray(receipts) || receipts.length !== prepared.length)
+      throw Error('Incomplete commit acknowledgement.');
+    let cursor = r.cursor,
+      goal = cursor;
+    const commits: Commit[] = [];
+    for (let i = 0; i < prepared.length; i++) {
+      const receipt = receipts[i]!;
+      const commit = confirm(cursor, prepared[i]!, receipt, profile.id, api.device);
+      if (commit) {
+        commits.push(commit);
+        cursor = commit.seq;
       }
+      goal = Math.max(goal, receipt.seq);
+    }
+    if (commits.length) {
+      await reader.store.checkpoint(reader.disk, r, { epoch: d.epoch, commits, next: cursor, head: goal });
+      d.head = cursor;
+    }
+    if (goal > cursor) await pull(api, r, goal, progress, reader);
+  }
+  async function flush() {
+    if (!group.length) return;
+    progress({ phase: 'upload', completed: completed - group.length, total: pending.length });
+    await publish(group);
+    group = [];
+    bytes = 0;
+  }
+  for await (const b of reader.batches(pending)) {
+    if (await reader.contains(r.commits, b.id)) {
+      completed++;
+      continue;
+    }
+    const size = estimatedBytes(b);
+    if (group.length >= pushLimit || bytes + size > 256 * 1024 || !(await eligible(b))) await flush();
+    completed++;
+    if (!unlocked || failure) await reader.append(retained, [b]);
+    else if (!(await eligible(b))) await isolate(b);
+    else {
+      group.push(b);
+      bytes += size;
     }
   }
-  if (retired.size) r.pending = pending.filter((b) => !retired.has(b));
-  return { goal, isolated, failure };
+  await flush();
+  r.pending = retained;
+  return { isolated, failure };
 }
 
 // Network work runs on a detached snapshot. A competing local write wins the CAS and the next
@@ -382,11 +406,11 @@ export async function synchronize(
   api: Remote,
   source: Disk,
   unlocked: boolean,
+  reader: Reader,
   progress: Progress = () => {},
-  checkpoints?: Checkpoints,
-  onEmergency?: (rows: SyncOverview['emergency']) => Promise<Checkpoints | undefined>,
+  onEmergency?: (rows: SyncOverview['emergency']) => Promise<Reader>,
 ) {
-  // Share immutable ciphertext across snapshots. Clone only arrays that the cursor can append to.
+  // Publish only complete replicas. Ciphertext stays in the store throughout the exchange.
   const next: Disk = { ...source, profile: { ...source.profile! }, unsent: [...(source.unsent ?? [])] };
   const profile = next.profile!;
   const {
@@ -405,7 +429,7 @@ export async function synchronize(
   next.emergency = emergency;
   const noticesChanged = JSON.stringify(source.emergency ?? []) !== JSON.stringify(emergency ?? []);
   // Surface requests even when a later vault download stalls or fails.
-  if (noticesChanged && onEmergency) checkpoints = await onEmergency(emergency);
+  if (noticesChanged && onEmergency) reader = await onEmergency(emergency);
   const publish = unlocked ? next.replicas.filter((r) => !r.published) : [];
   for (const r of publish) {
     await api.request(path(r.directory.id), 'PUT', { destroyKey: r.directory.destroyKey });
@@ -423,7 +447,7 @@ export async function synchronize(
         old.directory.epoch > d.epoch)
     )
       throw Error('Server history changed unexpectedly. Local copy retained.');
-    const part = checkpoints?.resume(d.id);
+    const part = reader.store.resume(d.id);
     if (
       part &&
       (part.directory.owner !== d.owner || part.directory.destroyKey !== d.destroyKey || part.directory.epoch > d.epoch)
@@ -435,16 +459,15 @@ export async function synchronize(
       directory: d,
       published: true,
       cursor: rescan ? 0 : old.cursor,
-      commits: rescan ? [] : old.commits.slice(),
-      pending: old?.pending.slice() ?? [],
+      commits: rescan ? log() : old.commits,
+      pending: old?.pending ?? log(),
     };
-    await pull(api, r, d.head, progress, checkpoints);
+    await pull(api, r, d.head, progress, reader);
     replicas.push(r);
-    if (!unlocked) continue;
-    const { goal, isolated, failure } = await upload(host, api, profile, r, progress);
+    if (!r.pending.length || (!unlocked && !rescan && r.cursor === old?.cursor)) continue;
+    const { isolated, failure } = await upload(host, api, profile, r, progress, reader, unlocked);
     if (failure) failures.push(failure);
     if (isolated.length) (next.unsent ??= []).push({ directory: d, batches: isolated });
-    await pull(api, r, goal, progress);
   }
   // Do not discard isolated edits when access is withdrawn. Keep the author's sealed work in
   // the encrypted backup, outside the shared views, and never resubmit under different authority.

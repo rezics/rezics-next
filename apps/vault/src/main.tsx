@@ -40,7 +40,7 @@ function App() {
   return (
     <ClientContext value={client}>
       {offlineError && <Failure message={security.offline} />}
-      <Session initialPage={accountEntry ? 'settings' : 'all'} backups={startBackups} />
+      <Session routing initialPage={accountEntry ? 'settings' : 'all'} backups={startBackups} />
     </ClientContext>
   );
 }

@@ -48,6 +48,9 @@ async function refresh(page, ctx, owner) {
 await fixture(async (ctx) => {
   const a = await ctx.browser.newPage();
   const b = await ctx.browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  await b.addInitScript(() => {
+    delete window.showSaveFilePicker;
+  });
   const c = await ctx.browser.newPage();
   const secrets = [pass, first, later, local, third, final];
   let disclosed = false;
