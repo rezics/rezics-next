@@ -289,6 +289,11 @@ export async function handle(request: Request) {
     return new Response(null, { status: 405 });
   if (path === '/health') return new Response('ok');
   if (path === '/auth/style.css') return new Response(Bun.file(join(dist, style!)), { headers });
+  // The shared stylesheet resolves its relative fonts beside this public alias.
+  if (path.startsWith('/auth/') && path.endsWith('.woff2')) {
+    const asset = '/assets/' + path.slice('/auth/'.length);
+    if (assets.has(asset)) return new Response(Bun.file(join(dist, asset)), { headers });
+  }
   if (path === '/auth/callback') return complete(request, search);
   const resumePair = searchParams.get('pair') === '1';
   const shell = path === '/' || path === '/index.html';
