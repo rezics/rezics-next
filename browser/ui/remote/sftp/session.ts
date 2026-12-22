@@ -25,21 +25,42 @@ type Request =
 
 type Response = Directory | { type: 'chunk'; data: string } | { type: 'next' | 'done' }
 type Message = Response | { type: 'ready' } | { type: 'error'; message: string }
+  | { type: 'staged'; path: string } | { type: 'cleaned' }
 
 // SFTP has one outstanding request. A chunk needs a reply before the next one.
 export class FileSession {
   private pending?: { resolve: (value: Response) => void; reject: (error: Error) => void }
+  private staging?: string
 
   constructor(private readonly host: RemoteHost) {}
 
-  start(ready: () => void) {
+  start(ready: () => void, interrupted: (path: string) => void) {
+    const uncertain = () => {
+      if (this.staging) interrupted(this.staging)
+      this.staging = undefined
+    }
+    this.host.disconnectWarning = () => this.staging
+      ? 'Disconnecting can leave a temporary upload on the server. Use Cancel first to request cleanup. Disconnect now?'
+      : undefined
     this.host.start<Message>(message => {
       if (message.type === 'ready') return ready()
+      // Progress notices never consume the pending chunk's reply.
+      if (message.type === 'staged') {
+        this.staging = message.path
+        return
+      }
+      if (message.type === 'cleaned') {
+        this.staging = undefined
+        return
+      }
+      if (message.type === 'done') this.staging = undefined
+      if (message.type === 'error') uncertain()
       const pending = this.pending
       this.pending = undefined
       if (message.type === 'error') pending?.reject(new RemoteError(message.message))
       else pending?.resolve(message)
     }, () => {
+      uncertain()
       this.pending?.reject(new RemoteError('Connection ended.'))
       this.pending = undefined
     })

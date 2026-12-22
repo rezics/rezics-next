@@ -17,6 +17,7 @@ export class RemoteHost {
   private closed = false
   private receive?: (message: Message) => void
   private onClose?: () => void
+  disconnectWarning?: () => string | undefined
 
   constructor(readonly target: Connection, private readonly ended: (reason: string) => void) {
     this.port = chrome.runtime.connectNative(NATIVE_HOST)
@@ -56,6 +57,7 @@ export class RemoteHost {
   close(reason?: string) {
     if (this.closed) return
     this.closed = true
+    this.disconnectWarning = undefined
     this.receive = undefined
     this.onClose?.()
     this.port.disconnect()

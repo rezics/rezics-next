@@ -24,6 +24,8 @@ export function RemoteTab({ initial }: { initial: Connection }) {
         <strong>{protocol.title}</strong>
         <code>{address(session.target)}</code>
         <button onClick={() => {
+          const warning = session.disconnectWarning?.()
+          if (warning && !window.confirm(warning)) return
           session.close()
           setSession(undefined)
           setReason('')

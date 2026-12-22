@@ -69,7 +69,12 @@ impl Files {
             .await
             .map_err(failure)?
             .handle;
-        let written = self.write_chunks(&handle, size).await;
+        // Report only files we created exclusively. The tab needs the exact
+        // remote path if the connection dies before rename or cleanup.
+        let written = match wire::send(json!({"type": "staged", "path": staged})) {
+            Ok(()) => self.write_chunks(&handle, size).await,
+            Err(error) => Err(error),
+        };
         let closed = self.session.close(handle).await.map_err(failure);
         // SFTP v3 RENAME refuses existing destinations. Do not use posix-rename.
         let result = match written.and(closed) {
@@ -81,8 +86,8 @@ impl Files {
                 .map_err(failure),
             Err(error) => Err(error),
         };
-        if result.is_err() {
-            let _ = self.session.remove(staged).await;
+        if result.is_err() && self.session.remove(staged).await.is_ok() {
+            wire::send(json!({"type": "cleaned"}))?;
         }
         result
     }

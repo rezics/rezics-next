@@ -82,6 +82,9 @@
 }
 
 .remote-status progress { accent-color: var(--accent); }
+.upload-warning { max-height: 30vh; overflow: auto; }
+.upload-warning p { margin: 4px 0; }
+.upload-warning code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .remote-status bdi { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 680px) {

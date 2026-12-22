@@ -29,6 +29,8 @@ SFTP starts in the remote account's home directory. Open a folder or enter an ab
 
 New files are staged in the target directory with owner-only permissions and moved into place with SFTP v3 rename. Choose a different filename if a destination already exists. Cancellation attempts to remove the staged file. A broken connection can leave a hidden `.rezics-upload-*` file on the server.
 
+If the server acknowledged creation but the browser could not confirm the rename or cleanup, the open tab lists the exact temporary path under **Upload status unknown**. Copy the path before leaving the tab. Reconnect manually and check both the destination and the temporary file before retrying or deleting anything. A matching filename alone cannot establish ownership. Closing the tab discards the warning.
+
 Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. A listing shows up to 1,000 entries and flags incomplete results. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.
 
 ## Windows Remote Desktop

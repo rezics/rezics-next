@@ -102,7 +102,7 @@ pub async fn run(target: openssh::Target) -> Result<()> {
     };
     let result = tokio::select! {
         status = child.wait() => match status {
-            Ok(status) if status.code() == Some(255) => Err(openssh::FAILED),
+            Ok(status) if status.code() == Some(255) && files.directory.is_none() => Err(openssh::FAILED),
             _ => Err(LOST),
         },
         result = files.serve() => result,

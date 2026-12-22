@@ -26,6 +26,7 @@ export default function Files({ host: port, ended }: PaneProps) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [transfer, setTransfer] = useState<Transfer>()
+  const [unconfirmed, setUnconfirmed] = useState<string[]>([])
   const input = useRef<HTMLInputElement>(null)
   const path = directory?.path ?? '.'
   const editingPath = path !== address
@@ -60,7 +61,7 @@ export default function Files({ host: port, ended }: PaneProps) {
   }
 
   useEffect(() => {
-    host.start(() => go('.'))
+    host.start(() => go('.'), staged => setUnconfirmed(previous => [...previous, staged]))
   }, [host])
 
   function createFolder() {
@@ -108,6 +109,12 @@ export default function Files({ host: port, ended }: PaneProps) {
   }
 
   return <div className="remote-files">
+    {!!unconfirmed.length && <aside className="remote-notice upload-warning" role="alert">
+      <strong>Upload status unknown</strong>
+      <p>Check the destination before retrying. These temporary paths may still exist on the server.
+        Verify each file before deleting it.</p>
+      {unconfirmed.map(staged => <code key={staged}><bdi>{staged}</bdi></code>)}
+    </aside>}
     <fieldset disabled={Boolean(busy) || ended}>
       <div className="remote-tools">
         <form onSubmit={event => { event.preventDefault(); go(address) }}>
