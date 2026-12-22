@@ -6,6 +6,16 @@ and a [page assistant and local agent bridge](docs/agents.md). The [product cont
 distinguishes development builds from a qualified distribution. Existing [Connect and Scripts](../docs/browser.md)
 installations remain independent clients.
 
+## Use Vault on a site
+
+The toolbar starts with the Vault action pinned in a regular profile unless a managed
+preference says otherwise. Unpin it through Extensions to keep it in the menu. On a loaded
+HTTPS page, invoke the action to [add or fill a login](../apps/vault/AUTOFILL.md).
+Vault is the only bundled client that requests temporary access to the active page.
+Opening Vault from Settings, the profile menu or Workspace grants no page access.
+For release checks, try a blocked site, revoke an optional Workspace grant and confirm
+the results after a restart. Check that Incognito shows neither bundled action nor page.
+
 ## Build a development browser
 
 Use a dedicated local build volume with ample room for the Chromium source, dependencies and outputs.

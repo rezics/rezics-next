@@ -1,0 +1,115 @@
+diff --git a/extensions/common/constants.h b/extensions/common/constants.h
+--- a/extensions/common/constants.h
++++ b/extensions/common/constants.h
+@@ -285,6 +285,16 @@
+ inline constexpr ExtensionIcons EXTENSION_ICON_BITTY = 16;
+ inline constexpr ExtensionIcons EXTENSION_ICON_INVALID = 0;
+ 
++// Packaged REZICS clients use the normal site permission controls.
++inline constexpr char kRezicsVaultExtensionId[] =
++    "kbgfahkodffaokdhlpbbdahnlpmdocog";
++inline constexpr char kRezicsWorkspaceExtensionId[] =
++    "ahdcelmknnjdmlmajacngngdgonjggde";
++
++inline constexpr bool IsRezicsClient(std::string_view id) {
++  return id == kRezicsVaultExtensionId || id == kRezicsWorkspaceExtensionId;
++}
++
+ // The extension id of the ChromeVox extension.
+ inline constexpr char kChromeVoxExtensionId[] =
+ #if BUILDFLAG(IS_CHROMEOS)
+diff --git a/extensions/browser/api/permissions/permissions_api.cc b/extensions/browser/api/permissions/permissions_api.cc
+--- a/extensions/browser/api/permissions/permissions_api.cc
++++ b/extensions/browser/api/permissions/permissions_api.cc
+@@ -25,6 +25,7 @@
+ #include "extensions/browser/permissions/permissions_updater.h"
+ #include "extensions/browser/permissions_manager.h"
+ #include "extensions/common/api/permissions.h"
++#include "extensions/common/constants.h"
+ #include "extensions/common/error_utils.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/manifest_handlers/permissions_parser.h"
+@@ -315,8 +316,10 @@
+ }
+ 
+ ExtensionFunction::ResponseAction PermissionsRequestFunction::Run() {
+-  if (!user_gesture() && !ignore_user_gesture_for_tests &&
+-      extension_->location() != mojom::ManifestLocation::kComponent) {
++  const bool trusted_component =
++      extension_->location() == mojom::ManifestLocation::kComponent &&
++      !extension_misc::IsRezicsClient(extension_->id());
++  if (!user_gesture() && !ignore_user_gesture_for_tests && !trusted_component) {
+     return RespondNow(Error(kUserGestureRequiredError));
+   }
+ 
+@@ -439,8 +442,7 @@
+           ->GetPermissionMessages(message_provider->GetAllPermissionIDs(
+               *total_new_permissions, extension()->GetType()))
+           .empty();
+-  if (has_no_warnings ||
+-      extension_->location() == mojom::ManifestLocation::kComponent) {
++  if (has_no_warnings || trusted_component) {
+     OnInstallPromptDone(ExtensionInstallPromptClient::DoneCallbackPayload(
+         ExtensionInstallPromptClient::Result::ACCEPTED));
+     return did_respond() ? AlreadyResponded() : RespondLater();
+diff --git a/extensions/common/permissions/permissions_data.cc b/extensions/common/permissions/permissions_data.cc
+--- a/extensions/common/permissions/permissions_data.cc
++++ b/extensions/common/permissions/permissions_data.cc
+@@ -36,6 +36,12 @@
+ 
+ constexpr char kErrorBlocked[] = "Blocked";
+ 
++bool ExemptFromSiteRestrictions(const ExtensionId& id,
++                                mojom::ManifestLocation location) {
++  return location == mojom::ManifestLocation::kComponent &&
++         !extension_misc::IsRezicsClient(id);
++}
++
+ PermissionsData::PolicyDelegate* g_policy_delegate = nullptr;
+ 
+ struct URLPatternAccessSet {
+@@ -117,7 +123,7 @@
+     const ExtensionId& extension_id,
+     mojom::ManifestLocation location) {
+   if (location == mojom::ManifestLocation::kComponent)
+-    return true;
++    return ExemptFromSiteRestrictions(extension_id, location);
+ 
+   const ExtensionsClient::ScriptingAllowlist& allowlist =
+       ExtensionsClient::Get()->GetScriptingAllowlist();
+@@ -308,7 +314,7 @@
+     return {};
+   }
+ 
+-  if (location_ == mojom::ManifestLocation::kComponent ||
++  if (ExemptFromSiteRestrictions(extension_id_, location_) ||
+       Manifest::IsPolicyLocation(location_)) {
+     // Extension is exempt from user settings.
+     return {};
+@@ -514,7 +520,7 @@
+     // blocked host in a different page and then capture that, but it's better
+     // than nothing (and policy hosts can set their x-frame options
+     // accordingly).
+-    if (location_ != mojom::ManifestLocation::kComponent &&
++    if (!ExemptFromSiteRestrictions(extension_id_, location_) &&
+         IsPolicyBlockedHostUnsafe(origin_url)) {
+       if (error)
+         *error = extension_misc::kPolicyBlockedScripting;
+@@ -664,7 +670,7 @@
+     return false;
+   }
+ 
+-  if (!context_id_ || location_ == mojom::ManifestLocation::kComponent ||
++  if (!context_id_ || ExemptFromSiteRestrictions(extension_id_, location_) ||
+       Manifest::IsPolicyLocation(location_)) {
+     return false;
+   }
+@@ -689,7 +695,7 @@
+     PatternMatchMode match_mode,
+     std::string* error) const {
+   runtime_lock_.AssertAcquired();
+-  if (location_ != mojom::ManifestLocation::kComponent &&
++  if (!ExemptFromSiteRestrictions(extension_id_, location_) &&
+       IsPolicyBlockedHostUnsafe(document_url)) {
+     if (error)
+       *error = extension_misc::kPolicyBlockedScripting;

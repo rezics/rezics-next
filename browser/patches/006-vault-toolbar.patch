@@ -1,0 +1,53 @@
+diff --git a/chrome/browser/ui/toolbar/toolbar_actions_model.cc b/chrome/browser/ui/toolbar/toolbar_actions_model.cc
+--- a/chrome/browser/ui/toolbar/toolbar_actions_model.cc
++++ b/chrome/browser/ui/toolbar/toolbar_actions_model.cc
+@@ -43,6 +43,7 @@
+ #include "extensions/browser/pref_names.h"
+ #include "extensions/browser/uninstall_reason.h"
+ #include "extensions/browser/unloaded_extension_reason.h"
++#include "extensions/common/constants.h"
+ #include "extensions/common/extension_set.h"
+ #include "extensions/common/manifest.h"
+ #include "extensions/common/manifest_constants.h"
+@@ -154,10 +155,14 @@
+   // default-installed extensions).
+   const bool is_pinned_by_policy =
+       pin_mode == extensions::ManagedToolbarPinMode::kDefaultPinned;
++  const bool is_vault = profile_->IsRegularProfile() &&
++                        extensions::Manifest::IsComponentLocation(
++                            extension->location()) &&
++                        extension->id() == extension_misc::kRezicsVaultExtensionId;
+   const bool is_pinned_by_feature =
+       pin_mode == extensions::ManagedToolbarPinMode::kNotSet &&
+-      !is_enterprise_extension && !is_installed_from_sync &&
+-      !is_installed_by_default && is_feature_enabled && is_toggle_on;
++      (is_vault || (!is_enterprise_extension && !is_installed_from_sync &&
++                    !is_installed_by_default && is_feature_enabled && is_toggle_on));
+ 
+   // We can only pin extensions that have a toolbar action.
+   if (should_add_extension) {
+@@ -623,6 +628,24 @@
+     // (e.g. from older builds or synced from other devices) so that subsequent
+     // reordering logic in MovePinnedAction() is not corrupted.
+     auto stored_pinned_actions = extension_prefs_->GetPinnedExtensions();
++    // Component registration can finish before the toolbar observes installs.
++    // Choose a default once, preserving later user unpins and managed settings.
++    const ActionId vault_id = extension_misc::kRezicsVaultExtensionId;
++    const auto* vault = GetExtensionById(vault_id);
++    if (profile_->IsRegularProfile() && vault && HasAction(vault_id) &&
++        extensions::Manifest::IsComponentLocation(vault->location()) &&
++        !extension_prefs_->WasPinnedByDefault(vault_id).has_value()) {
++      const auto mode =
++          extensions::ExtensionManagementFactory::GetForBrowserContext(profile_)
++              ->GetToolbarPinMode(vault_id);
++      const bool pin = mode == extensions::ManagedToolbarPinMode::kNotSet ||
++                       mode == extensions::ManagedToolbarPinMode::kDefaultPinned;
++      if (pin && !std::ranges::contains(stored_pinned_actions, vault_id)) {
++        stored_pinned_actions.push_back(vault_id);
++        extension_prefs_->SetPinnedExtensions(stored_pinned_actions);
++      }
++      extension_prefs_->SetWasPinnedByDefault(vault_id, pin);
++    }
+     base::flat_set<ActionId> seen;
+     bool has_duplicates = false;
+     std::vector<ActionId> deduped_pinned_actions;

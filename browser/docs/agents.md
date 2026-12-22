@@ -11,6 +11,12 @@ across pages. It checks each document again before sending. Reloading even one s
 the same address changes the document and invalidates the preview. Neither client runs
 commands from an answer.
 
+Workspace requests optional site permission on a user action. It has no `activeTab` grant.
+The [native permission integration](../patches/005-site-permissions.patch) subjects the two
+bundled clients to Chromium's ordinary gesture, prompt, restricted URL and blocked-site
+checks for page access. Existing site grants can suppress a repeat browser prompt.
+Preview and disclosure remain separate choices. Use **Granted sites** to remove access.
+
 The built-in reader can use an [Ollama server](https://docs.ollama.com/faq) running on the
 same machine with a model installed. To keep inference local, disable its cloud features.
 For example, start the service with the following settings. Grant only the workspace origin.

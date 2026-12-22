@@ -6,7 +6,7 @@
   "key": "MCowBQYDK2VwAyEAkkcyxXEEdSEwFKffP11ZEqCAn/zDYKKtr4UrANvTWlU=",
   "chrome_url_overrides": { "newtab": "index.html" },
   "background": { "service_worker": "agent.js", "type": "module" },
-  "permissions": ["storage", "tabs", "tabGroups", "search", "nativeMessaging", "scripting", "activeTab"],
+  "permissions": ["storage", "tabs", "tabGroups", "search", "nativeMessaging", "scripting"],
   "optional_host_permissions": ["https://*/*", "http://127.0.0.1/*"],
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; connect-src http://127.0.0.1:11434; base-uri 'none'"

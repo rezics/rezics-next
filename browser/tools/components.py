@@ -36,6 +36,10 @@ def prepare(bundle, name, android):
     manifest["incognito"] = "not_allowed"
     if name == "vault":
         manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*"]
+        icon = "vault-48.png"
+        shutil.copyfile(ROOT.parent / "apps/vault/src-tauri/icons/icon.png", bundle / icon)
+        manifest["icons"] = {"48": icon}
+        manifest["action"]["default_icon"] = icon
     elif android:
         manifest["permissions"].remove("nativeMessaging")
     if manifest.get("externally_connectable") or manifest.get("web_accessible_resources"):
