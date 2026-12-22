@@ -44,11 +44,34 @@ await withExtension(async ({ context, url }) => {
     execFileSync('python3', [join(import.meta.dirname, 'shortcut.py')]);
     await button(reopened, 'Dismiss').waitFor();
   }
-  await open('https://other.example.invalid');
+  const other = 'https://other.example.invalid';
+  const options = reopened.getByRole('combobox', { name: 'Choose a login' });
+  await open(other);
   await reopened.getByText(/No matching login/).waitFor();
+  await click(reopened, 'Add login for this site');
+  const draft = dialog(reopened);
+  await draft.getByText(other, { exact: true }).waitFor();
+  assert.equal(await field(draft, 'Title').inputValue(), 'other.example.invalid');
+  assert.equal(await field(draft, 'Username or email').inputValue(), '');
+  assert.equal(await field(draft, 'Secret').inputValue(), '');
+  await field(draft, 'Username or email').fill('other@example.invalid');
+  await click(draft, 'Generate password');
+  assert.ok((await field(draft, 'Secret').inputValue()).length > 0);
+  // The login draft belongs to the reviewed origin. A later site must neither receive
+  // these values nor inherit a pending fill when the user saves the draft.
+  await login.goto(site + '/signin');
+  await click(draft, 'Save');
+  await reopened.getByText(/The page changed or the request expired/).waitFor();
+  assert.equal(await username.inputValue(), '');
+  assert.equal(await password.inputValue(), '');
+  await click(reopened, 'Dismiss');
+  await open(other);
+  await options.getByRole('option', { name: /other@example.invalid/ }).waitFor({ state: 'attached' });
+  assert.equal(await options.inputValue(), '');
+  assert.equal(await password.inputValue(), '');
   await click(reopened, 'Dismiss');
   await open(site);
-  const options = reopened.getByRole('combobox', { name: 'Choose a login' });
+  assert.equal(await options.getByRole('option', { name: /other@example.invalid/ }).count(), 0);
   await options.selectOption({ index: 1 });
   await button(dialog(reopened), 'Fill login').waitFor();
   assert.equal(await username.inputValue(), '');

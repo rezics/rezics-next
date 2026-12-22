@@ -13,6 +13,19 @@ its own local storage. Create a profile, import an encrypted backup or connect t
 
 The website can read filled credentials immediately. Confirm only on a site you trust.
 
+## Save a login from a site
+
+Open Vault from the website with the toolbar action or shortcut. Select a vault with permission
+to create items and choose **Add login for this site**. Check the displayed destination and who
+can read the vault. Vault takes only the exact HTTPS origin for the address and suggests the
+hostname as the title. Enter your username and password in Vault, or choose **Generate password**.
+Save only after reviewing the details. A generated password still needs to be set at the website.
+
+Saving creates a new login. It never overwrites a match or fills a website. Choose a login
+and confirm separately. If the page changes or the fill request expires while you edit, you can
+still save the draft for its original site. Invoke Vault again to request a new fill.
+Locking clears unsaved drafts. A change of vault access cancels the editor.
+
 ## Limits and cancellation
 
 Vault matches the exact HTTPS origin, including the effective port. A subdomain needs its own login.

@@ -16,10 +16,15 @@ import { Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './
 import { ReadStatus, useEntries } from './entries';
 import { folderChoices } from './folders';
 import { Fields } from './details';
-import { group, password, type Groups } from './model';
+import { group, password, writable, type Groups } from './model';
 import { codes, items, text } from './messages';
 
-export type Draft = { item: string; value: Content; parents: string[] };
+export type Draft = {
+  item: string;
+  value: Content;
+  parents: string[];
+  site?: { origin: string; vault: string; epoch: number };
+};
 
 function ExtraFields({ compact, children }: { compact: boolean; children: ReactNode }) {
   return compact ? (
@@ -169,7 +174,8 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
   const standalone = kind === 'totp';
   const attached = !standalone && value.otp !== undefined;
   const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
-  const compact = Boolean(destinations || draft.value.kind === 'folder');
+  const { site } = draft;
+  const compact = Boolean(destinations || site || draft.value.kind === 'folder');
   const merging = draft.parents.length > 1;
   const title = merging
     ? items.merge
@@ -205,8 +211,16 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
     );
   return (
     <Prompt
-      title={title}
-      description={merging ? items.mergeHelp : kind === 'folder' ? items.folderHelp : items.warning}
+      title={site ? 'Add login for this site' : title}
+      description={
+        site
+          ? 'Saving a login does not fill or submit a form.'
+          : merging
+            ? items.mergeHelp
+            : kind === 'folder'
+              ? items.folderHelp
+              : items.warning
+      }
       close={close}
     >
       <form
@@ -233,7 +247,29 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             const attachment = file instanceof File && file.name ? file : undefined;
             if (content.kind === 'certificate') content.secret = certificatePem(content.secret);
             if (content.otp) await client.otp(content);
-            const latest = client.snapshot().vaults.find((v) => v.directory.id === view.directory.id);
+            const state = client.snapshot();
+            const latest = state.vaults.find((v) => v.directory.id === view.directory.id);
+            if (site) {
+              if (
+                !latest ||
+                state.locked ||
+                !state.profileId ||
+                state.delegation ||
+                latest.directory.id !== site.vault ||
+                latest.directory.epoch !== site.epoch ||
+                !writable(latest, state.profileId) ||
+                document.hidden ||
+                document.documentElement.hasAttribute('data-vault-covered')
+              )
+                throw Error('Vault access changed. Open the site again to add a login.');
+              if (
+                content.kind !== 'login' ||
+                content.url !== site.origin ||
+                !content.username?.trim() ||
+                !content.secret
+              )
+                throw Error('Enter a username and password for this site.');
+            }
             if (
               !latest ||
               !sameVersions(
@@ -253,6 +289,19 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
           });
         }}
       >
+        {site && (
+          <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm">
+            <p className="break-all font-semibold">
+              <bdi>{site.origin}</bdi>
+            </p>
+            <p>
+              Save in <bdi>{view.name}</bdi>
+            </p>
+            {view.directory.members.some((m) => m.item === null && m.id !== view.directory.owner) && (
+              <p role="status">This vault is shared. Its readers will have access to this login.</p>
+            )}
+          </div>
+        )}
         {destinations && (
           <Label className="grid gap-2">
             {codes.choose}
@@ -313,11 +362,12 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
           <>
             <Field
               label={items.account}
+              required={!!site}
               disabled={importing}
               value={value.username ?? ''}
               onChange={(e) => change({ username: e.target.value })}
             />
-            {!destinations && (
+            {!destinations && !site && (
               <Field label={items.address} value={value.url ?? ''} onChange={(e) => change({ url: e.target.value })} />
             )}
             {standalone ? null : kind === 'certificate' ? (
@@ -337,6 +387,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
                 <Field
                   label={secretLabel}
                   type={show ? 'text' : 'password'}
+                  required={!!site}
                   value={value.secret ?? ''}
                   onChange={(event) => change({ secret: event.target.value })}
                 />

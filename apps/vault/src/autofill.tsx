@@ -1,9 +1,10 @@
 /// <reference types="chrome" />
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { State } from '@rezics/vault';
+import type { State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { group } from './model';
+import { Editor, type Draft } from './editor';
+import { group, writable } from './model';
 import { Prompt, useClient } from './ui';
 
 type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
@@ -69,7 +70,15 @@ function logins(state: State, site: string) {
   return state.vaults.flatMap((view) =>
     Array.from(group(view.heads).values()).flatMap((versions) => {
       const current = versions[0];
-      if (!current || versions.length !== 1 || current.deleted || current.destroyed || current.redacted) return [];
+      if (
+        !current ||
+        versions.length !== 1 ||
+        current.deleted ||
+        current.destroyed ||
+        current.redacted ||
+        current.invalid
+      )
+        return [];
       const { kind, title, username, url } = current.value;
       if (kind !== 'login' || typeof username !== 'string' || !username || !current.hasSecret || origin(url) !== site)
         return [];
@@ -159,7 +168,7 @@ function fill(target: Target, username: string, password: string) {
   return true;
 }
 
-function Choose({ target, state }: { target: Target; state: State }) {
+function Choose({ target, state, create }: { target: Target; state: State; create?: () => void }) {
   const client = useClient();
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -167,7 +176,7 @@ function Choose({ target, state }: { target: Target; state: State }) {
   const selected = matches.find((login) => login.id === choice);
 
   async function confirm() {
-    if (busy || !selected || request !== target) return;
+    if (busy || !selected || request !== target || document.hidden) return;
     setBusy(true);
     try {
       const [entry] = await client.entries(selected.vaultId, [selected.revision]);
@@ -180,11 +189,15 @@ function Choose({ target, state }: { target: Target; state: State }) {
         !entry ||
         entry.deleted ||
         entry.redacted ||
+        entry.destroyed ||
+        entry.invalid ||
         !entry.value.secret ||
         entry.value.kind !== 'login' ||
         entry.id !== current.revision ||
         entry.value.username !== current.username ||
         origin(entry.value.url) !== target.origin ||
+        document.hidden ||
+        document.documentElement.hasAttribute('data-vault-covered') ||
         tab.pendingUrl ||
         tab.status !== 'complete' ||
         origin(tab.url) !== target.origin ||
@@ -219,7 +232,8 @@ function Choose({ target, state }: { target: Target; state: State }) {
         </p>
         {!matches.length && (
           <p className="text-muted-foreground">
-            No matching login. Save the exact HTTPS address and resolve any conflicting versions.
+            No matching login.{' '}
+            {create ? 'Add one or check for conflicting versions.' : 'Select a writable vault to add one.'}
           </p>
         )}
       </div>
@@ -238,6 +252,11 @@ function Choose({ target, state }: { target: Target; state: State }) {
             </option>
           ))}
         </NativeSelect>
+      )}
+      {create && (
+        <Button variant="outline" disabled={busy} onClick={create}>
+          Add login for this site
+        </Button>
       )}
       <Button variant="ghost" disabled={busy} onClick={() => publish()}>
         Dismiss
@@ -277,10 +296,33 @@ function Choose({ target, state }: { target: Target; state: State }) {
   );
 }
 
-export function Autofill({ state }: { state: State }) {
+export function Autofill({ state, view }: { state: State; view?: View }) {
   const target = useSyncExternalStore(subscribe, () => request);
+  const [draft, edit] = useState<Draft>();
   useEffect(() => () => publish(), []);
-  if (!target || state.locked) return null;
+  if (state.locked || !state.profileId) return null;
+  const destination = !state.delegation && view && writable(view, state.profileId) ? view : undefined;
+  // A draft is a local edit. Keep it bound to its original vault and site even
+  // if the user navigates away from the page or the separate fill grant expires.
+  if (draft?.site) {
+    const close = () => edit(undefined);
+    if (
+      !destination ||
+      destination.directory.id !== draft.site.vault ||
+      destination.directory.epoch !== draft.site.epoch
+    )
+      return (
+        <Prompt
+          title="Vault access changed"
+          description="Check the destination before adding this login again."
+          close={close}
+        >
+          <Button onClick={close}>Close</Button>
+        </Prompt>
+      );
+    return <Editor view={destination} groups={group(destination.heads)} draft={draft} close={close} done={close} />;
+  }
+  if (!target) return null;
   if (typeof target === 'string')
     return (
       <div className="mt-2 flex items-center justify-between gap-2" role="status">
@@ -290,5 +332,23 @@ export function Autofill({ state }: { state: State }) {
         </Button>
       </div>
     );
-  return <Choose key={target.documentId + target.expires} target={target} state={state} />;
+  function create() {
+    if (!destination || typeof target !== 'object' || target !== request || document.hidden) return;
+    if (Date.now() >= target.expires) return publish(changed);
+    const { id: vault, epoch } = destination.directory;
+    edit({
+      item: crypto.randomUUID(),
+      parents: [],
+      value: { kind: 'login', title: new URL(target.origin).host, url: target.origin },
+      site: { vault, epoch, origin: target.origin },
+    });
+  }
+  return (
+    <Choose
+      key={target.documentId + target.expires}
+      target={target}
+      state={state}
+      create={destination ? create : undefined}
+    />
+  );
 }

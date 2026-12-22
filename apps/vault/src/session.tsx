@@ -216,7 +216,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           </p>
         )}
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
-        <Autofill state={state} />
+        <Autofill state={state} view={view} />
       </header>
       <div className="grid min-h-0 min-w-0 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
         <aside className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-2 lg:block lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4">
