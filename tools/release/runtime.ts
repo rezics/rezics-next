@@ -242,6 +242,12 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
     for (const trigger of config.triggers)
       trigger.pattern = trigger.pattern.replace(/^auth\.rezics\.com\//, 'auth.' + p.domain + '/');
   }
+  // Wildcard SSL for SaaS requires explicit zone ownership for every production route.
+  if (p.environment === 'production') {
+    for (const trigger of config.triggers) {
+      if (trigger.type === 'fetch') trigger.zone = p.domain;
+    }
+  }
   if (p.environment === 'staging') {
     config.name += '-staging';
     if (main) {
