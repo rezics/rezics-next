@@ -28,7 +28,8 @@ async function start() {
     return
   }
   // Routes carry only an opaque identifier. No authority or connection parameters come from URLs.
-  const item = (await readLibrary()).spaces.flatMap(s => s.items).find(i => i.id === id)
+  const item = (await readLibrary()).spaces.flatMap(s =>
+    [...s.items, ...(s.following?.flatMap(source => source.items) ?? [])]).find(i => i.id === id)
   if (!item || item.kind === "site") throw new Error("This workspace link no longer exists.")
   document.title = item.name + " · REZICS"
   if (isLocal(item)) {

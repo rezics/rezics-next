@@ -199,6 +199,8 @@ a { color: var(--accent) }
   & .add-site { color: var(--accent); padding-block: 20px; gap: 6px }
   & .add-site .tile { margin-right: 4px; background: var(--soft) }
   & .rows { background-color: var(--surface); border: 1px solid var(--line); border-radius: 14px }
+  & .shared-note { margin: 0 0 12px; color: var(--muted); font-size: .88rem }
+  & .shared-destination { overflow-wrap: anywhere; font-family: monospace }
   & .rows li { padding: 5px 10px 5px 6px; display: flex; align-items: center; gap: 2px }
   & .rows li + li { border-top: 1px solid var(--line) }
   & .row-main {

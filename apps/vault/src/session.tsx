@@ -22,6 +22,7 @@ import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useTask } f
 import { Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
 import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
+import { useWorkspaceLinks } from './browser-workspace-links';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { AuthenticatorPage } from './authenticator-page';
@@ -66,6 +67,7 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
 type SessionOptions = { initialPage?: Page; backups?: StartBackups; routing?: boolean };
 function Manager({ state, initialPage = 'all', backups, routing }: SessionOptions & { state: State }) {
   const client = useClient();
+  const workspaceError = useWorkspaceLinks(client, state);
   const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
   useEffect(() => backups?.(client, setBackup), [client, backups, state.device]);
   const [vault, setVault] = useState('');
@@ -94,7 +96,10 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
   }, [routing, state.delegation]);
   function setPage(next: Page) {
     if (next !== 'totp') setCodeFolder(undefined);
-    if (routing && (next === 'totp') !== (location.hash === '#authenticator')) {
+    if (
+      routing &&
+      ((next === 'totp') !== (location.hash === '#authenticator') || (direction && next !== 'workspace'))
+    ) {
       const url = new URL(location.href);
       url.hash = next === 'totp' ? 'authenticator' : next === 'settings' && initialPage === 'settings' ? 'account' : '';
       window.history.pushState(null, '', url);
@@ -184,7 +189,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
             </Button>
           </div>
         </div>
-        <Failure message={state.error || error} />
+        <Failure message={state.error || error || workspaceError} />
         {backup?.error && page !== 'settings' && (
           <Button
             variant="outline"

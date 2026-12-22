@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Client, Entry, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { browserClient } from './browser';
+import { browserClient, browserSync } from './browser';
+import { startFollowing } from './browser-workspace-links';
 import {
   additions,
   describe,
@@ -26,6 +27,7 @@ export function workspaceDirection(): Direction | undefined {
   if (trustedPage(transferPage('save'))) return 'save';
   if (trustedPage(transferPage('update'))) return 'update';
   if (trustedPage(transferPage('import'))) return 'import';
+  if (trustedPage(transferPage('follow'))) return 'follow';
 }
 
 type Candidate = Pick<Entry, 'id' | 'item'> & { title: string };
@@ -65,12 +67,12 @@ function readable(rows: Entry[], view: View, profile: string) {
 
 // Only the explicit Find snapshots action opens note bodies. Discard each
 // page after validating it and retain just the titles and revision IDs.
-async function candidates(client: Client, view: View, profile: string, current: () => View, updating: boolean) {
+async function candidates(client: Client, view: View, profile: string, current: () => View, direction: Direction) {
   const choices: Candidate[] = [];
   const notes: Entry[] = [];
   for (const rows of group(view.heads).values()) {
     const row = readable(rows, view, profile);
-    if (row && (!updating || writable(view, profile, row.item))) notes.push(row);
+    if (row && (direction !== 'update' || writable(view, profile, row.item))) notes.push(row);
   }
   for (let i = 0; i < notes.length; i += 16) {
     const entries = await client.entries(
@@ -79,7 +81,7 @@ async function candidates(client: Client, view: View, profile: string, current: 
     );
     if (view !== current()) throw Error('The vault changed. Find snapshots again.');
     for (const { id, item, value, redacted } of entries) {
-      if (!redacted && noteSnapshot(value, updating)) choices.push({ id, item, title: value.title });
+      if (!redacted && noteSnapshot(value, direction !== 'import')) choices.push({ id, item, title: value.title });
     }
   }
   return choices;
@@ -124,6 +126,7 @@ export function BrowserWorkspace({
   const [done, setDone] = useState(false);
   const saving = direction === 'save';
   const updating = direction === 'update';
+  const following = direction === 'follow';
   const canSave = writable(view, profile);
   const added = review && replacement ? additions(review.snapshot.resources, replacement.resources) : [];
   const removed = review && replacement ? additions(replacement.resources, review.snapshot.resources) : [];
@@ -156,8 +159,17 @@ export function BrowserWorkspace({
     if (row?.id !== source.id || (updating && !writable(view, profile, row.item)))
       throw Error('This snapshot or its access changed. Choose it again.');
     const [entry] = await client.entries(view.directory.id, [source.id]);
-    const snapshot = entry && noteSnapshot(entry.value, updating);
-    if (view !== current() || !snapshot || entry?.item !== source.item || entry.id !== source.id || entry.redacted)
+    const snapshot = entry && noteSnapshot(entry.value, updating || following);
+    if (
+      view !== current() ||
+      !snapshot ||
+      entry?.item !== source.item ||
+      entry.id !== source.id ||
+      entry.redacted ||
+      entry.invalid ||
+      entry.deleted ||
+      entry.destroyed
+    )
       throw Error('This snapshot changed. Choose it again.');
     return { snapshot, entry };
   }
@@ -166,14 +178,25 @@ export function BrowserWorkspace({
     run(async () => {
       requireGesture(event, transferPage(direction));
       current();
+      if (following) {
+        const state = client.snapshot();
+        if (!state.signedIn || !state.pairedAccount || state.server !== browserSync)
+          throw Error('Pair this device with REZICS Account in Vault settings, then start again.');
+        const started = Date.now();
+        await client.sync();
+        current();
+        const synced = client.snapshot();
+        if (synced.status !== 'synced' || !synced.lastSync || !(Date.parse(synced.lastSync) >= started))
+          throw Error('Finish syncing with your browser account and try again.');
+      }
       const response = await exchange(reviewRequest);
       const live = current();
       if (saving)
         setReview({ snapshot: validateSnapshot(response), epoch: live.directory.epoch, audience: audience(live) });
       else {
         if (updating) setReplacement(validateSnapshot(response));
-        else if (response !== received) throw Error('Start a new import in your workspace.');
-        setChoices(await candidates(client, live, profile, current, updating));
+        else if (response !== received) throw Error('Start a new request in your workspace.');
+        setChoices(await candidates(client, live, profile, current, direction));
       }
     });
   }
@@ -209,6 +232,15 @@ export function BrowserWorkspace({
           await client.save(live.directory.id, [
             { item: entry.item, parents: [entry.id], value: { kind: 'note', title: entry.value.title, notes } },
           ]);
+        } else if (following) {
+          await startFollowing(
+            client,
+            live.directory.id,
+            entry.item,
+            entry.id,
+            latest,
+            () => mounted.current && current() === live,
+          );
         } else if ((await exchange(latest)) !== received) throw Error('Start a new import in your workspace.');
       }
       setDone(true);
@@ -225,27 +257,37 @@ export function BrowserWorkspace({
           REZICS Browser · <bdi>{view.name}</bdi>
         </p>
         <h1 className="text-xl font-semibold">
-          {updating ? 'Update a workspace snapshot' : saving ? 'Save a workspace snapshot' : 'Import into Workspace'}
+          {following
+            ? 'Follow a workspace snapshot'
+            : updating
+              ? 'Update a workspace snapshot'
+              : saving
+                ? 'Save a workspace snapshot'
+                : 'Import into Workspace'}
         </h1>
       </header>
       {done ? (
         <p role="status">
-          {updating
-            ? 'Saved a new revision of the same note. Existing grants still apply. Sync Vault to share the update.'
-            : saving
-              ? 'Saved as an encrypted note. Use Vault’s normal sync and access controls to share it.'
-              : 'Sent for review. Return to the requesting workspace tab to create a local copy.'}
+          {following
+            ? 'Following in Workspace. Choose Stop following on Home to remove the list and end updates.'
+            : updating
+              ? 'Saved a new revision of the same note. Existing grants still apply. Sync Vault to share the update.'
+              : saving
+                ? 'Saved as an encrypted note. Use Vault’s normal sync and access controls to share it.'
+                : 'Sent for review. Return to the requesting workspace tab to create a local copy.'}
         </p>
       ) : saving && !canSave ? (
         <p>Choose a vault where you can create items.</p>
       ) : (
         <>
           <p>
-            {updating
-              ? 'Choose a writable snapshot. Check its readers and the destinations being added or removed. This keeps the existing note and its history.'
-              : saving
-                ? 'Check the selected vault. Anyone with access to the new note can read its destinations.'
-                : 'Only the listed destinations will leave Vault. A local copy stays available even if the note is revoked later.'}
+            {following
+              ? 'Only follow notes whose writers you trust. Workspace will keep current and future destinations in plain text on this device, even while Vault is locked. Updates require a visible, unlocked Vault synced to the same browser account. Nothing opens automatically.'
+              : updating
+                ? 'Choose a writable snapshot. Check its readers and the destinations being added or removed. This keeps the existing note and its history.'
+                : saving
+                  ? 'Check the selected vault. Anyone with access to the new note can read its destinations.'
+                  : 'Only the listed destinations will leave Vault. A local copy stays available even if the note is revoked later.'}
           </p>
           {!choices && !review && (
             <Button className="justify-self-start" disabled={pending} onClick={(e) => begin(e.nativeEvent)}>
@@ -280,6 +322,7 @@ export function BrowserWorkspace({
               <p>
                 No {updating ? 'writable' : 'readable'} snapshots found. Check access, sync and any conflicts.
                 {updating && ' Only snapshot notes without extra fields can be updated here.'}
+                {following && ' Only snapshot notes without extra fields can be followed.'}
               </p>
             ))}
           {review && (
@@ -332,11 +375,13 @@ export function BrowserWorkspace({
                 disabled={pending || unchanged || (saving && !title.trim())}
                 onClick={(event) => confirm(event.nativeEvent)}
               >
-                {updating
-                  ? 'Update this encrypted note'
-                  : saving
-                    ? 'Save as new encrypted note'
-                    : 'Send destinations to Workspace'}
+                {following
+                  ? 'Follow current and future destinations'
+                  : updating
+                    ? 'Update this encrypted note'
+                    : saving
+                      ? 'Save as new encrypted note'
+                      : 'Send destinations to Workspace'}
               </Button>
             </>
           )}

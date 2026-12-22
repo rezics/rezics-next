@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test';
-import { additions, noteSnapshot, project, snapshotOf } from '../src/browser-workspace-snapshot';
+import {
+  additions,
+  delivery,
+  noteSnapshot,
+  project,
+  snapshotOf,
+  subscription,
+} from '../src/browser-workspace-snapshot';
 
 test('a snapshot with private note fields can be projected for import but cannot be republished', () => {
   const snapshot = snapshotOf([{ kind: 'site', origin: 'https://example.org' }]);
@@ -15,4 +22,17 @@ test('adding missing destinations preserves a local SSH identity without hiding 
   const fileServer = { kind: 'sftp', host: 'example.org', port: 22 } as const;
   const shared = snapshotOf([{ kind: 'ssh', host: 'example.org', port: 22 }, fileServer]);
   expect(additions([project(local)!], shared.resources)).toEqual([fileServer]);
+});
+
+test('follow messages reject note metadata, embedded identities and data on control messages', () => {
+  const host = { kind: 'ssh', host: 'example.org', port: 22 } as const;
+  const snapshot = snapshotOf([host]);
+  const change = { type: subscription, link: crypto.randomUUID(), action: 'replace', snapshot };
+  expect(delivery(change)).toEqual(change);
+  expect(delivery({ ...change, title: 'Team' })).toBeUndefined();
+  expect(
+    delivery({ ...change, snapshot: { ...snapshot, resources: [{ ...host, username: 'local' }] } }),
+  ).toBeUndefined();
+  expect(delivery({ ...change, action: 'stop' })).toBeUndefined();
+  expect(delivery({ ...change, link: 'a note identifier' })).toBeUndefined();
 });

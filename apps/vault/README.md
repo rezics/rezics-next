@@ -119,7 +119,9 @@ and explicit remote command, including after a restart. A different account or a
 pauses sync. Local unlock and edits still work. In Settings, open REZICS Account, sign in with the
 original account and return to Vault to retry. A revoked pairing requires fresh approval.
 Disconnect remains available during a pause. Losing connectivity alone leaves the pairing intact.
-[Workspace snapshots](../../browser/docs/workspace.md#optional-vault-snapshots) transfer only reviewed destinations.
+[Workspace snapshots](../../browser/docs/workspace.md#optional-vault-snapshots) support one-time transfers and
+optional read-only lists. Following a snapshot authorizes future destination changes on the same paired device.
+Only a visible unlocked manager sends updates after sync. Stop following on Workspace Home to clear cached links.
 
 ## Run on a phone
 

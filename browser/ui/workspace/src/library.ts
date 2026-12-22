@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { isProtocol } from "../../remote/catalog"
+import { importedItems } from "./shared"
 import {
   additions, project, validateSnapshot, vaultPage, type Destination, type Snapshot,
 } from "../../../../apps/vault/src/browser-workspace-snapshot"
@@ -62,17 +63,6 @@ export function removeWorkflow(spaceId: string, id: string) {
 
 export function saveSpace(name: string, id?: string) {
   return writeSpace(name, id)
-}
-
-function importedItems(resources: Destination[]): Item[] {
-  return resources.map(resource => {
-    const id = crypto.randomUUID()
-    if (resource.kind === "site") {
-      const url = new URL(resource.origin)
-      return { id, name: url.host, kind: "site", url: url.href }
-    }
-    return { id, name: resource.host, kind: resource.kind, host: resource.host, port: resource.port }
-  })
 }
 
 export function importSpace(name: string, snapshot: Snapshot) {

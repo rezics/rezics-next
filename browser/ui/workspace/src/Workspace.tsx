@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import {
   ArrowUpRight, Bot, Check, ChevronsUpDown, CircleUserRound, FilePlus2, FileText, Folder,
   FolderOpen, Globe2, KeyRound, LayoutGrid, PanelsTopLeft, Pencil, Plus, Server, ServerCog,
-  Star, Trash2, X,
+  Star, Trash2, Unlink, Users, X,
 } from "lucide-react"
 import { address, protocols } from "../../remote/catalog"
 import { Agents, useTasks } from "./Agents"
@@ -15,7 +15,9 @@ import {
 } from "./library"
 import { Tabs, tabSite, useTabs } from "./Tabs"
 import { WorkspaceTransfer } from "./WorkspaceTransfer"
-import { trustedPage, workspacePage, type Direction } from "../../../../apps/vault/src/browser-workspace-snapshot"
+import { requireGesture, trustedPage, workspacePage, type Direction } from "../../../../apps/vault/src/browser-workspace-snapshot"
+import { unfollow } from "./shared"
+import type { Shared } from "./store"
 
 const sections = [
   { title: "Home", icon: LayoutGrid },
@@ -53,6 +55,47 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
 }
 
 type Section = typeof sections[number]["title"]
+
+function SharedList({ space, source }: { space: Space; source: Shared }) {
+  const [opening, setOpening] = useState<Shared["items"][number]>()
+  const [removing, setRemoving] = useState(false)
+  return <section>
+    <div className="section-head">
+      <h2><bdi>{source.name}</bdi></h2>
+      <button className="danger" onClick={() => setRemoving(true)}><Unlink />Stop following</button>
+    </div>
+    <p className="shared-note">Read-only · Last change {new Date(source.updated).toLocaleString()}. Open and sync Vault to refresh.</p>
+    {!source.items.length ? <p role="status">Updates paused. Check the snapshot and resolve conflicts in Vault.</p> :
+      <ul className="rows">{source.items.map(item => {
+        const Icon = resourceIcon(item)
+        return <li key={item.id}>
+          <button className="row-main" onClick={() => setOpening(item)}>
+            <span className="tile"><Icon /></span>
+            <span className="row-label"><bdi>{item.name}</bdi><small>{item.kind === "site" ? item.url : detail(item)}</small></span>
+            <ArrowUpRight />
+          </button>
+        </li>
+      })}</ul>}
+    {opening && <Dialog title="Open a shared destination?" label="Open in new tab" close={() => setOpening(undefined)}
+      save={async (_, event) => {
+        requireGesture(event, workspacePage)
+        if (!source.items.some(item => item.id === opening.id)) throw new Error("This destination changed. Review it again.")
+        await openItem(opening)
+      }}>
+      <p className="shared-destination"><bdi>{opening.kind === "site" ? opening.url : detail(opening)}</bdi></p>
+      <p>{opening.kind === "site" ? "Opening this site uses your browser profile, including existing sign-ins."
+        : "Review the connection details in the new tab before connecting."}</p>
+    </Dialog>}
+    {removing && <Dialog title="Stop following?" label="Stop following" danger close={() => setRemoving(false)}
+      save={(_, event) => {
+        requireGesture(event, workspacePage)
+        return unfollow(space.id, source.id)
+      }}>
+      <p>Remove <bdi>{source.name}</bdi> and its shared links from this workspace. Local links, open tabs
+        and the note in Vault stay intact.</p>
+    </Dialog>}
+  </section>
+}
 
 export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) {
   const [section, setSection] = useState<Section>("Home")
@@ -160,6 +203,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
           <div className="section-head"><h2>Files &amp; servers</h2></div>
           <Resources items={space.items.filter(i => i.kind !== "site")} edit={edit} run={run} />
         </section>}
+        {space.following?.map(source => <SharedList key={source.id} source={source} space={space} />)}
       </>}
 
       {(section === "Home" || section === "Tabs") && <section>
@@ -205,6 +249,9 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
         </button>
         <button type="button" onClick={() => { setPicker(false); setTransfer("import") }}>
           <LayoutGrid />Import snapshot from Vault
+        </button>
+        <button type="button" onClick={() => { setPicker(false); setSection("Home"); setTransfer("follow") }}>
+          <Users />Follow a Vault snapshot
         </button>
       </div>}
       <footer className="actions">

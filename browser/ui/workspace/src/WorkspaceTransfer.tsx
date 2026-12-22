@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react"
 import { Check, KeyRound } from "lucide-react"
 import {
-  additions, describe, maxDestinations, project, received, requireGesture, reviewRequest, snapshotOf, transferPage,
+  additions, delivery, describe, maxDestinations, project, received, requireGesture, reviewRequest, snapshotOf, transferPage,
   trustedPage, validateSnapshot, vaultId, workspacePage, type Destination, type Direction, type Snapshot,
 } from "../../../../apps/vault/src/browser-workspace-snapshot"
 import { Dialog } from "./common"
 import { addDestinations, errorText, importSpace, missingDestinations, type Workspace } from "./library"
+import { follow } from "./shared"
 
-type Pending = { tab: number; until: number; outgoing?: Snapshot }
+type Pending = { tab: number; until: number; outgoing?: Snapshot; list?: { name: string; space: Workspace } }
 
 function eligible(space: Workspace) {
   const unique = new Map<string, Destination>()
@@ -21,7 +22,8 @@ function eligible(space: Workspace) {
 export function WorkspaceTransfer({ space, direction, close }: {
   space: Workspace; direction: Direction; close: () => void
 }) {
-  const saving = direction !== "import"
+  const saving = direction === "save" || direction === "update"
+  const following = direction === "follow"
   const updating = direction === "update"
   const [resources] = useState(() => saving ? eligible(space) : [])
   const [selected, setSelected] = useState<Destination[]>([])
@@ -37,6 +39,7 @@ export function WorkspaceTransfer({ space, direction, close }: {
   useEffect(() => {
     if (!pending) return
     let finished = false
+    let attaching = false
     let paired: string | undefined
     const page = transferPage(direction)
     function end(message = "") {
@@ -45,7 +48,7 @@ export function WorkspaceTransfer({ space, direction, close }: {
       setError(message)
     }
     function receive(message: unknown, sender: chrome.runtime.MessageSender, reply: (response: unknown) => void) {
-      if (finished || !pending || Date.now() >= pending.until || !trustedPage(workspacePage) ||
+      if (finished || attaching || !pending || Date.now() >= pending.until || !trustedPage(workspacePage) ||
         sender.id !== vaultId || sender.url !== page || sender.origin !== "chrome-extension://" + vaultId ||
         sender.frameId !== 0 || !sender.documentId || sender.tab?.id !== pending.tab ||
         sender.tab.incognito !== false || !sender.tab.active) return
@@ -60,6 +63,23 @@ export function WorkspaceTransfer({ space, direction, close }: {
           reply(received)
         }
       } else if (!pending.outgoing && paired === sender.documentId) {
+        if (pending.list) {
+          const start = delivery(message)
+          if (start?.action !== "start") return
+          attaching = true
+          const { space, name } = pending.list
+          const until = pending.until
+          follow(space, name, start.link, start.snapshot, () => !finished && Date.now() < until && trustedPage(workspacePage))
+            .then(() => {
+              reply(received)
+              setSent(true)
+              end()
+            }, e => {
+              reply(null)
+              end(errorText(e))
+            })
+          return true
+        }
         try {
           const snapshot = validateSnapshot(message)
           setIncoming(snapshot)
@@ -95,12 +115,15 @@ export function WorkspaceTransfer({ space, direction, close }: {
         else await importSpace(name, incoming)
         close()
       } else {
+        const list = following ? { name: name.trim(), space } : undefined
+        if (list && (!list.name || space.following?.some(s => s.name.toLowerCase() === list.name.toLowerCase())))
+          throw Error("Choose an unused name for the shared list.")
         if (saving && additions(eligible(space), selected).length)
           throw Error("A selected destination is no longer in this workspace. Start again.")
         const outgoing = saving ? snapshotOf(selected) : undefined
         const tab = await chrome.tabs.create({ url: transferPage(direction) })
         if (tab.id == null || tab.incognito !== false) throw Error("Could not open a regular Vault tab.")
-        setPending({ tab: tab.id, until: Date.now() + 5 * 60_000, outgoing })
+        setPending({ tab: tab.id, until: Date.now() + 5 * 60_000, outgoing, list })
       }
     } catch (e) {
       if (target) setTarget(undefined)
@@ -109,10 +132,19 @@ export function WorkspaceTransfer({ space, direction, close }: {
     finally { setWorking(false) }
   }
 
-  const title = updating ? "Update snapshot in Vault" : saving ? "Save snapshot to Vault" : "Import snapshot from Vault"
+  const title = following ? "Follow a Vault snapshot" : updating ? "Update snapshot in Vault" : saving ? "Save snapshot to Vault" : "Import snapshot from Vault"
   return <Dialog title={title} close={close}>
-    {sent ? <p role="status">Destinations sent for review. Finish saving in Vault.</p>
+    {sent ? <p role="status">{following ? "Following this list on Home. Stop following there at any time."
+      : "Destinations sent for review. Finish saving in Vault."}</p>
       : pending ? <p role="status">Continue in the Vault tab within five minutes. Keep this dialog open until the review is complete.</p>
+      : following ? <>
+        <p>Show a read-only list in <bdi>{space.name}</bdi>. Choose a snapshot and approve future updates in Vault.
+          The browser keeps its latest destinations in plain text on this device, including while Vault is locked.</p>
+        <p>Only an unlocked Vault synced to your browser account can refresh the list. Changes never open a site
+          or connect a server. Your own links stay separate.</p>
+        <label>List name on this device<input autoComplete="off" maxLength={60} value={name}
+          disabled={working} onChange={e => setName(e.target.value)} /></label>
+      </>
       : incoming ? <>
         <p>Check each destination. Imported links stay in this local browser profile even after Vault access ends.</p>
         <label>Destination
@@ -146,7 +178,7 @@ export function WorkspaceTransfer({ space, direction, close }: {
     <footer className="actions">
       <button type="button" disabled={working} onClick={close}>{sent ? "Done" : "Cancel"}</button>
       {!pending && !sent && <button type="button" className="primary"
-        disabled={working || (saving && !selected.length) || (!!incoming && (target ? !missing?.length : !name.trim()))}
+        disabled={working || (following && !name.trim()) || (saving && !selected.length) || (!!incoming && (target ? !missing?.length : !name.trim()))}
         onClick={event => proceed(event.nativeEvent)}>
         <KeyRound />{incoming ? target ? "Add missing links" : "Create workspace" : "Continue in Vault"}
       </button>}

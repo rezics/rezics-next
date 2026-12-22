@@ -4,10 +4,12 @@ export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
 export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
 export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
 export const workspacePage = 'chrome-extension://' + workspaceId + '/index.html';
-export type Direction = 'save' | 'update' | 'import';
+export type Direction = 'save' | 'update' | 'import' | 'follow';
 export const transferPage = (direction: Direction) => vaultPage + '#workspace-' + direction;
 export const reviewRequest = 'rezics.workspace.review.v1';
 export const received = 'rezics.workspace.received.v1';
+export const disconnected = 'rezics.workspace.unlinked.v1';
+export const subscription = 'rezics.workspace.follow.v1';
 
 export function trustedPage(url: string) {
   return (
@@ -113,6 +115,43 @@ export function validateSnapshot(value: unknown): Snapshot {
   return { format, resources };
 }
 
+// A subscription is local to one installation. Only its random handle and
+// projected destinations cross the component boundary.
+export type Delivery = { type: typeof subscription; link: string } & (
+  | { action: 'start' | 'replace'; snapshot: Snapshot }
+  | { action: 'check' | 'pause' | 'stop' }
+);
+
+export function validHandle(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)
+  );
+}
+
+export function delivery(value: unknown): Delivery | undefined {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('type' in value) ||
+    value.type !== subscription ||
+    !('link' in value) ||
+    !validHandle(value.link) ||
+    !('action' in value)
+  )
+    return;
+  const { link, action } = value;
+  const keys = ['type', 'link', 'action'];
+  if ((action === 'check' || action === 'pause' || action === 'stop') && exact(value, keys))
+    return { type: subscription, link, action };
+  if ((action === 'start' || action === 'replace') && exact(value, [...keys, 'snapshot'])) {
+    try {
+      return { type: subscription, link, action, snapshot: validateSnapshot(value.snapshot) };
+    } catch {
+      return;
+    }
+  }
+}
+
 export const snapshotOf = (resources: Destination[]) => validateSnapshot({ format, resources });
 
 // A destination's identity includes the protocol as well as the host and port.
@@ -124,9 +163,9 @@ export function additions(existing: Destination[], incoming: Destination[]) {
 
 // A new reader may only see the next revision. Never drop or republish
 // private fields added to a snapshot note outside the browser.
-export function noteSnapshot(value: { kind: string; notes?: string }, updating: boolean): Snapshot | undefined {
+export function noteSnapshot(value: { kind: string; notes?: string }, requirePlainNote: boolean): Snapshot | undefined {
   if (value.kind !== 'note' || !value.notes) return;
-  if (updating && Object.keys(value).some((key) => !['kind', 'title', 'notes'].includes(key))) return;
+  if (requirePlainNote && Object.keys(value).some((key) => !['kind', 'title', 'notes'].includes(key))) return;
   const notes = value.notes;
   if (notes.length > 24_000 || !notes.startsWith('{"format":"' + format + '",')) return;
   try {

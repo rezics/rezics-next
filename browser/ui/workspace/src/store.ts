@@ -7,7 +7,8 @@ export type Server = Saved & Connection
 export type Local = Saved & { kind: "file" | "directory" }
 export type Item = Site | Server | Local
 export type Workflow = Saved & { questions: string[] }
-export type Workspace = Saved & { items: Item[]; workflows?: Workflow[] }
+export type Shared = Saved & { items: (Site | Server)[]; updated: number }
+export type Workspace = Saved & { items: Item[]; workflows?: Workflow[]; following?: Shared[] }
 export type Library = { current: string; spaces: Workspace[] }
 
 export const key = "workspaceLibrary"
@@ -18,10 +19,10 @@ export async function readLibrary(): Promise<Library> {
 }
 
 // Every new tab can edit the same profile. Apply changes to the latest copy under one lock.
-export function edit(change: (data: Library) => void) {
+export function edit(change: (data: Library) => void | false) {
   return navigator.locks.request(key, async () => {
     const data = await readLibrary()
-    change(data)
+    if (change(data) === false) return
     await chrome.storage.local.set({ [key]: data })
   })
 }

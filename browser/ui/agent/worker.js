@@ -1,9 +1,11 @@
 import { capturePage, confirmPage, pageUrl } from './page'
 import { saveSources, sourceLinks } from '../workspace/src/store'
+import { receiveUpdates } from '../workspace/src/shared'
 
 // The native bridge only requests work. Approval and disclosure belong to the
 // top-level workspace. A stopped worker loses its port, approvals and pending data.
 const storageReady = chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
+receiveUpdates(storageReady)
 const tasks = new Map()
 let port
 let connected = false

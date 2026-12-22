@@ -28,11 +28,19 @@ Choose **Import snapshot from Vault** in the workspace switcher. Select a vault 
 - **New workspace** creates a local collection with fresh identifiers. Enter an unused name.
 - **Add missing links** shows only additions to the selected workspace. Sites match by eligible HTTPS origin. Servers match by protocol, host and port. Local usernames, file handles and links stay intact, even if the sender removed a destination. Remove unwanted links locally.
 
+### Follow a shared snapshot
+
+Choose **Follow a Vault snapshot**, enter a name for this device and continue in Vault. This requires a paired REZICS Account. Choose **Find snapshots in this vault** to sync first. Review the selected note's destinations. Choose **Follow current and future destinations** only if you trust its writers. Their changes will replace the list on Home. Following is one-way and local to this profile. To publish your own changes, use the separate revision flow.
+
+Keep the unlocked Vault manager visible through a successful sync to receive updates. The manager checks the account, device, profile and local subscription before reading a changed note. It sends only the approved list's random handle and validated destinations to Workspace. A conflict, extra fields or invalid snapshot pauses updates and clears the list until resolved. Deletion or loss of access to the note removes the list on a successful refresh. Open each shared destination explicitly and check the address before continuing.
+
+The last delivered addresses remain in plain text in Workspace while Vault is locked, disconnected or offline. Disconnecting the device or forgetting its profile removes the local approvals in Vault. To remove a cached list and reject further updates, use **Stop following** on Home. This leaves local links, open tabs and the Vault note intact.
+
 ### What travels
 
 - A snapshot contains distinct HTTPS origins and SSH, SFTP or RDP hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Titles, usernames, credentials, file information, browser tabs, account data and agent permissions never travel between components.
 - Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Local collection changes stay on the device until you publish a snapshot or revision. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
-- The requesting tab accepts messages for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../apps/vault/src/browser-workspace-snapshot.ts). The fixed route contains no snapshot data.
+- The requesting tab accepts a new exchange for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. Only explicitly followed notes can update later. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../apps/vault/src/browser-workspace-snapshot.ts). The fixed route contains no snapshot data.
 
 ## Packaging and boundaries
 

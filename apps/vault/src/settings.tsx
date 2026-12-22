@@ -8,6 +8,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { accountEntry, browserClient, browserSync } from './browser';
+import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
@@ -244,7 +245,19 @@ export function Settings({
                     <RefreshCw />
                     {text.sync}
                   </Button>
-                  <Button variant="outline" disabled={sync.pending} onClick={() => sync.run(() => client.disconnect())}>
+                  <Button
+                    variant="outline"
+                    disabled={sync.pending}
+                    onClick={() =>
+                      sync.run(async () => {
+                        try {
+                          await client.disconnect();
+                        } finally {
+                          if (!client.snapshot().signedIn) forgetWorkspaceLinks();
+                        }
+                      })
+                    }
+                  >
                     {text.disconnect}
                   </Button>
                 </>
@@ -420,6 +433,7 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
               run(async () => {
                 if (mode === 'forget') {
                   await client.forget(password);
+                  forgetWorkspaceLinks();
                   await forgetBackups?.();
                 } else {
                   const next = String(data.get('next'));
