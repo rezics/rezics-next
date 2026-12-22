@@ -63,19 +63,25 @@ function hints(actor: string, device: string, request: Request) {
       // check, deliver its hint only after checking that newer change too.
       let checking = false;
       let changed = false;
+      // Hints carry no data. Keep the Account check on the ten-second heartbeat
+      // even when edits arrive continuously or a prior check is still running.
+      let heartbeat = false;
       const send = async (change = true): Promise<void> => {
         if (!subscribers.has(listener)) return;
         changed ||= change;
+        heartbeat ||= !change;
         if (checking) return;
         checking = true;
         try {
           do {
             const hint = changed;
+            const scope = heartbeat ? 'stream' : 'hint';
             changed = false;
-            await track(authorized(request, (s) => requireThat(s.actor === actor, 403), undefined, 'stream'));
+            heartbeat = false;
+            await track(authorized(request, (s) => requireThat(s.actor === actor, 403), undefined, scope));
             if (!subscribers.has(listener)) return;
             write(hint ? 'data: changed\n\n' : ': keepalive\n\n');
-          } while (changed);
+          } while (changed || heartbeat);
         } catch {
           close();
         } finally {
@@ -119,9 +125,10 @@ async function authorized<T>(
   request: Request,
   work: (s: Session, identity: Identity, digest: string) => T | Promise<T>,
   body?: unknown,
-  scope: 'vault' | 'stream' | 'recovery' | 'request' | Profile = 'vault',
+  scope: 'vault' | 'stream' | 'hint' | 'recovery' | 'request' | Profile = 'vault',
 ): Promise<T> {
-  const credentials = await authenticate(request);
+  const credentials = await authenticate(request, scope !== 'hint');
+  const streaming = scope === 'stream' || scope === 'hint';
   requireThat(credentials, 401);
   const db = await pool.connect();
   const tx = new Query(db);
@@ -130,7 +137,7 @@ async function authorized<T>(
     await db.query('BEGIN');
     const url = new URL(request.url);
     const delegation = credentials.delegation;
-    if (delegation) requireThat(scope === 'vault' || scope === 'stream', 403);
+    if (delegation) requireThat(scope === 'vault' || streaming, 403);
     // Sign-out and expiry can race the external access check.
     requireThat(
       await tx.first(
@@ -149,7 +156,7 @@ async function authorized<T>(
       account,
       credentials.device,
       profile,
-      scope === 'stream',
+      streaming,
     );
     if (delegation) {
       session.delegated = true;

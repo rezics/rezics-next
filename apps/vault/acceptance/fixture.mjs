@@ -51,6 +51,8 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
   const key = randomBytes(32).toString('base64url');
   const accessKey = randomBytes(32).toString('base64url');
   const grants = new Map();
+  const sessionKey = randomBytes(32).toString('base64url');
+  const sessions = new Map();
   let api,
     site,
     browser,
@@ -90,6 +92,19 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
     database = true;
     site = await listen((req, res) => {
       const path = new URL(req.url, 'http://localhost').pathname;
+      if (path === '/internal/vault/session') {
+        if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + sessionKey)
+          return res.writeHead(401).end();
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+        });
+        req.on('end', () => {
+          const { account, session } = JSON.parse(body);
+          res.writeHead(session && sessions.get(session) === account ? 204 : 403).end();
+        });
+        return;
+      }
       if (path === '/internal/vault/access') {
         if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + accessKey)
           return res.writeHead(401).end();
@@ -147,6 +162,8 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
         VAULT_PAIRING_SECRET: key,
         VAULT_ACCESS_ORIGIN: url,
         VAULT_ACCESS_SECRET: accessKey,
+        VAULT_SESSION_ORIGIN: url,
+        VAULT_SESSION_SECRET: sessionKey,
       }),
       ...(alerts ? { VAULT_ALERT_URL: url + '/notify', VAULT_ALERT_SECRET: relayKey } : {}),
       VAULT_JOURNAL: journal,
@@ -168,11 +185,16 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
     await start();
     console.info('Ready · private PostgreSQL and Vault HTTP service');
     browser = await chromium.launch({ ...browserOptions, ...authority?.browserOptions });
-    const submit = (account, code, generation = grants.get(account) ?? 'missing') =>
-      fetch(sync + '/v1/login/approve', {
+    function open(account) {
+      const id = randomUUID();
+      sessions.set(id, account);
+      return id;
+    }
+    const submit = (account, code, generation = grants.get(account) ?? 'missing', session = open(account)) =>
+      fetch(sync + '/v1/login/' + (code ? 'approve' : 'disconnect'), {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account, code, generation }),
+        body: JSON.stringify({ account, code, generation, session }),
       });
     const approve = async (account, code) => {
       if (!grants.has(account)) grants.set(account, randomUUID());
@@ -224,7 +246,7 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
       url,
       sync,
       approve: authority ? undefined : approve,
-      access: authority ? undefined : { grants, submit },
+      access: authority ? undefined : { grants, submit, sessions, open },
       sql,
       backup,
       recover,

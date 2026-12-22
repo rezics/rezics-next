@@ -35,4 +35,6 @@ CREATE TABLE IF NOT EXISTS vault_recovery_requests (
     UNIQUE (profile,device),
     CHECK ((authority IS NULL) = (envelope IS NULL) AND (envelope IS NULL) = (proof IS NULL))
 );
+CREATE INDEX IF NOT EXISTS vault_pairing_login ON vault_pairing (account, generation);
+CREATE INDEX IF NOT EXISTS vault_session_login ON vault_sessions (account, generation);
 CREATE INDEX IF NOT EXISTS vault_session_expiry ON vault_sessions (expires);
