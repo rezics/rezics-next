@@ -6,6 +6,17 @@ import { receiveUpdates } from '../workspace/src/shared'
 // top-level workspace. A stopped worker loses its port, approvals and pending data.
 const storageReady = chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
 receiveUpdates(storageReady)
+
+// Opening the reader never selects a source, requests a site grant or starts
+// inference. Android packages omit the desktop side panel permission.
+chrome.action.onClicked.addListener(tab => {
+  if (tab.incognito !== false || chrome.extension?.inIncognitoContext) return
+  const openTab = () => chrome.tabs.create({ windowId: tab.windowId, url: chrome.runtime.getURL('assistant.html') })
+  if (chrome.sidePanel?.open && chrome.runtime.getManifest().side_panel)
+    void chrome.sidePanel.open({windowId: tab.windowId}).catch(openTab)
+  else void openTab()
+})
+
 const tasks = new Map()
 let port
 let connected = false

@@ -14,7 +14,7 @@ const prompts = [
   ["Check claims", "Which claims in this text would benefit from more evidence, and why?"],
 ]
 
-export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Workspace }) {
+export function Reader({ tabs, space, assistant = false }: { tabs: chrome.tabs.Tab[]; space: Workspace; assistant?: boolean }) {
   const [questions, ask] = useState([prompts[0][1]])
   const [selected, select] = useState([""])
   const [names, list] = useState<string[]>([])
@@ -29,6 +29,8 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
   const pending = useRef<AbortController | undefined>(undefined)
   const pages = tabs.filter(t => t.id != null && !t.incognito && !t.discarded && !t.pendingUrl && t.status === "complete" && pageUrl(t.url))
   const current = selected.map(id => pages.find(t => String(t.id) === id))
+  const active = assistant ? pages.find(t => t.active) : undefined
+  const canAdd = !selected.includes(String(active?.id)) && (selected.includes("") || selected.length < 4)
   const ready = current.every(t => t?.url && t.id != null) && questions.every(q => q.trim())
 
   function edit(steps: string[]) {
@@ -53,7 +55,16 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
     fail(message)
   }
 
-  useEffect(() => () => pending.current?.abort(), [])
+  useEffect(() => {
+    function hidden() {
+      if (assistant && document.hidden) reset()
+    }
+    document.addEventListener("visibilitychange", hidden)
+    return () => {
+      document.removeEventListener("visibilitychange", hidden)
+      pending.current?.abort()
+    }
+  }, [assistant])
   useEffect(() => {
     const revoke = ({ origins }: chrome.permissions.Permissions) => {
       if (origins?.includes(localGrant)) { list([]); choose("") }
@@ -110,7 +121,7 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
   }
 
   function review() {
-    if (!ready) return
+    if (!ready || document.hidden) return
     const inputs = current.map(t => ({ tabId: t!.id!, url: t!.url! }))
     const origins = [...new Set(inputs.map(t => permissionFor(new URL(t.url).origin)))]
     void run("Preparing sources…", async signal => {
@@ -125,7 +136,7 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
   }
 
   function send() {
-    if (!excerpts || !ready || !model) return
+    if (!excerpts || !ready || !model || document.hidden) return
     void run("Waiting for " + model + "…", async signal => {
       await Promise.all(excerpts.map(confirmPage))
       signal.throwIfAborted()
@@ -140,6 +151,13 @@ export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Worksp
       <h2>Ask about your tabs</h2>
       <button disabled={!!busy} onClick={load}><Cpu />{names.length ? "Refresh models" : "Find models"}</button>
     </div>
+    {active && <button className="current-source" disabled={!!busy || !canAdd} onClick={() => {
+      const id = String(active.id)
+      sources(selected.includes("") ? selected.map(value => value || id) : [...selected, id])
+    }}>
+      <Plus /><span>{selected.includes(String(active.id)) ? "Selected" : "Add current tab"}
+      <bdi>{active.url}</bdi></span>
+    </button>}
     <p>Use Ollama at <code>{endpoint}</code>. Only connect to a service you trust.
       Disable cloud features in Ollama for offline use. Site grants apply across ports until revoked.</p>
     <Workflows space={space} questions={questions} busy={!!busy}

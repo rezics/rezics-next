@@ -32,7 +32,7 @@ export function useTabs() {
       } catch (e) { setError(errorText(e)) }
     }
     const events = [
-      chrome.tabs.onCreated, chrome.tabs.onUpdated, chrome.tabs.onMoved, chrome.tabs.onRemoved,
+      chrome.tabs.onCreated, chrome.tabs.onUpdated, chrome.tabs.onMoved, chrome.tabs.onRemoved, chrome.tabs.onActivated,
       chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabGroups?.onUpdated,
       chrome.tabGroups?.onCreated, chrome.tabGroups?.onRemoved,
     ]

@@ -46,6 +46,11 @@ temporary tab access and opens Vault's options page. Choose a login and confirm 
 Opening **REZICS Vault** directly from the three-dot menu opens the manager without
 granting tab access.
 
+For the [assistant](agents.md#ask-about-open-pages), choose **Extensions → REZICS Workspace**
+or its pinned action. It opens a dedicated reader tab. Choose the source pages there.
+The Android component omits the desktop panel, keyboard shortcut and native messaging.
+Inference needs a compatible local service on the same device.
+
 The Android sign-in service reports browser sign-in through Google as unsupported.
 The toolbar omits its Google sign-in and identity buttons. Vault replaces the Google
 Password Manager entry in the app menu. The Autofill settings page and its search

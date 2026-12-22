@@ -52,6 +52,6 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-Deploy the entire generated `dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the remote tab from `browser/ui/remote/RemoteTab.tsx`, local assets and `browser/ui/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
+Deploy the entire generated `dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the [reader](agents.md) in `assistant.html`, the remote tab from `browser/ui/remote/RemoteTab.tsx`, local assets and `browser/ui/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
 
 The component needs Chromium extension support for new tab overrides, storage, tabs, search and agent messaging. Platform integrations supply the native services. Responsive layouts use a bottom navigation bar on narrow screens. Tab group controls and local folder pickers depend on the corresponding platform APIs.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from "lucide-react"
 import { Reader } from "./Reader"
+import { GrantedSites } from "./GrantedSites"
 import { ReviewSources } from "./ReviewSources"
 import { permissionFor } from "../../agent/page"
 import { errorText, type Workspace } from "./library"
@@ -20,22 +21,17 @@ type Result = { ok: boolean; error?: string }
 export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [connected, setConnected] = useState(false)
-  const [granted, setGranted] = useState<string[]>([])
   const [error, setError] = useState("")
   const generation = useRef(0)
   const refresh = useCallback(async () => {
     const token = ++generation.current
     if (document.hidden) return
     try {
-      const [response, permissions] = await Promise.all([
-        chrome.runtime.sendMessage({ method: "tasks.list" }),
-        chrome.permissions.getAll(),
-      ])
+      const response = await chrome.runtime.sendMessage({ method: "tasks.list" })
       if (token !== generation.current) return
       if (!Array.isArray(response?.tasks)) throw new Error("Agent service unavailable.")
       setTasks(response.tasks)
       setConnected(response.connected === true)
-      setGranted((permissions.origins ?? []).filter(o => o.startsWith("https://") || o === "http://127.0.0.1/*"))
       setError("")
     } catch (e) {
       if (token === generation.current) setError(errorText(e))
@@ -51,7 +47,7 @@ export function useTasks() {
       document.removeEventListener("visibilitychange", refresh)
     }
   }, [refresh])
-  return { tasks, connected, granted, error, refresh }
+  return { tasks, connected, error, refresh }
 }
 
 export function Agents({ state, tabs, space }: {
@@ -59,7 +55,7 @@ export function Agents({ state, tabs, space }: {
   tabs: chrome.tabs.Tab[]
   space: Workspace
 }) {
-  const { tasks, connected, granted, error, refresh } = state
+  const { tasks, connected, error, refresh } = state
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const [failure, setFailure] = useState("")
@@ -157,16 +153,7 @@ export function Agents({ state, tabs, space }: {
           if (!result?.ok) throw new Error(result?.error ?? "Check your workspaces before trying again.")
           setMessage("Links saved. Open the workspace switcher to find them.")
         }} />}
-    {granted.length > 0 && <section>
-      <h2>Granted sites</h2>
-      {granted.map(origin => <div key={origin} className="section-head">
-        <code>{origin}</code>
-        <button className="danger" disabled={busy} onClick={() => act(async () => {
-          if (!await chrome.permissions.remove({ origins: [origin] }))
-            throw new Error("Site access could not be revoked.")
-        })}>Revoke</button>
-      </div>)}
-    </section>}
   </section>
+  <GrantedSites />
   </>
 }

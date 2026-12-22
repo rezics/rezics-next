@@ -14,7 +14,7 @@ export default defineConfig({
     target: "esnext",
     modulePreload: false,
     rolldownOptions: {
-      input: { index: "index.html", agent: "../agent/worker.js" },
+      input: { index: "index.html", assistant: "assistant.html", agent: "../agent/worker.js" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "[name].js",

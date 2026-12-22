@@ -6,10 +6,12 @@ and a [page assistant and local agent bridge](docs/agents.md). The [product cont
 distinguishes development builds from a qualified distribution. Existing [Connect and Scripts](../docs/browser.md)
 installations remain independent clients.
 
-## Use Vault on a site
+## Work from a site
 
-The toolbar starts with the Vault action pinned in a regular profile unless a managed
-preference says otherwise. Unpin it through Extensions to keep it in the menu. On a loaded
+The toolbar starts with Vault and Workspace pinned in a regular profile unless a managed
+preference says otherwise. Unpin either through Extensions to keep it in the menu.
+Select Workspace to open the [reader](docs/agents.md#ask-about-open-pages) alongside
+the current page on desktop or in another tab on Android. On a loaded
 HTTPS page, invoke the action to [add or fill a login](../apps/vault/AUTOFILL.md).
 Vault is the only bundled client that requests temporary access to the active page.
 Opening Vault from Settings, the profile menu or Workspace grants no page access.

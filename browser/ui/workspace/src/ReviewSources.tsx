@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { requireGesture, workspacePage } from "../../../../apps/vault/src/browser-workspace-snapshot"
+import { assistantPage, requireGesture, workspacePage } from "../../../../apps/vault/src/browser-workspace-snapshot"
 import { Dialog, field } from "./common"
 
 export function ReviewSources({ urls, external = false, save, close }: {
@@ -14,7 +14,7 @@ export function ReviewSources({ urls, external = false, save, close }: {
   const links = urls.filter(url => selected.includes(url))
   return <Dialog title="Save sources" close={close} disabled={!links.length || !name.trim()}
     label={links.length ? "Save selected (" + links.length + ")" : "Save selected"} save={async (data, event) => {
-      requireGesture(event, workspacePage)
+      requireGesture(event, !external && location.href === assistantPage ? assistantPage : workspacePage)
       setPending(true)
       try { await save(field(data, "name"), links) }
       finally { setPending(false) }

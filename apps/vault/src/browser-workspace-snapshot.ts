@@ -4,6 +4,7 @@ export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
 export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
 export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
 export const workspacePage = 'chrome-extension://' + workspaceId + '/index.html';
+export const assistantPage = 'chrome-extension://' + workspaceId + '/assistant.html';
 export type Direction = 'save' | 'update' | 'import' | 'follow';
 export const transferPage = (direction: Direction) => vaultPage + '#workspace-' + direction;
 export const reviewRequest = 'rezics.workspace.review.v1';
@@ -15,7 +16,7 @@ export function trustedPage(url: string) {
   return (
     window === window.top &&
     location.href === url &&
-    globalThis.chrome?.runtime?.getURL('index.html') === url.split('#')[0] &&
+    globalThis.chrome?.runtime?.getURL(url === assistantPage ? 'assistant.html' : 'index.html') === url.split('#')[0] &&
     chrome.extension?.inIncognitoContext === false
   );
 }

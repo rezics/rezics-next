@@ -2,7 +2,19 @@
 
 ## Ask about open pages
 
-Open **Agents** in a regular workspace. Choose up to four loaded HTTPS pages in the
+Select **REZICS Workspace** in the desktop toolbar to open the reader in the
+[side panel](https://developer.chrome.com/docs/extensions/reference/api/sidePanel).
+The suggested [shortcut](https://developer.chrome.com/docs/extensions/reference/api/commands)
+is Ctrl+Shift+Y (Command+Shift+Y on macOS). Check `chrome://extensions/shortcuts` for
+the assigned key. Android and windows without a usable panel open a separate tab.
+You can also open **Agents** in a regular workspace.
+
+Opening the reader sends nothing to a model and grants no site access. **Add current tab**
+in the panel adds the displayed address to the selection. Switching tabs keeps the existing
+selection. Hiding the assistant page clears previews and answers and cancels pending inference.
+External agent approvals remain in Workspace.
+
+Choose up to four loaded HTTPS pages in the
 current window. Enter a question or choose a prompt for the last question. Use **Add
 question** for up to six questions in the same request. Select **Preview text**. The built-in reader and
 external agents use the [same page reader](../ui/agent/page.ts). Both require site access and
@@ -15,7 +27,7 @@ Workspace requests optional site permission on a user action. It has no `activeT
 The [native permission integration](../patches/005-site-permissions.patch) subjects the two
 bundled clients to Chromium's ordinary gesture, prompt, restricted URL and blocked-site
 checks for page access. Existing site grants can suppress a repeat browser prompt.
-Preview and disclosure remain separate choices. Use **Granted sites** to remove access.
+Preview and disclosure remain separate choices. Use **Granted sites** in either view to remove access.
 
 The built-in reader can use an [Ollama server](https://docs.ollama.com/faq) running on the
 same machine with a model installed. To keep inference local, disable its cloud features.

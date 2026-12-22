@@ -40,8 +40,14 @@ def prepare(bundle, name, android):
         shutil.copyfile(ROOT.parent / "apps/vault/src-tauri/icons/icon.png", bundle / icon)
         manifest["icons"] = {"48": icon}
         manifest["action"]["default_icon"] = icon
-    elif android:
-        manifest["permissions"].remove("nativeMessaging")
+    else:
+        if not (bundle / "assistant.html").is_file() or not (bundle / "mark.png").is_file():
+            raise ValueError("Workspace is missing the browser assistant")
+        if android:
+            # Use the same reader in a regular tab on phones and tablets.
+            manifest["permissions"].remove("nativeMessaging")
+            manifest["permissions"].remove("sidePanel")
+            del manifest["side_panel"], manifest["commands"]
     if manifest.get("externally_connectable") or manifest.get("web_accessible_resources"):
         raise ValueError("Do not expose internal resources to web pages")
     for page in ("index.html", manifest["background"]["service_worker"]):
