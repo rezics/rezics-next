@@ -197,7 +197,9 @@ export function SignIn({
   const trusted = mode === 'trusted';
   const refresh = mode === 'refresh' || trusted;
   const recovering = mode === 'restore' || mode === 'assist' || trusted;
-  const [address, setAddress] = useState(server ?? '');
+  const [address, setAddress] = useState(
+    () => server ?? document.querySelector<HTMLMetaElement>('meta[name=vault-sync]')?.content ?? '',
+  );
   const [request, setRequest] = useState<Challenge>();
   const [confirm, setConfirm] = useState(false);
   const { pending, error, run } = useTask();

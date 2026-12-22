@@ -230,6 +230,7 @@
         "@tauri-apps/plugin-fs": "2.8.0",
         "@tauri-apps/plugin-opener": "2.7.3",
         "asn1js": "3.1.0",
+        "openid-client": "6.9.1",
         "lucide-react": "1.94.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",

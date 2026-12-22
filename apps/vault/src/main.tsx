@@ -17,7 +17,9 @@ function App() {
   useEffect(() => {
     void createClient().then(setClient, () => setError(true));
     if (import.meta.env.PROD && import.meta.env.MODE !== 'extension' && !isTauri() && 'serviceWorker' in navigator) {
-      void navigator.serviceWorker.register('./sw.js').catch(() => setOfflineError(true));
+      void navigator.serviceWorker
+        .register(document.querySelector('meta[name=vault-sync]') ? './sw.js?hosted' : './sw.js')
+        .catch(() => setOfflineError(true));
     }
   }, []);
   if (error)

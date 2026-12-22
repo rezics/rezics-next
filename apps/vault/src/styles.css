@@ -2,6 +2,7 @@
 @import '@fontsource-variable/geist-mono';
 @import '@rezics/ui/styles.css';
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../host";
 /* An extracted source archive has no Git worktree to exclude dependencies and previous builds. */
 @source not "../node_modules";
 @source not "../dist";

@@ -263,3 +263,21 @@ Other devices switch when they sync. Keep the password used for each older backu
   connected. Enter the synced password to use it here. To use this device's password everywhere,
   confirm the synced password or recovery code, then enter this device's password. If either
   version changes during review, choose again.
+
+## Hosted Web
+
+Build the same Web app and run `bun apps/vault/host/server.ts` behind an HTTPS proxy on a dedicated
+origin. Forward only this host to port 8080. Exclude query strings, request bodies, authorization and
+cookies from logs. Limit login, callback and pairing traffic. Keep one instance for the closed beta.
+A restart loses short browser sessions and pending browser sign-ins. It preserves paired devices.
+
+Set the bare HTTPS origins `VAULT_ORIGIN` (this app), `AUTH_ISSUER` and `VAULT_SYNC_ORIGIN`.
+Register `rezics-vault-web` with Account using the public key corresponding to `VAULT_CLIENT_KEY`
+(a private P-256 JWK with kid). Use the exact callback `/auth/callback`. Configure
+`VAULT_ACCESS_ORIGIN` on the private network and two different random 32-byte base64url values,
+`VAULT_ACCESS_SECRET` shared with Platform and Sync and `VAULT_PAIRING_SECRET` shared only with Sync.
+Use this app's origin as Sync's `VAULT_WEBSITE` and include it in `VAULT_ORIGINS`.
+
+Every online shell and approval request checks the current grant generation. The approval form posts
+the device code to the same origin. The service worker only falls back to a previously installed shell
+on a network failure. Revocation cannot withdraw an offline copy. Keep local export available.

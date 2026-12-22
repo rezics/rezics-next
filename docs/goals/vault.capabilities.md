@@ -110,11 +110,13 @@ serial and `VAULT_ANDROID_PEER` to the second. Run
 file pickers, copies the exported archive between the emulators via the fixture directory,
 and leaves the test archive in both Downloads folders. Retire both emulators afterwards.
 
-### Website approval
+### Hosted approval
 
-The Website and Auth integration uses the placed Auth database lane. Run
-`bun apps/web/scripts/check.ts --auth-binding-host --test-name-pattern=Vault` from the root with a
-configured Web check host. The Vault app exposes this selection as `acceptance:account`.
+Build Vault Web and run `bun run --cwd apps/vault acceptance:account` for the [dedicated host](../../apps/vault/host/server.ts).
+The [host case](../../apps/vault/acceptance/account.ts) uses synthetic issuer, Access and approval responses.
+On the release candidate, use the real Account host with Main stopped. Exercise an uninvited account, switch
+to an invited account, approve a real device, revoke access and retry the original session after regrant.
+Verify that online navigation honors refusal and that an offline local profile remains exportable.
 
 ## Private recovery qualification
 
@@ -262,13 +264,6 @@ configuration and an ephemeral loopback port. Both containers became healthy. Th
 `/health` and PostgreSQL reported the new `vault_delivery` index. The Compose backup command
 decoded the dump, checked table inclusion and excluded pairing and session data. The dump and
 inventory passed checksum verification. The browser recovery walk exercises an actual restore.
-
-The [account journey](../../apps/web/tests/support/vault-account.ts) at `a1fef31619635` passed in
-the remote Website host environment. It uses the Website Worker, Auth issuer, session store, Vault
-service and PostgreSQL, with a synthetic Access account. HTTP requests exercise the browser redirect
-and form contract. A separate Chromium check of same-origin form submission found that
-`no-referrer` produced a null Origin. The approval form uses `same-origin` and the host journey
-checks that header.
 
 The [fixture](../../apps/vault/acceptance/fixture.mjs) serves the built client over loopback, starts
 the real Vault service with an isolated PostgreSQL cluster and a separate journal, and uses the

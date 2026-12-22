@@ -8,7 +8,6 @@ import { Pool } from 'pg';
 import { createAuthService, type AccessAccount, type AuthService } from '../../../services/auth/src/index.ts';
 import { testDatabase } from '../../../services/auth/scripts/database.ts';
 import { startDevServer } from './support/dev-server.ts';
-import { checkVaultAccount, vaultBindings } from './support/vault-account.ts';
 
 const app = join(import.meta.dir, '..');
 const timeout = 360_000;
@@ -38,7 +37,6 @@ let issuer: string;
 let site: string;
 let devServer: Awaited<ReturnType<typeof startDevServer>> | undefined;
 let keys: ReturnType<typeof createLocalJWKSet>;
-let vault: Awaited<ReturnType<typeof vaultBindings>>;
 let webState: string | undefined;
 let privateDirectory: string | undefined;
 
@@ -140,7 +138,6 @@ beforeAll(async () => {
       return Response.json({ code: 'not_found' }, { status: 404 });
     },
   });
-  vault = await vaultBindings();
   devServer = await startDevServer({
     cwd: app,
     warmUpPaths: [],
@@ -158,7 +155,6 @@ beforeAll(async () => {
       '--strictPort',
     ],
     env: {
-      ...vault,
       PUBLIC_ORIGIN: 'https://rezics.com',
       WEB_VITE_CACHE_DIR: viteCache,
       WEB_TEST_STATE_DIR: webState,
@@ -246,12 +242,6 @@ async function signIn(accountId: string) {
   expect(csrfToken).toBeDefined();
   return { ...signed, csrfToken };
 }
-
-test(
-  'Vault device approval binds the signed-in Website account to one pending ticket',
-  () => checkVaultAccount(vault, privateDirectory!, site, people[0]!, websiteSession),
-  timeout,
-);
 
 async function credential(session?: string) {
   const id = randomUUID();

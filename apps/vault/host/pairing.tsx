@@ -3,8 +3,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ShieldCheck } from 'lucide-react';
-import { websiteAccountSwitchHref } from './return-target';
-import stylesheet from '../styles.css?url';
 
 type Approval = {
   account: string;
@@ -23,7 +21,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <title>{title} · REZICS Vault</title>
-        <link rel="stylesheet" href={stylesheet} />
+        <link rel="stylesheet" href="/auth/style.css" />
       </head>
       <body>
         <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-6 py-12">
@@ -42,7 +40,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
               <section className="grid min-w-0 gap-2 rounded-xl bg-muted p-4 text-sm">
                 <h2 className="font-semibold">REZICS account ID</h2>
                 <bdi className="font-mono wrap-anywhere">{account}</bdi>
-                <a className="w-fit font-semibold text-primary" href={websiteAccountSwitchHref('/auth/vault')}>
+                <a className="w-fit font-semibold text-primary" href="/auth/switch?pair=1">
                   Switch account
                 </a>
                 <h2 className="mt-2 font-semibold">Vault server</h2>
@@ -78,7 +76,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
             </>
           )}
           <a className="w-fit text-sm font-semibold text-primary" href="/">
-            Back to REZICS
+            Back to Vault
           </a>
         </main>
       </body>
@@ -94,6 +92,50 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
       'X-Robots-Tag': 'noindex, nofollow',
       'Content-Security-Policy':
         "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+    },
+  });
+}
+
+export function accessPage(status: 400 | 403 | 503) {
+  const title =
+    status === 403 ? 'Vault is in closed beta' : status === 400 ? 'Sign in again' : 'Vault is temporarily unavailable';
+  const html = renderToStaticMarkup(
+    <html lang="en">
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>{title} · REZICS Vault</title>
+        <link rel="stylesheet" href="/auth/style.css" />
+      </head>
+      <body>
+        <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-5 px-6">
+          <div className="flex items-center gap-2 font-semibold">
+            <ShieldCheck aria-hidden="true" />
+            REZICS Vault
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+          <p>
+            {status === 403
+              ? 'Only accounts with an invitation can open the hosted app. Try another REZICS account.'
+              : status === 400
+                ? 'The sign-in was interrupted or expired. Start again from Vault.'
+                : 'We could not confirm access. Please try again later.'}
+          </p>
+          <a className="font-semibold text-primary" href={status === 403 ? '/auth/switch' : '/'}>
+            {status === 403 ? 'Switch account' : 'Try again'}
+          </a>
+        </main>
+      </body>
+    </html>,
+  );
+  return new Response('<!doctype html>' + html, {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'private, no-store',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     },
   });
 }

@@ -1,4 +1,3 @@
-import { vaultPairing } from './vault';
 import * as oidc from 'openid-client';
 import { dependencyUnavailable, problem, problemResponse } from '../media/kernel.ts';
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
@@ -307,8 +306,7 @@ export async function authRequest(
   try {
     if (!configured(env)) throw dependencyUnavailable(503);
     const method = path === '/auth/sign-out' || path === nativeHandoffCompletePath ? 'POST' : 'GET';
-    if (path === '/auth/vault') response = await vaultPairing(request, env);
-    else if (request.method !== method) {
+    if (request.method !== method) {
       response = problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { allow: method });
     } else if (path === '/auth/sign-in') response = await signIn(request, env);
     else if (path === '/auth/callback') response = await callback(request, env);

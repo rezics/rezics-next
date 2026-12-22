@@ -15,7 +15,7 @@
     "acceptance": "node acceptance/vault.mjs",
     "acceptance:backups": "node acceptance/backups.mjs",
     "acceptance:browsers": "node acceptance/browsers.mjs",
-    "acceptance:account": "bun ../web/scripts/check.ts --auth-binding-host --test-name-pattern=Vault",
+    "acceptance:account": "bun acceptance/account.ts",
     "acceptance:oidc": "node acceptance/oidc.mjs",
     "acceptance:resume": "node acceptance/resume.mjs",
     "acceptance:events": "node acceptance/events.mjs",
@@ -47,6 +47,7 @@
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-fs": "2.8.0",
     "@tauri-apps/plugin-opener": "2.7.3",
+    "openid-client": "6.9.1",
     "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

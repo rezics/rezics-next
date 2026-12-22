@@ -22,5 +22,12 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = event.request.url === self.registration.scope ? shell : event.request.url;
   if (!urls.has(url)) return;
+  // The hosted shell must see online admission decisions. An HTTP denial is not an offline result.
+  if (url === shell && self.location.search === '?hosted') {
+    event.respondWith(
+      fetch(event.request).catch(async () => (await (await caches.open(name)).match(shell)) ?? Response.error()),
+    );
+    return;
+  }
   event.respondWith(caches.open(name).then(async (cache) => (await cache.match(url)) ?? fetch(event.request)));
 });

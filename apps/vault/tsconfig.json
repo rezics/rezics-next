@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "bun", "chrome"]
   },
-  "include": ["src", "tests", ".storybook", "vite.config.ts"]
+  "include": ["host", "src", "tests", ".storybook", "vite.config.ts"]
 }
