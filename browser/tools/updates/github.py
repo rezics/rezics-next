@@ -126,11 +126,48 @@ def publish(issues, marker, title=None, body=None):
     print(result["html_url"])
 
 
+def matrix_jobs(run):
+    jobs = api(f"actions/runs/{int(run)}/jobs?filter=latest&per_page=100")["jobs"]
+    return [job for job in jobs if job["name"].startswith("components (")]
+
+
+def missed_matrix():
+    # A hosted runner can fail to acquire a job. GitHub may skip even the
+    # final tracker in that case. Recover at the next scheduled opportunity.
+    runs = api("actions/workflows/chromium-stable.yml/runs?branch=dev&status=completed&per_page=10")
+    for run in runs["workflow_runs"]:
+        if (run["event"] not in ("schedule", "workflow_dispatch") or run["conclusion"] == "cancelled"
+                or run["id"] >= int(os.environ["GITHUB_RUN_ID"])):
+            continue
+        if run["conclusion"] != "failure":
+            return False
+        jobs = matrix_jobs(run["id"])
+        if any(job["conclusion"] not in ("success", "skipped") for job in jobs):
+            print(f"Retrying the incomplete matrix from {URL}/actions/runs/{run['id']}")
+            return True
+        return False
+    return False
+
+
 def components(report):
     issues = open_issues()
-    if os.environ["COMPONENTS"] == "success":
+    jobs = matrix_jobs(os.environ["GITHUB_RUN_ID"])
+    failed = [job for job in jobs if job["conclusion"] != "success"]
+    if os.environ["COMPONENTS"] == "success" and jobs and not failed:
         return publish(issues, COMPONENTS)
-    publish(issues, COMPONENTS, "REZICS Browser component build failed", f"""{details(report)}
+    problems = []
+    for job in failed:
+        result = job["conclusion"] or "incomplete"
+        if not job.get("runner_name") and not job.get("steps"):
+            result = "no runner acquired"
+        problems.append(f"- [{job['name']}]({URL}/actions/runs/{int(job['run_id'])}/job/{int(job['id'])}) — {result}")
+    summary = "\n".join(problems) or "The workflow did not confirm a complete platform matrix."
+    publish(issues, COMPONENTS, "REZICS Browser component build incomplete", f"""{details(report)}
+
+{summary}
+
+For an unassigned runner, inspect the job annotations and retry when capacity returns.
+The next scheduled run retries an open component issue. A missing runner provides no compiler result.
 
 Inspect the failed platform jobs. Reproduce on the same OS with
 `python3 browser/tools/browser.py hosts`. For Workspace or Vault failures, follow the
@@ -187,8 +224,6 @@ for this target and tag can automatically close this issue. Record progress in c
 
 def track(report):
     issues = open_issues()
-    if COMPONENTS in issues:
-        flag("retry")
     status = os.environ["STATUS"]
     if os.environ["CHECK"] != "success" or status not in ("current", "ready"):
         stage = report.get("stage", "checkout or discovery")
@@ -208,6 +243,8 @@ def track(report):
             "the Actions setting allowing pull requests. Preserve any manual branch work."
         )
     else:
+        if COMPONENTS in issues or missed_matrix():
+            flag("retry")
         return publish(issues, MARKER)
 
     title = f"REZICS Browser update blocked during {stage}"

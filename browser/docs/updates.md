@@ -38,14 +38,18 @@ No signing keys, external AI service or personal token are needed.
 
 ## Product inputs
 
-A new draft PR, a manual dispatch or an outstanding component issue triggers a build of
+A new draft PR, a manual dispatch, an outstanding component issue or an untracked
+failure of the preceding platform matrix triggers a build of
 both Rust hosts on Linux, Windows and macOS. Linux also assembles Workspace and Vault for
 desktop and Android. The matrix uses the trusted product sources that proposed the pin.
 It never executes changes from a PR. Components have no dependency on a Chromium checkout.
 
-If any platform fails, the workflow maintains one separate component issue with the build
-log and reproduction commands. A later successful matrix closes it. A successful patch
-check alone leaves it open. A cancelled workflow may need a fresh manual dispatch.
+If a platform fails or cannot obtain a runner, the workflow maintains one separate
+component issue with job links and recovery steps. A later successful matrix closes it.
+A successful patch check alone leaves it open. If a hosted job is cancelled before
+it starts and the tracker is skipped, the next run reads the preceding failed workflow
+and retries the incomplete matrix. A deliberate cancellation of the whole workflow
+does not request a retry. Run the workflow manually to resume it.
 Full native Chromium builds still require dedicated storage and platform dependencies.
 
 ## Dedicated builders

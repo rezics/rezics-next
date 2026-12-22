@@ -55,6 +55,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: write
     outputs:
@@ -107,10 +108,11 @@ jobs:
     needs: [check, components]
     if: >-
       !cancelled() && github.repository == 'rezics/rezics-next' && github.ref == 'refs/heads/dev' &&
-      (needs.components.result == 'failure' || needs.components.result == 'success')
+      needs.components.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: write
     steps:
