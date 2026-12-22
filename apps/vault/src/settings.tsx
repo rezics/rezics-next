@@ -201,14 +201,7 @@ export function Settings({
         {state.publicKey && <Value label={text.key} value={state.publicKey} />}
         {state.signingKey && <Value label={security.key} value={state.signingKey} />}
         {connect ? (
-          <>
-            <SignIn server={state.server} done={close} />
-            {browserClient && (
-              <Button variant="ghost" onClick={close}>
-                {text.cancel}
-              </Button>
-            )}
-          </>
+          <SignIn server={state.server} done={close} />
         ) : (
           <>
             <div className="grid gap-1 rounded-xl bg-muted p-4">

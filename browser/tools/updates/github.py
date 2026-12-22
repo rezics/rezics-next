@@ -1,0 +1,152 @@
+"""Publish checked pins or track a failed Stable run using GitHub Actions."""
+
+import json
+import os
+import subprocess
+import sys
+
+from check import PLATFORMS, ROOT, TAGS, version
+
+MARKER = "<!-- rezics-next:browser:chromium-stable -->"
+REPO = os.environ["GITHUB_REPOSITORY"]
+BASE = os.environ["GITHUB_SHA"]
+URL = f"{os.environ['GITHUB_SERVER_URL']}/{REPO}"
+RUN = (
+    f"{URL}/actions/runs/"
+    f"{os.environ['GITHUB_RUN_ID']}/attempts/{os.environ['GITHUB_RUN_ATTEMPT']}"
+)
+
+
+def api(path, method="GET", *, paginate=False, **payload):
+    command = ["gh", "api", f"repos/{REPO}/{path}", "--method", method]
+    if paginate:
+        command.extend(["--paginate", "--slurp"])
+    if payload:
+        command.extend(["--input", "-"])
+    result = subprocess.run(
+        command, input=json.dumps(payload) if payload else None,
+        text=True, stdout=subprocess.PIPE, check=True,
+    )
+    data = json.loads(result.stdout)
+    return [item for page in data for item in page] if paginate else data
+
+
+def details(report):
+    releases = ", ".join(f"{p} `{v}`" for p, v in report.get("releases", {}).items())
+    lines = [
+        f"[Workflow log]({RUN}) · dev `{BASE}` · pin `{report.get('pin', 'unknown')}`",
+        f"ChromiumDash Stable results — {releases or 'unavailable'}",
+    ]
+    if candidate := report.get("candidate"):
+        lines.append(f"[Source tag {candidate}]({TAGS}{candidate}) · expected `{report['revision']}`")
+    return "\n\n".join(lines)
+
+
+def ensure_branch(branch, candidate, title):
+    # Create the pin commit before exposing its ref. Never push over an existing branch.
+    ref = f"refs/heads/{branch}"
+    refs = api(f"git/matching-refs/heads/{branch}")
+    existing = next((r["object"]["sha"] for r in refs if r["ref"] == ref), None)
+    base = api(f"git/commits/{BASE}")
+    tree = api(
+        "git/trees", "POST", base_tree=base["tree"]["sha"],
+        tree=[{"path": "browser/chromium.pin", "mode": "100644", "type": "blob", "content": candidate + "\n"}],
+    )
+    if existing:
+        commit = api(f"git/commits/{existing}")
+        if commit["tree"]["sha"] != tree["sha"] or [p["sha"] for p in commit["parents"]] != [BASE]:
+            raise RuntimeError(f"Inspect {branch}. Its base or contents differ from this proposal.")
+        return
+    commit = api("git/commits", "POST", message=title, tree=tree["sha"], parents=[BASE])
+    api("git/refs", "POST", ref=ref, sha=commit["sha"])
+
+
+def browser_revision(ref):
+    return api(f"commits?sha={ref}&path=browser&per_page=1")[0]["sha"]
+
+
+def propose(report):
+    releases = report["releases"]
+    candidate = max((releases[p] for p in PLATFORMS), key=version)
+    if report["candidate"] != candidate:
+        raise ValueError("Unexpected Stable candidate")
+    pin = (ROOT / "chromium.pin").read_text().strip()
+    if report["pin"] != pin or version(candidate) <= version(pin):
+        raise ValueError("Invalid pin advance")
+    current = api("git/ref/heads/dev")["object"]["sha"]
+    if current != BASE and browser_revision(current) != browser_revision(BASE):
+        raise RuntimeError("Browser sources changed on dev. Start a new run at the latest commit.")
+
+    branch = f"codex/browser-chromium-{candidate}"
+    owner = REPO.split("/")[0]
+    pulls = api(f"pulls?state=all&base=dev&head={owner}:{branch}", paginate=True)
+    if pulls:
+        print(f"Already proposed ({pulls[0]['state']}) {pulls[0]['html_url']}")
+        return
+
+    title = f"BROWSER-2 Update REZICS Browser to Chromium Stable {candidate}"
+    ensure_branch(branch, candidate, title)
+    body = f"""{details(report)}
+
+The ordered patches applied in the sparse source check. Replay with
+`python3 browser/tools/browser.py check --version {candidate}`.
+
+- [ ] Review upstream changes, especially any platform lag shown above.
+- [ ] Sync, build and smoke-test Linux, Windows, macOS and Android using [the update guide]({URL}/blob/dev/browser/docs/updates.md).
+- [ ] Resolve superseded update PRs and merge manually after review.
+"""
+    pull = api("pulls", "POST", title=title, body=body, base="dev", head=branch, draft=True)
+    print(pull["html_url"])
+
+
+def track(report):
+    issues = api("issues?state=open&creator=github-actions%5Bbot%5D&per_page=100", paginate=True)
+    issue = next((
+        i for i in issues if "pull_request" not in i
+        and i["user"]["login"] == "github-actions[bot]" and (i["body"] or "").startswith(MARKER)
+    ), None)
+    status = os.environ["STATUS"]
+    if os.environ["CHECK"] != "success" or status not in ("current", "ready"):
+        stage = report.get("stage", "checkout or discovery")
+        remedy = "Check the release feeds and tag metadata. Retry transient errors before changing code."
+        if stage == "pin validation":
+            remedy = "Restore a single four-part Chromium version in `browser/chromium.pin`."
+        elif stage == "ordered patch check":
+            remedy = (
+                f"Replay `python3 browser/tools/browser.py check --version {report['candidate']}`. "
+                "Inspect the first failing patch and paths in the log. Repair the affected integration "
+                "and patch with AI assistance, preserve patch order and rerun the check."
+            )
+    elif status == "ready" and os.environ["PROPOSE"] != "success":
+        stage = "pull request creation"
+        remedy = (
+            f"Inspect `codex/browser-chromium-{report.get('candidate', '<version>')}`, dev drift, repository rules and "
+            "the Actions setting allowing pull requests. Preserve any manual branch work."
+        )
+    else:
+        if issue:
+            api(f"issues/{issue['number']}", "PATCH", state="closed", state_reason="completed")
+        return
+
+    title = f"REZICS Browser update blocked during {stage}"
+    body = f"""{MARKER}
+{details(report)}
+
+**Blocked at {stage}.** {remedy}
+
+Recheck discovery with `python3 browser/tools/updates/check.py`. After repairs land, run **Chromium Stable**
+on `dev` again. See [recovery and verification]({URL}/blob/dev/browser/docs/updates.md).
+Leave progress in comments. The next failed attempt replaces this description.
+"""
+    if issue:
+        result = api(f"issues/{issue['number']}", "PATCH", title=title, body=body)
+    else:
+        result = api("issues", "POST", title=title, body=body)
+    print(result["html_url"])
+
+
+if __name__ == "__main__":
+    if REPO != "rezics/rezics-next" or os.environ["GITHUB_REF"] != "refs/heads/dev":
+        raise RuntimeError("Only the dev workflow may publish updates")
+    action = {"propose": propose, "track": track}[sys.argv[1]]
+    action(json.loads(os.environ["REPORT"] or "{}"))

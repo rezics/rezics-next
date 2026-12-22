@@ -19,6 +19,7 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Library and Collections](library.md) — separate owner documentation
 - [Imports](imports.md)
 - [Browser clients](browser.md)
+- [REZICS Browser](rezics-browser.md)
 - [Web and Auth interfaces](web.md)
 - [Complete editor product](editor.md) — shared editor, reading, preferences and host integration
 - [Performance](performance.md)

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 170" fill="none">
+  <defs>
+    <path id="ridge" d="M-20 185C105 174 59 80 186 87S261 22 367 23Q427 22 483-24"/>
+    <linearGradient id="ink" x1="0" x2="1">
+      <stop stop-color="#318f7b" stop-opacity="0"/>
+      <stop offset=".68" stop-color="#318f7b" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#318f7b" stop-opacity="0"/>
+    </linearGradient>
+    <g id="lines" stroke="url(#ink)">
+      <use href="#ridge"/>
+      <use href="#ridge" transform="translate(0 7)"/>
+      <use href="#ridge" transform="translate(0 14)"/>
+      <use href="#ridge" transform="translate(0 21)"/>
+    </g>
+  </defs>
+  <use href="#lines" transform="translate(-16 -34)"/>
+  <use href="#lines" transform="translate(0 -6)"/>
+  <use href="#lines" transform="translate(16 22)"/>
+  <use href="#lines" transform="translate(32 50)"/>
+  <use href="#lines" transform="translate(48 78)"/>
+</svg>

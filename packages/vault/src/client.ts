@@ -114,6 +114,7 @@ export interface Client {
     server: string,
     purpose?: 'refresh' | 'assist',
     delegation?: string,
+    expectedAccount?: string,
   ): Promise<{ url: string; code: string }>;
   enroll(master: string, passphrase: string): Promise<void>;
   disableTrust(id: string): Promise<void>;

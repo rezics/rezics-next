@@ -85,7 +85,10 @@ Build the bundled client with `VITE_REZICS_BROWSER=true bun run build:extension`
 The browser packages the resulting assets with a fixed extension identity and grants network access to
 `https://vault-api.rezics.com`. The standalone extension keeps its own device identity and server selection.
 
-Open `index.html#account` from the browser profile menu. On an empty installation, sign in to an existing
+Open `index.html#account` from the browser profile menu to review the current REZICS Account, sign in
+or manage account sessions. Use **Open Vault and sync settings** to reach device pairing.
+An approval using a different account is rejected before any profile read or upload.
+On an empty installation, sign in to an existing
 synced profile or cancel to create a local profile first. With a local profile, unlock before connecting it.
 Approve the displayed code on `https://vault.rezics.com/auth/vault` using REZICS Account. Verify the paired
 account in Settings. Disconnect there to stop sync on this device. Hosted sync still requires a current

@@ -53,6 +53,7 @@ export async function connect(host: Platform): Promise<Client> {
     ticket: string;
     refresh?: Disk;
     assist?: boolean;
+    expectedAccount?: string;
     delegation?: string;
     approved?: { account: string; server: Remote };
     checking?: ReturnType<Client['finishLogin']>;
@@ -475,6 +476,11 @@ export async function connect(host: Platform): Promise<Client> {
         releaseApproval(server);
         throw Error('Start sign-in again.');
       }
+      if (attempt.expectedAccount !== undefined && attempt.expectedAccount !== info.account) {
+        releaseApproval(server);
+        pairing = undefined;
+        throw Error('The approval used another REZICS Account. Sign in again with the same account.');
+      }
       attempt.approved = { account: info.account, server };
     }
     const source = store.state;
@@ -623,7 +629,7 @@ export async function connect(host: Platform): Promise<Client> {
       emit();
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
-    async startLogin(address, purpose, delegation) {
+    async startLogin(address, purpose, delegation, expectedAccount) {
       client.cancelLogin();
       const url = endpoint(address);
       const d = store.state;
@@ -640,6 +646,7 @@ export async function connect(host: Platform): Promise<Client> {
       const starter = new Remote(url, store.state.device);
       pairing = {
         api: starter,
+        expectedAccount,
         ticket: '',
         refresh,
         assist: purpose === 'assist',

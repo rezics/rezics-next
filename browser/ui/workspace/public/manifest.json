@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "REZICS Workspace",
+  "version": "1.0.0",
+  "description": "Open your workspaces, tabs, servers, files and agent tasks from a new tab.",
+  "key": "MCowBQYDK2VwAyEAkkcyxXEEdSEwFKffP11ZEqCAn/zDYKKtr4UrANvTWlU=",
+  "chrome_url_overrides": { "newtab": "index.html" },
+  "background": { "service_worker": "agent.js" },
+  "permissions": ["storage", "tabs", "tabGroups", "search", "nativeMessaging", "scripting", "activeTab"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; connect-src 'none'; base-uri 'none'"
+  }
+}

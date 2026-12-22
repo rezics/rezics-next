@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { browserClient, browserSync } from './browser';
+import { browserClient, browserSync, readBrowserAccount } from './browser';
 import { isTauri } from '@tauri-apps/api/core';
 import { ExternalLink } from 'lucide-react';
 import { Refused } from '@rezics/vault/view';
@@ -315,10 +315,13 @@ export function SignIn({
               mode === 'takeover' ? String(new FormData(event.currentTarget).get('delegation')).trim() : undefined;
             run(async () => {
               if (mode === 'takeover' && !id) throw Error(words.enterHelp);
+              const account = browserAccount ? await readBrowserAccount() : undefined;
+              if (account === null) throw Error('Sign in to REZICS Account from the browser profile menu first.');
               const challenge = await client.startLogin(
                 trustedUrl(address),
                 refresh ? 'refresh' : mode === 'assist' ? 'assist' : undefined,
                 id,
+                account,
               );
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))

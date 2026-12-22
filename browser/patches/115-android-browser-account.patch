@@ -1,0 +1,107 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/autofill/settings/AutofillAndPasswordsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/autofill/settings/AutofillAndPasswordsFragment.java
+index 5c68537..42c459f 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/autofill/settings/AutofillAndPasswordsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/autofill/settings/AutofillAndPasswordsFragment.java
+@@ -19,6 +19,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
+ import org.chromium.base.supplier.OneshotSupplier;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.base.supplier.SupplierUtils;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.Initializer;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+@@ -169,7 +170,11 @@ public class AutofillAndPasswordsFragment extends ChromeBaseSettingsFragment {
+ 
+         SettingsUtils.addPreferencesFromResource(this, R.xml.autofill_and_passwords_preferences);
+ 
+-        setupSignInPromo();
++        if (BuildConfig.IS_DESKTOP_ANDROID) {
++            findPreference(PREF_SIGNIN_PROMO).setVisible(false);
++        } else {
++            setupSignInPromo();
++        }
+ 
+         Preference personalContextPref = findPreference(PREF_AUTOFILL_PERSONAL_CONTEXT);
+         personalContextPref.setVisible(
+@@ -184,6 +189,7 @@ public class AutofillAndPasswordsFragment extends ChromeBaseSettingsFragment {
+                 });
+ 
+         PasswordsPreference passwordsPreference = findPreference(PREF_PASSWORDS);
++        passwordsPreference.setVisible(!BuildConfig.IS_DESKTOP_ANDROID);
+         passwordsPreference.setProfile(getProfile());
+         passwordsPreference.setManagedPreferenceDelegate(createManagedPreferenceDelegate());
+         passwordsPreference.setOnPreferenceClickListener(
+@@ -396,6 +402,9 @@ public class AutofillAndPasswordsFragment extends ChromeBaseSettingsFragment {
+                     // Always remove the sign-in promo - the SigninPromoPreference is a placeholder
+                     // - we don't want it to be indexed.
+                     indexData.removeEntry(getUniqueId(PREF_SIGNIN_PROMO));
++                    if (BuildConfig.IS_DESKTOP_ANDROID) {
++                        indexData.removeEntry(getUniqueId(PREF_PASSWORDS));
++                    }
+ 
+                     String autofillSettingsEntryId = getUniqueId(PREF_AUTOFILL_SETTINGS);
+                     SettingsIndexData.Entry autofillSettingsEntry =
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java b/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
+index 651db5d..12ae7ca 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
+@@ -19,6 +19,7 @@ import org.chromium.base.metrics.RecordUserAction;
+ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.base.supplier.OneshotSupplierImpl;
+ import org.chromium.base.supplier.SupplierUtils;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.EnsuresNonNull;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+@@ -191,7 +192,8 @@ public class IdentityDiscController
+     @Override
+     public ButtonData get(@Nullable Tab tab) {
+         mIsTabNtp =
+-                tab != null
++                !BuildConfig.IS_DESKTOP_ANDROID
++                        && tab != null
+                         && !tab.isOffTheRecord()
+                         && (tab.getNativePage() instanceof NewTabPage
+                                 || UrlUtilities.isNtpUrl(tab.getUrl()));
+diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
+index 452f028..d797e77 100644
+--- a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
++++ b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
+@@ -22,6 +22,7 @@ import org.chromium.base.ThreadUtils;
+ import org.chromium.base.metrics.RecordHistogram;
+ import org.chromium.base.task.PostTask;
+ import org.chromium.base.task.TaskTraits;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+@@ -246,6 +247,8 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
+ 
+     @Override
+     public boolean isSigninSupported(boolean requireUpdatedPlayServices) {
++        // REZICS Account is owned by Vault, independent of Android's Google accounts.
++        if (BuildConfig.IS_DESKTOP_ANDROID) return false;
+         if (requireUpdatedPlayServices) {
+             return ExternalAuthUtils.getInstance().canUseGooglePlayServices();
+         }
+diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java
+index 9818452..657c858 100644
+--- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java
++++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java
+@@ -28,6 +28,7 @@ import org.chromium.base.supplier.OneShotCallback;
+ import org.chromium.base.supplier.OneshotSupplier;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
++import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.cc.input.BrowserControlsState;
+@@ -293,7 +294,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
+                         mToolbarLayout,
+                         () -> toolbarDataProvider.getTab());
+ 
+-        if (SigninFeatureMap.sSigninLevelUpButton.isEnabled()) {
++        if (!BuildConfig.IS_DESKTOP_ANDROID && SigninFeatureMap.sSigninLevelUpButton.isEnabled()) {
+             ViewStub signinButtonStub = mToolbarLayout.findViewById(R.id.signin_button_stub);
+             if (signinButtonStub != null) {
+                 mSigninButtonCoordinator =

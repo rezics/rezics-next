@@ -1,0 +1,94 @@
+"""Bundle signed-off local product inputs into Chromium's resource pack."""
+
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+IDENTITY = json.loads((ROOT / "components.json").read_text())
+SYNC = "https://vault-api.rezics.com/*"
+
+
+def run(cwd, *args, **env):
+    subprocess.run(args, cwd=cwd, env={**os.environ, **env}, check=True)
+
+
+def extension_id(key):
+    digest = hashlib.sha256(base64.b64decode(key, validate=True)).hexdigest()
+    return "".join(chr(97 + int(char, 16)) for char in digest[:32])
+
+
+def prepare(bundle, name, android):
+    path = bundle / "manifest.json"
+    manifest = json.loads(path.read_text())
+    info = IDENTITY[name]
+    if manifest.get("key", info["key"]) != info["key"] or extension_id(info["key"]) != info["id"]:
+        raise ValueError(f"Incorrect {name} component identity")
+    manifest["key"] = info["key"]
+    if name == "vault":
+        manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*"]
+    elif android:
+        manifest["permissions"].remove("nativeMessaging")
+    if manifest.get("externally_connectable") or manifest.get("web_accessible_resources"):
+        raise ValueError("Do not expose internal resources to web pages")
+    for page in ("index.html", manifest["background"]["service_worker"]):
+        if not (bundle / page).is_file():
+            raise FileNotFoundError(bundle / page)
+    path.write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+def pack(stage):
+    resources = ["<grit-part>"]
+    inputs = ["rezics_component_inputs = ["]
+    for name in IDENTITY:
+        for file in sorted((stage / name).rglob("*")):
+            if not file.is_file():
+                continue
+            rel = file.relative_to(stage).as_posix()
+            if not re.fullmatch(r"[a-zA-Z0-9_./-]+", rel) or file.is_symlink():
+                raise ValueError(f"Unexpected resource: {rel}")
+            tag = "MANIFEST" if file.name == "manifest.json" else hashlib.sha256(rel.encode()).hexdigest()[:16].upper()
+            key = f"IDR_REZICS_{name.upper()}_{tag}"
+            resources.append(f'  <include name="{key}" file="rezics/{rel}" resource_path="rezics/{rel}" type="BINDATA" />')
+            inputs.append(f'  "rezics/{rel}",')
+    (stage / "components.grdp").write_text("\n".join(resources + ["</grit-part>", ""]))
+    (stage / "components.gni").write_text("\n".join(inputs + ["]", ""]))
+
+
+def components(destination, android=False):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    workspace = ROOT / "ui/workspace"
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        stage = Path(tmp)
+        run(workspace, "bun", "install", "--frozen-lockfile")
+        run(workspace, "bun", "run", "build")
+        shutil.copytree(workspace / "dist", stage / "workspace")
+        run(ROOT.parent / "apps/vault", "bun", "run", "build:extension",
+            "--outDir", str(stage / "vault"), VITE_REZICS_BROWSER="true")
+        for name in IDENTITY:
+            prepare(stage / name, name, android)
+        pack(stage)
+        if destination.exists():
+            if not (destination / "components.grdp").is_file() or destination.is_symlink():
+                raise ValueError(f"Refusing to overwrite {destination}")
+            shutil.rmtree(destination)
+        stage.rename(destination)
+
+
+def hosts(destination):
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in ("agent", "remote"):
+        crate = ROOT / "crates" / name
+        out = crate / "target"
+        run(crate, "cargo", "build", "--locked", "--release", "--target-dir", str(out))
+        binary = "rezics-browser-" + name + (".exe" if os.name == "nt" else "")
+        shutil.copy2(out / "release" / binary, destination / binary)
+        run(crate, sys.executable, "manifest.py", "--directory", str(destination / "NativeMessagingHosts"),
+            "--binary", str(destination / binary))

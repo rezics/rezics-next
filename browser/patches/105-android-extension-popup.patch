@@ -1,0 +1,147 @@
+diff --git a/chrome/browser/ui/android/extensions/extension_action_popup_contents.cc b/chrome/browser/ui/android/extensions/extension_action_popup_contents.cc
+index d26cb84..ef54f8c 100644
+--- a/chrome/browser/ui/android/extensions/extension_action_popup_contents.cc
++++ b/chrome/browser/ui/android/extensions/extension_action_popup_contents.cc
+@@ -81,10 +81,6 @@ void ExtensionActionPopupContents::AttachToHost() {
+       base::BindOnce(&ExtensionActionPopupContents::HandleCloseExtensionHost,
+                      base::Unretained(this)));
+   WebContentsObserver::Observe(host_->host_contents());
+-  auto* primary_main_frame = host_->host_contents()->GetPrimaryMainFrame();
+-  if (primary_main_frame->IsRenderFrameLive()) {
+-    SetUpNewMainFrame(primary_main_frame);
+-  }
+ }
+ 
+ void ExtensionActionPopupContents::RenderFrameHostChanged(
+@@ -147,13 +143,20 @@ void ExtensionActionPopupContents::OnLoaded() {
+                                              java_object_);
+ }
+ 
+-void ExtensionActionPopupContents::LoadInitialPage() {
++void ExtensionActionPopupContents::LoadInitialPage(bool resize_to_content) {
++  resize_to_content_ = resize_to_content;
++  auto* primary_main_frame = host_->host_contents()->GetPrimaryMainFrame();
++  if (primary_main_frame->IsRenderFrameLive()) {
++    SetUpNewMainFrame(primary_main_frame);
++  }
+   host_->CreateRendererSoon();
+ }
+ 
+ void ExtensionActionPopupContents::SetUpNewMainFrame(
+     RenderFrameHost* render_frame_host) {
+-  render_frame_host->GetView()->EnableAutoResize(kMinSize, kMaxSize);
++  if (resize_to_content_) {
++    render_frame_host->GetView()->EnableAutoResize(kMinSize, kMaxSize);
++  }
+ }
+ 
+ void ExtensionActionPopupContents::HandleCloseExtensionHost(
+diff --git a/chrome/browser/ui/android/extensions/extension_action_popup_contents.h b/chrome/browser/ui/android/extensions/extension_action_popup_contents.h
+index 8313040..2171b4a 100644
+--- a/chrome/browser/ui/android/extensions/extension_action_popup_contents.h
++++ b/chrome/browser/ui/android/extensions/extension_action_popup_contents.h
+@@ -61,7 +61,7 @@ class ExtensionActionPopupContents : public content::WebContentsObserver,
+ 
+   // Called from Java to trigger the loading of the popup's initial URL in the
+   // hosted WebContents.
+-  void LoadInitialPage();
++  void LoadInitialPage(bool resize_to_content);
+ 
+  private:
+   // Starts receiving callbacks from `host_`. Deferred until `java_object_` is
+@@ -72,6 +72,7 @@ class ExtensionActionPopupContents : public content::WebContentsObserver,
+ 
+   std::unique_ptr<ExtensionViewHost> host_;
+   const bool inspect_with_devtools_;
++  bool resize_to_content_ = false;
+   ShowPopupCallback shown_callback_;
+   base::android::ScopedJavaGlobalRef<jobject> java_object_;
+ };
+diff --git a/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java b/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java
+index 980475e..c53d88e 100644
+--- a/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java
++++ b/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java
+@@ -73,8 +73,8 @@ public class ExtensionActionPopupContents implements Destroyable {
+      *
+      * <p>This should be called after the popup is created and its view is ready to display content.
+      */
+-    public void loadInitialPage() {
+-        ExtensionActionPopupContentsJni.get().loadInitialPage(mNative);
++    public void loadInitialPage(boolean resizeToContent) {
++        ExtensionActionPopupContentsJni.get().loadInitialPage(mNative, resizeToContent);
+     }
+ 
+     /**
+@@ -151,6 +151,7 @@ public class ExtensionActionPopupContents implements Destroyable {
+          *
+          * @param self The pointer to the native object.
+          */
+-        void loadInitialPage(JniPtr<NativeExtensionActionPopupContents> self);
++        void loadInitialPage(
++                JniPtr<NativeExtensionActionPopupContents> self, boolean resizeToContent);
+     }
+ }
+diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionPopup.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionPopup.java
+index 157f6a2..16706b8 100644
+--- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionPopup.java
++++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionPopup.java
+@@ -33,6 +33,7 @@ import org.chromium.components.thinwebview.internal.ThinWebViewContextMenuItemDe
+ import org.chromium.content_public.browser.WebContents;
+ import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
+ import org.chromium.ui.base.ActivityWindowAndroid;
++import org.chromium.ui.base.DeviceFormFactor;
+ import org.chromium.ui.base.ViewAndroidDelegate;
+ import org.chromium.ui.base.ViewUtils;
+ import org.chromium.ui.base.WindowAndroid;
+@@ -57,6 +58,7 @@ class ExtensionActionPopup implements Destroyable {
+ 
+     /** The activity to use for creating views. */
+     private final Activity mActivity;
++    private final boolean mResizeToContent;
+ 
+     /** The ID of the extension action this popup is associated with. */
+     private final String mActionId;
+@@ -105,6 +107,7 @@ class ExtensionActionPopup implements Destroyable {
+             TabModelSelector tabModelSelector,
+             boolean inspectWithDevTools) {
+         mActivity = activity;
++        mResizeToContent = DeviceFormFactor.isWindowOnTablet(windowAndroid);
+         mActionId = actionId;
+         mContents = contents;
+ 
+@@ -168,12 +171,21 @@ class ExtensionActionPopup implements Destroyable {
+                         .setElevation(
+                                 resources.getDimensionPixelSize(
+                                         R.dimen.extension_action_popup_elevation))
+-                        // Set the content size to the minimum initially.
++                        // Let the window constrain the viewport on phones. Desktop-sized HTML
++                        // can otherwise ask Blink for a viewport wider than the popup itself.
++                        .setPreferredHorizontalOrientation(
++                                mResizeToContent
++                                        ? AnchoredPopupWindow.HorizontalOrientation.MAX_AVAILABLE_SPACE
++                                        : AnchoredPopupWindow.HorizontalOrientation.CENTER)
+                         .setDesiredContentSize(
+-                                resources.getDimensionPixelSize(
+-                                        R.dimen.extension_action_popup_min_width),
+-                                resources.getDimensionPixelSize(
+-                                        R.dimen.extension_action_popup_min_height))
++                                mResizeToContent
++                                        ? resources.getDimensionPixelSize(
++                                                R.dimen.extension_action_popup_min_width)
++                                        : ViewUtils.dpToPx(activity, 420),
++                                mResizeToContent
++                                        ? resources.getDimensionPixelSize(
++                                                R.dimen.extension_action_popup_min_height)
++                                        : ViewUtils.dpToPx(activity, 560))
+                         .setFocusable(!inspectWithDevTools)
+                         .build();
+ 
+@@ -209,7 +221,7 @@ class ExtensionActionPopup implements Destroyable {
+ 
+     /** Triggers the loading of the initial page for the extension popup. */
+     public void loadInitialPage() {
+-        mContents.loadInitialPage();
++        mContents.loadInitialPage(mResizeToContent);
+     }
+ 
+     /** Adds a listener that will be notified when the popup window is dismissed. */

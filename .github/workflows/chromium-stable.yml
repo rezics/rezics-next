@@ -1,0 +1,68 @@
+name: Chromium Stable
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: browser-chromium-stable
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'rezics/rezics-next' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.stable.outputs.status }}
+      report: ${{ steps.stable.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: browser
+      - id: stable
+        run: python3 -u browser/tools/updates/check.py
+
+  propose:
+    needs: check
+    if: needs.check.outputs.status == 'ready'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: browser
+      - run: python3 browser/tools/updates/github.py propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.check.outputs.report }}
+
+  track:
+    needs: [check, propose]
+    if: "!cancelled() && github.repository == 'rezics/rezics-next' && github.ref == 'refs/heads/dev'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: browser
+      - run: python3 browser/tools/updates/github.py track
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.check.outputs.report }}
+          CHECK: ${{ needs.check.result }}
+          STATUS: ${{ needs.check.outputs.status }}
+          PROPOSE: ${{ needs.propose.result }}
