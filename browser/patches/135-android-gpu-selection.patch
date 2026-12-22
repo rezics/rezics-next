@@ -1,0 +1,18 @@
+diff --git a/chrome/browser/chrome_browser_field_trials.cc b/chrome/browser/chrome_browser_field_trials.cc
+--- a/chrome/browser/chrome_browser_field_trials.cc
++++ b/chrome/browser/chrome_browser_field_trials.cc
+@@ -224,12 +224,8 @@
+   // on desktop Android as a native workaround for Intel hardware scalers.
+   feature_overrides.EnableFeature(features::kAndroidYuvOverlayEvenAlignment);
+ 
+-  // Enable ANGLE/Vulkan features.
+-  // TODO (crbug.com//376280554): Enable these features with runtime checks
+-  // instead.
+-  feature_overrides.EnableFeature(::features::kSkipVulkanBlocklist);
+-  feature_overrides.EnableFeature(::features::kDefaultANGLEVulkan);
+-  feature_overrides.EnableFeature(::features::kVulkanFromANGLE);
++  // REZICS enables desktop extensions on phones and tablets too. Keep Android's
++  // GPU compatibility checks and GL fallback when Vulkan is unavailable.
+   feature_overrides.EnableFeature(
+       ::features::kDefaultPassthroughCommandDecoder);
+ 

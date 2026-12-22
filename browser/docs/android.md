@@ -18,6 +18,11 @@ components. The archiver checks for the expected native library in each APK. The
 Stable candidate job always uses ARM64. Exercise the ARM64 package on an ARM64 device before
 release. A translated process on an x86-64 image can crash in GPU or renderer startup.
 
+Desktop Android normally forces ANGLE over Vulkan and skips the Vulkan device
+blocklist. REZICS [leaves those choices to Android's GPU checks](../patches/135-android-gpu-selection.patch)
+so unsupported devices can fall back to OpenGL ES. Use a native ABI for renderer
+checks. Keep both GPU and renderer process isolation enabled.
+
 The REZICS package has no mandatory Chrome onboarding steps. It follows the normal
 startup intent without presenting Chrome account or metrics enrollment. The
 [first-launch patch](../patches/130-android-first-launch.patch) keeps the Chrome
