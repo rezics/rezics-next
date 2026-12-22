@@ -13,7 +13,7 @@ export const websiteSchema = {
 };
 
 /**
- * The official provider, configured for the confidential website client only.
+ * The official provider supports the confidential Website and Vault clients.
  * The API resource row and its client link are written by website registration,
  * so the provider seeds no resources at startup.
  */
@@ -46,7 +46,7 @@ export function websiteProvider(scopes: string[], claims?: () => Promise<Record<
     ...provider,
     async init(context: Parameters<typeof initialize>[0]) {
       await initialize(context);
-      // The sole native OAuth client has no front/back-channel logout delivery.
+      // Neither native OAuth client has front/back-channel logout delivery.
       // The provider's optional delivery hooks enumerate the session's complete
       // token history even when no notifications are registered. Do not install
       // those hooks: RP-initiated logout still deletes the real native session,

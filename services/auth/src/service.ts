@@ -39,7 +39,7 @@ import { betterAuth } from 'better-auth';
 import { runWithTransaction } from '@better-auth/core/context';
 import { jwt } from 'better-auth/plugins';
 import { websiteProvider } from './website-provider.ts';
-import { WEBSITE_CLIENT_ID, websiteRoutes } from './website.ts';
+import { VAULT_WEB_CLIENT_ID, WEBSITE_CLIENT_ID, websiteRoutes } from './website.ts';
 import { pruneExpiredProtocolState } from './protocol-maintenance.ts';
 import { createAuthWorkflowRetention } from './retention.ts';
 import type { AuthRetentionInvocation } from './contract/index.ts';
@@ -587,9 +587,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return account;
   }
   async function clientFor(clientId: string, status = 401): Promise<Client> {
-    // Cookie, actor-key and operator issuance cannot authenticate the website's
-    // confidential OAuth client. Its registry identity is reserved for bootstrap.
-    if (clientId === WEBSITE_CLIENT_ID || isDeveloperClientId(clientId)) throw new Denied(status);
+    // Cookie, actor-key and operator issuance cannot authenticate a confidential
+    // OAuth client. Their registry identities are reserved for bootstrap.
+    if (
+      clientId === WEBSITE_CLIENT_ID ||
+      clientId === VAULT_WEB_CLIENT_ID ||
+      (clientId === 'rezics-vault-grantor' && options.installedWebClients?.vault === false) ||
+      isDeveloperClientId(clientId)
+    )
+      throw new Denied(status);
     const result = await database.query<Client>(
       `SELECT client_id, CASE WHEN display_name_writer=1 THEN display_name END AS display_name, first_party, scopes
        FROM auth_client WHERE client_id=$1 AND disabled=false AND NOT erasure_fenced
@@ -762,7 +768,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           jwt: {
             issuer: options.issuer,
             sign: async (payload, header) =>
-              signer.signProtocol(header?.typ === 'at+jwt' ? await website.accessClaims(payload) : payload, header),
+              signer.signProtocol(
+                header?.typ === 'at+jwt' ? await website.accessClaims(payload) : await website.idClaims(payload),
+                header,
+              ),
           },
         }),
         website.plugin,
@@ -2039,6 +2048,71 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return { proof, id: proofSources.get(proof)!.id };
   }
 
+  async function registerWebClient(
+    clientId: typeof WEBSITE_CLIENT_ID | typeof VAULT_WEB_CLIENT_ID,
+    registration: WebsiteClientRegistration,
+  ) {
+    // Reject deployment input before opening a durable authority transition.
+    const prepared = await website.prepareRegistration(clientId, registration);
+    const granted = prepared.scopes;
+    const previous = (
+      await database.query<{ scopes: string[]; first_party: boolean }>(
+        'SELECT scopes,first_party FROM auth_client WHERE client_id=$1',
+        [clientId],
+      )
+    ).rows[0];
+    if (previous?.scopes.some((scope) => !granted.includes(scope))) throw new Denied(400);
+    if (previous && previous.first_party && JSON.stringify(previous.scopes) === JSON.stringify(granted)) {
+      await website.register(prepared);
+      return;
+    }
+    const desired = { operation: 'client-config', scopes: granted, firstParty: true };
+    const open = (
+      await database.query<{ transition_key: string; target: unknown }>(
+        `SELECT transition_key,target FROM auth_kind_consent_transition
+         WHERE client_id=$1 AND account_id IS NULL AND state<>'applied'
+         ORDER BY created_at DESC LIMIT 1`,
+        [clientId],
+      )
+    ).rows[0];
+    const sameTarget = (target: unknown) => {
+      if (!target || typeof target !== 'object') return false;
+      const value = target as Record<string, unknown>;
+      return (
+        value.operation === desired.operation &&
+        value.firstParty === desired.firstParty &&
+        JSON.stringify(value.scopes) === JSON.stringify(desired.scopes)
+      );
+    };
+    const previousTransition =
+      (
+        await database.query<{ transition_id: string }>(
+          `SELECT transition_id::text FROM auth_kind_consent_transition
+         WHERE client_id=$1 ORDER BY created_at DESC,transition_id DESC LIMIT 1`,
+          [clientId],
+        )
+      ).rows[0]?.transition_id ?? null;
+    const transitionKey =
+      open && sameTarget(open.target)
+        ? open.transition_key
+        : `kind-consent:website-client:${digestOf([
+            clientId,
+            previous?.scopes ?? null,
+            previous?.first_party ?? null,
+            granted,
+            previousTransition,
+            registration,
+          ])}`;
+    const changed = await kindConsent.writer.change({
+      transitionKey,
+      kind: 'client',
+      clientId,
+      target: desired,
+      apply: (connection) => website.register(prepared, connection),
+    });
+    if (changed.status !== 'applied') throw new Denied(503);
+  }
+
   const service: AuthService = {
     verifier: {
       issuer: options.issuer,
@@ -2777,66 +2851,14 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         if (cleanup?.boundedCleanup) return authority.cleanupFencedSessions(accountId, cleanup.barrier);
         await (await getContext()).internalAdapter.deleteUserSessions(accountId);
       },
-      async registerWebsiteClient(registration: WebsiteClientRegistration) {
-        // Reject deployment input before opening a durable authority transition.
-        const prepared = await website.prepareRegistration(registration);
-        const granted = prepared.scopes;
-        const previous = (
-          await database.query<{ scopes: string[]; first_party: boolean }>(
-            'SELECT scopes,first_party FROM auth_client WHERE client_id=$1',
-            [WEBSITE_CLIENT_ID],
-          )
-        ).rows[0];
-        if (previous?.scopes.some((scope) => !granted.includes(scope))) throw new Denied(400);
-        if (previous && previous.first_party && JSON.stringify(previous.scopes) === JSON.stringify(granted)) {
-          await website.register(prepared);
-          return;
-        }
-        const desired = { operation: 'client-config', scopes: granted, firstParty: true };
-        const open = (
-          await database.query<{ transition_key: string; target: unknown }>(
-            `SELECT transition_key,target FROM auth_kind_consent_transition
-             WHERE client_id=$1 AND account_id IS NULL AND state<>'applied'
-             ORDER BY created_at DESC LIMIT 1`,
-            [WEBSITE_CLIENT_ID],
-          )
-        ).rows[0];
-        const sameTarget = (target: unknown) => {
-          if (!target || typeof target !== 'object') return false;
-          const value = target as Record<string, unknown>;
-          return (
-            value.operation === desired.operation &&
-            value.firstParty === desired.firstParty &&
-            JSON.stringify(value.scopes) === JSON.stringify(desired.scopes)
-          );
-        };
-        const previousTransition =
-          (
-            await database.query<{ transition_id: string }>(
-              `SELECT transition_id::text FROM auth_kind_consent_transition
-             WHERE client_id=$1 ORDER BY created_at DESC,transition_id DESC LIMIT 1`,
-              [WEBSITE_CLIENT_ID],
-            )
-          ).rows[0]?.transition_id ?? null;
-        const transitionKey =
-          open && sameTarget(open.target)
-            ? open.transition_key
-            : `kind-consent:website-client:${digestOf([
-                previous?.scopes ?? null,
-                previous?.first_party ?? null,
-                granted,
-                previousTransition,
-                registration,
-              ])}`;
-        const changed = await kindConsent.writer.change({
-          transitionKey,
-          kind: 'client',
-          clientId: WEBSITE_CLIENT_ID,
-          target: desired,
-          apply: (connection) => website.register(prepared, connection),
-        });
-        if (changed.status !== 'applied') throw new Denied(503);
-      },
+      registerWebsiteClient: (registration) => registerWebClient(WEBSITE_CLIENT_ID, registration),
+      registerVaultClient: ({ origin, publicJwks }) =>
+        registerWebClient(VAULT_WEB_CLIENT_ID, {
+          publicJwks,
+          redirectUris: [`${issuerOrigin(origin).origin}/auth/callback`],
+          postLogoutRedirectUris: [],
+          scopes: ['openid'],
+        }),
       scrubMetadataConfiguration: (store) => scrubMetadataConfigurationPage(database, store),
       developerReviewQueue: (after) => reviewQueue(database, after),
       async reviewDeveloperApp(input) {
@@ -2854,7 +2876,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         }
         if (typeof input.firstParty !== 'boolean') throw new Denied(400);
         const granted = scopes(input.scopes);
-        if (id === WEBSITE_CLIENT_ID || isDeveloperClientId(id) || granted.includes('media:complete'))
+        if (
+          id === WEBSITE_CLIENT_ID ||
+          id === VAULT_WEB_CLIENT_ID ||
+          isDeveloperClientId(id) ||
+          granted.includes('media:complete')
+        )
           throw new Denied(400);
         const observed =
           input.mode === 'create-or-match'

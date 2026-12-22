@@ -5,6 +5,7 @@ import type { KindConsentEnrollmentInput, KindConsentParticipant } from '@rezics
 import { testDatabase } from '../scripts/database.ts';
 import { createInternalConsentHandler } from '../src/internal-consent.ts';
 import { createAuthConsentReader } from '../../kernel/src/access/auth-consent.ts';
+import { privateWorkAuth } from '../../kernel/src/composition/work-auth-transport.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../../kernel/test/support/growth.ts';
 
 let fixture: ReturnType<typeof testDatabase>;
@@ -340,4 +341,39 @@ test('short original deadline cancels verification and body work before native e
   );
   expect(mismatchedResponse.status).toBe(403);
   expect(nativeCalls).toBe(0);
+});
+
+test('private worker retries the original revocation until a matching acknowledgement', async () => {
+  const calls: Array<{ accountId: string; operationKey: string }> = [];
+  const command = { accountId: 'person', operationKey: 'suspension' };
+  const listener = createInternalConsentHandler({
+    ...config(),
+    async resumeCommittedSessionRevocation(input) {
+      calls.push(input);
+      if (calls.length === 1) throw new Error('private cause');
+    },
+  });
+  const env = {
+    KERNEL_AUTH_CONSENT_URL: 'https://work.rezics.test/internal/v1/consents:read',
+    CF_ACCESS_CLIENT_ID: serviceTokenId,
+    CF_ACCESS_CLIENT_SECRET: 'test-secret',
+  };
+  let token = await signed({ common_name: 'stranger.access' });
+  const delivery = privateWorkAuth(env, async (url, init) => {
+    expect(url.href).toBe('https://work.rezics.test/internal/v1/session-revocations:resume');
+    const headers = new Headers(init.headers);
+    expect(headers.get('cf-access-client-id')).toBe(serviceTokenId);
+    expect(headers.get('cf-access-client-secret')).toBe('test-secret');
+    headers.delete('cf-access-client-secret');
+    headers.set('cf-access-jwt-assertion', token);
+    return listener(new Request(url, { ...init, headers }));
+  }).sessionRevocation!;
+  await expect(delivery.resumeCommittedSessionRevocation(command)).rejects.toThrow();
+  expect(calls).toHaveLength(0);
+  token = await signed();
+  await expect(delivery.resumeCommittedSessionRevocation(command)).rejects.toThrow();
+  await delivery.resumeCommittedSessionRevocation(command);
+  expect(calls).toEqual([command, command]);
+  const lost = privateWorkAuth(env, async () => new Response(null, { status: 204 })).sessionRevocation!;
+  await expect(lost.resumeCommittedSessionRevocation(command)).rejects.toThrow();
 });

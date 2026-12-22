@@ -1998,7 +1998,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     },
     /** Trusted worker entry for the mounted suspension's existing continuation.
      * It starts no replacement suspension or workflow ledger. Its native Auth
-     * effect receipt is also the replay/resume result. Never mounted as HTTP. */
+     * effect receipt is also the replay/resume result. Never exposed on the issuer. */
     resumeCommittedSessionRevocation: async (input: { accountId: string; operationKey: string }) => {
       active();
       await revokeContinuationSessions(access, auth.internal, input, true);

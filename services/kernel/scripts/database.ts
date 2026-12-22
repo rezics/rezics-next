@@ -1,6 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { DBOS_SCHEMA, databaseCommand as command, migrate, modules } from './migrations.ts';
+export { migrate, installDbosSchema } from './migrations.ts';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { workerLocalContainerError } from '../../../scripts/stack-run.ts';
@@ -9,29 +10,9 @@ export { validateMigrationVersions } from './migration-versions.ts';
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const POSTGRES_IMAGE = 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
-// src/events/effects.ts launches DBOS on this schema.
-const DBOS_SCHEMA = 'dbos';
 const container = process.env.KERNEL_DATABASE_CONTAINER ?? 'rezics-kernel-dev';
 const volume = process.env.KERNEL_DATABASE_VOLUME ?? container;
 const port = Number(process.env.KERNEL_DATABASE_PORT ?? '54329');
-
-function command(
-  program: string,
-  args: string[],
-  options: { input?: string; env?: NodeJS.ProcessEnv; cwd?: string; maxBuffer?: number } = {},
-): string {
-  const result = spawnSync(program, args, {
-    cwd: options.cwd ?? directory,
-    encoding: 'utf8',
-    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
-    input: options.input,
-    env: { ...process.env, ...options.env },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`${program} ${args.join(' ')} failed: ${result.stderr.trim()}`);
-  return result.stdout;
-}
 
 function databaseUrl(databasePort: number): string {
   return `postgres://rezics:rezics@127.0.0.1:${databasePort}/rezics?sslmode=disable`;
@@ -82,27 +63,6 @@ export function developmentEnv(existing: string, url: string, freshDatabase = fa
   return `${updated.join('\n')}\n`;
 }
 
-function modules(root: string): string[] {
-  const db = resolve(root, 'db');
-  return readdirSync(db, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .filter((entry) => {
-      const migrations = resolve(db, entry.name, 'migrations');
-      try {
-        return statSync(migrations).isDirectory();
-      } catch {
-        return false;
-      }
-    })
-    .map((entry) => {
-      if (!/^[a-z][a-z0-9_]*$/.test(entry.name) || entry.name === 'migrations') {
-        throw new Error(`Invalid database module name: ${entry.name}`);
-      }
-      return entry.name;
-    })
-    .sort();
-}
-
 export function moduleExtensionFiles(root = directory): string[] {
   return modules(root).flatMap((name) => {
     const relativeDirectory = `db/${name}/migrations`;
@@ -116,45 +76,6 @@ export function moduleExtensionFiles(root = directory): string[] {
       )
       .map((entry) => `${relativeDirectory}/${entry.name}`);
   });
-}
-
-function dbmateBin(): string {
-  return resolve(directory, 'node_modules/.bin/dbmate');
-}
-
-function migrationDirectories(root: string): string[] {
-  return ['db/migrations', ...modules(root).map((name) => `db/${name}/migrations`)];
-}
-
-function dbmate(url: string, args: string[], root: string): string {
-  return command(dbmateBin(), ['--url', url, '--no-dump-schema', ...args], { cwd: root });
-}
-
-/** Install or advance the SDK system schema. Extra repository indexes on those tables are left in place. */
-export function installDbosSchema(url: string, root = directory): void {
-  command(process.execPath, [resolve(directory, 'node_modules/.bin/dbos'), 'schema', url, '--schema', DBOS_SCHEMA], {
-    cwd: root,
-  });
-}
-
-function ensureDatabase(url: string, root: string): void {
-  dbmate(url, ['wait'], root);
-  try {
-    dbmate(url, ['create'], root);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!/already exists/i.test(message)) throw error;
-  }
-}
-
-export function migrate(url: string, root = directory): void {
-  ensureDatabase(url, root);
-  installDbosSchema(url, root);
-  dbmate(
-    url,
-    [...migrationDirectories(root).flatMap((path) => ['--migrations-dir', path]), '--migration-lock', 'up'],
-    root,
-  );
 }
 
 function schemaDumpWith(url: string, options: string[] = [], root = directory): string {

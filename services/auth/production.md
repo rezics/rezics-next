@@ -1,0 +1,120 @@
+# Production Account host
+
+The Account release runs the Auth Pages Worker and one native Bun origin at the same HTTPS issuer.
+The origin owns Auth sessions, credentials, recovery, OIDC, the Auth DBOS executor and maintenance.
+It calls the mounted Access and account workflows in process against the durable Kernel database.
+It opens no Kernel HTTP port, starts no Kernel worker and needs no running Website or Vault.
+
+## Provision and start
+
+Use the repository Bun version and the locked workspace install, including development and platform
+dependencies for Reylo and dbmate. Retain both services' SQL files, migrations, configuration and
+workspace dependencies. Give the runtime a writable Reylo cache. Run from the repository root with
+`NODE_ENV=production`. Inject secrets at runtime and keep them out of image layers and command logs.
+
+1. Provision separate PostgreSQL 19 databases for Auth and Kernel. Supply canonical PostgreSQL URLs with
+   explicit database names and the appropriate TLS settings. Allow schema setup, including `btree_gist`
+   in Kernel and the DBOS schemas. Use separate owner roles, with direct connections for DBOS and session
+   advisory locks. Back up both stores and protect the Auth signing material in the database.
+2. Run the migration job once per release before admitting traffic. It applies the Kernel DBOS and
+   module migrations, then Auth's migrations. It reads only the database URLs and production mode.
+   Keep the prior revision in service on failure. Rerun the job after addressing the database error.
+3. Produce bindings against that migrated Kernel with the three Kernel key settings below. The command
+   writes public JSON with `AUTH_SECURITY_SCOPE_CONFIGURATION` for Auth Pages and `WEBSITE_SCOPES` for
+   Main. Regenerate both on catalogue changes. Publish them after native registration succeeds.
+4. Start the origin with the remaining settings. It registers the installed clients and starts Auth
+   workflows and maintenance before listening. SIGTERM or SIGINT drains listeners, workflows and pools.
+
+```sh
+bun services/auth/scripts/production.ts migrate
+bun services/auth/scripts/production.ts bindings
+bun services/auth/scripts/production.ts serve
+```
+
+| Setting | Production value |
+| --- | --- |
+| `DATABASE_URL` | Kernel database hosting native Access. Share this store with Main when installed. |
+| `AUTH_DATABASE_URL` | Separate Auth database. Keep it private to Auth. |
+| `KERNEL_ROUTE_KEY` | 32 random bytes in unpadded base64url. |
+| `KERNEL_SESSION_KEYS`, `KERNEL_RECEIPT_KEYS` | Independent comma-separated rings of `version:base64url` entries. Use 1–4 versions numbered 0–255, current first, with at least 32 random bytes each. Retain receipt key versions until their receipts are re-keyed. Share all three Kernel settings with the other consumers of this store. |
+| `AUTH_ISSUER` | Canonical HTTPS origin, for example `https://auth.rezics.com`. Omit the trailing slash on every origin. |
+| `AUTH_AUDIENCE` | Canonical HTTPS API origin. This is the stable audience even if the API is offline. |
+| `AUTH_SECRET` | Dedicated, persistent, high-entropy secret of at least 32 characters. |
+| `AUTH_STAGING_KEY` | Separate persistent 32-byte random key in unpadded base64url. |
+| `AUTH_SIGNING_JWK` | One private P-256 JWK as JSON with `kty=EC`, `crv=P-256`, `alg=ES256`, unique `kid`, `x`, `y` and `d`. Native signing generations are durable. Never replace key material under an existing ID. |
+| `TURNSTILE_SECRET_KEY` | Real site verification secret for the Auth hostname and the signup action. Install the matching public `TURNSTILE_SITE_KEY` on Auth Pages. |
+| `AUTH_MAIL_FROM`, `RESEND_API_KEY` | Verified sender address and a sending credential for that domain. |
+
+Expose `0.0.0.0:8080` only to the trusted TLS proxy. Preserve the public Host, Origin, path, query,
+cookies and method. Have the trusted edge replace `CF-Connecting-IP` with the real peer. Prevent direct
+client access and bypass caching. The existing [Auth Pages routes](../../apps/auth/cloudflare.config.ts)
+serve the pages, assets and server functions. Keep same-origin native requests, including signup POST,
+discovery, JWKS and token exchange, on the origin behind those routes. Never route private Worker
+requests through this issuer. A private `GET /health` returns 200 only when both databases answer.
+It does not test external providers. Keep request bodies, cookies and authorization headers out of logs.
+
+Allow outbound HTTPS to Turnstile and the [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email).
+The recovery adapter sends one plain-text message to the exact verified destination with the original
+five-minute Auth recovery link. Disable link rewriting and tracking so the fragment reaches the browser
+intact. A 4.5-second request timeout fits inside the Auth delivery deadline. The delivery identity is the
+idempotency key. A successful send leaves external copy custody unresolved under the
+[delivery contract](src/external-custody-contract.md). This adapter covers password recovery only.
+
+## Optional clients
+
+Omit both values in either row to leave that client disabled. Partial configuration fails startup.
+
+| Client | Settings |
+| --- | --- |
+| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](README.md#website-client). Scopes come from the mounted catalogue. |
+| Vault `rezics-vault-web` | `VAULT_ORIGIN` is one distinct HTTPS origin, for example `https://vault.rezics.com`. Its sole redirect is `https://vault.rezics.com/auth/callback` in that example. `VAULT_PUBLIC_JWKS` authenticates the Vault backend. |
+
+Use a separate public JWKS JSON object per client, with one to three distinct key IDs in `keys`.
+Each key contains only the public P-256 coordinates, `kid`, `kty=EC`, `crv=P-256`, `alg=ES256`
+and `use=sig`. Keep private client keys solely in the corresponding backend. To rotate, register both
+public keys before switching the backend signer and remove the old key when outstanding requests expire.
+
+Vault discovers `/.well-known/openid-configuration` and `/.well-known/jwks.json` at the issuer.
+Use `/authorize` with response type `code`, PKCE S256, state, nonce and exactly `openid`. Omit
+`resource` at both endpoints. To ask the user to select an account, start at `/login` with the same
+parameters and `prompt=select_account`. Auth checks the live interactive session, active actor and
+current epoch and materializes first-party consent for this client alone. Exchange once at `/token`
+using `private_key_jwt` with ES256, a registered `kid`, `iss=sub=rezics-vault-web`, the exact issuer
+as `aud`, unique `jti`, `iat` and `exp` at most 120 seconds apart. Verify the five-minute ID token,
+including issuer, audience, nonce and signature. Its `sub` is the stable Access account ID.
+The opaque access token grants no Kernel API access. There is no Vault refresh or issuer logout grant.
+The Vault backend must enforce the current gate independently.
+
+Vault installation also registers the ordinary first-party `rezics-vault-grantor` client for the
+[Access command](../kernel/scripts/vault-grant.ts). Its exact scopes permit requesting the named
+actions. Access still requires the governor's authority. No administrator or grant is seeded.
+
+Each startup reconciles the supplied public keys and exact redirects. Coordinate all replicas on one
+configuration. A removed client cannot obtain a new grant or token after all replicas restart without
+its settings, even if its registration and consent rows remain. Removing Vault also disables new native
+grantor issuance. Drain old replicas and close the affected backend sessions when withdrawing a client.
+Already issued tokens keep their ordinary lifetime and Access checks. Use native revocation for an
+immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
+Use the existing client reduction workflow before applying a smaller Website scope set.
+
+## Private worker listener
+
+Standalone Account can omit all three `AUTH_ACCESS_*` settings. For Main, configure a separate private
+hostname behind Cloudflare Tunnel and an Access Service Auth policy limited to the Kernel worker service
+token. Route it solely to `0.0.0.0:8081` inside the private network. Block every other path to this
+socket. Never publish it as the Auth origin.
+
+- On Auth, set `AUTH_ACCESS_ISSUER` to the team's canonical HTTPS Access issuer,
+  `AUTH_ACCESS_AUDIENCE` to the sole application AUD and `AUTH_ACCESS_CLIENT_ID` to the service token
+  Client ID ending in `.access`. Allow JWKS reads from the issuer's `/cdn-cgi/access/certs`.
+- On the Kernel worker, set `KERNEL_AUTH_CONSENT_URL` to
+  `https://<private-host>/internal/v1/consents:read`, `CF_ACCESS_CLIENT_ID` to the same Client ID and
+  `CF_ACCESS_CLIENT_SECRET` to the corresponding secret. Set the public `AUTH_ISSUER`, `AUTH_AUDIENCE`
+  and `AUTH_JWKS_URL` to match the Account issuer, API audience and issuer JWKS.
+
+The listener verifies the [Access service assertion](README.md#native-current-consent-usage-security-and-cost) before using an
+installed capability. It serves the existing consent read and Kind enrollment and accepts only the
+original `accountId` and `operationKey` at `POST /internal/v1/session-revocations:resume`. Work checks
+the committed suspension receipt before sending. Auth resumes the native continuation, then replies
+with 204 and the request's `X-Rezics-Delivery` ID. Failure, timeout or a lost acknowledgement leaves
+the existing durable event eligible for retry against the same operation.

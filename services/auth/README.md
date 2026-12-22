@@ -17,7 +17,8 @@ session opening, actor-owned password and public-key credentials, human recovery
 and Access-first consent reduction. The explicit account workflow host adds DBOS
 registration, organization and membership coordination, operator creation and transfer,
 deletion, fencing fanout, authorized rename and Access-first authority reductions.
-Auth hosts the Website OIDC client and Launcher device authorization. CIBA and token exchange remain
+The [production Account host](production.md) serves sign-in, registration, recovery and optional Website
+and Vault OIDC clients. Auth also hosts Launcher device authorization. CIBA and token exchange remain
 outside this service. Token issuance accepts `requested_by` only after current Access
 proof of a principal-created assignment for the authenticated actor. Unverified
 `requested_by` and all caller-supplied `act` values are rejected.
@@ -2407,13 +2408,15 @@ a credential transaction therefore does not request an exclusive client lock aga
 
 `@rezics/auth/internal-consent` exports `createInternalConsentHandler` with the
 Auth pool, `issuer`, `jwksUrl`, `audience` and `allowedServiceTokenIds` supplied
-by trusted server configuration. Its only route is
+by trusted server configuration. Its current-consent route is
 `POST /internal/v1/consents:read` with exactly `{ actorAccountId, clientId }`.
 Bind it on a separate private listener behind Cloudflare Tunnel, with no public
 hostname, public Auth handler mount or diagnostic route. The JSDoc provides the
 listener composition recipe; retain the pool in the existing Auth host.
-This exact read is the narrow exception to the in-process internal-method rule
-above; other internal effects remain in process.
+The [private worker listener](production.md#private-worker-listener) also accepts
+`POST /internal/v1/session-revocations:resume` when the host installs that
+workflow. It resumes only the committed Access continuation. No generic
+internal dispatch or operation creation is available.
 
 Configure the existing kernel worker's service token in an Access Service Auth
 policy. Verify `Cf-Access-Jwt-Assertion` against the configured Access JWKS,

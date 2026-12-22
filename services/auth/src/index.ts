@@ -103,7 +103,7 @@ export {
 import type { Pool } from 'pg';
 import type { RecoveryEstablishmentEvidence } from './recovery-establishment.ts';
 export { createAuthService } from './service.ts';
-export { WEBSITE_CLIENT_ID } from './website.ts';
+export { WEBSITE_CLIENT_ID, VAULT_WEB_CLIENT_ID } from './website.ts';
 import type { JWK } from 'jose';
 import type { SessionTrim } from './session-limits.ts';
 import type { SecurityInventory } from './security-inventory.ts';
@@ -242,6 +242,8 @@ export interface AuthServiceOptions {
   kindConsentReceiver?: KindConsentInvalidationReceiver;
   /** Trusted clock supplied by native contract harnesses; production uses wall time. */
   clock?: () => Date;
+  /** The production host admits only clients present in this deployment, even after a restart. */
+  installedWebClients?: Readonly<{ vault: boolean; website: boolean }>;
   /** Trusted mounted x-action catalogue, supplied by production composition. */
   siteActions?: ReadonlyMap<string, { anonymous: boolean; replay?: 'self-account-read' }>;
   recoveryDelivery?: {
@@ -538,6 +540,7 @@ export interface AuthService {
     }>;
     reviewDeveloperApp(input: import('./developer-apps.ts').AppReview): Promise<void>;
     registerWebsiteClient(input: WebsiteClientRegistration): Promise<void>;
+    registerVaultClient(input: { origin: string; publicJwks: PublicJwks }): Promise<void>;
     registerClient(input: {
       clientId: string;
       firstParty: boolean;

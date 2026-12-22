@@ -24,6 +24,7 @@ import { withKindConsentEnrollmentDeadline } from './kind-consent.ts';
 import { createCurrentConsentReader, validConsentInput } from './current-consent.ts';
 
 const readPath = '/internal/v1/consents:read';
+const resumePath = '/internal/v1/session-revocations:resume';
 const enrollPath = '/internal/v1/kind-consents:enroll';
 const enrollmentDeadlineHeader = 'X-Rezics-Kind-Deadline';
 
@@ -290,13 +291,13 @@ export type InternalConsentAccessConfiguration = Readonly<{
   allowedServiceTokenIds: readonly string[];
 }>;
 
-/** Auth's private consent listener accepts only current reads and canonical
- * Kind enrollment. The enrollment callable is the actual installed participant.
- */
+/** The private Work listener mounts committed revocation delivery only when
+ * the host supplies its native continuation capability. */
 export function createInternalConsentHandler(
   config: {
     database: Pool;
     kindConsentParticipant?: KindConsentParticipant;
+    resumeCommittedSessionRevocation?(input: { accountId: string; operationKey: string }): Promise<void>;
   } & InternalConsentAccessConfiguration,
 ): (request: Request) => Promise<Response> {
   const { database, issuer, audience, kindConsentParticipant } = config;
@@ -459,7 +460,12 @@ export function createInternalConsentHandler(
       const url = new URL(request.url);
       if (request.method !== 'POST' || url.search || url.hash) throw new Error('Denied');
       route = url.pathname;
-      if (route !== readPath && route !== enrollPath) throw new Error('Denied');
+      if (
+        route !== readPath &&
+        route !== enrollPath &&
+        !(route === resumePath && config.resumeCommittedSessionRevocation)
+      )
+        throw new Error('Denied');
     } catch {
       return json({ error: 'denied' }, 403);
     }
@@ -498,6 +504,36 @@ export function createInternalConsentHandler(
         throw new Error('Denied');
     } catch {
       return json({ error: 'denied' }, 403);
+    }
+
+    if (route === resumePath && config.resumeCommittedSessionRevocation) {
+      let input: { accountId: string; operationKey: string };
+      const requestId = request.headers.get('x-rezics-delivery');
+      try {
+        const { value } = await bodyOf(request, 2048, verifyDeadline, request.signal);
+        if (
+          !requestId ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId) ||
+          !exactRecord(value, ['accountId', 'operationKey']) ||
+          typeof value.accountId !== 'string' ||
+          !/^[\x21-\x7e]{1,128}$/.test(value.accountId) ||
+          typeof value.operationKey !== 'string' ||
+          !/^[\x21-\x7e]{1,128}$/.test(value.operationKey)
+        )
+          throw new Error('Denied');
+        input = { accountId: value.accountId, operationKey: value.operationKey };
+      } catch {
+        return json({ error: 'denied' }, 403);
+      }
+      try {
+        await config.resumeCommittedSessionRevocation(input);
+        return new Response(null, {
+          status: 204,
+          headers: { 'cache-control': 'private, no-store', 'x-rezics-delivery': requestId },
+        });
+      } catch {
+        return json({ error: 'unavailable' }, 503);
+      }
     }
 
     if (route === readPath) {

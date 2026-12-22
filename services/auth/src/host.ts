@@ -288,6 +288,7 @@ export async function createAuthHost<Context = WorkflowContext>(options: AuthHos
         ...options.privateConsent,
         database: options.database,
         kindConsentParticipant: auth.internal.kindConsentParticipant,
+        resumeCommittedSessionRevocation: workflows.resumeCommittedSessionRevocation,
       });
       privateConsentHandler = (request) =>
         privateConsentAccepting

@@ -8,7 +8,9 @@ const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const requireFromAuth = createRequire(import.meta.url);
 /** Loaded only when a kernel template is migrated. Dump CLI copies this file away from the kernel tree. */
 function migrateKernel(url: string): void {
-  (requireFromAuth(resolve(directory, '../kernel/scripts/database.ts')) as { migrate(url: string): void }).migrate(url);
+  (requireFromAuth(resolve(directory, '../kernel/scripts/migrations.ts')) as { migrate(url: string): void }).migrate(
+    url,
+  );
 }
 export const POSTGRES_IMAGE = 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
 
@@ -154,16 +156,9 @@ function removeContainer(id: string): void {
 }
 
 export function migrate(url: string, migrationsDirectory = 'db/migrations'): void {
-  run(resolve(directory, 'node_modules/.bin/dbmate'), [
-    '--url',
-    url,
-    '--migrations-dir',
-    migrationsDirectory,
-    '--no-dump-schema',
-    '--migration-lock',
-    '--wait',
-    'up',
-  ]);
+  // The standalone schema-dump command is also run from a copy with no migration dependencies.
+  const migration = requireFromAuth('./migrations.ts') as typeof import('./migrations.ts');
+  migration.migrate(url, migrationsDirectory);
 }
 
 // Clone the same Kernel template as native tests. Auth migrations and the compiler run on the private copy.

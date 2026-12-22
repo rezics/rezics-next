@@ -13,6 +13,8 @@ import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import type { deviceAuthorization } from './device-authorization.ts';
 
 export { WEBSITE_CLIENT_ID };
+export const VAULT_WEB_CLIENT_ID = 'rezics-vault-web';
+type WebClientId = typeof WEBSITE_CLIENT_ID | typeof VAULT_WEB_CLIENT_ID;
 const protocolScopes = ['openid', 'offline_access'];
 const hash = (value: string) => createHash('sha256').update(value).digest('base64url');
 const assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
@@ -185,16 +187,17 @@ export function websiteRoutes(input: {
   device?: Pick<ReturnType<typeof deviceAuthorization>, 'discovery' | 'protocol'>;
 }) {
   const { options, database } = input;
-  const issuance = new AsyncLocalStorage<{ session: Session; scopes: string[] }>();
+  const issuance = new AsyncLocalStorage<{ clientId: WebClientId; session: Session; scopes: string[] }>();
   const assertionAdmission = new AsyncLocalStorage<() => Promise<void>>();
   const logoutAdmission = new AsyncLocalStorage<boolean>();
   const invalidationProof = new AsyncLocalStorage<{ input: unknown; live: boolean }>();
   async function nativeToken(
+    clientId: WebClientId,
     request: Request,
     fields: URLSearchParams,
     selected?: { session: Session; scopes: string[] },
   ) {
-    return input.withIssuance(WEBSITE_CLIENT_ID, async () => {
+    return input.withIssuance(clientId, async () => {
       const code = fields.get('grant_type') === 'authorization_code' ? fields.get('code') : null;
       const lock = code ? `auth-website-code:${hash(code)}` : null;
       // The provider establishes a family before consuming the code. Serialize
@@ -203,27 +206,35 @@ export function websiteRoutes(input: {
       // The issuance connection holds this lock across native transactions.
       if (lock) await database.query('SELECT pg_advisory_lock(hashtextextended($1,0))', [lock]);
       try {
-        const run = () => input.native().handler(nativeRequest(request, '/oauth2/token', fields));
-        return await (selected ? issuance.run(selected, run) : run());
+        const run = () =>
+          nativeProtocolClient.run(clientId, () =>
+            input.native().handler(nativeRequest(request, '/oauth2/token', fields)),
+          );
+        return await (selected ? issuance.run({ ...selected, clientId }, run) : run());
       } finally {
         if (lock) await database.query('SELECT pg_advisory_unlock(hashtextextended($1,0))', [lock]);
       }
     });
   }
-  async function client(): Promise<Client> {
+  async function findClient(clientId: WebClientId): Promise<Client | undefined> {
+    const installed = options.installedWebClients;
+    if (installed && !(clientId === VAULT_WEB_CLIENT_ID ? installed.vault : installed.website)) return;
     const row = (
       await database.query<Client>(
         `SELECT scopes,jwks,"redirectUris","postLogoutRedirectUris"
       FROM auth_client WHERE client_id=$1 AND first_party AND "tokenEndpointAuthMethod"='private_key_jwt'
-      AND metadata IS NULL AND "referenceId" IS NULL
+      AND NOT disabled AND NOT erasure_fenced AND metadata IS NULL AND "referenceId" IS NULL
       AND NOT EXISTS (SELECT 1 FROM auth_client_reduction WHERE client_id=$1)
-      AND EXISTS (SELECT 1 FROM "oauthResource" WHERE identifier=$2 AND "customClaims" IS NULL)`,
-        [WEBSITE_CLIENT_ID, options.audience],
+      AND ($1=$3 OR EXISTS (SELECT 1 FROM "oauthResource" WHERE identifier=$2 AND "customClaims" IS NULL))`,
+        [clientId, options.audience, VAULT_WEB_CLIENT_ID],
       )
     ).rows[0];
-    return row ?? deny('invalid_client');
+    return row;
   }
-  async function proof(session: Session, scopes: string[], initialAuthorization = false) {
+  async function client(clientId: WebClientId = WEBSITE_CLIENT_ID): Promise<Client> {
+    return (await findClient(clientId)) ?? deny('invalid_client');
+  }
+  async function proof(clientId: WebClientId, session: Session, scopes: string[], initialAuthorization = false) {
     const account = await options.trustedAccess.readAccount(session.userId);
     if (
       !account ||
@@ -240,25 +251,32 @@ export function websiteRoutes(input: {
       !isInteractiveAuthenticationMethods(session.authMethods.split(' '))
     )
       deny('invalid_grant');
-    const registered = await client();
+    const registered = await client(clientId);
     if (scopes.some((scope) => !registered.scopes.includes(scope))) deny('invalid_scope');
     // The existing first-party consent projection is also the reduction index.
     // Its current contents never supply resource or principal grants.
     const consent = (
-      await database.query<{ scopes: string[] }>(
-        'SELECT scopes FROM auth_consent WHERE account_id=$1 AND client_id=$2',
-        [session.userId, WEBSITE_CLIENT_ID],
+      await database.query<{ scopes: string[]; pending_scopes: string[] | null }>(
+        'SELECT scopes,pending_scopes FROM auth_consent WHERE account_id=$1 AND client_id=$2',
+        [session.userId, clientId],
       )
     ).rows[0];
-    if ((!consent && !initialAuthorization) || (consent && scopes.some((scope) => !consent.scopes.includes(scope))))
+    if (
+      (!consent && !initialAuthorization) ||
+      (consent &&
+        scopes.some(
+          (scope) =>
+            !consent.scopes.includes(scope) || (consent.pending_scopes && !consent.pending_scopes.includes(scope)),
+        ))
+    )
       deny('invalid_grant');
     return session;
   }
   /** Issuance hooks run inside the native token endpoint. A concurrent Access
    * invalidation or revocation is a refused grant there, never a server error. */
-  async function recheck(session: Session, scopes: string[]) {
+  async function recheck(clientId: WebClientId, session: Session, scopes: string[]) {
     try {
-      await proof(session, scopes);
+      await proof(clientId, session, scopes);
     } catch (error) {
       if (error instanceof ProtocolRefused)
         throw new APIError(error.code === 'invalid_client' ? 'UNAUTHORIZED' : 'BAD_REQUEST', { error: error.code });
@@ -268,15 +286,15 @@ export function websiteRoutes(input: {
   async function nativeSession(id: string): Promise<Session> {
     return (await database.query<Session>('SELECT * FROM session WHERE id=$1', [id])).rows[0] ?? deny('invalid_grant');
   }
-  async function assertion(fields: URLSearchParams) {
+  async function assertion(fields: URLSearchParams, clientId: WebClientId = WEBSITE_CLIENT_ID) {
     if (
-      fields.get('client_id') !== WEBSITE_CLIENT_ID ||
+      fields.get('client_id') !== clientId ||
       fields.get('client_assertion_type') !== assertionType ||
       fields.has('client_secret')
     )
       deny('invalid_client');
     const value = fields.get('client_assertion') ?? deny('invalid_client');
-    const keys: PublicJwks = JSON.parse((await client()).jwks);
+    const keys: PublicJwks = JSON.parse((await client(clientId)).jwks);
     let header;
     try {
       header = decodeProtectedHeader(value);
@@ -294,8 +312,8 @@ export function websiteRoutes(input: {
       )
         deny('invalid_client');
       const { payload } = await jwtVerify(value, createLocalJWKSet(keys), {
-        issuer: WEBSITE_CLIENT_ID,
-        subject: WEBSITE_CLIENT_ID,
+        issuer: clientId,
+        subject: clientId,
         audience: options.issuer,
         algorithms: ['ES256'],
         requiredClaims: ['iss', 'sub', 'aud', 'iat', 'exp', 'jti'],
@@ -414,12 +432,14 @@ export function websiteRoutes(input: {
       [session.id, session.userId],
     );
   }
-  async function prepareRegistration(registration: WebsiteClientRegistration) {
+  async function prepareRegistration(clientId: WebClientId, registration: WebsiteClientRegistration) {
     const scopes = [...new Set(registration.scopes)].sort();
     if (
       scopes.length > input.scopeLimit ||
       scopes.some((s) => typeof s !== 'string' || s.length > 128 || !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(s)) ||
-      ![...protocolScopes, 'media:complete'].every((s) => scopes.includes(s))
+      (clientId === VAULT_WEB_CLIENT_ID
+        ? scopes.length !== 1 || scopes[0] !== 'openid'
+        : ![...protocolScopes, 'media:complete'].every((s) => scopes.includes(s)))
     )
       deny('invalid_request');
     if (options.siteActions && scopes.some((s) => !protocolScopes.includes(s) && !options.siteActions!.has(s)))
@@ -446,8 +466,8 @@ export function websiteRoutes(input: {
       return values;
     }
     const redirects = uris(registration.redirectUris),
-      logout = uris(registration.postLogoutRedirectUris);
-    return { scopes, publicKeys, redirects, logout };
+      logout = clientId === VAULT_WEB_CLIENT_ID ? [] : uris(registration.postLogoutRedirectUris);
+    return { clientId, scopes, publicKeys, redirects, logout };
   }
   return {
     plugin: {
@@ -460,7 +480,7 @@ export function websiteRoutes(input: {
               get(target, key) {
                 if (key === 'create')
                   return async (data: Parameters<typeof adapter.create>[0]) => {
-                    const result = await nativeProtocolClient.run(WEBSITE_CLIENT_ID, () => adapter.create(data));
+                    const result = await adapter.create(data);
                     if (data.model === 'oauthClientAssertion') await assertionAdmission.getStore()?.();
                     return result;
                   };
@@ -485,19 +505,30 @@ export function websiteRoutes(input: {
     async claims() {
       const selected = issuance.getStore();
       if (!selected) throw new Error('Missing issuance context');
-      await recheck(selected.session, selected.scopes);
+      await recheck(selected.clientId, selected.session, selected.scopes);
       return { authn_epoch: selected.session.authnEpoch };
+    },
+    async idClaims(payload: JWTPayload) {
+      const selected = issuance.getStore();
+      // Vault receives an opaque access token, so no API signing hook runs.
+      if (selected?.clientId === VAULT_WEB_CLIENT_ID) {
+        if (payload.sub !== selected.session.userId || payload.aud !== selected.clientId)
+          throw new Error('Inconsistent Vault identity');
+        await recheck(selected.clientId, selected.session, selected.scopes);
+      }
+      return payload;
     },
     async accessClaims(payload: JWTPayload) {
       const selected = issuance.getStore();
       if (!selected) throw new Error('Missing issuance context');
       if (
         payload.sub !== selected.session.userId ||
+        selected.clientId !== WEBSITE_CLIENT_ID ||
         payload.client_id !== WEBSITE_CLIENT_ID ||
         payload.sid !== selected.session.id
       )
         throw new Error('Inconsistent issuance claims');
-      await recheck(selected.session, selected.scopes);
+      await recheck(selected.clientId, selected.session, selected.scopes);
       return {
         ...payload,
         aud: options.audience,
@@ -508,65 +539,63 @@ export function websiteRoutes(input: {
     },
     prepareRegistration,
     async register(registration: Awaited<ReturnType<typeof prepareRegistration>>, suppliedConnection?: PoolClient) {
-      const { scopes, publicKeys, redirects, logout } = registration;
+      const { clientId, scopes, publicKeys, redirects, logout } = registration;
+      const apiClient = clientId === WEBSITE_CLIENT_ID;
       const connection = suppliedConnection ?? (await database.connect());
       const ownsTransaction = suppliedConnection === undefined;
       try {
         if (ownsTransaction) {
           await connection.query('BEGIN');
-          await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-            `auth-client:${WEBSITE_CLIENT_ID}`,
-          ]);
+          await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-client:${clientId}`]);
         }
-        if (
-          (await connection.query('SELECT 1 FROM auth_client_reduction WHERE client_id=$1', [WEBSITE_CLIENT_ID]))
-            .rowCount
-        )
+        if ((await connection.query('SELECT 1 FROM auth_client_reduction WHERE client_id=$1', [clientId])).rowCount)
           deny('invalid_request');
         const prior = (
           await connection.query<{ scopes: string[] }>('SELECT scopes FROM auth_client WHERE client_id=$1 FOR UPDATE', [
-            WEBSITE_CLIENT_ID,
+            clientId,
           ])
         ).rows[0];
         if (prior?.scopes.some((s) => !scopes.includes(s))) deny('invalid_request');
-        await connection.query("SELECT set_config('auth.configuration_client',$1,true)", [WEBSITE_CLIENT_ID]);
+        await connection.query("SELECT set_config('auth.configuration_client',$1,true)", [clientId]);
         await connection.query(
           `INSERT INTO auth_client (client_id,first_party,scopes,jwks,"redirectUris","postLogoutRedirectUris","tokenEndpointAuthMethod","requirePKCE","enableEndSession","grantTypes","responseTypes","applicationType")
-          VALUES ($1,true,$2,$3,$4,$5,'private_key_jwt',true,true,'["authorization_code","refresh_token"]'::jsonb,'["code"]'::jsonb,'web')
+          VALUES ($1,true,$2,$3,$4,$5,'private_key_jwt',true,$6,$7::jsonb,'["code"]'::jsonb,'web')
           ON CONFLICT (client_id) DO UPDATE SET scopes=EXCLUDED.scopes,jwks=EXCLUDED.jwks,"redirectUris"=EXCLUDED."redirectUris","postLogoutRedirectUris"=EXCLUDED."postLogoutRedirectUris",metadata=NULL`,
           [
-            WEBSITE_CLIENT_ID,
+            clientId,
             scopes,
             JSON.stringify({ keys: publicKeys }),
             JSON.stringify(redirects),
             JSON.stringify(logout),
+            apiClient,
+            JSON.stringify(apiClient ? ['authorization_code', 'refresh_token'] : ['authorization_code']),
           ],
         );
-        // This existing source command replaces the exact configured audience;
-        // the scrub itself never clears claims consumed by token issuance.
-        const resourceKey = await connection.query<{ id: string }>(
-          'SELECT id FROM "oauthResource" WHERE identifier=$1',
-          [options.audience],
-        );
-        await connection.query("SELECT set_config('auth.configuration_resource',$1,true)", [
-          resourceKey.rows[0]?.id ?? options.audience,
-        ]);
-        await connection.query(
-          `INSERT INTO "oauthResource" (id,identifier,name,"allowedScopes","accessTokenTtl") VALUES ($1,$1,'REZICS API',$2,300)
-          ON CONFLICT (identifier) DO UPDATE SET name='REZICS API',"allowedScopes"=EXCLUDED."allowedScopes","accessTokenTtl"=300,metadata=NULL,"customClaims"=NULL`,
-          [options.audience, JSON.stringify(scopes)],
-        );
-        await connection.query(
-          `INSERT INTO "oauthClientResource" (id,"clientId","resourceId") VALUES ($1,$2,$3) ON CONFLICT ("clientId","resourceId") DO NOTHING`,
-          [hash(`${WEBSITE_CLIENT_ID}:${options.audience}`), WEBSITE_CLIENT_ID, options.audience],
-        );
-        const coverage = await connection.query('SELECT 1 FROM auth_client_coverage WHERE client_id=$1', [
-          WEBSITE_CLIENT_ID,
-        ]);
+        if (apiClient) {
+          // This existing source command replaces the exact configured audience;
+          // the scrub itself never clears claims consumed by token issuance.
+          const resourceKey = await connection.query<{ id: string }>(
+            'SELECT id FROM "oauthResource" WHERE identifier=$1',
+            [options.audience],
+          );
+          await connection.query("SELECT set_config('auth.configuration_resource',$1,true)", [
+            resourceKey.rows[0]?.id ?? options.audience,
+          ]);
+          await connection.query(
+            `INSERT INTO "oauthResource" (id,identifier,name,"allowedScopes","accessTokenTtl") VALUES ($1,$1,'REZICS API',$2,300)
+            ON CONFLICT (identifier) DO UPDATE SET name='REZICS API',"allowedScopes"=EXCLUDED."allowedScopes","accessTokenTtl"=300,metadata=NULL,"customClaims"=NULL`,
+            [options.audience, JSON.stringify(scopes)],
+          );
+          await connection.query(
+            `INSERT INTO "oauthClientResource" (id,"clientId","resourceId") VALUES ($1,$2,$3) ON CONFLICT ("clientId","resourceId") DO NOTHING`,
+            [hash(`${clientId}:${options.audience}`), clientId, options.audience],
+          );
+        }
+        const coverage = await connection.query('SELECT 1 FROM auth_client_coverage WHERE client_id=$1', [clientId]);
         if (!coverage.rowCount)
           await connection.query(
             'INSERT INTO auth_client_coverage (client_id,ready,ready_after) VALUES ($1,true,CURRENT_TIMESTAMP)',
-            [WEBSITE_CLIENT_ID],
+            [clientId],
           );
         if (ownsTransaction) await connection.query('COMMIT');
       } catch (error) {
@@ -610,15 +639,17 @@ export function websiteRoutes(input: {
           // Native discovery is third-party JSON; only records can supply website metadata.
           if (!metadata) return failure('temporarily_unavailable');
           const device = await input.device?.discovery();
-          const scopes = (await client()).scopes;
+          const website = await findClient(WEBSITE_CLIENT_ID);
+          const scopes = (website ?? (await findClient(VAULT_WEB_CLIENT_ID)))?.scopes ?? [];
           return Response.json(
             {
               ...metadata,
               issuer: options.issuer,
               authorization_endpoint: `${options.issuer}/authorize`,
               token_endpoint: `${options.issuer}/token`,
-              revocation_endpoint: `${options.issuer}/revoke`,
-              end_session_endpoint: `${options.issuer}/logout`,
+              revocation_endpoint: website ? `${options.issuer}/revoke` : undefined,
+              end_session_endpoint: website ? `${options.issuer}/logout` : undefined,
+              ...(!website && { grant_types_supported: scopes.length ? ['authorization_code'] : [] }),
               jwks_uri: `${options.issuer}/.well-known/jwks.json`,
               token_endpoint_auth_methods_supported: ['private_key_jwt'],
               token_endpoint_auth_signing_alg_values_supported: ['ES256'],
@@ -641,9 +672,10 @@ export function websiteRoutes(input: {
         if (url.pathname === '/authorize') {
           if (request.method !== 'GET') deny('invalid_request');
           const fields = authorizationQuery(url.searchParams);
-          const registered = await client();
+          const clientId = fields.get('client_id');
+          if (clientId !== WEBSITE_CLIENT_ID && clientId !== VAULT_WEB_CLIENT_ID) deny('invalid_request');
+          const registered = await client(clientId);
           if (
-            fields.get('client_id') !== WEBSITE_CLIENT_ID ||
             !registered.redirectUris.includes(fields.get('redirect_uri') ?? '') ||
             fields.get('response_type') !== 'code' ||
             !fields.get('state') ||
@@ -651,16 +683,21 @@ export function websiteRoutes(input: {
             !/^[A-Za-z0-9_-]{43}$/.test(fields.get('code_challenge') ?? '')
           )
             deny('invalid_request');
-          resource(fields);
           const scopes = (fields.get('scope') ?? '').split(' ');
-          if (!protocolScopes.every((s) => scopes.includes(s)) || scopes.some((s) => !registered.scopes.includes(s)))
-            deny('invalid_request');
+          if (clientId === VAULT_WEB_CLIENT_ID) {
+            if (fields.has('resource') || fields.get('scope') !== 'openid' || !fields.get('nonce'))
+              deny('invalid_request');
+          } else {
+            resource(fields);
+            if (!protocolScopes.every((s) => scopes.includes(s)) || scopes.some((s) => !registered.scopes.includes(s)))
+              deny('invalid_request');
+          }
           const current = await input
             .native()
             .api.getSession({ headers: request.headers, query: { disableCookieCache: true, disableRefresh: true } });
           if (current) {
             await input.sessionProof(request.headers);
-            await proof(current.session, scopes, true);
+            await proof(clientId, current.session, scopes, true);
           }
           // The session above is the one already loaded for this request.
           const stepUp =
@@ -676,14 +713,14 @@ export function websiteRoutes(input: {
           if (current && !stepUp) {
             // Materialization commits after its issuance barrier is released.
             // Complete that phase before requiring the actual consent row.
-            await input.withIssuance(WEBSITE_CLIENT_ID, () =>
-              input.materialize(current.session.userId, WEBSITE_CLIENT_ID, registered.scopes, true),
+            await input.withIssuance(clientId, () =>
+              input.materialize(current.session.userId, clientId, registered.scopes, true),
             );
           }
-          return input.withIssuance(WEBSITE_CLIENT_ID, async () => {
+          return input.withIssuance(clientId, async () => {
             if (current && !stepUp) {
               await input.sessionProof(request.headers);
-              await proof(current.session, scopes);
+              await proof(clientId, current.session, scopes);
             }
             const response = await input.native().handler(nativeRequest(request, '/oauth2/authorize', fields));
             if (!stepUp) return response;
@@ -753,7 +790,10 @@ export function websiteRoutes(input: {
                 }
                 revocationStage('native-family');
               },
-              () => input.native().handler(nativeRequest(request, '/oauth2/revoke', fields)),
+              () =>
+                nativeProtocolClient.run(WEBSITE_CLIENT_ID, () =>
+                  input.native().handler(nativeRequest(request, '/oauth2/revoke', fields)),
+                ),
             );
             if (revocation) {
               revocation.nativeStatus = response.status;
@@ -788,8 +828,13 @@ export function websiteRoutes(input: {
                 ? ['refresh_token', 'scope']
                 : []),
           ]);
-          await assertion(fields);
-          resource(fields);
+          const clientId = fields.get('client_id');
+          if (clientId !== WEBSITE_CLIENT_ID && clientId !== VAULT_WEB_CLIENT_ID) deny('invalid_client');
+          await assertion(fields, clientId);
+          if (clientId === VAULT_WEB_CLIENT_ID) {
+            if (grant !== 'authorization_code') deny('unsupported_grant_type');
+            if (fields.has('resource')) deny('invalid_target');
+          } else resource(fields);
           let sessionId: string, scopes: string[], family: string | undefined;
           if (grant === 'authorization_code') {
             if (!fields.get('code') || !fields.get('redirect_uri') || !fields.get('code_verifier'))
@@ -801,8 +846,9 @@ export function websiteRoutes(input: {
                 [hash(fields.get('code') ?? '')],
               )
             ).rows[0];
-            if (!record) return nativeToken(request, fields);
+            if (!record) return nativeToken(clientId, request, fields);
             const verification = JSON.parse(record.value);
+            if (verification.query?.client_id !== clientId) deny('invalid_grant');
             sessionId = verification.sessionId;
             scopes = verification.query.scope.split(' ');
           } else if (grant === 'refresh_token') {
@@ -825,8 +871,8 @@ export function websiteRoutes(input: {
             if (scopes.some((scope) => !record.scopes.includes(scope))) deny('invalid_scope');
             family = record.authorizationCodeId;
           } else deny('unsupported_grant_type');
-          const session = await proof(await nativeSession(sessionId), scopes);
-          const response = await nativeToken(request, fields, { session, scopes });
+          const session = await proof(clientId, await nativeSession(sessionId), scopes);
+          const response = await nativeToken(clientId, request, fields, { session, scopes });
           // The native guard revokes a family on reuse, including a replay that
           // raced a rotation. That transition also ends minted JWT authority.
           if (family && response.status !== 200 && !(await familyActive(family))) {
