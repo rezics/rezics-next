@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { account, click, onboard, pair, save, shown, title } from './actors.mjs';
+import { fixture } from './fixture.mjs';
+
+await fixture(async (ctx) => {
+  const { grants, submit } = ctx.access;
+  const device = randomUUID();
+  const login = (step, body) =>
+    fetch(ctx.sync + '/v1/login/' + step, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Vault-Device': device },
+      body: JSON.stringify(body),
+    });
+  const start = async () => (await login('start', {})).json();
+  const redeem = ({ ticket }, delegation) => login('finish', { ticket, delegation });
+  const get = (token, path = 'sync') =>
+    fetch(ctx.sync + '/v1/' + path, {
+      headers: { Authorization: 'Bearer ' + token, 'X-Vault-Device': device },
+      signal: AbortSignal.timeout(16000),
+    });
+  async function stream(token) {
+    const response = await get(token, 'events');
+    assert.equal(response.status, 200);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    assert.match((await reader.read()).value, /data: changed/);
+    return reader;
+  }
+
+  const stale = await start();
+  assert.equal(stale.url, ctx.url + '/auth/vault');
+  assert.equal((await submit(account, stale.code)).status, 401);
+  assert.equal((await (await redeem(stale)).json()).pending, true);
+  await ctx.approve(account, stale.code);
+  grants.set(account, randomUUID());
+  assert.equal((await redeem(stale)).status, 401);
+  assert.equal(ctx.sql('SELECT count(*) FROM vault_sessions'), '0');
+
+  const current = await start();
+  await ctx.approve(account, current.code);
+  const grant = grants.get(account);
+  grants.set(account, 503);
+  assert.equal((await redeem(current)).status, 503);
+  grants.set(account, grant);
+  const attempts = await Promise.all([redeem(current), redeem(current)]);
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 410]);
+  const { token } = await attempts.find((r) => r.ok).json();
+
+  const page = await ctx.browser.newPage();
+  await page.goto(ctx.url);
+  await onboard(page);
+  await click(page, 'Settings');
+  await pair(page, ctx, account);
+  await shown(page, 'Synced');
+  await click(page, 'Settings');
+  const { profile } = await (await get(token)).json();
+  assert.equal(profile.account, account);
+
+  // The recovery journey exercises takeover itself. Start at an already completed
+  // transfer so we can change the two independent grants while a stream is open.
+  const contact = 'contact@example.invalid';
+  const peer = randomUUID();
+  const delegation = randomUUID();
+  ctx.sql(`
+    INSERT INTO vault_profiles VALUES ('${peer}','${contact}','public','signing','wrapped','recovery');
+    INSERT INTO vault_emergency(id,owner,contact,role,delay,status,requested,deadline)
+      VALUES ('${delegation}','${profile.id}','${peer}','takeover',7,'granted',now()-interval '8 days',now()-interval '1 day');
+    INSERT INTO vault_takeovers(emergency,completed) VALUES ('${delegation}',now());
+  `);
+  async function delegate() {
+    const pending = await start();
+    await ctx.approve(contact, pending.code);
+    return redeem(pending, delegation);
+  }
+  const first = await (await delegate()).json();
+  const changes = await stream(first.token);
+  grants.delete(contact);
+  await save(page, title);
+  await shown(page, 'Synced');
+  assert.equal((await changes.read()).done, true);
+  await page.close();
+  grants.set(contact, randomUUID());
+  assert.equal((await get(first.token)).status, 401);
+  const second = await (await delegate()).json();
+  const delegated = await (await get(second.token)).json();
+  assert.equal(delegated.profile.id, profile.id);
+  assert.equal(delegated.profile.account, contact);
+
+  for (const unavailable of [503, 401, null]) {
+    grants.set(account, unavailable);
+    assert.equal((await get(token)).status, 503);
+  }
+  grants.set(account, grant);
+  const idle = await stream(second.token);
+  grants.delete(account);
+  assert.equal((await delegate()).status, 401);
+  assert.equal((await get(token)).status, 401);
+  grants.set(account, randomUUID());
+  assert.equal((await get(token, 'events')).status, 401);
+  assert.equal((await get(second.token)).status, 401);
+  assert.equal((await idle.read()).done, true);
+  const fresh = await start();
+  await ctx.approve(account, fresh.code);
+  const renewed = await (await redeem(fresh)).json();
+  assert.equal((await get(renewed.token)).status, 200);
+  console.info('Passed · hosted pairing, outage retry, grant replacement and delegated stream closure');
+
+  // Signal while the service is awaiting Access. Its stream must close while
+  // the pending ticket exchange still owns the writer lease and pairing pool.
+  const pending = await start();
+  await ctx.approve(account, pending.code);
+  const live = await stream(renewed.token);
+  const latest = grants.get(account);
+  let stopping;
+  grants.set(account, async () => {
+    stopping = ctx.stopService();
+    const { done } = await live.read();
+    return done ? latest : null;
+  });
+  const completing = await redeem(pending);
+  assert.equal(completing.status, 200);
+  const paired = await completing.json();
+  assert.equal(await stopping, 0);
+  grants.set(account, latest);
+  await ctx.startService();
+  assert.equal((await get(paired.token)).status, 200);
+  console.info('Passed · shutdown completed an admitted pairing before writer handover');
+});

@@ -3,45 +3,99 @@ import { Elysia } from 'elysia';
 import * as oidc from 'openid-client';
 import { Pool } from 'pg';
 import { EncryptJWT, jwtDecrypt } from 'jose';
+import { generation, hosted, requireGeneration } from './access.ts';
 import { pairingForm, pairingResult } from './pairing-page.ts';
+import { Query, requireThat } from './store.ts';
+import { delegatedAccount } from './takeover.ts';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, statement_timeout: 5000 });
 pool.on('error', () => console.error('Vault lost an idle pairing connection.'));
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const reject = (status = 403) => Response.json({ error: 'Pairing unavailable.' }, { status });
-const { VAULT_WEBSITE, VAULT_PAIRING_SECRET, VAULT_ISSUER, VAULT_CLIENT_ID, VAULT_CLIENT_SECRET, VAULT_REDIRECT_URI } =
-  process.env;
+const { VAULT_ISSUER, VAULT_CLIENT_ID, VAULT_CLIENT_SECRET, VAULT_REDIRECT_URI } = process.env;
 const deviceId = (req: Request) => req.headers.get('X-Vault-Device') ?? '';
 const validDevice = (id: string) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
+
+export function closeIdentity() {
+  return pool.end();
+}
+
+const lookup = new Query(pool);
+type Approval = { account: string | null; generation: string | null };
+type SessionRow = {
+  account: string;
+  generation: string | null;
+  delegation: string | null;
+  digest: string;
+  owner: string | null;
+  owner_generation: string | null;
+};
 
 export async function authenticate(request: Request) {
   const bearer = /^Bearer ([a-zA-Z0-9_-]{43})$/.exec(request.headers.get('authorization') ?? '');
   const device = deviceId(request);
   if (!bearer || !validDevice(device)) return null;
-  const { rows } = await pool.query<{ account: string; delegation: string | null; digest: string }>(
-    `SELECT account,delegation,digest FROM vault_sessions WHERE digest=$1 AND device=$2 AND expires>now()`,
-    [digest(bearer[1]!), device],
+  const row = await lookup.first<SessionRow>(
+    `SELECT s.account,s.delegation,s.digest,s.generation,s.owner_generation,p.account AS owner
+       FROM vault_sessions s LEFT JOIN vault_emergency e ON e.id=s.delegation
+       LEFT JOIN vault_profiles p ON p.id=e.owner
+       WHERE s.digest=$1 AND s.device=$2 AND s.expires>now()`,
+    digest(bearer[1]!),
+    device,
   );
-  return rows[0] ? { ...rows[0], device } : null;
-}
-
-function website() {
-  if (!VAULT_WEBSITE || !VAULT_PAIRING_SECRET || VAULT_PAIRING_SECRET.length < 43 || VAULT_ISSUER) return;
-  const url = new URL(VAULT_WEBSITE);
-  if (url.origin === VAULT_WEBSITE && (url.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(url.hostname)))
-    return url;
+  if (!row) return null;
+  // Resolve both grants before taking database locks. The request transaction
+  // checks the same owner and the live delegation again under a shared lock.
+  if (row.delegation) requireThat(row.owner, 403);
+  await Promise.all([
+    requireGeneration(row.account, row.generation),
+    row.owner && requireGeneration(row.owner, row.owner_generation),
+  ]);
+  return { ...row, device };
 }
 
 async function approve(account: string, code: string) {
+  const grant = await generation(account);
   const result = await pool.query(
-    'UPDATE vault_pairing SET account=$1 WHERE challenge=$2 AND expires>now() AND account IS NULL',
-    [account, digest(code)],
+    'UPDATE vault_pairing SET account=$1,generation=$3 WHERE challenge=$2 AND expires>now() AND account IS NULL',
+    [account, digest(code), grant],
   );
   return result.rowCount === 1;
 }
 
-// A self-host can use an independent confidential OpenID client instead of the REZICS website.
+async function redeem(device: string, ticket: string, delegation?: string) {
+  const approved = await lookup.first<Approval>(
+    'SELECT account,generation FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()',
+    ticket,
+    device,
+  );
+  if (!approved) return reject(410);
+  if (!approved.account) return { pending: true };
+  const owner = delegation ? await delegatedAccount(lookup, delegation, approved.account, device) : null;
+  const [, ownerGrant] = await Promise.all([
+    requireGeneration(approved.account, approved.generation),
+    owner ? generation(owner) : null,
+  ]);
+  // Revocation deletes the delegation. Lock it through issuance and consume
+  // this exact unexpired approval once, only after Access has replied.
+  const session = token();
+  const inserted = await pool.query(
+    `WITH approved AS (
+       DELETE FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()
+         AND account=$3 AND generation IS NOT DISTINCT FROM $4
+         AND ($6::uuid IS NULL OR EXISTS (
+           SELECT 1 FROM vault_emergency WHERE id=$6 AND status='granted' FOR SHARE
+         ))
+       RETURNING account,device,generation
+     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation)
+       SELECT $5,account,device,$6,generation,$7 FROM approved`,
+    [ticket, device, approved.account, approved.generation, digest(session), delegation ?? null, ownerGrant],
+  );
+  return inserted.rowCount ? { token: session, account: approved.account } : reject(410);
+}
+
+// A self-host can use an independent confidential OpenID client.
 let discovered: Promise<oidc.Configuration> | undefined;
 function redirectUri() {
   const callback = new URL(VAULT_REDIRECT_URI ?? '');
@@ -56,7 +110,7 @@ function provider() {
     !VAULT_CLIENT_ID ||
     !VAULT_REDIRECT_URI ||
     !VAULT_CLIENT_SECRET ||
-    VAULT_WEBSITE ||
+    hosted() ||
     new URL(VAULT_ISSUER).protocol !== 'https:'
   )
     throw Error('Configure a single account provider.');
@@ -158,7 +212,7 @@ async function browserApproval(request: Request, input: { code?: unknown; action
 }
 
 async function browserCallback(request: Request) {
-  if (VAULT_WEBSITE) return reject(404);
+  if (hosted()) return reject(404);
   const cookie = /(?:^|;[ \t]*)__Host-vault-pair=([A-Za-z0-9._-]+)(?:;|$)/.exec(
     request.headers.get('cookie') ?? '',
   )?.[1];
@@ -215,9 +269,9 @@ const start = async (request: Request) => {
   if (!validDevice(device)) return reject(400);
   const ticket = token(),
     code = randomBytes(6).toString('hex').toUpperCase();
-  const site = website();
+  const site = hosted();
   let url: string;
-  if (site) url = new URL('/auth/vault', site).href;
+  if (site) url = new URL('/auth/vault', site.website).href;
   else {
     authorizationEndpoint(await provider());
     url = new URL('/v1/login/approve', redirectUri()).href;
@@ -236,16 +290,17 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
   .post('/v1/login/start', ({ request }) => start(request))
   .post('/v1/login/approve', async ({ request, body }) => {
     const input = body as { code?: unknown; account?: unknown; action?: unknown };
-    const site = website();
+    const site = hosted();
     if (site) {
       const auth = request.headers.get('authorization') ?? '';
       if (
-        !timingSafeEqual(Buffer.from(digest(auth)), Buffer.from(digest('Bearer ' + VAULT_PAIRING_SECRET))) ||
+        !timingSafeEqual(Buffer.from(digest(auth)), Buffer.from(digest('Bearer ' + site.pairingSecret))) ||
         !input ||
         typeof input.account !== 'string' ||
         !input.account ||
         input.account.length > 512 ||
-        typeof input.code !== 'string'
+        typeof input.code !== 'string' ||
+        !/^[A-F0-9]{12}$/.test(input.code)
       )
         return reject();
       return (await approve(input.account, input.code)) ? { approved: true } : reject();
@@ -253,7 +308,7 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
     return browserApproval(request, input);
   })
   .get('/v1/login/approve', async () => {
-    if (VAULT_WEBSITE) return reject(404);
+    if (hosted()) return reject(404);
     try {
       return pairingForm(authorizationEndpoint(await provider()));
     } catch {
@@ -267,20 +322,7 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
     const delegation = (body as { delegation?: string })?.delegation;
     if (delegation !== undefined && (typeof delegation !== 'string' || !validDevice(delegation))) return reject();
     if (!validDevice(device) || typeof ticket !== 'string') return reject();
-    const session = token();
-    const inserted = await pool.query(
-      `WITH approved AS (
-     DELETE FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now() AND account IS NOT NULL
-     RETURNING account,device
-   ) INSERT INTO vault_sessions(digest,account,device,delegation) SELECT $3,account,device,$4 FROM approved RETURNING account`,
-      [digest(ticket), device, digest(session), delegation ?? null],
-    );
-    if (inserted.rowCount) return { token: session, account: inserted.rows[0].account };
-    const pending = await pool.query('SELECT 1 FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()', [
-      digest(ticket),
-      device,
-    ]);
-    return pending.rowCount ? { pending: true } : reject(410);
+    return redeem(device, digest(ticket), delegation);
   })
   .post('/v1/login/end', async ({ request }) => {
     await pool.query('DELETE FROM vault_sessions WHERE digest=$1', [

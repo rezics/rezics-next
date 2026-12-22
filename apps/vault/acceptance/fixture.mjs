@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -49,6 +49,8 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
   const sql = (command) => exec('psql', '-XAt', '--set=ON_ERROR_STOP=1', '-c', command).trim();
   const relayKey = randomBytes(32).toString('base64url');
   const key = randomBytes(32).toString('base64url');
+  const accessKey = randomBytes(32).toString('base64url');
+  const grants = new Map();
   let api,
     site,
     browser,
@@ -58,7 +60,8 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
     if (api && api.exitCode === null && api.signalCode === null) {
       const exit = once(api, 'exit');
       api.kill();
-      await exit;
+      const [code] = await exit;
+      return code;
     }
   }
   try {
@@ -87,6 +90,24 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
     database = true;
     site = await listen((req, res) => {
       const path = new URL(req.url, 'http://localhost').pathname;
+      if (path === '/internal/vault/access') {
+        if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + accessKey)
+          return res.writeHead(401).end();
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+        });
+        req.on('end', async () => {
+          const data = JSON.parse(body);
+          assert.deepEqual(Object.keys(data), ['account']);
+          if (!grants.has(data.account)) return res.writeHead(403).end();
+          const value = grants.get(data.account);
+          const generation = typeof value === 'function' ? await value() : value;
+          if (typeof generation === 'number') return res.writeHead(generation).end();
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ generation }));
+        });
+        return;
+      }
       if (alerts && path === '/notify' && req.headers.authorization === 'Bearer ' + relayKey) {
         let body = '';
         req.on('data', (chunk) => {
@@ -121,7 +142,12 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
       VAULT_HOST: loopback,
       PORT: port,
       VAULT_ORIGINS: [url, ...origins].join(','),
-      ...(authority?.env ?? { VAULT_WEBSITE: url, VAULT_PAIRING_SECRET: key }),
+      ...(authority?.env ?? {
+        VAULT_WEBSITE: url,
+        VAULT_PAIRING_SECRET: key,
+        VAULT_ACCESS_ORIGIN: url,
+        VAULT_ACCESS_SECRET: accessKey,
+      }),
       ...(alerts ? { VAULT_ALERT_URL: url + '/notify', VAULT_ALERT_SECRET: relayKey } : {}),
       VAULT_JOURNAL: journal,
       DATABASE_URL: 'postgresql://fixture@localhost/' + env.PGDATABASE + '?host=' + encodeURIComponent(workspace),
@@ -142,12 +168,15 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
     await start();
     console.info('Ready · private PostgreSQL and Vault HTTP service');
     browser = await chromium.launch({ ...browserOptions, ...authority?.browserOptions });
-    const approve = async (account, code) => {
-      const result = await fetch(sync + '/v1/login/approve', {
+    const submit = (account, code) =>
+      fetch(sync + '/v1/login/approve', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ account, code }),
       });
+    const approve = async (account, code) => {
+      if (!grants.has(account)) grants.set(account, randomUUID());
+      const result = await submit(account, code);
       assert.equal(result.status, 200);
       assert.equal((await result.json()).approved, true);
     };
@@ -195,6 +224,7 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
       url,
       sync,
       approve: authority ? undefined : approve,
+      access: authority ? undefined : { grants, submit },
       sql,
       backup,
       recover,

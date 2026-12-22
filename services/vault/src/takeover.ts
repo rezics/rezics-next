@@ -1,4 +1,5 @@
 import { delegationProof, replacementProof, takeoverContext, type Profile } from '@rezics/vault/protocol';
+import { generation } from './access.ts';
 import { queueAlerts } from './alerts.ts';
 import { input } from './input.ts';
 import { person, requireThat, rewrap, verifySignature, type Session, type Query } from './store.ts';
@@ -33,8 +34,14 @@ export async function delegatedAccount(tx: Query, id: string, account: string, d
 }
 
 async function released(s: Session, id: string) {
-  const row = await s.tx.first<{ owner: Profile; envelope: string; proof: string; completed: Date | null }>(
-    `SELECT jsonb_build_object('id',p.id,'publicKey',p.public_key,'signingKey',p.signing_key,
+  const row = await s.tx.first<{
+    account: string;
+    owner: Profile;
+    envelope: string;
+    proof: string;
+    completed: Date | null;
+  }>(
+    `SELECT p.account, jsonb_build_object('id',p.id,'publicKey',p.public_key,'signingKey',p.signing_key,
          'wrappedKey',p.wrapped_key,'recovery',p.recovery) AS owner,t.envelope,t.proof,t.completed
        FROM vault_emergency e JOIN vault_takeovers t ON t.emergency=e.id
        JOIN vault_profiles p ON p.id=e.owner
@@ -44,6 +51,8 @@ async function released(s: Session, id: string) {
     s.actor,
   );
   requireThat(row, 403);
+  // These calls use the contact's own session before a delegated session exists.
+  await generation(row.account, 403);
   return row;
 }
 

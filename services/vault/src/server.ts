@@ -3,7 +3,7 @@ import { verifySignature } from './store.ts';
 import { Elysia, NotFound, ParseError, ValidationError } from 'elysia';
 import { Pool } from 'pg';
 import type { Device, Identity, Profile, SyncOverview } from '@rezics/vault/protocol';
-import { authenticate, identityRoutes } from './identity.ts';
+import { authenticate, closeIdentity, identityRoutes } from './identity.ts';
 import {
   create,
   directories,
@@ -35,7 +35,22 @@ const origins = new Set(
 );
 const subscribers = new Set<{ actor: string; device: string; send: () => void; close: () => void }>();
 
-function hints(actor: string, device: string, signal: AbortSignal) {
+let draining = false;
+const active = new Set<Promise<unknown>>();
+
+// A disconnected client can leave its transaction running after HTTP closes.
+async function track<T>(operation: Promise<T>) {
+  active.add(operation);
+  try {
+    return await operation;
+  } finally {
+    active.delete(operation);
+  }
+}
+
+function hints(actor: string, device: string, request: Request) {
+  if (draining) return new Response(null, { status: 503 });
+  const { signal } = request;
   const encode = new TextEncoder();
   let dispose: () => void;
   const stream = new ReadableStream<Uint8Array>({
@@ -43,14 +58,36 @@ function hints(actor: string, device: string, signal: AbortSignal) {
       const write = (line: string) => {
         if ((controller.desiredSize ?? 0) > 0) controller.enqueue(encode.encode(line));
       };
-      const send = () => write('data: changed\n\n');
+      // One check at a time per stream. If a later edit arrives during the
+      // check, deliver its hint only after checking that newer change too.
+      let checking = false;
+      let changed = false;
+      const send = async (change = true): Promise<void> => {
+        if (!subscribers.has(listener)) return;
+        changed ||= change;
+        if (checking) return;
+        checking = true;
+        try {
+          do {
+            const hint = changed;
+            changed = false;
+            await track(authorized(request, (s) => requireThat(s.actor === actor, 403), undefined, 'stream'));
+            if (!subscribers.has(listener)) return;
+            write(hint ? 'data: changed\n\n' : ': keepalive\n\n');
+          } while (changed);
+        } catch {
+          close();
+        } finally {
+          checking = false;
+        }
+      };
       const close = () => {
         if (!subscribers.has(listener)) return;
         dispose();
         controller.close();
       };
       const listener = { actor, device, send, close };
-      const ping = setInterval(() => write(': keepalive\n\n'), 10000);
+      const ping = setInterval(() => void send(false), 10000);
       const expire = setTimeout(close, 60000);
       dispose = () => {
         subscribers.delete(listener);
@@ -61,7 +98,7 @@ function hints(actor: string, device: string, signal: AbortSignal) {
       subscribers.add(listener);
       signal.addEventListener('abort', close, { once: true });
       if (signal.aborted) close();
-      else send();
+      else write('data: changed\n\n');
     },
     cancel() {
       dispose();
@@ -81,7 +118,7 @@ async function authorized<T>(
   request: Request,
   work: (s: Session, identity: Identity, digest: string) => T | Promise<T>,
   body?: unknown,
-  scope: 'vault' | 'recovery' | 'request' | Profile = 'vault',
+  scope: 'vault' | 'stream' | 'recovery' | 'request' | Profile = 'vault',
 ): Promise<T> {
   const credentials = await authenticate(request);
   requireThat(credentials, 401);
@@ -92,16 +129,26 @@ async function authorized<T>(
     await db.query('BEGIN');
     const url = new URL(request.url);
     const delegation = credentials.delegation;
-    if (delegation) requireThat(scope === 'vault', 403);
+    if (delegation) requireThat(scope === 'vault' || scope === 'stream', 403);
+    // Sign-out and expiry can race the external access check.
+    requireThat(
+      await tx.first(
+        'SELECT 1 FROM vault_sessions WHERE digest=$1 AND expires>clock_timestamp() FOR SHARE',
+        credentials.digest,
+      ),
+      401,
+    );
     const profile = typeof scope === 'object' ? scope : undefined;
     const account = delegation
       ? await delegatedAccount(tx, delegation, credentials.account, credentials.device)
       : credentials.account;
+    if (delegation) requireThat(account === credentials.owner, 403);
     const { session, identity }: { session: Session; identity: Identity } = await enter(
       tx,
       account,
       credentials.device,
       profile,
+      scope === 'stream',
     );
     if (delegation) {
       session.delegated = true;
@@ -118,10 +165,12 @@ async function authorized<T>(
     const result = await work(session, identity, credentials.digest);
     await db.query('COMMIT');
     if (scope === 'recovery' && session.changed.size) alertAfterCommit();
-    for (const listener of subscribers) {
-      if (!session.changed.has(listener.actor)) continue;
-      if (session.revokedDevice === listener.device) listener.close();
-      else listener.send();
+    if (session.changed.size) {
+      for (const listener of subscribers) {
+        if (!session.changed.has(listener.actor)) continue;
+        if (session.revokedDevice === listener.device) listener.close();
+        else listener.send();
+      }
     }
     return result;
   } catch (error) {
@@ -268,7 +317,7 @@ const app = new Elysia()
   .delete('/v1/devices/:id', ({ request, params }) => authorized(request, (s) => revokeDevice(s, input.id(params.id))))
   .get('/v1/events', async ({ request }) => {
     const { actor, device } = await authorized(request, ({ actor, device }) => ({ actor, device }));
-    return hints(actor, device, request.signal);
+    return hints(actor, device, request);
   })
   .get('/v1/vaults', ({ request }) => authorized(request, (s) => directories(s)))
   .put('/v1/vaults/:id', ({ request, params, body }) =>
@@ -354,17 +403,37 @@ async function start() {
     `);
     await lease.query('COMMIT');
     lease.release(true);
-    await pool.end();
+    await Promise.all([closeIdentity(), pool.end()]);
     console.info('Erasure replay complete. Pair devices and grant access again.');
     return;
   }
   await lease.query('COMMIT');
-  startAlerts(pool);
-  app.listen({
+  const stopAlerts = startAlerts(pool);
+  const server = Bun.serve({
     hostname: process.env.VAULT_HOST ?? '127.0.0.1',
     port: Number(process.env.PORT ?? 8080),
     idleTimeout: 30,
+    fetch(request) {
+      if (draining) return new Response(null, { status: 503 });
+      return track(Promise.resolve(app.fetch(request)));
+    },
   });
+
+  async function shutdown() {
+    if (draining) return;
+    draining = true;
+    for (const subscriber of subscribers) subscriber.close();
+    await Promise.all([server.stop(false), stopAlerts?.(), Promise.allSettled(active)]);
+    // Keep the single-writer lease through the last commit, including erasure.
+    await closeIdentity();
+    lease.release(true);
+    await pool.end();
+    process.off('SIGINT', signal);
+    process.off('SIGTERM', signal);
+  }
+  const signal = () => void shutdown().catch(stop);
+  process.on('SIGINT', signal);
+  process.on('SIGTERM', signal);
 }
 
 await start().catch(stop);

@@ -61,23 +61,29 @@ export function startAlerts(pool: Pool) {
 
   // The service's single-writer lease admits one dispatcher. Never keep a
   // database transaction open during network delivery or block the owner's decision.
-  let busy = false;
+  let running: Promise<void> | undefined;
+  const unavailable = () => console.error('Vault emergency alert queue unavailable. Retrying.');
   async function processQueue() {
-    if (busy) return;
-    busy = true;
     try {
       const { rows } =
         await pool.query<Alert>(`SELECT a.id,p.account,a.kind,e.role,e.deadline FROM vault_emergency_alerts a
         JOIN vault_emergency e ON e.id=a.emergency JOIN vault_profiles p ON p.id=e.owner
         WHERE a.due<=clock_timestamp() ORDER BY a.due LIMIT 10`);
-      await Promise.all(rows.map(deliver));
+      await Promise.all(rows.map((row) => deliver(row).catch(unavailable)));
     } catch {
-      console.error('Vault emergency alert queue unavailable. Retrying.');
+      unavailable();
     } finally {
-      busy = false;
+      running = undefined;
     }
   }
-  wake = () => void processQueue();
-  setInterval(wake, 30000).unref();
+  wake = () => {
+    running ??= processQueue();
+  };
+  const timer = setInterval(wake, 30000).unref();
   wake();
+  return async () => {
+    clearInterval(timer);
+    wake = undefined;
+    await running;
+  };
 }
