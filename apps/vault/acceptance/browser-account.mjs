@@ -33,10 +33,11 @@ try {
   await page.goBack({ waitUntil: 'commit' });
   await heading('Keep your credentials on this device');
 
-  // The manager reuses the review document. A missing subscription gets
-  // an explicit response only after the user returns to the manager.
-  await page.goto('chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html#workspace-update');
-  const replies = await page.evaluate(async () => {
+  // Workspace opens a new tab for each review. The manager then reuses
+  // that document. Only the manager should receive a subscription reply.
+  const review = await context.newPage();
+  await review.goto('chrome-extension://kbgfahkodffaokdhlpbbdahnlpmdocog/index.html#workspace-update');
+  const replies = await review.evaluate(async () => {
     const probe = { type: 'rezics.workspace.follow.v1', action: 'check', link: crypto.randomUUID() };
     const check = () => chrome.runtime.sendMessage('ahdcelmknnjdmlmajacngngdgonjggde', probe);
     const reviewing = await check();
