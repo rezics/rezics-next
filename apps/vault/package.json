@@ -16,6 +16,7 @@
     "acceptance:backups": "node acceptance/backups.mjs",
     "acceptance:browsers": "node acceptance/browsers.mjs",
     "acceptance:account": "bun acceptance/account.ts",
+    "acceptance:hosted": "node acceptance/hosted.mjs",
     "acceptance:oidc": "node acceptance/oidc.mjs",
     "acceptance:resume": "node acceptance/resume.mjs",
     "acceptance:events": "node acceptance/events.mjs",

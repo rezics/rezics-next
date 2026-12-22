@@ -14,6 +14,7 @@ services:
       interval: 5s
       retries: 20
   api:
+    stop_grace_period: 2m
     build:
       context: ../..
       dockerfile: services/vault/Dockerfile
@@ -35,6 +36,8 @@ services:
       VAULT_REDIRECT_URI: ${VAULT_REDIRECT_URI:-}
       VAULT_WEBSITE: ${VAULT_WEBSITE:-}
       VAULT_PAIRING_SECRET: ${VAULT_PAIRING_SECRET:-}
+      VAULT_ACCESS_ORIGIN: ${VAULT_ACCESS_ORIGIN:-}
+      VAULT_ACCESS_SECRET: ${VAULT_ACCESS_SECRET:-}
       VAULT_ALERT_URL: ${VAULT_ALERT_URL:-}
       VAULT_ALERT_SECRET: ${VAULT_ALERT_SECRET:-}
     healthcheck:

@@ -20,20 +20,38 @@ cookies, sign-in queries or callback parameters. Serve the public endpoints over
 
 ## REZICS Account
 
-Set `VAULT_ORIGIN` to the exact sync service origin when loading the Website Worker configuration.
-This opts the Worker into the Vault bindings. Set `VAULT_WEBSITE` on the sync service to the exact
-Website origin. Provision `VAULT_PAIRING_SECRET` in both server environments as the same
-dedicated random 32-byte value encoded in base64url. Never send this value to a client. Website
-requires the existing signed-in session, allowed origin and CSRF check at `/auth/vault`. The page
-shows the account ID and sync server before submission. Switching accounts returns to an empty
-form. The device code stays out of the URL. Only the approved account subject and pairing code cross the
-back channel. The sync service has no Website client key or Website session.
-Account lifecycle and disaster recovery must fence existing Vault
-sessions at the sync database before enabling hosted account erasure or restoring traffic.
+Hosted sync is a closed beta. [Vault Web](../../apps/vault/README.md#hosted-web) handles browser
+approval at `/auth/vault` on its own origin. Configure that origin as `VAULT_WEBSITE` on Sync,
+and configure Sync's public origin as `VAULT_SYNC_ORIGIN` on Web. Use exact HTTPS origins without
+paths, user information or trailing slashes. HTTP loopback is for local fixtures only.
+Share a dedicated random 32-byte base64url `VAULT_PAIRING_SECRET` between Web and Sync.
+Only the authenticated account subject and pairing code cross this back channel.
+
+Configure `VAULT_ACCESS_ORIGIN` and a separate random 32-byte base64url `VAULT_ACCESS_SECRET`
+on Web and Sync for the internal Access service. Use HTTPS for Access across hosts. On the
+private deployment network, Sync also accepts exactly `http://platform:8080` for
+`VAULT_ACCESS_ORIGIN`. Keep this traffic inside the isolated Docker network. Keep both server
+credentials out of clients and logs. Do not configure an OIDC issuer on hosted Sync. A missing
+or mixed hosted configuration blocks access. Use a fresh preview database for the approval
+and session schema.
+
+An unauthenticated start creates a challenge with no account authority. On approval, Sync posts
+only the account subject to `/internal/vault/access`. Access checks the active account and its
+direct Vault grant. Sync stores the returned generation with the approval and checks it again
+before the device can consume the ticket. Every authenticated operation checks the session's
+generation anew. Streams check before each later hint and every ten-second heartbeat, and close
+on denial or failure. The service never caches a successful decision across requests.
+
+Revocation, expiry or an inactive account stops hosted sync. A new grant cannot revive an
+existing approval or session. HTTP 401 tells the device to pair again. A failed or unavailable
+Access check, including the operator's emergency stop, returns 503. Retry the same ticket if
+it is still valid. Sign-out remains available. An operator can suspend hosted access by disabling
+`VAULT_ACCESS_ENABLED` at Access, independently of any Vault client or Sync rollout. This
+suspension alone does not rotate grants. Resume only after verifying account and grant state.
 
 ## Self-hosted OpenID Connect
 
-Leave the Website pairing variables unset. Register a confidential authorization-code client
+Leave all four hosted settings unset. Register a confidential authorization-code client
 using PKCE S256 and client_secret_basic. Set `VAULT_ISSUER` to the HTTPS discovery issuer,
 `VAULT_CLIENT_ID`, `VAULT_CLIENT_SECRET` and `VAULT_REDIRECT_URI` to the exact registered values.
 Use the public Vault service origin with path `/v1/login/callback` for the redirect URI.
@@ -56,7 +74,10 @@ session. A second, previously enrolled installation signs the encrypted delivery
 passphrase check. A password change or device revocation invalidates conflicting deliveries.
 
 A completed takeover uses the contact's own pairing flow. The optional delegation ID selects
-one live grant. Every request rechecks the contact, grant and owner device. The returned subject
-continues to identify the contact. A delegation cannot grant a Website session, create profiles,
+one live grant. Every request rechecks the contact, grant and owner device. On hosted Sync the
+owner needs beta access to release the transfer or reset the key. Redemption binds the delegated
+session to both the contact's and the owner's current grant generations. A change to either one
+requires fresh pairing. The returned subject continues to identify the contact.
+A delegation cannot grant a REZICS Account session, create profiles,
 access the recovery inbox, enroll devices or assign new emergency contacts. Ending the arrangement
 stops new deliveries. The owner should review ordinary shares and replace credentials already released.

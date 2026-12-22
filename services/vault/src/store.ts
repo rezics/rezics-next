@@ -1,5 +1,5 @@
 import type { Directory, Identity, Profile } from '@rezics/vault/protocol';
-import type { PoolClient, QueryResultRow } from 'pg';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
 
 export class Fault extends Error {
   constructor(readonly status: number) {
@@ -21,7 +21,7 @@ export async function verifySignature(publicKey: string, signature: string, mess
 
 export class Query {
   irreversible = false;
-  constructor(readonly db: PoolClient) {}
+  constructor(readonly db: PoolClient | Pool) {}
 
   async rows<T extends QueryResultRow>(text: string, ...values: unknown[]): Promise<T[]> {
     return (await this.db.query<T>(text, values)).rows;
@@ -42,7 +42,7 @@ export type Session = {
 };
 export type Vault = Pick<Directory, 'id' | 'owner' | 'head' | 'epoch' | 'destroyKey'> & { destroyed: boolean };
 
-export async function enter(tx: Query, account: string, device: string, profile?: Profile) {
+export async function enter(tx: Query, account: string, device: string, profile?: Profile, stream = false) {
   if (profile) {
     await tx.rows(
       `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery)
@@ -73,9 +73,11 @@ export async function enter(tx: Query, account: string, device: string, profile?
   }
   // Serialize with revocation until this request commits.
   const active = await tx.first(
-    `INSERT INTO vault_devices (profile,id) VALUES ($1,$2)
-     ON CONFLICT (profile,id) DO UPDATE SET last_seen=clock_timestamp()
-     WHERE NOT vault_devices.revoked RETURNING id`,
+    stream
+      ? 'SELECT id FROM vault_devices WHERE profile=$1 AND id=$2 AND NOT revoked FOR SHARE'
+      : `INSERT INTO vault_devices (profile,id) VALUES ($1,$2)
+         ON CONFLICT (profile,id) DO UPDATE SET last_seen=clock_timestamp()
+         WHERE NOT vault_devices.revoked RETURNING id`,
     identity.id,
     device,
   );

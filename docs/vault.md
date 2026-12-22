@@ -5,8 +5,16 @@ Vault is available under [AGPL-3.0-only](../LICENSE). The [clients](../apps/vaul
 are in the same public repository. There are no subscription tiers or per-device, item or history
 quotas. A self-hosted installation depends on the resources and request limits of its host.
 
-A person can use Vault offline without an account. Sync is optional. A device commits an encrypted
-operation locally before reporting success. An interrupted upload retries the same operation identity.
+A person can use Vault offline without an account. Sync is optional. Self-hosted sync can use an
+independent OpenID Connect provider. [REZICS-hosted sync](../services/vault/identity.md#rezics-account)
+is a closed beta. Each participant needs an active account and a direct Vault grant, including an
+emergency contact using a delegated profile. The owner also needs current access for a takeover.
+An invitation to share a vault cannot provide beta access. When access ends, the service rejects
+existing approvals and sessions. A later grant requires new pairing. The device keeps local copies,
+unpublished edits and offline backup and recovery.
+
+A device commits an encrypted operation locally before reporting success. An interrupted upload
+retries the same operation identity.
 Each vault orders accepted batches independently. A delayed edit joins the timeline when accepted.
 Keep every conflicting head until an explicit merge names the parents it replaces. A page of changes
 ends at a whole commit. A locked client can receive ciphertext. Unlocking never depends on the network.

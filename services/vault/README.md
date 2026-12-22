@@ -52,6 +52,20 @@ Run `bun services/vault/src/server.ts`. The default listener is `127.0.0.1:8080`
 `PORT` to change the bind address. Compose binds all interfaces inside the container and publishes
 only to host loopback. The database role must own the schema. On startup the service provisions the tables and reconciles destruction before opening HTTP.
 
+## Hand over the writer
+
+Remove the current process from proxy traffic, send SIGTERM or SIGINT and wait for a clean exit
+before starting its replacement against the same database and journal. The service stops accepting
+requests and closes event streams. It lets admitted writes and active alert deliveries finish
+before releasing the journal's advisory lock and closing the remaining database connections.
+Queued notices stay in the database for the next dispatcher. Compose allows two minutes to stop.
+Increase `stop_grace_period` if the largest accepted upload or transaction needs longer.
+
+A forced stop can interrupt a reply or a transaction. Keep the original journal attached and let
+startup reconcile erasures. Check `/health` on the replacement before routing traffic. Health checks
+the database. For [hosted sync](identity.md#rezics-account), also verify Access independently
+before admitting devices.
+
 ## Sync and access
 
 Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. Data mutations

@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS vault_pairing (
     device uuid NOT NULL,
     challenge text NOT NULL UNIQUE,
     account text,
+    generation text CHECK (generation IS NULL OR account IS NOT NULL),
     expires timestamptz NOT NULL DEFAULT now() + interval '10 minutes'
 );
 CREATE INDEX IF NOT EXISTS vault_pair_expiry ON vault_pairing (expires);
@@ -12,6 +13,9 @@ CREATE TABLE IF NOT EXISTS vault_sessions (
     issued timestamptz NOT NULL DEFAULT now(),
     device uuid NOT NULL,
     account text NOT NULL,
+    generation text,
+    owner_generation text,
+    CHECK ((owner_generation IS NULL) = (generation IS NULL OR delegation IS NULL)),
     expires timestamptz NOT NULL DEFAULT now() + interval '30 days'
 );
 -- Delivery expires with the exact account approval. Never include it in server backups.
