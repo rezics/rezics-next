@@ -23,7 +23,31 @@ export type Directory = {
   destroyKey: string;
 };
 export type Envelope = { recipient: string; box: string };
+export const chunkBytes = 256 * 1024;
+export const chunkOverhead = 12 + 16; // AES-GCM IV and tag.
+export const chunkCount = (size: number) => Math.max(1, Math.ceil(size / chunkBytes));
+export function validChunkSize(sealed: number, index: number, count: number) {
+  const size = sealed - chunkOverhead;
+  return (
+    index >= 0 &&
+    index < count &&
+    (index + 1 === count ? size >= (count === 1 ? 0 : 1) && size <= chunkBytes : size === chunkBytes)
+  );
+}
+// This descriptor travels only inside the signed, encrypted item.
+export type Attachment = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  vault: string;
+  item: string;
+  revision: string;
+  key: string;
+};
 export type Revision = {
+  // Ordered SHA-256 checksums of the encoded encrypted chunks. Bound by the revision context.
+  chunks?: string[];
   id: string;
   item: string;
   parents: string[];

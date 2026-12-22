@@ -19,6 +19,7 @@ import {
 } from './store.ts';
 import { hosted } from './access.ts';
 import { changes } from './changes.ts';
+import { expireUploads, putChunk, readChunk, uploadStatus } from './objects.ts';
 import { commit, membership, push } from './history.ts';
 import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
@@ -330,6 +331,23 @@ const app = new Elysia()
   .get('/v1/vaults/:id/changes', ({ request, params, query }) =>
     authorized(request, (s) => changes(s, input.id(params.id), input.count(query.after), input.count(query.epoch))),
   )
+  .get('/v1/vaults/:id/objects/:revision', ({ request, params, query }) =>
+    authorized(request, (s) =>
+      uploadStatus(s, input.id(params.id), input.id(params.revision), input.id(query.item), input.id(query.batch)),
+    ),
+  )
+  .put('/v1/vaults/:id/objects/:revision/:position', ({ request, params, body }) =>
+    authorized(
+      request,
+      (s) => putChunk(s, input.id(params.id), input.id(params.revision), input.count(params.position), body),
+      body,
+    ),
+  )
+  .get('/v1/vaults/:id/objects/:revision/:position', ({ request, params }) =>
+    authorized(request, (s) =>
+      readChunk(s, input.id(params.id), input.id(params.revision), input.count(params.position)),
+    ),
+  )
   .post('/v1/vaults/:id/commits', ({ request, params, body }) =>
     authorized(
       request,
@@ -405,6 +423,7 @@ async function start() {
       TRUNCATE vault_sessions,vault_pairing,vault_recovery_requests;
       UPDATE vault_trust SET disabled=true,device_wrap=NULL;
       DELETE FROM vault_grants g USING vaults v WHERE g.vault=v.id AND g.recipient<>v.owner;
+      DELETE FROM vault_objects WHERE touched IS NOT NULL;
       UPDATE vaults SET epoch=epoch+1 WHERE NOT destroyed;
     `);
     await lease.query('COMMIT');
@@ -413,7 +432,14 @@ async function start() {
     console.info('Erasure replay complete. Pair devices and grant access again.');
     return;
   }
+  await expireUploads(tx);
   await lease.query('COMMIT');
+  const cleanup = setInterval(
+    () => {
+      void track(expireUploads(new Query(pool))).catch(() => console.error('Vault upload cleanup failed.'));
+    },
+    60 * 60 * 1000,
+  );
   const stopAlerts = startAlerts(pool);
   const server = Bun.serve({
     hostname: process.env.VAULT_HOST ?? '127.0.0.1',
@@ -428,6 +454,7 @@ async function start() {
   async function shutdown() {
     if (draining) return;
     draining = true;
+    clearInterval(cleanup);
     for (const subscriber of subscribers) subscriber.close();
     await Promise.all([server.stop(false), stopAlerts?.(), Promise.allSettled(active)]);
     // Keep the single-writer lease through the last commit, including erasure.

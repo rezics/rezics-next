@@ -36,22 +36,39 @@ await fixture(async (ctx) => {
   await click(owner, 'All items');
 
   let pages = 0;
-  let uploads = 0;
+  const uploads = [];
+  const downloads = [];
+  const receipts = [];
+  let pending;
   const proxy = createServer((incoming, outgoing) => {
+    const committing = incoming.method === 'POST' && incoming.url.endsWith('/commits');
+    if (committing && !receipts.length) {
+      // Simulate a staged part disappearing between the client's last PUT and publication.
+      ctx.sql(`DELETE FROM vault_chunks c USING vault_objects o
+        WHERE c.object_id=o.id AND o.touched IS NOT NULL AND c.position=0`);
+    }
     const upstream = request(ctx.sync + incoming.url, { method: incoming.method, headers: incoming.headers });
     outgoing.on('close', () => upstream.destroy());
     upstream.on('error', () => outgoing.destroy());
     upstream.on('response', (response) => {
       response.on('error', () => outgoing.destroy());
+      if (committing) receipts.push(response.statusCode);
+      if (incoming.method === 'PUT' && incoming.url.includes('/objects/') && response.statusCode === 200) {
+        uploads.push(Number(incoming.url.split('/').at(-1)));
+        // Lose an acknowledgement after PostgreSQL persisted the second chunk.
+        if (uploads.length === 2) {
+          pending = ctx.sql(`SELECT count(*),count(touched),(SELECT count(*) FROM vault_commits)
+            FROM vault_objects o JOIN vault_chunks c ON c.object_id=o.id`);
+          return outgoing.destroy();
+        }
+      }
       outgoing.writeHead(response.statusCode, response.headers);
       if (incoming.method !== 'GET' || !incoming.url.includes('/changes?') || response.statusCode !== 200)
         return response.pipe(outgoing);
       if (++pages > 1) return response.pipe(outgoing);
       void pace(response, outgoing);
     });
-    if (incoming.method === 'POST' && incoming.url.endsWith('/commits') && ++uploads === 1)
-      void pace(incoming, upstream);
-    else incoming.pipe(upstream);
+    incoming.pipe(upstream);
   });
   proxy.listen(0, '127.0.0.1');
   await once(proxy, 'listening');
@@ -66,12 +83,21 @@ await fixture(async (ctx) => {
     assert.equal(pages, 1, 'An active download was restarted');
     console.info('Passed · a single history request delivered all three chunks over 32 seconds');
 
-    await attach(peer, 'Slow upload', randomBytes(768 * 1024));
-    await owner.getByRole('button', { name: /Slow upload/ }).waitFor({ timeout: 50000 });
+    await owner.route(/\/objects\/.+\/\d+$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      downloads.push(Number(route.request().url().split('/').at(-1)));
+      if (downloads.length === 2) return route.abort();
+      await route.continue();
+    });
+    await attach(peer, 'Interrupted transfer', randomBytes(768 * 1024));
+    await owner.getByRole('button', { name: /Interrupted transfer/ }).waitFor({ timeout: 50000 });
     await shown(peer, 'Synced');
-    assert.equal(uploads, 1, 'A large upload restarted before the receipt arrived');
+    assert.equal(pending, '2|2|2', 'An incomplete upload became visible as a commit');
+    assert.deepEqual(receipts, [409, 200], 'The server committed an incomplete attachment');
+    assert.deepEqual(uploads, [0, 1, 2, 0], 'Upload repeated a staged part');
+    assert.deepEqual(downloads, [0, 1, 1, 2], 'Download restarted a verified prefix');
     assert.equal(pages, 1, 'The writer had to fetch the uploaded attachment');
-    console.info('Passed · a single attachment upload delivered all three chunks over 32 seconds');
+    console.info('Passed · interrupted attachment upload and download resumed from the missing chunk');
   } finally {
     await peer.close();
     proxy.close();

@@ -1,4 +1,4 @@
-import { pushLimit, type Batch } from '@rezics/vault/protocol';
+import { chunkBytes, chunkOverhead, pushLimit, validChunkSize, type Batch } from '@rezics/vault/protocol';
 import T, { type TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
 import { requireThat } from './store.ts';
@@ -59,6 +59,7 @@ const revision = T.Object(
     id: uuid,
     item: uuid,
     parents: T.Array(uuid),
+    chunks: T.Optional(T.Array(bytes(32), { minItems: 1 })),
     restoredFrom: T.Optional(uuid),
     ciphertext: T.String({ minLength: 56, pattern: '^[A-Za-z0-9+/]+=*$' }),
     keys: T.Array(T.Object({ recipient: uuid, box }, closed), { minItems: 1 }),
@@ -96,12 +97,23 @@ function validateBatch({ created, revisions }: Batch) {
   // The exact timestamp is part of the authenticated message.
   const timestamp = new Date(created);
   requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === created);
-  for (const { ciphertext } of revisions) {
+  for (const { ciphertext, chunks } of revisions) {
+    if (chunks) requireThat(chunks.every((digest) => Buffer.from(digest, 'base64').toString('base64') === digest));
     const buffer = Buffer.from(ciphertext, 'base64');
     requireThat(buffer.length >= 40 && buffer.toString('base64') === ciphertext);
   }
 }
 
+const chunk = validate(
+  T.Object(
+    {
+      item: uuid,
+      parts: counter,
+      data: T.String({ minLength: 40, maxLength: Math.ceil((chunkBytes + chunkOverhead) / 3) * 4 }),
+    },
+    closed,
+  ),
+);
 const commit = validate(T.Object({ epoch: counter, batch }, closed));
 const push = validate(
   T.Object({ epoch: counter, batches: T.Array(batch, { minItems: 2, maxItems: pushLimit }) }, closed),
@@ -129,6 +141,12 @@ export const input = {
     ),
   ),
   vault: validate(T.Object({ destroyKey: key }, closed)),
+  chunk(position: number, value: unknown) {
+    const { item, parts, data } = chunk(value);
+    const bytes = Buffer.from(data, 'base64');
+    requireThat(validChunkSize(bytes.length, position, parts) && bytes.toString('base64') === data);
+    return { item, parts, bytes, data };
+  },
   commit(value: unknown) {
     const result = commit(value);
     validateBatch(result.batch);
