@@ -96,7 +96,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
   });
 }
 
-export function accessPage(status: 400 | 403 | 503) {
+export function accessPage(status: 400 | 403 | 503, pairing = false) {
   const title =
     status === 403 ? 'Vault is in closed beta' : status === 400 ? 'Sign in again' : 'Vault is temporarily unavailable';
   const html = renderToStaticMarkup(
@@ -121,7 +121,10 @@ export function accessPage(status: 400 | 403 | 503) {
                 ? 'The sign-in was interrupted or expired. Start again from Vault.'
                 : 'We could not confirm access. Please try again later.'}
           </p>
-          <a className="font-semibold text-primary" href={status === 403 ? '/auth/switch' : '/'}>
+          <a
+            className="font-semibold text-primary"
+            href={status === 403 ? (pairing ? '/auth/switch?pair=1' : '/auth/switch') : pairing ? '/auth/vault' : '/'}
+          >
             {status === 403 ? 'Switch account' : 'Try again'}
           </a>
         </main>

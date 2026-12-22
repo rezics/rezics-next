@@ -1,0 +1,51 @@
+name: Product build
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Build one component without deploying
+        type: choice
+        required: true
+        options:
+          - account-api
+          - account-web
+          - platform
+          - vault-sync
+          - vault-web
+          - main-api
+          - main-worker
+          - main-web
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rezics-bun
+      - if: endsWith(inputs.component, '-web')
+        run: bun install --frozen-lockfile
+      - if: inputs.component == 'vault-web'
+        run: rustup target add wasm32-unknown-unknown
+      - if: inputs.component != 'account-web' && inputs.component != 'main-web'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Produce candidate
+        env:
+          COMPONENT: ${{ inputs.component }}
+          NODE_OPTIONS: --max-old-space-size=10000
+        run: bun tools/release/build.ts "$COMPONENT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: product-${{ inputs.component }}-${{ github.run_attempt }}
+          path: .temp/candidate/
+          include-hidden-files: true
+          if-no-files-found: error

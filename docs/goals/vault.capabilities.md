@@ -114,6 +114,7 @@ and leaves the test archive in both Downloads folders. Retire both emulators aft
 
 Build Vault Web and run `bun run --cwd apps/vault acceptance:account` for the [dedicated host](../../apps/vault/host/server.ts).
 The [host case](../../apps/vault/acceptance/account.ts) uses synthetic issuer, Access and approval responses.
+Run `bun run --cwd apps/vault acceptance:hosted` for [generation changes and writer handover](../../apps/vault/acceptance/hosted.mjs).
 On the release candidate, use the real Account host with Main stopped. Exercise an uninvited account, switch
 to an invited account, approve a real device, revoke access and retry the original session after regrant.
 Verify that online navigation honors refusal and that an offline local profile remains exportable.

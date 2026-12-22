@@ -6,7 +6,7 @@ import { pairingPage, accessPage } from './pairing.tsx';
 function origin(name: string, internal = false) {
   const value = process.env[name];
   const url = new URL(value ?? '');
-  if (url.origin !== value || !(url.protocol === 'https:' || (internal && url.protocol === 'http:')))
+  if (url.origin !== value || !(url.protocol === 'https:' || (internal && value === 'http://platform:8080')))
     throw Error('Expected a bare origin for ' + name);
   return url.origin;
 }
@@ -159,7 +159,7 @@ async function complete(request: Request, query: string) {
   if (!account) return accessPage(400);
   sessions.read(request, true);
   const current = await generation(account);
-  if (!current) return accessPage(403);
+  if (!current) return accessPage(403, pending.pair);
   const session = { account, generation: current, csrf: oidc.randomState() };
   return sessions.set(redirect(pending.pair ? '/auth/vault' : '/'), session);
 }
@@ -183,7 +183,7 @@ async function pair(request: Request, session: Session) {
   try {
     const response = await post(sync + '/v1/login/approve', pairingSecret, { account, code });
     if (response.ok && ((await response.json()) as { approved?: boolean }).approved === true) return page('approved');
-    if (response.status === 401) return accessPage(403);
+    if (response.status === 401) return accessPage(403, true);
     if (response.status === 403 || response.status === 410)
       return page({
         status: 400,
@@ -213,9 +213,10 @@ export async function handle(request: Request) {
     if (request.method === 'POST') return accessPage(400);
     return shell || pairing ? login(pairing, false) : denied();
   }
-  if ((await generation(session.account)) !== session.generation) {
+  // One grant decision per shell or pairing action. Cached static dependencies carry no account data.
+  if ((shell || pairing) && (await generation(session.account)) !== session.generation) {
     sessions.read(request, true);
-    return accessPage(403);
+    return accessPage(403, pairing);
   }
   if (pairing) return pair(request, session);
   if (shell)

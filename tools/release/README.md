@@ -1,0 +1,128 @@
+# Manual product releases
+
+The [Product build workflow](../../.github/workflows/product-build.yml) accepts one component per dispatch.
+It publishes an image to GHCR or archives Cloudflare Build Output, then attaches a JSON manifest.
+It has no deployment credentials. A push never deploys these products. Keep the existing
+[source qualification](../../docs/development/release.md) and [product exposure](../../docs/scope.md) decisions.
+
+Run the release tool from the repository root on one trusted Linux operator host. Use the pinned Bun,
+GitHub CLI with Actions read and dispatch permission, Docker with Compose supporting raw env files,
+GNU tar and flock. For Workers use Node and Cloudflare CLI with [prebuilt deploy support](https://developers.cloudflare.com/cf/ci/).
+Authenticate to GHCR for private pulls and to the intended Cloudflare account. Use separate operator
+credentials for staging and production. Protect main, dev, workflow dispatch and package write access.
+A workflow run is a supply chain input. Do not deploy untrusted branch code.
+
+## Daily use
+
+```sh
+bun run release build vault-web
+bun run release plan vault-web 123456789
+bun run release deploy vault-web 123456789
+bun run release status
+bun run release deploy vault-web 123456789 --env production
+bun run release rollback vault-web --env production
+```
+
+Replace the example number with the successful workflow run ID printed in the Actions URL. Build defaults
+to main. A `--ref dev` build is staging-only. Plan and deploy default to staging. For production use the exact
+main candidate rehearsed in staging. Compare the digest again after any workflow rerun. Deploy is the manual
+approval. Neither a build nor a plan activates code. Plan downloads the candidate, checks the run and dependency
+graph, validates the selected Compose configuration or performs a Worker dry run, and checks live dependencies.
+The CLI never upgrades a neighbor. Missing capabilities must be deployed by their owner first.
+
+| Component | Runtime | Production ingress |
+| --- | --- | --- |
+| account-api | Native Auth and account workflows | auth.rezics.com origin on 127.0.0.1:3100 |
+| account-web | Auth pages Worker | Auth page routes on the issuer |
+| platform | Private Access decisions | platform:8080 inside Docker only |
+| vault-sync | Single writer and erasure journal | vault-api.rezics.com on 127.0.0.1:8080 |
+| vault-web | Browser shell, sign-in and device approval | vault.rezics.com on 127.0.0.1:8082 |
+| main-api | Kernel API | api.rezics.com on 127.0.0.1:4100 |
+| main-worker | Kernel background execution | No public port |
+| main-web | Website Worker | rezics.com |
+
+Staging uses its own domain, Worker names, storage, database, Docker network and host ports increased by
+10000. Each Docker component has its own Compose project. Use the [catalogue](catalogue.ts) to declare
+new targets and their wire capabilities, add a matching workflow choice and supply their build and runtime.
+The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
+procedures. Retain their supported protocols until old clients have a safe upgrade path.
+
+## First Account and Vault deployment
+
+1. On the operator host set `REZICS_RELEASE_HOME` to a durable private absolute directory outside Git.
+   Development defaults to the primary checkout's `.temp/.vault/releases`. Run `bun run release init`
+   for staging. Use `--domain` for a different staging domain. Initialize production separately with
+   `--env production`. Init creates a new directory and never overwrites an existing issuer. Back it up
+   securely. Use one operator directory per environment across updates. Do not print or commit profiles.
+2. In the new directory complete `account-api.env` with the Turnstile secret, verified sender and Resend
+   key, and `account-web.json` with the matching site key and a working privacy contact. Use one-line raw
+   values without shell quotes in Docker files. Follow [Account configuration](../../services/auth/production.md).
+   The generated profile registers Vault independently of Main. For Account alone remove both Vault client
+   settings. Keep each environment's keys separate. Increment `configRevision` when changing settings.
+3. Prepare the three databases and a dedicated journal. The example below runs on the Docker host.
+   It creates a new **private** PostgreSQL cluster with three owners and no host database port. With managed
+   databases, create the isolated network yourself and replace all generated URLs with your TLS connections.
+   Keep the Vault database on direct connections or session pooling. Do not mount a different journal
+   on an existing Vault installation. Store the journal and its independent backup on durable storage.
+
+```sh
+export REZICS_PROFILE="$REZICS_RELEASE_HOME/staging"
+docker compose --project-name rezics-staging --file tools/release/database.yaml up --wait
+docker volume create rezics-staging-erasures
+```
+
+4. Configure proxied DNS, TLS, origin firewall rules and the [example reverse proxy](Caddyfile).
+   Only admit trusted edge traffic. Preserve Host and accept the client IP header only from that edge.
+   Exclude request bodies, bearer values, cookies, query strings and OAuth redirects from logs. Apply
+   rate limits at the edge to login, registration, pairing and unauthenticated polling. Respect
+   [Vault transport limits](../../services/vault/README.md#first-start). Keep the private Auth listener
+   on 3101 off public routes. Cloudflare routes Auth pages to the Worker and native endpoints to the
+   issuer origin. Neither the Main Worker nor a running Main API is required for the beta.
+5. Dispatch `account-api`, `account-web`, `platform`, `vault-sync` and `vault-web` builds. Run
+   `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Kernel
+   and Auth migrations from the selected image and writes the public scope projection to `catalogue.json`.
+   Rehearse and back up data before subsequent schema changes. An ordinary deploy never invokes this job.
+   Use the same Account API candidate for migration and activation. Sync initializes its own fresh database.
+6. Deploy Account API and Web, then Platform, Sync and Vault Web. For production use the production
+   directory, Docker project and journal name with the production suffix, and pass `--env production`
+   on every release command. The generated Platform profile starts closed. Register the first human
+   and complete [governance bootstrap and direct grants](../../services/kernel/src/access/gates/README.md#hosted-vault).
+   Run the operator scripts with `governor.env` in an isolated process, never in the listener.
+   Set `VAULT_ACCESS_ENABLED=true` in `platform.env`, increment the config revision and redeploy just
+   Platform. Setting it to false suspends hosted admissions without changing grants. For immediate
+   isolation stop the private listener. Protected requests fail closed. Do not disable local export.
+7. Run the [hosted Vault journeys](../../docs/goals/vault.capabilities.md#hosted-approval) with synthetic
+   accounts and credentials. Rehearse interruption, rollback, loss of Access, expiry and revoke/regrant
+   while a stream is open. Prove restoration with the matching [database and independent journal](../../services/vault/README.md#recover-the-service).
+   Complete the independent security review before using real passwords.
+
+## Adding Main
+
+Keep the API and worker credentials separate from Auth credentials. Configure `main-api.env` and
+`main-worker.env` using the existing Kernel [HTTP configuration](../../services/kernel/src/server-host.ts)
+and [worker configuration](../../services/kernel/src/worker.ts). Use the same Kernel database and receipt
+ring as Account, the dedicated Kernel route and session keys where required, and the configured Auth
+issuer, audience and JWKS URL. Provide the [private Auth transport](../../services/auth/production.md)
+for worker continuations. Enable Main registration with the exact site origins and a separate Website
+public key set on Account. Refresh the mounted catalogue projection when changing the registration.
+Use a private `main-web.json` with AUTH_ISSUER, API_RESOURCE, WEBSITE_CLIENT_ID, WEBSITE_CLIENT_KEY
+(the serialized private JWK), SITE_ORIGINS, PUBLIC_ORIGIN, KERNEL_ORIGIN and TURNSTILE_SITE_KEY.
+The tool supplies the registered WEBSITE_SCOPES. Provision the Worker storage in the intended account.
+The standalone Account build omits optional links to an unlaunched Website.
+
+## Recovery and compatibility
+
+The operator directory records installed digests, previous artifacts, pending changes and history. Keep
+this directory, GHCR digests and the Worker tar files through the rollback window. Deployment reuses the
+current approved settings so a rollback cannot restore old credentials or re-enable a disabled gate.
+A failed update attempts to restore the previous compatible artifact of that component. A failed first
+deploy has no fallback. Repair the input and redeploy the component. An interrupted operation remains
+visible through status. Check the actual process, retry or use rollback. Never delete history to clear a fault.
+
+A Vault Sync replacement interrupts sync briefly. Compose drains the previous process before starting
+the next writer. The writer checks its database lock and journal before listening. Never use two writers
+or run the disaster recovery job during routine updates. After a persistent format change, pause automatic
+rollback, deploy compatible readers before new writers, and explicitly verify recovery with retained data.
+Change the manifest's format boundary before incompatible writes. The ordinary command refuses a format
+transition. Keep configuration compatible with both candidate and fallback. Verify the actual product journey
+after activation. Healthy processes alone do not establish user-visible correctness.

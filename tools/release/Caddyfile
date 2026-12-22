@@ -1,0 +1,17 @@
+# Production origin behind Cloudflare. Only trusted edge addresses may reach this listener.
+# Use the staging hostnames and add 10000 to the ports for a separate staging site.
+auth.rezics.com {
+  reverse_proxy 127.0.0.1:3100
+}
+vault.rezics.com {
+  reverse_proxy 127.0.0.1:8082
+}
+vault-api.rezics.com {
+  reverse_proxy 127.0.0.1:8080 {
+    flush_interval -1
+  }
+}
+# Enable when Main is ready.
+# api.rezics.com {
+#   reverse_proxy 127.0.0.1:4100
+# }

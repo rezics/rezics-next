@@ -397,6 +397,8 @@ export async function startWorker(
 if (import.meta.main) {
   try {
     await startWorker(readWorkerConfig(process.env));
+    if (process.env.REZICS_WORKER_READY_FILE)
+      await Bun.write(process.env.REZICS_WORKER_READY_FILE, String(process.pid));
     console.info('Worker ready');
   } catch (error) {
     if (error instanceof ConfigError) console.error(error.message);

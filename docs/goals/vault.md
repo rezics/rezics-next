@@ -21,7 +21,8 @@ the user chooses independent storage.
 
 ## Scope
 
-Standalone open-source clients and server for private use and self-hosting. No change to
+Standalone open-source clients and server for private use and self-hosting. Hosted Web and Sync are a
+[closed beta](../../services/kernel/src/access/gates/README.md#hosted-vault) with separate Account sign-in. No change to
 [public main site exposure](../scope.md). No device, item or history tier limits.
 
 ## Ownership

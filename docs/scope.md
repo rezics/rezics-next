@@ -32,6 +32,12 @@ activation unless the maintainer explicitly requests that work. Existing code, a
 unfinished contract does not authorize continuation. Collaborating Goals apply the same status to dependent work;
 released portions of a mixed system retain their own scope. Opening a gate requires a separate explicit decision.
 
+## Standalone deployment
+
+[Account](accounts.md) can launch before Main. The [hosted Vault beta](vault.md) is restricted to direct
+Global grants. Deploying either product does not open Main or qualify the first public catalogue.
+[Independent deployment](development/release.md#independent-product-deployment) records each installed revision.
+
 ## Release sequence
 
 1. Verify backend startup, migrations and critical native API paths. Prepare representative first-public data in

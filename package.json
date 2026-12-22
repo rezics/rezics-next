@@ -9,6 +9,7 @@
     "packages/*"
   ],
   "scripts": {
+    "release": "bun tools/release/cli.ts",
     "check": "bun scripts/gate.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

@@ -4,6 +4,15 @@ Qualify a fixed candidate while [development continues on `dev`](delivery.md#dir
 owns scope and trade-offs, capability owners supply and repair evidence, and the publisher advances `main` and confirms
 the running revision. Follow [public scope](../scope.md) for feature exposure.
 
+## Independent product deployment
+
+Promoting source does not change the installed products. Use the [manual release tool](../../tools/release/README.md)
+to build and deploy one component at a time. Leave other products on their recorded artifacts. Each environment
+tracks the installed digest, revision, configuration reference and previous compatible artifact. Validate the
+provider and consumer contracts in both directions before a change. Publish a compatible provider first.
+Keep the previous reader available while any installed client or rollback target can still write its format.
+Approval to deploy a product leaves its exposure policy and individual grants unchanged.
+
 ## Post-launch cadence
 
 After the first public release, target **one verified public version per day**. Develop independently shippable

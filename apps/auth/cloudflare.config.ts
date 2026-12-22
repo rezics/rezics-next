@@ -1,6 +1,7 @@
 const pageRoutes = [
   '/',
   '/login',
+  '/.well-known/rezics-build',
   '/signup',
   '/consent',
   '/device',
@@ -34,6 +35,7 @@ export default {
       notFoundHandling: 'none',
     },
     env: {
+      BUILD_ID: { type: 'text', value: process.env.GITHUB_SHA ?? 'development' },
       KERNEL_ORIGIN: { type: 'text', value: process.env.KERNEL_ORIGIN ?? '' },
       AUTH_SECURITY_SCOPE_CONFIGURATION: {
         type: 'text',

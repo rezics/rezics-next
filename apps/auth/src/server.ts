@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 import { paraglideMiddleware } from './paraglide/server.js';
 import { installAuthLocaleNegotiation } from './locale-choice';
@@ -18,6 +19,14 @@ export default {
       url.host = publicOrigin.host;
       request = new Request(url, request);
     }
+    if (url.pathname === '/.well-known/rezics-build' && request.method === 'GET')
+      return Response.json(
+        {
+          revision: (env as { BUILD_ID?: string }).BUILD_ID,
+          digest: (env as { RELEASE_DIGEST?: string }).RELEASE_DIGEST,
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     const requestClass = classifyAuthRequest(request, url.pathname);
 
     // Start's existing page functions keep issuer cookies on this host. In

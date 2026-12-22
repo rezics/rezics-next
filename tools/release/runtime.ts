@@ -1,0 +1,244 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { targets, type Candidate, type Environment, type Target } from './catalogue.ts';
+
+export const repository = 'rezics/rezics-next';
+export function run(args: string[], cwd?: string, visible = false) {
+  const [cmd, ...rest] = args;
+  try {
+    return (
+      execFileSync(cmd!, rest, {
+        cwd,
+        encoding: 'utf8',
+        timeout: 600_000,
+        stdio: visible ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'],
+      })?.trim() ?? ''
+    );
+  } catch {
+    // Do not print subprocess arguments, environment, expanded Compose configuration or secret bindings.
+    throw Error(cmd + ' failed. Check the selected environment and operator credentials.');
+  }
+}
+export function read(path: string) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw Error('Missing or invalid JSON file ' + path);
+  }
+}
+export function digest(path: string) {
+  return 'sha256:' + createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+export type Profile = {
+  environment: Environment;
+  domain: string;
+  context: string;
+  root: string;
+  configRevision: string;
+};
+export function profile(environment: Environment, root: string): Profile {
+  const { domain, context, configRevision } = read(join(root, 'config.json'));
+  if (
+    typeof domain !== 'string' ||
+    !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ||
+    typeof context !== 'string' ||
+    !/^[\w.-]+$/.test(context) ||
+    typeof configRevision !== 'string' ||
+    !/^[\w.-]+$/.test(configRevision)
+  )
+    throw Error('Expected domain, Docker context and configRevision in config.json');
+  if ((domain === 'rezics.com') !== (environment === 'production'))
+    throw Error('Use separate production and staging domains');
+  return { environment, domain, context, root, configRevision };
+}
+function project(p: Profile) {
+  return 'rezics-' + p.environment;
+}
+const docker = (p: Profile) => ['docker', '--context', p.context];
+function image(c: Candidate) {
+  return 'ghcr.io/' + repository + '/' + c.component + '@' + c.digest;
+}
+function url(p: Profile, name: Target) {
+  return 'https://' + (name === 'account-web' ? 'auth.' : '') + p.domain;
+}
+
+export async function live(p: Profile, c: Candidate) {
+  if ('worker' in targets[c.component]) {
+    const response = await fetch(url(p, c.component) + '/.well-known/rezics-build', {
+      signal: AbortSignal.timeout(6000),
+      redirect: 'error',
+      cache: 'no-store',
+    });
+    if (!response.ok) return false;
+    const result = (await response.json()) as { revision?: string; digest?: string };
+    return result.revision === c.revision && result.digest === c.digest;
+  }
+  const result = run([
+    ...docker(p),
+    'inspect',
+    '--format',
+    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}}',
+    project(p) + '-' + c.component,
+  ]);
+  return result === image(c) + ' running healthy';
+}
+
+export function containers(p: Profile, c: Candidate, dir: string) {
+  const name = c.component;
+  const entry = targets[name];
+  if (!('port' in entry)) throw Error('Expected Docker component');
+  const network = project(p);
+  const env = join(p.root, name + '.env');
+  if (!existsSync(env)) throw Error('Missing ' + env);
+  const worker = name === 'main-worker';
+  const port = (n: number) => '127.0.0.1:' + (p.environment === 'production' ? n : n + 10000);
+  const ports = entry.port ? [port(entry.port) + ':8080'] : [];
+  if (name === 'account-api') ports.push(port(3101) + ':8081');
+  const journal = name === 'vault-sync';
+  const compose = {
+    services: {
+      [name]: {
+        image: image(c),
+        container_name: network + '-' + name,
+        restart: 'unless-stopped',
+        env_file: [{ path: env, format: 'raw' }],
+        ports,
+        stop_grace_period: '120s',
+        labels: { 'com.rezics.config': p.configRevision, 'com.rezics.run': c.run },
+        ...(journal
+          ? {
+              volumes: ['erasures:/var/lib/rezics'],
+              environment: { VAULT_HOST: '0.0.0.0', PORT: '8080', VAULT_JOURNAL: '/var/lib/rezics/journal' },
+            }
+          : {}),
+        ...(worker ? { tmpfs: ['/tmp'], environment: { REZICS_WORKER_READY_FILE: '/tmp/worker-ready' } } : {}),
+        healthcheck: {
+          test: worker
+            ? ['CMD', 'test', '-s', '/tmp/worker-ready']
+            : ['CMD', 'bun', '-e', "process.exit((await fetch('http://127.0.0.1:8080/health')).ok?0:1)"],
+          interval: '5s',
+          timeout: '4s',
+          start_period: '120s',
+          retries: 5,
+        },
+      },
+    },
+    networks: { default: { external: true, name: network } },
+    ...(journal ? { volumes: { erasures: { external: true, name: network + '-erasures' } } } : {}),
+  };
+  const file = join(dir, 'compose.json');
+  writeFileSync(file, JSON.stringify(compose));
+  const command = [...docker(p), 'compose', '--project-name', network + '-' + name, '--file', file];
+  run([...command, 'config', '--quiet']);
+  run([...docker(p), 'network', 'inspect', network, '--format', '{{.Name}}']);
+  if (journal) run([...docker(p), 'volume', 'inspect', network + '-erasures', '--format', '{{.Name}}']);
+  return {
+    migrate() {
+      if (name !== 'account-api') throw Error('Expected Account migration image');
+      const once = [...command, 'run', '--rm', '--no-deps', '-T', name, 'bun', 'services/auth/scripts/production.ts'];
+      run([...once, 'migrate'], undefined, true);
+      // Store only the public catalogue projection. Never export the database or client credentials.
+      const values = JSON.parse(run([...once, 'bindings']));
+      if (typeof values.AUTH_SECURITY_SCOPE_CONFIGURATION !== 'string' || typeof values.WEBSITE_SCOPES !== 'string')
+        throw Error('Missing registered binding inputs');
+      writeFileSync(join(p.root, 'catalogue.json'), JSON.stringify(values, null, 2));
+    },
+    pull() {
+      try {
+        run([...docker(p), 'image', 'inspect', image(c), '--format', '{{.Id}}']);
+      } catch {
+        run([...docker(p), 'pull', image(c)], undefined, true);
+      }
+      if (
+        run([
+          ...docker(p),
+          'image',
+          'inspect',
+          image(c),
+          '--format',
+          '{{index .Config.Labels "org.opencontainers.image.revision"}}',
+        ]) !== c.revision
+      )
+        throw Error('Image revision mismatch');
+    },
+    activate() {
+      // One service per project. Compose stops the old writer before its replacement can acquire the journal lock.
+      run([...command, 'up', '--wait', '--wait-timeout', '240', '--no-deps', '--pull', 'never', name], undefined, true);
+    },
+  };
+}
+
+// Bind a copy of the Build Output config. Never rebuild, edit Worker modules or put credentials into the archive.
+export function worker(p: Profile, c: Candidate, archive: string, dir: string) {
+  const entry = targets[c.component];
+  if (!('worker' in entry) || digest(archive) !== c.digest) throw Error('Worker digest mismatch');
+  run(['tar', '-xf', archive, '--no-same-owner'], dir);
+  const path = join(dir, '.cloudflare/output/v1/workers/default/worker.config.json');
+  const config = read(path);
+  if (config.name !== entry.worker || config.env?.BUILD_ID?.value !== c.revision)
+    throw Error('Worker name or source mismatch');
+  const bindings = join(p.root, c.component + '.json');
+  const values = read(bindings);
+  const main = c.component === 'main-web';
+  const catalogue = read(join(p.root, 'catalogue.json'));
+  if (main) values.WEBSITE_SCOPES = catalogue.WEBSITE_SCOPES;
+  else values.AUTH_SECURITY_SCOPE_CONFIGURATION = catalogue.AUTH_SECURITY_SCOPE_CONFIGURATION;
+  const keys = main
+    ? [
+        'AUTH_ISSUER',
+        'API_RESOURCE',
+        'WEBSITE_SCOPES',
+        'WEBSITE_CLIENT_ID',
+        'WEBSITE_CLIENT_KEY',
+        'SITE_ORIGINS',
+        'PUBLIC_ORIGIN',
+        'KERNEL_ORIGIN',
+        'TURNSTILE_SITE_KEY',
+      ]
+    : ['KERNEL_ORIGIN', 'AUTH_SECURITY_SCOPE_CONFIGURATION', 'PRIVACY_CONTACT_URL', 'TURNSTILE_SITE_KEY'];
+  if (
+    !values ||
+    Object.keys(values).length !== keys.length ||
+    keys.some((key) => !config.env[key] || typeof values[key] !== 'string' || !values[key])
+  )
+    throw Error('Expected exactly these Worker bindings in ' + bindings + ': ' + keys.join(', '));
+  if (
+    main &&
+    (values.PUBLIC_ORIGIN !== url(p, c.component) ||
+      values.AUTH_ISSUER !== url(p, 'account-web') ||
+      values.WEBSITE_CLIENT_ID !== 'rezics-website')
+  )
+    throw Error('Wrong Website registration');
+  for (const key of keys) config.env[key] = { type: 'secret' };
+  config.env.RELEASE_DIGEST = { type: 'text', value: c.digest };
+  if (main) {
+    config.triggers.push({ type: 'fetch', pattern: p.domain + '/*' });
+  } else {
+    for (const trigger of config.triggers)
+      trigger.pattern = trigger.pattern.replace(/^auth\.rezics\.com\//, 'auth.' + p.domain + '/');
+  }
+  if (p.environment === 'staging') {
+    config.name += '-staging';
+    if (main) {
+      config.env.SESSIONS.worker = config.name;
+      config.env.SITEMAP_EXPORT.worker = config.name;
+      for (const key of ['SITEMAP_EXPORT', 'MEDIA', 'SITEMAPS']) config.env[key].name += '-staging';
+      config.env.READS_10S.namespace = '2001';
+      config.env.READS_60S.namespace = '2002';
+    }
+  }
+  writeFileSync(path, JSON.stringify(config));
+  const secrets = join(dir, 'bindings.json');
+  writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
+  const args = ['cf', 'deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
+  run([...args, '--dry-run'], dir, true);
+  return {
+    pull() {},
+    activate() {
+      run(args, dir, true);
+    },
+  };
+}

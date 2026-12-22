@@ -723,6 +723,14 @@ export default {
   scheduled,
   async fetch(request: Request) {
     const path = new URL(request.url).pathname;
+    if (path === '/.well-known/rezics-build' && request.method === 'GET')
+      return Response.json(
+        {
+          revision: (env as { BUILD_ID?: string }).BUILD_ID,
+          digest: (env as { RELEASE_DIGEST?: string }).RELEASE_DIGEST,
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     if (import.meta.env.DEV && path === '/_local/health' && request.method === 'GET')
       return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
     const response = await worker.fetch(request);

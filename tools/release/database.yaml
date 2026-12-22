@@ -1,0 +1,20 @@
+# Run separately on the Docker host so a product update never recreates PostgreSQL.
+services:
+  database:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
+    env_file:
+      - path: ${REZICS_PROFILE:?Set the absolute private profile directory}/database.env
+        format: raw
+    volumes:
+      - database:/var/lib/postgresql
+      - ./databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 5s
+      retries: 12
+networks:
+  default:
+    name: ${COMPOSE_PROJECT_NAME}
+volumes:
+  database:
