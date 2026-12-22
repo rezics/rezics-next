@@ -21,7 +21,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>{title} · REZICS Vault</title>
+        <title>{title + ' · REZICS Vault'}</title>
         <link rel="stylesheet" href="/auth/style.css" />
       </head>
       <body>
@@ -172,7 +172,7 @@ function notice(status: number, title: string, children: ReactNode, issuer = '')
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>{title} · REZICS Vault</title>
+        <title>{title + ' · REZICS Vault'}</title>
         <link rel="stylesheet" href="/auth/style.css" />
       </head>
       <body>
