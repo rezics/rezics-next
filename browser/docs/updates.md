@@ -30,10 +30,23 @@ To reproduce just that step, check out the recorded REZICS commit in a worktree 
 
 The GitHub-hosted runner uses the repository's temporary token. Discovery and patch application
 have read-only access. Separate jobs can create branches and PRs or maintain issues.
-Each job checks out `browser/` at the same trusted commit on `dev`, with no persisted credentials.
+Jobs use the same trusted commit on `dev`, with no persisted credentials. Only the read-only
+component builders need the rest of the repository.
 Commits elsewhere in the monorepo can land during the check. A concurrent change under
 `browser/` stops publication until the next check.
 No signing keys, external AI service or personal token are needed.
+
+## Product inputs
+
+A new draft PR, a manual dispatch or an outstanding component issue triggers a build of
+both Rust hosts on Linux, Windows and macOS. Linux also assembles Workspace and Vault for
+desktop and Android. The matrix uses the trusted product sources that proposed the pin.
+It never executes changes from a PR. Components have no dependency on a Chromium checkout.
+
+If any platform fails, the workflow maintains one separate component issue with the build
+log and reproduction commands. A later successful matrix closes it. A successful patch
+check alone leaves it open. A cancelled workflow may need a fresh manual dispatch.
+Full native Chromium builds still require dedicated storage and platform dependencies.
 
 ## Review a candidate
 

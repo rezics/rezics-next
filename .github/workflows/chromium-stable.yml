@@ -36,12 +36,15 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      created: ${{ steps.proposal.outputs.created }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: browser
-      - run: python3 browser/tools/updates/github.py propose
+      - id: proposal
+        run: python3 browser/tools/updates/github.py propose
         env:
           GH_TOKEN: ${{ github.token }}
           REPORT: ${{ needs.check.outputs.report }}
@@ -54,15 +57,69 @@ jobs:
     permissions:
       contents: read
       issues: write
+    outputs:
+      retry: ${{ steps.issues.outputs.retry }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: browser
-      - run: python3 browser/tools/updates/github.py track
+      - id: issues
+        run: python3 browser/tools/updates/github.py track
         env:
           GH_TOKEN: ${{ github.token }}
           REPORT: ${{ needs.check.outputs.report }}
           CHECK: ${{ needs.check.result }}
           STATUS: ${{ needs.check.outputs.status }}
           PROPOSE: ${{ needs.propose.result }}
+
+  components:
+    needs: [check, propose, track]
+    if: >-
+      !cancelled() && needs.check.result == 'success' && needs.track.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' || needs.propose.outputs.created == 'true' ||
+       needs.track.outputs.retry == 'true')
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile the agent and remote hosts
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} browser/tools/browser.py hosts
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/setup-rezics-bun
+      - name: Package desktop and Android components
+        if: runner.os == 'Linux'
+        run: |
+          bun install --frozen-lockfile --filter @rezics/vault-app
+          rustup target add wasm32-unknown-unknown
+          python3 browser/tools/browser.py components
+          python3 browser/tools/browser.py components --android
+
+  track-components:
+    needs: [check, components]
+    if: >-
+      !cancelled() && github.repository == 'rezics/rezics-next' && github.ref == 'refs/heads/dev' &&
+      (needs.components.result == 'failure' || needs.components.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: browser
+      - run: python3 browser/tools/updates/github.py components
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.check.outputs.report }}
+          COMPONENTS: ${{ needs.components.result }}

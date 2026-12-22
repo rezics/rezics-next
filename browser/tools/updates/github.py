@@ -8,6 +8,7 @@ import sys
 from check import PLATFORMS, ROOT, TAGS, version
 
 MARKER = "<!-- rezics-next:browser:chromium-stable -->"
+COMPONENTS = "<!-- rezics-next:browser:components -->"
 REPO = os.environ["GITHUB_REPOSITORY"]
 BASE = os.environ["GITHUB_SHA"]
 URL = f"{os.environ['GITHUB_SERVER_URL']}/{REPO}"
@@ -40,6 +41,11 @@ def details(report):
     if candidate := report.get("candidate"):
         lines.append(f"[Source tag {candidate}]({TAGS}{candidate}) · expected `{report['revision']}`")
     return "\n\n".join(lines)
+
+
+def flag(name):
+    with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+        print(f"{name}=true", file=stream)
 
 
 def ensure_branch(branch, candidate, title):
@@ -96,15 +102,50 @@ The ordered patches applied in the sparse source check. Replay with
 - [ ] Resolve superseded update PRs and merge manually after review.
 """
     pull = api("pulls", "POST", title=title, body=body, base="dev", head=branch, draft=True)
+    flag("created")
     print(pull["html_url"])
 
 
+def open_issues():
+    return {
+        (i["body"] or "").partition("\n")[0].strip(): i["number"]
+        for i in api("issues?state=open&creator=github-actions%5Bbot%5D&per_page=100", paginate=True)
+        if "pull_request" not in i and i["user"]["login"] == "github-actions[bot]"
+    }
+
+
+def publish(issues, marker, title=None, body=None):
+    number = issues.get(marker)
+    if title is None:
+        if number:
+            api(f"issues/{number}", "PATCH", state="closed", state_reason="completed")
+        return
+    fields = {"title": title, "body": marker + "\n" + body}
+    result = api(f"issues/{number}", "PATCH", **fields) if number else api("issues", "POST", **fields)
+    print(result["html_url"])
+
+
+def components(report):
+    issues = open_issues()
+    if os.environ["COMPONENTS"] == "success":
+        return publish(issues, COMPONENTS)
+    publish(issues, COMPONENTS, "REZICS Browser component build failed", f"""{details(report)}
+
+Inspect the failed platform jobs. Reproduce on the same OS with
+`python3 browser/tools/browser.py hosts`. For Workspace or Vault failures, follow the
+[prerequisites]({URL}/blob/{BASE}/browser/README.md) and run
+`python3 browser/tools/browser.py components` and its `--android` variant on Linux.
+
+This stage compiles the product inputs independently of Chromium. Repair the failing input,
+then start Chromium Stable on the updated dev branch. Only a successful matrix closes this issue.
+Leave progress in comments. Another failed run updates this description.
+""")
+
+
 def track(report):
-    issues = api("issues?state=open&creator=github-actions%5Bbot%5D&per_page=100", paginate=True)
-    issue = next((
-        i for i in issues if "pull_request" not in i
-        and i["user"]["login"] == "github-actions[bot]" and (i["body"] or "").startswith(MARKER)
-    ), None)
+    issues = open_issues()
+    if COMPONENTS in issues:
+        flag("retry")
     status = os.environ["STATUS"]
     if os.environ["CHECK"] != "success" or status not in ("current", "ready"):
         stage = report.get("stage", "checkout or discovery")
@@ -124,13 +165,10 @@ def track(report):
             "the Actions setting allowing pull requests. Preserve any manual branch work."
         )
     else:
-        if issue:
-            api(f"issues/{issue['number']}", "PATCH", state="closed", state_reason="completed")
-        return
+        return publish(issues, MARKER)
 
     title = f"REZICS Browser update blocked during {stage}"
-    body = f"""{MARKER}
-{details(report)}
+    body = f"""{details(report)}
 
 **Blocked at {stage}.** {remedy}
 
@@ -138,15 +176,11 @@ Recheck discovery with `python3 browser/tools/updates/check.py`. After repairs l
 on `dev` again. See [recovery and verification]({URL}/blob/dev/browser/docs/updates.md).
 Leave progress in comments. The next failed attempt replaces this description.
 """
-    if issue:
-        result = api(f"issues/{issue['number']}", "PATCH", title=title, body=body)
-    else:
-        result = api("issues", "POST", title=title, body=body)
-    print(result["html_url"])
+    publish(issues, MARKER, title, body)
 
 
 if __name__ == "__main__":
     if REPO != "rezics/rezics-next" or os.environ["GITHUB_REF"] != "refs/heads/dev":
         raise RuntimeError("Only the dev workflow may publish updates")
-    action = {"propose": propose, "track": track}[sys.argv[1]]
+    action = {"propose": propose, "track": track, "components": components}[sys.argv[1]]
     action(json.loads(os.environ["REPORT"] or "{}"))
