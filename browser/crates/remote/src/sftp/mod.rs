@@ -77,7 +77,7 @@ pub async fn run(target: openssh::Target) -> Result<()> {
     command
         .env_clear()
         .envs(openssh::environment())
-        .args(target.arguments())
+        .args(target.arguments(openssh::Channel::Files)?)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

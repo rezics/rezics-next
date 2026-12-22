@@ -1,3 +1,4 @@
+import { useConnectionForm } from "../../remote/ConnectionForm"
 import { Dialog, field } from "./common"
 import {
   removeItem, removeSpace, saveItem, saveSpace, siteUrl, type Item, type Local,
@@ -11,13 +12,18 @@ export type Editor =
   | { kind: "local"; item: Local }
   | { kind: "remove"; item: Item }
 
-function validHost(host: string) {
-  if (/^[a-f\d:]+$/i.test(host) && host.includes(":")) {
-    try { return new URL("https://[" + host + "]").hostname !== "" }
-    catch { return false }
-  }
-  return host.length <= 253 && host.split(".").every(label =>
-    /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+function ServerEditor({ item, space, close }: { item?: Server; space: Workspace; close: () => void }) {
+  const { fields, read } = useConnectionForm(item)
+  return <Dialog title={item ? "Edit server" : "Add a server"} close={close} save={async data => {
+    const connection = read(data)
+    return saveItem(space.id, {
+      id: item?.id ?? crypto.randomUUID(), name: field(data, "name") || connection.host, ...connection,
+    }, !!item)
+  }}>
+    <label>Name<input name="name" maxLength={120} placeholder="Use host name" defaultValue={item?.name} /></label>
+    {fields}
+    <p>Only connection details are saved. Open the server tab to connect.</p>
+  </Dialog>
 }
 
 export function Editors({ editor, space, close }: { editor: Editor; space: Workspace; close: () => void }) {
@@ -58,32 +64,5 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
         defaultValue={editor.item?.name ?? editor.name?.slice(0, 120)} /></label>
       <p>Save a public address without passwords or access tokens.</p>
     </Dialog>
-  return <Dialog title={item ? "Edit server" : "Add a server"} close={close} save={async data => {
-    const host = field(data, "host")
-    const username = field(data, "username")
-    const port = Number(field(data, "port"))
-    if (!validHost(host)) throw new Error("Enter a hostname or IP address without a protocol or port.")
-    if (!/^(?!-)[a-z\d_.-]{1,64}$/i.test(username)) throw new Error("Enter a valid server username.")
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Enter a port from 1 to 65535.")
-    return saveItem(space.id, {
-      id: item?.id ?? crypto.randomUUID(), kind: field(data, "mode") === "sftp" ? "sftp" : "ssh",
-      name: field(data, "name") || host, host, username, port,
-    }, !!item)
-  }}>
-    <label>Name<input name="name" maxLength={120} placeholder="Use host name" defaultValue={item?.name} /></label>
-    <label>Open in
-      <select name="mode" defaultValue={editor.item?.kind ?? "ssh"}>
-        <option value="ssh">SSH terminal</option>
-        <option value="sftp">SFTP files</option>
-      </select>
-    </label>
-    <div className="split">
-      <label>Host<input name="host" required autoComplete="off" maxLength={253} autoCapitalize="none"
-        spellCheck={false} placeholder="server.example.com" defaultValue={editor.item?.host} /></label>
-      <label>Port<input name="port" required type="number" min={1} max={65535} defaultValue={editor.item?.port ?? 22} /></label>
-    </div>
-    <label>Username<input name="username" required autoComplete="off" maxLength={64}
-      autoCapitalize="none" spellCheck={false} defaultValue={editor.item?.username} /></label>
-    <p>Only connection details are saved. Open the server tab to connect.</p>
-  </Dialog>
+  return <ServerEditor item={editor.item} space={space} close={close} />
 }

@@ -36,9 +36,8 @@ async function start() {
     root.render(<LocalTab item={item} />)
   } else if (isServer(item)) {
     const { RemoteTab } = await import("../../remote/RemoteTab")
-    const { host, username, port } = item
     container.className = "remote-root"
-    root.render(<RemoteTab initialMode={item.kind} initialConnection={{ host, username, port }} />)
+    root.render(<RemoteTab initial={item} />)
   }
 }
 

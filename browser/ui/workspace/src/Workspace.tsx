@@ -2,8 +2,9 @@ import { useEffect, useState } from "react"
 import {
   ArrowUpRight, Bot, Check, ChevronsUpDown, CircleUserRound, FilePlus2, FileText, Folder,
   FolderOpen, Globe2, KeyRound, LayoutGrid, PanelsTopLeft, Pencil, Plus, Server, ServerCog,
-  Star, Terminal, Trash2, X,
+  Star, Trash2, X,
 } from "lucide-react"
+import { address, protocols } from "../../remote/catalog"
 import { Agents, useTasks } from "./Agents"
 import { CommandBar, type Command } from "./CommandBar"
 import { Dialog } from "./common"
@@ -22,17 +23,18 @@ const sections = [
   { title: "Agents", icon: Bot },
 ] as const
 
-const icons = { site: Globe2, ssh: Terminal, sftp: Server, file: FileText, directory: Folder }
+const icons = { site: Globe2, file: FileText, directory: Folder }
+const resourceIcon = (item: Item) => isServer(item) ? protocols[item.kind].icon : icons[item.kind]
 function detail(item: Item) {
   if (isLocal(item)) return item.kind === "file" ? "Local file" : "Local folder"
-  if (isServer(item)) return item.kind.toUpperCase() + " · " + item.username + "@" + item.host + " · " + item.port
+  if (isServer(item)) return protocols[item.kind].title + " · " + address(item)
   return new URL(item.url).host
 }
 
 function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor) => void; run: Run }) {
   return <ul className="rows">
     {items.map(item => {
-      const Icon = icons[item.kind]
+      const Icon = resourceIcon(item)
       return <li key={item.id}>
         <button className="row-main" onClick={() => run(() => openItem(item))}>
           <span className="tile"><Icon /></span>
@@ -96,7 +98,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
     ...vault,
     ...sections.map(({ title, icon }) => ({ title, icon, action: () => setSection(title) })),
     ...space.items.map(item => ({
-      title: item.name, icon: icons[item.kind], detail: detail(item), action: () => run(() => openItem(item)),
+      title: item.name, icon: resourceIcon(item), detail: detail(item), action: () => run(() => openItem(item)),
     })),
     ...tabs.tabs.map(tab => ({
       title: tab.title || "Tab", icon: PanelsTopLeft, detail: "Open tab · " + (tabSite(tab) || "Browser"),
@@ -171,9 +173,9 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
       </section>}
 
       {section === "Servers" && <section>
-        <div className="section-head"><h2>SSH &amp; SFTP</h2>{quickButton(addServer)}</div>
+        <div className="section-head"><h2>Saved connections</h2>{quickButton(addServer)}</div>
         {servers.length ? <Resources items={servers} edit={edit} run={run} /> :
-          <p className="empty">Add a server to open its terminal or browse remote files in a tab.</p>}
+          <p className="empty">Add a server and choose how to connect to it.</p>}
       </section>}
 
       {section === "Agents" && <Agents state={agents} />}

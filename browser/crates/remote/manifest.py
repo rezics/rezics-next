@@ -17,7 +17,7 @@ def main():
         parser.error("Build the remote host first.")
     manifest = {
         "name": HOST,
-        "description": "REZICS Browser SSH and SFTP",
+        "description": "REZICS Browser remote connections",
         "path": str(args.binary.resolve()),
         "type": "stdio",
         "allowed_origins": [ORIGIN],

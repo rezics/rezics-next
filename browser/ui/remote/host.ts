@@ -1,116 +1,63 @@
-// A port belongs to a single user-opened tab. Never expose it to page scripts.
-export type Mode = 'ssh' | 'sftp'
-export type Connection = { host: string; username: string; port: number }
-export type Target = Connection & { mode: Mode }
+import type { Connection } from './catalog'
 
-export interface Entry {
-  name: string
-  kind: 'folder' | 'file' | 'link' | 'other'
-  size: number | null
-  modified: number | null
-}
-
-export interface Directory {
-  type: 'entries'
-  path: string
-  items: Entry[]
-  incomplete: boolean
-}
-
-type FileRequest =
-  | { type: 'list'; path: string }
-  | { type: 'mkdir'; name: string }
-  | { type: 'rename'; name: string; to: string }
-  | { type: 'delete'; name: string; directory: boolean }
-  | { type: 'upload' | 'download'; name: string; size: number }
-  | { type: 'chunk'; data: string }
-  | { type: 'next' | 'cancel' }
-
-type FileResponse = Directory | { type: 'chunk'; data: string } | { type: 'next' | 'done' }
-type TerminalRequest =
-  | { type: 'resize'; rows: number; cols: number }
-  | { type: 'input'; data: string }
-  | { type: 'rendered' }
-
-type Message =
-  | FileResponse
-  | { type: 'ready' | 'closed' }
-  | { type: 'output'; data: string }
-  | { type: 'fatal'; message: string }
-  | { type: 'error'; message: string }
-
+export const NATIVE_HOST = 'org.rezics.browser.remote'
+export const UNAVAILABLE = 'The remote host is unavailable. Check your browser installation.'
 export const BLOCK = 32 * 1024
 export const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 export const decode = (data: string) => Uint8Array.from(atob(data), c => c.charCodeAt(0))
 export class RemoteError extends Error {}
+export type PaneProps = { host: RemoteHost; ended: boolean }
 
+type Message = { type: string; message?: string }
+
+// A port belongs to a single user-opened tab. Protocol messages stay in its adapter.
 export class RemoteHost {
   private readonly port: chrome.runtime.Port
   private started = false
   private closed = false
-  private pending?: { resolve: (value: FileResponse) => void; reject: (error: Error) => void }
+  private receive?: (message: Message) => void
+  private onClose?: () => void
 
-  onReady?: () => void
-  onOutput?: (bytes: Uint8Array) => void
-
-  constructor(readonly target: Target, private readonly ended: (reason: string) => void) {
-    this.port = chrome.runtime.connectNative('org.rezics.browser.remote')
-    this.port.onMessage.addListener((message: Message) => this.receive(message))
+  constructor(readonly target: Connection, private readonly ended: (reason: string) => void) {
+    this.port = chrome.runtime.connectNative(NATIVE_HOST)
+    this.port.onMessage.addListener((message: Message) => {
+      if (this.closed) return
+      if (message.type === 'fatal') return this.close(message.message || UNAVAILABLE)
+      if (message.type === 'closed') return this.close('Session ended.')
+      this.receive?.(message)
+    })
     this.port.onDisconnect.addListener(() => {
       // Never expose Chromium diagnostics, local paths or command lines.
-      const failed = Boolean(chrome.runtime.lastError)
-      this.close(failed ? 'The remote host is unavailable. Check your browser installation.' : 'Connection ended.')
+      this.close(chrome.runtime.lastError ? UNAVAILABLE : 'Connection ended.')
     })
   }
 
-  start() {
+  start<Reply extends Message>(receive: (message: Reply) => void, onClose?: () => void) {
+    this.receive = message => receive(message as Reply)
+    this.onClose = onClose
     if (!this.started) {
       this.started = true
-      this.post(this.target)
+      const { kind, host, port, username } = this.target
+      this.send({ mode: kind, host, port, username })
     }
   }
 
-  private receive(message: Message) {
-    if (this.closed) return
-    switch (message.type) {
-      case 'fatal': return this.close(message.message)
-      case 'closed': return this.close('Session ended.')
-      case 'ready': return this.onReady?.()
-      case 'output': return this.onOutput?.(decode(message.data))
-    }
-    const pending = this.pending
-    this.pending = undefined
-    if (message.type === 'error') pending?.reject(new RemoteError(message.message))
-    else pending?.resolve(message)
-  }
-
-  private post(message: Target | TerminalRequest | FileRequest) {
-    if (this.closed) return
+  send(message: object) {
+    if (this.closed) return false
     try {
       this.port.postMessage(message)
+      return true
     } catch {
       this.close('Connection ended.')
+      return false
     }
-  }
-
-  terminal(request: TerminalRequest) {
-    this.post(request)
-  }
-
-  // SFTP has one outstanding request. A chunk needs a reply before the next one.
-  file(request: FileRequest): Promise<FileResponse> {
-    if (this.closed || this.pending) return Promise.reject(new RemoteError('The connection is unavailable.'))
-    return new Promise((resolve, reject) => {
-      this.pending = { resolve, reject }
-      this.post(request)
-    })
   }
 
   close(reason?: string) {
     if (this.closed) return
     this.closed = true
-    this.pending?.reject(new RemoteError('Connection ended.'))
-    this.pending = undefined
+    this.receive = undefined
+    this.onClose?.()
     this.port.disconnect()
     if (reason) this.ended(reason)
   }

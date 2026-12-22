@@ -27,7 +27,7 @@ pub async fn run(target: openssh::Target) -> Result<()> {
         command.env(key, value);
     }
     command.env("TERM", "xterm-256color");
-    command.args(target.arguments());
+    command.args(target.arguments(openssh::Channel::Shell)?);
 
     let pair = native_pty_system()
         .openpty(PtySize::default())

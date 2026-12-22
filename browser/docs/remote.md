@@ -1,13 +1,21 @@
-# Remote tabs
+# Remote connections
 
-Open an SSH or SFTP resource in a dedicated browser tab. Review the host, port and username, choose the session type, then select **Connect**. Opening or restoring a tab never starts a connection. **Disconnect** closes the session and returns to the connection form.
+Under **Servers**, save the protocol, host, port and any required username. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535.
 
-## Before connecting
+| Protocol | Platforms | Default port | Where to continue |
+| --- | --- | ---: | --- |
+| SSH | Linux, macOS, Windows | 22 | Terminal in the browser tab |
+| SFTP | Linux, macOS, Windows | 22 | File manager in the browser tab |
+| RDP | Windows | 3389 | Windows Remote Desktop Connection |
+
+## SSH and SFTP setup
+
+Select **Connect** to start a session. **Disconnect** closes it and returns to the connection form.
 
 - Install the system OpenSSH client. The host uses `/usr/bin/ssh` on Linux and macOS or the Windows OpenSSH client under `System32`. Windows terminal tabs use ConPTY.
 - Check the server's host key fingerprint with its administrator through a trusted channel, then establish trust in the system client's default known-hosts files. Use the exact address and port you verified. Unknown and changed keys are rejected. See [OpenSSH host key checking](https://man.openbsd.org/ssh_config#StrictHostKeyChecking).
 - Load the appropriate identity into the local SSH authentication agent before connecting. On Unix, start the browser in a session that can reach the agent through `SSH_AUTH_SOCK`. On Windows use the OpenSSH Authentication Agent service.
-- Enter a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535. Usernames allow up to 64 ASCII letters, digits, dots, underscores and hyphens, with no initial hyphen.
+- Usernames allow up to 64 ASCII letters, digits, dots, underscores and hyphens, with no initial hyphen.
 
 The browser has no SSH password or private key fields. OpenSSH uses public key authentication through the local agent, with [identity files disabled](https://man.openbsd.org/ssh_config#IdentityFile). Both modes [ignore SSH configuration files](https://man.openbsd.org/ssh#F), including aliases, jump hosts and local hooks. The client disables escape commands and agent, X11 and port forwarding.
 
@@ -23,9 +31,23 @@ New files are staged in the target directory with owner-only permissions and mov
 
 Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. A listing shows up to 1,000 entries and flags incomplete results. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.
 
+## Windows Remote Desktop
+
+Select **Open Remote Desktop** and confirm the destination in the browser. The host passes only the validated host and port to the system copy of [Remote Desktop Connection](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mstsc). It uses `/prompt` for Windows sign-in and `/public` to disable password and bitmap caching. The browser never requests a Windows username or password and creates no `.rdp` files.
+
+The browser reports whether the client started. Verify the computer identity and manage the session in the Windows app. Closing the browser tab leaves that app open.
+
+## Adding a protocol
+
+The [protocol catalog](../ui/remote/catalog.ts) defines each protocol's ID, label, icon, supported platforms, default port, fields and adapter. [ConnectionForm](../ui/remote/ConnectionForm.tsx) validates the same fields when saving a link and starting a session. The workspace uses the catalog for saved links, search results and icons. Keep client-specific behavior inside the adapter.
+
+1. Register a catalog entry. For a browser session, provide a lazy tab component and keep its messages and state in its own module. For an external client, provide a handoff action that confirms the destination and sends one explicit request.
+2. Add the corresponding variant to the [native dispatcher](../crates/remote/src/main.rs). Accept only the expected typed fields. Validate the address in the host and reject extra fields. Resolve any executable through a platform integration with fixed arguments.
+3. Document client requirements and ownership of sign-in, data and session lifetime. Keep unavailable protocols out of the platform's choices. Never add a URL handler, automatic connection or agent command to launch a client.
+
 ## Integration
 
-The React entry point is [RemoteTab](../ui/remote/RemoteTab.tsx). Workspace state can supply the initial mode and connection details. The tab opens a [Chromium native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) port on user submission. Each tab owns one host process and one OpenSSH child. No website, extension messaging endpoint or agent tool receives the port. Do not expose the tab as a web-accessible resource.
+[RemoteTab](../ui/remote/RemoteTab.tsx) receives a saved destination from trusted workspace storage. Only a direct user submission starts [Chromium native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). SSH and SFTP each own a port, host process and OpenSSH child per tab. An RDP handoff sends one message and returns after launching the system client. No website, extension messaging endpoint or agent tool receives the port. Do not expose the tab as a web-accessible resource.
 
 Build the host with `cargo build --release --locked --manifest-path crates/remote/Cargo.toml`. The binary is `rezics-browser-remote` (`.exe` on Windows). After placing it in its final installation directory, generate the manifest using the installer paths.
 
@@ -35,4 +57,4 @@ python3 crates/remote/manifest.py --binary "$REMOTE_BINARY" --directory "$NATIVE
 
 Set the arguments to the installed executable and the browser's packaged `NativeMessagingHosts` directory. The native loader resolves the bundled executable beside the browser at launch. The host name is `org.rezics.browser.remote`. Both the manifest and the process restrict the caller to the packaged workspace extension. Chromium enforces the origin allowlist. The process also checks the origin argument for consistency. The local OS remains the trust boundary.
 
-The first framed JSON message specifies the mode and destination. Further messages are mode-specific. The host rejects requests over 64 KiB, caps responses at 768 KiB and waits for terminal render acknowledgments to bound output. The SFTP transport runs the fixed `sftp` subsystem and uses protocol operations for paths. Neither interface accepts local command lines, SSH options, private keys or local file paths. Never log requests, terminal bytes, server error strings or file contents.
+The first framed JSON message specifies the mode and destination. Further messages are mode-specific. The host rejects requests over 64 KiB, caps responses at 768 KiB and waits for terminal render acknowledgments to bound output. The SFTP transport runs the fixed `sftp` subsystem and uses protocol operations for paths. No adapter accepts local command lines, SSH options, private keys or local file paths. Never log requests, terminal bytes, server error strings or file contents.

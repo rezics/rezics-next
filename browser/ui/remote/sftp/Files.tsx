@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUp, Download, File as FileIcon, Folder, FolderPlus, House,
   Link2, Pencil, RefreshCw, Trash2, Upload,
 } from 'lucide-react'
-import { type Directory, type Entry, RemoteError, type RemoteHost } from './host'
+import { RemoteError, type PaneProps } from '../host'
+import { type Directory, type Entry, FileSession } from './session'
 import { download, upload } from './transfers'
+import './files.css'
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -16,7 +18,8 @@ function bytes(value: number) {
 
 type Transfer = { name: string; total: number; value: number; controller: AbortController }
 
-export function Files({ host, ended }: { host: RemoteHost; ended: boolean }) {
+export default function Files({ host: port, ended }: PaneProps) {
+  const host = useMemo(() => new FileSession(port), [port])
   const [directory, setDirectory] = useState<Directory>()
   const [address, setAddress] = useState('.')
   const [busy, setBusy] = useState('Connecting…')
@@ -57,9 +60,7 @@ export function Files({ host, ended }: { host: RemoteHost; ended: boolean }) {
   }
 
   useEffect(() => {
-    host.onReady = () => go('.')
-    host.start()
-    return () => { host.onReady = undefined }
+    host.start(() => go('.'))
   }, [host])
 
   function createFolder() {

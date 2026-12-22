@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react"
+import { type Connection, isProtocol } from "../../remote/catalog"
 
 type Saved = { id: string; name: string }
 export type Site = Saved & { kind: "site"; url: string }
-export type Server = Saved & { kind: "ssh" | "sftp"; host: string; username: string; port: number }
+export type Server = Saved & Connection
 export type Local = Saved & { kind: "file" | "directory" }
 export type Item = Site | Server | Local
 export type Workspace = Saved & { items: Item[] }
 type Library = { current: string; spaces: Workspace[] }
 
 export const isLocal = (item: Item): item is Local => item.kind === "directory" || item.kind === "file"
-export const isServer = (item: Item): item is Server => item.kind === "ssh" || item.kind === "sftp"
+export const isServer = (item: Item): item is Server => isProtocol(item.kind)
 export const errorText = (e: unknown) => e instanceof Error ? e.message : "This action could not be completed."
 export type Run = (action: () => Promise<unknown>) => void
 

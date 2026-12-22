@@ -1,13 +1,14 @@
-import { BLOCK, decode, encode, type RemoteHost, RemoteError } from './host'
+import { BLOCK, decode, encode, RemoteError } from '../host'
+import type { FileSession } from './session'
 
 type Progress = (bytes: number) => void
 type Transfer = { name: string; size: number }
 
-async function cancel(host: RemoteHost) {
+async function cancel(host: FileSession) {
   await host.file({ type: 'cancel' }).catch(() => {})
 }
 
-export async function upload(host: RemoteHost, file: File, signal: AbortSignal, progress: Progress) {
+export async function upload(host: FileSession, file: File, signal: AbortSignal, progress: Progress) {
   const { name, size } = file
   let reply = await host.file({ type: 'upload', name, size })
   let offset = 0
@@ -28,7 +29,7 @@ export async function upload(host: RemoteHost, file: File, signal: AbortSignal, 
   if (reply.type !== 'done' || offset !== size) throw new RemoteError('The upload was incomplete.')
 }
 
-export async function download(host: RemoteHost, file: Transfer, signal: AbortSignal, progress: Progress) {
+export async function download(host: FileSession, file: Transfer, signal: AbortSignal, progress: Progress) {
   const { name, size } = file
   // Only the user can choose a destination. The native host never sees that path.
   const handle = await window.showSaveFilePicker({ suggestedName: name.replace(/[\\/:*?"<>|]/g, '_') })

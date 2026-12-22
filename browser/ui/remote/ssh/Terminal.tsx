@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import { BLOCK, encode, type RemoteHost } from './host'
+import './terminal.css'
+import { BLOCK, decode, encode, type PaneProps } from '../host'
 
-export function Terminal({ host, ended }: { host: RemoteHost; ended: boolean }) {
+export default function Terminal({ host, ended }: PaneProps) {
   const pane = useRef<HTMLDivElement>(null)
   const current = useRef<XTerm | null>(null)
   const [warning, setWarning] = useState('')
@@ -27,8 +28,9 @@ export function Terminal({ host, ended }: { host: RemoteHost; ended: boolean }) 
     term.open(pane.current)
     term.parser.registerOscHandler(52, () => true)
     term.parser.registerOscHandler(8, () => true)
-    host.onOutput = bytes => term.write(bytes, () => host.terminal({ type: 'rendered' }))
-    host.start()
+    host.start<{ type: 'output'; data: string }>(message => {
+      if (message.type === 'output') term.write(decode(message.data), () => host.send({ type: 'rendered' }))
+    })
 
     const input = (bytes: Uint8Array) => {
       if (bytes.length > BLOCK) {
@@ -36,19 +38,18 @@ export function Terminal({ host, ended }: { host: RemoteHost; ended: boolean }) 
         return
       }
       setWarning('')
-      if (bytes.length) host.terminal({ type: 'input', data: encode(bytes) })
+      if (bytes.length) host.send({ type: 'input', data: encode(bytes) })
     }
     const utf8 = new TextEncoder()
     term.onData(text => input(utf8.encode(text)))
     term.onBinary(data => input(Uint8Array.from(data, c => c.charCodeAt(0))))
-    term.onResize(({ rows, cols }) => host.terminal({ type: 'resize', rows, cols }))
+    term.onResize(({ rows, cols }) => host.send({ type: 'resize', rows, cols }))
     const observer = new ResizeObserver(() => fit.fit())
     observer.observe(pane.current)
     fit.fit()
     term.focus()
     return () => {
       observer.disconnect()
-      host.onOutput = undefined
       current.current = null
       term.dispose()
     }
