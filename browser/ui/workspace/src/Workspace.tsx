@@ -14,6 +14,8 @@ import {
   type Item, type Run, type Site, type Workspace as Space,
 } from "./library"
 import { Tabs, tabSite, useTabs } from "./Tabs"
+import { WorkspaceTransfer } from "./WorkspaceTransfer"
+import { trustedPage, workspacePage, type Direction } from "../../../../apps/vault/src/browser-workspace-snapshot"
 
 const sections = [
   { title: "Home", icon: LayoutGrid },
@@ -56,6 +58,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const [section, setSection] = useState<Section>("Home")
   const [editor, edit] = useState<Editor>()
   const [picker, setPicker] = useState(false)
+  const [transfer, setTransfer] = useState<Direction>()
   const [error, setError] = useState("")
   const tabs = useTabs()
   const agents = useTasks()
@@ -193,6 +196,14 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
         </button>)}
         <button type="button" onClick={() => changeSpace("create")}><Plus />New workspace</button>
       </div>
+      {trustedPage(workspacePage) && <div className="choices">
+        <button type="button" onClick={() => { setPicker(false); setTransfer("save") }}>
+          <KeyRound />Save snapshot to Vault
+        </button>
+        <button type="button" onClick={() => { setPicker(false); setTransfer("import") }}>
+          <LayoutGrid />Import snapshot from Vault
+        </button>
+      </div>}
       <footer className="actions">
         <button type="button" onClick={() => changeSpace("rename")}><Pencil />Rename</button>
         {spaces.length > 1 && <button type="button" className="danger" onClick={() => changeSpace("remove")}>
@@ -201,6 +212,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
       </footer>
     </Dialog>}
 
+    {transfer && <WorkspaceTransfer space={space} direction={transfer} close={() => setTransfer(undefined)} />}
     {editor && <Editors key={editor.kind} editor={editor} space={space} close={() => edit(undefined)} />}
   </div>
 }
