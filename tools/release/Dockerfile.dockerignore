@@ -17,6 +17,7 @@
 !services/kernel/src/**
 !services/kernel/scripts/**
 !services/kernel/db/**
+!services/platform/db/**
 !services/auth/src/**
 !services/auth/scripts/**
 !services/auth/db/**

@@ -1,0 +1,62 @@
+#!/bin/bash
+# Run on each backup owner with the corresponding read credentials. This never
+# mounts the live cluster or journal into a recovery container.
+set -euo pipefail
+umask 077
+set -a
+. /etc/rezics-recovery/offsite.env
+set +a
+target=$(mktemp -d /var/backups/rezics-next/.verify.XXXXXXXX)
+temp=
+cleanup() {
+  if [[ -n "$temp" ]];then docker rm -vf "$temp" >/dev/null || true; fi
+  rm -rf -- "$target"
+}
+trap cleanup EXIT
+case ${1:-} in
+  journal)
+    restic restore latest --quiet --verify --tag journal --target "$target"
+    test -d "$target/journal"
+    test "$(find "$target/journal" -type f |wc -l)" -gt 0
+    echo 'Independent erasure journal restored and verified'
+    ;;
+  database)
+    point=${2:?Specify a named recovery point created after the base}
+    [[ "$point" =~ ^[a-zA-Z0-9_]{1,56}$ ]]
+    restic restore "${3:-latest}" --quiet --verify --tag database --target "$target"
+    data=("$target"/base/*)
+    [[ ${#data[@]} == 1 && -f "${data[0]}/backup_manifest" && -d "$target/wal" ]]
+    img=$(docker inspect --format '{{.Image}}' rezics-production-database-1)
+    chown -R 999:999 "$target"
+    chmod 700 "$target" "${data[0]}"
+    docker run --network none --rm --user postgres -v "${data[0]}:/base:ro" "$img" /usr/lib/postgresql/19/bin/pg_verifybackup /base
+    # The recovery point is the only accepted destination. Failure to reach it
+    # stops PostgreSQL. No fallback to the current state or remote replication.
+    printf 'local all postgres peer\n' >"$target/pg_hba.conf"
+    chmod 644 "$target/pg_hba.conf"
+    touch "${data[0]}/recovery.signal"
+    chown 999:999 "${data[0]}/recovery.signal"
+    temp=$(docker run -d --network none --user postgres -v "$target:/restore" --entrypoint postgres "$img" \
+      -D "/restore/base/$(basename "${data[0]}")" -c hba_file=/restore/pg_hba.conf -c listen_addresses='' \
+      -c "restore_command=cp /restore/wal/%f %p" -c "recovery_target_name=$point" \
+      -c recovery_target_action=promote -c archive_mode=off -c primary_conninfo= -c unix_socket_directories=/tmp)
+    for i in {1..120}; do
+      if [[ $(docker inspect --format '{{.State.Running}}' "$temp") != true ]]; then
+        docker logs "$temp" 2>&1|grep -E ' (FATAL|PANIC|ERROR): ' |cut -c1-135|tail -2
+        exit 1
+      fi
+      if [[ $(docker exec -u postgres "$temp" psql -h /tmp -U postgres -XAtc 'SELECT NOT pg_is_in_recovery()' 2>/dev/null || true) == t ]];then
+        docker logs "$temp" 2>&1 | grep -F "recovery stopping at restore point \"$point\"" >/dev/null
+        for name in account "${4:-platform}" vault;do
+          case "$name" in account) table='"user"';;platform|kernel) table=access.governance_bootstrap;;vault) table=vault_sessions;;*) exit 1;;esac
+          docker exec -u postgres "$temp" psql -XqAt -v ON_ERROR_STOP=1 -h /tmp -U postgres -d "$name" -c "SELECT 1 FROM $table LIMIT 1" >/dev/null
+        done
+        echo 'Restored database backup and replayed WAL to the named recovery point'
+        exit 0
+      fi
+      sleep 1
+    done
+    exit 1
+    ;;
+  *) exit 64 ;;
+esac

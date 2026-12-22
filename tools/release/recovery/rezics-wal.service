@@ -1,0 +1,13 @@
+[Unit]
+Description=REZICS PostgreSQL WAL receiver
+After=docker.service
+Requires=docker.service
+StartLimitIntervalSec=0
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/rezics-postgres-recovery stream
+Restart=always
+RestartSec=15s
+UMask=0077
+[Install]
+WantedBy=multi-user.target
