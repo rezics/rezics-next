@@ -1,11 +1,11 @@
 import { lazy, type ComponentType } from 'react'
 import { FolderOpen, Monitor, TerminalSquare, type LucideIcon } from 'lucide-react'
 import type { PaneProps } from './host'
-import { openDesktop } from './rdp'
+import { desktopNotice, desktopPlatforms, openDesktop } from './rdp'
 
 type Adapter =
   | { type: 'tab'; Pane: ComponentType<PaneProps> }
-  | { type: 'handoff'; action: string; launch: (target: { host: string; port: number }) => Promise<string> }
+  | { type: 'handoff'; action: string; launch: (target: { host: string; port: number }, platform: string) => Promise<string> }
 
 interface Protocol {
   title: string
@@ -13,7 +13,7 @@ interface Protocol {
   port: number
   username?: RegExp
   platforms: readonly string[]
-  notice: string
+  notice: (platform: string) => string
   adapter: Adapter
 }
 
@@ -21,7 +21,7 @@ const openSSH = {
   port: 22,
   username: /^(?!-)[a-z\d_.-]{1,64}$/i,
   platforms: ['linux', 'mac', 'win'],
-  notice: 'Verify this server in OpenSSH and load your key into the system SSH agent before connecting. Unknown or changed host keys are blocked.',
+  notice: () => 'Verify this server in OpenSSH and load your key into the system SSH agent before connecting. Unknown or changed host keys are blocked.',
 }
 
 // The workspace loads metadata only. Each tab loads its own protocol UI on demand.
@@ -42,8 +42,8 @@ const catalog = {
     title: 'RDP desktop',
     icon: Monitor,
     port: 3389,
-    platforms: ['win'],
-    notice: 'Windows Remote Desktop Connection opens separately. Sign in there and verify the computer identity before continuing.',
+    platforms: desktopPlatforms,
+    notice: desktopNotice,
     adapter: { type: 'handoff', action: 'Open Remote Desktop', launch: openDesktop },
   },
 } satisfies Record<string, Protocol>

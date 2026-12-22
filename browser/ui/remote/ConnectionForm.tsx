@@ -69,5 +69,5 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
         spellCheck={false} defaultValue={initial?.username} />
     </label>}
   </>
-  return { fields, read, available, protocol, ready: platform !== undefined }
+  return { fields, read, available, protocol, platform: platform ?? '', ready: platform !== undefined }
 }

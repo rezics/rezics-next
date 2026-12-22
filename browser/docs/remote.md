@@ -8,7 +8,7 @@ All platforms can save and edit destinations. On a device without a compatible c
 | --- | --- | ---: | --- |
 | SSH | Linux, macOS, Windows | 22 | Terminal in the browser tab |
 | SFTP | Linux, macOS, Windows | 22 | File manager in the browser tab |
-| RDP | Windows | 3389 | Windows Remote Desktop Connection |
+| RDP | Windows, Linux | 3389 | Windows Remote Desktop Connection or KRDC |
 
 ## SSH and SFTP setup
 
@@ -35,11 +35,21 @@ If the server acknowledged creation but the browser could not confirm the rename
 
 Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. A listing shows up to 1,000 entries and flags incomplete results. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.
 
-## Windows Remote Desktop
+## Remote Desktop
 
-Select **Open Remote Desktop** and confirm the destination in the browser. The host passes only the validated host and port to the system copy of [Remote Desktop Connection](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mstsc). It uses `/prompt` for Windows sign-in and `/public` to disable password and bitmap caching. The browser never requests a Windows username or password and creates no `.rdp` files.
+Select **Open Remote Desktop** and check the client, host and port before confirming.
+The browser passes only the validated destination. It never asks for RDP credentials
+or creates a connection file.
 
-The browser reports whether the client started. Verify the computer identity and manage the session in the Windows app. Closing the browser tab leaves that app open.
+- Windows uses the system copy of [Remote Desktop Connection](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mstsc).
+  It uses `/prompt` for sign-in and `/public` to disable password and bitmap caching.
+- Linux requires [KRDC](https://apps.kde.org/krdc/) with the RDP plugin at the system installation.
+  The host starts `/usr/bin/krdc` with a single [RDP URL](https://docs.kde.org/trunk_kf6/en/krdc/krdc/command-line.html).
+  Review KRDC's saved connections, credential storage and sharing settings before opening a server.
+  KRDC may reuse them. Cancel the browser prompt if you do not trust the destination.
+
+The browser reports process launch. Verify the computer identity and manage the session
+in the desktop client. Closing the browser tab leaves the client open.
 
 ## Adding a protocol
 

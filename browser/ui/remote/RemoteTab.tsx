@@ -7,7 +7,7 @@ import './remote.css'
 
 export function RemoteTab({ initial }: { initial: Connection }) {
   const [connection, setConnection] = useState(initial)
-  const { fields, read, protocol, available, ready } = useConnectionForm('connect', connection)
+  const { fields, read, protocol, available, platform, ready } = useConnectionForm('connect', connection)
   const [session, setSession] = useState<RemoteHost>()
   const [reason, setReason] = useState('')
   const [notice, setNotice] = useState('')
@@ -63,7 +63,7 @@ export function RemoteTab({ initial }: { initial: Connection }) {
         setConnection(target)
         if (adapter.type === 'handoff') {
           setBusy(true)
-          setNotice(await adapter.launch(target))
+          setNotice(await adapter.launch(target, platform))
         } else {
           setSession(new RemoteHost(target, setReason))
         }
@@ -75,7 +75,7 @@ export function RemoteTab({ initial }: { initial: Connection }) {
     }}>
       <h1>Connect to a server</h1>
       <fieldset disabled={busy}>{fields}</fieldset>
-      <div className="remote-trust"><ShieldCheck /><p>{protocol.notice}</p></div>
+      <div className="remote-trust"><ShieldCheck /><p>{protocol.notice(platform)}</p></div>
       {reason && <div className="remote-error" role="alert">{reason}</div>}
       {notice && <div role="status">{notice}</div>}
       <button className="remote-primary" disabled={busy || !available}>
