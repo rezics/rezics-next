@@ -3,7 +3,7 @@ import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
 import { authorization, checksum, type Destruction, type Directory, type Identity } from './protocol';
 import { choosePassword, sameProfile } from './password';
-import type { Client, State, View, Recipient, KnownDevice } from './client';
+import type { Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
 import type { Platform } from './ports';
 import { platform } from './platform';
 import { backup, recoverCopy } from './archive';
@@ -55,7 +55,7 @@ export async function connect(host: Platform): Promise<Client> {
     ticket: string;
     refresh?: Disk;
     assist?: boolean;
-    expectedAccount?: string;
+    expectedAccount?: PairingAccount;
     delegation?: string;
     approved?: { account: string; server: Remote };
     checking?: ReturnType<Client['finishLogin']>;
@@ -514,15 +514,21 @@ export async function connect(host: Platform): Promise<Client> {
         releaseApproval(server);
         throw Error('Start sign-in again.');
       }
-      if (attempt.expectedAccount !== undefined && attempt.expectedAccount !== info.account) {
-        releaseApproval(server);
-        pairing = undefined;
-        throw Error('The approval used another REZICS Account. Sign in again with the same account.');
-      }
       attempt.approved = { account: info.account, server };
     }
     const source = store.state;
     const { server, account: approvedAccount } = attempt.approved;
+    const expected = attempt.expectedAccount;
+    if (expected) {
+      // Check only after redemption, including retries of an interrupted profile read.
+      // Keep the approved device in memory while the issuer is temporarily unavailable.
+      const same = approvedAccount === expected.subject && (await expected.current()) === expected.subject;
+      if (attempt !== pairing || store.state !== source) throw Error('Start sign-in again.');
+      if (!same) {
+        client.cancelLogin();
+        throw Error('The REZICS Account changed. Start again with the same account.');
+      }
+    }
     if (source.account && source.account !== approvedAccount) throw Error('Sign in with the original account.');
     if (attempt.refresh) {
       if (source !== attempt.refresh || !refreshServer()) throw Error('Start sign-in again.');

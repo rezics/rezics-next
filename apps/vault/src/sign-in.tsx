@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { browserClient, browserSync, readBrowserAccount } from './browser';
+import { accountIssuer, browserClient, browserSync, readBrowserAccount } from './browser';
 import { isTauri } from '@tauri-apps/api/core';
 import { ExternalLink } from 'lucide-react';
 import { Refused } from '@rezics/vault/view';
@@ -315,22 +315,20 @@ export function SignIn({
               mode === 'takeover' ? String(new FormData(event.currentTarget).get('delegation')).trim() : undefined;
             run(async () => {
               if (mode === 'takeover' && !id) throw Error(words.enterHelp);
-              const account = browserAccount ? await readBrowserAccount() : undefined;
-              if (account === null) throw Error('Sign in to REZICS Account from the browser profile menu first.');
+              const serverUrl = trustedUrl(address);
+              const usesAccount = browserClient && new URL(serverUrl).origin === browserSync;
+              const account = usesAccount ? await readBrowserAccount() : undefined;
+              if (account === null) throw Error('Sign in to REZICS Account first. Return here to continue.');
               const challenge = await client.startLogin(
-                trustedUrl(address),
+                serverUrl,
                 refresh ? 'refresh' : mode === 'assist' ? 'assist' : undefined,
                 id,
-                account,
+                account ? { subject: account, current: readBrowserAccount } : undefined,
               );
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))
                   throw Error(text.pairingUnavailable);
-                if (
-                  browserClient &&
-                  new URL(address).origin === browserSync &&
-                  challenge.url !== 'https://vault.rezics.com/auth/vault'
-                )
+                if (usesAccount && challenge.url !== 'https://vault.rezics.com/auth/vault')
                   throw Error(text.invalidUrl);
                 if (hosted && viewer && challenge.url === location.origin + '/auth/vault') {
                   // Only approve the challenge we just requested from the configured Sync origin.
@@ -349,9 +347,20 @@ export function SignIn({
           }}
         >
           {browserClient && address === browserSync ? (
-            <p dir="ltr" className="break-all">
-              {browserSync}
-            </p>
+            <div className="grid gap-2">
+              <p dir="ltr" className="break-all">
+                {browserSync}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => window.open(accountIssuer + '/login', '_blank', 'noopener,noreferrer')}
+              >
+                Open REZICS Account
+                <ExternalLink />
+              </Button>
+            </div>
           ) : hosted ? (
             <div className="grid gap-1 rounded-xl bg-muted p-4">
               <span className="font-medium">{text.signedInAccount}</span>
