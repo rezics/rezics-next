@@ -1,0 +1,49 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java
+@@ -225,7 +225,19 @@
+                 // observers in {@link WebContentsObserverProxy} receive callbacks for
+                 // {@link WebContentsObserver#primaryMainFrameRenderProcessGone} first.
+                 SadTab sadTab = SadTab.from(mTab);
+-                PostTask.postTask(TaskTraits.UI_DEFAULT, () -> showSadTab(sadTab));
++                PostTask.postTask(
++                        TaskTraits.UI_DEFAULT,
++                        () -> {
++                            // A shared renderer can exit again before the first task runs.
++                            // Recheck the tab after yielding to the UI thread.
++                            if (mObserver != this
++                                    || mTab.isDestroyed()
++                                    || mTab.needsReload()
++                                    || sadTab.isShowing()) {
++                                return;
++                            }
++                            showSadTab(sadTab);
++                        });
+                 // This is necessary to correlate histogram data with stability counts.
+                 RecordHistogram.recordBooleanHistogram("Stability.Android.RendererCrash", true);
+             }
+diff --git a/chrome/android/javatests/src/org/chromium/chrome/browser/tab/SadTabTest.java b/chrome/android/javatests/src/org/chromium/chrome/browser/tab/SadTabTest.java
+--- a/chrome/android/javatests/src/org/chromium/chrome/browser/tab/SadTabTest.java
++++ b/chrome/android/javatests/src/org/chromium/chrome/browser/tab/SadTabTest.java
+@@ -82,6 +82,21 @@
+         assertFalse(isShowingSadTab(mInitialPage.getTab()));
+     }
+ 
++    @Test
++    @SmallTest
++    @Feature({"SadTab"})
++    public void testRendererExitsTwiceBeforeSadTabIsShown() {
++        final Tab tab = mInitialPage.loadedTabElement.value();
++        ThreadUtils.runOnUiThreadBlocking(
++                () -> {
++                    ChromeTabUtils.simulateRendererKilledForTesting(tab);
++                    ChromeTabUtils.simulateRendererKilledForTesting(tab);
++                });
++        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
++        Assert.assertTrue(isShowingSadTab(tab));
++        Assert.assertFalse(showSendFeedbackView(tab));
++    }
++
+     /** Verify that the sad tab is shown when the renderer crashes. */
+     @Test
+     @SmallTest

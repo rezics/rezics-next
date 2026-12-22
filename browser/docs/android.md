@@ -26,6 +26,13 @@ blocklist. REZICS [leaves those choices to Android's GPU checks](../patches/135-
 so unsupported devices can fall back to OpenGL ES. Use a native ABI for renderer
 checks. Keep both GPU and renderer process isolation enabled.
 
+Two renderer exits can queue two requests for the same tab's crash page before
+either request runs. The [recovery patch](../patches/145-android-tab-recovery.patch)
+checks the observer and tab again when the UI task runs. Keep the assertion in
+Chromium's SadTab and the reload behavior intact. The Android instrumentation case
+`SadTabTest.testRendererExitsTwiceBeforeSadTabIsShown` exercises both notifications
+in one UI turn. A visible crash page still counts as a startup failure.
+
 The REZICS package has no mandatory Chrome onboarding steps. It follows the normal
 startup intent without presenting Chrome account or metrics enrollment. The
 [first-launch patch](../patches/130-android-first-launch.patch) keeps the Chrome
