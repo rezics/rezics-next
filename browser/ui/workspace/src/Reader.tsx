@@ -1,27 +1,40 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Ban, BookOpen, Cpu, Send } from "lucide-react"
+import { ArrowUpRight, Ban, BookOpen, Cpu, Plus, Send, X } from "lucide-react"
 import { capturePage, confirmPage, pageUrl, permissionFor, type Excerpt } from "../../agent/page"
 import { answer, endpoint, localGrant, models } from "../../agent/ollama"
-import { errorText } from "./library"
+import { errorText, type Workspace } from "./library"
+import { Workflows } from "./Workflows"
 
 const prompts = [
-  ["Summarize", "Summarize the key points of this page."],
-  ["Extract actions", "List the actions and deadlines explicitly stated on this page."],
+  ["Summarize", "Summarize the key points of each source."],
+  ["Compare", "Where do the sources agree or disagree? Cite each source by number."],
+  ["Extract actions", "List the actions and deadlines explicitly stated in the sources."],
   ["Check claims", "Which claims in this text would benefit from more evidence, and why?"],
 ]
 
-export function Reader({ tabs }: { tabs: chrome.tabs.Tab[] }) {
-  const [question, ask] = useState(prompts[0][1])
-  const [selected, select] = useState("")
+export function Reader({ tabs, space }: { tabs: chrome.tabs.Tab[]; space: Workspace }) {
+  const [questions, ask] = useState([prompts[0][1]])
+  const [selected, select] = useState([""])
   const [names, list] = useState<string[]>([])
   const [model, choose] = useState("")
-  const [excerpt, preview] = useState<Excerpt>()
+  const [excerpts, preview] = useState<Excerpt[]>()
   const [reply, result] = useState("")
   const [failure, fail] = useState("")
   const [busy, status] = useState("")
   const pending = useRef<AbortController | undefined>(undefined)
   const pages = tabs.filter(t => t.id != null && !t.incognito && !t.discarded && !t.pendingUrl && t.status === "complete" && pageUrl(t.url))
-  const current = pages.find(t => String(t.id) === selected)
+  const current = selected.map(id => pages.find(t => String(t.id) === id))
+  const ready = current.every(t => t?.url && t.id != null) && questions.every(q => q.trim())
+
+  function edit(steps: string[]) {
+    ask(steps)
+    result("")
+  }
+
+  function sources(ids: string[]) {
+    reset()
+    select(ids)
+  }
 
   function reset(message = "") {
     pending.current?.abort()
@@ -42,21 +55,24 @@ export function Reader({ tabs }: { tabs: chrome.tabs.Tab[] }) {
     return () => chrome.permissions.onRemoved.removeListener(revoke)
   }, [])
   useEffect(() => {
-    if (!excerpt) return
+    if (!excerpts) return
+    const includes = (id: number) => excerpts.some(e => e.tabId === id)
     const changed = (id: number, change: chrome.tabs.OnUpdatedInfo) => {
-      if (id === excerpt.tabId && (change.status === "loading" || change.url || change.discarded))
+      if (includes(id) && (change.status === "loading" || change.url || change.discarded))
         reset("The page changed. Review it again.")
     }
-    const closed = (id: number) => { if (id === excerpt.tabId) reset("The selected page closed.") }
+    const closed = (id: number) => { if (includes(id)) reset("The selected page closed.") }
     const timer = setTimeout(() => reset("Review expired. Select the page again."), 300000)
     chrome.tabs.onUpdated.addListener(changed)
     chrome.tabs.onRemoved.addListener(closed)
+    chrome.tabs.onDetached.addListener(closed)
     return () => {
       clearTimeout(timer)
       chrome.tabs.onUpdated.removeListener(changed)
       chrome.tabs.onRemoved.removeListener(closed)
+      chrome.tabs.onDetached.removeListener(closed)
     }
-  }, [excerpt])
+  }, [excerpts])
 
   async function run(label: string, action: (signal: AbortSignal) => Promise<void>) {
     if (pending.current) return
@@ -83,25 +99,26 @@ export function Reader({ tabs }: { tabs: chrome.tabs.Tab[] }) {
   }
 
   function review() {
-    if (!current?.url || current.id == null) return
-    const url = current.url
-    const id = current.id
-    void run("Preparing the page…", async signal => {
-      if (!await chrome.permissions.request({ origins: [permissionFor(new URL(url).origin)] }))
+    if (!ready) return
+    const inputs = current.map(t => ({ tabId: t!.id!, url: t!.url! }))
+    const origins = [...new Set(inputs.map(t => permissionFor(new URL(t.url).origin)))]
+    void run("Preparing sources…", async signal => {
+      if (!await chrome.permissions.request({ origins }))
         throw new Error("Site access declined.")
       signal.throwIfAborted()
-      const copy = await capturePage(id, url)
+      const copies = await Promise.all(inputs.map(t => capturePage(t.tabId, t.url)))
       signal.throwIfAborted()
-      preview(copy)
+      const limit = Math.floor(24000 / copies.length)
+      preview(copies.map(copy => ({ ...copy, text: copy.text.slice(0, limit) })))
     })
   }
 
   function send() {
-    if (!excerpt) return
+    if (!excerpts || !ready || !model) return
     void run("Waiting for " + model + "…", async signal => {
-      await confirmPage(excerpt)
+      await Promise.all(excerpts.map(confirmPage))
       signal.throwIfAborted()
-      const text = await answer(model, question.trim(), excerpt.text, signal)
+      const text = await answer(model, questions.map(q => q.trim()), excerpts.map(e => e.text), signal)
       signal.throwIfAborted()
       result(text)
     })
@@ -109,46 +126,67 @@ export function Reader({ tabs }: { tabs: chrome.tabs.Tab[] }) {
 
   return <section className="reader">
     <div className="section-head">
-      <h2>Ask about a tab</h2>
+      <h2>Ask about your tabs</h2>
       <button disabled={!!busy} onClick={load}><Cpu />{names.length ? "Refresh models" : "Find models"}</button>
     </div>
     <p>Use Ollama at <code>{endpoint}</code>. Only connect to a service you trust.
       Disable cloud features in Ollama for offline use. Site grants apply across ports until revoked.</p>
+    <Workflows space={space} questions={questions} busy={!!busy}
+      load={steps => { sources([""]); edit(steps) }} />
     <form className="task" onSubmit={event => {
       event.preventDefault()
-      if (event.nativeEvent.isTrusted && !busy) excerpt ? send() : review()
+      if (event.nativeEvent.isTrusted && ready && !busy) excerpts ? send() : review()
     }}>
       {!!names.length && <label>Model<select disabled={!!busy} value={model} onChange={e => { choose(e.target.value); result("") }}>
         {names.map(name => <option key={name}>{name}</option>)}
       </select></label>}
-      <label>Open page<select value={current ? selected : ""} disabled={!!busy}
-        onChange={event => { reset(); select(event.target.value) }}>
-        <option value="">{pages.length ? "Choose an HTTPS tab" : "Open a public HTTPS page first"}</option>
-        {pages.map(t => <option key={t.id} value={t.id}>{t.url}</option>)}
-      </select></label>
-      {current && <code><bdi>{current.url}</bdi></code>}
+      {current.map((tab, index) => <div key={index} className="reader-row">
+        <label>Open page {index + 1}<select value={tab ? selected[index] : ""} disabled={!!busy}
+          onChange={event => sources(selected.map((id, i) => i === index ? event.target.value : id))}>
+          <option value="">{pages.length ? "Choose an HTTPS tab" : "Open a public HTTPS page first"}</option>
+          {pages.map(t => <option key={t.id} value={t.id}
+            disabled={t !== tab && selected.includes(String(t.id))}>{t.url}</option>)}
+        </select></label>
+        {tab && <button type="button" className="icon" aria-label={"View page " + (index + 1)}
+          onClick={() => void chrome.tabs.update(tab.id!, { active: true })}><ArrowUpRight /></button>}
+        {current.length > 1 && <button type="button" className="icon" aria-label={"Remove page " + (index + 1)}
+          disabled={!!busy} onClick={() => sources(selected.filter((_, i) => i !== index))}><X /></button>}
+        {tab && <code><bdi>{tab.url}</bdi></code>}
+      </div>)}
+      {selected.length < 4 && <div className="actions">
+        <button type="button" disabled={!!busy || !current.every(Boolean) || current.length >= pages.length}
+          onClick={() => sources([...selected, ""])}><Plus />Add page</button>
+      </div>}
+      {questions.map((q, index) => <div key={index} className="reader-row">
+        <label>Question {index + 1}<textarea rows={2} value={q} required maxLength={2000} disabled={!!busy}
+          onChange={event => edit(questions.map((old, i) => i === index ? event.target.value : old))} /></label>
+        {questions.length > 1 && <button type="button" className="icon" aria-label={"Remove question " + (index + 1)}
+          disabled={!!busy} onClick={() => edit(questions.filter((_, i) => i !== index))}><X /></button>}
+      </div>)}
       <div className="actions">
+        {questions.length < 6 && <button type="button" disabled={!!busy || !questions.at(-1)?.trim()}
+          onClick={() => edit([...questions, ""])}><Plus />Add question</button>}
         {prompts.map(([label, prompt]) => <button key={label} type="button" disabled={!!busy}
-          aria-pressed={question === prompt} onClick={() => { ask(prompt); result("") }}>{label}</button>)}
+          aria-pressed={questions.at(-1) === prompt}
+          onClick={() => edit([...questions.slice(0, -1), prompt])}>{label}</button>)}
       </div>
-      <label>Question<textarea rows={3} value={question} required maxLength={2000} disabled={!!busy}
-        onChange={event => { ask(event.target.value); result("") }} /></label>
-      {excerpt && <div>
-        <strong>Text to send with your question</strong>
-        <pre className="agent-excerpt">{excerpt.text}</pre>
-        <p>Only continue if the excerpt is safe to share. The service may keep a copy.</p>
+      {excerpts && <div>
+        <h3>Text to send with your questions</h3>
+        {excerpts.map((e, i) => <div className="source-preview" key={e.documentId}>
+          <strong>[{i + 1}] <bdi>{e.url}</bdi></strong>
+          <pre className="agent-excerpt">{e.text}</pre>
+        </div>)}
+        <p>One request includes all questions and numbered excerpts. Page addresses are labels here.
+          The service may keep a copy. Verify any references against the excerpts.</p>
       </div>}
       {failure && <div role="alert">{failure}</div>}
       {busy && <div role="status">{busy}</div>}
       <div className="actions">
-        {excerpt && !model ? <button type="button" className="primary" disabled={!!busy} onClick={load}>Find models</button> :
-          <button className="primary" disabled={!current || !!busy || !question.trim()}>
-            {excerpt ? <><Send />Send to {model}</> : <><BookOpen />Preview text</>}
+        {excerpts && !model ? <button type="button" className="primary" disabled={!!busy} onClick={load}>Find models</button> :
+          <button className="primary" disabled={!ready || !!busy}>
+            {excerpts ? <><Send />Send to {model}</> : <><BookOpen />Preview text</>}
           </button>}
-        {current && <button type="button" onClick={() => void chrome.tabs.update(current.id!, { active: true })}>
-          <ArrowUpRight />View page
-        </button>}
-        {(busy || excerpt) && <button className="danger" type="button" onClick={() => reset()}>
+        {(busy || excerpts) && <button className="danger" type="button" onClick={() => reset()}>
           <Ban />{busy ? "Stop" : "Clear"}
         </button>}
       </div>

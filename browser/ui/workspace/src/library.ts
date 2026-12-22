@@ -7,7 +7,8 @@ export type Site = Saved & { kind: "site"; url: string }
 export type Server = Saved & Connection
 export type Local = Saved & { kind: "file" | "directory" }
 export type Item = Site | Server | Local
-export type Workspace = Saved & { items: Item[] }
+export type Workflow = Saved & { questions: string[] }
+export type Workspace = Saved & { items: Item[]; workflows?: Workflow[] }
 type Library = { current: string; spaces: Workspace[] }
 
 export const isLocal = (item: Item): item is Local => item.kind === "directory" || item.kind === "file"
@@ -60,6 +61,27 @@ function workspace(data: Library, id: string) {
 
 export function selectSpace(id: string) {
   return edit(data => { data.current = workspace(data, id).id })
+}
+
+export function saveWorkflow(spaceId: string, name: string, questions: string[]) {
+  const steps = questions.map(question => question.trim())
+  return edit(data => {
+    const space = workspace(data, spaceId)
+    const workflows = space.workflows ??= []
+    if (!name || name.length > 80 || steps.length < 1 || steps.length > 6 ||
+        steps.some(step => !step || step.length > 2000)) throw new Error("Check the name and questions.")
+    if (workflows.length >= 32) throw new Error("Remove a workflow before saving another.")
+    if (workflows.some(w => w.name.toLowerCase() === name.toLowerCase()))
+      throw new Error("Choose an unused workflow name.")
+    workflows.push({ id: crypto.randomUUID(), name, questions: steps })
+  })
+}
+
+export function removeWorkflow(spaceId: string, id: string) {
+  return edit(data => {
+    const space = workspace(data, spaceId)
+    space.workflows = space.workflows?.filter(w => w.id !== id)
+  })
 }
 
 export function saveSpace(name: string, id?: string) {

@@ -376,3 +376,12 @@ a { color: var(--accent) }
 .reader .task code { overflow-wrap: anywhere; color: var(--muted) }
 .reader textarea { resize: vertical }
 .reader button[aria-pressed=true] { background: var(--soft); color: var(--accent) }
+.reader .workflows, .reader .source-preview { margin-top: 14px }
+.reader .workflow { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid var(--line); border-radius: 10px }
+.reader .workflow button:first-child { min-width: 0 }
+.reader .workflow bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.reader .reader-row { display: flex; align-items: end; flex-wrap: wrap; gap: 6px }
+.reader .reader-row label { flex: 1 }
+.reader .reader-row code { width: 100% }
+.reader .source-preview, .reader dialog li { overflow-wrap: anywhere }
+.reader dialog ol { max-height: 35vh; overflow: auto }

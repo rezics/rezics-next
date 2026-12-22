@@ -1,12 +1,15 @@
 # Agents in REZICS Browser
 
-## Ask about an open page
+## Ask about open pages
 
-Open **Agents** in a regular workspace. Choose a loaded HTTPS page in the current window,
-enter a question or choose a prompt, then select **Preview text**. The built-in reader and
+Open **Agents** in a regular workspace. Choose up to four loaded HTTPS pages in the
+current window. Enter a question or choose a prompt for the last question. Use **Add
+question** for up to six questions in the same request. Select **Preview text**. The built-in reader and
 external agents use the [same page reader](../ui/agent/page.ts). Both require site access and
-a separate decision to share the excerpt. Reloading the same address changes the document
-and invalidates the preview. Neither client runs commands from an answer.
+a separate decision to share text. The reader divides its 24,000-character limit evenly
+across pages. It checks each document again before sending. Reloading even one source at
+the same address changes the document and invalidates the preview. Neither client runs
+commands from an answer.
 
 The built-in reader can use an [Ollama server](https://docs.ollama.com/faq) running on the
 same machine with a model installed. To keep inference local, disable its cloud features.
@@ -21,8 +24,21 @@ on this host. The workspace restricts requests to `http://127.0.0.1:11434` and r
 It [lists available models](https://docs.ollama.com/api/tags) only on request. A service can
 misrepresent a model or retain inputs. Use a trusted installation. After reviewing, select
 **Send to** for the displayed model. The [chat request](https://docs.ollama.com/api/chat)
-contains the question and excerpt. The response renders as plain text. Clear the result or
+contains the questions and numbered excerpts. Page locations are shown for review on the
+device. Text may itself include links and personal data. Verify source numbers in the
+answer against the preview. The response renders as plain text. Clear the result or
 leave Agents to discard it. Stop cancels an outstanding request and cannot recall sent data.
+
+### Reuse a set of questions
+
+For a comparison, start with **Compare**, add a question and choose **Check claims**.
+Choose **Save workflow**. Review the wording and give the set a name. The workspace
+keeps up to 32 named sets in plain text in the local profile. Keep private details out
+of saved questions. Vault snapshots omit these sets.
+
+Selecting a saved workflow replaces the draft questions and clears the source selection,
+preview and answer. Select pages and review again. The workflow stores no tabs,
+permissions, model choices or responses. Removing a saved set leaves open drafts intact.
 
 ## Connect an external agent
 

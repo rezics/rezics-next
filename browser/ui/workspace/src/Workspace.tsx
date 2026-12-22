@@ -181,7 +181,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
           <p className="empty">Add a server and choose how to connect to it.</p>}
       </section>}
 
-      {section === "Agents" && <Agents state={agents} tabs={tabs.tabs} />}
+      {section === "Agents" && <Agents state={agents} tabs={tabs.tabs} space={space} />}
     </main>
 
     {error && <div className="toast" role="alert">{error}

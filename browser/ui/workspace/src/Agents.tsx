@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from "lucide-react"
 import { Reader } from "./Reader"
 import { permissionFor } from "../../agent/page"
-import { errorText } from "./library"
+import { errorText, type Workspace } from "./library"
 
 type Task = {
   id: string
@@ -54,7 +54,11 @@ export function useTasks() {
   return { tasks, connected, granted, error, refresh }
 }
 
-export function Agents({ state, tabs }: { state: ReturnType<typeof useTasks>; tabs: chrome.tabs.Tab[] }) {
+export function Agents({ state, tabs, space }: {
+  state: ReturnType<typeof useTasks>
+  tabs: chrome.tabs.Tab[]
+  space: Workspace
+}) {
   const { tasks, connected, granted, error, refresh } = state
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
@@ -88,7 +92,7 @@ export function Agents({ state, tabs }: { state: ReturnType<typeof useTasks>; ta
   }
 
   return <>
-    <Reader tabs={tabs} />
+    <Reader tabs={tabs} space={space} />
     <section className="agent-panel">
     <div className="section-head">
       <h2>External agents · MCP</h2>
