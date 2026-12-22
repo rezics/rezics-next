@@ -8,6 +8,7 @@ import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import globalRead from './bootstrap-governance-read.sql';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import { resourceAuthorization } from './resource-authorization.ts';
+import { adminRoleCurrent, requireReviewedAccount, type AdminReview } from './platform-admin-review.ts';
 import suspendStatement from './suspension-update.sql';
 import probe from './operator-fence-probe.sql';
 import {
@@ -18,7 +19,7 @@ import {
   type ContinuationBinding,
 } from './committed-continuations.ts';
 
-export type SuspensionContext = AccessContext & { actor: Actor };
+export type SuspensionContext = AccessContext & { actor: Actor; adminReview?: AdminReview };
 export type SuspensionInput = { accountId: string; key: string; reason?: string; continuation?: ContinuationBinding };
 export type SuspensionValue = {
   accountId: string;
@@ -89,12 +90,12 @@ export function createSuspensionCommands(config: { pool: Pool; access: Access; c
         action: suspensionDeclaration.action,
         anchor: {
           resource: PLATFORM_RESOURCE,
-          async validate(client) {
+          async validate(client, time) {
             const global = await globalRead.run(client, {
               route: PLATFORM_RESOURCE.route,
               resource_id: PLATFORM_RESOURCE.id,
             });
-            return global?.global === true;
+            return global?.global === true && adminRoleCurrent(client, time, actor, input.accountId);
           },
         },
         context: { ...context, partition },
@@ -110,6 +111,7 @@ export function createSuspensionCommands(config: { pool: Pool; access: Access; c
           receipt: { actorAccountId: actor.accountId, kind: 'access.account.suspend', key: input.key, digest },
         },
         async (tx, { transactionId }) => {
+          await requireReviewedAccount(tx, route, input.accountId, context.adminReview);
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:suspension`, route);
           const receipt = await suspendStatement.run(tx, {
             route,

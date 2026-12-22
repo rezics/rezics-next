@@ -3,7 +3,6 @@ import type { NativeWorkflowProofPorts } from '@rezics/auth-contract';
 import type { AccessContext } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { accessClock } from './access-clock.ts';
-import { admitGroup, PlatformClosedError } from './gates/admission.ts';
 import { createAccountManagementReadAccess, createAuthDeletionHandleRead } from './management-source.ts';
 import type { OperatorTransferState, OperatorTransferStateInput } from './management-source.ts';
 import { createWorkflowApprovals, type WorkflowApprovalConfig } from './workflow-approvals.ts';
@@ -57,6 +56,7 @@ export function createAuthHostManagement(config: AuthHostManagementConfig): Auth
     async admitGroup(token, group, boundary) {
       const request = nativeContext(boundary);
       const actor = await access.authenticate(token, request);
+      const { admitGroup, PlatformClosedError } = await import('./gates/admission.ts');
       try {
         await admitGroup({
           pool,

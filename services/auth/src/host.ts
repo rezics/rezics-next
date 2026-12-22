@@ -21,6 +21,7 @@ import {
   type AuthErasureObligationPorts,
   AUTH_PAGE_OPERATION_CLIENT_ID,
   AUTH_PAGE_OPERATION_SCOPES,
+  PLATFORM_ADMIN_PROFILE,
   AUTH_READING_PREVIEW_CLIENT_ID,
   AUTH_READING_PREVIEW_SCOPES,
   credentialEffectNotAppliedStatuses,
@@ -448,6 +449,15 @@ export async function createAuthHost<Context = WorkflowContext>(options: AuthHos
             }
             await auth.internal.registerClient(authManagementClient);
             assertNotStopping();
+            if (options.trustedAccess.platformAdmin) {
+              await auth.internal.registerClient({
+                clientId: PLATFORM_ADMIN_PROFILE.client_id,
+                firstParty: true,
+                scopes: [...PLATFORM_ADMIN_PROFILE.scope],
+                mode: 'create-or-match',
+              });
+              assertNotStopping();
+            }
           } catch (error) {
             if (error instanceof Error && 'status' in error && (error.status === 400 || error.status === 401))
               throw new AuthHostConfigurationError('operation-client');

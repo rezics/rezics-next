@@ -1,0 +1,534 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { Fingerprint, History, Search, ShieldCheck } from 'lucide-react';
+import {
+  ADMIN_REPLY_BYTES,
+  PLATFORM_ADMIN_PROFILE,
+  adminReplyMatches,
+  isAdminRequest,
+  type AdminAccount,
+  type AdminChange,
+  type AdminProduct,
+  type AdminRequest,
+  type AdminResult,
+} from '@rezics/auth-contract';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ErrorAlert } from './alert';
+import { authPostBounded } from './api';
+import { AuthActions, AuthHelp, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
+import { AuthenticatorChallengeView } from './authenticator-challenge-view';
+import { AuthButton as Button, authLinkClass } from './button';
+import { AuthPage } from './frame';
+import { useInterfaceLocale } from './locale-observation';
+import { m } from './paraglide/messages.js';
+import { signInWithPasskey } from './passkeys';
+import { signInResult } from './sign-in';
+import { submitSignInFactor, type SignInChallenge } from './sign-in-transport';
+import { stepUpFailure } from './step-up';
+import './platform-admin.css';
+
+type Session = Extract<AdminResult, { operation: 'session' }>;
+type Activity = Extract<AdminResult, { operation: 'audit' }>;
+type Failure = 'verify' | 'denied' | 'unavailable' | 'stale' | 'unknown';
+type View = Session | Failure | 'loading';
+
+async function send(input: AdminRequest, signal: AbortSignal): Promise<AdminResult | Failure> {
+  if (!isAdminRequest(input)) return 'stale';
+  const result = await authPostBounded('/platform-admin', input, ADMIN_REPLY_BYTES, signal);
+  if (result.ok && adminReplyMatches(result.body, input)) return result.body;
+  if ('key' in input && (result.ok || result.status >= 500 || result.status === 401)) return 'unknown';
+  if (!result.ok && result.status === 401) return 'verify';
+  if (!result.ok && result.status === 403) return 'denied';
+  if (!result.ok && (result.status === 409 || result.status === 400)) return 'stale';
+  return 'unavailable';
+}
+
+export function PlatformAdminPage() {
+  const locale = useInterfaceLocale();
+  const [view, setView] = useState<View>('loading');
+  const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const start = () => {
+    if (active.current) return;
+    const request = new AbortController();
+    active.current = request;
+    setPending(true);
+    setMessage('');
+    return request;
+  };
+  const complete = (request: AbortController) => {
+    if (request !== active.current) return false;
+    active.current = null;
+    setPending(false);
+    return true;
+  };
+  async function session(request: AbortController) {
+    const response = await send({ operation: 'session' }, request.signal);
+    if (!complete(request)) return;
+    setChallenge(null);
+    setView(
+      typeof response === 'string'
+        ? response
+        : response.operation === 'session' && response.expiresAt > Date.now()
+          ? response
+          : 'verify',
+    );
+  }
+  function check() {
+    const request = start();
+    if (request) void session(request);
+  }
+  useEffect(() => {
+    check();
+    const retire = () => {
+      active.current?.abort();
+      active.current = null;
+    };
+    const hide = () => {
+      retire();
+      flushSync(() => {
+        setChallenge(null);
+        setMessage('');
+        setPending(false);
+        setView('verify');
+      });
+    };
+    window.addEventListener('pagehide', hide);
+    return () => {
+      retire();
+      window.removeEventListener('pagehide', hide);
+    };
+  }, []);
+  useEffect(() => {
+    if (typeof view === 'string') return;
+    const expire = () => {
+      if (Date.now() >= view.expiresAt) setView('verify');
+    };
+    const timer = setTimeout(expire, Math.max(0, view.expiresAt - Date.now()));
+    window.addEventListener('focus', expire);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', expire);
+    };
+  }, [view]);
+
+  async function signIn(factor?: { method: 'totp' | 'backup_code'; code: string }) {
+    const request = start();
+    if (!request) return;
+    try {
+      const result =
+        challenge && factor
+          ? signInResult(await submitSignInFactor(challenge, factor.method, factor.code, PLATFORM_ADMIN_PROFILE), true)
+          : await signInWithPasskey({ platformAdmin: true, isCurrent: () => active.current === request });
+      if (active.current !== request) return;
+      if (result.ok) return await session(request);
+      if (result.reason === 'second-factor') setChallenge(result.challenge);
+      else if (result.reason !== 'cancelled') {
+        if (result.reason !== 'factor-invalid' && result.reason !== 'rate-limited') setChallenge(null);
+        setMessage(stepUpFailure(result));
+      }
+    } catch {
+      if (request === active.current) setMessage(m.auth_failure_unavailable());
+    } finally {
+      complete(request);
+    }
+  }
+
+  return (
+    <AuthPage heading={m.auth_admin_heading()}>
+      <AuthTask>
+        <AuthHelp>
+          <a href="/">{m.auth_security_rezics_account()}</a>
+          <a href="/security#passkeys">{m.auth_security_passkey_add()}</a>
+          {typeof view !== 'string' && <a href="/security#authenticator">{m.auth_factor_heading()}</a>}
+        </AuthHelp>
+        {typeof view !== 'string' ? (
+          <>
+            <AuthNotice>
+              <p className="flex items-center gap-2 font-medium">
+                <ShieldCheck size={16} aria-hidden="true" />
+                {m.auth_admin_until({ time: new Date(view.expiresAt).toLocaleTimeString(locale) })}
+              </p>
+              <code dir="ltr">{view.viewerId}</code>
+            </AuthNotice>
+            <AdminWorkspace key={view.viewerId} session={view} leave={setView} />
+          </>
+        ) : view === 'loading' ? (
+          <p role="status">{m.auth_inventory_loading()}</p>
+        ) : challenge ? (
+          <AuthenticatorChallengeView
+            pending={pending}
+            message={message}
+            onSubmit={(method, code) => void signIn({ method, code })}
+            onCancel={() => {
+              setMessage('');
+              setChallenge(null);
+            }}
+          />
+        ) : (
+          <AuthTaskSection>
+            {view === 'denied' && <ErrorAlert>{m.auth_admin_denied()}</ErrorAlert>}
+            {view === 'unavailable' && <ErrorAlert>{m.auth_account_operation_unavailable()}</ErrorAlert>}
+            {view === 'unknown' && <ErrorAlert>{m.auth_inventory_unknown()}</ErrorAlert>}
+            <p>{m.auth_admin_verify()}</p>
+            {message && <ErrorAlert>{message}</ErrorAlert>}
+            <AuthActions>
+              <Button disabled={pending} aria-busy={pending} onClick={() => void signIn()}>
+                <Fingerprint aria-hidden="true" size={16} />
+                {m.auth_login_passkey()}
+              </Button>
+              {view === 'unavailable' && (
+                <Button variant="outline" disabled={pending} onClick={check}>
+                  {m.auth_route_failure_retry()}
+                </Button>
+              )}
+              <a className={authLinkClass('outline')} href="/login">
+                {m.auth_login_switch_account()}
+              </a>
+            </AuthActions>
+          </AuthTaskSection>
+        )}
+      </AuthTask>
+    </AuthPage>
+  );
+}
+
+function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: Failure) => void }) {
+  const locale = useInterfaceLocale();
+  const { viewerId } = session;
+  const [identity, setIdentity] = useState('');
+  const [account, setAccount] = useState<AdminAccount | null>(null);
+  const [review, setReview] = useState<AdminChange | null>(null);
+  const [status, setStatus] = useState<'missing' | 'stale' | 'invalid' | null>(null);
+  const [receipt, setReceipt] = useState<string | null>(null);
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const confirm = useRef<HTMLHeadingElement>(null);
+  useEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (review) confirm.current?.focus();
+  }, [review?.operation]);
+
+  async function request(input: AdminRequest) {
+    if (active.current) return;
+    if (Date.now() >= session.expiresAt) return leave('verify');
+    if (!isAdminRequest(input)) return setStatus('invalid');
+    const pendingRequest = new AbortController();
+    active.current = pendingRequest;
+    setPending(true);
+    setStatus(null);
+    if ('key' in input) setReceipt(null);
+    const result = await send(input, pendingRequest.signal);
+    if (pendingRequest !== active.current) return;
+    active.current = null;
+    setPending(false);
+    if (typeof result === 'string') {
+      if (result !== 'stale') return leave(result);
+      setAccount(null);
+      setActivity(null);
+      setReview(null);
+      setStatus(result);
+    } else if (result.operation === 'lookup') {
+      setAccount(result.account);
+      setReview(null);
+      if (!result.account) setStatus('missing');
+    } else if (result.operation === 'audit' && input.operation === 'audit') {
+      setActivity(result);
+      setTarget(input.targetId);
+    } else if (result.operation === 'changed') {
+      setReceipt(result.transactionId);
+      setAccount(null);
+      setReview(null);
+      setActivity(null);
+      setIdentity(result.accountId);
+      await request({ operation: 'lookup', viewerId, identity: result.accountId });
+    }
+  }
+
+  function lookup(value: string) {
+    if (pending) return;
+    setIdentity(value);
+    setReceipt(null);
+    setAccount(null);
+    setReview(null);
+    void request({ operation: 'lookup', viewerId, identity: value.trim() });
+  }
+  const audit = (targetId: string | null, cursor: string | null = null) =>
+    void request({ operation: 'audit', viewerId, targetId, cursor });
+  const productNames: Record<AdminProduct, string> = {
+    vault: 'Vault',
+    account_authenticator: m.auth_factor_heading(),
+    device_authorization: m.auth_admin_device(),
+  };
+  const states = {
+    active: m.auth_admin_active(),
+    suspended: m.auth_admin_suspended(),
+    deleted: m.auth_admin_deleted(),
+    pending: m.auth_admin_pending(),
+  };
+  const kinds = {
+    actor: m.auth_admin_person(),
+    automated: m.auth_admin_automated(),
+    organization: m.auth_opening_operator_organization(),
+  };
+  const selected =
+    review &&
+    ('product' in review
+      ? (review.operation === 'grant' ? m.auth_admin_grant : m.auth_admin_revoke)({
+          product: productNames[review.product],
+        })
+      : review.operation === 'suspend'
+        ? m.auth_admin_suspend()
+        : m.auth_admin_reinstate());
+
+  return (
+    <div className="platform-admin-workspace" aria-busy={pending}>
+      <AuthTaskSection>
+        <form
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            lookup(identity);
+          }}
+          className="grid gap-2"
+        >
+          <Field>
+            <FieldLabel htmlFor="admin-account">{m.auth_admin_identity()}</FieldLabel>
+            <div className="flex gap-2">
+              <Input
+                id="admin-account"
+                value={identity}
+                maxLength={65}
+                autoComplete="off"
+                spellCheck={false}
+                required
+                disabled={pending}
+                onChange={(event) => {
+                  setIdentity(event.target.value);
+                  setAccount(null);
+                  setReview(null);
+                  setReceipt(null);
+                  setStatus(null);
+                }}
+              />
+              <Button type="submit" disabled={pending || !identity.trim()}>
+                <Search size={16} aria-hidden="true" />
+                {m.auth_admin_lookup()}
+              </Button>
+            </div>
+          </Field>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-self-start"
+            disabled={pending}
+            onClick={() => lookup(viewerId)}
+          >
+            {m.auth_admin_self()}
+          </Button>
+        </form>
+        {status && (
+          <ErrorAlert>
+            {status === 'missing'
+              ? m.auth_admin_missing()
+              : status === 'stale'
+                ? m.auth_account_delete_review_changed()
+                : m.auth_admin_identity()}
+          </ErrorAlert>
+        )}
+        {receipt && (
+          <AuthNotice role="status">
+            <p>{m.auth_admin_saved()}</p>
+            <code dir="ltr">{receipt}</code>
+          </AuthNotice>
+        )}
+        {pending && <p role="status">{m.auth_inventory_loading()}</p>}
+        {account && (
+          <>
+            <AuthNotice>
+              <h2>
+                {account.handle && <bdi>@{account.handle} · </bdi>}
+                {kinds[account.kind]}
+              </h2>
+              <code dir="ltr">{account.accountId}</code>
+              <p>
+                {states[account.state]}
+                {account.fenced && <> · {m.auth_admin_fenced()}</>}
+                {account.governor && <> · {m.auth_admin_governor()}</>}
+              </p>
+            </AuthNotice>
+            {review ? (
+              <form
+                className="grid gap-3 rounded-lg border p-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!pending && (!('reason' in review) || review.reason.trim()))
+                    void request({
+                      ...review,
+                      accountId: account.accountId,
+                      revision: account.revision,
+                      viewerId,
+                      key: crypto.randomUUID(),
+                    });
+                }}
+              >
+                <h2 ref={confirm} tabIndex={-1}>
+                  {selected}
+                </h2>
+                <p>
+                  {'product' in review
+                    ? m.auth_admin_direct()
+                    : review.operation === 'suspend'
+                      ? m.auth_admin_suspend_notice()
+                      : m.auth_admin_reinstate_notice()}
+                </p>
+                {'reason' in review && (
+                  <Field>
+                    <FieldLabel htmlFor="admin-reason">{m.auth_admin_reason()}</FieldLabel>
+                    <Textarea
+                      id="admin-reason"
+                      value={review.reason}
+                      disabled={pending}
+                      maxLength={500}
+                      required
+                      onChange={(event) => setReview({ ...review, reason: event.target.value })}
+                    />
+                  </Field>
+                )}
+                <AuthActions>
+                  <Button
+                    type="submit"
+                    disabled={pending || ('reason' in review && !review.reason.trim())}
+                    aria-busy={pending}
+                  >
+                    {m.auth_admin_confirm()}
+                  </Button>
+                  <Button variant="outline" disabled={pending} onClick={() => setReview(null)}>
+                    {m.auth_inventory_cancel()}
+                  </Button>
+                </AuthActions>
+              </form>
+            ) : (
+              <>
+                <h2>{m.auth_admin_grants()}</h2>
+                <ul className="platform-admin-rows">
+                  {(Object.keys(productNames) as AdminProduct[]).map((product) => {
+                    const granted = account.grants[product];
+                    const available = granted
+                      ? product !== 'account_authenticator'
+                      : account.kind === 'actor' && account.state === 'active' && !account.fenced;
+                    return (
+                      <li key={product}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-medium">{productNames[product]}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {granted ? m.auth_admin_granted() : m.auth_admin_absent()}
+                            </p>
+                          </div>
+                          {available && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={pending}
+                              onClick={() => setReview({ operation: granted ? 'revoke' : 'grant', product })}
+                            >
+                              {(granted ? m.auth_admin_revoke : m.auth_admin_grant)({ product: productNames[product] })}
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <AuthActions>
+                  {account.accountId !== viewerId &&
+                    !account.governor &&
+                    account.state === 'active' &&
+                    !account.fenced && (
+                      <Button
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => setReview({ operation: 'suspend', reason: '' })}
+                      >
+                        {m.auth_admin_suspend()}
+                      </Button>
+                    )}
+                  {account.accountId !== viewerId && account.state === 'suspended' && account.fenced && (
+                    <Button
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => setReview({ operation: 'reinstate', reason: '' })}
+                    >
+                      {m.auth_admin_reinstate()}
+                    </Button>
+                  )}
+                  <Button variant="outline" disabled={pending} onClick={() => audit(account.accountId)}>
+                    {m.auth_admin_account_log()}
+                  </Button>
+                </AuthActions>
+              </>
+            )}
+          </>
+        )}
+      </AuthTaskSection>
+      <AuthTaskSection>
+        <h2 className="flex items-center gap-2">
+          <History size={18} aria-hidden="true" />
+          {m.auth_admin_log()}
+        </h2>
+        <AuthActions>
+          <Button variant="outline" size="sm" disabled={pending || !!review} onClick={() => audit(null)}>
+            {m.auth_admin_all()}
+          </Button>
+          {activity?.next && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pending || !!review}
+              onClick={() => audit(target, activity.next)}
+            >
+              {m.auth_inventory_next()}
+            </Button>
+          )}
+        </AuthActions>
+        {activity && target && <code dir="ltr">{target}</code>}
+        {activity && !activity.items.length && <p role="status">{m.auth_admin_empty()}</p>}
+        <ol className="platform-admin-rows text-sm">
+          {activity?.items.map((item, index) => (
+            <li key={index}>
+              <time dateTime={item.at} className="text-muted-foreground">
+                {new Date(item.at).toLocaleString(locale)}
+              </time>
+              <p className="font-medium">
+                <bdi>
+                  {item.action} · {item.result}
+                </bdi>
+              </p>
+              <code dir="ltr">
+                {item.actorId} → {item.targetId}
+              </code>
+              {item.permissions.length > 0 && (
+                <code dir="ltr">
+                  {item.permissions.join(', ')}
+                  {item.omitted > 0 && ` +${item.omitted}`}
+                </code>
+              )}
+            </li>
+          ))}
+        </ol>
+      </AuthTaskSection>
+    </div>
+  );
+}

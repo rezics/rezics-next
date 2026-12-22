@@ -1,3 +1,4 @@
+import { ACTION_CONTRACT, actionManifest } from './action-manifest.ts';
 import { composeRatingDependencies } from '../src/composition/rating.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -38,4 +39,5 @@ if (import.meta.main) {
   const contract = await kernelContract();
   await mkdir(dirname(CONTRACT), { recursive: true });
   await writeFile(CONTRACT, contract);
+  await writeFile(ACTION_CONTRACT, actionManifest(contract));
 }

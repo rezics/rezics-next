@@ -11,6 +11,7 @@ import {
   CONSENT_PAGE_MAX_SCOPES,
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_READING_PREVIEW_CLIENT_ID,
+  PLATFORM_ADMIN_PROFILE,
   AUTH_READING_PREVIEW_SCOPES,
   validConnectReadingPreview,
   AUTH_MANAGEMENT_SCOPES,
@@ -28,12 +29,13 @@ import {
   type CredentialEffectApprovalResponse,
   type CredentialEffectApplyResponse,
 } from '@rezics/auth-contract';
+import { platformAdminRequest } from './platform-admin.ts';
 import { securityId, securityDisplay, securityPasskey } from './security-response-bounds.ts';
 import { AuthRestoreAdmissionError, requireRestoredAuthAdmission } from './restore-admission.ts';
 import { configureClientLabel, scrubMetadataConfigurationPage } from './metadata-scrub.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { emitAuthDiagnostic } from './diagnostics.ts';
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { betterAuth } from 'better-auth';
 import { runWithTransaction } from '@better-auth/core/context';
@@ -73,6 +75,7 @@ import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
 import { accountData } from './account-data.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
 import { normalizeConsentRequestedScopes, parseConsentRequestedScopes, projectConsentPage } from './consent-page.ts';
+import { browserAccounts } from './browser-accounts.ts';
 import { signInPage, type SignInPageViewer } from './signin-page.ts';
 import { isRecoveryPageStage, observeRecoveryViewer, recoveryPage } from './recovery-page.ts';
 import {
@@ -592,6 +595,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (
       clientId === WEBSITE_CLIENT_ID ||
       clientId === VAULT_WEB_CLIENT_ID ||
+      (clientId === AUTH_READING_PREVIEW_CLIENT_ID && !trustedAccess.readConnectReadingPreview) ||
       (clientId === 'rezics-vault-grantor' && options.installedWebClients?.vault === false) ||
       isDeveloperClientId(clientId)
     )
@@ -609,6 +613,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   async function allowed(accountId: string, selected: Binding): Promise<Client> {
     if (
       selected.scopes.includes('media:complete') ||
+      (selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
+        (!trustedAccess.platformAdmin ||
+          selected.opening ||
+          (selected.method !== undefined && selected.method !== 'pop' && selected.method !== 'pop otp mfa') ||
+          !sameScopeSet(selected.scopes, PLATFORM_ADMIN_PROFILE.scope))) ||
       (selected.clientId === AUTH_READING_PREVIEW_CLIENT_ID &&
         (selected.opening ||
           selected.method === 'private_key_jwt' ||
@@ -835,6 +844,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 )
                   throw new Denied();
                 const method = selected.method ?? 'pwd';
+                if (
+                  selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
+                  method !== 'pop' &&
+                  method !== 'pop otp mfa'
+                )
+                  throw new Denied();
                 // A device exchange carries a verified source session, rather than a new primary ceremony.
                 if (!selected.deviceEvidence && (method === 'pwd' || method === 'pop')) {
                   const attempt = selected.primaryAttempt;
@@ -1076,7 +1091,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if ((await activeActor(human.account_id)).automated || human.amr.includes('operator')) throw new Denied();
     return human;
   }
-  async function readAccountIdentity(headers: Headers, includeActivity = false) {
+  async function readAccountIdentity(headers: Headers, includeActivity = false, deadline = Date.now() + 3000) {
     const initial = await humanProof(headers);
     const currentClient = async () => {
       const admitted = await database.query<{ first_party: boolean }>(
@@ -1111,9 +1126,23 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         isInteractiveAuthenticationMethods(human.amr)
           ? await securityActivityPending(database, human.account_id)
           : null;
+      // Private navigation hint for this human only. No admin session or token is created.
+      const governor =
+        unreviewed !== null &&
+        !!trustedAccess.platformAdmin &&
+        (await trustedAccess
+          .platformAdmin({
+            human,
+            deadline,
+            request: { operation: 'discover', viewerId: human.account_id },
+          })
+          .then(
+            (result) => result.operation === 'discover' && result.viewerId === human.account_id,
+            () => false,
+          ));
       if ((await currentClient()) !== firstParty) throw new Denied();
       same(human, await humanProof(headers));
-      return includeActivity ? { ...identity, unreviewed } : identity;
+      return includeActivity ? { ...identity, unreviewed, ...(governor && { governor: true }) } : identity;
     });
   }
   async function readSecurityInventory<T>(
@@ -1168,6 +1197,33 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       (human.amr[0] === 'pwd' || human.amr[0] === 'pop') && human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0])
     );
   }
+  async function revokeAllSessions(headers: Headers, reviewedSessionId: string) {
+    const human = await humanProof(headers);
+    if (proofSources.get(human)!.id !== reviewedSessionId) throw new Denied(409);
+    if (!interactiveSecuritySession(human)) throw new StepUpRequired();
+    freshAuthentication(human);
+    // The Access floor retires live tokens first. A login established at a newer
+    // epoch during cleanup belongs to a different sign-in and must survive.
+    await website.invalidateReviewedSession(reviewedSessionId, human.account_id, human.authn_epoch);
+    await withIssuance(human.client_id, () =>
+      withConsent(human.account_id, human.client_id, async (connection) => {
+        await connection.query('SELECT auth_assert_session_capacity($1,true)', [human.account_id]);
+        await connection.query('DELETE FROM session WHERE "userId"=$1 AND "authnEpoch"<=$2', [
+          human.account_id,
+          human.authn_epoch,
+        ]);
+      }),
+    );
+    const { authCookies } = await getContext();
+    return json(
+      {},
+      200,
+      [authCookies.sessionToken, authCookies.sessionData, authCookies.dontRememberToken].map((cookie) =>
+        serializeCookie(cookie.name, '', { ...cookie.attributes, maxAge: 0 }),
+      ),
+    );
+  }
+
   async function revokeOtherSessions(headers: Headers, reviewedSessionId: string): Promise<number> {
     const initial = await humanProof(headers);
     if (proofSources.get(initial)!.id !== reviewedSessionId) throw new Denied(409);
@@ -1585,6 +1641,96 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       query: { disableCookieCache: true, disableRefresh: true },
     });
   }
+  const accounts = browserAccounts(options.issuer, options.secret);
+
+  async function chooseAccount(headers: Headers, body: Record<string, unknown>) {
+    fields(body, ['action', 'current', 'target']);
+    if (headers.has('authorization')) throw new Denied(403);
+    const { authCookies } = await getContext();
+    const token = authCookies.sessionToken;
+    const session = await presentedSession(headers);
+    const current = session?.session.id ?? null;
+    const saved = await accounts.read(headers);
+    const active = async (entry: (typeof saved)[number]) => {
+      const selected = new Headers({ cookie: entry.cookie });
+      try {
+        const proof = await humanProof(selected);
+        if (
+          proofSources.get(proof)?.id !== entry.id ||
+          !isInteractiveDeviceSource(proof) ||
+          !(await clientFor(proof.client_id)).first_party
+        )
+          return;
+        return { id: entry.id, ...(await readNativeAccountIdentity(database, proof.account_id)) };
+      } catch (error) {
+        if (error instanceof Denied && (error.status === 401 || error.status === 403)) return;
+        throw error;
+      }
+    };
+    if (body.action === 'list') {
+      if (session) {
+        const proof = await humanProof(headers);
+        if (
+          !isInteractiveDeviceSource(proof) ||
+          proofSources.get(proof)?.id !== current ||
+          !(await clientFor(proof.client_id)).first_party
+        )
+          throw new Denied(403);
+      }
+      const others = [];
+      for (const entry of saved) {
+        if (entry.id === current) continue;
+        const item = await active(entry);
+        if (item && item.account_id !== session?.session.userId) others.push(item);
+      }
+      return json({ current, account: session?.session.userId ?? null, others });
+    }
+    if (body.current !== current) throw new Denied(409);
+    const remaining = saved.filter((item) => item.id !== current && item.id !== body.target);
+    if (body.action === 'forget') {
+      const entry = saved.find((item) => item.id === body.target && item.id !== current);
+      if (!entry) throw new Denied(409);
+      const identity = await active(entry);
+      if (identity)
+        await database.query('DELETE FROM session WHERE id=$1 AND "userId"=$2', [entry.id, identity.account_id]);
+      return json({}, 200, [await accounts.write(saved.filter((item) => item.id !== entry.id))]);
+    }
+    if (session) {
+      const cookie = accounts.pair(headers, token.name);
+      const proof = await humanProof(headers);
+      if (
+        !cookie ||
+        !isInteractiveDeviceSource(proof) ||
+        proofSources.get(proof)?.id !== current ||
+        !(await clientFor(proof.client_id)).first_party
+      )
+        throw new Denied(403);
+      remaining.unshift({ id: session.session.id, cookie });
+    }
+    if (body.action === 'add' && session && body.target === undefined) {
+      // Move the login, leaving no active session for a later credential submission to replace.
+      const retained = [];
+      for (const entry of remaining) {
+        if (entry.id === current || (await active(entry))) retained.push(entry);
+      }
+      if (retained.length > accounts.capacity) throw new Denied(409);
+      return json({}, 200, [
+        await accounts.write(retained),
+        serializeCookie(token.name, '', { ...token.attributes, maxAge: 0 }),
+        serializeCookie(authCookies.sessionData.name, '', { ...authCookies.sessionData.attributes, maxAge: 0 }),
+      ]);
+    }
+    const selected = saved.find((entry) => entry.id === body.target && entry.id !== current);
+    if (body.action !== 'select' || !selected || !(await active(selected))) throw new Denied(409);
+    const value = selected.cookie.slice(token.name.length + 1);
+    if (!selected.cookie.startsWith(token.name + '=') || !value) throw new Denied(409);
+    return json({}, 200, [
+      await accounts.write(remaining),
+      serializeCookie(token.name, decodeURIComponent(value), token.attributes),
+      serializeCookie(authCookies.sessionData.name, '', { ...authCookies.sessionData.attributes, maxAge: 0 }),
+    ]);
+  }
+
   async function replacePreviousSession(previous: Awaited<ReturnType<typeof presentedSession>>, response: Response) {
     if (!previous || response.status !== 200) return response;
     const headers = new Headers({
@@ -3043,6 +3189,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       };
       const deadline = Date.now() + 3000;
       try {
+        if (url.pathname === '/platform-admin')
+          return platformAdminRequest(service, trustedAccess.platformAdmin, request, deadline);
         if (url.pathname.startsWith('/connect/') || url.pathname === '/developer/apps') {
           const path = url.pathname;
           const directory = path === '/connect/apps' && request.method === 'GET';
@@ -3231,6 +3379,23 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const protocol = await website.handler(request, deadline);
         if (protocol) return protocol;
         if (url.origin !== options.issuer || (url.search && !inventoryRead && !consentRead)) throw new Denied(400);
+        if (url.pathname === '/internal/vault/session') {
+          const key = options.vaultSessionSecret;
+          if (request.method !== 'POST' || !key || !options.installedWebClients?.vault) throw new Denied(404);
+          const expected = Buffer.from('Bearer ' + key);
+          const supplied = Buffer.from(request.headers.get('authorization') ?? '');
+          if (
+            !/^[a-zA-Z0-9_-]{43}$/.test(key) ||
+            supplied.length !== expected.length ||
+            !timingSafeEqual(supplied, expected) ||
+            request.headers.has('cookie')
+          )
+            throw new Denied(401);
+          const body = await bodyOf(request);
+          fields(body, ['account', 'session']);
+          if (!(await website.vaultSession(text(body.account), text(body.session)))) throw new Denied(403);
+          return new Response(null, { status: 204, headers: { 'cache-control': 'private, no-store' } });
+        }
         if (identityRead || activityRead || activityReview || exportRead) {
           if (
             request.method !== 'POST' ||
@@ -3243,7 +3408,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (identityRead) {
             const home = body.activity === true;
             fields(body, home ? ['activity'] : []);
-            return respond(await readAccountIdentity(request.headers, home));
+            return respond(await readAccountIdentity(request.headers, home, deadline));
           }
           fields(
             body,
@@ -3295,7 +3460,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               ? recoveryPage(stage, (await getContext()).password.config, viewer)
               : signInPage(body.query as string, options.issuer, viewer);
           if (!page) throw new Denied(400);
-          return respond(page);
+          const response = respond(page);
+          if (signInPageRead && (viewer.kind === 'signed-in' || accounts.present(request.headers)))
+            response.headers.set('X-Rezics-Account-Chooser', '1');
+          return response;
         }
         if (securityRead) {
           if (request.method !== 'GET' || request.headers.has('authorization')) throw new Denied(403);
@@ -3475,6 +3643,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               '/signout',
               '/sessions/revoke',
               '/sessions/revoke-others',
+              '/sessions/revoke-all',
+              '/signin/accounts',
             ].includes(url.pathname)) ||
           request.method !== 'POST'
         )
@@ -3529,6 +3699,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return await handleAuthenticatorSettings(url.pathname, request.headers, body, deadline);
         if (url.pathname === '/signin/authenticator')
           return await completeAuthenticatorSignIn(request.headers, body, deadline);
+        if (url.pathname === '/signin/accounts') return await chooseAccount(request.headers, body);
+        if (url.pathname === '/sessions/revoke-all') {
+          if (request.headers.has('authorization')) throw new Denied(403);
+          fields(body, ['current_session_id']);
+          return await revokeAllSessions(request.headers, text(body.current_session_id));
+        }
         if (url.pathname === '/sessions/revoke-others') {
           if (request.headers.has('authorization')) throw new Denied(403);
           fields(body, ['current_session_id']);
@@ -3931,6 +4107,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         }
         if (url.pathname === '/signin') {
           fields(body, ['email', 'account_id', 'password', 'client_id', 'scope']);
+          if (body.client_id === PLATFORM_ADMIN_PROFILE.client_id) throw new Denied();
           const previous = await presentedSession(request.headers);
           let response: Response;
           if (body.account_id !== undefined) {
@@ -3978,7 +4155,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             headers: request.headers,
             query: { disableCookieCache: true, disableRefresh: true },
           });
-          if (!native || native.session.clientId === AUTH_READING_PREVIEW_CLIENT_ID) throw new Denied();
+          if (
+            !native ||
+            native.session.clientId === AUTH_READING_PREVIEW_CLIENT_ID ||
+            native.session.clientId === PLATFORM_ADMIN_PROFILE.client_id
+          )
+            throw new Denied();
           return await withIssuance(native.session.clientId, async () => {
             const proof = await sessionProof(request.headers);
             const client = await clientFor(proof.client_id);

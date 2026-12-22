@@ -420,9 +420,90 @@ test('Vault exchanges its own code for an account identity without Website or AP
     ]);
     expect(consent.rows).toEqual([{ scopes: ['openid'] }]);
 
+    const check = (session: unknown, key = f.vaultSessionSecret) =>
+      fetch(f.issuer + '/internal/vault/session', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+        body: JSON.stringify({ account: id, session }),
+      });
+    expect(typeof payload.sid).toBe('string');
+    expect((await check(payload.sid, 'invalid')).status).toBe(401);
+    expect((await check(payload.sid)).status).toBe(204);
+    await f.pool.query('DELETE FROM session WHERE id=$1', [payload.sid]);
+    expect((await check(payload.sid)).status).toBe(403);
+
     await f.restart({ vault: false, website: true });
+    expect((await check(payload.sid)).status).toBe(404);
     expect((await f.authorization(cookie, params).response()).status).toBe(400);
   } finally {
     await f.restart();
   }
+});
+
+test('the chooser swaps retained logins without issuing sessions or reviving a revoked selection', async () => {
+  const alice = await f.login();
+  const bob = await f.login();
+  const choose = (cookie: string, action: string, current?: string, target?: string) =>
+    fetch(f.issuer + '/signin/accounts', {
+      method: 'POST',
+      headers: { origin: f.issuer, cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ action, current, target }),
+    });
+  const cookies = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0])
+      .join('; ');
+  const first = await (await choose(alice.cookie, 'list')).json();
+  expect(first.account).toBe(alice.id);
+  const retained = await choose(alice.cookie, 'add', first.current);
+  expect(retained.status).toBe(200);
+  const saved = retained.headers
+    .getSetCookie()
+    .find((cookie) => cookie.startsWith('rezics-accounts='))!
+    .split(';')[0];
+  const switched = bob.cookie + '; ' + saved;
+  const list = await (await choose(switched, 'list')).json();
+  expect(list.account).toBe(bob.id);
+  expect(list.others).toEqual([{ account_id: alice.id, email: alice.id + '@example.test', id: first.current }]);
+  expect((await choose(switched, 'select', first.current, first.current)).status).toBe(409);
+  const selected = await choose(switched, 'select', list.current, first.current);
+  expect(selected.status).toBe(200);
+  const active = cookies(selected);
+  expect(await (await choose(active, 'list')).json()).toEqual({
+    current: first.current,
+    account: alice.id,
+    others: [{ id: list.current, account_id: bob.id, email: bob.id + '@example.test' }],
+  });
+  expect((await choose(active, 'forget', first.current, list.current)).status).toBe(200);
+  expect((await choose(active, 'select', first.current, list.current)).status).toBe(409);
+  expect((await (await choose(active, 'list')).json()).others).toEqual([]);
+});
+
+test('sign out everywhere retires only the reviewed account and its Website refresh authority', async () => {
+  const security = managementOperationProfile('security');
+  await f.service.internal.registerClient({ clientId: security.client_id, firstParty: true, scopes: security.scope });
+  const owner = await f.login();
+  const active = await f.sessionCookie(owner.id, security);
+  const other = await f.login();
+  const prior = await f.issue(owner.cookie);
+  const current = await f.issue(active);
+  const separate = await f.issue(other.cookie);
+  const epoch = f.accounts.get(owner.id)!.authnEpoch;
+  const revoke = (session: unknown) =>
+    fetch(f.issuer + '/sessions/revoke-all', {
+      method: 'POST',
+      headers: { origin: f.issuer, cookie: active, 'content-type': 'application/json' },
+      body: JSON.stringify({ current_session_id: session }),
+    });
+  expect((await revoke(decodeJwt(prior.id_token).sid)).status).toBe(409);
+  expect(f.accounts.get(owner.id)!.authnEpoch).toBe(epoch);
+  const result = await revoke(decodeJwt(current.id_token).sid);
+  expect(result.status).toBe(200);
+  expect(result.headers.getSetCookie().some((cookie) => /Max-Age=0/i.test(cookie))).toBe(true);
+  expect(f.accounts.get(owner.id)!.authnEpoch).toBeGreaterThan(epoch);
+  expect((await f.pool.query('SELECT id FROM session WHERE "userId"=$1', [owner.id])).rowCount).toBe(0);
+  expect((await f.refresh(current.refresh_token)).status).toBe(400);
+  expect((await f.refresh(prior.refresh_token)).status).toBe(400);
+  expect((await f.refresh(separate.refresh_token)).status).toBe(200);
 });

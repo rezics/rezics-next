@@ -3,7 +3,7 @@ import { Elysia } from 'elysia';
 import * as oidc from 'openid-client';
 import { Pool } from 'pg';
 import { EncryptJWT, jwtDecrypt } from 'jose';
-import { generation, hosted, requireGeneration } from './access.ts';
+import { approvalBinding, generation, hosted, requireApproval, requireGeneration } from './access.ts';
 import { pairingForm, pairingResult } from './pairing-page.ts';
 import { Query, requireThat } from './store.ts';
 import { delegatedAccount } from './takeover.ts';
@@ -32,7 +32,7 @@ type SessionRow = {
   owner_generation: string | null;
 };
 
-export async function authenticate(request: Request) {
+export async function authenticate(request: Request, checkSession = true) {
   const bearer = /^Bearer ([a-zA-Z0-9_-]{43})$/.exec(request.headers.get('authorization') ?? '');
   const device = deviceId(request);
   if (!bearer || !validDevice(device)) return null;
@@ -49,7 +49,7 @@ export async function authenticate(request: Request) {
   // checks the same owner and the live delegation again under a shared lock.
   if (row.delegation) requireThat(row.owner, 403);
   await Promise.all([
-    requireGeneration(row.account, row.generation),
+    requireApproval(row.account, row.generation, checkSession),
     row.owner && requireGeneration(row.owner, row.owner_generation),
   ]);
   return { ...row, device };
@@ -57,7 +57,7 @@ export async function authenticate(request: Request) {
 
 async function approve(account: string, code: string, grant: string) {
   // A revoke and re-grant between the Web check and this request must not authorize an old browser.
-  await requireGeneration(account, grant);
+  await requireApproval(account, grant);
   const result = await pool.query(
     'UPDATE vault_pairing SET account=$1,generation=$3 WHERE challenge=$2 AND expires>now() AND account IS NULL',
     [account, digest(code), grant],
@@ -75,7 +75,7 @@ async function redeem(device: string, ticket: string, delegation?: string) {
   if (!approved.account) return { pending: true };
   const owner = delegation ? await delegatedAccount(lookup, delegation, approved.account, device) : null;
   const [, ownerGrant] = await Promise.all([
-    requireGeneration(approved.account, approved.generation),
+    requireApproval(approved.account, approved.generation),
     owner ? generation(owner) : null,
   ]);
   // Revocation deletes the delegation. Lock it through issuance and consume
@@ -287,29 +287,34 @@ const start = async (request: Request) => {
   return { ticket, code, url };
 };
 
+function websiteApproval(request: Request, body: unknown) {
+  const site = hosted();
+  const auth = request.headers.get('authorization') ?? '';
+  requireThat(
+    site && timingSafeEqual(Buffer.from(digest(auth)), Buffer.from(digest('Bearer ' + site.pairingSecret))),
+    403,
+  );
+  const input = body as { account?: unknown; generation?: unknown; session?: unknown };
+  requireThat(typeof input?.account === 'string' && input.account && input.account.length <= 512, 403);
+  return { account: input.account, binding: approvalBinding(input.generation, input.session) };
+}
+
 export const identityRoutes = new Elysia({ name: 'vault-identity' })
   .post('/v1/login/start', ({ request }) => start(request))
   .post('/v1/login/approve', async ({ request, body }) => {
-    const input = body as { code?: unknown; account?: unknown; action?: unknown; generation?: unknown };
-    const site = hosted();
-    if (site) {
-      const auth = request.headers.get('authorization') ?? '';
-      if (
-        !timingSafeEqual(Buffer.from(digest(auth)), Buffer.from(digest('Bearer ' + site.pairingSecret))) ||
-        !input ||
-        typeof input.account !== 'string' ||
-        !input.account ||
-        input.account.length > 512 ||
-        typeof input.generation !== 'string' ||
-        !input.generation ||
-        input.generation.length > 512 ||
-        typeof input.code !== 'string' ||
-        !/^[A-F0-9]{12}$/.test(input.code)
-      )
-        return reject();
-      return (await approve(input.account, input.code, input.generation)) ? { approved: true } : reject();
-    }
-    return browserApproval(request, input);
+    const input = body as { code?: unknown; action?: unknown };
+    if (!hosted()) return browserApproval(request, input);
+    const { account, binding } = websiteApproval(request, body);
+    if (typeof input.code !== 'string' || !/^[A-F0-9]{12}$/.test(input.code)) return reject();
+    return (await approve(account, input.code, binding)) ? { approved: true } : reject();
+  })
+  .post('/v1/login/disconnect', async ({ request, body }) => {
+    const { account, binding } = websiteApproval(request, body);
+    // A racing redemption deletes the ticket and inserts the session together.
+    // Use a new statement snapshot after waiting on that delete.
+    await pool.query('DELETE FROM vault_pairing WHERE account=$1 AND generation=$2', [account, binding]);
+    await pool.query('DELETE FROM vault_sessions WHERE account=$1 AND generation=$2', [account, binding]);
+    return { signedOut: true };
   })
   .get('/v1/login/approve', async () => {
     if (hosted()) return reject(404);

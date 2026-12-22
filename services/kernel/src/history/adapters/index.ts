@@ -1,5 +1,5 @@
 /**
- * The native adapter barrel: the only adapter entry the process composition imports.
+ * Full native adapter entry. Account imports the command-only subset from command-history.ts.
  */
 export {
   identityHistoryCommand,

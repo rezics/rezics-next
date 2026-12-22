@@ -68,7 +68,7 @@ function url(p: Profile, name: Target) {
   return 'https://' + (name === 'account-web' ? 'auth.' : '') + p.domain;
 }
 
-export async function live(p: Profile, c: Candidate) {
+export async function live(p: Profile, c: Candidate & { configRevision?: string }) {
   if ('worker' in targets[c.component]) {
     const response = await fetch(url(p, c.component) + '/.well-known/rezics-build', {
       signal: AbortSignal.timeout(6000),
@@ -83,10 +83,10 @@ export async function live(p: Profile, c: Candidate) {
     ...docker(p),
     'inspect',
     '--format',
-    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}}',
+    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}',
     project(p) + '-' + c.component,
   ]);
-  return result === image(c) + ' running healthy';
+  return result === image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision);
 }
 
 function projection(p: Profile, account: Candidate) {

@@ -4,7 +4,7 @@ For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
 Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /,
-/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /data, /connect/authorize and
+/login, /signup, /consent, /device, /recovery, /privacy-contact, /security, /developers, /apps, /activity, /admin, /data, /connect/authorize and
 /step-up. Each page contains the REZICS
 brand header and a localized heading.
 Paraglide supplies the eight launch locales.
@@ -183,7 +183,7 @@ checks remain on their owning flows. An uncertain result is never presented as d
 Whole-call home cost: rendering, task navigation and language changes make zero home requests. Mount, explicit Retry
 or persisted `pageshow` makes one `POST /account-identity` with `{activity:true}`. The shared `privateAuthRead` races a single
 five-second deadline through headers and body even if transport ignores abort; timeout becomes unavailable with Retry.
-The receiver bounds the successful DTO to the native contract's 1,597 UTF-8 bytes before parsing and passes that same
+The receiver bounds the successful DTO to 1,613 UTF-8 bytes including the optional governor link hint and passes that same
 effective read signal through body consumption.
 `pagehide` synchronously clears private data and aborts the old generation; source replacement makes one fresh read.
 Late results cannot restore identity or focus. There is no polling, automatic retry, inventory fan-out, command prepare,
@@ -193,6 +193,36 @@ without navigation or authentication.
 The local guide has phone/desktop and light/dark stories for current identity, missing email, loading, signed-out,
 denied, unavailable and current-read replacement. The mounted language chooser updates all guide copy without a reload
 or a required preference write. Native/browser and integrated acceptance remain controller-owned.
+
+## Platform administration
+
+1. Sign in as a [platform governor](../../services/kernel/src/access/README.md#platform-administration).
+   If you need a passkey, open **Security → Passkeys** at `/security#passkeys`, choose **Add a passkey**
+   and complete your device's verification. Keep a separate recovery method available.
+2. Choose **Platform administration** in the signed-in panel on Account Home or open `/admin` on the
+   same origin. Verify with the governor's passkey and complete any configured authenticator challenge.
+   Check the governor ID and expiry shown above the controls. Verification lasts five minutes.
+3. Choose **My account** or enter the complete account ID or current `@handle`. Check the account ID and state before selecting
+   an action. Each change requires separate confirmation. Suspension and restoration require a private
+   reason or case reference. Suspension blocks sign-in and invalidates existing sessions. Restoration
+   allows a new sign-in without reactivating old sessions. Governors cannot suspend themselves or other
+   governors here.
+4. **Direct product access** shows individual grants. Vault and Device authorization can be granted or
+   revoked. **Allow Authenticator app** enables setup at `/security#authenticator`. It leaves enrollment to
+   the account holder. This page cannot withdraw that grant and strand an enrolled account.
+5. Choose **Account activity** for the selected target or **Latest activity across all accounts** for the
+   staff feed. Each row shows local time, command, disposition, operator ID → target ID and any recorded
+   permissions. Page forward in batches of up to 20. Reasons and credentials stay private.
+
+If a change is unconfirmed, verify again, review the current account and check activity before considering
+another change. A new lookup shows current state only. Refusal clears the workspace. Losing a role or session
+prevents further access even if the link or an earlier review is still visible.
+
+Home requests its own optional `governor: true` hint as part of the existing identity response.
+The page sends private JSON to `POST /platform-admin`. No selection, reason, credential or cursor enters the
+URL or browser storage. One bounded request checks the session. Each lookup, audit page or confirmed
+mutation sends one request, with one fresh lookup after a confirmed mutation. Each call uses the existing
+five-second transport and 64 KiB reply limit. The page never polls or resubmits a change automatically.
 
 ## Sign-in
 
@@ -219,6 +249,14 @@ authority, and a bounded same-origin continuation. A signed-in visitor sees the 
 and can continue or open the existing sign-in form to switch accounts. A `prompt=login` continuation requires an
 interactive sign-in. The projection is advice only; `/authorize` and `/signin` still evaluate the current native
 session and request when used.
+
+**Add an account** retains the current login on a trusted browser and starts an empty sign-in
+form. Up to four retained accounts can appear alongside the active account. Selecting one always
+returns to review. Signing out a saved account revokes its original session. Continue rechecks the
+displayed account and destination before leaving the chooser. Vault's explicit account switch
+opens this chooser, while forced authentication and third-party prompts keep their credential checks.
+Security → Sessions offers **Sign out everywhere** after a fresh review. This ends the reviewed
+account's active sessions and hosted Vault access. Other accounts and offline copies survive.
 
 The page read accepts 4,096 UTF-8 query bytes and returns at most 16 KiB: two fixed method flags, at most one current
 viewer and one same-origin continuation, with one exact user-key identity read. It sends no credential inventory
@@ -1644,7 +1682,7 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`, `/data`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/device`, `/developers`, `/apps`, `/activity`, `/admin`, `/data`,
 `/connect/authorize`, `/recovery`, `/privacy-contact`,
 `/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset
@@ -1657,7 +1695,9 @@ the issuer origin. Production does not set `AUTH_ORIGIN`.
 
 Static frames make no service calls. Development forwarding streams without buffering: one Auth request per
 forwarded request. Auth pages make no kernel calls. Sign-in reads `POST /signin/page` once on entry/BFCache return
-or explicit Retry/Review. Switching adds no read; review never retries authentication. Password sign-in adds one
+or explicit Retry/Review and again before continuing as a displayed account. A browser with a
+current or retained login also reads `POST /signin/accounts` on chooser entry. Selecting, adding
+or signing out a saved login sends one command there and returns to review. A review never retries authentication. Password sign-in adds one
 `POST /signin` and navigation; passkey sign-in adds two Auth requests and navigation. No preparation token enters
 submission. Recovery and step-up each make one Auth request per submit. Successful sign-up makes one browser
 `POST /signup` and one browser `POST /signin`.

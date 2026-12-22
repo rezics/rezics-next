@@ -76,6 +76,7 @@ export const text = {
   switchServer: 'Use another server',
   hostedHelp:
     'Connect this browser to sync encrypted items with your signed-in account. Your Vault master password stays on this device.',
+  hostedAccount: 'Manage or switch REZICS account',
   hostedWelcome: 'Choose a separate Vault master password to protect this device, or open your synced profile below.',
   checkAccount: 'Checking your account…',
   connectFailed: 'Couldn’t confirm this browser. Try connecting again.',

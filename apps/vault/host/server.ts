@@ -1,12 +1,12 @@
 /** Official hosted entry point. The offline app and self-hosted Sync need no REZICS deployment. */
 import { join } from 'node:path';
 import * as oidc from 'openid-client';
-import { pairingPage, accessPage } from './pairing.tsx';
+import { pairingPage, accessPage, accountPage } from './pairing.tsx';
 
-function origin(name: string, internal = false) {
+function origin(name: string, internal?: string) {
   const value = process.env[name];
   const url = new URL(value ?? '');
-  if (url.origin !== value || !(url.protocol === 'https:' || (internal && value === 'http://platform:8080')))
+  if (url.origin !== value || !(url.protocol === 'https:' || (!!internal && value === internal)))
     throw Error('Expected a bare origin for ' + name);
   return url.origin;
 }
@@ -20,10 +20,12 @@ function secret(name: string) {
 const website = origin('VAULT_ORIGIN');
 const sync = origin('VAULT_SYNC_ORIGIN');
 const issuer = origin('AUTH_ISSUER');
-const access = origin('VAULT_ACCESS_ORIGIN', true);
+const access = origin('VAULT_ACCESS_ORIGIN', 'http://platform:8080');
+const sessionOrigin = origin('VAULT_SESSION_ORIGIN', 'http://account-api:8083');
+const sessionSecret = secret('VAULT_SESSION_SECRET');
 const accessSecret = secret('VAULT_ACCESS_SECRET');
 const pairingSecret = secret('VAULT_PAIRING_SECRET');
-if (accessSecret === pairingSecret || new Set([website, sync, issuer]).size !== 3)
+if (new Set([sessionSecret, accessSecret, pairingSecret]).size !== 3 || new Set([website, sync, issuer]).size !== 3)
   throw Error('Isolate Vault origins and keys');
 const callback = website + '/auth/callback';
 const jwk = JSON.parse(process.env.VAULT_CLIENT_KEY ?? '{}') as JsonWebKey & { kid?: string };
@@ -71,8 +73,15 @@ const denied = () => new Response(null, { status: 403, headers });
 
 // One process. Restarts require sign-in again, never device re-enrollment.
 // Evict the oldest ephemeral records rather than retaining abandoned login attempts.
-type Login = { verifier: string; nonce: string; state: string; pair: boolean };
-type Session = { account: string; csrf: string; generation: string };
+type Login = { verifier: string; nonce: string; state: string; pair: boolean; manage: boolean };
+type Session = {
+  account: string;
+  csrf: string;
+  generation: string;
+  session: string;
+  closing?: boolean;
+  approval?: Promise<Response>;
+};
 function records<T>(name: string, seconds: number) {
   const values = new Map<string, { expires: number; data: T }>();
   const cookie = '__Host-vault-' + name;
@@ -84,6 +93,9 @@ function records<T>(name: string, seconds: number) {
       if (!entry) return;
       if (consume || entry.expires <= Date.now()) values.delete(token);
       if (entry.expires > Date.now()) return entry.data;
+    },
+    clear(response: Response) {
+      response.headers.append('Set-Cookie', cookie + '=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
     },
     set(response: Response, data: T) {
       if (values.size >= 4096) values.delete(values.keys().next().value!);
@@ -99,8 +111,17 @@ function records<T>(name: string, seconds: number) {
 }
 const logins = records<Login>('login', 600);
 const sessions = records<Session>('session', 900);
+const signedOut = '__Host-vault-signed-out';
 
-async function login(pair: boolean, choose: boolean) {
+function rememberLogout(response: Response, value: boolean) {
+  // A preference only. Visiting Vault again must not silently undo a deliberate sign-out.
+  response.headers.append(
+    'Set-Cookie',
+    signedOut + (value ? '=1' : '=') + '; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=' + (value ? 2592000 : 0),
+  );
+}
+
+async function login(pair: boolean, choose: boolean, manage = false) {
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
@@ -118,7 +139,7 @@ async function login(pair: boolean, choose: boolean) {
     url.pathname = '/login';
     url.searchParams.set('prompt', 'select_account');
   }
-  return logins.set(redirect(url.href), { verifier, state, nonce, pair });
+  return logins.set(redirect(url.href), { verifier, state, nonce, pair, manage });
 }
 
 function post(url: string, token: string, data: object) {
@@ -140,10 +161,21 @@ async function generation(account: string) {
   return generation;
 }
 
+async function live(account: string, session: string) {
+  const response = await post(sessionOrigin + '/internal/vault/session', sessionSecret, { account, session });
+  if (response.status === 403) return false;
+  if (response.status !== 204) throw Error('Account unavailable');
+  return true;
+}
+
 async function complete(request: Request, query: string) {
+  // A late redirect must not consume another attempt or replace a signed-in browser.
+  if (sessions.read(request) || logins.read(request)?.state !== new URLSearchParams(query).get('state'))
+    return accessPage(400);
   const pending = logins.read(request, true);
   if (!pending) return accessPage(400);
   let account: string | undefined;
+  let sid: unknown;
   const config = await client();
   try {
     const tokens = await oidc.authorizationCodeGrant(config, new URL(callback + query), {
@@ -153,38 +185,79 @@ async function complete(request: Request, query: string) {
       idTokenExpected: true,
     });
     account = tokens.claims()?.sub;
+    sid = tokens.claims()?.sid;
   } catch {
     return accessPage(400);
   }
-  if (!account) return accessPage(400);
-  sessions.read(request, true);
-  const current = await generation(account);
+  if (!account || typeof sid !== 'string' || !sid || sid.length > 256) return accessPage(400);
+  const [current, valid] = await Promise.all([generation(account), live(account, sid)]);
+  if (!valid) return accessPage(400, pending.pair);
   if (!current) return accessPage(403, pending.pair);
-  const session = { account, generation: current, csrf: oidc.randomState() };
-  return sessions.set(redirect(pending.pair ? '/auth/vault' : '/'), session);
+  const session = { account, session: sid, generation: current, csrf: oidc.randomState() };
+  const response = sessions.set(
+    redirect(pending.pair ? '/auth/vault' : pending.manage ? '/auth/account' : '/'),
+    session,
+  );
+  rememberLogout(response, false);
+  return response;
 }
 
-async function pair(request: Request, session: Session) {
-  const { account, csrf } = session;
-  const page = (outcome: Parameters<typeof pairingPage>[0]['outcome']) =>
-    pairingPage({ account, csrf, origin: sync, outcome });
-  if (request.method === 'GET') return page('form');
+function approval({ account, session, generation }: Session) {
+  return { account, session, generation };
+}
+
+async function submit(request: Request, session: Session, path: string, resumePair: boolean) {
   if (
     request.headers.get('origin') !== website ||
     request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
   )
     return denied();
   const values = new URLSearchParams(await request.text());
-  if (values.getAll('csrf_token').length !== 1 || values.get('csrf_token') !== csrf) return denied();
+  if (
+    values.getAll('csrf_token').length !== 1 ||
+    values.get('csrf_token') !== session.csrf ||
+    sessions.read(request) !== session ||
+    session.closing
+  )
+    return denied();
+  if (path === '/auth/vault') {
+    if (session.approval) return denied();
+    session.approval = approve(request, session, values);
+    try {
+      return await session.approval;
+    } finally {
+      session.approval = undefined;
+    }
+  }
+  // Stop admitting approvals before revoking pending tickets and connected devices.
+  session.closing = true;
+  try {
+    await session.approval;
+    const result = await post(sync + '/v1/login/disconnect', pairingSecret, approval(session));
+    if (!result.ok || ((await result.json()) as { signedOut?: boolean }).signedOut !== true) return accessPage(503);
+    sessions.read(request, true);
+    logins.read(request, true);
+    const response = path === '/auth/switch' ? await login(resumePair, true) : accountPage(issuer);
+    if (path !== '/auth/switch') logins.clear(response);
+    sessions.clear(response);
+    rememberLogout(response, true);
+    return response;
+  } finally {
+    session.closing = false;
+  }
+}
+
+async function approve(request: Request, session: Session, values: URLSearchParams) {
+  const page = (outcome: Parameters<typeof pairingPage>[0]['outcome']) =>
+    pairingPage({ account: session.account, csrf: session.csrf, origin: sync, outcome });
   const raw = values.get('code') ?? '';
   if (values.getAll('code').length !== 1 || raw.length > 32 || !/^[0-9a-f](?:[ -]*[0-9a-f]){11}$/i.test(raw.trim()))
     return page({ status: 400, error: 'Enter the 12 characters shown in Vault.' });
   const code = raw.replace(/[ -]/g, '').toUpperCase();
   try {
     const response = await post(sync + '/v1/login/approve', pairingSecret, {
-      account,
+      ...approval(session),
       code,
-      generation: session.generation,
     });
     if (response.ok && ((await response.json()) as { approved?: boolean }).approved === true)
       return request.headers.get('accept') === 'application/json'
@@ -209,27 +282,44 @@ export async function handle(request: Request) {
   const { pathname: path, search, searchParams } = new URL(request.url);
   const pairing = path === '/auth/vault';
   const viewer = path === '/auth/session';
-  if (request.method !== 'GET' && !(pairing && request.method === 'POST')) return new Response(null, { status: 405 });
+  const choose = path === '/auth/switch';
+  const account = path === '/auth/account';
+  const logout = path === '/auth/sign-out';
+  if (!(request.method === 'GET' && !logout) && !((pairing || choose || logout) && request.method === 'POST'))
+    return new Response(null, { status: 405 });
   if (path === '/health') return new Response('ok');
   if (path === '/auth/style.css') return new Response(Bun.file(join(dist, style!)), { headers });
   if (path === '/auth/callback') return complete(request, search);
-  if (path === '/auth/switch') return login(searchParams.get('pair') === '1', true);
+  const resumePair = searchParams.get('pair') === '1';
   const shell = path === '/' || path === '/index.html';
-  if (!shell && !pairing && !viewer && path !== '/sw.js' && !assets.has(path))
+  if (!shell && !pairing && !viewer && !choose && !account && !logout && path !== '/sw.js' && !assets.has(path))
     return new Response(null, { status: 404 });
   const session = sessions.read(request);
   if (!session) {
     if (request.method === 'POST') return accessPage(400);
-    return shell || pairing ? login(pairing, false) : denied();
+    if (choose) return login(resumePair, true);
+    if (!shell && !pairing && !account) return denied();
+    if (new Bun.CookieMap(request.headers.get('cookie') ?? '').get(signedOut) === '1')
+      return accountPage(issuer, undefined, pairing);
+    return login(pairing, false, account);
   }
-  // One grant decision per shell or pairing action. Cached static dependencies carry no account data.
-  if ((shell || pairing || viewer) && (await generation(session.account)) !== session.generation) {
-    sessions.read(request, true);
-    return accessPage(403, pairing);
+  // Sign-out can still disconnect a login when Access or Account is unavailable.
+  if (request.method === 'POST' && (logout || choose)) return submit(request, session, path, resumePair);
+  if (shell || pairing || viewer || account || choose) {
+    const [grant, valid] = await Promise.all([generation(session.account), live(session.account, session.session)]);
+    if (session.closing || sessions.read(request) !== session) return denied();
+    if (!valid || grant !== session.generation) {
+      sessions.read(request, true);
+      return accessPage(valid ? 403 : 400, pairing);
+    }
   }
+  if (account || choose) return accountPage(issuer, session, resumePair);
   // Never embed account-specific tokens in the offline shell or service worker cache.
   if (viewer) return Response.json({ account: session.account, csrf: session.csrf }, { headers });
-  if (pairing) return pair(request, session);
+  if (pairing) {
+    if (request.method === 'POST') return submit(request, session, path, false);
+    return pairingPage({ account: session.account, csrf: session.csrf, origin: sync, outcome: 'form' });
+  }
   if (shell)
     return new Response(html, {
       headers: {

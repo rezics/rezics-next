@@ -131,7 +131,7 @@ export function openApiSourceFingerprint(kernelDirectory = directory, repository
           resolve(kernelDirectory, file),
         ] as const,
     ),
-    ...['scripts/openapi.ts', 'test/support/receipt-keys.ts']
+    ...['scripts/openapi.ts', 'scripts/action-manifest.ts', 'test/support/receipt-keys.ts']
       .filter((file) => existsSync(resolve(kernelDirectory, file)))
       .map(
         (file) =>
@@ -407,23 +407,30 @@ function reusableDatabaseUrl(migrations: string): { container: string; url: stri
   });
 }
 
+function contractDigest(): string | undefined {
+  const files = ['openapi', 'actions'].map((name) => resolve(repository, 'contracts/' + name + '.json'));
+  if (!files.every((file) => existsSync(file))) return;
+  const hash = createHash('sha256');
+  for (const file of files) hash.update(readFileSync(file)).update('\0');
+  return hash.digest('hex');
+}
+
 function generateOpenApiIfNeeded(): boolean {
   const sources = openApiSourceFingerprint();
-  const contract = resolve(repository, 'contracts/openapi.json');
   const statePath = resolve(repository, '.temp', `kernel-openapi-${checkoutKey()}.json`);
   const state = readJson<OpenApiCacheState>(statePath);
-  const output = existsSync(contract) ? digest(readFileSync(contract)) : undefined;
+  const output = contractDigest();
   if (openApiCacheMatches(state, sources, output)) return false;
   return true;
 }
 
 function recordOpenApiGeneration(): void {
-  const contract = resolve(repository, 'contracts/openapi.json');
-  const output = readFileSync(contract);
+  const output = contractDigest();
+  if (!output) throw new Error('Kernel contracts were not emitted');
   writeJson(resolve(repository, '.temp', `kernel-openapi-${checkoutKey()}.json`), {
     version: 1,
     sources: openApiSourceFingerprint(),
-    output: digest(output),
+    output,
   } satisfies OpenApiCacheState);
 }
 

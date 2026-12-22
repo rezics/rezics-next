@@ -26,7 +26,7 @@ const advice = (account: string | null = 'a', required = false, href = '/securit
     : { kind: 'signed-out' },
   continuation: { href, requires_sign_in: required },
 });
-async function setup(initial = advice(), query = '?return_to=%2Fsecurity', supported = true) {
+async function setup(initial = advice(), query = '?return_to=%2Fsecurity', supported = true, chooser = false) {
   initializeDocumentLocale('en');
   window.history.replaceState(null, '', `/login${query}`);
   for (const spy of [
@@ -62,7 +62,8 @@ async function setup(initial = advice(), query = '?return_to=%2Fsecurity', suppo
     if (path !== '/signin/page') return transport(path, init);
     const response = Promise.withResolvers<Response>();
     reads.push({ body: JSON.parse(String(init?.body)), resolve: response.resolve });
-    if (reads.length === 1) response.resolve(Response.json(initial));
+    if (reads.length === 1)
+      response.resolve(Response.json(initial, { headers: chooser ? { 'X-Rezics-Account-Chooser': '1' } : {} }));
     return response.promise;
   }) as typeof fetch;
   const parent = createRootRoute();
@@ -176,12 +177,13 @@ test.each(['a', 'b', null, 'unavailable'])(
       expect(button(p.host, 'Try loading sign-in again')).toBeDefined();
     } else if (viewer) {
       await p.click('Continue');
+      await flush(() => p.reads.at(-1)!.resolve(Response.json(advice(viewer))));
       expect(p.assign).toHaveBeenCalledWith('/security');
     }
   },
 );
 
-test('review invalidates the old control, preserves exact native return encoding and does not chain reads', async () => {
+test('review invalidates the old control and Continue rechecks the viewer with the exact native return encoding', async () => {
   const href = '/authorize?scope=&scope=openid%20profile&state=%2f&state=';
   const p = await setup(advice('a', false, href), '?scope=&scope=openid%20profile&state=%2f&state=');
   const oldContinue = button(p.host, 'Continue')!;
@@ -197,9 +199,13 @@ test('review invalidates the old control, preserves exact native return encoding
   await flush(() => p.reads[1]!.resolve(Response.json(advice('b', false, href))));
   expect(p.host.textContent).not.toContain('a@example.test');
   await p.click('Continue');
+  await flush(() => p.reads[2]!.resolve(Response.json(advice('a', false, href))));
+  expect(p.assign).not.toHaveBeenCalled();
+  expect(p.host.textContent).toContain('a@example.test');
+  await p.click('Continue');
+  await flush(() => p.reads[3]!.resolve(Response.json(advice('a', false, href))));
   expect(p.assign).toHaveBeenCalledWith(href);
   expect(p.calls).toHaveLength(0);
-  expect(p.reads).toHaveLength(2);
 });
 
 test('late reviewed advice is retired by pagehide; restoration observes before exposing private controls', async () => {
@@ -314,4 +320,26 @@ test('login advice cannot substitute a different book in a reading preview retur
   expect(button(p.host, 'Continue')).toBeUndefined();
   expect(p.host.textContent).not.toContain('a@example.test');
   expect(p.assign).not.toHaveBeenCalled();
+});
+
+test('a saved account selection replaces credentials and requires review before continuing', async () => {
+  const p = await setup(advice(), '?return_to=%2Fsecurity', true, true);
+  expect(p.calls[0]?.path).toBe('/signin/accounts');
+  await flush(() =>
+    p.calls[0]!.resolve(
+      Response.json({
+        current: 'first',
+        account: 'a',
+        others: [{ id: 'second', account_id: 'b', email: 'b@example.test' }],
+      }),
+    ),
+  );
+  await p.click('b@example.test');
+  expect(p.calls[1]?.body).toEqual({ action: 'select', current: 'first', target: 'second' });
+  await flush(() => p.calls[1]!.resolve(Response.json({})));
+  await flush(() => p.reads[1]!.resolve(Response.json(advice('b'))));
+  expect(p.assign).not.toHaveBeenCalled();
+  expect(p.host.textContent).toContain('b@example.test');
+  expect(p.host.textContent).not.toContain('a@example.test');
+  expect(button(p.host, 'Continue')).toBeDefined();
 });

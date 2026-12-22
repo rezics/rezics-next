@@ -8,7 +8,7 @@ test('a provider rollback cannot strand an installed client or publish a neighbo
   const oldAuth = { ...auth, provides: ['oidc:1', 'account-pages:1'] };
   expect(() => plan({ 'account-api': oldAuth, platform: prior }, sync)).toThrow('vault-sync requires vault-session:1');
   expect(() => plan({ 'account-api': auth, platform: prior, 'vault-sync': sync }, oldAuth)).toThrow(
-    'vault-sync requires vault-session:1',
+    'predates Platform isolation',
   );
   const prepared = { ...prior, provides: [...prior.provides, 'vault-access:2'] };
   const upgraded = { ...sync, requires: ['vault-access:2'] };
@@ -22,4 +22,11 @@ test('a provider rollback cannot strand an installed client or publish a neighbo
   expect(() =>
     plan({ 'account-api': auth, platform: prepared, 'vault-sync': sync }, { ...sync, dataFormat: 2 }),
   ).toThrow('Persistent format');
+});
+
+test('a healthy provider does not make a pre-revocation Sync rollback safe', () => {
+  const platform = { ...candidate('platform', 'current', '1', 'platform'), configRevision: '1' };
+  const auth = { ...candidate('account-api', 'current', '2', 'auth'), configRevision: '1' };
+  const oldSync = { ...candidate('vault-sync', 'prior', '3', 'sync'), requires: ['vault-access:1'] };
+  expect(() => plan({ platform, 'account-api': auth }, oldSync)).toThrow('predates Platform isolation');
 });

@@ -1,7 +1,7 @@
 /**
  * The application entry: the single public surface for this module.
  */
-export { historyComposition, installHistoryComposition } from './composition.ts';
+export { historyComposition, installCommandHistory, installHistoryComposition } from './composition.ts';
 export {
   installLibraryBulkReceiptDispositionPort,
   settleLibraryBulkReceiptDisposition,

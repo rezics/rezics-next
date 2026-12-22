@@ -11,9 +11,10 @@ import fenceSource from './committed-continuation-fence-source.sql';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import fenceClear from './lifecycle-fence-clear.sql';
 import { resourceAuthorization } from './resource-authorization.ts';
+import { adminRoleCurrent, requireReviewedAccount, type AdminReview } from './platform-admin-review.ts';
 import reinstateStatement from './reinstatement-update.sql';
 
-export type ReinstatementContext = AccessContext & { actor: Actor };
+export type ReinstatementContext = AccessContext & { actor: Actor; adminReview?: AdminReview };
 export type ReinstatementInput = { accountId: string; key: string; reason?: string };
 export type ReinstatementValue = {
   accountId: string;
@@ -95,12 +96,12 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
         action: reinstatementDeclaration.action,
         anchor: {
           resource: PLATFORM_RESOURCE,
-          async validate(client) {
+          async validate(client, time) {
             const global = await globalRead.run(client, {
               route: PLATFORM_RESOURCE.route,
               resource_id: PLATFORM_RESOURCE.id,
             });
-            return global?.global === true;
+            return global?.global === true && adminRoleCurrent(client, time, actor);
           },
         },
         context: { ...context, partition },
@@ -116,6 +117,7 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
           receipt: { actorAccountId: actor.accountId, kind: 'access.account.reinstate', key: input.key, digest },
         },
         async (tx, { transactionId }) => {
+          await requireReviewedAccount(tx, route, input.accountId, context.adminReview);
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:reinstatement`, route);
           const restored = await reinstateStatement.run(tx, {
             route,

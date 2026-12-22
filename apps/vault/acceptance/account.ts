@@ -6,10 +6,13 @@ const origin = 'https://vault.example.org';
 const sync = 'https://sync.example.org';
 const account = randomUUID();
 const access = 'http://platform:8080';
+const sessionOrigin = 'http://account-api:8083';
+const sid = randomUUID();
 const issuerKeys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const clientKey = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
 const secret = () => randomBytes(32).toString('base64url');
 const relay = secret(),
+  sessionKey = secret(),
   accessKey = secret();
 Object.assign(process.env, {
   AUTH_ISSUER: issuer,
@@ -19,9 +22,13 @@ Object.assign(process.env, {
   VAULT_PAIRING_SECRET: relay,
   VAULT_ACCESS_ORIGIN: access,
   VAULT_ACCESS_SECRET: accessKey,
+  VAULT_SESSION_ORIGIN: sessionOrigin,
+  VAULT_SESSION_SECRET: sessionKey,
 });
 let grant = '',
   nonce = '',
+  live = true,
+  disconnects = 0,
   approvals = 0;
 const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url');
 globalThis.fetch = Object.assign(
@@ -47,7 +54,7 @@ globalThis.fetch = Object.assign(
         const data =
           encode({ alg: 'ES256', kid: 'issuer' }) +
           '.' +
-          encode({ iss: issuer, aud: 'rezics-vault-web', sub: account, nonce, iat: now, exp: now + 300 });
+          encode({ iss: issuer, aud: 'rezics-vault-web', sub: account, sid, nonce, iat: now, exp: now + 300 });
         const signature = sign('sha256', Buffer.from(data), { key: issuerKeys.privateKey, dsaEncoding: 'ieee-p1363' });
         return Response.json({
           id_token: data + '.' + signature.toString('base64url'),
@@ -55,13 +62,22 @@ globalThis.fetch = Object.assign(
           token_type: 'Bearer',
         });
       }
+      case sessionOrigin + '/internal/vault/session':
+        assert.equal(req.headers.get('authorization'), 'Bearer ' + sessionKey);
+        assert.deepEqual(await req.json(), { account, session: sid });
+        return new Response(null, { status: live ? 204 : 403 });
+      case sync + '/v1/login/disconnect':
+        assert.equal(req.headers.get('authorization'), 'Bearer ' + relay);
+        assert.deepEqual(await req.json(), { account, generation: grant, session: sid });
+        disconnects++;
+        return Response.json({ signedOut: true });
       case access + '/internal/vault/access':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + accessKey);
         assert.deepEqual(await req.json(), { account });
         return grant ? Response.json({ generation: grant }) : new Response(null, { status: 403 });
       case sync + '/v1/login/approve':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + relay);
-        assert.deepEqual(await req.json(), { account, code: 'ABCD0123EFFF', generation: grant });
+        assert.deepEqual(await req.json(), { account, code: 'ABCD0123EFFF', generation: grant, session: sid });
         approvals++;
         return Response.json({ approved: true });
       default:
@@ -73,7 +89,7 @@ globalThis.fetch = Object.assign(
 const { handle } = await import('../host/server.ts');
 const visit = (path: string, cookie = '', body?: URLSearchParams) =>
   handle(new Request(origin + path, { headers: { cookie, origin }, ...(body ? { method: 'POST', body } : {}) }));
-const cookie = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]!;
+const cookie = (response: Response) => response.headers.getSetCookie()[0]!.split(';')[0]!;
 async function login() {
   const start = await visit('/auth/vault');
   const auth = new URL(start.headers.get('location')!);
@@ -92,7 +108,7 @@ assert.equal(signed.headers.get('location'), '/auth/vault');
 const session = cookie(signed);
 const form = await visit('/auth/vault', session);
 const html = await form.text();
-assert.ok(html.includes(account) && !html.includes(relay));
+assert.ok(html.includes(account) && !html.includes(relay) && !html.includes(sid));
 const body = new URLSearchParams({ code: 'abcd 0123-Efff' });
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
 body.set('csrf_token', /name="csrf_token" value="([^"]+)"/.exec(html)![1]!);
@@ -117,4 +133,35 @@ const otherSession = cookie(await login());
 grant = secret();
 assert.equal((await visit('/auth/session', otherSession)).status, 403);
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
+assert.equal(approvals, 2);
+
+// Different native login, stale tab and explicit product sign-out all retire old forms.
+const fresh = cookie(await login());
+assert.equal((await visit('/auth/vault', fresh, body)).status, 403);
+assert.equal((await visit('/auth/sign-out', fresh, body)).status, 403);
+assert.equal(disconnects, 0);
+const { csrf } = (await (await visit('/auth/session', fresh)).json()) as { csrf: string };
+const switchForm = new URLSearchParams({ csrf_token: csrf });
+assert.equal((await visit('/auth/switch', fresh)).status, 200);
+const switched = await visit('/auth/switch?pair=1', fresh, switchForm);
+const choice = new URL(switched.headers.get('location')!);
+assert.equal(choice.pathname, '/login');
+assert.equal(choice.searchParams.get('prompt'), 'select_account');
+assert.equal((await visit('/auth/session', fresh)).status, 403);
+assert.equal(disconnects, 1);
+const browser = cookie(await login());
+const viewerNow = (await (await visit('/auth/session', browser)).json()) as { csrf: string };
+const end = await visit('/auth/sign-out', browser, new URLSearchParams({ csrf_token: viewerNow.csrf }));
+assert.match(await end.text(), /Signed out of Vault/);
+assert.equal(disconnects, 2);
+const marker = end.headers
+  .getSetCookie()
+  .find((c) => c.startsWith('__Host-vault-signed-out=1'))!
+  .split(';')[0];
+assert.match(await (await visit('/', marker)).text(), /Sign in to Vault/);
+assert.equal((await visit('/auth/session', browser)).status, 403);
+const expired = cookie(await login());
+live = false;
+assert.equal((await visit('/auth/session', expired)).status, 400);
+assert.equal((await login()).status, 400);
 assert.equal(approvals, 2);

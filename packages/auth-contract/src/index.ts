@@ -27,6 +27,7 @@ import type { ReadNativeCreationContext } from './native-creation-context.ts';
 export type * from './native-creation-context.ts';
 export type * from './auth-erasure-obligations.ts';
 export * from './management';
+export * from './platform-admin.ts';
 
 /** The confidential first-party Website registration. */
 export const WEBSITE_CLIENT_ID = 'rezics-website';
@@ -278,6 +279,7 @@ interface SharedAccessPorts
     Partial<AuthReceivingClosurePorts>,
     Partial<EmailChangeAccessPorts> {
   authenticator?: AuthenticatorAccess;
+  platformAdmin?: import('./platform-admin.ts').PlatformAdmin;
   /** Private attribution only, resolved before creating a new private copy. */
   readNativeCreationContext?: ReadNativeCreationContext;
   /** Private mechanical consumer only; never current user disclosure or authority. */

@@ -1,11 +1,14 @@
 import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from './problem-error.ts';
-import { RELEASE_LIMITS } from '@rezics/definitions';
 import { parseStrictJson } from './strict-json.ts';
 
 export const DEFAULT_BODY_LIMIT = 1_048_576;
 export function MAX_BODY_LIMIT() {
-  return memoizedValue(MAX_BODY_LIMIT, () => RELEASE_LIMITS.bytes + 65_536);
+  return memoizedValue(MAX_BODY_LIMIT, () => {
+    // The private Platform listener only parses bounded JSON and has no Definitions routes.
+    const { RELEASE_LIMITS } = require('@rezics/definitions') as typeof import('@rezics/definitions');
+    return RELEASE_LIMITS.bytes + 65_536;
+  });
 }
 // The owner-private native archive consumer accepts a capped 34 MiB document as base64 JSON.
 export function MAX_HTTP_BODY_LIMIT() {
