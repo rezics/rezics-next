@@ -134,7 +134,7 @@ await fixture(
       for (const version of copies) {
         assert.match(version, /^rezics-vault-[a-zA-Z0-9-]+\.json$/);
         const data = second.adb('exec-out', 'cat', folder + '/' + version);
-        assert.equal(JSON.parse(data).format, 'rezics-vault-v1');
+        assert.equal(JSON.parse(data).format, 'rezics-vault-v2');
         assert.ok(![secret, title, pass].some((value) => data.includes(value)));
       }
       await click(phone, 'Turn off automatic backups');

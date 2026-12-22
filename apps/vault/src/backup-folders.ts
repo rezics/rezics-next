@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { writeBrowserBackup, writeNativeBackup } from './download';
 
 type Directory = FileSystemDirectoryHandle & {
   queryPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
@@ -17,7 +18,7 @@ export type BackupFolders = {
   read(): Promise<Plan | undefined>;
   forget?(): Promise<void>;
   save(previous: Plan | undefined, next?: Plan): Promise<void>;
-  write(plan: Plan, archive: string, name: string): Promise<void>;
+  write(plan: Plan, archive: AsyncIterable<string>, name: string): Promise<void>;
 };
 
 function native(device: string): BackupFolders {
@@ -41,7 +42,7 @@ function native(device: string): BackupFolders {
       });
     },
     write(plan, archive, name) {
-      return invoke('vault_write_backup', { device, expected: JSON.stringify(plan), archive, name });
+      return writeNativeBackup(archive, [device, JSON.stringify(plan), name]);
     },
   };
 }
@@ -67,7 +68,7 @@ async function preferences<T>(mode: IDBTransactionMode, request: (store: IDBObje
   }
 }
 
-async function writeBrowser(plan: Plan, archive: string, name: string) {
+async function writeBrowser(plan: Plan, archive: AsyncIterable<string>, name: string) {
   const folder = plan.folder.handle;
   // A background alarm must never ask the user for access. Reselecting a folder is an explicit action.
   if (!folder || (await folder.queryPermission({ mode: 'readwrite' })) !== 'granted')
@@ -79,14 +80,9 @@ async function writeBrowser(plan: Plan, archive: string, name: string) {
     if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
   }
   const file = await folder.getFileHandle(name, { create: true });
-  let stream: FileSystemWritableFileStream | undefined;
   try {
-    stream = await file.createWritable();
-    await stream.write(archive);
-    await stream.close();
-    if ((await (await file.getFile()).text()) !== archive) throw Error('Incomplete backup.');
+    await writeBrowserBackup(file, archive);
   } catch (error) {
-    await stream?.abort().catch(() => {});
     // Some browsers expose an empty placeholder before the transactional stream closes.
     const empty = await file.getFile().then(
       (f) => f.size === 0,
