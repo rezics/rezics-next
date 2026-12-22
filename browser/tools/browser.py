@@ -37,20 +37,22 @@ def git(path, *args):
     return run("git", *args, cwd=path, capture=True).strip()
 
 
+def changes(patch):
+    data = patch.read_text()
+    paths = re.findall(r"^diff --git a/(\S+) b/(\S+)$", data, re.M)
+    if not paths or len(paths) != len(re.findall(r"^diff --git ", data, re.M)):
+        raise ValueError(f"Expected simple Chromium source paths in {patch}")
+    for pair in paths:
+        for path in pair:
+            if not re.fullmatch(r"[\w./+-]+", path) or path.startswith("/") or ".." in path.split("/"):
+                raise ValueError(f"Unsafe source path: {path}")
+    return paths
+
+
 def tree_files():
-    files = set()
     if not PATCHES:
         raise ValueError("No Chromium patches")
-    for patch in PATCHES:
-        changes = re.findall(r"^diff --git a/(\S+) b/(\S+)$", patch.read_text(), re.M)
-        if not changes:
-            raise ValueError(f"Empty patch: {patch}")
-        for old, new in changes:
-            for path in (old, new):
-                if not re.fullmatch(r"[\w./+-]+", path) or path.startswith("/") or ".." in path.split("/"):
-                    raise ValueError(f"Unsafe source path: {path}")
-            files.add(old)
-    return sorted(files)
+    return sorted({old for patch in PATCHES for old, _ in changes(patch)})
 
 
 def apply(src, patches=PATCHES, reverse=False):
@@ -123,6 +125,24 @@ def revert(src):
         raise RuntimeError("Refusing to replace local Chromium edits")
 
 
+def refresh_plan(previous, current):
+    # Replaying a header can invalidate thousands of object files. Keep an
+    # unchanged patch in place if it commutes with every earlier change.
+    before = {p.name: p for p in previous}
+    after = {p.name: p for p in current}
+    touched = set()
+    replay = set()
+    for name in sorted(before.keys() | after.keys()):
+        old, new = before.get(name), after.get(name)
+        files = {path for p in (old, new) if p for pair in changes(p) for path in pair}
+        if old and new and touched.isdisjoint(files) and old.read_bytes() == new.read_bytes():
+            continue
+        replay.add(name)
+        touched.update(files)
+    return ([p for p in reversed(previous) if p.name in replay],
+            [p for p in current if p.name in replay])
+
+
 def install(src):
     stage = src.parent / ".rezics-patches"
     if not stage.exists():
@@ -130,18 +150,12 @@ def install(src):
         stage.mkdir()
     elif signature(src) != (stage / "signature").read_text():
         raise RuntimeError("Chromium edits differ from the installed series. Preserve and review them first.")
-    # Preserve timestamps of unchanged inputs on large incremental builds.
-    previous = sorted(stage.glob("*.patch"))
-    shared = 0
-    for prior, patch in zip(previous, PATCHES):
-        if prior.name != patch.name or prior.read_bytes() != patch.read_bytes():
-            break
-        shared += 1
+    remove, add = refresh_plan(sorted(stage.glob("*.patch")), PATCHES)
     try:
-        for prior in reversed(previous[shared:]):
+        for prior in remove:
             apply(src, [prior], reverse=True)
             prior.unlink()
-        for patch in PATCHES[shared:]:
+        for patch in add:
             apply(src, [patch])
             shutil.copyfile(patch, stage / patch.name)
     finally:

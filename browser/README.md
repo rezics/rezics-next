@@ -120,7 +120,9 @@ and their installer metadata are outside this archive flow.
   requests from websites.
 - `python3 browser/tools/browser.py patch` refreshes the installed patch set after a sync.
   `unpatch` restores the prior upstream base. Both refuse to discard edits. Export intentional edits before
-  updating. The generated directory `chrome/browser/resources/rezics` belongs to the component packager.
+  updating. On the same upstream revision, a refresh replays changed patches and later patches that
+  touch their files, including indirect overlaps. Independent patches keep their timestamps.
+  The generated directory `chrome/browser/resources/rezics` belongs to the component packager.
 - `python3 browser/tools/updates/check.py` discovers [Stable updates](docs/updates.md).
   The [workflow](../.github/workflows/chromium-stable.yml) proposes new pins and tracks blocked upgrades.
   It does not publish binaries or install updates on users' machines.
