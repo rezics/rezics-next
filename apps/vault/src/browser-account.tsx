@@ -63,12 +63,20 @@ export function BrowserAccount({ next }: { next: () => void }) {
       <section className="grid gap-3 border-t pt-5">
         <h2 className="font-semibold">Passwords and credentials</h2>
         <p>
-          Use Vault locally or approve encrypted sync with this account. Signing out of the website leaves paired
-          devices connected. Disconnect this device in Vault settings.
+          Use Vault offline or approve sync with this account. Disconnect this device in Vault settings.
+          Signing out of Vault Web ends sync for devices approved through that login. Local copies stay on the device.
         </p>
         <Button variant="outline" onClick={next}>
           Open Vault and sync settings
         </Button>
+        {account && (
+          <Button
+            variant="ghost"
+            onClick={() => window.open('https://vault.rezics.com/auth/account', '_blank', 'noopener,noreferrer')}
+          >
+            Switch or sign out of Vault Web
+          </Button>
+        )}
       </section>
     </main>
   );
