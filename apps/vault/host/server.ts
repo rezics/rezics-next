@@ -337,11 +337,14 @@ export async function handle(request: Request) {
   return new Response(Bun.file(join(dist, path)), { headers });
 }
 
-if (import.meta.main)
-  Bun.serve({
+if (import.meta.main) {
+  const server = Bun.serve({
     port: 8080,
     hostname: '0.0.0.0',
     maxRequestBodySize: 4096,
     fetch: handle,
     error: () => accessPage(503),
   });
+  // Stop accepting requests and let in-flight sign-outs and callbacks finish.
+  process.once('SIGTERM', () => void server.stop().then(() => process.exit(0)));
+}
