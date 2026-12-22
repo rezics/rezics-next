@@ -36,6 +36,19 @@ private working directory. A workspace may reuse it across checkouts. Only one c
 given target tree at once. Synchronization fetches source and runs upstream hooks. Source and build
 directories stay separate for desktop and Android.
 
+## Keep a local development artifact
+
+Add `--archive` to either build command to write a time-stamped directory under
+`.temp/browser/artifacts` after compilation. It contains a Linux or macOS tarball, Windows zip or
+Android debug APK, the project and Chromium licenses and a `build.json` with the target, source
+revision, applied patch digests and artifact SHA-256. A dirty checkout or a change of revision
+during compilation marks the record as modified. A checksum alone cannot authenticate an update.
+
+Keep these artifacts on the development machine. Desktop packaging includes the two native helpers
+and uses Chromium's runtime file lists or the complete macOS app bundle. The sandbox must work
+on the host. No release signing, notarization, installer registration or upload occurs. A public
+distribution also needs the applicable dependency notices, source and release qualification.
+
 ## Change the product
 
 - `python3 browser/tools/browser.py components` builds the two internal clients without a Chromium checkout.

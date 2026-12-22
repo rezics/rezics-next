@@ -1,0 +1,123 @@
+"""Create local, unsigned development artifacts after a successful build."""
+
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import sys
+import tempfile
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+MAC_APP = "REZICS Browser.app"
+
+
+def digest(file):
+    result = hashlib.sha256()
+    with file.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
+
+
+def require(root, names):
+    for name in names:
+        file = root / name
+        if not file.is_file() or not file.stat().st_size:
+            raise RuntimeError(f"Missing required browser file: {file}")
+
+
+def stage_runtime(src, out, dest, target):
+    if target == "mac":
+        # Preserve Chromium framework symlinks, helpers and application metadata.
+        shutil.copytree(out / MAC_APP, dest / MAC_APP, symlinks=True)
+        binaries = dest / MAC_APP / "Contents/MacOS"
+        require(binaries, ["REZICS Browser"])
+    else:
+        # Use the upstream snapshot allowlist, never the whole developer output tree.
+        config = src / "infra/archive_config" / f"{target}-archive-rel.json"
+        items = json.loads(config.read_text())["archive_datas"]
+        spec = next(item for item in items if item["gcs_path"].endswith(f"/chrome-{target}.zip"))
+        patterns = spec["files"] + spec.get("file_globs", []) + spec.get("dirs", [])
+        if not (out / "v8_context_snapshot.bin").is_file():
+            patterns.append("snapshot_blob.bin")
+        for pattern in patterns:
+            if pattern in {"setup.exe", "interactive_ui_tests.exe"}:
+                continue
+            for source in out.glob(pattern):
+                filename = dest / source.relative_to(out)
+                filename.parent.mkdir(parents=True, exist_ok=True)
+                if source.is_dir():
+                    shutil.copytree(source, filename)
+                else:
+                    shutil.copy2(source, filename)
+        binaries = dest
+        required = ["icudtl.dat", "resources.pak", "chrome_100_percent.pak", "locales/en-US.pak"]
+        if target == "win":
+            required.extend(["chrome.exe", "chrome.dll", "chrome_elf.dll", "libEGL.dll", "libGLESv2.dll"])
+        else:
+            required.extend(["chrome", "chrome_crashpad_handler", "chrome_sandbox", "libEGL.so", "libGLESv2.so"])
+        require(dest, required)
+        if not any((dest / name).is_file() for name in ("v8_context_snapshot.bin", "snapshot_blob.bin")):
+            raise RuntimeError("Missing V8 snapshot")
+
+    manifests = binaries / "NativeMessagingHosts"
+    manifests.mkdir(exist_ok=True)
+    for name in ("agent", "remote"):
+        binary = f"rezics-browser-{name}" + (".exe" if target == "win" else "")
+        manifest = f"org.rezics.browser.{name}.json"
+        if target != "mac":
+            shutil.copy2(out / binary, dest / binary)
+        require(binaries, [binary])
+        # The Chromium integration resolves the bundled binary beside the browser.
+        # Never include the build machine's absolute path in the archive.
+        source = out / (MAC_APP + "/Contents/MacOS" if target == "mac" else ".")
+        data = json.loads((source / "NativeMessagingHosts" / manifest).read_text())
+        data["path"] = binary
+        (manifests / manifest).write_text(json.dumps(data, indent=2) + "\n")
+
+
+def archive(work, src, out, android, version, revision, source_revision, modified):
+    target = "android" if android else {"darwin": "mac", "win32": "win", "linux": "linux"}[sys.platform]
+    cpu = "arm64" if android else platform.machine().lower()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    name = f"rezics-browser-{target}-{cpu}-{version}-{source_revision[:12]}-{stamp}"
+    parent = work / "artifacts"
+    parent.mkdir(exist_ok=True)
+    final = parent / name
+    with tempfile.TemporaryDirectory(dir=parent) as temp:
+        stage = Path(temp)
+        result = stage / "artifact"
+        result.mkdir()
+        if android:
+            require(out, ["apks/ChromePublic.apk"])
+            artifact = result / (name + ".apk")
+            shutil.copy2(out / "apks/ChromePublic.apk", artifact)
+            with ZipFile(artifact) as apk:
+                apk.getinfo("AndroidManifest.xml")
+        else:
+            runtime = stage / "rezics-browser"
+            runtime.mkdir()
+            stage_runtime(src, out, runtime, target)
+            kind = "zip" if target == "win" else "gztar"
+            artifact = Path(shutil.make_archive(str(result / name), kind, stage, runtime.name))
+        shutil.copy2(ROOT / "CHROMIUM-LICENSE", result)
+        shutil.copy2(ROOT.parent / "LICENSE", result)
+        receipt = {
+            "channel": "local-development",
+            "target": target,
+            "cpu": cpu,
+            "source": source_revision,
+            "modified": modified,
+            "chromium": {"tag": version, "commit": revision},
+            "patches": {p.name: digest(p) for p in sorted((src.parent / ".rezics-patches").glob("*.patch"))},
+            "artifact": artifact.name,
+            "sha256": digest(artifact),
+        }
+        (result / "build.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        # An interrupted archive never replaces another build.
+        os.rename(result, final)
+    print(f"Local development build: {final / artifact.name}")

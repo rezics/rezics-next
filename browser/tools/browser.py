@@ -14,6 +14,7 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
+from artifacts import MAC_APP, archive
 from components import components, hosts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,11 +124,24 @@ def revert(src):
 
 
 def install(src):
-    revert(src)
     stage = src.parent / ".rezics-patches"
-    stage.mkdir()
+    if not stage.exists():
+        revert(src)
+        stage.mkdir()
+    elif signature(src) != (stage / "signature").read_text():
+        raise RuntimeError("Chromium edits differ from the installed series. Preserve and review them first.")
+    # Preserve timestamps of unchanged inputs on large incremental builds.
+    previous = sorted(stage.glob("*.patch"))
+    shared = 0
+    for prior, patch in zip(previous, PATCHES):
+        if prior.name != patch.name or prior.read_bytes() != patch.read_bytes():
+            break
+        shared += 1
     try:
-        for patch in PATCHES:
+        for prior in reversed(previous[shared:]):
+            apply(src, [prior], reverse=True)
+            prior.unlink()
+        for patch in PATCHES[shared:]:
             apply(src, [patch])
             shutil.copyfile(patch, stage / patch.name)
     finally:
@@ -157,6 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("sync", "build", "check", "components", "patch", "unpatch", "hosts"))
     parser.add_argument("--android", action="store_true")
+    parser.add_argument("--archive", action="store_true", help="Stage a local artifact after a successful build")
     parser.add_argument("--version", default=PIN)
     parser.add_argument("--jobs", type=int, default=12)
     args = parser.parse_args()
@@ -166,6 +181,10 @@ def main():
         parser.error("Only check may override chromium.pin")
     if args.android and not sys.platform.startswith("linux"):
         parser.error("Android builds require Linux")
+    if args.archive and args.command != "build":
+        parser.error("Only build supports --archive")
+    if args.jobs < 1:
+        parser.error("Use at least one build job")
     WORK.mkdir(parents=True, exist_ok=True)
     os.environ.update(PATH=str(DEPOT) + os.pathsep + os.environ["PATH"], DEPOT_TOOLS_UPDATE="0",
                       DEPOT_TOOLS_WIN_TOOLCHAIN="0")
@@ -183,6 +202,9 @@ def main():
     revision = git(src, "rev-parse", "HEAD")
     if (src.parent / "synced").read_text().strip() != f"{PIN} {revision}":
         parser.error("Pin changed. Run sync for this platform first.")
+    if args.archive:
+        source_revision = git(REPO, "rev-parse", "HEAD")
+        modified = bool(git(REPO, "status", "--porcelain"))
     install(src)
     if args.command == "patch":
         return
@@ -192,12 +214,18 @@ def main():
     if args.android:
         gn_args += (ROOT / "config/android.gn").read_text()
     tool("gn", "gen", out, "--args=" + gn_args, "--fail-on-unused-args", cwd=src)
-    tool("autoninja", "-C", out, "-j", args.jobs, "chrome_public_apk" if args.android else "chrome", cwd=src)
+    targets = ["chrome_public_apk" if args.android else "chrome"]
+    if not args.android and sys.platform == "linux":
+        targets.append("chrome_sandbox")
+    tool("autoninja", "-C", out, "-j", args.jobs, *targets, cwd=src)
     if not args.android:
         dest = src / out
         if MAC:
-            dest = dest / "REZICS Browser.app/Contents/MacOS"
+            dest = dest / MAC_APP / "Contents/MacOS"
         hosts(dest)
+    if args.archive:
+        modified = modified or git(REPO, "rev-parse", "HEAD") != source_revision or bool(git(REPO, "status", "--porcelain"))
+        archive(WORK, src, src / out, args.android, PIN, revision, source_revision, modified)
 
 
 if __name__ == "__main__":
