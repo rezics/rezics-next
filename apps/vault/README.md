@@ -100,6 +100,10 @@ directory. Run these commands in `apps/vault`.
 Native builds need the system libraries and toolchain for the target. Configure device access to the
 development server or use a packaged build. Signing and installation are platform-specific.
 
+Standalone native Vault checks the [application release service](../../tools/release/applications.md)
+when the manager is unlocked. Choose **Settings → About & updates** for manual checks and channel selection.
+The Vault bundled in REZICS Browser updates with the browser.
+
 Serve the web distribution from a dedicated HTTPS origin, including the worker scripts and WASM assets.
 Use `application/wasm` for WASM. Allow same-origin workers and WebAssembly in the script policy.
 After an online first load, the production service worker caches the static interface for offline use.

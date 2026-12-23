@@ -9,6 +9,10 @@ installations remain independent clients.
 The [Browser interface](../apps/browser/README.md) shares Web’s header and navigation and uses the same
 controls as Vault. Keep platform integration and Chromium changes here.
 
+Open **About & updates** in the workspace picker to check manually or change channels.
+The [application release service](../tools/release/applications.md) delivers signed version information
+for installed browsers. The [Chromium update workflow](docs/updates.md) tracks the engine source pin.
+
 ## Work from a site
 
 The toolbar starts with Vault (key) and Workspace (sparkles) pinned in a regular profile unless a managed
@@ -87,7 +91,7 @@ against the previous and current desktop archives. Keep a backup of any data you
 
 Use the [Fedora preview guide](docs/fedora.md) to turn a trusted Linux receipt into an
 RPM and sign a local DNF snapshot. The package includes the browser, both native hosts,
-a desktop launcher and notices. There is no public update repository.
+a desktop launcher and notices. The Fedora preview has no public DNF repository.
 
 ### Register an unpacked Linux build
 
