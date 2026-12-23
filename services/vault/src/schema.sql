@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS vault_profiles (
     recovery text NOT NULL
 );
 CREATE TABLE IF NOT EXISTS vault_devices (
+    installation text NOT NULL,
     profile uuid REFERENCES vault_profiles,
     id uuid NOT NULL,
     last_seen timestamptz NOT NULL DEFAULT clock_timestamp(),

@@ -1,22 +1,55 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { account, click, onboard, pair, save, shown, title } from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 await fixture(async (ctx) => {
   const { grants, submit, open, sessions } = ctx.access;
   const device = randomUUID();
-  const login = (step, body) =>
+  const proofKey = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  const verifier = Buffer.from(await crypto.subtle.exportKey('raw', proofKey.publicKey)).toString('base64');
+  const hash = (s) => createHash('sha256').update(s).digest('base64');
+  const signed = async (method, path, body, token) => {
+    const nonce = randomUUID(),
+      time = Date.now();
+    const target = JSON.stringify([
+      'rezics-vault-commit-v1',
+      'request',
+      device,
+      method,
+      '/v1/' + path,
+      hash(JSON.stringify(body ?? null)),
+    ]);
+    const message = JSON.stringify([
+      'rezics-vault-session-v1',
+      verifier,
+      token ? hash(token) : null,
+      target,
+      nonce,
+      time,
+    ]);
+    const proof = await crypto.subtle.sign(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      proofKey.privateKey,
+      Buffer.from(message),
+    );
+    return {
+      'X-Vault-Device': device,
+      'X-Vault-Installation': verifier,
+      'X-Vault-Session-Proof': [time, nonce, Buffer.from(proof).toString('base64')].join('.'),
+    };
+  };
+  const login = async (step, body) =>
     fetch(ctx.sync + '/v1/login/' + step, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Vault-Device': device },
+      headers: { 'Content-Type': 'application/json', ...(await signed('POST', 'login/' + step, body)) },
       body: JSON.stringify(body),
     });
   const start = async () => (await login('start', {})).json();
   const redeem = ({ ticket }, delegation) => login('finish', { ticket, delegation });
-  const get = (token, path = 'sync') =>
+  const get = async (token, path = 'sync', proof) =>
     fetch(ctx.sync + '/v1/' + path, {
-      headers: { Authorization: 'Bearer ' + token, 'X-Vault-Device': device },
+      headers: { Authorization: 'Bearer ' + token, ...(proof ?? (await signed('GET', path, undefined, token))) },
       signal: AbortSignal.timeout(16000),
     });
   async function stream(token) {
@@ -55,7 +88,11 @@ await fixture(async (ctx) => {
   await pair(page, ctx, account);
   await shown(page, 'Synced');
   await click(page, 'Settings');
-  const { profile } = await (await get(token)).json();
+  const proof = await signed('GET', 'sync', undefined, token);
+  assert.equal((await get(token, 'sync', { 'X-Vault-Device': device })).status, 401);
+  assert.equal((await get(token, 'profile', proof)).status, 401);
+  const { profile } = await (await get(token, 'sync', proof)).json();
+  assert.equal((await get(token, 'sync', proof)).status, 401);
   assert.equal(profile.account, account);
 
   // The recovery journey exercises takeover itself. Start at an already completed

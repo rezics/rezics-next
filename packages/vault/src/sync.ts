@@ -1,3 +1,4 @@
+import { proveSession } from './session-key';
 import { mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
 import { syncPassword } from './password';
@@ -87,14 +88,15 @@ export class Remote {
     readonly signer?: Platform,
     readonly account?: PairingAccount,
   ) {}
-  headers() {
+  async headers(method: string, path: string, body?: unknown) {
     const result = new Headers({ 'X-Vault-Device': this.device });
     if (this.token) result.set('Authorization', 'Bearer ' + this.token);
+    await proveSession(result, this.server, this.device, this.token, method, '/v1' + path, body);
     return result;
   }
   async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
     if (this.account) await checkAccount(this.account, this.controller.signal);
-    const headers = this.headers();
+    const headers = await this.headers(method, path, body);
     if (body !== undefined) headers.set('Content-Type', 'application/json');
     if (this.signer && method !== 'GET' && !path.startsWith('/login/')) {
       const message = await mutationMessage(this.device, method, '/v1' + path, body);
@@ -150,7 +152,7 @@ export class Remote {
           stream.renew(wait);
         }
         const res = await fetch(this.server + '/v1/events', {
-          headers: this.headers(),
+          headers: await this.headers('GET', '/events'),
           signal: stream.signal,
           credentials: 'omit',
           cache: 'no-store',

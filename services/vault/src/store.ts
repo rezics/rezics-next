@@ -42,7 +42,14 @@ export type Session = {
 };
 export type Vault = Pick<Directory, 'id' | 'owner' | 'head' | 'epoch' | 'destroyKey'> & { destroyed: boolean };
 
-export async function enter(tx: Query, account: string, device: string, profile?: Profile, stream = false) {
+export async function enter(
+  tx: Query,
+  account: string,
+  device: string,
+  installation: string,
+  profile?: Profile,
+  stream = false,
+) {
   if (profile) {
     await tx.rows(
       `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery)
@@ -74,12 +81,13 @@ export async function enter(tx: Query, account: string, device: string, profile?
   // Serialize with revocation until this request commits.
   const active = await tx.first(
     stream
-      ? 'SELECT id FROM vault_devices WHERE profile=$1 AND id=$2 AND NOT revoked FOR SHARE'
-      : `INSERT INTO vault_devices (profile,id) VALUES ($1,$2)
+      ? 'SELECT id FROM vault_devices WHERE profile=$1 AND id=$2 AND installation=$3 AND NOT revoked FOR SHARE'
+      : `INSERT INTO vault_devices (profile,id,installation) VALUES ($1,$2,$3)
          ON CONFLICT (profile,id) DO UPDATE SET last_seen=clock_timestamp()
-         WHERE NOT vault_devices.revoked RETURNING id`,
+         WHERE vault_devices.installation=$3 AND NOT vault_devices.revoked RETURNING id`,
     identity.id,
     device,
+    installation,
   );
   // Keep device revocation distinct from losing access to one shared vault mid-pull.
   requireThat(active, 423);

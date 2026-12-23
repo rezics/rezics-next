@@ -128,8 +128,8 @@ async function authorized<T>(
   body?: unknown,
   scope: 'vault' | 'stream' | 'hint' | 'recovery' | 'request' | Profile = 'vault',
 ): Promise<T> {
-  const credentials = await authenticate(request, scope !== 'hint');
   const streaming = scope === 'stream' || scope === 'hint';
+  const credentials = await authenticate(request, body, streaming ? scope : undefined);
   requireThat(credentials, 401);
   const db = await pool.connect();
   const tx = new Query(db);
@@ -156,6 +156,7 @@ async function authorized<T>(
       tx,
       account,
       credentials.device,
+      credentials.installation,
       profile,
       streaming,
     );
@@ -218,7 +219,8 @@ const app = new Elysia()
     if (origin && origins.has(origin)) {
       set.headers['access-control-allow-origin'] = origin;
       set.headers['access-control-allow-methods'] = 'GET, PUT, POST, DELETE, OPTIONS';
-      set.headers['access-control-allow-headers'] = 'Authorization, Content-Type, X-Vault-Device, X-Vault-Proof';
+      set.headers['access-control-allow-headers'] =
+        'Authorization, Content-Type, X-Vault-Device, X-Vault-Proof, X-Vault-Installation, X-Vault-Session-Proof';
     }
   })
   .onError('global', ({ error }) => {
@@ -425,6 +427,8 @@ async function start() {
   // CREATE TABLE IF NOT EXISTS cannot upgrade a populated preview store. Refuse
   // the old schema before processing erasures or reporting readiness.
   await lease.query('SELECT chunks FROM vault_revisions LIMIT 0');
+  for (const table of ['vault_pairing', 'vault_sessions', 'vault_devices'])
+    await lease.query(`SELECT installation FROM ${table} LIMIT 0`);
   await reconcile(tx);
   if (process.env.VAULT_RECOVER === '1') {
     await clearEmergency(tx);

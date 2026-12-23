@@ -1,3 +1,4 @@
+import { sessionMessage } from '@rezics/vault/protocol';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Elysia } from 'elysia';
 import * as oidc from 'openid-client';
@@ -22,8 +23,9 @@ export function closeIdentity() {
 }
 
 const lookup = new Query(pool);
-type Approval = { account: string | null; generation: string | null };
+type Approval = { installation: string; account: string | null; generation: string | null };
 type SessionRow = {
+  installation: string;
   account: string;
   generation: string | null;
   delegation: string | null;
@@ -32,12 +34,69 @@ type SessionRow = {
   owner_generation: string | null;
 };
 
-export async function authenticate(request: Request, checkSession = true) {
+async function checkProof(request: Request, body: unknown, token?: string, expected?: string) {
+  const installation = request.headers.get('X-Vault-Installation') ?? '';
+  const proof = request.headers.get('X-Vault-Session-Proof') ?? '';
+  requireThat(!expected || installation === expected, 401);
+  requireThat(/^[A-Za-z0-9+/]{87}=$/.test(installation) && proof.length === 139, 401);
+  const [time, nonce, signature] = proof.split('.');
+  const issued = Number(time);
+  requireThat(
+    time &&
+      /^\d{13}$/.test(time) &&
+      nonce &&
+      validDevice(nonce) &&
+      signature &&
+      /^[A-Za-z0-9+/]{86}==$/.test(signature) &&
+      Math.abs(Date.now() - issued) <= 120000,
+    401,
+  );
+  const url = new URL(request.url);
+  const message = await sessionMessage(
+    deviceId(request),
+    installation,
+    token,
+    request.method,
+    url.pathname + url.search,
+    body,
+    nonce,
+    issued,
+  );
+  const publicKey = Buffer.from(installation, 'base64');
+  requireThat(publicKey[0] === 4 && publicKey.toString('base64') === installation, 401);
+  const key = await crypto.subtle
+    .importKey('raw', publicKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+    .catch(() => null);
+  requireThat(
+    key &&
+      (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, Buffer.from(signature, 'base64'), message)),
+    401,
+  );
+  // Concurrent copies compete for the same nonce. Database time bounds both acceptance and retention.
+  requireThat(
+    await lookup.first(
+      `WITH cleanup AS (
+       DELETE FROM vault_session_proofs WHERE ctid IN
+         (SELECT ctid FROM vault_session_proofs WHERE expires < now() ORDER BY expires LIMIT 16 FOR UPDATE SKIP LOCKED)
+     ) INSERT INTO vault_session_proofs (installation,nonce,expires)
+       SELECT $1,$2,to_timestamp($3::double precision/1000)+interval '2 minutes'
+       WHERE to_timestamp($3::double precision/1000) BETWEEN now()-interval '2 minutes' AND now()+interval '2 minutes'
+       ON CONFLICT DO NOTHING RETURNING nonce`,
+      installation,
+      nonce,
+      issued,
+    ),
+    401,
+  );
+  return installation;
+}
+
+export async function authenticate(request: Request, body?: unknown, heartbeat?: 'stream' | 'hint') {
   const bearer = /^Bearer ([a-zA-Z0-9_-]{43})$/.exec(request.headers.get('authorization') ?? '');
   const device = deviceId(request);
   if (!bearer || !validDevice(device)) return null;
   const row = await lookup.first<SessionRow>(
-    `SELECT s.account,s.delegation,s.digest,s.generation,s.owner_generation,p.account AS owner
+    `SELECT s.installation,s.account,s.delegation,s.digest,s.generation,s.owner_generation,p.account AS owner
        FROM vault_sessions s LEFT JOIN vault_emergency e ON e.id=s.delegation
        LEFT JOIN vault_profiles p ON p.id=e.owner
        WHERE s.digest=$1 AND s.device=$2 AND s.expires>now()`,
@@ -45,11 +104,13 @@ export async function authenticate(request: Request, checkSession = true) {
     device,
   );
   if (!row) return null;
+  // Only internal checks on an already authenticated event stream reuse the opening request.
+  if (!heartbeat) await checkProof(request, body, bearer[1], row.installation);
   // Resolve both grants before taking database locks. The request transaction
   // checks the same owner and the live delegation again under a shared lock.
   if (row.delegation) requireThat(row.owner, 403);
   await Promise.all([
-    requireApproval(row.account, row.generation, checkSession),
+    requireApproval(row.account, row.generation, heartbeat !== 'hint'),
     row.owner && requireGeneration(row.owner, row.owner_generation),
   ]);
   return { ...row, device };
@@ -65,13 +126,14 @@ async function approve(account: string, code: string, grant: string) {
   return result.rowCount === 1;
 }
 
-async function redeem(device: string, ticket: string, delegation?: string) {
+async function redeem(request: Request, body: unknown, device: string, ticket: string, delegation?: string) {
   const approved = await lookup.first<Approval>(
-    'SELECT account,generation FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()',
+    'SELECT account,generation,installation FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()',
     ticket,
     device,
   );
   if (!approved) return reject(410);
+  await checkProof(request, body, undefined, approved.installation);
   if (!approved.account) return { pending: true };
   const owner = delegation ? await delegatedAccount(lookup, delegation, approved.account, device) : null;
   const [, ownerGrant] = await Promise.all([
@@ -88,9 +150,9 @@ async function redeem(device: string, ticket: string, delegation?: string) {
          AND ($6::uuid IS NULL OR EXISTS (
            SELECT 1 FROM vault_emergency WHERE id=$6 AND status='granted' FOR SHARE
          ))
-       RETURNING account,device,generation
-     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation)
-       SELECT $5,account,device,$6,generation,$7 FROM approved`,
+       RETURNING account,device,generation,installation
+     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation,installation)
+       SELECT $5,account,device,$6,generation,$7,installation FROM approved`,
     [ticket, device, approved.account, approved.generation, digest(session), delegation ?? null, ownerGrant],
   );
   return inserted.rowCount ? { token: session, account: approved.account } : reject(410);
@@ -265,9 +327,10 @@ async function browserCallback(request: Request) {
   }
 }
 
-const start = async (request: Request) => {
+const start = async (request: Request, body: unknown) => {
   const device = deviceId(request);
   if (!validDevice(device)) return reject(400);
+  const installation = await checkProof(request, body);
   const ticket = token(),
     code = randomBytes(6).toString('hex').toUpperCase();
   const site = hosted();
@@ -279,10 +342,11 @@ const start = async (request: Request) => {
   }
   await pool.query('DELETE FROM vault_pairing WHERE expires<=now()');
   await pool.query('DELETE FROM vault_sessions WHERE expires<=now()');
-  await pool.query('INSERT INTO vault_pairing (ticket,device,challenge) VALUES($1,$2,$3)', [
+  await pool.query('INSERT INTO vault_pairing (ticket,device,challenge,installation) VALUES($1,$2,$3,$4)', [
     digest(ticket),
     device,
     digest(code),
+    installation,
   ]);
   return { ticket, code, url };
 };
@@ -300,7 +364,7 @@ function websiteApproval(request: Request, body: unknown) {
 }
 
 export const identityRoutes = new Elysia({ name: 'vault-identity' })
-  .post('/v1/login/start', ({ request }) => start(request))
+  .post('/v1/login/start', ({ request, body }) => start(request, body))
   .post('/v1/login/approve', async ({ request, body }) => {
     const input = body as { code?: unknown; action?: unknown };
     if (!hosted()) return browserApproval(request, input);
@@ -331,11 +395,15 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
     const delegation = (body as { delegation?: string })?.delegation;
     if (delegation !== undefined && (typeof delegation !== 'string' || !validDevice(delegation))) return reject();
     if (!validDevice(device) || typeof ticket !== 'string') return reject();
-    return redeem(device, digest(ticket), delegation);
+    return redeem(request, body, device, digest(ticket), delegation);
   })
   .post('/v1/login/end', async ({ request }) => {
-    await pool.query('DELETE FROM vault_sessions WHERE digest=$1', [
-      digest(request.headers.get('authorization')?.slice(7) ?? ''),
+    const token = request.headers.get('authorization')?.slice(7) ?? '';
+    const installation = await checkProof(request, undefined, token);
+    await pool.query('DELETE FROM vault_sessions WHERE digest=$1 AND device=$2 AND installation=$3', [
+      digest(token),
+      deviceId(request),
+      installation,
     ]);
     return { signedOut: true };
   });

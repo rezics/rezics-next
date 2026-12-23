@@ -3,7 +3,10 @@
 Vault works offline before sign-in. Choose one pairing authority for a sync deployment. The user
 enters the 12 characters displayed on their device in a browser. Codes expire ten minutes after
 issue. Spaces, hyphens and letter case do not matter. Only enter a code from your own device.
-The device exchanges a separate random ticket once. Neither value is a vault password.
+The device exchanges a separate random ticket once. Start, redemption and all session calls require
+proof from the same installation key. Each client stores a non-extractable Web Crypto key in IndexedDB
+per server and installation, outside portable data. A client without persistent key storage can keep
+its key only for this run. A lost key requires a fresh device identity and pairing. Neither value is a vault password.
 
 When you return to Vault or reconnect, the client checks for approval. An approved session
 stays in memory through an interrupted profile read or publication. This retry does not redeem

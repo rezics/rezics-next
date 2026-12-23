@@ -12,7 +12,7 @@ advisory lock, so connect directly to PostgreSQL or through a session pooler.
 ## First start
 
 Register the account provider and configure a TLS reverse proxy. Forward the entire API origin to
-`127.0.0.1:8080`, including the login callback. Pass `Authorization`, `X-Vault-Device` and `X-Vault-Proof` through,
+`127.0.0.1:8080`, including the login callback. Pass `Authorization`, `X-Vault-Device` `X-Vault-Proof`, `X-Vault-Installation` and `X-Vault-Session-Proof` through,
 disable buffering for `GET /v1/events`, and allow idle connections for at least 30 seconds.
 Exclude credentials, request bodies and query strings from logs. Limit unauthenticated login traffic
 at the proxy and align its request size limit with the largest encrypted batch or sharing request.
@@ -69,7 +69,11 @@ before admitting devices.
 
 ## Sync and access
 
-Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`. Data mutations
+Authenticated requests use a bearer session and its bound UUID in `X-Vault-Device`.
+Each installation pins its P-256 public key at pairing. Signed requests include the token digest,
+device, method, path, query, body digest, timestamp and one-use nonce. Keep device and server clocks
+within two minutes. Each retry uses a fresh proof. A stream authenticates once on open and rechecks
+revocation on each heartbeat. Data mutations
 require a profile signature in `X-Vault-Proof`. Preserve the exact request path, query and JSON field
 order through the proxy. The owner grants
 a recipient an item or a vault using a signed membership and a complete set of key envelopes at the

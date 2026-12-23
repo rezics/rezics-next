@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS vault_pairing (
     ticket text PRIMARY KEY,
     device uuid NOT NULL,
+    installation text NOT NULL,
     challenge text NOT NULL UNIQUE,
     account text,
     generation text CHECK (generation IS NULL OR account IS NOT NULL),
@@ -12,6 +13,7 @@ CREATE TABLE IF NOT EXISTS vault_sessions (
     delegation uuid,
     issued timestamptz NOT NULL DEFAULT now(),
     device uuid NOT NULL,
+    installation text NOT NULL,
     account text NOT NULL,
     generation text,
     owner_generation text,
@@ -38,3 +40,12 @@ CREATE TABLE IF NOT EXISTS vault_recovery_requests (
 CREATE INDEX IF NOT EXISTS vault_pairing_login ON vault_pairing (account, generation);
 CREATE INDEX IF NOT EXISTS vault_session_login ON vault_sessions (account, generation);
 CREATE INDEX IF NOT EXISTS vault_session_expiry ON vault_sessions (expires);
+
+-- Record proofs independently of a request's effects. Retry always uses a fresh signature.
+CREATE TABLE IF NOT EXISTS vault_session_proofs (
+    installation text NOT NULL,
+    nonce uuid NOT NULL,
+    expires timestamptz NOT NULL,
+    PRIMARY KEY (installation,nonce)
+);
+CREATE INDEX IF NOT EXISTS vault_session_proof_expiry ON vault_session_proofs (expires);

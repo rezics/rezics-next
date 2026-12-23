@@ -159,3 +159,20 @@ export async function mutationMessage(device: string, method: string, path: stri
     await checksum(JSON.stringify(body ?? null)),
   ]);
 }
+
+// Separate the locked installation's transport proof from the unlocked author's signature.
+export async function sessionMessage(
+  device: string,
+  verifier: string,
+  token: string | undefined,
+  method: string,
+  path: string,
+  body: unknown,
+  nonce: string,
+  issued: number,
+) {
+  const binding = await mutationMessage(device, method, path, body);
+  return new TextEncoder().encode(
+    JSON.stringify(['rezics-vault-session-v1', verifier, token ? await checksum(token) : null, binding, nonce, issued]),
+  );
+}
