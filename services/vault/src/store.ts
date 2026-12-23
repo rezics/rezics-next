@@ -53,8 +53,8 @@ export async function enter(
   let creating = false;
   if (profile) {
     creating = !!(await tx.first(
-      `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery, protection_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
+      `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery, protection_id,recovery_verifier)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id`,
       profile.id,
       account,
       profile.publicKey,
@@ -62,11 +62,12 @@ export async function enter(
       profile.wrappedKey,
       profile.recovery,
       profile.protectionId,
+      profile.recoveryVerifier,
     ));
   }
   const identity = await tx.first<Identity>(
     `SELECT id, account, public_key AS "publicKey", signing_key AS "signingKey", wrapped_key AS "wrappedKey", recovery,
-            protection_id AS "protectionId"
+            protection_id AS "protectionId",recovery_verifier AS "recoveryVerifier"
      FROM vault_profiles WHERE account=$1`,
     account,
   );
@@ -78,6 +79,7 @@ export async function enter(
         profile.signingKey === identity.signingKey &&
         profile.protectionId === identity.protectionId &&
         profile.wrappedKey === identity.wrappedKey &&
+        profile.recoveryVerifier === identity.recoveryVerifier &&
         profile.recovery === identity.recovery,
       409,
     );

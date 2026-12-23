@@ -42,7 +42,7 @@ async function released(s: Session, id: string) {
     completed: Date | null;
   }>(
     `SELECT p.account, jsonb_build_object('id',p.id,'publicKey',p.public_key,'signingKey',p.signing_key,
-         'protectionId',p.protection_id,'wrappedKey',p.wrapped_key,'recovery',p.recovery) AS owner,t.envelope,t.proof,t.completed
+         'protectionId',p.protection_id,'wrappedKey',p.wrapped_key,'recovery',p.recovery,'recoveryVerifier',p.recovery_verifier) AS owner,t.envelope,t.proof,t.completed
        FROM vault_emergency e JOIN vault_takeovers t ON t.emergency=e.id
        JOIN vault_profiles p ON p.id=e.owner
        WHERE e.id=$1 AND e.contact=$2 AND e.status='granted' AND e.role='takeover'

@@ -530,7 +530,7 @@ export const setup = {
 export const recovery = {
   ask: 'Ask a trusted device',
   askHelp:
-    'Approve this installation with your original REZICS account. Then use a different device you enrolled earlier to authorize a new master password.',
+    'Approve this installation with your original REZICS account. Then confirm access on another device you enrolled earlier.',
   waiting: 'Waiting for your trusted device',
   waitHelp:
     'On the other device, open Settings and review the recovery request. Enter the comparison code shown here only if both devices are yours.',

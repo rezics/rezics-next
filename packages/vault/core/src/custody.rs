@@ -111,6 +111,7 @@ pub struct Profile {
     protection_id: String,
     wrapped_key: Option<String>,
     recovery: String,
+    recovery_verifier: String,
 }
 
 impl Recipient {
@@ -178,6 +179,7 @@ impl Session {
             owner: session.owner.clone(),
             protection_id,
             wrapped_key: password.map(|value| session.rewrap(value)).transpose()?,
+            recovery_verifier: STANDARD.encode(recovery_signer(&rescue)?.verifying_key().as_bytes()),
             recovery: STANDARD.encode(encrypt(
                 &rescue,
                 &session.owner.binding("recovery"),
@@ -365,7 +367,22 @@ pub fn destruction() -> (String, String) {
     (STANDARD.encode(public.as_bytes()), code("DV1", &seed))
 }
 
+fn recovery_signer(rescue: &Key) -> Result<SigningKey> {
+    let mut seed = Key::default();
+    Hkdf::<Sha256>::new(None, rescue.as_slice())
+        .expand(b"rezics-vault-recovery-approval-v1", seed.as_mut())
+        .map_err(|_| INVALID)?;
+    Ok(SigningKey::from_bytes(&seed))
+}
+
 pub fn sign(value: &str, message: &str, public_key: &str) -> Result<String> {
+    if message.starts_with("[\"rezics-vault-recovery-approval-v1\",") {
+        let signing = recovery_signer(&read_code("RV1", value)?)?;
+        if STANDARD.encode(signing.verifying_key().as_bytes()) != public_key {
+            return Err(UNLOCK);
+        }
+        return Ok(STANDARD.encode(signing.sign(message.as_bytes()).to_bytes()));
+    }
     if !message.starts_with("[\"rezics-vault-destroy-v1\",") {
         return Err("Expected a destruction authorization.");
     }

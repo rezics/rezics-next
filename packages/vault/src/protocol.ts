@@ -7,6 +7,7 @@ export type Profile = {
   protectionId: string;
   wrappedKey: string | null;
   recovery: string;
+  recoveryVerifier: string;
 };
 export type Identity = Profile & { account: string };
 export type Member = {
@@ -104,6 +105,8 @@ export const replacementProof = (context: string, previous: string, protectionId
   JSON.stringify(['rezics-vault-replace-v1', context, previous, protectionId, next]);
 export const trustProof = (profile: Keys, t: Omit<Trust, 'proof'>) =>
   JSON.stringify(['rezics-vault-commit-v1', 'enroll', identityKeys(profile), t.device, t.id, t.verifier]);
+export const recoveryApproval = (profile: Profile, t: Omit<Trust, 'proof'>) =>
+  JSON.stringify(['rezics-vault-recovery-approval-v1', profile.protectionId, trustProof(profile, t)]);
 export const deviceContext = (profile: Keys, r: DeviceRequest, promote = false) =>
   JSON.stringify([
     'rezics-vault-device-v1',

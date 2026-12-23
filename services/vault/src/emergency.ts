@@ -1,3 +1,4 @@
+import { canApprove } from './trusted.ts';
 import type { Emergency, EmergencyEvent } from '@rezics/vault/protocol';
 import type { input } from './input.ts';
 import { membership } from './history.ts';
@@ -101,6 +102,7 @@ async function lock(s: Session, id: string) {
 }
 
 export async function emergency(s: Session, cmd: Command) {
+  if (cmd.action === 'invite' || cmd.action === 'confirm') requireThat(await canApprove(s), 403);
   if (cmd.action === 'invite') {
     await invite(s, cmd);
     return { ok: true };

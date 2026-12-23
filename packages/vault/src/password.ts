@@ -9,6 +9,7 @@ export function sameProfile(local: Profile, other: Profile) {
     local.id === other.id &&
     local.publicKey === other.publicKey &&
     local.signingKey === other.signingKey &&
+    local.recoveryVerifier === other.recoveryVerifier &&
     local.recovery === other.recovery
   );
 }

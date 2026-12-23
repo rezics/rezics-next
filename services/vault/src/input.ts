@@ -126,12 +126,32 @@ export const input = {
   },
   profile: validate(
     T.Object(
-      { id: uuid, publicKey: key, signingKey: key, protectionId: uuid, wrappedKey, recovery: bytes(72) },
+      {
+        id: uuid,
+        publicKey: key,
+        signingKey: key,
+        protectionId: uuid,
+        wrappedKey,
+        recovery: bytes(72),
+        recoveryVerifier: key,
+      },
       closed,
     ),
   ),
   key: validate(T.Object({ previous: uuid, protectionId: uuid, wrappedKey }, closed)),
-  trust: validate(T.Object({ id: uuid, device: uuid, verifier: key, unlock: bytes(72), proof: bytes(64) }, closed)),
+  trust: validate(
+    T.Object(
+      {
+        id: uuid,
+        device: uuid,
+        verifier: key,
+        unlock: bytes(72),
+        proof: bytes(64),
+        recoveryProof: T.Optional(bytes(64)),
+      },
+      closed,
+    ),
+  ),
   requestKey: validate(T.Object({ id: uuid, publicKey: key }, closed)),
   deviceApproval: validate(T.Object({ authority: uuid, box, proof: bytes(64), promote: T.Boolean() }, closed)),
   finishUnlock: validate(T.Object({ previous: uuid }, closed)),

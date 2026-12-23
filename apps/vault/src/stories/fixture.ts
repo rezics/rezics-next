@@ -297,7 +297,10 @@ function initial(scenario: Scenario): State {
     };
   const expires = new Date(Date.now() + 600000).toISOString();
   if (scenario === 'assist' || scenario === 'assisted')
-    return { ...initial('new'), assistance: { server, device: desktop, expires, code: '145EC2AA814C' } };
+    return {
+      ...initial('new'),
+      assistance: { purpose: 'reset', server, device: desktop, expires, code: '145EC2AA814C' },
+    };
   if (scenario === 'takeover')
     return {
       ...initial('studio'),
@@ -343,10 +346,13 @@ function initial(scenario: Scenario): State {
     recovery:
       scenario === 'recovery'
         ? {
+            canEnroll: true,
             trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }],
-            requests: [{ id: id(38), device: phone, expires, publicKey: 'preview' }],
+            requests: [
+              { id: id(38), device: phone, expires, binding: 'fixture', purpose: 'reset', publicKey: 'preview' },
+            ],
           }
-        : { trusted: [], requests: [] },
+        : { canEnroll: true, trusted: [], requests: [] },
     enrolled: scenario === 'recovery' ? id(37) : undefined,
     emergency:
       scenario === 'emergency'
@@ -604,17 +610,21 @@ export function previewClient(scenario: Scenario): Client {
     async enroll() {
       publish({
         enrolled: id(37),
-        recovery: { requests: [], trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }] },
+        recovery: {
+          canEnroll: true,
+          requests: [],
+          trusted: [{ id: id(37), device: desktop, verifier: 'preview', proof: 'preview' }],
+        },
       });
     },
     async disableTrust() {
-      publish({ enrolled: undefined, recovery: { trusted: [], requests: [] } });
+      publish({ enrolled: undefined, recovery: { canEnroll: true, trusted: [], requests: [] } });
     },
     async approveRequest() {
-      publish({ recovery: { trusted: state.recovery!.trusted, requests: [] } });
+      publish({ recovery: { canEnroll: true, trusted: state.recovery!.trusted, requests: [] } });
     },
     async denyRequest() {
-      publish({ recovery: { trusted: state.recovery!.trusted, requests: [] } });
+      publish({ recovery: { canEnroll: true, trusted: state.recovery!.trusted, requests: [] } });
     },
     async checkAssistance() {
       return scenario === 'assisted';

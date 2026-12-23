@@ -495,7 +495,7 @@ export function Session(options: SessionOptions) {
     return (
       <Gate
         profileId={state.profileId}
-        trusted={!!state.enrolled && !state.delegation}
+        trusted={!!state.enrolled && !state.approvalByDevice && !state.delegation}
         assistServer={!state.delegation ? state.server : undefined}
         approved={state.signedIn && !state.lastSync}
         refreshServer={state.refreshServer}

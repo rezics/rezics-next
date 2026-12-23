@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS vault_profiles (
     signing_key text NOT NULL,
     protection_id uuid NOT NULL,
     wrapped_key text,
-    recovery text NOT NULL
+    recovery text NOT NULL,
+    recovery_verifier text NOT NULL
 );
 CREATE TABLE IF NOT EXISTS vault_devices (
     installation text NOT NULL,

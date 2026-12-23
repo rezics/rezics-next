@@ -14,6 +14,7 @@ test('cached history preserves branches, erased edges and offline spending witho
     protectionId: crypto.randomUUID(),
     wrappedKey: 'key',
     recovery: 'recovery',
+    recoveryVerifier: 'verifier',
   };
   const writer = {
     id: profile.id,

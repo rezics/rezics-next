@@ -1,5 +1,6 @@
 import {
   approvalProof,
+  recoveryApproval,
   deviceContext,
   trustProof,
   type DeviceDelivery,
@@ -51,7 +52,22 @@ export async function recoveryInbox(s: Session): Promise<RecoveryInbox> {
 
 export async function enroll(s: Session, identity: Identity, body: unknown) {
   const trust = input.trust(body);
-  requireThat(trust.device === s.device && (await canApprove(s)), 403);
+  requireThat(trust.device === s.device, 403);
+  if (!(await canApprove(s))) {
+    // Re-establish a lost approver with an independent proof from RV1. Verify
+    // the exact new verifier, device and unique enrollment ID before granting.
+    requireThat(trust.recoveryProof, 403);
+    await verifySignature(identity.recoveryVerifier, trust.recoveryProof, recoveryApproval(identity, trust));
+    requireThat(
+      await s.tx.first(
+        'SELECT 1 FROM vault_profiles WHERE id=$1 AND protection_id=$2 FOR SHARE',
+        s.actor,
+        identity.protectionId,
+      ),
+      409,
+    );
+    await s.tx.rows('UPDATE vault_devices SET can_approve=true WHERE profile=$1 AND id=$2', s.actor, s.device);
+  }
   await verifySignature(identity.signingKey, trust.proof, trustProof(identity, trust));
   await s.tx.rows(
     'INSERT INTO vault_trust (id,profile,device,verifier,proof,device_wrap) VALUES ($1,$2,$3,$4,$5,$6)',

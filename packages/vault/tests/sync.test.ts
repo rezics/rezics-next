@@ -13,6 +13,7 @@ async function fixture() {
     protectionId: crypto.randomUUID(),
     wrappedKey: 'key',
     recovery: 'recovery',
+    recoveryVerifier: 'verifier',
   };
   const directory: Directory = {
     owner: profile.id,

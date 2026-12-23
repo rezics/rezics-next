@@ -92,6 +92,9 @@ await fixture(
     await field(prompt, 'Approval passphrase').fill(fresh());
     await click(prompt, 'Approve recovery');
     await prompt.getByText(/Check this device.s approval passphrase/).waitFor();
+    const promote = prompt.getByRole('checkbox', { name: /Allow this device to enroll/ });
+    assert.equal(await promote.isChecked(), false);
+    await promote.check();
     await field(prompt, 'Approval passphrase').fill(approval);
     await click(prompt, 'Approve recovery');
     await prompt.waitFor({ state: 'hidden' });

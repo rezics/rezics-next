@@ -321,7 +321,7 @@ export function SignIn({
               if (account === null) throw Error('Sign in to REZICS Account first. Return here to continue.');
               const challenge = await client.startLogin(
                 serverUrl,
-                refresh ? 'refresh' : mode === 'assist' ? 'assist' : undefined,
+                refresh ? 'refresh' : mode === 'assist' || mode === 'restore' ? mode : undefined,
                 id,
                 account ? { subject: account, current: readBrowserAccount } : undefined,
               );

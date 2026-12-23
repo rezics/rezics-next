@@ -249,16 +249,19 @@ in **Settings** to resume sync.
 ## Trusted devices
 
 1. On a synced installation you control, open **Settings → Trusted recovery devices → Trust this device**.
-   Confirm the master password and choose a separate approval passphrase of at least 12 characters.
-   Store it outside Vault. This is a powerful recovery credential for this installation.
+   Confirm with the device lock. For a password-only installation, confirm the master password
+   and set a separate approval passphrase of at least 12 characters. The original publisher may
+   enroll. Another device needs explicit permission during transfer or proof from the RV1 code.
 2. On a new or locked device, choose **Ask a trusted device** and approve the original account
    in the browser. Keep the Vault screen showing the **Comparison code** open. That code belongs
    in the other Vault app, never on a website or in a message.
 3. On the enrolled device open **Review recovery request**. If locked, you can use **Unlock with
    this trusted device**, approve your original account again and enter its approval passphrase.
    Check the requesting installation and expiry, then type the comparison code directly from that
-   screen and confirm with the approval passphrase. Deny unfamiliar requests.
-4. Set a new master password on the requesting device within ten minutes. If delivery was interrupted
+   screen and confirm locally. To let the recipient enroll as an approver, explicitly select that
+   permission. Leave it off for a reader. Deny unfamiliar requests.
+4. Within ten minutes choose device unlock or open until Vault locks. The second choice retains
+   encrypted data but no reusable key. Password reset requests require a new master password. If delivery was interrupted
    during the reset, try the new password before starting again. Check the synced data and local edits.
    Remove lost devices in **Settings**. **Remove trust** turns off recovery authority for one installation.
 

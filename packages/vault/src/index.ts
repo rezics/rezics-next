@@ -1,3 +1,4 @@
+import { protectDevice, discardDevice } from './device-lock';
 import { labelDevice, readDevices } from './devices';
 import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
@@ -60,12 +61,14 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     ticket: string;
     refresh?: Disk;
     assist?: boolean;
+    restore?: boolean;
     expectedAccount?: PairingAccount;
     delegation?: string;
     approved?: { account: string; server: Remote };
     checking?: ReturnType<Client['finishLogin']>;
   };
   let pairing: Pairing | undefined;
+  let temporary = false;
   let assistance: Assistance | undefined;
   let recovery: State['recovery'];
   let completing = false;
@@ -115,9 +118,16 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       devices: unlocked ? devices : [],
       recovery: unlocked ? recovery : undefined,
       delegation: store.state.delegation,
+      approvalByDevice: store.state.trust?.deviceUnlock,
       enrolled: store.state.trust?.server === server ? store.state.trust?.id : undefined,
       assistance: assistance
-        ? { code: assistance.code, expires: assistance.request.expires, device, server: assistance.server.server }
+        ? {
+            purpose: assistance.request.purpose,
+            code: assistance.code,
+            expires: assistance.request.expires,
+            device,
+            server: assistance.server.server,
+          }
         : undefined,
       emergency: unlocked ? store.state.emergency : undefined,
       pending: server ? pending : 0,
@@ -238,7 +248,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     requested = false;
   }
   function reconnect() {
-    if (!api || !store.state.ticket) return;
+    if (!api || (!store.state.ticket && !temporary)) return;
     detach();
     const server = new Remote(api.server, api.device, api.token, host);
     connection = server;
@@ -576,19 +586,28 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     if (account !== approvedAccount || (source.profile && !sameProfile(source.profile, profile)))
       throw Error('This account has a different Vault profile. Back up the local profile before switching.');
 
-    if (attempt.assist) {
+    if (attempt.assist || (!attempt.restore && !source.profile && profile.wrappedKey === null && !attempt.delegation)) {
       if (unlocked || source.passwordChange || source.delegation || store.state !== source || pairing !== attempt)
         throw Error('Start recovery again.');
-      const activeRequest = await askDevice(host, server, account, profile);
-      if (unlocked || store.state !== source || pairing !== attempt) {
-        void cancelRequest(activeRequest).catch(() => {});
-        throw Error('Start recovery again.');
+      const activeRequest = await askDevice(host, server, account, profile).catch((cause) => {
+        // With no approver left, keep the verified encrypted profile available for RV1.
+        if (cause instanceof Refused && cause.status === 404) {
+          if (!attempt.assist) return;
+          throw Error('No other recovery device is enrolled. Use your recovery code.');
+        }
+        throw cause;
+      });
+      if (activeRequest) {
+        if (unlocked || store.state !== source || pairing !== attempt) {
+          void cancelRequest(activeRequest).catch(() => {});
+          throw Error('Start recovery again.');
+        }
+        detach();
+        pairing = undefined;
+        assistance = activeRequest;
+        emit();
+        return 'unlock';
       }
-      detach();
-      pairing = undefined;
-      assistance = activeRequest;
-      emit();
-      return 'unlock';
     }
     const next: Disk = {
       ...source,
@@ -668,6 +687,11 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
     async lock() {
       generation++;
+      if (temporary) {
+        temporary = false;
+        if (api) releaseApproval(api);
+        stop();
+      }
       client.cancelLogin();
       client.cancelAssistance();
       recovery = undefined;
@@ -719,6 +743,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         ticket: '',
         refresh,
         assist: purpose === 'assist',
+        restore: purpose === 'restore',
         delegation: d.delegation ?? delegation,
       };
       const {
@@ -744,13 +769,13 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         delete attempt.checking;
       }));
     },
-    async enroll(master, passphrase) {
+    async enroll(master, passphrase, rescue) {
       active();
-      checkPassword(passphrase);
+      if (!store.state.deviceLock) checkPassword(passphrase);
       const source = store.state,
         server = remote(),
         started = generation;
-      const trust = await trustDevice(host, server, source, master, passphrase);
+      const trust = await trustDevice(host, server, source, master, passphrase, rescue);
       try {
         if (
           started !== generation ||
@@ -772,10 +797,10 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (store.state.trust?.id === id) await persist(store.state, { ...store.state, trust: undefined });
       await synchronizeNow();
     },
-    async approveRequest(id, code, passphrase) {
+    async approveRequest(id, code, passphrase, promote = false) {
       active();
       if (!recovery) throw Error('Sync and try again.');
-      await approveDevice(host, remote(), store.state, recovery, id, code, passphrase);
+      await approveDevice(host, remote(), store.state, recovery, id, code, passphrase, promote);
       await synchronizeNow();
     },
     async denyRequest(id) {
@@ -799,37 +824,50 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       emit();
       reconnect();
     },
-    async finishAssistance(password) {
-      checkPassword(password);
+    async finishAssistance(password, once = false) {
+      if (password !== null) checkPassword(password);
+      if (once && password !== null) throw Error('This approval requires a new password.');
       const a = assistance,
         before = store.state;
       if (!a || unlocked || completing || before.passwordChange) throw Error('Start recovery again.');
       completing = true;
       const started = ++generation;
+      let created: Disk['deviceLock'];
       const valid = () => assistance === a && generation === started && store.state === before && !unlocked;
       try {
         const delivery = await getApproval(a);
         if (!delivery) throw Error('Wait for approval on the other device.');
         const profile = await receiveDevice(host, a, delivery, password, valid);
-        if (!valid()) throw Error('Vault changed. Sign in with the new password.');
+        if (!valid()) throw Error('Vault changed. Start again.');
         for (const r of before.replicas) await verifyDirectory(host, profile, r.directory);
         const next: Disk = { ...before, profile, account: a.account, server: a.server.server };
-        await saveTicket(a.server, next);
-        if (!valid()) throw Error('Vault changed. Sign in with the new password.');
+        if (password === null && !once && !before.deviceLock) {
+          created = await protectDevice(host, profile, before.device);
+          next.deviceLock = created;
+        }
+        if (!once) await saveTicket(a.server, next);
+        else next.ticket = undefined;
+        if (!valid()) throw Error('Vault changed. Start again.');
         await write(before, next);
-        if (generation !== started || assistance !== a) throw Error('Unlock with the new password.');
+        created = undefined;
+        if (generation !== started || assistance !== a) throw Error('Unlock Vault again.');
         assistance = undefined;
+        temporary = once;
         unlocked = true;
         await render();
         if (generation === started) watch(a.server);
       } catch (e) {
+        if (created) await discardDevice(created).catch(() => {});
         if (started === generation && unlocked) await client.lock();
         else if (started === generation) {
           await host.lock();
           if (assistance === a) {
             // The response can disappear after committing the new password. Keep
             // the recovery screen mounted so the caller can explain what to do.
-            error = 'Recovery stopped. Try the new password after reconnecting.';
+            error =
+              password === null
+                ? 'Device setup stopped. Cancel and request approval again.'
+                : 'Recovery stopped. Try the new password after reconnecting.';
             emit();
           }
         }
@@ -846,6 +884,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       return outcome;
     },
     async disconnect() {
+      temporary = false;
       const prior = api;
       stop();
       const d = store.state;

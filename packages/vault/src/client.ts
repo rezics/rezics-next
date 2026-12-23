@@ -105,8 +105,9 @@ export type State = {
   devices: KnownDevice[];
   recovery?: RecoveryInbox;
   enrolled?: string;
+  approvalByDevice?: boolean;
   delegation?: string;
-  assistance?: { code: string; expires: string; device: string; server: string };
+  assistance?: { purpose: 'unlock' | 'reset'; code: string; expires: string; device: string; server: string };
   emergency?: Emergency[];
 };
 // A browser pairing must still belong to the initiating account when redeemed.
@@ -140,16 +141,16 @@ export interface Client {
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
   startLogin(
     server: string,
-    purpose?: 'refresh' | 'assist',
+    purpose?: 'refresh' | 'assist' | 'restore',
     delegation?: string,
     expectedAccount?: PairingAccount,
   ): Promise<{ url: string; code: string }>;
-  enroll(master: string, passphrase: string): Promise<void>;
+  enroll(master: string, passphrase: string, recoveryCode?: string): Promise<void>;
   disableTrust(id: string): Promise<void>;
-  approveRequest(id: string, comparison: string, passphrase: string): Promise<void>;
+  approveRequest(id: string, comparison: string, passphrase: string, promote?: boolean): Promise<void>;
   denyRequest(id: string): Promise<void>;
   checkAssistance(): Promise<boolean>;
-  finishAssistance(newPassword: string): Promise<void>;
+  finishAssistance(newPassword: string | null, temporary?: boolean): Promise<void>;
   cancelAssistance(): void;
   takeOver(id: string, owner: string, current: string, next: string): Promise<'reset' | 'already-reset'>;
   cancelLogin(): void;

@@ -41,6 +41,7 @@ test('reopening a paired browser under another account leaves the local profile 
     protectionId: crypto.randomUUID(),
     wrappedKey: 'wrapped',
     recovery: 'recovery',
+    recoveryVerifier: 'verifier',
   };
   await store.put(store.state, {
     ...store.state,
