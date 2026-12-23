@@ -36,6 +36,7 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
           installation_id: string;
           installation_key: string;
           approval_id: string;
+          approval_binding: string;
           approval_public_key: string;
           updatedAt: Date;
           expires_at: Date;
@@ -55,7 +56,7 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
            FROM account WHERE id=w.credential_id LIMIT 1
          ) c ON true
          LEFT JOIN LATERAL (
-           SELECT pk."credentialID",pk."publicKey",k.key_hash,i.id AS installation_id,i.public_key AS installation_key,i.approval_id,i.approval_public_key
+           SELECT pk."credentialID",pk."publicKey",k.key_hash,i.id AS installation_id,i.public_key AS installation_key,i.approval_id,i.approval_binding,i.approval_public_key
            FROM passkey pk JOIN auth_recovery_kit k ON k.account_id=pk."userId"
            JOIN auth_installation i ON i.account_id=pk."userId" AND i.approval_id IS NOT NULL
            WHERE pk.id=w.credential_id AND pk."userId"=w.account_id AND pk.last_used_at IS NOT NULL
@@ -108,6 +109,7 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
                 row.installation_id,
                 row.installation_key,
                 row.approval_id,
+                row.approval_binding,
                 row.approval_public_key,
               ],
         )) !== row.credential_fingerprint ||
