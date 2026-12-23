@@ -103,7 +103,10 @@ The Android activity can keep one toolbar while switching tab models. Its extens
 actions, menu and shortcuts belong to the regular profile. The [profile filter](../patches/150-android-extension-profile.patch)
 gives the toolbar a tab only while that profile is active. This hides all extension
 actions in Incognito, including third-party pins. Returning to a regular tab restores
-the toolbar without changing pin preferences.
+the toolbar without changing pin preferences. After a layout change, the
+[window bridges](../patches/160-android-window-profiles.patch) register each existing
+profile's window even if Incognito is currently selected. Extension APIs keep their
+normal profile checks.
 
 Chromium's existing extension toolbar owns the menu, site permissions, action state
 and popup lifecycle. The phone layout gives a temporary action priority over the
@@ -169,5 +172,8 @@ the initial workspace, leaving the checks below for separate qualification.
   button, pins, extension menu or extension shortcuts can invoke regular actions.
   Return to a regular tab and check that the pins and menu work again. Repeat with
   Incognito selected during activity recreation and under forced Incognito policy.
+  In a mixed activity, switch between phone and tablet layouts while private. Return
+  to a regular tab and check that Workspace lists only that window's regular tabs and
+  the pinned assistant opens there.
   Check that settings search and Autofill omit Google Password Manager and that
   no browser Google sign-in prompt appears on the new tab page.

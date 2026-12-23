@@ -1,0 +1,39 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -1057,7 +1057,12 @@
+             ChromeAndroidTask chromeAndroidTask,
+             Profile profile,
+             ActivityWindowAndroid activityWindowAndroid) {
+-        super.addWindowingFeatures(chromeAndroidTask, profile, activityWindowAndroid);
++        // Recreating a mixed Activity in Incognito also creates a regular window.
++        // Each profile needs its own extension controller and window helper.
++        for (Profile windowProfile :
++                chromeAndroidTask.getValidProfilesForActivity(activityWindowAndroid)) {
++            super.addWindowingFeatures(chromeAndroidTask, windowProfile, activityWindowAndroid);
++        }
+ 
+         chromeAndroidTask.addFeature(
+                 new ChromeAndroidTaskFeatureKey(
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+@@ -2798,11 +2798,13 @@
+                 mControlContainer.findViewById(R.id.extensions_toolbar_container_stub);
+         if (extensionsToolbarStub != null) {
+             ChromeAndroidTask task = mChromeAndroidTaskSupplier.get();
+-            // ChromeAndroidTask is available only on Desktop Android.
+-            if (task != null) {
+-                // The task's toolbar outlives switches between regular and private models.
+-                Profile tabModelProfile =
+-                        assertNonNull(mTabModelSelector.getModel(false).getProfile());
++            // The toolbar outlives tab model switches. Incognito-only Activities
++            // have no regular window on which to install the extension actions.
++            Profile tabModelProfile = mTabModelSelector.getModel(false).getProfile();
++            if (task != null
++                    && tabModelProfile != null
++                    && task.getValidProfilesForActivity((ActivityWindowAndroid) mWindowAndroid)
++                            .contains(tabModelProfile)) {
+                 // Register as an Activity-scoped feature of {@link ChromeAndroidTask}. This ensures
+                 // its C++ UnownedUserData objects are destroyed prior to the host (BWI) when a
+                 // Profile is destroyed on mobile Android. Explicit destruction in
