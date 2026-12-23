@@ -86,6 +86,23 @@ diff --git a/ui/android/java/strings/android_ui_strings.grd b/ui/android/java/st
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -1012,13 +1012,13 @@
+         Gemini and your essentials on the new bottom toolbar
+       </message>
+       <message name="IDS_BOTTOM_BAR_EDUCATION_TITLE_OPT_IN" desc="Title for the opt-in preview dialog">
+-        Preview Chrome&apos;s new look, built for convenience
++        Preview the new REZICS Browser toolbar
+       </message>
+       <message name="IDS_BOTTOM_BAR_EDUCATION_BODY" desc="Body of the bottom bar education bubble for the ergonomics variant. The link opens Appearance settings.">
+-        Chrome has a new bottom toolbar, built for convenience. You can switch back anytime in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings<ph name="END_LINK">&lt;/link&gt;</ph>.
++        REZICS Browser now puts your tools at the bottom of the screen. You can switch back in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings<ph name="END_LINK">&lt;/link&gt;</ph>.
+       </message>
+       <message name="IDS_BOTTOM_BAR_EDUCATION_BODY_GEMINI" desc="Body of the bottom bar education bubble for the Gemini-focused variant. The link opens Appearance settings.">
+-        Chrome has a new look, built for convenience. You can switch back anytime in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings<ph name="END_LINK">&lt;/link&gt;</ph>.
++        REZICS Browser has a new toolbar. You can switch back in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings<ph name="END_LINK">&lt;/link&gt;</ph>.
+       </message>
+       <message name="IDS_BOTTOM_BAR_EDUCATION_BODY_OPT_IN" desc="Body of the bottom bar opt-in preview dialog. The link opens Appearance settings.">
+         Your essentials, right on the bottom toolbar. You can switch back anytime in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings<ph name="END_LINK">&lt;/link&gt;</ph>.
 @@ -6991,7 +6991,7 @@
  
        <!-- Notification Permission Rationale Dialog Strings-->
