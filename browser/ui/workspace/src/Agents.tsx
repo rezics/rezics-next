@@ -112,7 +112,7 @@ export function Agents({ state, tabs, space, draft }: {
       method: "tasks." + action, id: task?.id, generation: task?.generation,
     })
     if (!result?.ok) throw new Error(result?.error ?? "Agent service did not confirm the request.")
-    if (action === "connect") setMessage("Connected. Incoming tasks will appear here.")
+    if (action === "connect") setMessage("Connected. Start or restart the REZICS Browser MCP server in your agent now.")
   }
 
   return <>
@@ -125,7 +125,9 @@ export function Agents({ state, tabs, space, draft }: {
         <button className="primary" disabled={busy} onClick={() => act(() => send(connected ? "disconnect" : "connect"))}><Cable />{connected ? "Disconnect" : "Connect"}</button>
       </div>
     </div>
-    <p>Connect to the local bridge to receive requests. Sharing page text and saving links require separate approvals.</p>
+    <p>{connected
+      ? "Disconnecting ends this connection for all local agents. Sharing page text and saving links require separate approvals."
+      : "Connect this profile first, then start the local MCP server. Only one profile can receive requests at a time."}</p>
     {message && connected && <p role="status">{message}</p>}
     {failure && <p role="alert">{failure}</p>}
     {error && <p role="alert">Could not refresh tasks. {error}</p>}

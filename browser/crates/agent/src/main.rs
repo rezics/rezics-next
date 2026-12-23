@@ -26,6 +26,8 @@ const MAX: u64 = 512 * 1024;
 const WAIT: Duration = Duration::from_secs(300);
 const IO_WAIT: Duration = Duration::from_secs(5);
 const MAX_CALLS: usize = 8;
+const RECONNECT: &str =
+    "Connect the intended profile in Agents, then restart the REZICS Browser MCP server.";
 type Requests = Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>;
 
 fn directory() -> io::Result<PathBuf> {
@@ -127,13 +129,20 @@ fn tool_payload(name: &str, args: &Value) -> Option<Value> {
 // Apply deadlines to the whole operation, including partial frames, on all targets.
 async fn handle(
     mut socket: Stream,
+    connection: Uuid,
     requests: Requests,
     emit: impl Fn(Value) -> io::Result<()>,
 ) -> io::Result<()> {
+    // Identify this particular Connect action before the client sends any URL.
+    // This is a routing check. The local OS account remains the trust boundary.
+    timeout(IO_WAIT, socket.write_all(connection.as_bytes())).await??;
     let mut input = BufReader::new(&socket);
     let Some(request) = timeout(IO_WAIT, read_line(&mut input)).await?? else {
         return Ok(());
     };
+    if request["connection"] != connection.to_string() {
+        return Ok(());
+    }
     let Some(mut payload) = request["tool"]
         .as_str()
         .and_then(|name| tool_payload(name, &request["arguments"]))
@@ -182,6 +191,7 @@ async fn bridge() -> io::Result<()> {
         .create_tokio()?;
     let requests: Requests = Default::default();
     let shared = requests.clone();
+    let connection = Uuid::new_v4();
     native_write(json!({"type":"ready"}))?;
     tokio::spawn(async move {
         loop {
@@ -194,7 +204,7 @@ async fn bridge() -> io::Result<()> {
             }
             let state = shared.clone();
             tokio::spawn(async move {
-                let _ = handle(socket, state, native_write).await;
+                let _ = handle(socket, connection, state, native_write).await;
             });
         }
     });
@@ -222,20 +232,34 @@ async fn bridge() -> io::Result<()> {
     }
 }
 
+async fn open_channel(address: Name<'static>) -> io::Result<(Stream, Uuid)> {
+    timeout(IO_WAIT, async {
+        let mut socket = Stream::connect(address).await?;
+        let mut id = [0; 16];
+        socket.read_exact(&mut id).await?;
+        Ok((socket, Uuid::from_bytes(id)))
+    })
+    .await?
+}
+
 async fn request_browser(
     address: Name<'static>,
+    connection: Uuid,
     tool: &str,
     arguments: &Value,
 ) -> io::Result<Value> {
-    let mut socket = timeout(IO_WAIT, Stream::connect(address)).await??;
-    let request = json!({"tool":tool,"arguments":arguments});
+    let (mut socket, current) = open_channel(address).await?;
+    if current != connection {
+        return Ok(json!({"error":RECONNECT}));
+    }
+    let request = json!({"connection":connection.to_string(),"tool":tool,"arguments":arguments});
     timeout(IO_WAIT, socket.write_all(format!("{request}\n").as_bytes())).await??;
     timeout(WAIT + IO_WAIT, read_line(&mut BufReader::new(socket)))
         .await??
         .ok_or_else(|| io::Error::other("Disconnected"))
 }
 
-async fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
+async fn dispatch(request: &Value, connection: Option<Uuid>) -> Result<Value, (i32, &'static str)> {
     let params = &request["params"];
     match request["method"].as_str() {
         Some("initialize") => {
@@ -265,11 +289,15 @@ async fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
             let args = &params["arguments"];
             tool_payload(name, args)
                 .ok_or((-32602, "Unknown browser tool or invalid HTTPS arguments"))?;
-            let address = endpoint().map_err(|_| (-32603, "Local browser channel unavailable"))?;
-            let result = request_browser(address, name, args).await;
-            let response = result.unwrap_or_else(
-                |_| json!({"error":"No confirmation. Check Agents in REZICS Browser before retrying."}),
-            );
+            let response = if let Some(connection) = connection {
+                let address =
+                    endpoint().map_err(|_| (-32603, "Local browser channel unavailable"))?;
+                request_browser(address, connection, name, args).await.unwrap_or_else(
+                    |_| json!({"error":"No confirmation. Check Agents in REZICS Browser before retrying."}),
+                )
+            } else {
+                json!({"error":RECONNECT})
+            };
             let text = response["text"].as_str();
             Ok(
                 json!({"content":[{"type":"text","text":text.or(response["error"].as_str()).unwrap_or("Request declined")}],"isError":text.is_none()}),
@@ -279,9 +307,9 @@ async fn dispatch(request: &Value) -> Result<Value, (i32, &'static str)> {
     }
 }
 
-async fn response(request: Value) -> Value {
+async fn response(request: Value, connection: Option<Uuid>) -> Value {
     let mut reply = json!({"jsonrpc":"2.0","id":request["id"]});
-    match dispatch(&request).await {
+    match dispatch(&request, connection).await {
         Ok(value) => reply["result"] = value,
         Err((code, message)) => reply["error"] = json!({"code":code,"message":message}),
     }
@@ -295,6 +323,9 @@ fn send_reply(reply: Value) -> io::Result<()> {
 }
 
 async fn mcp() -> io::Result<()> {
+    // Probe once per process, including before the first call. Discovery still
+    // works offline. No reconnect or second initialize can switch profiles.
+    let connection = open_channel(endpoint()?).await.ok().map(|(_, id)| id);
     let mut input = BufReader::new(tokio::io::stdin());
     let mut calls = JoinSet::<Value>::new();
     let mut pending = HashMap::<String, AbortHandle>::new();
@@ -341,13 +372,13 @@ async fn mcp() -> io::Result<()> {
                 json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid or duplicate request ID"}}),
             )?;
         } else if request["method"] != "tools/call" {
-            send_reply(response(request).await)?;
+            send_reply(response(request, connection).await)?;
         } else if calls.len() >= MAX_CALLS {
             send_reply(
                 json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"Too many pending requests"}}),
             )?;
         } else {
-            pending.insert(key, calls.spawn(response(request)));
+            pending.insert(key, calls.spawn(response(request, connection)));
         }
     }
 }
