@@ -92,6 +92,12 @@ These changes do not alter website sign-in or grant extensions access to Vault.
 
 ## Extensions on a phone
 
+The Android activity can keep one toolbar while switching tab models. Its extension
+actions, menu and shortcuts belong to the regular profile. The [profile filter](../patches/150-android-extension-profile.patch)
+gives the toolbar a tab only while that profile is active. This hides all extension
+actions in Incognito, including third-party pins. Returning to a regular tab restores
+the toolbar without changing pin preferences.
+
 Chromium's existing extension toolbar owns the menu, site permissions, action state
 and popup lifecycle. The phone layout gives a temporary action priority over the
 puzzle button on narrow screens. Wider layouts have room for up to three extension
@@ -152,6 +158,9 @@ the initial workspace, leaving the checks below for separate qualification.
 - Open all three commands from a normal web page. Check the component origins,
   Account fragment and the absence of page data in the destination. Confirm that
   opening Vault still requires its own unlock when locked.
-- In Incognito and under forced Incognito policy, verify the commands are absent.
+- Switch from a regular tab with pinned actions to Incognito. Check that no puzzle
+  button, pins, extension menu or extension shortcuts can invoke regular actions.
+  Return to a regular tab and check that the pins and menu work again. Repeat with
+  Incognito selected during activity recreation and under forced Incognito policy.
   Check that settings search and Autofill omit Google Password Manager and that
   no browser Google sign-in prompt appears on the new tab page.

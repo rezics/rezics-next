@@ -1,0 +1,145 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java
+@@ -1376,7 +1376,9 @@
+ 
+     protected boolean shouldShowExtensionsItem() {
+         Profile profile = getProfileFromTabModel();
+-        return profile != null && ExtensionUi.isEnabled(profile);
++        return profile != null
++                && !mTabModelSelector.isIncognitoSelected()
++                && ExtensionUi.isEnabled(profile);
+     }
+ 
+     public static boolean isSubmenusEnabled(Context context) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+@@ -2800,8 +2800,9 @@
+             ChromeAndroidTask task = mChromeAndroidTaskSupplier.get();
+             // ChromeAndroidTask is available only on Desktop Android.
+             if (task != null) {
++                // The task's toolbar outlives switches between regular and private models.
+                 Profile tabModelProfile =
+-                        assertNonNull(mTabModelSelector.getCurrentModel().getProfile());
++                        assertNonNull(mTabModelSelector.getModel(false).getProfile());
+                 // Register as an Activity-scoped feature of {@link ChromeAndroidTask}. This ensures
+                 // its C++ UnownedUserData objects are destroyed prior to the host (BWI) when a
+                 // Profile is destroyed on mobile Android. Explicit destruction in
+diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java
+--- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java
++++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java
+@@ -19,6 +19,7 @@
+ import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
++import org.chromium.base.Callback;
+ import org.chromium.base.CallbackUtils;
+ import org.chromium.base.lifetime.LifetimeAssert;
+ import org.chromium.base.supplier.NullableObservableSupplier;
+@@ -105,6 +106,7 @@
+     private PrefService mPrefService;
+     private PrefChangeRegistrar mPrefChangeRegistrar;
+     private @Nullable NullableObservableSupplier<Tab> mCurrentTabSupplier;
++    private final Callback<@Nullable Tab> mProfileObserver = this::onProfileTabChanged;
+     private int mLastDensityDpi;
+     private int mLastIconWidthPx;
+     private @Nullable Runnable mOnFeatureRemoved;
+@@ -132,7 +134,15 @@
+         mBridge = new ExtensionActionsBridge(task, profile);
+         mWindowAndroid = windowAndroid;
+         mProfile = profile;
+-        mCurrentTabSupplier = currentTabSupplier;
++        // The native bridges belong to one profile. Do not forward private WebContents
++        // to regular actions when Android reuses this Activity across tab models.
++        NullableObservableSupplier<Tab> profileTabs =
++                currentTabSupplier.createDerivedNullable(
++                        (@Nullable Tab tab) ->
++                                tab != null && !tab.isOffTheRecord() && tab.getProfile() == profile
++                                        ? tab
++                                        : null);
++        mCurrentTabSupplier = profileTabs;
+         mOnFeatureRemoved = onFeatureRemoved;
+ 
+         extensionsToolbarStub.setLayoutResource(R.layout.extensions_toolbar_container);
+@@ -150,7 +160,7 @@
+                         windowAndroid,
+                         task,
+                         profile,
+-                        currentTabSupplier,
++                        profileTabs,
+                         mExtensionsToolbarBridge,
+                         rootView,
+                         contextMenuPopulatorFactory,
+@@ -173,7 +183,7 @@
+                         task,
+                         windowAndroid,
+                         profile,
+-                        currentTabSupplier,
++                        profileTabs,
+                         tabCreator,
+                         mExtensionsToolbarBridge,
+                         mMenuButtonPinningDelegate,
+@@ -184,7 +194,7 @@
+         mExtensionAccessControlButtonCoordinator =
+                 new ExtensionAccessControlButtonCoordinator(
+                         mToolbarModel,
+-                        currentTabSupplier,
++                        profileTabs,
+                         mExtensionsToolbarBridge,
+                         (TextView) mContainer.findViewById(R.id.extensions_request_access_button),
+                         CallbackUtils.emptyCallback(),
+@@ -204,6 +214,20 @@
+                 context.getResources()
+                         .getDimensionPixelSize(R.dimen.extension_action_icon_canvas_width);
+         updateMenuIconVisibility();
++        profileTabs.addSyncObserverAndCall(mProfileObserver);
++    }
++
++    private void onProfileTabChanged(@Nullable Tab tab) {
++        mContainer.setVisibility(tab == null ? View.GONE : View.VISIBLE);
++        if (tab == null) {
++            mShowExtensionsMenuPending = false;
++            ListMenuButton button = mContainer.findViewById(R.id.extensions_menu_button);
++            button.dismiss();
++        }
++    }
++
++    private boolean hasProfileTab() {
++        return !mIsDestroyed && mCurrentTabSupplier != null && mCurrentTabSupplier.get() != null;
+     }
+ 
+     @Override
+@@ -235,6 +259,7 @@
+             return;
+         }
+         mIsDestroyed = true;
++        if (mCurrentTabSupplier != null) mCurrentTabSupplier.removeObserver(mProfileObserver);
+ 
+         if (mLayoutChangeListener != null && mContainer != null) {
+             View anchorView = mContainer.findViewById(R.id.extensions_menu_button);
+@@ -299,6 +324,7 @@
+ 
+     @Override
+     public boolean dispatchKeyEvent(KeyEvent event) {
++        if (!hasProfileTab()) return false;
+         // Filter out events we are not interested in before calling into JNI.
+         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) {
+             return false;
+@@ -316,6 +342,7 @@
+ 
+     @Override
+     public void showExtensionsMenu() {
++        if (!hasProfileTab()) return;
+         mShowExtensionsMenuPending = true;
+         updateMenuIconVisibility();
+ 
+@@ -325,7 +352,7 @@
+         // Post to click after the layout pass.
+         extensionsMenuButton.post(
+                 () -> {
+-                    extensionsMenuButton.performClick();
++                    if (mShowExtensionsMenuPending && hasProfileTab()) extensionsMenuButton.performClick();
+                 });
+     }
+ 
