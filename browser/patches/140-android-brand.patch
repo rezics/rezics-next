@@ -1,12 +1,3 @@
-diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
---- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
-+++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
-@@ -11,4 +11,5 @@
-     <string name="bookmark_widget_title" translatable="false">REZICS Browser bookmarks</string>
-     <string name="search_widget_title" translatable="false">REZICS Browser search</string>
-     <string name="quick_action_search_widget_title" translatable="false">REZICS Browser quick action search</string>
-+    <color name="rezics_launcher_background">#15564D</color>
- </resources>
 diff --git a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml b/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
 --- a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
 +++ b/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
@@ -49,26 +40,34 @@ diff --git a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml 
 diff --git a/chrome/android/java/res_base/drawable/ic_launcher.xml b/chrome/android/java/res_base/drawable/ic_launcher.xml
 --- a/chrome/android/java/res_base/drawable/ic_launcher.xml
 +++ b/chrome/android/java/res_base/drawable/ic_launcher.xml
-@@ -6,7 +6,7 @@
+@@ -6,7 +6,11 @@
  -->
  
  <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" >
 -    <background android:drawable="@android:color/white"/>
 -    <foreground android:drawable="@mipmap/layered_app_icon"/>
-+    <background android:drawable="@color/rezics_launcher_background"/>
++    <background>
++        <shape android:shape="rectangle">
++            <solid android:color="#15564D"/>
++        </shape>
++    </background>
 +    <foreground android:drawable="@drawable/themed_app_icon"/>
      <monochrome android:drawable="@drawable/themed_app_icon"/>
  </adaptive-icon>
 diff --git a/chrome/android/java/res_base/drawable/ic_launcher_round.xml b/chrome/android/java/res_base/drawable/ic_launcher_round.xml
 --- a/chrome/android/java/res_base/drawable/ic_launcher_round.xml
 +++ b/chrome/android/java/res_base/drawable/ic_launcher_round.xml
-@@ -6,7 +6,7 @@
+@@ -6,7 +6,11 @@
  -->
  
  <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" >
 -    <background android:drawable="@mipmap/layered_app_icon_background"/>
 -    <foreground android:drawable="@mipmap/layered_app_icon_foreground"/>
-+    <background android:drawable="@color/rezics_launcher_background"/>
++    <background>
++        <shape android:shape="rectangle">
++            <solid android:color="#15564D"/>
++        </shape>
++    </background>
 +    <foreground android:drawable="@drawable/themed_app_icon"/>
      <monochrome android:drawable="@drawable/themed_app_icon"/>
  </adaptive-icon>
