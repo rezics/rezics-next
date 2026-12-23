@@ -50,6 +50,18 @@ bundled clients to Chromium's ordinary gesture, prompt, restricted URL and block
 checks for page access. Existing site grants can suppress a repeat browser prompt.
 Preview and disclosure remain separate choices. Use **Granted sites** in either view to remove access.
 
+### Check a desktop build
+
+From the repository root, run `node browser/tools/reader.mjs /path/to/browser` with the
+desktop executable and the Vault app's Playwright dependency installed. In the disposable
+profile, approve only the two expected prompts for `127.0.0.1` and `notes.example.invalid`.
+The check intercepts the synthetic survey and model requests offline. It verifies a
+payment field appearing after preview, an authentication code inside nested components
+and a passkey field appearing before a follow-up. Only the clean, reviewed survey should
+reach the simulated model. The profile is removed when the check exits.
+
+### Use a local model
+
 The built-in reader can use an [Ollama server](https://docs.ollama.com/faq) running on the
 same machine with a model installed. To keep inference local, disable its cloud features.
 For example, start the service with the following settings. Grant only the workspace origin.
