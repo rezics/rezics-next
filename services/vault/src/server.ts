@@ -247,7 +247,7 @@ const app = new Elysia()
       profile,
       directories: await directories(s),
       devices: await devices(s),
-      recovery: s.delegated ? { trusted: [], requests: [] } : await trusted.recoveryInbox(s),
+      recovery: s.delegated ? { canEnroll: false, trusted: [], requests: [] } : await trusted.recoveryInbox(s),
       emergency: s.delegated ? [] : await emergencyList(s),
     })),
   )

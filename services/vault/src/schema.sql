@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS vault_devices (
     last_seen timestamptz NOT NULL DEFAULT clock_timestamp(),
     label jsonb,
     revoked boolean NOT NULL DEFAULT false,
+    can_approve boolean NOT NULL DEFAULT false,
     PRIMARY KEY (profile, id)
 );
 CREATE TABLE IF NOT EXISTS vaults (

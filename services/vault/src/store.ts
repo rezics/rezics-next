@@ -50,17 +50,18 @@ export async function enter(
   profile?: Profile,
   stream = false,
 ) {
+  let creating = false;
   if (profile) {
-    await tx.rows(
+    creating = !!(await tx.first(
       `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery)
-       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
       profile.id,
       account,
       profile.publicKey,
       profile.signingKey,
       profile.wrappedKey,
       profile.recovery,
-    );
+    ));
   }
   const identity = await tx.first<Identity>(
     `SELECT id, account, public_key AS "publicKey", signing_key AS "signingKey", wrapped_key AS "wrappedKey", recovery
@@ -82,12 +83,13 @@ export async function enter(
   const active = await tx.first(
     stream
       ? 'SELECT id FROM vault_devices WHERE profile=$1 AND id=$2 AND installation=$3 AND NOT revoked FOR SHARE'
-      : `INSERT INTO vault_devices (profile,id,installation) VALUES ($1,$2,$3)
+      : `INSERT INTO vault_devices (profile,id,installation,can_approve) VALUES ($1,$2,$3,$4)
          ON CONFLICT (profile,id) DO UPDATE SET last_seen=clock_timestamp()
          WHERE vault_devices.installation=$3 AND NOT vault_devices.revoked RETURNING id`,
     identity.id,
     device,
     installation,
+    ...(stream ? [] : [creating]),
   );
   // Keep device revocation distinct from losing access to one shared vault mid-pull.
   requireThat(active, 423);
@@ -111,7 +113,7 @@ export async function revokeDevice(s: Session, target: string) {
   const { tx, actor, changed } = s;
   s.revokedDevice = target;
   requireThat(
-    await tx.first('UPDATE vault_devices SET revoked=true WHERE profile=$1 AND id=$2 RETURNING id', actor, target),
+    await tx.first('UPDATE vault_devices SET revoked=true,can_approve=false WHERE profile=$1 AND id=$2 RETURNING id', actor, target),
     404,
   );
   await tx.rows('UPDATE vault_trust SET disabled=true,device_wrap=NULL WHERE profile=$1 AND device=$2', actor, target);

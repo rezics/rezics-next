@@ -76,9 +76,13 @@ export type DeviceLabel = { ciphertext: string; box: string };
 export type Device = { id: string; lastSeen: string; revoked: boolean; label: DeviceLabel | null };
 export type KeyTransfer = { box: string; proof: string };
 export type Trust = { id: string; device: string; verifier: string; proof: string };
-export type DeviceRequest = { id: string; device: string; publicKey: string; expires: string };
-export type RecoveryInbox = { trusted: Trust[]; requests: DeviceRequest[] };
-export type DeviceDelivery = { recipient: DeviceRequest; authority: Trust; transfer: KeyTransfer };
+export type DeviceRequest = {
+  id: string; device: string; publicKey: string; expires: string;
+  binding: string;
+  purpose: 'unlock' | 'reset';
+};
+export type RecoveryInbox = { canEnroll: boolean; trusted: Trust[]; requests: DeviceRequest[] };
+export type DeviceDelivery = { promote: boolean; recipient: DeviceRequest; authority: Trust; transfer: KeyTransfer };
 export type Delegation = { owner: Profile; transfer: KeyTransfer };
 type Keys = Pick<Profile, 'id' | 'publicKey' | 'signingKey'>;
 const identityKeys = (p: Keys) => [p.id, p.publicKey, p.signingKey];
@@ -90,8 +94,8 @@ export const replacementProof = (context: string, previous: string, next: string
   JSON.stringify(['rezics-vault-replace-v1', context, previous, next]);
 export const trustProof = (profile: Keys, t: Omit<Trust, 'proof'>) =>
   JSON.stringify(['rezics-vault-commit-v1', 'enroll', identityKeys(profile), t.device, t.id, t.verifier]);
-export const deviceContext = (profile: Keys, r: DeviceRequest) =>
-  JSON.stringify(['rezics-vault-device-v1', identityKeys(profile), r.id, r.device, r.publicKey, r.expires]);
+export const deviceContext = (profile: Keys, r: DeviceRequest, promote = false) =>
+  JSON.stringify(['rezics-vault-device-v1', identityKeys(profile), r.id, r.device, r.publicKey, r.expires, r.binding, r.purpose, promote]);
 export const approvalProof = (context: string, box: string) =>
   JSON.stringify(['rezics-vault-approval-v1', context, box]);
 export type EmergencyTerms = {
