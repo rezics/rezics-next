@@ -135,7 +135,8 @@ failure in Workspace, Account or Vault opens or updates an issue for this platfo
 architecture, baseline revision, baseline Chromium tag and candidate tag. Only a
 successful upgrade covering the same combination can close it. The build result
 remains separate. A local upgrade does not qualify installation, signed updates,
-hosted sync or removal.
+hosted sync or removal. For a packaged Linux build, qualify the
+[signed Fedora transaction](fedora.md) separately.
 
 ## Review a candidate
 

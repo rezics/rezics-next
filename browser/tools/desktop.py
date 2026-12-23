@@ -7,18 +7,19 @@ import sys
 import tempfile
 
 
-def entry(root):
+def entry(root=None):
+    system = root is None
     # The desktop file format unescapes strings once before parsing Exec.
     # Keep the field code outside the quoted executable argument.
-    path = str(root / "chrome")
+    path = "/usr/bin/rezics-browser" if system else str(root / "chrome")
     if not path.isprintable() or "=" in path or "%" in path:
         raise ValueError("Choose an installation path without controls, '=' or '%'.")
     quoted = "".join(("\\" + ch if ch in '\\"$`' else ch) for ch in path)
     executable = quoted.replace("\\", "\\\\")
-    icon = str(root / "rezics-browser.svg").replace("\\", "\\\\")
+    icon = "org.rezics.browser" if system else str(root / "rezics-browser.svg").replace("\\", "\\\\")
     return f"""[Desktop Entry]
 Type=Application
-Name=REZICS Browser
+Name=REZICS Browser{" (Preview)" if system else ""}
 GenericName=Web Browser
 Exec="{executable}" -- %U
 Icon={icon}

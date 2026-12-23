@@ -72,6 +72,12 @@ components, corresponding source and release qualification.
 Before reusing a development profile, run the [offline profile upgrade](docs/updates.md#desktop-profile-upgrades)
 against the previous and current desktop archives. Keep a backup of any data you need.
 
+### Install a Fedora preview
+
+Use the [Fedora preview guide](docs/fedora.md) to turn a trusted Linux receipt into an
+RPM and sign a local DNF snapshot. The package includes the browser, both native hosts,
+a desktop launcher and notices. There is no public update repository.
+
 ### Register an unpacked Linux build
 
 Keep the unpacked `rezics-browser/` directory in a stable location. Run
