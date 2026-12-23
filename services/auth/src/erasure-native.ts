@@ -384,6 +384,39 @@ export async function startNativeErasure(
   });
 }
 
+// The existing client, session and subject fences make a first-page seek stable.
+// In particular the same previous session may be replaced by many different
+// subjects. A cascade from it must never become an unbounded erasure page.
+async function drainApprovals(
+  connection: PoolClient,
+  column: 'client_id' | 'account_id' | 'previous_session',
+  id: string,
+) {
+  const page = await connection.query(
+    `DELETE FROM auth_device_challenge WHERE challenge_hash IN
+      (SELECT challenge_hash FROM auth_device_challenge WHERE ${column}=$1
+       ORDER BY challenge_hash LIMIT 8 FOR UPDATE)`,
+    [id],
+  );
+  return page.rowCount ?? 0;
+}
+
+async function drainAccountProtection(connection: PoolClient, id: string) {
+  if (await drainApprovals(connection, 'account_id', id)) return true;
+  const installations = await connection.query(
+    `DELETE FROM auth_installation WHERE id IN
+      (SELECT id FROM auth_installation WHERE account_id=$1 ORDER BY id LIMIT 12 FOR UPDATE)`,
+    [id],
+  );
+  if (installations.rowCount) return true;
+  // Only keyed singletons and the two fixed security-key roles can remain.
+  await connection.query('DELETE FROM auth_recovery_hold WHERE account_id=$1', [id]);
+  await connection.query('DELETE FROM auth_recovery_mail WHERE account_id=$1', [id]);
+  await connection.query('DELETE FROM auth_recovery_kit WHERE account_id=$1', [id]);
+  await connection.query('DELETE FROM auth_device_policy WHERE account_id=$1', [id]);
+  return false;
+}
+
 async function drainStore(connection: PoolClient, store: Store, role: string, owner: string, after: string) {
   const rows = (
     await connection.query<{ key: string | null; client_key: string | null }>(
@@ -405,7 +438,10 @@ async function drainStore(connection: PoolClient, store: Store, role: string, ow
           'auth_workflow_request',
         ].includes(store.table)
           ? 1
-          : Math.floor((ERASURE_PAGE_SIZE - 10) / (2 + (store.children?.length ?? 0) + (store.client ? 1 : 0))),
+          : store.table === 'session'
+            ? // One-to-one installation, browser binding, and Vault review cascade with each session.
+              2
+            : Math.floor((ERASURE_PAGE_SIZE - 10) / (2 + (store.children?.length ?? 0) + (store.client ? 1 : 0))),
       ],
     )
   ).rows;
@@ -431,7 +467,13 @@ async function drainStore(connection: PoolClient, store: Store, role: string, ow
     for (const query of store.children ?? []) {
       if ((await connection.query(query, [key])).rowCount) return { after, keys, blocked: 'native-child' };
     }
+    if (store.table === 'session') {
+      const removed = await drainApprovals(connection, 'previous_session', key);
+      if (removed) return { after, keys: keys + removed, blocked: null };
+    }
     if (store.table === 'auth_registration_stage') {
+      // Neither release nor native proof needs a pending mailbox challenge.
+      await connection.query('DELETE FROM auth_signup_passkey WHERE registration_id=$1', [key]);
       if (!(await registrationTerminal(connection, key))) {
         // The release consumer needs the native reservation witness, not the
         // encrypted credential. A fenced producer cannot install it again.
@@ -742,6 +784,10 @@ export async function nativeErasurePage(
         await checkpoint(connection, row, { code: 'native-creation-roles-unavailable' });
         return answer('pending', 'native-creation-roles-unavailable');
       }
+      if (await drainApprovals(connection, 'client_id', row.client_id)) {
+        await checkpoint(connection, row, {});
+        return answer('more', 'client');
+      }
       // Every native client child has been drained. The guard checks actual stores,
       // including rows predating typed protocol attribution, before the FK action.
       await connection.query('DELETE FROM auth_client WHERE client_id=$1', [row.client_id]);
@@ -814,6 +860,10 @@ export async function nativeErasurePage(
         emailChangeCopy = copy;
         await checkpoint(connection, row, { after: row.after_key, code: 'email-change-delivery' });
         return answer('pending', 'email-change-delivery');
+      }
+      if (await drainAccountProtection(connection, row.account_id)) {
+        await checkpoint(connection, row, {});
+        return answer('more', 'subject');
       }
       const user = await connection.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [row.account_id]);
       // Upgrade only the proved-empty legacy session range, keeping the native

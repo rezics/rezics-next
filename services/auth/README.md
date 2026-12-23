@@ -1294,6 +1294,10 @@ Enhanced policy, first approver and recovery key digest with the provisioning
 receipt. No password or session is issued. Exact completion retries return the
 original account ID. Posting the ID to `/signup/passkey/cancel` invalidates an
 unconsumed ceremony. Access releases its handle on normal reservation expiry.
+The signup proof remains bound to that reservation until erasure or the original
+reservation deadline. The maintenance tick prunes up to 128 expired proofs per
+table. [Mail disclosure tracking](src/external-custody-contract.md) survives proof
+expiry and records unknown receiving custody.
 
 Protected owners can use a surviving approver or begin total device loss recovery
 at `POST /recovery/passkey/start` with their verified email and saved Account key.
@@ -1310,6 +1314,14 @@ replacement before clearing its fence. Exact retries and bounded maintenance
 resume a pending effect during its native proof lifetime. Recovery grants no Vault
 authority. The signed-in `enroll-mail/start` and `enroll-mail/verify` commands under
 the same prefix prove an existing address before upgrading a Standard account.
+
+During native erasure, each session owns one browser binding, installation binding
+and optional Vault review. Their writes recheck all session owner and client fences.
+Pending approvals also check the previous session. The existing client, session
+and account phases drain at most eight related approvals at a time. The account
+phase drains up to twelve installations per page before deleting the remaining
+singletons and fixed security-key roles. Erasure leaves the native reservation
+witness available for handle release, with its mailbox challenge removed.
 
 Sign-up validates the case-folded handle against
 `^[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]$` before staging or calling Access: 3–64 ASCII

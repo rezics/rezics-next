@@ -1,6 +1,11 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Bootstrap } from './bootstrap-passkey.ts';
+import {
+  beginRecoveryCopyDisclosure,
+  finishRecoveryCopyDisclosure,
+  type RecoveryCopyCode,
+} from './recovery-copy-source.ts';
 import type { AuthServiceOptions } from './index.ts';
 
 export function recoveryKeyHash(accountId: string, key: unknown) {
@@ -44,7 +49,7 @@ export type AccountMail = {
   purpose: 'signup' | 'verify-contact' | 'recovery-code' | 'recovery-hold';
   expiresAt: Date;
   code?: string;
-  deliveryId?: string;
+  deliveryId: string;
 };
 
 export const challenge = () => randomBytes(32).toString('base64url');
@@ -53,12 +58,14 @@ export const mailCode = () => randomBytes(16).toString('base64url');
 // A code goes only into the private message body, never into a URL or response.
 export async function accountMail(options: AuthServiceOptions, input: AccountMail) {
   if (!options.recoveryDelivery) throw new Error('Delivery unavailable');
+  await beginRecoveryCopyDisclosure(options.database, input.deliveryId, input.accountId);
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  let code: RecoveryCopyCode = 'callback-failed';
   try {
-    await Promise.race([
+    const result = await Promise.race([
       options.recoveryDelivery.deliver({
         accountId: input.accountId,
-        deliveryId: input.deliveryId ?? randomUUID(),
+        deliveryId: input.deliveryId,
         purpose: input.purpose,
         email: input.email,
         token: input.code ?? '',
@@ -66,12 +73,17 @@ export async function accountMail(options: AuthServiceOptions, input: AccountMai
         url: options.issuer + '/security',
       }),
       new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('Delivery unavailable')), 5000);
+        timeout = setTimeout(() => {
+          code = 'callback-timeout';
+          reject(new Error('Delivery unavailable'));
+        }, 5000);
       }),
     ]);
+    code = result === undefined ? 'legacy-void' : 'unsupported-result';
   } catch {
     throw new Error('Delivery unavailable');
   } finally {
     clearTimeout(timeout);
+    await finishRecoveryCopyDisclosure(options.database, input.deliveryId, code).catch(() => {});
   }
 }
