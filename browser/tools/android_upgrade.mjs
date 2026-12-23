@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 import { createInterface } from "node:readline"
 import { dismissKeyboard } from "./android_ui.mjs"
+import { checkAccount } from "./upgrade_account.mjs"
 import {
   button, click, dialog, field, onboard, restored, save, shown, title, unlock
 } from "../../apps/vault/acceptance/actors.mjs"
@@ -44,9 +45,7 @@ async function inspect(page, step) {
   await shown(page, label)
   await button(page, "Ask REZICS").waitFor()
   stage = "account"
-  const account = await open(page, "REZICS Account", vault + "#account")
-  await account.getByRole("heading", { name: "REZICS Account", exact: true }).waitFor()
-  await shown(account, "This profile is signed out.")
+  const account = await checkAccount(page.context(), () => open(page, "REZICS Account", vault + "#account"))
   await account.close()
   stage = "vault"
   const manager = await open(page, "Vault", vault)
@@ -69,6 +68,7 @@ async function session(port, step) {
   })
   try {
     const [context] = browser.contexts()
+    await context.setOffline(true)
     context.setDefaultTimeout(30000)
     assert.equal(context.pages().length, 1)
     const [page] = context.pages()

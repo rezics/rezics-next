@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs"
 import { createRequire } from "node:module"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
+import { checkAccount } from "./upgrade_account.mjs"
 import {
   button, click, dialog, field, onboard, restored, save, shown, title, unlock
 } from "../../apps/vault/acceptance/actors.mjs"
@@ -66,8 +67,10 @@ try {
     await shown(page, label)
     await button(page, "Ask REZICS").waitFor()
     if (check) stage = "account"
-    await page.goto("chrome://settings/rezicsAccount", { waitUntil: "commit" })
-    await page.getByRole("heading", { name: "REZICS Account", exact: true }).waitFor()
+    await checkAccount(page.context(), async () => {
+      await page.goto("chrome://settings/rezicsAccount", { waitUntil: "commit" })
+      return page
+    })
     if (check) stage = "vault"
     await page.goto("chrome://vault/")
     await field(page, "Master password").waitFor()

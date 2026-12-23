@@ -125,7 +125,10 @@ It creates an offline, sandboxed profile, pins a fictional site and stores a ran
 login in a new local vault. The baseline must reopen its own profile successfully
 before the candidate gets it. The baseline exits unlocked. The candidate must show
 the saved link and REZICS Account, start with Vault locked, restore the same login
-after unlock and lock again. The checker discards the profile and both extractions.
+after unlock and lock again. The [account check](../tools/upgrade_account.mjs)
+keeps the browser offline. It checks that an unavailable issuer shows a connection
+error and a retry with an intercepted HTTP 401 shows a signed-out profile.
+The checker discards the profile and both extractions.
 Keep real profiles out of this flow.
 
 Add `--upgrade-from /baseline/build.json` to the desktop `candidate.py` command

@@ -195,8 +195,11 @@ python3 browser/tools/android_upgrade.py --emulator emulator-5554 --upgrade-from
 
 The checker binds to one ADB transport. It installs the baseline, pins a fictional
 site and creates a local vault and login. After a cold restart it checks the pin,
-opens the signed-out REZICS Account page and requires a new unlock to recover the
-original login. It checks the installed APK digest before replacing that same package
+opens REZICS Account and requires a new unlock to recover the original login.
+The offline [account check](../tools/upgrade_account.mjs) requires an unavailable
+service message first. Only after **Check again** receives a simulated HTTP 401
+should the account page show the signed-out state. The checker verifies the
+installed APK digest before replacing that same package
 and repeats the checks on the candidate. A successful check locks Vault and leaves
 the package installed. Discard this emulator image after inspection.
 
