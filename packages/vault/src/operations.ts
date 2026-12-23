@@ -1,10 +1,11 @@
+import { localCodeKey, separateCode } from './local-otp';
 import { identifier } from './content';
 import { grantMessage } from './protocol';
 import { ownerOf, readContent, signContent } from './attestation';
 import type { Edit, Entry, View } from './client';
 import type { Platform } from './ports';
 import type { Batch, Directory, Grant, Member } from './protocol';
-import { log, type Reader, type Replica } from './storage';
+import { log, type Reader, type Replica, type Rows } from './storage';
 import type { Timeline } from './projection';
 import { writeAttachment } from './objects';
 import { at, context, ownBox, safeContent, type PreviewView } from './history';
@@ -28,6 +29,7 @@ export async function encryptEdits(
   edits: Write[],
   view?: View,
   timeline?: Timeline,
+  localCodes?: Rows,
   reader?: Reader,
   check = () => timeline?.check(),
 ) {
@@ -61,6 +63,7 @@ export async function encryptEdits(
       value.file = result.file;
       revision.chunks = result.chunks;
     }
+    value = await separateCode(host, profile, d.id, revision, value, localCodes);
     value = timeline ? await timeline.withSpent(value, item) : safeContent(value, []);
     const aad = context(d.id, batch, revision);
     const content = await signContent(host, d, profile, item, aad, JSON.stringify({ value, deleted }));
@@ -149,6 +152,7 @@ export async function purgeLocal(
   if (kind === 'revision' && (await timeline.isHead(target)))
     throw Error('To erase a current version, destroy its item.');
   const lost = new Map<string, string[]>();
+  const removedCodes = [];
   const survivors = log();
   for await (const b of timeline.reader.batches(r.pending)) {
     const batch: Batch = { ...b, revisions: [] };
@@ -156,6 +160,7 @@ export async function purgeLocal(
       const parents = [...new Set(rev.parents.flatMap((id) => lost.get(id) ?? [id]))];
       if ((kind === 'item' ? rev.item : rev.id) === target) {
         lost.set(rev.id, parents);
+        removedCodes.push(localCodeKey(r.directory.id, rev.item, rev.id));
         continue;
       }
       const restoredFrom = rev.restoredFrom && lost.has(rev.restoredFrom) ? undefined : rev.restoredFrom;
@@ -181,4 +186,5 @@ export async function purgeLocal(
   }
   if (!lost.size) throw Error('The version is unavailable.');
   r.pending = survivors;
+  return removedCodes;
 }

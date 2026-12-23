@@ -22,6 +22,11 @@ performance or compatibility for this format.
   count to Authenticator. Review nested folders, shared read-only accounts, competing setups, the
   empty page and pagination. Check both embedded and standalone accounts in the
   [offline browser walk](../../apps/vault/acceptance/vault.mjs).
+- Save device-only codes both on a login and as a standalone item. Edit the login from another
+  installation and confirm the first installation can still generate codes. After sync, sharing,
+  device transfer and [portable restore](../../packages/vault/tests/local-otp.test.ts), confirm
+  the account and code settings appear without a usable setup key. Check that switching off
+  device-only storage requires fresh entry and warns about prior synced copies.
 - The [projection case](../../packages/vault/tests/projection.test.ts) records reads on reopen,
   history paging and detail access. The [storage cases](../../packages/vault/tests/storage.test.ts)
   cover interruption and a competing editor. Measure first indexing and warm unlock separately.

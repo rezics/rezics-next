@@ -58,7 +58,18 @@ export function content(v: unknown): asserts v is Content {
   )
     throw invalid();
   const otp = v.otp;
-  if (v.kind === 'totp' ? !v.secret || v.otpSecret !== undefined : (otp !== undefined) !== !!v.otpSecret)
+  const local = v.localOtp;
+  if (local !== undefined) {
+    if (
+      !record(local) ||
+      !identifier(local.id) ||
+      Object.keys(local).length !== 1 ||
+      !otp ||
+      v.otpSecret !== undefined ||
+      (v.kind === 'totp' && v.secret !== undefined)
+    )
+      throw invalid();
+  } else if (v.kind === 'totp' ? !v.secret || v.otpSecret !== undefined : (otp !== undefined) !== !!v.otpSecret)
     throw invalid();
   if (
     otp !== undefined &&

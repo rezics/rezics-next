@@ -1,3 +1,4 @@
+import { localCodeKey, openCode } from './local-otp';
 import { decrypt, safeContent, summary } from './history';
 import { incomplete, position, root, type Append, type Log, type Reader, type Replica, type Rows } from './storage';
 import type { Platform } from './ports';
@@ -82,7 +83,9 @@ export class Timeline {
       if (entry.redacted || entry.item !== result.item) break;
       if (!entry.deleted) {
         const value = entry.value.kind === 'recovery' ? await this.withSpent(entry.value, entry.item) : entry.value;
-        return { ...result, value };
+        const opened = await openCode(this.host, this.reader, this.directory.id, entry.item, value);
+        this.check();
+        return { ...result, value: opened };
       }
       id = entry.restoredFrom ?? entry.parents[0] ?? '';
     }
@@ -193,6 +196,7 @@ export class Timeline {
             counts['invalid/']++;
           }
         }
+        if (e.destroyed) changes.set(prefix + 'purge/' + e.item, '1');
         if (e.deleted && !e.destroyed) {
           const source = e.restoredFrom ?? e.parents[0];
           const parent = source && (recent.get(source) ?? (await this.describe(source)));
@@ -270,8 +274,42 @@ export class Timeline {
     this.check();
     return { pending, append, next };
   }
+  // Another installation can edit a title without having the key to reseal.
+  // Its revision still uses the original reference. Erase only after indexing
+  // every surviving version, including edits queued on this installation.
+  private async purgeCodes() {
+    const vault = this.directory.id;
+    if (this.reader.disk.unsent?.some((group) => group.directory.id === vault)) return;
+    const prefix = index(this.replica.commits) + 'purge/';
+    const remove: string[] = [];
+    for await (const [marker] of this.reader.scan(prefix)) {
+      this.check();
+      remove.push(marker);
+      const item = marker.slice(prefix.length);
+      const codes = localCodeKey(vault, item, '');
+      const candidates = new Map<string, string>();
+      for await (const [key] of this.reader.scan(codes, '', false, true)) {
+        const id = key.slice(codes.length);
+        if ((await this.describe(id))?.destroyed) candidates.set(id, key);
+      }
+      for (const log of this.logs) {
+        if (!candidates.size) break;
+        for await (const [, versions] of this.reader.scan(index(log) + 't/' + item + '/')) {
+          this.check();
+          for (const entry of await this.descriptions(log, JSON.parse(versions))) {
+            if (!entry.deleted && entry.value.localOtp) candidates.delete(entry.value.localOtp.id);
+          }
+          if (!candidates.size) break;
+        }
+      }
+      remove.push(...candidates.values());
+    }
+    this.check();
+    if (remove.length) await this.reader.store.cache(this.reader.disk, [], remove);
+  }
   async project(): Promise<View> {
     const { commits, pending } = this.replica;
+    const previous = this.cache.get(commits.key);
     const ensure = async (l: Log) => {
       let prior = this.cache.get(l.key);
       if (!prior) {
@@ -292,6 +330,7 @@ export class Timeline {
     };
     const accepted = await ensure(commits),
       queued = await ensure(pending);
+    if (accepted !== previous && commits.length) await this.purgeCodes();
     const rows = await this.combine([...accepted.heads.values()], [...queued.heads.values()], pending.length);
     let name = 'Shared vault';
     for (const row of rows) if (row.item === this.directory.id && !row.invalid) name = row.value.title;

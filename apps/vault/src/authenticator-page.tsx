@@ -90,8 +90,14 @@ function useCodeValues(visible: Account[]) {
           for (const id of revisions) result.set(codeKey(view, id), null);
           for (const row of entries) {
             if (row.deleted || row.redacted || row.invalid || row.destroyed) continue;
-            const { kind, title, otp, secret, otpSecret } = row.value;
-            result.set(codeKey(view, row.id), { kind, title, otp, ...(kind === 'totp' ? { secret } : { otpSecret }) });
+            const { kind, title, otp, secret, otpSecret, localOtp } = row.value;
+            result.set(codeKey(view, row.id), {
+              kind,
+              title,
+              otp,
+              localOtp,
+              ...(kind === 'totp' ? { secret } : { otpSecret }),
+            });
           }
           setValues((previous) => new Map([...previous, ...result]));
         });
@@ -150,6 +156,8 @@ function AccountList({
                 <EyeOff className="size-4" />
                 {codes.hidden}
               </p>
+            ) : content?.localOtp && !content.localOtp.seed ? (
+              <p className="flex min-h-14 items-center px-1.5 text-sm text-muted-foreground">{codes.unavailable}</p>
             ) : content === null ? (
               <div className="flex min-h-14 items-center justify-between gap-2">
                 <span className="text-destructive">{codes.failed}</span>
@@ -166,6 +174,7 @@ function AccountList({
             )}
             <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium text-muted-foreground">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="shrink-0">{row.value.localOtp ? codes.local : codes.portable} ·</span>
               <bdi className="truncate" title={path}>
                 {path}
               </bdi>

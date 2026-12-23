@@ -43,6 +43,7 @@ type Header = {
   chunks: number;
 };
 export type Rows = Snapshot['records'];
+export type LocalCodes = { rows?: Rows; remove?: string[] };
 export type Append = { log: Log; batches: Batch[]; index?: { rows: Rows; remove: string[] } };
 export class ExternalChange extends Error {
   constructor() {
@@ -308,7 +309,7 @@ export class Store {
       remove.push(key);
     }
   }
-  put(previous: Disk, next: Disk, synced = false, append?: Append) {
+  put(previous: Disk, next: Disk, synced = false, append?: Append, codes?: LocalCodes) {
     return this.serial(async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (this.state !== previous) throw new ExternalChange();
@@ -341,6 +342,12 @@ export class Store {
         const clear: string[] = [],
           remove: string[] = [];
         const rows = append ? records(append.log, append.batches) : [];
+        // These are canonical installation records, outside both log namespaces.
+        if (codes?.rows) rows.push(...codes.rows);
+        if (codes?.remove) remove.push(...codes.remove);
+        const retained = new Set([...next.replicas, ...(next.unsent ?? [])].map((r) => r.directory.id));
+        for (const { directory } of [...previous.replicas, ...(previous.unsent ?? [])])
+          if (!retained.has(directory.id)) clear.push('c/t/' + directory.id + '/');
         if (append?.index) {
           rows.push(...append.index.rows);
           remove.push(...append.index.remove);

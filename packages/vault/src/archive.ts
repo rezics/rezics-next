@@ -42,7 +42,7 @@ async function* records(reader: Reader) {
 }
 
 // One JSON array, one record per line, with an authenticated byte-exact prefix.
-// No device, session, enrollment, download prefix or derived index leaves this installation.
+// No device, session, enrollment, download prefix, device-only setup key or derived index leaves this installation.
 export async function* backup(host: Platform, reader: Reader, check: () => void) {
   const hash = sha256.create();
   let previous = first;

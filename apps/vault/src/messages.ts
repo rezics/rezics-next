@@ -45,7 +45,8 @@ export const text = {
   keepDeviceOnly: 'Keep device-only protection',
   confirmProtection: 'Confirm the synced protection, then verify your local unlock method if you keep it.',
   recoverVault: 'Recover Vault',
-  privateWindow: 'In a private window, export an encrypted backup before closing. The browser can erase this copy.',
+  privateWindow:
+    'Private windows can erase this copy when you close them. Export a backup before closing. Device-only setup keys cannot be backed up.',
   unlock: 'Unlock',
   locked: 'Vault locked',
   lock: 'Lock',
@@ -86,12 +87,14 @@ export const text = {
   kept: 'I saved the code',
   backup: 'Encrypted backup',
   backupDetail:
-    'Save an encrypted copy with history outside this device. To restore it, open Vault on an empty device and choose Import backup.',
+    'Encrypted backups include history and setup keys saved with their items. Device-only setup keys are excluded. To restore, choose Import backup on an empty device.',
   export: 'Export backup',
   import: 'Import backup',
   importHelp:
-    'Use your RV1 recovery code to restore offline. A backup made with a master password also accepts the password used at export.',
+    'Use your RV1 recovery code to restore offline. A backup made with a master password also accepts the password used at export. Device-only setup keys cannot be restored.',
   connect: 'Connect to a server',
+  syncCodes:
+    'Account details and passwords sync with their items. Authenticator setup keys sync too unless you choose device-only storage for a key.',
   browserAccount: 'REZICS Account and Vault sync',
   browserSignIn: 'Sign in to REZICS Browser',
   browserHelp:
@@ -169,7 +172,7 @@ export const text = {
 export const automatic = {
   title: 'Automatic backups',
   detail:
-    'Choose a private local, mounted network or synced folder. Vault saves a copy now and on schedule while open, visible and unlocked. It catches up on return and keeps earlier encrypted copies.',
+    'Choose a private local, mounted network or synced folder. Vault saves a copy now and on schedule while open, visible and unlocked. It catches up on return and keeps earlier encrypted copies. Device-only setup keys stay out of backups.',
   unsupported:
     'Automatic folder backups are unavailable here. Use Export backup to save an encrypted copy outside the app.',
   attention: 'Review automatic backups',
@@ -211,7 +214,8 @@ export const access = {
   includeHistory: 'Include earlier versions',
   review: 'Review access',
   grant: 'Grant access',
-  verify: 'Compare both keys with the recipient over a separate channel. Confirm the scope before sharing.',
+  verify:
+    'Compare both keys with the recipient over a separate channel. Sharing includes authenticator setup keys unless they are device-only. History may include earlier shared keys.',
   verified: 'I verified both public keys',
   members: 'People with access',
   read: 'Read only',
@@ -467,7 +471,7 @@ export const security = {
   confirm: 'Confirm choice',
   detail: 'Older backups still require your previous master password or recovery code.',
   forget: 'Remove local copy',
-  risk: 'This removes the profile and every vault on this device. Unsynced changes and local-only vaults will be lost unless you have a current encrypted backup. Server data and other devices are unaffected.',
+  risk: 'This removes the profile and every vault on this device. Unsynced changes and local-only vaults will be lost unless you have a current encrypted backup. Device-only setup keys will be lost even with a backup. Server data and other devices are unaffected.',
   understood: 'I have saved what I need.',
   offline: 'Offline installation failed. Reopen while connected before using this app offline.',
 };
@@ -528,12 +532,26 @@ export const codes = {
   count: (n: number) => n.toLocaleString() + (n === 1 ? ' code' : ' codes'),
   expires: (seconds: number) => 'New code in ' + seconds.toLocaleString() + (seconds === 1 ? ' second' : ' seconds'),
   failed: 'Code unavailable',
+  local: 'Device-only key',
+  portable: 'Syncs with Vault',
+  unavailable: 'The setup key is on another installation or has been lost.',
   attach: 'Add authenticator',
   detach: 'Remove authenticator',
   collision: 'Review conflicting versions',
 };
 
 export const setup = {
+  local: 'Keep setup key only on this device',
+  shared:
+    'The setup key travels with this item through sync, sharing and encrypted backups. Anyone with a copy can generate codes.',
+  localDetail: 'The setup key stays on this installation. Other item details still sync and can be shared.',
+  missing:
+    'This installation has no setup key for this code. Use the original device or get a new key from the provider.',
+  savedLocal: 'Leave blank to keep this key',
+  replacingLocal: 'Adding a device-only key here will replace the current setup for this item on all devices.',
+  localHelp:
+    'Other fields and code settings still sync. The key stays out of sync, sharing and backups. If you lose this device or clear app data, you lose the code. To sync again, re-enter the key. History and earlier backups may still contain a previously synced key. Replace it with your provider.',
+
   open: 'Import setup link',
   link: 'Authenticator setup link',
   hint: 'Paste an otpauth://totp link from your provider. Vault reads it on this device.',

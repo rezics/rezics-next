@@ -134,9 +134,13 @@ installation possession in addition to the session for sync reads, writes, renew
 A locked installation may still sync ciphertext. Device revocation stops future delivery. Review
 released secrets and replace compromised credentials after theft.
 
-Show when third-party authenticator seeds travel with Vault. Offer local-only storage with a loss
-warning. A copied seed can still generate codes. Never use a code inside Vault as its own independent
-approval.
+Third-party authenticator setup keys travel with their items by default. Show this when setting up
+standalone codes or attaching them to a login. Offer device-only storage and warn that losing the
+installation loses the key. In this mode, keep the key encrypted outside the revision log. Sign and
+sync only an opaque reference alongside the other fields and code settings. A backup, share or device
+transfer carries no local key. Show an unavailable code on installations that lack the key. Require
+fresh entry to switch back to portable storage. Earlier copies and history can still generate codes
+until the provider rotates that key. Never use a code inside Vault as its own independent approval.
 
 ## Recovery authority
 

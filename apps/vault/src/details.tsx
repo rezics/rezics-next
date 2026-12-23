@@ -8,7 +8,7 @@ import { date, Failure, kinds, useClient, useTask, Value } from './ui';
 import { Destroy } from './access';
 import { downloadAttachment } from './files';
 import { references, type Groups } from './model';
-import { items, text } from './messages';
+import { items, setup, text } from './messages';
 
 function RecoveryCodes({ view, row, canSpend }: { view: View; row: Entry; canSpend: boolean }) {
   const client = useClient();
@@ -116,9 +116,12 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
     <div className="grid min-w-0 gap-4">
       {v.username && <Value label={items.account} value={v.username} />}
       {v.url && <Value label={items.address} value={v.url} />}
-      {(v.kind === 'totp' || v.otpSecret) && (
+      {(v.kind === 'totp' || v.otpSecret || v.localOtp) && (
         <>
-          {!historical && !row.deleted && <AuthenticatorCode value={v} />}
+          <p className="text-sm text-muted-foreground">
+            {v.localOtp ? (v.localOtp.seed ? setup.localDetail : setup.missing) : setup.shared}
+          </p>
+          {!historical && !row.deleted && (!v.localOtp || v.localOtp.seed) && <AuthenticatorCode value={v} />}
           {v.otpSecret && <Value secret label={items.seed} value={v.otpSecret} />}
           {v.otp && (
             <p className="text-xs text-muted-foreground">

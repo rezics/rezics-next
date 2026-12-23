@@ -199,7 +199,7 @@ function codeVaults(scenario: Scenario) {
         username: 'studio-releases',
         folder: operations,
         secret: 'fictional-git',
-        otpSecret: seed,
+        localOtp: { id: id(1104), seed },
         otp: longer,
       },
       {
@@ -260,7 +260,15 @@ function codeVaults(scenario: Scenario) {
   const club = codeVault(
     3,
     'Book club',
-    [{ kind: 'totp', title: 'Mastodon', username: '@northquay@books.example.invalid', otp: standard, secret: seed }],
+    [
+      {
+        kind: 'totp',
+        title: 'Mastodon',
+        username: '@northquay@books.example.invalid',
+        otp: standard,
+        localOtp: { id: id(3100) },
+      },
+    ],
     true,
     false,
   );
@@ -434,10 +442,12 @@ export function previewClient(scenario: Scenario): Client {
       ...e,
       id: crypto.randomUUID(),
       deleted: !!e.deleted,
-      value: safeContent(
-        e.value,
-        prior.filter((v) => v.item === e.item),
-      ),
+      value: e.value.localOtp
+        ? e.value
+        : safeContent(
+            e.value,
+            prior.filter((v) => v.item === e.item),
+          ),
     }));
     const head = current.directory.head + Number(!pending);
     const history = [
@@ -591,6 +601,7 @@ export function previewClient(scenario: Scenario): Client {
       publish({ passwordChange: undefined });
     },
     async otp(value) {
+      if (value.localOtp && !value.localOtp.seed) return unavailable();
       // Fictional rotating digits. Never derive a code from a pasted setup key.
       const digits = value.otp?.digits ?? 6;
       const step = Math.floor(Date.now() / 1000 / (value.otp?.period ?? 30));

@@ -100,12 +100,14 @@ export function SetupPreview({
 
 export function AuthenticatorFields({
   value,
+  savedLocal,
   change,
   importing,
   setImporting,
   pending,
 }: {
   value: Content;
+  savedLocal: Content['localOtp'];
   change: (patch: Partial<Content>) => void;
   importing: boolean;
   setImporting: (active: boolean) => void;
@@ -116,8 +118,14 @@ export function AuthenticatorFields({
   const seed = useRef<HTMLInputElement>(null);
   const otp = value.otp ?? defaultOtp;
   const standalone = value.kind === 'totp';
-  const secret = standalone ? value.secret : value.otpSecret;
-  const update = (secret: string) => change(standalone ? { secret } : { otpSecret: secret });
+  const local = value.localOtp;
+  // Saved local keys never populate a revealable or copyable form field.
+  const keepLocal = !!local?.seed && local.id === savedLocal?.id && local.seed === savedLocal?.seed;
+  const secret = local ? local.seed : standalone ? value.secret : value.otpSecret;
+  const seedPatch = (seed: string): Partial<Content> => {
+    if (!local) return standalone ? { secret: seed } : { otpSecret: seed };
+    return { localOtp: !seed && local.id === savedLocal?.id ? savedLocal : { ...local, seed } };
+  };
   function preview(raw: string | null) {
     setShow(false);
     setLink(raw ?? '');
@@ -126,13 +134,36 @@ export function AuthenticatorFields({
   }
   return (
     <div className="grid min-w-0 gap-3">
+      <Label className="ui-touch-target leading-snug">
+        <Checkbox
+          checked={!!local}
+          disabled={pending || importing}
+          onCheckedChange={(enabled) => {
+            setShow(false);
+            // Turning off local storage must never publish the existing key.
+            change({
+              localOtp: enabled ? { id: crypto.randomUUID(), seed: secret ?? '' } : undefined,
+              ...(standalone ? { secret: undefined } : { otpSecret: undefined }),
+            });
+          }}
+        />
+        {setup.local}
+      </Label>
+      <p className="text-sm text-muted-foreground" role="status">
+        {local ? setup.localHelp : setup.shared}
+      </p>
+      {local && secret === undefined && (
+        <p>
+          {setup.missing} {setup.replacingLocal}
+        </p>
+      )}
       {importing ? (
         <SetupPreview
           link={link}
           update={preview}
           value={{ ...value, secret, otp: secret ? value.otp : undefined }}
           apply={({ secret, ...patch }) => {
-            change({ ...patch, ...(standalone ? { secret } : { otpSecret: secret }) });
+            change({ ...patch, ...seedPatch(secret) });
             preview(null);
           }}
         />
@@ -154,8 +185,9 @@ export function AuthenticatorFields({
             disabled={importing}
             label={items.seed}
             type={show ? 'text' : 'password'}
-            required
-            value={secret ?? ''}
+            required={!keepLocal && (!local || secret !== undefined)}
+            placeholder={keepLocal ? setup.savedLocal : undefined}
+            value={keepLocal ? '' : (secret ?? '')}
             onPaste={(event) => {
               const input = event.clipboardData.getData('text/plain');
               if (!/^otpauth:/i.test(input.trimStart())) return;
@@ -165,7 +197,7 @@ export function AuthenticatorFields({
             onChange={(event) => {
               const input = event.currentTarget.value;
               if (/^otpauth:\/\//i.test(input.trimStart())) preview(input);
-              else update(input);
+              else change(seedPatch(input));
             }}
           />
         </div>
@@ -173,7 +205,7 @@ export function AuthenticatorFields({
           type="button"
           variant="outline"
           className="ui-control"
-          disabled={importing}
+          disabled={importing || keepLocal}
           onClick={() => setShow(!show)}
         >
           {show ? items.hide : items.reveal}
