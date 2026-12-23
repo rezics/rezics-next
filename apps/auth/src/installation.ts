@@ -1,4 +1,5 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { m } from './paraglide/messages.js';
 
 const encode = (value: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(value)))
@@ -83,7 +84,12 @@ export async function createDeviceCredential(
   kind: 'approval' | 'primary' | 'spare',
   exclude?: string,
 ) {
-  const name = kind === 'approval' ? 'Account approval' : kind === 'primary' ? 'Security key' : 'Spare security key';
+  const name =
+    kind === 'approval'
+      ? m.auth_device_key_approval()
+      : kind === 'primary'
+        ? m.auth_device_key_primary()
+        : m.auth_device_key_spare();
   return startRegistration({
     optionsJSON: {
       rp: { id: 'rezics.com', name: 'REZICS' },

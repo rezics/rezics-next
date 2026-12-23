@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AuthButton } from '../button';
 import { AuthPage } from '../frame';
 import { signInstallation } from '../installation';
+import { m } from '../paraglide/messages.js';
 
 export const Route = createFileRoute('/vault-pair')({ component: VaultPair });
 
@@ -16,15 +17,15 @@ async function exchange(review: string, action: string, proof?: unknown) {
     redirect: 'error',
     credentials: 'same-origin',
   });
-  if (!response.ok) throw Error('Review unavailable.');
+  if (!response.ok) throw Error(m.auth_device_pair_unavailable());
   return response;
 }
 
 function VaultPair() {
   const [item, setItem] = useState<Review>();
-  const [message, setMessage] = useState('Checking your device…');
+  const [message, setMessage] = useState(m.auth_device_pair_checking());
   const [busy, setBusy] = useState(false);
-  const unavailable = 'Return to Vault and start again on the device you used to sign in.';
+  const unavailable = m.auth_device_pair_unavailable();
   useEffect(() => {
     let active = true;
     const review = location.hash.slice(1);
@@ -47,7 +48,7 @@ function VaultPair() {
       if (!accepted) {
         await exchange(item.review, 'cancel');
         setItem(undefined);
-        setMessage('Canceled. No device was paired.');
+        setMessage(m.auth_device_pair_cancelled());
         return;
       }
       const proof = await signInstallation(item.account, 'vault-pair', item.challenge);
@@ -60,20 +61,23 @@ function VaultPair() {
       setBusy(false);
     }
   }
+  const [beforeCode, afterCode] = m.auth_device_pair_compare({ suffix: '\uFFFC' }).split('\uFFFC');
   return (
-    <AuthPage heading="Connect a device to Vault">
+    <AuthPage heading={m.auth_device_pair_heading()}>
       {item ? (
         <div className="grid gap-4">
           <p>
-            Confirm only if your Vault shows a code ending in <strong className="font-mono">{item.suffix}</strong>.
+            {beforeCode}
+            <strong className="font-mono">{item.suffix}</strong>
+            {afterCode}
           </p>
-          <p className="break-all">Account · {item.account}</p>
-          <p>This permits encrypted sync. Opening your secrets requires a separate Vault key.</p>
+          <p className="break-all">{m.auth_account_identity_account_id({ accountId: item.account })}</p>
+          <p>{m.auth_device_pair_sync()}</p>
           <AuthButton disabled={busy} onClick={() => void decide(true)}>
-            Connect this device
+            {m.auth_device_pair_connect()}
           </AuthButton>
           <AuthButton variant="outline" disabled={busy} onClick={() => void decide(false)}>
-            Cancel
+            {m.auth_device_cancel()}
           </AuthButton>
         </div>
       ) : (

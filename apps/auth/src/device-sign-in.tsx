@@ -99,9 +99,7 @@ function NewInstallation({
           <div className="grid justify-items-center gap-3">
             <img src={code} width="236" height="236" className="max-w-full rounded-md" alt={m.auth_device_new()} />
             <p>{powers[scan.scope]()}</p>
-            {vault && scan.scope === 'account' && (
-              <p>After sign-in, continue in Vault on this device. Keep your phone nearby to verify the transfer.</p>
-            )}
+            {vault && scan.scope === 'account' && <p>{m.auth_device_vault_continue()}</p>}
             <p role="status">{m.auth_device_wait({ time: new Date(scan.expiry).toLocaleTimeString() })}</p>
           </div>
         ) : (
@@ -114,7 +112,7 @@ function NewInstallation({
                   disabled={busy}
                   onChange={(event) => setVault(event.target.checked)}
                 />
-                Also request Vault access with Account sign-in
+                {m.auth_device_vault_request()}
               </label>
             )}
             {(['account', 'approver', 'temporary'] as const)
@@ -264,19 +262,15 @@ export function ReviewDevice({ review }: { review: string }) {
             <p>{new Date(details.time).toLocaleString()}</p>
             <p>{[details.client, ...details.scopes].join(' · ')}</p>
           </AuthNotice>
-          <p>
-            {details.vault
-              ? 'This device also requested Vault. You can continue to Vault to verify its encryption key, or allow only the account sign-in.'
-              : m.auth_device_no_vault()}
-          </p>
+          <p>{details.vault ? m.auth_device_vault_review() : m.auth_device_no_vault()}</p>
           <AuthActions>
             {details.vault && (
               <Button disabled={busy} onClick={() => void decide('vault')}>
-                Approve sign-in and review Vault access
+                {m.auth_device_vault_approve()}
               </Button>
             )}
             <Button disabled={busy} onClick={() => void decide('approve')}>
-              {details.vault ? 'Approve Account only' : m.auth_device_allow()}
+              {details.vault ? m.auth_device_vault_account_only() : m.auth_device_allow()}
             </Button>
             <Button disabled={busy} variant="outline" onClick={() => void decide('deny')}>
               {m.auth_device_deny()}
