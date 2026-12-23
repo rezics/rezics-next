@@ -57,14 +57,17 @@ directories stay separate for desktop and Android.
 
 Add `--archive` to either build command to write a time-stamped directory under
 `.temp/browser/artifacts` after compilation. It contains a Linux or macOS tarball, Windows zip or
-Android debug APK, the project and Chromium licenses and a `build.json` with the target, source
-revision, applied patch digests and artifact SHA-256. A dirty checkout or a change of revision
+Android debug APK, the project and Chromium licenses and Chromium's generated
+`CHROMIUM-CREDITS.html`. The `build.json` receipt records the target, source revision,
+applied patch digests and SHA-256 of the artifact and notices. Check `chrome://credits`
+in the running browser. A dirty checkout or a change of revision
 during compilation marks the record as modified. A checksum alone cannot authenticate an update.
 
 Keep these artifacts on the development machine. Desktop packaging includes the two native helpers
 and uses Chromium's runtime file lists or the complete macOS app bundle. The sandbox must work
 on the host. No release signing, notarization, installer registration or upload occurs. A public
-distribution also needs the applicable dependency notices, source and release qualification.
+distribution also needs a review of dependency notices, including the additional REZICS
+components, corresponding source and release qualification.
 
 Before reusing a development profile, run the [offline profile upgrade](docs/updates.md#desktop-profile-upgrades)
 against the previous and current desktop archives. Keep a backup of any data you need.

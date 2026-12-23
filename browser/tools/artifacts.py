@@ -14,6 +14,7 @@ import tempfile
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+NOTICES = ("LICENSE", "CHROMIUM-LICENSE", "CHROMIUM-CREDITS.html")
 ANDROID_CPUS = {"arm64": "arm64", "x64": "x86_64"}
 MAC_APP = "REZICS Browser.app"
 MAC_RESOURCES = Path(MAC_APP) / "Contents/Resources"
@@ -26,6 +27,19 @@ def digest(file):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             result.update(block)
     return result.hexdigest()
+
+
+def notices(out, result):
+    credits = out / "gen/components/resources/about_credits.html"
+    # Match Chromium's AboutUiCreditsHtml spot checks. The sample page is valid
+    # HTML too, so checking for the presence of a nonempty file is insufficient.
+    html = credits.read_bytes()
+    if b"https://crates.io/crates/anyhow" not in html or b"https://github.com/google/brotli" not in html:
+        raise ValueError("Missing Chromium dependency credits. Check generate_about_credits.")
+    (result / "CHROMIUM-CREDITS.html").write_bytes(html)
+    shutil.copy2(ROOT / "CHROMIUM-LICENSE", result)
+    shutil.copy2(ROOT.parent / "LICENSE", result)
+    return {name: digest(result / name) for name in NOTICES}
 
 
 def require(root, names):
@@ -142,14 +156,13 @@ def archive(work, src, out, android_cpu, version, revision, source_revision, mod
             stage_runtime(src, out, runtime, target)
             kind = "zip" if target == "win" else "gztar"
             artifact = Path(shutil.make_archive(str(result / name), kind, stage, runtime.name))
-        shutil.copy2(ROOT / "CHROMIUM-LICENSE", result)
-        shutil.copy2(ROOT.parent / "LICENSE", result)
         receipt = {
             "channel": "local-development",
             "target": target,
             "cpu": cpu,
             "source": source_revision,
             "modified": modified,
+            "notices": notices(out, result),
             "chromium": {"tag": version, "commit": revision},
             "patches": {p.name: digest(p) for p in sorted((src.parent / ".rezics-patches").glob("*.patch"))},
             "artifact": artifact.name,
