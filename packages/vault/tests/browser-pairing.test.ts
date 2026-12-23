@@ -38,6 +38,7 @@ test('reopening a paired browser under another account leaves the local profile 
     id: crypto.randomUUID(),
     publicKey: 'local',
     signingKey: 'signing',
+    protectionId: crypto.randomUUID(),
     wrappedKey: 'wrapped',
     recovery: 'recovery',
   };

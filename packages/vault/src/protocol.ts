@@ -1,6 +1,6 @@
 // Opaque payloads and key envelopes use standard padded base64. All identifiers except the
 // authenticated account subject are UUIDs. Times are UTC ISO 8601 strings.
-export type Profile = { signingKey: string; id: string; publicKey: string; wrappedKey: string; recovery: string };
+export type Profile = { signingKey: string; id: string; publicKey: string; protectionId: string; wrappedKey: string | null; recovery: string };
 export type Identity = Profile & { account: string };
 export type Member = {
   emergency?: string;
@@ -86,8 +86,8 @@ export const takeoverContext = (id: string, owner: Keys, contact: Keys) =>
   JSON.stringify(['rezics-vault-takeover-v1', id, identityKeys(owner), identityKeys(contact)]);
 export const delegationProof = (context: string, box: string) =>
   JSON.stringify(['rezics-vault-delegation-v1', context, box]);
-export const replacementProof = (context: string, previous: string, next: string) =>
-  JSON.stringify(['rezics-vault-replace-v1', context, previous, next]);
+export const replacementProof = (context: string, previous: string, protectionId: string, next: string) =>
+  JSON.stringify(['rezics-vault-replace-v1', context, previous, protectionId, next]);
 export const trustProof = (profile: Keys, t: Omit<Trust, 'proof'>) =>
   JSON.stringify(['rezics-vault-commit-v1', 'enroll', identityKeys(profile), t.device, t.id, t.verifier]);
 export const deviceContext = (profile: Keys, r: DeviceRequest) =>

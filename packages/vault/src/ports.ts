@@ -19,9 +19,11 @@ export interface Persistence {
 }
 
 export interface Platform extends Persistence {
-  create(id: string, password: string): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
+  create(id: string, password: string | null): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
   confirm(profile: Profile, password: string, recovery: boolean): Promise<void>;
+  wrapLocal(installation: string, key: string): Promise<string>;
+  openLocal(owner: Recipient, installation: string, key: string, sealed: string, confirm: boolean): Promise<void>;
   rewrap(password: string): Promise<string>;
   enroll(
     device: string,
@@ -52,6 +54,7 @@ export interface Platform extends Persistence {
     context: string,
     envelope: string,
     profile: Profile,
+    protectionId: string,
     password: string,
   ): Promise<{ wrappedKey: string; proof: string }>;
   lock(): Promise<void>;

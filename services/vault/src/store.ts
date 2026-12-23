@@ -45,18 +45,20 @@ export type Vault = Pick<Directory, 'id' | 'owner' | 'head' | 'epoch' | 'destroy
 export async function enter(tx: Query, account: string, device: string, profile?: Profile, stream = false) {
   if (profile) {
     await tx.rows(
-      `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery)
-       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+      `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery, protection_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
       profile.id,
       account,
       profile.publicKey,
       profile.signingKey,
       profile.wrappedKey,
       profile.recovery,
+      profile.protectionId,
     );
   }
   const identity = await tx.first<Identity>(
-    `SELECT id, account, public_key AS "publicKey", signing_key AS "signingKey", wrapped_key AS "wrappedKey", recovery
+    `SELECT id, account, public_key AS "publicKey", signing_key AS "signingKey", wrapped_key AS "wrappedKey", recovery,
+            protection_id AS "protectionId"
      FROM vault_profiles WHERE account=$1`,
     account,
   );
@@ -66,6 +68,7 @@ export async function enter(tx: Query, account: string, device: string, profile?
       profile.id === identity.id &&
         profile.publicKey === identity.publicKey &&
         profile.signingKey === identity.signingKey &&
+        profile.protectionId === identity.protectionId &&
         profile.wrappedKey === identity.wrappedKey &&
         profile.recovery === identity.recovery,
       409,
@@ -86,11 +89,22 @@ export async function enter(tx: Query, account: string, device: string, profile?
   return { identity, session: { tx, actor: identity.id, device, changed: new Set<string>() } };
 }
 
-export async function rewrap({ tx, actor, changed }: Session, previous: string, next: string) {
+export async function rewrap(
+  { tx, actor, changed }: Session,
+  previous: string,
+  protectionId: string,
+  next: string | null,
+) {
+  // Even a second device-only state needs its own identity. A retry is safe
+  // only if the exact requested protection is still current.
+  requireThat(previous !== protectionId);
   const result = await tx.first(
-    `UPDATE vault_profiles SET wrapped_key=$3 WHERE id=$1 AND wrapped_key IN ($2,$3) RETURNING id`,
+    `UPDATE vault_profiles SET wrapped_key=$4, protection_id=$3
+     WHERE id=$1 AND (protection_id=$2 OR (protection_id=$3 AND wrapped_key IS NOT DISTINCT FROM $4))
+     RETURNING id`,
     actor,
     previous,
+    protectionId,
     next,
   );
   requireThat(result, 409);

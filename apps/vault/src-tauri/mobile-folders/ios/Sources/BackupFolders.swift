@@ -12,6 +12,7 @@ private struct WriteRequest: Decodable {
 
 private final class BackupFolders: Plugin, UIDocumentPickerDelegate {
   private var pending: Invoke?
+  @objc func deviceLock(_ invoke: Invoke) { DeviceLock.perform(invoke) }
 
   @objc func chooseFolder(_ invoke: Invoke) {
     DispatchQueue.main.async {

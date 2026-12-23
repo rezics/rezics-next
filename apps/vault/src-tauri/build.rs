@@ -39,6 +39,9 @@ fn main() {
 
     let manifest = tauri_build::AppManifest::new().commands(&[
         "vault_request",
+        "vault_supports_device_lock",
+        "vault_device_key",
+        "vault_remove_device_key",
         "vault_manifest",
         "vault_scan",
         "vault_count",

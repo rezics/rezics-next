@@ -18,7 +18,10 @@ function custody(execute: Execute): Custody {
     return response.then((text) => JSON.parse(text) as T);
   }
   return {
-    create: (id, password) => call('create', { id, password }),
+    create: (id, password) => call('create', { id, protectionId: crypto.randomUUID(), password }),
+    wrapLocal: (installation, key) => call('wrapLocal', { installation, key }),
+    openLocal: (owner, installation, key, sealed, confirm) =>
+      call('openLocal', { owner, installation, key, sealed, confirm }),
     unlock: (profile, password, recovery) => call('unlock', { profile, password, recovery }),
     confirm: (profile, password, recovery) => call('confirm', { profile, password, recovery }),
     rewrap: (password) => call('rewrap', { password }),
@@ -31,7 +34,8 @@ function custody(execute: Execute): Custody {
     endTransfer: () => call('endTransfer'),
     acceptTransfer: (context, envelope, owner) => call('acceptTransfer', { context, envelope, owner }),
     delegate: (context, recipient) => call('delegate', { context, recipient }),
-    takeOver: (context, envelope, profile, password) => call('takeOver', { context, envelope, profile, password }),
+    takeOver: (context, envelope, profile, protectionId, password) =>
+      call('takeOver', { context, envelope, profile, protectionId, password }),
     lock: () => call('lock'),
     seal: (context, plaintext, recipients) => call('seal', { context, plaintext, recipients }),
     open: (context, ciphertext, envelope) => call('open', { context, ciphertext, envelope }),

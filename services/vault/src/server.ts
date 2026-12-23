@@ -297,8 +297,8 @@ const app = new Elysia()
     authorized(
       request,
       (s) => {
-        const { previous, wrappedKey } = input.key(body);
-        return rewrap(s, previous, wrappedKey);
+        const { previous, protectionId, wrappedKey } = input.key(body);
+        return rewrap(s, previous, protectionId, wrappedKey);
       },
       body,
     ),
