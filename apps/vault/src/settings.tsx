@@ -304,32 +304,53 @@ export function PasswordNotice({ state }: { state: State }) {
   if (change === 'pending')
     return (
       <p className="pt-2 text-sm" role="status">
-        {security.waiting}
+        {state.passwordProtected ? security.waiting : text.syncingProtection}
       </p>
     );
+  const deviceChange = !state.passwordProtected || change.syncedDeviceOnly;
+  const title = deviceChange ? text.protectionReview : security.review;
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
-      <p role="status">{security.conflict}</p>
+      <p role="status">{deviceChange ? text.protectionConflict : security.conflict}</p>
       {state.signedIn ? (
         <Button variant="outline" className="ui-touch-target" onClick={() => setOpen(true)}>
-          {security.review}
+          {title}
         </Button>
       ) : (
         <p>{security.reconnect}</p>
       )}
       {open && state.signedIn && (
-        <Prompt title={security.review} description={security.reviewHelp} close={() => setOpen(false)}>
-          <PasswordDecision key={change.review} review={change.review} />
+        <Prompt
+          title={title}
+          description={deviceChange ? text.confirmProtection : security.reviewHelp}
+          close={() => setOpen(false)}
+        >
+          <PasswordDecision
+            key={change.review}
+            review={change.review}
+            state={state}
+            syncedDeviceOnly={!!change.syncedDeviceOnly}
+          />
         </Prompt>
       )}
     </div>
   );
 }
 
-function PasswordDecision({ review }: { review: string }) {
+function PasswordDecision({
+  review,
+  state,
+  syncedDeviceOnly,
+}: {
+  review: string;
+  state: State;
+  syncedDeviceOnly: boolean;
+}) {
   const client = useClient();
   const [choice, setChoice] = useState('');
-  const [recovery, setRecovery] = useState(false);
+  const [recovery, setRecovery] = useState(syncedDeviceOnly);
+  const deviceChange = syncedDeviceOnly || !state.passwordProtected;
+  const canAdopt = !syncedDeviceOnly || state.deviceLock || state.supportsDeviceLock;
   const { error, pending, run } = useTask();
   return (
     <form
@@ -349,14 +370,14 @@ function PasswordDecision({ review }: { review: string }) {
                   use: 'device',
                   password: recovery ? password.trim() : password,
                   recovery,
-                  devicePassword: String(data.get('device')),
+                  devicePassword: String(data.get('device') ?? ''),
                 },
           ),
         );
       }}
     >
       <Label className="grid gap-2">
-        {security.use}
+        {deviceChange ? text.protectionChoice : security.use}
         <NativeSelect
           className="w-full"
           required
@@ -364,20 +385,23 @@ function PasswordDecision({ review }: { review: string }) {
           disabled={pending}
           onChange={(event) => {
             setChoice(event.target.value);
-            setRecovery(false);
+            setRecovery(syncedDeviceOnly);
           }}
         >
           <option value="" disabled>
-            {security.choose}
+            {deviceChange ? text.chooseProtection : security.choose}
           </option>
-          <option value="synced">{security.synced}</option>
-          <option value="device">{security.device}</option>
+          <option value="synced" disabled={!canAdopt}>
+            {syncedDeviceOnly ? text.syncedDeviceOnly : security.synced}
+          </option>
+          <option value="device">{state.passwordProtected ? security.device : text.keepDeviceOnly}</option>
         </NativeSelect>
       </Label>
+      {!canAdopt && <p className="text-sm">{text.unsupported}</p>}
       {choice && (
         <>
-          <p className="text-sm">{choice === 'device' ? security.useDevice : security.useSynced}</p>
-          {choice === 'device' && (
+          {!deviceChange && <p className="text-sm">{choice === 'device' ? security.useDevice : security.useSynced}</p>}
+          {choice === 'device' && !syncedDeviceOnly && (
             <Label className="ui-touch-target">
               <Checkbox checked={recovery} disabled={pending} onCheckedChange={setRecovery} />
               {text.useRecovery}
@@ -390,7 +414,9 @@ function PasswordDecision({ review }: { review: string }) {
             name="password"
             required
           />
-          {choice === 'device' && <Field type="password" label={security.devicePassword} name="device" required />}
+          {choice === 'device' && state.passwordProtected && (
+            <Field type="password" label={security.devicePassword} name="device" required />
+          )}
         </>
       )}
       <Failure message={error} />
@@ -403,35 +429,51 @@ function PasswordDecision({ review }: { review: string }) {
 
 function Security({ state, forgetBackups }: { state: State; forgetBackups?: () => Promise<void> }) {
   const client = useClient();
-  const [mode, setMode] = useState<'change' | 'forget'>();
+  const [mode, setMode] = useState<'change' | 'forget' | 'convert'>();
+  const titles = {
+    change: state.passwordProtected ? security.change : text.addPassword,
+    forget: security.forget,
+    convert: text.convert,
+  };
+  const descriptions = {
+    change: state.passwordProtected ? text.passwordAdvice : text.addPasswordHelp,
+    forget: security.risk,
+    convert: text.convertHelp,
+  };
   const [changed, setChanged] = useState(false);
   const { pending, error, run } = useTask();
   return (
-    <FormSection title={security.change} description={security.detail}>
-      {changed && !state.passwordChange && <p role="status">{security.changed}</p>}
+    <FormSection title={text.protection} description={state.passwordProtected ? security.detail : text.deviceOnly}>
+      {changed && !state.passwordChange && (
+        <p role="status">{state.passwordProtected ? security.changed : text.protectionChanged}</p>
+      )}
       <div className="flex flex-wrap gap-2">
+        {state.passwordProtected && (state.supportsDeviceLock || state.deviceLock) && (
+          <Button variant="outline" onClick={() => setMode('convert')}>
+            {text.convert}
+          </Button>
+        )}
         <Button variant="outline" onClick={() => setMode('change')}>
-          {security.change}
+          {titles.change}
         </Button>
         <Button variant="destructive" onClick={() => setMode('forget')}>
           {security.forget}
         </Button>
       </div>
       {mode && (
-        <Prompt
-          title={security[mode]}
-          description={mode === 'change' ? text.passwordAdvice : security.risk}
-          close={() => setMode(undefined)}
-        >
+        <Prompt title={titles[mode]} description={descriptions[mode]} close={() => setMode(undefined)}>
           <form
             className="grid gap-4"
             autoComplete="off"
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
-              const password = String(data.get('password'));
+              const password = String(data.get('password') ?? '');
               run(async () => {
-                if (mode === 'forget') {
+                if (mode === 'convert') {
+                  await client.useDeviceLock(password, String(data.get('code')).trim());
+                  setChanged(true);
+                } else if (mode === 'forget') {
                   await client.forget(password);
                   forgetWorkspaceLinks();
                   await forgetBackups?.();
@@ -445,8 +487,14 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
               });
             }}
           >
-            <Field type="password" name="password" label={text.password} required />
-            {mode === 'change' ? (
+            {state.passwordProtected ? (
+              <Field type="password" name="password" label={text.password} required />
+            ) : (
+              <p>{text.verifyDevice}</p>
+            )}
+            {mode === 'convert' ? (
+              <Field type="password" name="code" label={text.recovery} required />
+            ) : mode === 'change' ? (
               <>
                 <Field
                   type="password"
@@ -472,7 +520,7 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
             )}
             <Failure message={error} />
             <Button type="submit" variant={mode === 'forget' ? 'destructive' : 'default'} disabled={pending}>
-              {security[mode]}
+              {titles[mode]}
             </Button>
           </form>
         </Prompt>

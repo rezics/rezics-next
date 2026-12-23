@@ -1,4 +1,5 @@
 import type { PasswordChoice } from './client';
+import { protectDevice, verifyDevice } from './device-lock';
 import type { Platform } from './ports';
 import { checksum, type Identity, type Profile } from './protocol';
 import type { Disk } from './storage';
@@ -14,25 +15,36 @@ export function sameProfile(local: Profile, other: Profile) {
 }
 
 const reviewId = (local: Profile, server: Identity) =>
-  checksum(JSON.stringify([local.id, local.wrappedKey, server.wrappedKey]));
+  checksum(JSON.stringify([local.id, local.protectionId, server.protectionId, local.wrappedKey, server.wrappedKey]));
 
-// Only the password wrapper is in contention. The profile and its signing key are
-// unchanged, so a pending decision must never block the ordinary vault queues.
+// Keep exchanging item history while a protection change needs review. An
+// installation with only a password must enroll a device key before adopting
+// a synchronized device-only state or it would lose its offline unlock path.
 export async function syncPassword(next: Disk, server: Identity, api: Remote, unlocked: boolean) {
   const local = next.profile!;
   if (!sameProfile(local, server) || server.account !== next.account)
     throw Error('This account belongs to another profile.');
   const change = next.passwordChange;
-  if (!change) {
-    local.wrappedKey = server.wrappedKey;
-  } else if (local.wrappedKey === server.wrappedKey) {
-    // The server may already have accepted a write whose response was lost.
+  if (local.protectionId === server.protectionId) {
+    if (local.wrappedKey !== server.wrappedKey) throw Error('Invalid Vault protection state.');
     delete next.passwordChange;
-  } else if (change.review || change.base !== (await checksum(server.wrappedKey))) {
+  } else if (!change && (server.wrappedKey || local.wrappedKey === null)) {
+    local.wrappedKey = server.wrappedKey;
+    local.protectionId = server.protectionId;
+  } else if (!change || change.review || change.base !== server.protectionId) {
     const review = await reviewId(local, server);
-    if (change.review !== review) next.passwordChange = { ...change, review };
+    if (change?.review !== review)
+      next.passwordChange = {
+        base: change?.base ?? local.protectionId,
+        review,
+        syncedDeviceOnly: server.wrappedKey === null,
+      };
   } else if (unlocked) {
-    await api.request('/profile/key', 'PUT', { previous: server.wrappedKey, wrappedKey: local.wrappedKey });
+    await api.request('/profile/key', 'PUT', {
+      previous: server.protectionId,
+      protectionId: local.protectionId,
+      wrappedKey: local.wrappedKey,
+    });
     delete next.passwordChange;
   }
 }
@@ -44,20 +56,29 @@ export async function choosePassword(
   review: string,
   choice: PasswordChoice,
 ): Promise<Disk> {
-  const stale = 'The master password changed again. Review the latest change.';
+  const stale = 'Vault protection changed again. Review the latest change.';
   if (!review || source.passwordChange?.review !== review) throw Error(stale);
   const local = source.profile!;
   const server = await api.request<Identity>('/profile');
   if (server.account !== source.account || !sameProfile(local, server) || (await reviewId(local, server)) !== review)
     throw Error(stale);
 
-  // Confirm the current synced password or its recovery code before superseding
-  // another device's change. The running session is never replaced on failure.
-  const synced = { ...local, wrappedKey: server.wrappedKey };
-  await host.confirm(synced, choice.password, choice.use === 'device' && choice.recovery);
-  if (choice.use === 'synced') return { ...source, profile: synced, passwordChange: undefined };
-  await host.confirm(local, choice.devicePassword, false);
-  // Commit the decision locally before scheduling the existing conditional PUT.
-  // A later change on the server will require another review.
-  return { ...source, passwordChange: { base: await checksum(server.wrappedKey) } };
+  const synced = { ...local, wrappedKey: server.wrappedKey, protectionId: server.protectionId };
+  await host.confirm(synced, choice.password, !synced.wrappedKey || (choice.use === 'device' && choice.recovery));
+  if (choice.use === 'synced') {
+    let deviceLock = source.deviceLock;
+    if (!synced.wrappedKey) {
+      if (deviceLock) await verifyDevice(host, source);
+      else deviceLock = await protectDevice(host, synced, source.device);
+    }
+    return { ...source, profile: synced, deviceLock, passwordChange: undefined };
+  }
+  if (local.wrappedKey) await host.confirm(local, choice.devicePassword, false);
+  else await verifyDevice(host, source);
+  // Reasserting a previous password is still a new protection state.
+  return {
+    ...source,
+    profile: { ...local, protectionId: crypto.randomUUID() },
+    passwordChange: { base: server.protectionId },
+  };
 }

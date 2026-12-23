@@ -1,5 +1,12 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { accountIssuer, browserClient, browserSync, readBrowserAccount } from './browser';
+import {
+  accountIssuer,
+  browserClient,
+  browserSync,
+  hostedSync,
+  readBrowserAccount,
+  readHostedAccount,
+} from './browser';
 import { isTauri } from '@tauri-apps/api/core';
 import { ExternalLink } from 'lucide-react';
 import { Refused } from '@rezics/vault/view';
@@ -8,10 +15,7 @@ import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';
 import { text, recovery as words } from './messages';
 
-export const hostedSync =
-  typeof document === 'undefined'
-    ? undefined
-    : document.querySelector<HTMLMetaElement>('meta[name=vault-sync]')?.content;
+export { hostedSync };
 type Viewer = { account: string; csrf: string };
 
 async function connectBrowser(viewer: Viewer, code: string) {
@@ -317,13 +321,18 @@ export function SignIn({
               if (mode === 'takeover' && !id) throw Error(words.enterHelp);
               const serverUrl = trustedUrl(address);
               const usesAccount = browserClient && new URL(serverUrl).origin === browserSync;
-              const account = usesAccount ? await readBrowserAccount() : undefined;
+              const current = usesAccount
+                ? readBrowserAccount
+                : hostedSync && new URL(serverUrl).origin === hostedSync
+                  ? readHostedAccount
+                  : undefined;
+              const account = await current?.();
               if (account === null) throw Error('Sign in to REZICS Account first. Return here to continue.');
               const challenge = await client.startLogin(
                 serverUrl,
                 refresh ? 'refresh' : mode === 'assist' ? 'assist' : undefined,
                 id,
-                account ? { subject: account, current: readBrowserAccount } : undefined,
+                account && current ? { subject: account, current } : undefined,
               );
               try {
                 if (typeof challenge.code !== 'string' || !/^[A-F0-9]{12}$/i.test(challenge.code))

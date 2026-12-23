@@ -30,7 +30,7 @@ export type Disk = {
   emergency?: Emergency[];
   ticket?: { ciphertext: string; box: string };
   lastSync?: string;
-  passwordChange?: { base: string; review?: string };
+  passwordChange?: { base: string; review?: string; syncedDeviceOnly?: boolean };
 };
 export const fresh = (): Disk => ({ version: 2, device: crypto.randomUUID(), replicas: [] });
 export type Download = { directory: Directory; base: number; cursor: number; commits: Log };

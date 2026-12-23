@@ -132,15 +132,30 @@ function Credentials({
   go: (route?: Route) => void;
 }) {
   const client = useClient();
-  const [useRecovery, setUseRecovery] = useState(false);
+  const { deviceLock, supportsDeviceLock, passwordProtected } = client.snapshot();
+  const [useRecovery, setUseRecovery] = useState(mode === 'import' && supportsDeviceLock);
+  const [separate, setSeparate] = useState(false);
   const { pending, error, run } = useTask();
   const recovering = mode === 'recover' || useRecovery;
   const creating = mode === 'create' || recovering;
-  const title = { create: text.welcome, unlock: text.locked, import: text.import, recover: text.recover };
-  const labels = { create: text.create, unlock: text.unlock, import: text.import, recover: text.recover };
+  const canUseDevice = creating ? supportsDeviceLock : mode === 'unlock' && deviceLock;
+  const needsApproval = mode === 'unlock' && !passwordProtected && !deviceLock;
+  const useDevice = canUseDevice && !separate;
+  const title = {
+    create: text.welcome,
+    unlock: text.locked,
+    import: text.import,
+    recover: supportsDeviceLock ? text.recoverVault : text.recover,
+  };
+  const labels = {
+    create: text.create,
+    unlock: text.unlock,
+    import: text.import,
+    recover: supportsDeviceLock ? text.recoverVault : text.recover,
+  };
   const help = {
     create: hostedSync ? text.hostedWelcome : text.welcomeDetail,
-    unlock: approved ? text.approved : undefined,
+    unlock: needsApproval ? text.noPassword : approved ? text.approved : undefined,
     import: text.importHelp,
     recover: approved ? text.recoverApproved : text.recoverLocal,
   };
@@ -158,64 +173,82 @@ function Credentials({
           <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
         )}
       </div>
-      <form
-        autoComplete="off"
-        className="grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const password = String(data.get('password'));
-          run(async () => {
-            if (creating && password !== data.get('confirm')) throw Error(text.mismatch);
-            const code = String(data.get('code') ?? '').trim();
-            if (recovering && !code.startsWith('RV1-')) throw Error(text.invalidRecovery);
-            if (mode === 'create') onCode(await client.create(password));
-            else if (mode === 'unlock') await client.unlock(password);
-            else if (mode === 'recover') await client.recover(code, password);
-            else {
-              const archive = data.get('file') as File;
-              if (useRecovery) await client.importBackup(archive, code, password);
-              else await client.importBackup(archive, password);
-            }
-          });
-        }}
-      >
-        {mode === 'import' && (
-          <>
-            <Field type="file" label={text.backup} name="file" required />
-            <Label className="ui-touch-target">
-              <Checkbox checked={useRecovery} onCheckedChange={setUseRecovery} disabled={pending} />
-              {text.useRecovery}
-            </Label>
-          </>
-        )}
-        {recovering && (
-          <>
-            <Field label={text.recovery} name="code" type="password" required />
-            <p className="text-xs text-muted-foreground">{text.whichCode}</p>
-          </>
-        )}
-        <Field
-          key={String(useRecovery)}
-          label={creating ? text.newPassword : text.password}
-          name="password"
-          type="password"
-          autoComplete={creating ? 'new-password' : 'off'}
-          minLength={creating ? 12 : 1}
-          required
-        />
-        {creating && (
-          <>
-            <p className="text-xs text-muted-foreground">{text.passwordAdvice}</p>
-            <Field label={text.confirmPassword} name="confirm" type="password" autoComplete="new-password" required />
-          </>
-        )}
-        <Failure message={error} />
-        <Button type="submit" size="lg" disabled={pending}>
-          <LockKeyhole />
-          {labels[mode]}
-        </Button>
-      </form>
+      {!needsApproval && (
+        <form
+          autoComplete="off"
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const password = useDevice ? null : String(data.get('password'));
+            run(async () => {
+              if (creating && !useDevice && password !== data.get('confirm')) throw Error(text.mismatch);
+              const code = String(data.get('code') ?? '').trim();
+              if (recovering && !code.startsWith('RV1-')) throw Error(text.invalidRecovery);
+              if (mode === 'create') onCode(await client.create(password));
+              else if (mode === 'unlock') await (password === null ? client.unlockDevice() : client.unlock(password));
+              else if (mode === 'recover') await client.recover(code, password);
+              else {
+                const archive = data.get('file') as File;
+                if (useRecovery) await client.importBackup(archive, code, password);
+                else if (password !== null) await client.importBackup(archive, password);
+              }
+            });
+          }}
+        >
+          {mode === 'import' && (
+            <>
+              <Field type="file" label={text.backup} name="file" required />
+              <Label className="ui-touch-target">
+                <Checkbox checked={useRecovery} onCheckedChange={setUseRecovery} disabled={pending} />
+                {text.useRecovery}
+              </Label>
+            </>
+          )}
+          {recovering && (
+            <>
+              <Field label={text.recovery} name="code" type="password" required />
+              <p className="text-xs text-muted-foreground">{text.whichCode}</p>
+            </>
+          )}
+          {creating && (useDevice || !supportsDeviceLock) && (
+            <p className="text-sm text-muted-foreground">{useDevice ? text.deviceProtectionHelp : text.unsupported}</p>
+          )}
+          {!useDevice && (
+            <Field
+              key={String(useRecovery)}
+              label={creating ? text.newPassword : text.password}
+              name="password"
+              type="password"
+              autoComplete={creating ? 'new-password' : 'off'}
+              minLength={creating ? 12 : 1}
+              required
+            />
+          )}
+          {creating && !useDevice && (
+            <>
+              <p className="text-xs text-muted-foreground">{text.passwordAdvice}</p>
+              <Field label={text.confirmPassword} name="confirm" type="password" autoComplete="new-password" required />
+            </>
+          )}
+          <Failure message={error} />
+          <Button type="submit" size="lg" disabled={pending}>
+            <LockKeyhole />
+            {useDevice
+              ? mode === 'unlock'
+                ? text.deviceUnlock
+                : recovering
+                  ? text.deviceRecovery
+                  : text.deviceLock
+              : labels[mode]}
+          </Button>
+          {canUseDevice && (creating || passwordProtected) && (
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setSeparate(!separate)}>
+              {useDevice ? text.separate : text.deviceLock}
+            </Button>
+          )}
+        </form>
+      )}
       {mode === 'create' ? (
         <div className="grid gap-2">
           <h2 className="text-sm font-medium">{text.returning}</h2>
@@ -250,7 +283,7 @@ function Credentials({
               {words.ask}
             </Button>
           )}
-          {refreshServer && (
+          {refreshServer && passwordProtected && (
             <Button
               variant="outline"
               className="ui-control whitespace-normal"

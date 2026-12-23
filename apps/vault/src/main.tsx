@@ -8,7 +8,7 @@ import { Center } from './onboarding';
 import { Session } from './session';
 import { startBackups } from './backups';
 import { security, text } from './messages';
-import { browserClient, browserSync, readBrowserAccount, syncEntry } from './browser';
+import { browserClient, browserSync, hostedSync, readBrowserAccount, readHostedAccount, syncEntry } from './browser';
 import { BrowserAccount } from './browser-account';
 import './styles.css';
 
@@ -17,7 +17,11 @@ function App() {
   const [error, setError] = useState(false);
   const [offlineError, setOfflineError] = useState(false);
   useEffect(() => {
-    const identity = browserClient ? { server: browserSync, current: readBrowserAccount } : undefined;
+    const identity = browserClient
+      ? { server: browserSync, current: readBrowserAccount }
+      : hostedSync
+        ? { server: hostedSync, current: readHostedAccount }
+        : undefined;
     void createClient(identity).then(setClient, () => setError(true));
     if (import.meta.env.PROD && import.meta.env.MODE !== 'extension' && !isTauri() && 'serviceWorker' in navigator) {
       void navigator.serviceWorker

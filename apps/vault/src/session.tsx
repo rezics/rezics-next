@@ -471,7 +471,17 @@ function useIdleLock(client: Client, locked: boolean) {
 
     if (!locked) timer = setTimeout(tick, idleLimit);
     observeLifecycle(signal, suspend, resume);
-    window.addEventListener('pagehide', lock, { signal });
+    window.addEventListener('pagehide', () => void client.lock(true), { signal });
+    // A device-unlocked WebView can disappear before OS lock is signaled.
+    // Clear it on suspension. A browser may only deliver visibility changes.
+    window.addEventListener('vault:device-lock', lock, { signal });
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden && client.snapshot().deviceLock) lock();
+      },
+      { signal },
+    );
     for (const name of ['keydown', 'pointerdown', 'scroll']) {
       document.addEventListener(name, activity, { capture: true, signal });
     }

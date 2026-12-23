@@ -323,6 +323,9 @@ function initial(scenario: Scenario): State {
   const member = scenario === 'reader' ? reader : profile;
   return {
     ready: true,
+    deviceLock: false,
+    supportsDeviceLock: false,
+    passwordProtected: scenario !== 'new',
     locked: scenario === 'locked' || scenario === 'new',
     device: desktop,
     unsent: 0,
@@ -487,6 +490,12 @@ export function previewClient(scenario: Scenario): Client {
     },
     async lock() {
       publish({ locked: true });
+    },
+    async unlockDevice() {
+      return unavailable();
+    },
+    async useDeviceLock() {
+      return unavailable();
     },
     async unlock() {
       publish({ locked: false });
