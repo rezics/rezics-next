@@ -170,6 +170,9 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Resumed) {
                 protect_overview(&view);
             }
+            if matches!(event, tauri::WindowEvent::Suspended) {
+                let _ = view.eval("window.dispatchEvent(new Event('vault:device-lock'))");
+            }
             let _ = view.eval(if active {
                 "window.dispatchEvent(new Event('vault:resume'))"
             } else {

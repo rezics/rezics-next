@@ -1,6 +1,25 @@
 // Only the browser's built-in client owns the account route. The standalone
 // extension keeps its own server selection and device identity.
 export const browserClient = import.meta.env.MODE === 'extension' && import.meta.env.VITE_REZICS_BROWSER === 'true';
+export const hostedSync =
+  typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLMetaElement>('meta[name=vault-sync]')?.content;
+
+export async function readHostedAccount(signal?: AbortSignal): Promise<string | null> {
+  const timeout = AbortSignal.timeout(6500);
+  const response = await fetch('/auth/session', {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if ([400, 401, 403].includes(response.status)) return null;
+  if (!response.ok) throw Error('Could not check REZICS Account.');
+  const { account } = await response.json();
+  if (typeof account !== 'string' || !account) throw Error('Invalid account response.');
+  return account;
+}
+
 export const browserSync = 'https://vault-api.rezics.com';
 export const syncEntry = browserClient && location.hash === '#sync';
 

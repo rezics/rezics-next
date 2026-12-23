@@ -214,7 +214,12 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
             ) : (
               <Value label={owner ? words.recipient : words.owner} value={row.peer.id} />
             )}
-            {action === 'confirm' && <Field type="password" name="password" label={text.password} required />}
+            {action === 'confirm' &&
+              (state.passwordProtected ? (
+                <Field type="password" name="password" label={text.password} required />
+              ) : (
+                <p>{text.verifyDevice}</p>
+              ))}
             <Failure message={error} />
             <Button type="submit" variant={action === 'revoke' ? 'destructive' : 'default'} disabled={pending}>
               {label(action)}

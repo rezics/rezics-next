@@ -518,6 +518,7 @@ export async function synchronize(
     source.trust !== next.trust ||
     source.passwordChange !== next.passwordChange ||
     source.profile?.wrappedKey !== profile.wrappedKey ||
+    source.profile?.protectionId !== profile.protectionId ||
     next.replicas.length !== source.replicas.length ||
     next.replicas.some((r) => {
       const old = source.replicas.find((x) => x.directory.id === r.directory.id);

@@ -87,6 +87,9 @@ export type State = {
   ready: boolean;
   unsent: number;
   locked: boolean;
+  deviceLock: boolean;
+  supportsDeviceLock: boolean;
+  passwordProtected: boolean;
   profileId?: string;
   publicKey?: string;
   signingKey?: string;
@@ -98,7 +101,7 @@ export type State = {
   status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in' | 'account-paused';
   error?: string;
   lastSync?: string;
-  passwordChange?: 'pending' | { review: string };
+  passwordChange?: 'pending' | { review: string; syncedDeviceOnly?: boolean };
   refreshServer?: string;
   transfer?: Transfer;
   pending: number;
@@ -130,14 +133,16 @@ export interface Client {
   snapshot(): State;
   subscribe(listener: () => void): () => void;
   // returns independent recovery code, auto-unlocks. create a vault separately.
-  create(password: string): Promise<string>;
+  create(password: string | null): Promise<string>;
+  unlockDevice(): Promise<void>;
+  useDeviceLock(currentPassword: string, recoveryCode: string): Promise<void>;
   unlock(password: string): Promise<void>;
   unlockSynced(password: string, useDevice?: boolean): Promise<void>;
-  recover(code: string, newPassword: string): Promise<void>;
+  recover(code: string, newPassword: string | null): Promise<void>;
   setPassword(currentPassword: string, newPassword: string): Promise<void>;
   resolvePassword(review: string, choice: PasswordChoice): Promise<void>;
   forget(password: string): Promise<void>;
-  lock(): Promise<void>;
+  lock(leavingPage?: boolean): Promise<void>;
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
   startLogin(
     server: string,
@@ -182,8 +187,8 @@ export interface Client {
   attachment(file: Attachment): AsyncIterable<Uint8Array<ArrayBuffer>>;
   backup(): AsyncIterable<string>;
   // import into empty client only
-  // Supplying a new password selects recovery-code import. Verify the original before rewrapping.
-  importBackup(json: string | Blob, passwordOrCode: string, newPassword?: string): Promise<void>;
+  // Recovery-code import uses null for device unlock or a string for a separate password.
+  importBackup(json: string | Blob, passwordOrCode: string, newPassword?: string | null): Promise<void>;
 }
 export type AuditPage = {
   events: {

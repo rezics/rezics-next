@@ -28,13 +28,17 @@ export function Takeover({ id, owner, completed }: { id: string; owner: string; 
               const data = new FormData(event.currentTarget);
               run(async () => {
                 if (data.get('password') !== data.get('confirm')) throw Error(text.mismatch);
-                await client.takeOver(id, owner, String(data.get('current')), String(data.get('password')));
+                await client.takeOver(id, owner, String(data.get('current') ?? ''), String(data.get('password')));
                 finish(true);
               });
             }}
           >
             <Value label={text.profile} value={owner} />
-            <Field label={words.current} type="password" name="current" required />
+            {client.snapshot().passwordProtected ? (
+              <Field label={words.current} type="password" name="current" required />
+            ) : (
+              <p>{text.verifyDevice}</p>
+            )}
             <Field
               label={text.newPassword}
               type="password"

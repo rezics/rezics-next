@@ -16,7 +16,35 @@ export const text = {
   save: 'Save',
   create: 'Create a local profile',
   welcome: 'Keep your credentials on this device',
-  welcomeDetail: 'Start offline with a master password. Connect a REZICS account later to sync across devices.',
+  welcomeDetail: 'Start offline. Connect an account later to sync across devices.',
+  deviceLock: 'Use my device lock',
+  deviceUnlock: 'Unlock with my device',
+  separate: 'Use a separate master password',
+  protection: 'Vault protection',
+  deviceProtectionHelp:
+    'Your device verifies you locally. Save your RV1 recovery code outside Vault to open a backup or recover after device loss.',
+  unsupported: 'Device unlock is unavailable here. You can use a separate master password.',
+  noPassword:
+    'This profile has no master password. Ask a trusted device for access or use your saved RV1 recovery code. Without either, the encrypted data cannot be recovered.',
+  deviceRecovery: 'Recover with my device lock',
+  verifyDevice: 'Confirm with your device lock.',
+  convert: 'Remove master password',
+  convertHelp:
+    'Verify your current password and the RV1 recovery code you saved outside Vault. Confirm your device lock when prompted. Earlier exports and offline devices can still use the old password.',
+  addPassword: 'Add a separate master password',
+  addPasswordHelp:
+    'Your device lock will still work. Sync will also allow this password to open the profile on another installation.',
+  deviceOnly: 'Only your device lock and recovery code can unlock this copy.',
+  protectionChanged: 'Vault protection updated.',
+  syncingProtection: 'Vault protection changed on this device. Waiting to sync.',
+  protectionConflict: 'Vault protection changed on another device. Your items still sync.',
+  protectionReview: 'Review Vault protection',
+  protectionChoice: 'Protection to keep',
+  chooseProtection: 'Choose how to unlock',
+  syncedDeviceOnly: 'Use synced device-only protection',
+  keepDeviceOnly: 'Keep device-only protection',
+  confirmProtection: 'Confirm the synced protection, then verify your local unlock method if you keep it.',
+  recoverVault: 'Recover Vault',
   privateWindow: 'In a private window, export an encrypted backup before closing. The browser can erase this copy.',
   unlock: 'Unlock',
   locked: 'Vault locked',
@@ -32,20 +60,19 @@ export const text = {
   returning: 'Already have a Vault?',
   recoverSynced: 'Recover synced Vault',
   recoverServer:
-    'Use your original sync server. Approve this device with the account you used for sync. Then enter your saved Vault recovery code here and choose a new master password.',
+    'Use your original sync server and account. Then enter your saved RV1 recovery code and choose how to unlock Vault.',
   recoverAccount:
-    'Lost access to your REZICS Account? Choose “Forgot your password?” at sign-in and follow the email link. Return to the approval page and sign in again. Email alone cannot unlock Vault.',
-  approved: 'Device approved. Use your Vault master password or recovery code to download your latest synced items.',
+    'Recover access to your original REZICS Account before approving this installation. Account recovery alone cannot unlock Vault.',
+  approved: 'Account approved. Unlock this profile to download your synced items.',
   recoverApproved:
-    'Device approved. Reset your Vault master password here to download your latest synced items. Your account password stays the same.',
-  recoverLocal:
-    'Reset the master password on this device, even offline. If you use sync, other devices will update when they reconnect.',
+    'Account approved. Use the recovery code to open your synced items. Your account sign-in stays the same.',
+  recoverLocal: 'Recover this profile even offline. Changes to password protection will sync when you reconnect.',
   whichCode:
     'Use the RV1- code saved when you created your profile. A device approval or destruction code cannot unlock Vault.',
   invalidRecovery: 'Your Vault recovery code starts with RV1- and is case-sensitive.',
   keepRecovery: 'Save your recovery code',
   recoveryHelp:
-    'Store this code away from this device and your encrypted backup. It can reset your Vault master password. Email cannot replace it. You’ll need to confirm your copy now.',
+    'Record this code away from this device and your encrypted backup. It can unlock Vault. If you lose every way to unlock, no one can recover your data.',
   checkRecovery: 'Check your recovery code',
   checkHelp: 'Use your saved copy. Letters are case-sensitive. Once confirmed, the code won’t appear again.',
   lastFour: 'Last four characters',
@@ -63,21 +90,21 @@ export const text = {
   export: 'Export backup',
   import: 'Import backup',
   importHelp:
-    'Restore offline with the master password used at export. If you forgot it, use your Vault recovery code and set a new master password for this copy.',
+    'Use your RV1 recovery code to restore offline. A backup made with a master password also accepts the password used at export.',
   connect: 'Connect to a server',
   browserAccount: 'REZICS Account and Vault sync',
   browserSignIn: 'Sign in to REZICS Browser',
   browserHelp:
-    'Approve this device with REZICS Account to sync Vault. Hosted sync requires beta access. Your master password stays on this device.',
+    'Approve this device with REZICS Account to sync Vault. Hosted sync requires beta access. Your Vault key stays on this device.',
   pairedAccount: 'Paired REZICS Account',
   connectAccount: 'Sync with REZICS',
   signedInAccount: 'Signed in to REZICS',
   approveBrowser: 'Connect this browser',
   switchServer: 'Use another server',
   hostedHelp:
-    'Connect this browser to sync encrypted items with your signed-in account. Your Vault master password stays on this device.',
+    'Connect this browser to sync encrypted items with your signed-in account. Your Vault key stays on this device.',
   hostedAccount: 'Manage or switch REZICS account',
-  hostedWelcome: 'Choose a separate Vault master password to protect this device, or open your synced profile below.',
+  hostedWelcome: 'Choose how to unlock Vault on this device, or open your synced profile below.',
   checkAccount: 'Checking your account…',
   connectFailed: 'Couldn’t confirm this browser. Try connecting again.',
   sessionChanged: 'Your sign-in changed or expired. Reopen Vault to confirm your account.',
@@ -211,8 +238,7 @@ export const access = {
 
 export const emergency = {
   title: 'Emergency access',
-  introduction:
-    'Optional. Choose someone on this server, wait for them to accept, then confirm with your master password.',
+  introduction: 'Optional. Choose someone on this server, wait for them to accept, then verify your identity locally.',
   inactive: 'No emergency contacts set up.',
   offline: 'Connect to the same server as your contact to manage emergency access.',
   notice: 'Vault shows requests here when you sync. Check this app regularly. Disconnecting won’t stop the timer.',

@@ -1,12 +1,12 @@
-import { protectDevice, discardDevice } from './device-lock';
 import { labelDevice, readDevices } from './devices';
 import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
-import { authorization, checksum, type Destruction, type Directory, type Identity } from './protocol';
+import { authorization, type Destruction, type Directory, type Identity } from './protocol';
 import { choosePassword, sameProfile } from './password';
 import type { BrowserAccount, Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
 import type { Platform } from './ports';
 import { platform } from './platform';
+import { discardDevice, protectDevice, supportsDeviceLock, unlockLocalDevice, verifyDevice } from './device-lock';
 import { backup, recoverCopy } from './archive';
 import { ExternalChange, Store, fresh, log, type Append, type Disk } from './storage';
 import { AccountChanged, checkAccount, endpoint, path, Refused, Remote, synchronize } from './sync';
@@ -41,10 +41,26 @@ export async function createClient(browser?: BrowserAccount): Promise<Client> {
 export async function connect(host: Platform, browser?: BrowserAccount): Promise<Client> {
   const store = new Store(host);
   await store.load();
+  const deviceSupported = await supportsDeviceLock();
+  let accountPaused = false;
   function browserAccount(server: string, subject?: string): PairingAccount | undefined {
     if (browser?.server !== server) return;
     // An incomplete persisted identity must not turn a hosted ticket into an unbound session.
-    return { subject: subject ?? '', current: browser.current };
+    return {
+      subject: subject ?? '',
+      async current(signal) {
+        const current = await browser.current(signal);
+        if (!signal?.aborted && store.state.account === subject && store.state.server === server) {
+          if (current === subject) accountPaused = false;
+          else if (!accountPaused) {
+            accountPaused = true;
+            status = 'account-paused';
+            await client.lock();
+          }
+        }
+        return current;
+      },
+    };
   }
   const listeners = new Set<() => void>();
   const channel =
@@ -53,6 +69,19 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       : undefined;
   let unlocked = false,
     generation = 0;
+  // Account state never supplies a decryption key. Remember explicit locks
+  // across navigation, and only try automatic device verification on entry.
+  const lockFlag = 'rezics-vault-locked/';
+  function rememberLock(value: boolean) {
+    const id = store.state.profile?.id;
+    if (!id || typeof window === 'undefined') return;
+    try {
+      if (value) window.localStorage.setItem(lockFlag + id, '1');
+      else window.localStorage.removeItem(lockFlag + id);
+    } catch {
+      // Disabled storage also prevents automatic unlock.
+    }
+  }
   let api: Remote | undefined;
   // Replacing the background link must leave explicit commands (grant, revoke, destroy) alone.
   let connection: Remote | undefined;
@@ -98,6 +127,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       unsent: store.state.unsent?.reduce((n, g) => n + g.batches.length, 0) ?? 0,
       locked: !unlocked,
       profileId: profile?.id,
+      deviceLock: !!store.state.deviceLock,
+      supportsDeviceLock: deviceSupported,
+      passwordProtected: !!profile?.wrappedKey,
       publicKey: profile?.publicKey,
       signingKey: profile?.signingKey,
       device,
@@ -108,7 +140,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       passwordChange:
         unlocked && passwordChange
           ? passwordChange.review
-            ? { review: passwordChange.review }
+            ? { review: passwordChange.review, syncedDeviceOnly: passwordChange.syncedDeviceOnly }
             : 'pending'
           : undefined,
       transfer: status === 'syncing' ? transfer : undefined,
@@ -190,6 +222,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     if (
       previous.device !== current.device ||
       previous.profile?.id !== current.profile?.id ||
+      previous.profile?.protectionId !== current.profile?.protectionId ||
+      previous.deviceLock?.id !== current.deviceLock?.id ||
       previous.profile?.wrappedKey !== current.profile?.wrappedKey ||
       previous.server !== current.server ||
       previous.ticket?.ciphertext !== current.ticket?.ciphertext
@@ -368,12 +402,11 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (server !== connection) return;
       failures++;
       if (e instanceof AccountChanged) {
-        // Preserve local edits and the sealed ticket. A foreground event or
-        // explicit Sync can reconnect after the original account returns.
         detach();
         status = 'account-paused';
       } else if (e instanceof Refused && (e.status === 401 || e.status === 423)) {
         stop();
+        await client.lock();
         status = 'sign-in';
         const d = store.state;
         // A fresh identity still requires an explicit browser approval. Never reuse a revoked ID.
@@ -450,18 +483,47 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     await render();
     schedule(0);
   }
-  async function changePassword(source: Disk, password: string): Promise<Disk> {
+  async function changeProtection(source: Disk, password: string | null, reuseDevice = false): Promise<Disk> {
     const profile = source.profile!;
+    let deviceLock = source.deviceLock;
+    if (password === null) {
+      if (reuseDevice && deviceLock) await verifyDevice(host, source);
+      else deviceLock = await protectDevice(host, profile, source.device);
+    }
+    // Replacing a missing local key does not change an already device-only synced profile.
+    if (password === null && profile.wrappedKey === null) return { ...source, deviceLock };
     const passwordChange =
       source.passwordChange || source.account || source.replicas.some((r) => r.published)
-        ? { base: source.passwordChange?.base ?? (await checksum(profile.wrappedKey)) }
+        ? { base: source.passwordChange?.base ?? profile.protectionId }
         : undefined;
-    return { ...source, profile: { ...profile, wrappedKey: await host.rewrap(password) }, passwordChange };
+    const wrappedKey = password === null ? null : await host.rewrap(password);
+    return {
+      ...source,
+      deviceLock,
+      profile: { ...profile, protectionId: crypto.randomUUID(), wrappedKey },
+      passwordChange,
+    };
   }
-  async function open(password: string, recovery: boolean, newPassword?: string, refresh?: Pairing, useDevice = false) {
+  async function confirmCurrent(password: string) {
+    const profile = active();
     const source = store.state;
+    const entered = generation;
+    if (profile.wrappedKey) await host.confirm(profile, password, false);
+    else await verifyDevice(host, source);
+    if (generation !== entered || store.state !== source) throw Error('Vault changed. Try again.');
+  }
+  async function open(
+    password: string | null,
+    recovery: boolean,
+    newPassword?: string | null,
+    refresh?: Pairing,
+    useDevice = false,
+    automatic = false,
+  ) {
+    const source = store.state;
+    if (unlocked) throw Error('Vault is already unlocked.');
     if (!source.profile) throw Error('Create or connect a profile first.');
-    if (newPassword !== undefined) checkPassword(newPassword);
+    if (typeof newPassword === 'string') checkPassword(newPassword);
     const approved = refresh?.approved?.server;
     let profile = source.profile;
     if (refresh) {
@@ -470,11 +532,12 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (refresh !== pairing || source !== store.state || !refreshServer()) throw Error('Start sign-in again.');
       if (identity.account !== source.account || !sameProfile(profile, identity))
         throw Error('This account belongs to another profile.');
-      profile = { ...profile, wrappedKey: identity.wrappedKey };
+      profile = { ...profile, protectionId: identity.protectionId, wrappedKey: identity.wrappedKey };
     }
     const entered = ++generation;
     try {
-      if (useDevice) {
+      if (password === null) await unlockLocalDevice(host, source);
+      else if (useDevice) {
         const trust = source.trust;
         if (!trust || !approved || trust.server !== approved.server || source.delegation)
           throw Error('Sign in on your enrolled device.');
@@ -485,7 +548,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       } else await host.unlock(profile, password, recovery);
       for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
       if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
-      const next = newPassword !== undefined ? await changePassword(source, newPassword) : { ...source, profile };
+      const next = newPassword !== undefined ? await changeProtection(source, newPassword) : { ...source, profile };
       if (approved) await saveTicket(approved, next);
       else if (api && !next.ticket) await saveTicket(api, next);
       let resumed: Remote | undefined;
@@ -494,6 +557,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         const url = endpoint(source.server);
         resumed = new Remote(url, source.device, token, host, browserAccount(url, source.account));
       }
+      if (automatic && (document.hidden || !browser || (await browser.current()) !== source.account))
+        throw Error('The paired account changed.');
       if (entered !== generation || (refresh && refresh !== pairing)) throw Error('Vault locked.');
       if (approved || newPassword !== undefined || (next.ticket && !source.ticket)) {
         await write(source, next);
@@ -508,10 +573,11 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (entered !== generation) throw Error('Vault locked.');
       if (store.state !== source && store.state !== next) throw Error('Vault changed. Unlock again.');
       unlocked = true;
+      rememberLock(false);
       await render();
       if (entered !== generation) throw Error('Vault locked.');
       if (resumed) watch(resumed);
-      else if (api && !connection) reconnect();
+      else if (api && !connection && status !== 'account-paused') reconnect();
       schedule(0);
     } catch (e) {
       if (refresh && pairing === refresh && !unlocked && entered === generation) await host.lock();
@@ -643,10 +709,15 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     async create(password) {
       const source = store.state;
       if (source.profile) throw Error('This device already has a profile.');
-      checkPassword(password);
-      const { profile: created, recoveryCode } = await host.create(crypto.randomUUID(), password);
+      if (password !== null) checkPassword(password);
+      const entered = ++generation;
       try {
-        await write(source, { ...source, profile: { ...created, signingKey: await host.signingKey() } });
+        const { profile: created, recoveryCode } = await host.create(crypto.randomUUID(), password);
+        const profile = { ...created, signingKey: await host.signingKey() };
+        const deviceLock = password === null ? await protectDevice(host, profile, source.device) : undefined;
+        if (generation !== entered) throw Error('Vault locked.');
+        await write(source, { ...source, profile, deviceLock });
+        if (generation !== entered) throw Error('Vault locked.');
         unlocked = true;
         emit();
         return recoveryCode;
@@ -656,6 +727,20 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
     },
     unlock: (password) => open(password, false),
+    unlockDevice: () => open(null, false),
+    async useDeviceLock(password, code) {
+      const source = store.state;
+      const profile = active();
+      if (!profile.wrappedKey) throw Error('This profile already uses device unlock.');
+      const entered = generation;
+      await host.confirm(profile, password, false);
+      await host.confirm(profile, code, true);
+      if (generation !== entered || source !== store.state) throw Error('Vault changed. Try again.');
+      const next = await changeProtection(source, null, true);
+      if (generation !== entered) throw Error('Vault locked.');
+      await persist(source, next);
+      schedule(0);
+    },
     async unlockSynced(password, useDevice) {
       if (!pairing?.refresh || !pairing.approved || pairing.approved.account !== store.state.account)
         throw Error('Approve this device first.');
@@ -666,8 +751,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       checkPassword(password);
       const source = store.state;
       const entered = generation;
-      await host.confirm(active(), old, false);
-      const next = await changePassword(source, password);
+      await confirmCurrent(old);
+      const next = await changeProtection(source, password);
       if (generation !== entered) throw Error('Vault locked.');
       await persist(source, next);
       schedule(0);
@@ -685,7 +770,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         schedule(0);
       }
     },
-    async lock() {
+    async lock(leavingPage = false) {
+      if (!leavingPage) rememberLock(true);
       generation++;
       if (temporary) {
         temporary = false;
@@ -704,7 +790,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
     async forget(password) {
       const source = store.state;
-      await host.unlock(active(), password, false).catch(async (e) => {
+      await confirmCurrent(password).catch(async (e) => {
         await client.lock();
         throw e;
       });
@@ -712,6 +798,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       stop();
       await client.lock();
       await persist(source, fresh());
+      if (source.deviceLock) await discardDevice(source.deviceLock).catch(() => {});
       observedSync = undefined;
       status = 'local';
       error = undefined;
@@ -879,7 +966,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     async takeOver(id, owner, current, next) {
       checkPassword(next);
       if (current === next) throw Error('Choose a different password for the recovered profile.');
-      const outcome = await takeOver(host, remote(), active(), id, owner, current, next);
+      await confirmCurrent(current);
+      const outcome = await takeOver(host, remote(), active(), id, owner, next);
       await synchronizeNow();
       return outcome;
     },
@@ -891,6 +979,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       observedSync = undefined;
       status = 'local';
       error = undefined;
+      await client.lock();
       await persist(d, { ...d, ticket: undefined, server: undefined, lastSync: undefined, emergency: undefined });
       if (prior)
         await new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {
@@ -1052,9 +1141,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (!current || current.version !== version) throw Error('Review the latest emergency access details.');
       let grant, transfer;
       if (action === 'confirm') {
-        if (profile.id !== row.owner || row.contact !== peer.id || !password)
-          throw Error('Confirm with your master password.');
-        await host.confirm(profile, password, false);
+        if (profile.id !== row.owner || row.contact !== peer.id)
+          throw Error('Review the participants of this request.');
+        await confirmCurrent(password ?? '');
         if (vault) {
           const r = owned(vault);
           if (!r.published || (await timeline(vault).invalid()))
@@ -1157,11 +1246,15 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     async importBackup(json, passwordOrCode, newPassword) {
       const source = store.state;
       if (source.profile) throw Error('Import into an empty profile.');
-      if (newPassword !== undefined) checkPassword(newPassword);
+      if (typeof newPassword === 'string') checkPassword(newPassword);
+      const entered = ++generation;
       try {
         const copy = await recoverCopy(host, store.reader(source), json, passwordOrCode, newPassword !== undefined);
-        const next = newPassword === undefined ? copy : await changePassword(copy, newPassword);
+        if (generation !== entered) throw Error('Vault locked.');
+        const next = newPassword === undefined ? copy : await changeProtection(copy, newPassword);
+        if (generation !== entered) throw Error('Vault locked.');
         await write(source, next);
+        if (generation !== entered) throw Error('Vault locked.');
         unlocked = true;
         await render();
       } catch (e) {
@@ -1171,6 +1264,17 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
   };
   if (typeof window !== 'undefined') {
+    // Header proofs and sync check the account on each request. Also check a
+    // visible idle window while a download or a stalled stream is in progress.
+    if (browser) {
+      const checkIdentity = () => {
+        if (document.hidden || !unlocked || !api?.account) return;
+        void api.account.current(api.controller.signal).catch(() => {});
+      };
+      window.addEventListener('focus', checkIdentity);
+      document.addEventListener('visibilitychange', checkIdentity);
+      window.setInterval(checkIdentity, 15000);
+    }
     const foreground = () => {
       if (connection) schedule(0);
       else if (navigator.onLine) reconnect();
@@ -1205,5 +1309,39 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     });
   }
   emit();
+  const initial = store.state;
+  if (
+    typeof window !== 'undefined' &&
+    browser &&
+    browser.server === initial.server &&
+    initial.deviceLock &&
+    initial.profile &&
+    initial.ticket &&
+    initial.account &&
+    !initial.delegation &&
+    !document.hidden
+  ) {
+    // Only after a matching sign-in. Rechecking the session on focus or
+    // token renewal must never restart a canceled or locked ceremony.
+    void browser
+      .current()
+      .then(async (account) => {
+        if (
+          account !== initial.account ||
+          generation ||
+          unlocked ||
+          store.state !== initial ||
+          document.hidden ||
+          pairing ||
+          assistance ||
+          window.localStorage.getItem(lockFlag + initial.profile!.id)
+        )
+          return;
+        await open(null, false, undefined, undefined, false, true);
+      })
+      .catch(() => {
+        // Explicit device unlock still works offline and after cancellation.
+      });
+  }
   return client;
 }

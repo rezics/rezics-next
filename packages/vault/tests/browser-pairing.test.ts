@@ -30,7 +30,7 @@ test('an account switch during device approval releases the device before any pr
   }
 });
 
-test('reopening a paired browser under another account leaves the local profile available and stops remote access', async () => {
+test('an account switch locks the paired browser and resuming the original session requires explicit unlock', async () => {
   const server = 'https://sync.example.invalid';
   const memory = storage();
   const store = new Store(memory.host);
@@ -71,20 +71,22 @@ test('reopening a paired browser under another account leaves the local profile 
     await client.unlock('local fixture');
     await expect(client.sync()).rejects.toThrow('Sync paused');
     expect(client.snapshot()).toMatchObject({
-      locked: false,
+      locked: true,
       status: 'account-paused',
-      pairedAccount: 'original',
+      pairedAccount: undefined,
       profileId: profile.id,
     });
     current = null;
-    await expect(client.person('recipient')).rejects.toThrow('Sync paused');
+    await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
     expect(requests).toEqual([]);
     current = 'original';
+    await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
+    await client.unlock('local fixture');
     expect((await client.person('recipient')).id).toBe('recipient');
     current = 'different';
     await client.disconnect();
     expect(requests).toEqual(['/v1/people/recipient', '/v1/login/end']);
-    expect(client.snapshot()).toMatchObject({ locked: false, signedIn: false, status: 'local' });
+    expect(client.snapshot()).toMatchObject({ locked: true, signedIn: false, status: 'local' });
   } finally {
     if (client.snapshot().signedIn) await client.disconnect().catch(() => {});
     network.mockRestore();
