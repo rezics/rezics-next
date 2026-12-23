@@ -35,6 +35,15 @@ across pages. It checks each document again before sending. Reloading even one s
 the same address changes the document and invalidates the preview. Neither client runs
 commands from an answer.
 
+Both readers check the whole top document before previewing and again before sharing.
+They decline pages with password inputs or [autocomplete tokens](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill)
+for passwords, one-time codes, passkeys, cards or payment amounts and currencies.
+This includes hidden controls and controls in nested [open and closed shadow roots](https://developer.chrome.com/docs/extensions/reference/api/dom).
+The check stops without sharing if it cannot inspect shadow roots or encounters more
+than 50,000 elements. A failed recheck discards the preview. Standard forms, editable
+fields, output controls, shadow text and embedded documents are excluded from excerpts.
+Ordinary text can still contain personal information. Review the exact text before sending.
+
 Workspace requests optional site permission on a user action. It has no `activeTab` grant.
 The [native permission integration](../patches/005-site-permissions.patch) subjects the two
 bundled clients to Chromium's ordinary gesture, prompt, restricted URL and blocked-site
@@ -163,9 +172,7 @@ action. Check the task history before retrying an operation without confirmation
 
 Each request expires within five minutes. Each read uses its own tab. Redirects, navigation, closed tabs,
 disconnected ports and revoked grants can stop a task. Pausing invalidates an in-flight result.
-A snapshot is limited to 24,000 characters in the top document. The reader skips standard forms,
-editable fields and embedded frames and declines pages with password, payment or one-time-code inputs recognized by the reader.
-Page text can still contain personal information. Only share reviewed content.
+A snapshot uses the [same field checks and text limits](#ask-about-open-pages) as the built-in reader.
 Site permissions can outlive a task. Remove them in **Granted sites**.
 
 The Rust host connects the browser's framed native messaging port to local stdio clients over a

@@ -152,7 +152,12 @@ export function Reader({ tabs, space, assistant = false, draft }: {
     if (!excerpts || !ready || !model || document.hidden || !more || (reply && !followUp.trim())) return
     const next = reply ? [followUp.trim()] : questions.map(q => q.trim())
     void run("Waiting for " + model + "…", async signal => {
-      await Promise.all(excerpts.map(confirmPage))
+      try {
+        await Promise.all(excerpts.map(confirmPage))
+      } catch (error) {
+        if (!signal.aborted) reset(errorText(error))
+        return
+      }
       signal.throwIfAborted()
       try {
         const text = await answer(model, next, excerpts.map(e => e.text), history, signal, setPartial)

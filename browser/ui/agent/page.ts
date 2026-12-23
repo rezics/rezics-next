@@ -29,13 +29,31 @@ export type Excerpt = {
 function readVisiblePage(expected: string, recheck: boolean) {
   if (location.href !== expected || window.top !== window || !document.body ||
       document.body.isContentEditable || !document.body.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
-      document.querySelector('input[type="password" i],input[autocomplete~="one-time-code" i],input[autocomplete^="cc-" i]')) return
+      !chrome.dom?.openOrClosedShadowRoot) return
+
+  // Check the entire document before reading text, including controls outside
+  // the excerpt and in nested components. Never read values or shadow text.
+  const sensitive = /(?:^|\s)(?:current-password|new-password|one-time-code|webauthn|cc-\S*|transaction-amount|transaction-currency)(?:\s|$)/i
+  const roots: (Document | ShadowRoot)[] = [document]
+  let remaining = 50000
+  while (roots.length) {
+    const elements = document.createTreeWalker(roots.pop()!, NodeFilter.SHOW_ELEMENT)
+    for (let node = elements.nextNode(); node; node = elements.nextNode()) {
+      if (--remaining < 0) return
+      if (!(node instanceof HTMLElement)) continue
+      if (node instanceof HTMLInputElement && node.type === "password") return
+      const tokens = node.getAttribute("autocomplete")
+      if (tokens && sensitive.test(tokens)) return
+      const root = chrome.dom.openOrClosedShadowRoot(node)
+      if (root) roots.push(root)
+    }
+  }
   if (recheck) return true
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
       const element = node as HTMLElement
-      if (element.matches('form,input,select,textarea,button,script,style,noscript,iframe,object,embed,[hidden],[aria-hidden="true"],[role="textbox"],[role="combobox"]') ||
+      if (element.matches('form,input,select,textarea,button,output,script,style,noscript,iframe,object,embed,[hidden],[aria-hidden="true" i],[role="textbox"],[role="searchbox"],[role="combobox"]') ||
           element.isContentEditable || !element.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
         return NodeFilter.FILTER_REJECT
       return NodeFilter.FILTER_SKIP
@@ -63,7 +81,7 @@ async function inspect(tabId: number, expected: string, documentId?: string) {
     args: [expected, Boolean(documentId)],
   })
   if (result?.frameId !== 0 || !result.documentId || !result.result || (documentId && result.documentId !== documentId))
-    throw new Error("Page changed, a protected field is present or no text is available.")
+    throw new Error("Cannot share this page. The document changed, contains protected fields or has no readable text within the limits.")
   return result
 }
 
