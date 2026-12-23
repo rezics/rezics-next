@@ -49,6 +49,10 @@ The [native permission integration](../patches/005-site-permissions.patch) subje
 bundled clients to Chromium's ordinary gesture, prompt, restricted URL and blocked-site
 checks for page access. Existing site grants can suppress a repeat browser prompt.
 Preview and disclosure remain separate choices. Use **Granted sites** in either view to remove access.
+Wait for removal to finish before closing the browser. The [Workspace integration](../patches/010-workspace-revocation.patch)
+removes the stored consent for that site and waits for the profile write and network
+permission change. Requesting the site again requires a new decision. Browser-wide
+permissions for all extensions still apply. Revoking a site cannot recall earlier disclosures.
 
 ### Check a desktop build
 

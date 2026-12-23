@@ -1,0 +1,74 @@
+diff --git a/extensions/browser/api/permissions/BUILD.gn b/extensions/browser/api/permissions/BUILD.gn
+--- a/extensions/browser/api/permissions/BUILD.gn
++++ b/extensions/browser/api/permissions/BUILD.gn
+@@ -27,5 +27,8 @@
+     "//extensions/common",
+     "//extensions/common/api",
+   ]
+-  deps = [ "//components/keyed_service/content" ]
++  deps = [
++    "//components/keyed_service/content",
++    "//components/prefs",
++  ]
+ }
+diff --git a/extensions/browser/api/permissions/permissions_api.cc b/extensions/browser/api/permissions/permissions_api.cc
+--- a/extensions/browser/api/permissions/permissions_api.cc
++++ b/extensions/browser/api/permissions/permissions_api.cc
+@@ -8,10 +8,12 @@
+ #include <utility>
+
+ #include "base/auto_reset.h"
++#include "base/barrier_closure.h"
+ #include "base/check_is_test.h"
+ #include "base/functional/bind.h"
+ #include "base/notimplemented.h"
+ #include "base/strings/string_number_conversions.h"
++#include "components/prefs/pref_service.h"
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/browser/api/constants.h"
+ #include "extensions/browser/api/permissions/permissions_api_helpers.h"
+@@ -261,13 +263,37 @@
+       PermissionSet::CreateIntersection(
+           permissions, extension()->permissions_data()->active_permissions());
+
+-  PermissionsUpdater(browser_context())
+-      .RevokeOptionalPermissions(
+-          *extension(), *permissions_to_revoke,
+-          PermissionsUpdater::RemoveType::kSoft,
+-          base::BindOnce(
+-              &PermissionsRemoveFunction::Respond, this,
+-              ArgumentList(api::permissions::Remove::Results::Create(true))));
++  auto respond = base::BindOnce(
++      &PermissionsRemoveFunction::Respond, this,
++      ArgumentList(api::permissions::Remove::Results::Create(true)));
++  using RemoveType = PermissionsUpdater::RemoveType;
++  if (extension()->location() == mojom::ManifestLocation::kComponent &&
++      extension()->id() == extension_misc::kRezicsWorkspaceExtensionId) {
++    // Workspace removes one origin on an explicit user decision. Forget its
++    // prior consent while preserving browser-wide site permissions.
++    auto type = RemoveType::kHard;
++    const auto& settings =
++        PermissionsManager::Get(browser_context())->GetUserPermissionsSettings();
++    for (const auto& origin : settings.permitted_sites) {
++      if (permissions_to_revoke->effective_hosts().MatchesURL(origin.GetURL())) {
++        type = RemoveType::kSoft;
++        break;
++      }
++    }
++
++    // The updater mutates prefs synchronously. Acknowledge only after the
++    // network permissions update and the pending profile write both finish.
++    auto done = base::BarrierClosure(2, std::move(respond));
++    PermissionsUpdater(browser_context())
++        .RevokeOptionalPermissions(*extension(), *permissions_to_revoke, type,
++                                   done);
++    ExtensionPrefs::Get(browser_context())->pref_service()->CommitPendingWrite(
++        std::move(done));
++  } else {
++    PermissionsUpdater(browser_context())
++        .RevokeOptionalPermissions(*extension(), *permissions_to_revoke,
++                                   RemoveType::kSoft, std::move(respond));
++  }
+   return did_respond() ? AlreadyResponded() : RespondLater();
+ }
+

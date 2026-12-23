@@ -36,10 +36,11 @@ export function GrantedSites() {
     finally { setBusy(false) }
   }
 
-  if (!grants.length && !failure) return null
+  if (!grants.length && !failure && !busy) return null
   return <section className="grants">
     <h2>Granted sites</h2>
     <p>Shared by the reader and reviewed agent tasks in this profile.</p>
+    {busy && <p role="status">Removing access and saving your choice…</p>}
     {grants.map(origin => <div key={origin} className="section-head">
       <code>{origin}</code>
       <button className="danger" disabled={busy} onClick={() => revoke(origin)}>Revoke</button>
