@@ -1,0 +1,32 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java
+@@ -62,6 +62,7 @@
+ import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
+ import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
+ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
++import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
+ import org.chromium.components.browser_ui.util.ConversionUtils;
+ import org.chromium.components.embedder_support.util.UrlUtilities;
+ import org.chromium.content_public.browser.LoadUrlParams;
+@@ -931,9 +932,17 @@
+                     recordingTabCreator.recordFallbackTab(tabToRestore.id, tabToRestore.url);
+                 }
+             }
+-            LoadUrlParams params = new LoadUrlParams(tabToRestore.url);
+-            params.setIsRendererInitiated(true);
+-            params.setInitiatorOrigin(Origin.createOpaqueOrigin());
++            // A new tab with no navigation history deliberately has no saved TabState.
++            // Reopen only that exact browser URL through the normal NTP handler.
++            String ntp = UrlConstantResolver.getOriginalNtpUrl();
++            LoadUrlParams params;
++            if (!isIncognito && ntp.equals(tabToRestore.url)) {
++                params = new LoadUrlParams(ntp);
++            } else {
++                params = new LoadUrlParams(tabToRestore.url);
++                params.setIsRendererInitiated(true);
++                params.setInitiatorOrigin(Origin.createOpaqueOrigin());
++            }
+             tab =
+                     tabCreator.createNewTab(
+                             params, TabLaunchType.FROM_RESTORE, /* parent= */ null, restoredIndex);

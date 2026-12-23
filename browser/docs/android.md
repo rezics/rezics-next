@@ -50,6 +50,13 @@ custom tabs and session restoration retain their own navigation paths. On a retu
 opens or reuses the new-tab page, the override renders its own content. Android skips
 the native last-tab module and the wait for a native page to finish drawing.
 
+Android can omit the saved tab contents when a new tab has no back or forward
+history. During [metadata-only restoration](../patches/155-android-new-tab-restore.patch)
+an exact regular `chrome://newtab/` opens through the same browser handler as a fresh
+tab. All other fallback addresses, including extension URLs and Incognito entries,
+keep Android's opaque renderer initiator. Never make Workspace web-accessible to
+support session restore.
+
 ## Browser commands
 
 Open the three-dot menu in a regular tab. These commands are available in both the flat
