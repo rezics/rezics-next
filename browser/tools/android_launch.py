@@ -12,9 +12,11 @@ import time
 import xml.etree.ElementTree as ET
 
 from browser import WORK
+from components import IDENTITY
 from qualification import dispatch, verified
 
 PACKAGE = "org.rezics.browser"
+WORKSPACE_PAGE = f"chrome-extension://{IDENTITY['workspace']['id']}/index.html"
 ABIS = {"arm64": "arm64-v8a", "x86_64": "x86_64"}
 
 
@@ -89,15 +91,21 @@ def workspace_tab(adb, tag):
         version = metadata("/json/version")
         if (not isinstance(version, dict) or version.get("Android-Package") != PACKAGE
                 or version.get("Browser") != f"Chrome/{tag}"):
-            return False
+            return None
         targets = metadata("/json/list")
         if not isinstance(targets, list) or not all(isinstance(t, dict) for t in targets):
-            return False
+            return None
         pages = [t for t in targets if t.get("type") == "page"]
-        return (len(pages) == 1 and pages[0].get("url") == "chrome://newtab/"
-                and pages[0].get("title") == "New tab · Personal")
+        if len(pages) != 1 or pages[0].get("url") != "chrome://newtab/":
+            return None
+        title = pages[0].get("title")
+        if title == "New tab · Personal":
+            return "ready"
+        if title == WORKSPACE_PAGE:
+            return "internal-title"
+        return None
     except (OSError, http.client.HTTPException, ValueError):
-        return False
+        return None
     finally:
         run(*adb, "forward", "--remove", f"tcp:{port}")
 
@@ -112,8 +120,7 @@ def crashes(adb):
     ))
 
 
-def launch(adb, tag):
-    before = crashes(adb)
+def launch(adb, tag, before, *, restart=False):
     started = run(*adb, "shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
                   "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE, timeout=120)
     # Activity Manager can exit 0 even when it explicitly reports a timeout.
@@ -123,8 +130,14 @@ def launch(adb, tag):
         return "launch-timeout"
     if "Status: ok" not in started.splitlines():
         raise RuntimeError("Activity Manager did not confirm a successful launch")
-    print("Waiting for Workspace. Resolve any first-launch prompts on the emulator.", flush=True)
+    if restart:
+        if "LaunchState: COLD" not in started.splitlines():
+            raise RuntimeError("Activity Manager did not confirm a cold restart")
+        print("Waiting for the restored Workspace.", flush=True)
+    else:
+        print("Waiting for Workspace. Resolve any first-launch prompts on the emulator.", flush=True)
     deadline = time.monotonic() + 90
+    internal_titles = 0
     while time.monotonic() < deadline:
         # /dev/tty needs a terminal even when the builder is non-interactive.
         try:
@@ -134,12 +147,17 @@ def launch(adb, tag):
                 raise
             state = None
         if state == "web-view":
-            state = "ready" if workspace_tab(adb, tag) else None
+            state = workspace_tab(adb, tag)
         if crashes(adb) - before:
             return "app-crash"
-        if state:
+        if state in ("ready", "tab-crash"):
             return state
+        internal_titles = internal_titles + 1 if state == "internal-title" else 0
         time.sleep(2)
+    # A loading tab can transiently show its URL. Require the known restored
+    # error title across several reads at the end of the entire observation.
+    if restart and internal_titles >= 3:
+        return "restore-error"
     raise RuntimeError("No conclusive Workspace result. Check the emulator screen and local logs.")
 
 
@@ -170,7 +188,14 @@ def main():
         parser.error("Use a clean emulator without Chromium command-line overrides")
     if "Success" not in run(*adb, "install", apk, timeout=240).splitlines():
         raise RuntimeError("APK installation failed")
-    outcome = launch(adb, data["tag"])
+    before = crashes(adb)
+    outcome = launch(adb, data["tag"], before)
+    if outcome == "ready":
+        print("Workspace opened. Backgrounding and restarting the disposable browser.", flush=True)
+        run(*adb, "shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(2)
+        run(*adb, "shell", "am", "force-stop", PACKAGE)
+        outcome = launch(adb, data["tag"], before, restart=True)
     print(f"Android {cpu} {data['tag']} {outcome}", flush=True)
     if args.report:
         dispatch(gh, os.environ.copy(), {**data, "outcome": outcome})

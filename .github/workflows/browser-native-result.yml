@@ -19,7 +19,7 @@ on:
       outcome:
         type: choice
         required: true
-        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash, workspace, account, vault, upgraded]
+        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash, restore-error, workspace, account, vault, upgraded]
       cpu:
         type: string
         description: Desktop upgrade architecture

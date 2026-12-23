@@ -197,7 +197,7 @@ def native(report):
             raise ValueError("The baseline is outside the published dev history")
         key += f":{cpu}:{before}:{baseline}"
     elif startup:
-        if outcome not in ("launch-timeout", "tab-crash", "app-crash", "ready"):
+        if outcome not in ("launch-timeout", "tab-crash", "app-crash", "restore-error", "ready"):
             raise ValueError("Invalid startup report")
     elif target not in ("linux", "win", "mac", "android") or outcome not in (
             "sync", "patches", "components", "generation", "compilation", "hosts", "archive", "built"):
@@ -245,6 +245,7 @@ Only a successful profile upgrade from that baseline closes this issue automatic
             "launch-timeout": "Activity Manager timed out",
             "tab-crash": "the first tab crashed",
             "app-crash": "the main browser process crashed",
+            "restore-error": "the restored new tab kept the internal URL as its title",
         }[outcome]
         return publish(issues, marker, f"REZICS Browser Android {abi} on Chromium {tag} · {reason}",
                        f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
@@ -257,7 +258,8 @@ The report includes no device identifiers, UI contents or log excerpts.
 3. Follow the [startup check]({URL}/blob/dev/browser/docs/android.md#check-a-fresh-launch)
    with the new local receipt and a clean emulator. Publish changes on dev before reporting.
 
-Only a successful Workspace launch report for the same architecture and Chromium tag can close this issue automatically.
+Use the current startup checker on dev to confirm both the first launch and a cold restart
+for the same architecture and Chromium tag before reporting success.
 """)
     android = " --android" if target == "android" else ""
     publish(issues, marker, f"REZICS Browser {target} build blocked on Chromium {tag} during {outcome}",

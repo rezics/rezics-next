@@ -133,9 +133,11 @@ python3 browser/tools/android_launch.py /path/to/build.json --emulator emulator-
 ```
 
 The command checks the receipt, package, ABI, version and emulator before installing.
-It leaves an existing installation alone. It opens the browser once. Handle prompts
-on the device yourself. The check runs for up to 90 seconds after a successful
-Activity Manager start. It looks for **Pin site** and **Add server** in the browser's
+It leaves an existing installation alone. Handle first-launch prompts on the device,
+then leave the new tab selected. After confirming Workspace, the checker backgrounds
+the disposable browser, stops only its package and requires a second launch that
+Activity Manager identifies as cold. Each launch gets up to 90 seconds. The checker
+looks for **Pin site** and **Add server** in the browser's
 accessibility tree. When only a Web View and the REZICS menu are visible, the check
 temporarily forwards the emulator's debugging socket to a local port. It reads the
 package, version and list of tabs. Only the single new tab with Workspace's initial
@@ -146,10 +148,12 @@ for the next fresh launch. Check upgrades and saved data separately.
 On a trusted builder, add `--report` to send only the typed outcome and build identifiers
 through the [native workflow](updates.md#dedicated-builders). An explicit launcher
 timeout, first-tab crash or new main-process crash in Android's exit history opens or
-updates a startup issue for this ABI and Chromium tag. An observed Workspace closes it.
-Missing prerequisites, translation, device errors
-and inconclusive screens fail locally without updating GitHub. This check only covers
-the initial workspace, leaving the checks below for separate qualification.
+updates a startup issue for this ABI and Chromium tag. A restored new tab can also
+fail by showing the internal Workspace URL as its title. Only report that condition
+after the full wait and three consecutive matching observations at the end.
+Both launches must reach Workspace for a success report. Missing prerequisites,
+translation, device errors and inconclusive screens fail locally without updating
+GitHub. Check the other paths below separately.
 
 ## Device checks before release
 
