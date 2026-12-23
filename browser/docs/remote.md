@@ -45,11 +45,15 @@ or creates a connection file.
   It uses `/prompt` for sign-in and `/public` to disable password and bitmap caching.
 - Linux requires [KRDC](https://apps.kde.org/krdc/) with the RDP plugin at the system installation.
   The host starts `/usr/bin/krdc` with a single [RDP URL](https://docs.kde.org/trunk_kf6/en/krdc/krdc/command-line.html).
-  Review KRDC's saved connections, credential storage and sharing settings before opening a server.
-  KRDC may reuse them. Cancel the browser prompt if you do not trust the destination.
+  Review KRDC's saved connections and sharing settings before opening a server.
+  KRDC may reuse a login or record the destination in its own history. Clear **Remember password**
+  to avoid saving a password outside Vault. Check clipboard and folder sharing before connecting.
+  On a machine without audio output, try **Disable Sound** if the session drops at sign-in.
 
-The browser reports process launch. Verify the computer identity and manage the session
-in the desktop client. Closing the browser tab leaves the client open.
+The browser reports process launch. Verify the computer identity in the desktop client.
+If a certificate is unfamiliar, compare the fingerprint with the server administrator
+through a trusted channel before continuing. Closing the browser tab leaves the client
+open. Use **Disconnect** in the client to end the connection.
 
 ## Adding a protocol
 
