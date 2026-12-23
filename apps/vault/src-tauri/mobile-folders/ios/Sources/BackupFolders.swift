@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import Tauri
 import UIKit
+import WebKit
 import UniformTypeIdentifiers
 
 private struct WriteRequest: Decodable {
@@ -12,6 +13,21 @@ private struct WriteRequest: Decodable {
 
 private final class BackupFolders: Plugin, UIDocumentPickerDelegate {
   private var pending: Invoke?
+  private var lockObserver: NSObjectProtocol?
+
+  override func load(webview: WKWebView) {
+    if let previous = lockObserver { NotificationCenter.default.removeObserver(previous) }
+    lockObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main
+    ) { [weak webview] _ in
+      webview?.evaluateJavaScript("window.dispatchEvent(new Event('vault:device-lock'))")
+    }
+  }
+
+  deinit {
+    if let observer = lockObserver { NotificationCenter.default.removeObserver(observer) }
+  }
+
   @objc func deviceLock(_ invoke: Invoke) { DeviceLock.perform(invoke) }
 
   @objc func chooseFolder(_ invoke: Invoke) {
