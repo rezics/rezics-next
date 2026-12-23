@@ -92,7 +92,7 @@ export async function decrypt(
 }
 
 export function summary(entry: Entry): Entry {
-  const { kind, title, username, url, links, tags, folder, otp } = entry.value;
+  const { kind, title, username, url, links, tags, folder, otp, localOtp } = entry.value;
   return {
     ...entry,
     hasSecret: !!entry.value.secret,
@@ -104,6 +104,7 @@ export function summary(entry: Entry): Entry {
       links,
       tags,
       folder,
+      localOtp: localOtp && { id: localOtp.id },
       otp: otp && { algorithm: otp.algorithm, digits: otp.digits, period: otp.period },
     },
   };

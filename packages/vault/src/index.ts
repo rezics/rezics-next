@@ -8,8 +8,9 @@ import type { Platform } from './ports';
 import { platform } from './platform';
 import { discardDevice, protectDevice, supportsDeviceLock, unlockLocalDevice, verifyDevice } from './device-lock';
 import { backup, recoverCopy } from './archive';
-import { ExternalChange, Store, fresh, log, type Append, type Disk } from './storage';
+import { ExternalChange, Store, fresh, log, type Append, type Disk, type LocalCodes, type Rows } from './storage';
 import { AccountChanged, checkAccount, endpoint, path, Refused, Remote, synchronize } from './sync';
+import { localCodeKey, openCode } from './local-otp';
 import { decrypt } from './history';
 import { Timeline, type Summaries } from './projection';
 import { readAttachment } from './objects';
@@ -251,9 +252,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     }
     await render();
   }
-  async function write(before: Disk, next: Disk, synced = false, append?: Append) {
+  async function write(before: Disk, next: Disk, synced = false, append?: Append, codes?: LocalCodes) {
     try {
-      await store.put(before, next, synced, append);
+      await store.put(before, next, synced, append, codes);
     } catch (e) {
       // A second process may have committed without delivering a broadcast to this client.
       if (e instanceof ExternalChange) await changedElsewhere(before).catch(() => client.lock());
@@ -261,8 +262,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     }
     channel?.postMessage('update');
   }
-  async function persist(before: Disk, next: Disk, append?: Append) {
-    await write(before, next, false, append);
+  async function persist(before: Disk, next: Disk, append?: Append, codes?: LocalCodes) {
+    await write(before, next, false, append, codes);
     await render();
   }
   async function saveTicket(server: Remote, next: Disk) {
@@ -474,14 +475,15 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         throw Error('Move the items and subfolders out of this folder before deleting it.');
       }
     }
-    const batch = await encryptEdits(host, active().id, current.directory, changes, current, history);
+    const rows: Rows = [];
+    const batch = await encryptEdits(host, active().id, current.directory, changes, current, history, rows);
     const { pending, append, next: projection } = await history.prepare(cache, batch);
     const next = {
       ...source,
       replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r, pending } : r)),
     };
     if (connection) status = 'pending';
-    await write(source, next, false, append);
+    await write(source, next, false, append, { rows });
     if (unlocked && store.state === next) cache.set(pending.key, projection);
     await render();
     schedule(0);
@@ -1087,13 +1089,17 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
           { item: id, parents: [], value: { kind: 'note', title: 'Recovered edits' } },
         ]),
       ]);
+      const rows: Rows = [];
+      const remove: string[] = [];
       for (const group of source.unsent) {
         for await (const batch of reader.batches(group.batches)) {
           for (const row of batch.revisions) {
             const entry = await decrypt(host, p.id, group.directory, batch, row, true);
             const value = entry.deleted
               ? { kind: 'note' as const, title: 'Unpublished deletion', notes: entry.item }
-              : entry.value;
+              : await openCode(host, reader, group.directory.id, entry.item, entry.value);
+            if (entry.value.localOtp?.id === entry.id)
+              remove.push(localCodeKey(group.directory.id, entry.item, entry.id));
             await reader.append(pending, [
               await encryptEdits(
                 host,
@@ -1102,6 +1108,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
                 [{ item: crypto.randomUUID(), parents: [], value }],
                 undefined,
                 undefined,
+                rows,
                 reader,
                 check,
               ),
@@ -1110,11 +1117,16 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         }
       }
       check();
-      await persist(source, {
-        ...source,
-        unsent: [],
-        replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: log(), pending }],
-      });
+      await persist(
+        source,
+        {
+          ...source,
+          unsent: [],
+          replicas: [...source.replicas, { directory, published: false, cursor: 0, commits: log(), pending }],
+        },
+        undefined,
+        { rows, remove },
+      );
       schedule(0);
       return { id, code };
     },
@@ -1252,9 +1264,10 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         await synchronizeNow();
       } else {
         const next = { ...source, replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r } : r)) };
+        let remove: string[] | undefined;
         if (kind === 'vault') next.replicas = next.replicas.filter((r) => r.directory.id !== id);
         else
-          await purgeLocal(
+          remove = await purgeLocal(
             host,
             next.replicas.find((r) => r.directory.id === id)!,
             kind,
@@ -1262,20 +1275,16 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
             timeline(id),
           );
         cache = new Map();
-        await persist(source, next);
+        await persist(source, next, undefined, { remove });
       }
     },
     async otp(value) {
       active();
       const entered = generation;
       const { algorithm = 'SHA1', digits = 6, period = 30 } = value.otp ?? {};
-      const code = await host.otp(
-        (value.kind === 'totp' ? value.secret : value.otpSecret) ?? '',
-        Date.now(),
-        algorithm,
-        digits,
-        period,
-      );
+      const seed = value.localOtp ? value.localOtp.seed : value.kind === 'totp' ? value.secret : value.otpSecret;
+      if (!seed) throw Error('This setup key is unavailable on this device.');
+      const code = await host.otp(seed, Date.now(), algorithm, digits, period);
       if (entered !== generation || !unlocked) throw Error('Vault locked.');
       return code;
     },

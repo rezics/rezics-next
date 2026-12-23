@@ -79,7 +79,13 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   if (a.title !== b.title) labels.push(items.title);
   if (a.username !== b.username) labels.push(items.account);
   if (a.url !== b.url) labels.push(items.address);
-  if (a.secret !== b.secret || a.otpSecret !== b.otpSecret) labels.push(items.secret);
+  if (
+    a.secret !== b.secret ||
+    a.otpSecret !== b.otpSecret ||
+    a.localOtp?.seed !== b.localOtp?.seed ||
+    !!a.localOtp !== !!b.localOtp
+  )
+    labels.push(items.secret);
   if (a.notes !== b.notes) labels.push(items.notes);
   if (a.folder !== b.folder) labels.push(items.folder);
   if (a.file?.name !== b.file?.name || a.file?.type !== b.file?.type || a.file?.id !== b.file?.id)

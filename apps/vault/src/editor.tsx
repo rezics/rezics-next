@@ -246,7 +246,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             }
             const attachment = file instanceof File && file.name ? file : undefined;
             if (content.kind === 'certificate') content.secret = certificatePem(content.secret);
-            if (content.otp) await client.otp(content);
+            if (content.otp && (!content.localOtp || content.localOtp.seed !== undefined)) await client.otp(content);
             const state = client.snapshot();
             const latest = state.vaults.find((v) => v.directory.id === view.directory.id);
             if (site) {
@@ -346,6 +346,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
                     secret: standalone || next === 'totp' ? undefined : value.secret,
                     otp: undefined,
                     otpSecret: undefined,
+                    localOtp: undefined,
                   });
                 }}
               >
@@ -424,7 +425,9 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             className="ui-control justify-self-start"
             type="button"
             disabled={pending || importing}
-            onClick={() => change(attached ? { otp: undefined, otpSecret: undefined } : { otp: defaultOtp })}
+            onClick={() =>
+              change(attached ? { otp: undefined, otpSecret: undefined, localOtp: undefined } : { otp: defaultOtp })
+            }
           >
             {attached ? <X /> : <Plus />}
             {attached ? codes.detach : codes.attach}
@@ -433,6 +436,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
         {(attached || standalone) && (
           <AuthenticatorFields
             value={value}
+            savedLocal={draft.value.localOtp}
             change={change}
             importing={importing}
             setImporting={setImporting}

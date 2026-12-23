@@ -46,6 +46,9 @@ export type Content = {
   tags?: string[];
   otp?: { algorithm: 'SHA1' | 'SHA256' | 'SHA512'; digits: 6 | 8; period: number };
   otpSecret?: string;
+  // Only the opaque ID is portable. The optional seed exists on selected
+  // local entries and in editor drafts, never in a revision or summary.
+  localOtp?: { id: string; seed?: string };
   file?: Attachment;
   spent?: string[];
 };

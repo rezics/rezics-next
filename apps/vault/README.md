@@ -19,6 +19,16 @@ From Authenticator, select a vault and use **New folder** to create a folder und
 filter. **Add code** starts in the selected folder. To keep a password and code together, edit
 the login and choose **Add authenticator**. Moving the login moves its code too.
 
+By default a setup key follows its item through sync, sharing and encrypted backups. Anyone
+with the key can generate codes. Choose **Keep setup key only on this device** when adding
+or editing a code to exclude the key from all three. The login, password, code settings and
+other fields still travel with the item. On other installations, including a restored backup,
+the account appears without a usable code. Clearing browser or app data, removing the local
+profile or losing the device loses the local key. Save the provider’s recovery codes separately.
+
+Turning this option off requires entering a setup key again. Earlier shared copies, history and
+backups can still hold a key you previously synced. Replace it at the provider if it must stay local.
+
 ## Development data format
 
 The indexed local store and streaming JSON backups use version 2. Earlier pre-release databases

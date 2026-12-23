@@ -194,7 +194,7 @@ export function Settings({
   return (
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
       <h1 className="text-2xl font-bold tracking-tight">{text.backupAndSync}</h1>
-      <FormSection title={browserClient ? text.browserAccount : text.syncSettings}>
+      <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
         {hostedSync && (
           <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">
             {text.hostedAccount}
