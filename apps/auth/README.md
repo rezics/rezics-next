@@ -413,10 +413,20 @@ preserves mounted uncertainty and the original completion input until admitted s
 
 ## Sign-up
 
-The sign-up page keeps the query it was opened with. Its sign-in link keeps that same query. The form has a handle,
-email and password. Email uses `autocomplete="email"`. Password uses `autocomplete="new-password"` and the shared
-in-field show and hide control. Submission validates the handle, email and password. Field errors are tied to their
-inputs with `aria-describedby`, and focus moves to the first invalid field.
+The sign-up page and its sign-in link keep the original query. The default form asks for a handle and email.
+After Turnstile, enter the emailed code, save and confirm the Account recovery key offline, create and exercise
+a discoverable passkey and set up the first approval device. The server acknowledges creation without a session.
+Use the sign-in link to continue. Cancelling stops the ceremony. A cancelled handle remains reserved until expiry.
+
+Recovery offers a saved Account key when all approvers are lost. Enhanced uses the previously verified mailbox
+and Advanced requires a registered spare security key. Repeat this verification after the 72-hour hold.
+Security shows the pending request and lets the signed-in owner cancel it. A replacement requires a new key,
+passkey and approval device. The browser promotes the staged installation key only after a confirmed recovery.
+Account recovery cannot restore Vault access.
+
+The explicit Standard alternative asks for a password and confirmation. Email uses `autocomplete="email"`.
+Password uses `autocomplete="new-password"` and the shared in-field show and hide control. Field errors are tied
+to their inputs with `aria-describedby`, and focus moves to the first invalid field.
 
 Sign-up and organization creation share `normalizeSignupHandle`: case-fold first, then accept 3–64 ASCII letters a–z,
 digits, underscores or hyphens, with a letter or digit at both ends. Whitespace is refused without trimming. An
@@ -1714,7 +1724,8 @@ or explicit Retry/Review and again before continuing as a displayed account. A b
 current or retained login also reads `POST /signin/accounts` on chooser entry. Selecting, adding
 or signing out a saved login sends one command there and returns to review. A review never retries authentication. Password sign-in adds one
 `POST /signin` and navigation; passkey sign-in adds two Auth requests and navigation. No preparation token enters
-submission. Recovery and step-up each make one Auth request per submit. Successful sign-up makes one browser
+submission. Recovery and step-up each make one Auth request per submit. Passkey sign-up sends one request each to
+`/signup/passkey/start`, `options` and `finish` before sign-in. Standard sign-up makes one browser
 `POST /signup` and one browser `POST /signin`.
 
 ### Account home

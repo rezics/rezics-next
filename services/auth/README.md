@@ -1299,7 +1299,8 @@ The returned host exports:
 - `openOperatorSession` for immediate composition of that workflow and Auth issuance;
 - `handler(Request): Promise<Response>`, which adds `GET /registration-page` for
   current viewer state, native registration requirements and available actions,
-  plus strict `POST /signup` with `{ key, handle, email, password, turnstile_token }`.
+  the staged `/signup/passkey/` routes below and strict Standard
+  `POST /signup` with `{ key, handle, email, password, turnstile_token }`.
   The read is an observation only; the write remains authoritative. It verifies each
   token with Cloudflare Siteverify before registration work and delegates other routes
   to the guarded Auth handler. The handler also serves `POST /account-operations/approve`
@@ -1309,6 +1310,36 @@ The returned host exports:
   `account_operation_denied`. Delete execute carries `confirmation` when Access binds a
   handle reader and the account has a live handle: it must match that handle after NFC
   and case-folding. Handleless accounts and omitted readers skip typed confirmation.
+
+Passwordless sign-up begins with same-origin `POST /signup/passkey/start`, carrying
+`key`, `handle`, `email` and `turnstile_token`. Auth reserves a pending subject and handle
+through the same DBOS workflow. It returns only `registration_id` and delivers a
+ten-minute verification code to that address. Send the ID, email and code to
+`/signup/passkey/options`. The response binds the pending subject to the creation,
+discoverable sign-in exercise and first approval challenges. Send the same proof,
+`registration`, `exercise`, `enrollment` and `new_key` to `/signup/passkey/finish`.
+Auth verifies both WebAuthn credentials with user presence and verification,
+checks the installation signature and commits the verified mailbox, passkey,
+Enhanced policy, first approver and recovery key digest with the provisioning
+receipt. No password or session is issued. Exact completion retries return the
+original account ID. Posting the ID to `/signup/passkey/cancel` invalidates an
+unconsumed ceremony. Access releases its handle on normal reservation expiry.
+
+Protected owners can use a surviving approver or begin total device loss recovery
+at `POST /recovery/passkey/start` with their verified email and saved Account key.
+`/recovery/passkey/prove` requires that same input, attempt ID and a fresh email
+code for Enhanced or registered spare key assertion for Advanced. Auth alerts
+the prior mailbox and waits at least 72 hours. The owner can check `status` and
+`cancel` the exact hold in Security. Pending requests leave sign-in unchanged.
+After the hold, repeat start and prove within seven days to obtain a ten-minute
+replacement ticket. `/recovery/passkey/finish` checks this ticket, the original
+key, current generation and fresh bootstrap credentials. The Access fence precedes
+session and credential retirement. The replacement preserves the original subject
+and protection level and rotates the recovery key. Access re-reads the committed
+replacement before clearing its fence. Exact retries and bounded maintenance
+resume a pending effect during its native proof lifetime. Recovery grants no Vault
+authority. The signed-in `enroll-mail/start` and `enroll-mail/verify` commands under
+the same prefix prove an existing address before upgrading a Standard account.
 
 Sign-up validates the case-folded handle against
 `^[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]$` before staging or calling Access: 3–64 ASCII
@@ -1659,8 +1690,7 @@ authenticated kernel context and check current authorization with the installed
 Access formula before returning, including on workflow replay/resume. Approval
 references are opaque, nonsecret references, never cookies or bearer tokens. All
 workflow methods are trusted application APIs; public JSON cannot select account
-identity, kind, epoch, operator or an authorization context. Only `/signup` is a
-new public endpoint. A workflow failure remains durable. `resumeOperation` uses
+identity, kind, epoch, operator or an authorization context. A workflow failure remains durable. `resumeOperation` uses
 the SDK's rewind API from the failed step, retaining successful Access barriers.
 
 Handle publication uses the actual lifecycle exports `holdHandle`,

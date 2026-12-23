@@ -80,7 +80,24 @@ function recoveryDelivery(): NonNullable<AuthServiceOptions['recoveryDelivery']>
     ? 'https://api.cloudflare.com/client/v4/accounts/' + account + '/email/sending/send'
     : 'https://api.resend.com/emails';
   return {
-    async deliver({ deliveryId, email, url, expiresAt }) {
+    async deliver({ deliveryId, email, url, expiresAt, purpose, token }) {
+      const hold = purpose === 'recovery-hold';
+      const action =
+        purpose === 'signup'
+          ? 'create your account'
+          : purpose === 'verify-contact'
+            ? 'verify your email'
+            : 'recover your account';
+      const subject = hold
+        ? 'REZICS account recovery requested'
+        : purpose
+          ? 'Your REZICS verification code'
+          : 'Reset your REZICS password';
+      const text = hold
+        ? `Someone has requested replacement of your passkeys and trusted devices. Recovery is on hold until ${expiresAt.toUTCString()}. If this was not you, sign in and cancel recovery in Security.\n\n${url}`
+        : purpose
+          ? `Use this code to ${action} before ${expiresAt.toUTCString()}. Never share this code.\n\n${token}\n\nIf you did not request this, ignore this email.`
+          : `Use this private link before ${expiresAt.toUTCString()} to reset your password.\n\n${url}\n\nIf you did not request this, you can ignore this email.`;
       const response = await fetch(endpoint, {
         method: 'POST',
         redirect: 'error',
@@ -93,8 +110,8 @@ function recoveryDelivery(): NonNullable<AuthServiceOptions['recoveryDelivery']>
         body: JSON.stringify({
           from,
           to: cloud ? email : [email],
-          subject: 'Reset your REZICS password',
-          text: `Use this private link before ${expiresAt.toUTCString()} to reset your password.\n\n${url}\n\nIf you did not request this, you can ignore this email.`,
+          subject,
+          text,
         }),
       });
       if (!response.ok) {

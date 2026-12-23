@@ -28,6 +28,7 @@ const ids = {
 };
 
 export function SignupCredentials({
+  passwordMode = true,
   values,
   requirements,
   errors,
@@ -36,6 +37,7 @@ export function SignupCredentials({
   onChange,
   handleNotice,
 }: {
+  passwordMode?: boolean;
   values: SignupDraft;
   requirements: RegistrationPageRequirements;
   errors: SignupCredentialErrors;
@@ -75,7 +77,11 @@ export function SignupCredentials({
         </Field>
       </section>
       <section
-        aria-label={`${m.auth_signup_email()}, ${m.auth_signup_password()}, ${m.auth_signup_confirm_password()}`}
+        aria-label={
+          passwordMode
+            ? `${m.auth_signup_email()}, ${m.auth_signup_password()}, ${m.auth_signup_confirm_password()}`
+            : m.auth_signup_email()
+        }
         className="grid min-w-0 gap-4"
       >
         <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.email)}>
@@ -99,46 +105,52 @@ export function SignupCredentials({
             {m.auth_signup_email_requirement({ maximum: String(requirements.email.maxLength) })}
           </p>
         </Field>
-        <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.password)}>
-          <FieldLabel htmlFor={ids.password}>{m.auth_signup_password()}</FieldLabel>
-          <PasswordInput
-            name="password"
-            autoComplete="new-password"
-            required
-            readOnly={readOnly}
-            id={ids.password}
-            minLength={requirements.password.minLength}
-            maxLength={requirements.password.maxLength}
-            value={values.password}
-            onChange={(event) => onChange('password', event.target.value)}
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={[ids.passwordHint, errors.password ? ids.passwordError : null].filter(Boolean).join(' ')}
-          />
-          {errors.password ? <FieldError id={ids.passwordError}>{errors.password}</FieldError> : null}
-          <p id={ids.passwordHint} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.auth_signup_password_requirement({
-              minimum: String(requirements.password.minLength),
-              maximum: String(requirements.password.maxLength),
-            })}
-          </p>
-        </Field>
-        <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.confirmation)}>
-          <FieldLabel htmlFor={ids.confirmation}>{m.auth_signup_confirm_password()}</FieldLabel>
-          <PasswordInput
-            name="confirm"
-            autoComplete="new-password"
-            required
-            readOnly={readOnly}
-            id={ids.confirmation}
-            minLength={requirements.password.minLength}
-            maxLength={requirements.password.maxLength}
-            value={values.confirmation}
-            onChange={(event) => onChange('confirmation', event.target.value)}
-            aria-invalid={errors.confirmation ? true : undefined}
-            aria-describedby={errors.confirmation ? ids.confirmationError : undefined}
-          />
-          {errors.confirmation ? <FieldError id={ids.confirmationError}>{errors.confirmation}</FieldError> : null}
-        </Field>
+        {passwordMode && (
+          <>
+            <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.password)}>
+              <FieldLabel htmlFor={ids.password}>{m.auth_signup_password()}</FieldLabel>
+              <PasswordInput
+                name="password"
+                autoComplete="new-password"
+                required
+                readOnly={readOnly}
+                id={ids.password}
+                minLength={requirements.password.minLength}
+                maxLength={requirements.password.maxLength}
+                value={values.password}
+                onChange={(event) => onChange('password', event.target.value)}
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={[ids.passwordHint, errors.password ? ids.passwordError : null]
+                  .filter(Boolean)
+                  .join(' ')}
+              />
+              {errors.password ? <FieldError id={ids.passwordError}>{errors.password}</FieldError> : null}
+              <p id={ids.passwordHint} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                {m.auth_signup_password_requirement({
+                  minimum: String(requirements.password.minLength),
+                  maximum: String(requirements.password.maxLength),
+                })}
+              </p>
+            </Field>
+            <Field className="min-w-0 gap-2" data-invalid={Boolean(errors.confirmation)}>
+              <FieldLabel htmlFor={ids.confirmation}>{m.auth_signup_confirm_password()}</FieldLabel>
+              <PasswordInput
+                name="confirm"
+                autoComplete="new-password"
+                required
+                readOnly={readOnly}
+                id={ids.confirmation}
+                minLength={requirements.password.minLength}
+                maxLength={requirements.password.maxLength}
+                value={values.confirmation}
+                onChange={(event) => onChange('confirmation', event.target.value)}
+                aria-invalid={errors.confirmation ? true : undefined}
+                aria-describedby={errors.confirmation ? ids.confirmationError : undefined}
+              />
+              {errors.confirmation ? <FieldError id={ids.confirmationError}>{errors.confirmation}</FieldError> : null}
+            </Field>
+          </>
+        )}
       </section>
     </div>
   );

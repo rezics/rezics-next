@@ -77,9 +77,11 @@ function observed(canvas: HTMLElement): SignupObservation {
 const credential = (canvas: HTMLElement, name: string) =>
   waitFor(() => canvas.querySelector<HTMLInputElement>(`input[name="${name}"]`));
 
-const createAccount = (canvas: HTMLElement) => waitFor(() => button(canvas, m.auth_signup_heading()));
+const createAccount = (canvas: HTMLElement) =>
+  waitFor(() => canvas.querySelector<HTMLButtonElement>('#signup-form button[type=submit]'));
 
 async function beginRegistration(canvas: HTMLElement) {
+  (await waitFor(() => button(canvas, m.auth_kit_password()))).click();
   const submit = await createAccount(canvas);
   await waitFor(() => observed(canvas).verificationReady);
   const fields = await Promise.all([

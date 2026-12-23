@@ -30,10 +30,17 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
           digest: string;
           evidence: unknown[];
           password: string;
+          credentialID: string;
+          publicKey: string;
+          key_hash: string;
+          installation_id: string;
+          installation_key: string;
+          approval_id: string;
+          approval_public_key: string;
           updatedAt: Date;
           expires_at: Date;
         }>(
-          `SELECT w.*,p.previous_epoch,p.operation_key,p.digest,p.evidence,p.expires_at,c.password,c."updatedAt"
+          `SELECT w.*,p.previous_epoch,p.operation_key,p.digest,p.evidence,p.expires_at,c.password,c."updatedAt",b.*
          FROM auth_recovery_establishment w
          JOIN LATERAL (
            SELECT account_id,purpose,previous_epoch,operation_key,digest,evidence,expires_at,applied_at
@@ -43,10 +50,18 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
            SELECT account_id,purpose,minimum_authn_epoch
            FROM auth_effect_receipt WHERE receipt_id=w.receipt_id LIMIT 1
          ) e ON true
-         JOIN LATERAL (
+         LEFT JOIN LATERAL (
            SELECT "userId","accountId","providerId",password,"updatedAt"
            FROM account WHERE id=w.credential_id LIMIT 1
          ) c ON true
+         LEFT JOIN LATERAL (
+           SELECT pk."credentialID",pk."publicKey",k.key_hash,i.id AS installation_id,i.public_key AS installation_key,i.approval_id,i.approval_public_key
+           FROM passkey pk JOIN auth_recovery_kit k ON k.account_id=pk."userId"
+           JOIN auth_installation i ON i.account_id=pk."userId" AND i.approval_id IS NOT NULL
+           WHERE pk.id=w.credential_id AND pk."userId"=w.account_id AND pk.last_used_at IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM account WHERE "userId"=w.account_id AND "providerId"='credential' AND password IS NOT NULL)
+           LIMIT 1
+         ) b ON true
          JOIN LATERAL (
            SELECT account_id,authn_epoch,consumed_operation,consumed_at,consumed_verification_id,expires_at
            FROM auth_recovery WHERE proof_hash=p.evidence->>3 LIMIT 1
@@ -55,8 +70,9 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
            AND p.expires_at>statement_timestamp() AND p.account_id=w.account_id
            AND e.account_id=w.account_id AND e.purpose='recovery' AND e.minimum_authn_epoch=w.authn_epoch
            AND w.authn_epoch>p.previous_epoch
-           AND c."userId"=w.account_id AND c."accountId"=w.account_id AND c."providerId"='credential'
-           AND c.password IS NOT NULL AND c.password<>''
+           AND ((p.evidence->>0='recovery-v1' AND c."userId"=w.account_id AND c."accountId"=w.account_id AND c."providerId"='credential'
+             AND c.password IS NOT NULL AND c.password<>'')
+             OR (p.evidence->>0='passkey-recovery-v1' AND b.installation_id IS NOT NULL))
            AND r.account_id=w.account_id AND r.authn_epoch=p.previous_epoch
            AND r.consumed_operation=p.operation_key AND r.consumed_at IS NOT NULL
            AND r.consumed_verification_id=p.evidence->>4 AND r.expires_at>=p.expires_at`,
@@ -71,16 +87,30 @@ export function createRecoveryEstablishmentVerifier({ database }: { database: Po
         row.authn_epoch > 2147483647 ||
         !Array.isArray(e) ||
         e.length !== 9 ||
-        e[0] !== 'recovery-v1' ||
+        !(
+          (e[0] === 'recovery-v1' && e[7] === 'set-password') ||
+          (e[0] === 'passkey-recovery-v1' && e[7] === 'replace-passkey' && e[6] === row.credential_fingerprint)
+        ) ||
         e[1] !== row.account_id ||
         e[2] !== row.previous_epoch ||
         e[5] !== row.credential_id ||
-        e[7] !== 'set-password' ||
         e[8] !== row.effect_commitment ||
         (await hash(e)) !== row.digest ||
         (await hash(['auth-recovery-v1', row.account_id, e[3]])) !== row.operation_key ||
         (await hash(['auth-barrier-reference-v1', row.operation_key, row.digest])) !== reference ||
-        (await hash([row.password, row.updatedAt.toISOString()])) !== row.credential_fingerprint ||
+        (await hash(
+          e[0] === 'recovery-v1'
+            ? [row.password, row.updatedAt.toISOString()]
+            : [
+                row.credentialID,
+                row.publicKey,
+                row.key_hash,
+                row.installation_id,
+                row.installation_key,
+                row.approval_id,
+                row.approval_public_key,
+              ],
+        )) !== row.credential_fingerprint ||
         row.expires_at.getTime() <= Date.now()
       )
         return null;

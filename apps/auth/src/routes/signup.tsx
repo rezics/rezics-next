@@ -1,3 +1,5 @@
+import { PasskeyBootstrap } from '../passkey-bootstrap';
+import { authPostBounded } from '../api';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { flushSync } from 'react-dom';
 import { AuthButton as Button } from '../button';
@@ -9,6 +11,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { AuthPage } from '../frame';
 import { AuthActions, AuthHelp, AuthNotice, AuthTask, AuthTaskSection } from '../auth-task-view';
 import {
+  createSignupKey,
   explainSignIn,
   normalizeSignupHandle,
   submitSignup,
@@ -732,15 +735,19 @@ function SignupForm({
   const [errors, setErrors] = useState<SignupCredentialErrors>(emptyErrors);
   const [turnstileError, setTurnstileError] = useState('');
   const [retryClock, setRetryClock] = useState(Date.now());
+  const [passwordMode, setPasswordMode] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [signup, setSignup] = useState<{ registration_id: string; email: string } | null>(null);
+  const passkeyRequest = useRef<{ identity: string; key: string } | null>(null);
   const draftForm = phase.kind === 'draft' || phase.kind === 'handle-unavailable' || phase.kind === 'dispatched';
 
   useLayoutEffect(() => {
-    if (!draftForm) return;
+    if (!draftForm || signup) return;
     const ownedInputs = [...form.current!.querySelectorAll('input')];
     return () => {
       for (const input of ownedInputs) input.value = '';
     };
-  }, [draftForm]);
+  }, [draftForm, signup]);
 
   const values: SignupDraft | null =
     phase.kind === 'draft'
@@ -750,7 +757,7 @@ function SignupForm({
         : phase.kind === 'dispatched'
           ? phase.values
           : null;
-  const readOnly = phase.kind === 'dispatched';
+  const readOnly = starting || phase.kind === 'dispatched';
   const handleCorrectionReady =
     phase.kind === 'handle-unavailable' &&
     normalizeSignupHandle(phase.values.handle) !== null &&
@@ -811,8 +818,9 @@ function SignupForm({
         draft.email.length > requirements.email.maxLength ||
         Boolean(emailInput.current?.validity.typeMismatch);
       const invalidPassword =
-        draft.password.length < requirements.password.minLength ||
-        draft.password.length > requirements.password.maxLength;
+        passwordMode &&
+        (draft.password.length < requirements.password.minLength ||
+          draft.password.length > requirements.password.maxLength);
       const invalidConfirmation = Boolean(draft.password && draft.confirmation !== draft.password);
       setErrors({
         handle: invalidHandle ? (draft.handle ? m.auth_signup_handle_invalid() : m.auth_form_required()) : '',
@@ -830,6 +838,52 @@ function SignupForm({
       if (invalidHandle || invalidEmail || invalidPassword || invalidConfirmation) return;
     }
 
+    if (!passwordMode && current.kind === 'draft') {
+      const token = turnstile.current?.getToken();
+      if (!token) {
+        setTurnstileError(m.auth_signup_turnstile_required());
+        return;
+      }
+      const handle = current.values.handle.toLowerCase();
+      const email = current.values.email.trim().toLowerCase();
+      const identity = JSON.stringify([handle, email]);
+      if (passkeyRequest.current?.identity !== identity) passkeyRequest.current = { identity, key: createSignupKey() };
+      submitting.current = true;
+      setStarting(true);
+      void authPostBounded(
+        '/signup/passkey/start',
+        { handle, email, key: passkeyRequest.current.key, turnstile_token: token },
+        1024,
+      ).then((response) => {
+        submitting.current = false;
+        if (!journey.active) return;
+        setStarting(false);
+        const body = response.body;
+        if (
+          response.ok &&
+          body &&
+          typeof body === 'object' &&
+          'registration_id' in body &&
+          typeof body.registration_id === 'string' &&
+          /^[\w-]{32}$/.test(body.registration_id)
+        ) {
+          setSignup({ registration_id: body.registration_id, email });
+          return;
+        }
+        turnstile.current?.reset();
+        if (
+          !response.ok &&
+          response.status === 409 &&
+          body &&
+          typeof body === 'object' &&
+          'error' in body &&
+          body.error === 'handle_unavailable'
+        )
+          setErrors({ ...emptyErrors(), handle: m.auth_signup_handle_unavailable() });
+        else setTurnstileError(m.auth_kit_failed());
+      });
+      return;
+    }
     const dispatch = controller.dispatch(turnstile.current?.getToken() ?? '');
     if (!dispatch) {
       setTurnstileError(m.auth_signup_turnstile_required());
@@ -866,6 +920,18 @@ function SignupForm({
     document.getElementById(handleId)?.focus();
   }
 
+  if (signup)
+    return (
+      <PasskeyBootstrap
+        signup={signup}
+        login={`/login${query}`}
+        done={() => controller.passkeyCreated()}
+        cancel={() => {
+          passkeyRequest.current = null;
+          setSignup(null);
+        }}
+      />
+    );
   return (
     <>
       {journey.freshAfterReturn === 'created' ? (
@@ -883,16 +949,15 @@ function SignupForm({
         className="grid min-w-0 gap-4 [overflow-wrap:anywhere]"
         aria-busy={readOnly}
         method="post"
-        action="/signup"
+        action={passwordMode ? '/signup' : '/signup/passkey/start'}
         noValidate
         onSubmit={(event) => void sendAttempt(false, event)}
       >
         {draftForm && values ? (
-          <section
-            aria-label={`${m.auth_signup_handle()}, ${m.auth_signup_email()}, ${m.auth_signup_password()}`}
-            className="grid min-w-0 gap-4"
-          >
+          <section aria-label={`${m.auth_signup_handle()}, ${m.auth_signup_email()}`} className="grid min-w-0 gap-4">
+            {!passwordMode && <AuthNotice>{m.auth_kit_signup()}</AuthNotice>}
             <SignupCredentials
+              passwordMode={passwordMode}
               values={values}
               requirements={requirements}
               errors={errors}
@@ -929,10 +994,7 @@ function SignupForm({
             />
           </div>
         ) : null}
-        <section
-          aria-label={m.auth_signup_turnstile_required()}
-          className="grid min-w-0 gap-3"
-        >
+        <section aria-label={m.auth_signup_turnstile_required()} className="grid min-w-0 gap-3">
           <Field className="min-w-0 gap-3" data-invalid={Boolean(turnstileError) || challengeStatus === 'failed'}>
             <div
               id="signup-turnstile"
@@ -988,8 +1050,21 @@ function SignupForm({
           </p>
         ) : phase.kind === 'draft' ? (
           <AuthActions>
-            <Button type="submit" size="lg" aria-busy={false}>
-              {m.auth_signup_heading()}
+            <Button type="submit" size="lg" aria-busy={starting} disabled={starting}>
+              {passwordMode ? m.auth_signup_heading() : m.auth_kit_start()}
+            </Button>
+            <Button
+              id="signup-switch-method"
+              variant="link"
+              disabled={starting}
+              onClick={() => {
+                clearErrors();
+                controller.updateDraft('password', '');
+                controller.updateDraft('confirmation', '');
+                setPasswordMode(!passwordMode);
+              }}
+            >
+              {passwordMode ? m.auth_kit_start() : m.auth_kit_password()}
             </Button>
           </AuthActions>
         ) : null}

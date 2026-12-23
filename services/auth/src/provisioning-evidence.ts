@@ -77,7 +77,12 @@ export function createProvisioningEvidenceVerifier({ database }: { database: Poo
          AND r.expires_at>statement_timestamp() AND r.owner_id=r.account_id
          AND c."userId"=u.id AND c."accountId"=u.id AND c."providerId"='credential'
          AND ((r.provisioning_kind='password' AND c.password IS NOT NULL AND c.password<>'')
-           OR (r.provisioning_kind='credentialless' AND c.password IS NULL))`,
+           OR (r.provisioning_kind='credentialless' AND c.password IS NULL)
+           OR (r.provisioning_kind='passkey' AND c.password IS NULL AND u."emailVerified"
+             AND EXISTS (SELECT 1 FROM passkey p WHERE p."userId"=u.id AND p.last_used_at IS NOT NULL)
+             AND EXISTS (SELECT 1 FROM auth_device_policy d WHERE d.account_id=u.id AND d.level='enhanced')
+             AND EXISTS (SELECT 1 FROM auth_installation i WHERE i.account_id=u.id AND i.approval_id IS NOT NULL)
+             AND EXISTS (SELECT 1 FROM auth_recovery_kit k WHERE k.account_id=u.id)))`,
       [input.receiptKey, input.accountId, input.registrationId, input.reservationId, input.authnEpoch, input.expiresAt],
     );
     return result.rows[0]?.credential_id ?? null;
