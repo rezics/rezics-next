@@ -116,7 +116,7 @@ account in Settings. Disconnect there to stop sync on this device. Hosted sync s
 Vault grant. The Workspace and agent bridge never receive the Vault password or device session.
 The bundled Vault rechecks the paired browser subject before each sync cycle, event subscription
 and explicit remote command, including after a restart. A different account or a signed-out browser
-pauses sync. Local unlock and edits still work. In Settings, open REZICS Account, sign in with the
+locks Vault and pauses sync. Unlock explicitly to keep editing offline. In Settings, open REZICS Account, sign in with the
 original account and return to Vault to retry. A revoked pairing requires fresh approval.
 Disconnect remains available during a pause. Losing connectivity alone leaves the pairing intact.
 [Workspace snapshots](../../browser/docs/workspace.md#optional-vault-snapshots) support one-time transfers and
@@ -177,6 +177,33 @@ window when it loses focus. On Android 13 and later it asks the system to use a 
 saved Overview previews. You can still take a screenshot manually. Other platforms may capture
 the screen before Vault receives the suspension signal.
 
+## Device lock
+
+Choose **Use my device lock** to create a profile without a master password. Complete the
+platform prompts to create the local key and verify it can reopen the same profile. Keep the
+**RV1-** code outside Vault. You need it to restore a device-only export. Local unlock, editing,
+backup and recovery work without a network or an account.
+
+| Installation | Device lock requirements |
+| --- | --- |
+| Web | A secure origin, platform user verification, [WebAuthn PRF](https://www.w3.org/TR/webauthn-3/#prf-extension) and a separate nonexportable key stored in IndexedDB. The Vault credential is separate from Account sign-in. |
+| Android | Android 11 or later, a secure lock and hardware-backed Keystore with [authentication on each use](https://developer.android.com/identity/sign-in/biometric-auth#auth-per-use-keys). |
+| iOS | A device passcode and a device-only Keychain item gated by user presence. |
+| macOS | A signed app with access to its [data protection Keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains) and system user verification. |
+| Windows | Windows 11, an MSVC build with the desktop [Windows Hello interface](https://learn.microsoft.com/windows/win32/api/userconsentverifierinterop/nn-userconsentverifierinterop-iuserconsentverifierinterop), configured Hello and the TPM Platform Crypto Provider. Vault checks Hello before each use. The TPM encrypts the local key. |
+| Linux | Connect one biometric FIDO2 authenticator with built-in verification, credential protection and hmac-secret. Enroll a fingerprint first. Install fido2-tools and secret-tool under /usr/bin and run Secret Service. Touch the sensor for each verification. |
+
+If the platform cannot protect and reopen the key, choose **Use a separate master password**.
+Removing local browser data, resetting a device passcode, removing the Vault credential or losing
+the Linux authenticator can prevent device unlock. A copied login passkey cannot replace this key.
+
+When the paired browser opens under the same signed-in account it can start local verification
+immediately. Explicit lock and idle timeout require a new unlock action. A browser may hide a page
+without identifying whether the device locked, so Vault locks a device-protected profile on hide.
+Native clients also listen for system lock events. On Linux this requires dbus-monitor and a
+desktop exposing the freedesktop or GNOME screen saver signal. Lock manually before stepping away
+when your host does not report screen lock.
+
 ## Use and recover a vault
 
 1. Create a local profile. Save the **RV1-** recovery code away from this device and your backups.
@@ -226,25 +253,27 @@ the screen before Vault receives the suspension signal.
 
 **Lost all devices after syncing?** On an empty installation, choose **Recover synced Vault**.
 Enter your original Vault server URL. Follow **Continue in browser** and approve this device
-with the same REZICS Account you used for sync. If you cannot sign in, choose **Forgot your password?**
-at account sign-in and follow the link sent by email. Return to the approval page and check the account
-and server. If the approval code expired, choose **Start again** in Vault. Self-hosted deployments
+with the same REZICS Account you used for sync. If you cannot sign in, recover your original
+account first. Return to the approval page and check the account and server. If the approval code expired, choose **Start again** in Vault. Self-hosted deployments
 use their configured sign-in provider.
 
 Only enter the 12-character device verification code on the approval page. Email recovery restores
 website access and cannot unlock Vault. Return to the Vault app, enter your saved **RV1-** recovery
-code and choose a new master password. Vault checks the code locally and downloads the latest synced
+code and choose a new device lock or separate master password. Vault checks the code locally and downloads the latest synced
 items. If interrupted, choose **Resume sync**. Check your items and revoke lost devices in **Settings**.
 Changes that never reached the server require a local copy or backup containing them.
 
 **Still have the locked profile?** Choose **Use a recovery code** on the lock screen, enter the
-**RV1-** code and set a new master password. This works offline. A connected profile publishes
+**RV1-** code and set up a new device lock or separate master password. This works offline. A connected profile publishes
 the change on sync. Your recovery code stays the same.
 
 **Have an encrypted backup?** Choose **Import backup** on an empty installation and select the file.
-Enter the master password used at export, or choose **Use a recovery code** and set a new master
-password for the restored copy. Both paths work offline. The original file is unchanged. Reconnect
-in **Settings** to resume sync.
+Choose **Use a recovery code** and set up a device lock or separate password for the restored
+copy. An archive made with a password can also be opened using the password from that export.
+Both paths work offline. The original file is unchanged. Reconnect in **Settings** to resume sync.
+
+Without a working device, an applicable password, an independent recovery code or an authorized
+recovery contact, the encrypted contents cannot be recovered.
 
 ## Trusted devices
 
@@ -307,6 +336,17 @@ while active. If folder access expires, use **Choose folder again**. Scheduled
 work never opens a picker. A successful local save cannot confirm that a separate sync provider
 uploaded the file or that a network drive will retain it.
 
+## Switch protection methods
+
+Use **Settings → Remove master password** and confirm the password and your saved RV1 code.
+Complete both local verification steps before leaving Vault. The change keeps the profile,
+recovery code, history and pending edits. A connected profile publishes it conditionally. If
+another installation still needs its password, use **Review Vault protection** there to enroll a
+device key before adopting the change. Older exports retain their original unlock methods.
+
+Choose **Add a separate master password** to add password access while retaining this installation’s
+device unlock. A change made concurrently elsewhere requires a new review before publication.
+
 ## Change a master password
 
 Choose **Settings** and **Change master password**. The new password works here immediately.
@@ -342,7 +382,7 @@ Choose **Manage or switch REZICS account** from the lock screen, pairing page or
 Switching or signing out of Vault ends hosted sync for devices connected through that Account
 login. Signing out leaves other products signed in. For 30 days this browser waits for an explicit
 sign-in before starting SSO again. Use **Manage sessions and devices** to revoke a different login
-or sign out everywhere. A new account still needs the local master password to unlock an existing profile.
+or sign out everywhere. Switching accounts does not unlock an existing local profile.
 
 Every online shell and approval checks the current grant and native Account session. The approval form posts
 the device code to the same origin. The service worker only falls back to a previously installed shell

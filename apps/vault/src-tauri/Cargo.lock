@@ -2895,10 +2895,14 @@ dependencies = [
 name = "rezics-vault"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "cc",
+ "hmac",
  "rezics-vault-core",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -2906,6 +2910,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-vault-folders",
  "tempfile",
+ "zeroize",
 ]
 
 [[package]]

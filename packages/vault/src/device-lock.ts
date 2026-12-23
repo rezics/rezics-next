@@ -7,7 +7,8 @@ import type { Disk } from './storage';
 // The sealed profile key is never placed in Profile or the portable archive.
 type Binding = { id: string; installation: string; credential?: string };
 export type DeviceLock = Binding & { sealed: string };
-const unavailable = () => Error('Device unlock is unavailable. Use another device, your recovery code or a separate master password.');
+const unavailable = () =>
+  Error('Device unlock is unavailable. Use another device, your recovery code or a separate master password.');
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const random = () => crypto.getRandomValues(new Uint8Array(32));
 
@@ -17,7 +18,9 @@ export async function supportsDeviceLock(): Promise<boolean> {
     if (isTauri()) return await invoke<boolean>('vault_supports_device_lock');
     if (!window.isSecureContext || !window.indexedDB || !window.PublicKeyCredential) return false;
     const capabilities = await PublicKeyCredential.getClientCapabilities?.();
-    return !!capabilities?.['extension:prf'] && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+    return (
+      !!capabilities?.['extension:prf'] && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())
+    );
   } catch {
     return false;
   }
@@ -60,8 +63,15 @@ async function browserKey(binding: Binding, scope: Scope, create: boolean) {
         challenge: random(),
         rp: { name: 'REZICS Vault' },
         user: { id: user, name: 'Vault ' + binding.id.slice(0, 8), displayName: 'Vault device unlock' },
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          userVerification: 'required',
+          residentKey: 'discouraged',
+        },
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 },
+        ],
         extensions: { prf: {} } as AuthenticationExtensionsClientInputs,
       },
     });
@@ -69,9 +79,10 @@ async function browserKey(binding: Binding, scope: Scope, create: boolean) {
     const extensions = registration.getClientExtensionResults() as { prf?: { enabled?: boolean } };
     if (!extensions.prf?.enabled) throw unavailable();
     binding.credential = encode(new Uint8Array(registration.rawId));
-    await installationKey(binding.id, await crypto.subtle.generateKey(
-      { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign'],
-    ));
+    await installationKey(
+      binding.id,
+      await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    );
   }
   if (!binding.credential) throw unavailable();
   const key = await installationKey(binding.id);
@@ -80,11 +91,13 @@ async function browserKey(binding: Binding, scope: Scope, create: boolean) {
     publicKey: {
       challenge: random(),
       userVerification: 'required',
-      allowCredentials: [{
-        id: Uint8Array.from(atob(binding.credential), (c) => c.charCodeAt(0)),
-        type: 'public-key',
-        transports: ['internal'],
-      }],
+      allowCredentials: [
+        {
+          id: Uint8Array.from(atob(binding.credential), (c) => c.charCodeAt(0)),
+          type: 'public-key',
+          transports: ['internal'],
+        },
+      ],
       extensions: { prf: { eval: { first: salt } } } as AuthenticationExtensionsClientInputs,
     },
   });
@@ -103,12 +116,7 @@ async function browserKey(binding: Binding, scope: Scope, create: boolean) {
   }
 }
 
-async function useKey<T>(
-  binding: Binding,
-  scope: Scope,
-  create: boolean,
-  use: (key: string) => Promise<T>,
-) {
+async function useKey<T>(binding: Binding, scope: Scope, create: boolean, use: (key: string) => Promise<T>) {
   let key: Uint8Array;
   try {
     if (isTauri()) {

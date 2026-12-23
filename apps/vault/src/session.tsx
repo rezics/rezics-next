@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { isTauri } from '@tauri-apps/api/core';
 import {
   Clock3,
   Folder,
@@ -472,13 +473,13 @@ function useIdleLock(client: Client, locked: boolean) {
     if (!locked) timer = setTimeout(tick, idleLimit);
     observeLifecycle(signal, suspend, resume);
     window.addEventListener('pagehide', () => void client.lock(true), { signal });
-    // A device-unlocked WebView can disappear before OS lock is signaled.
-    // Clear it on suspension. A browser may only deliver visibility changes.
-    window.addEventListener('vault:device-lock', lock, { signal });
+    // Native hosts distinguish screen lock from an app switch for pairing.
+    // Browsers may deliver only a visibility change when the device locks.
+    window.addEventListener('vault:device-lock', () => flushSync(() => void client.lock()), { signal });
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden && client.snapshot().deviceLock) lock();
+        if (!isTauri() && document.hidden && client.snapshot().deviceLock) lock();
       },
       { signal },
     );

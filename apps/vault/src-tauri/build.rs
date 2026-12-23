@@ -26,6 +26,32 @@ fn android_transfer_rules() {
 }
 
 fn main() {
+    match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => {
+            println!("cargo:rerun-if-changed=src/device/keychain.m");
+            cc::Build::new()
+                .file("src/device/keychain.m")
+                .flag("-fobjc-arc")
+                .compile("vault_keychain");
+            for framework in ["Security", "LocalAuthentication", "Foundation", "AppKit"] {
+                println!("cargo:rustc-link-lib=framework={framework}");
+            }
+        }
+        Ok("windows") if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") => {
+            println!("cargo:rerun-if-changed=src/device/hello.cpp");
+            cc::Build::new()
+                .cpp(true)
+                .file("src/device/hello.cpp")
+                .std("c++17")
+                .flag("/EHsc")
+                .compile("vault_hello");
+            for lib in ["windowsapp", "ncrypt", "bcrypt", "wtsapi32", "comctl32"] {
+                println!("cargo:rustc-link-lib={lib}");
+            }
+        }
+        _ => {}
+    }
+
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
         android_transfer_rules();
     }

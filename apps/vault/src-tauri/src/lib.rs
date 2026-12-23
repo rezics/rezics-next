@@ -170,9 +170,6 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Resumed) {
                 protect_overview(&view);
             }
-            if matches!(event, tauri::WindowEvent::Suspended) {
-                let _ = view.eval("window.dispatchEvent(new Event('vault:device-lock'))");
-            }
             let _ = view.eval(if active {
                 "window.dispatchEvent(new Event('vault:resume'))"
             } else {
@@ -187,6 +184,8 @@ pub fn run() {
             if let Some(view) = app.get_webview_window("main") {
                 protect_overview(&view);
             }
+            #[cfg(desktop)]
+            device::watch(app.handle());
             let data = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data)?;
             let storage = Storage::open(&data.join("vault.sqlite3"))?;

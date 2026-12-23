@@ -63,3 +63,54 @@ fn granting_one_revision_neither_opens_another_nor_exposes_the_unlocked_session(
     );
     assert!(owner.execute(seal("after failure").to_string()).is_err());
 }
+
+#[test]
+fn device_only_profile_reopens_on_its_installation_and_recovers_independently() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
+    let mut vault = Vault::default();
+    let created = call(
+        &mut vault,
+        json!({"action":"create","id":"owner","protectionId":"first","password":null}),
+    );
+    let profile = &created["profile"];
+    assert_eq!(profile.get("wrappedKey"), Some(&Value::Null));
+    let identity = call(&mut vault, json!({"action":"signingKey"}));
+    let key = STANDARD.encode([13u8; 32]);
+    let sealed = call(
+        &mut vault,
+        json!({"action":"wrapLocal","installation":"a","key":key}),
+    );
+    let open = |installation: &str, value: &str| {
+        json!({"action":"openLocal","owner":profile,"installation":installation,
+            "key":value,"sealed":sealed,"confirm":false})
+    };
+    let mut replacement = Vault::default();
+    assert!(replacement.execute(open("b", &key).to_string()).is_err());
+    assert!(
+        replacement
+            .execute(open("a", &STANDARD.encode([14u8; 32])).to_string())
+            .is_err()
+    );
+    call(&mut replacement, open("a", &key));
+    assert_eq!(
+        call(&mut replacement, json!({"action":"signingKey"})),
+        identity
+    );
+    assert!(
+        replacement
+            .execute(
+                json!({"action":"unlock","profile":profile,"password":key,"recovery":false})
+                    .to_string()
+            )
+            .is_err()
+    );
+    call(
+        &mut replacement,
+        json!({"action":"unlock","profile":profile,"password":created["recoveryCode"],"recovery":true}),
+    );
+    assert_eq!(
+        call(&mut replacement, json!({"action":"signingKey"})),
+        identity
+    );
+}

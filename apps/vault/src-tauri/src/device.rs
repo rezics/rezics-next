@@ -2,6 +2,13 @@ use crate::Response;
 use serde_json::{Value, json};
 use tauri::AppHandle;
 
+#[cfg(desktop)]
+mod desktop;
+#[cfg(desktop)]
+pub(crate) use desktop::watch;
+#[cfg(target_os = "linux")]
+mod linux;
+
 const UNAVAILABLE: &str = "Device unlock is unavailable.";
 
 async fn operation(_app: AppHandle, _request: Value) -> Response<Value> {
@@ -15,7 +22,9 @@ async fn operation(_app: AppHandle, _request: Value) -> Response<Value> {
     }
     #[cfg(desktop)]
     {
-        Err(UNAVAILABLE)
+        tauri::async_runtime::spawn_blocking(move || desktop::perform(&_app, &_request))
+            .await
+            .map_err(|_| UNAVAILABLE)?
     }
 }
 
@@ -25,12 +34,18 @@ fn valid(id: &str) -> bool {
 
 #[tauri::command]
 pub async fn vault_supports_device_lock(app: AppHandle) -> bool {
-    operation(app, json!({ "action": "supported" })).await
+    operation(app, json!({ "action": "supported" }))
+        .await
         .is_ok_and(|result| result["supported"] == true)
 }
 
 #[tauri::command]
-pub async fn vault_device_key(app: AppHandle, id: String, scope: String, create: bool) -> Response<String> {
+pub async fn vault_device_key(
+    app: AppHandle,
+    id: String,
+    scope: String,
+    create: bool,
+) -> Response<String> {
     if !valid(&id) || !matches!(scope.as_str(), "approval" | "profile") {
         return Err(UNAVAILABLE);
     }

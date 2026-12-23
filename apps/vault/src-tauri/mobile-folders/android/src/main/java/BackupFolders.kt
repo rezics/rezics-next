@@ -1,7 +1,13 @@
 package app.rezics.vault.folders
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.webkit.WebView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -22,6 +28,29 @@ import kotlin.concurrent.thread
 
 @TauriPlugin
 class BackupFolders(private val host: Activity) : Plugin(host) {
+    private var screen: BroadcastReceiver? = null
+
+    override fun load(webView: WebView) {
+        screen?.let { host.unregisterReceiver(it) }
+        val listener = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                    webView.post {
+                        webView.evaluateJavascript("window.dispatchEvent(new Event('vault:device-lock'))", null)
+                    }
+                }
+            }
+        }
+        ContextCompat.registerReceiver(host, listener, IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
+        screen = listener
+    }
+
+    override fun onDestroy(activity: AppCompatActivity) {
+        screen?.let { host.unregisterReceiver(it) }
+        screen = null
+    }
+
     @Command
     fun deviceLock(invoke: Invoke) = DeviceLock.perform(host, invoke)
 
