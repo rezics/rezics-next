@@ -6,7 +6,7 @@ on:
       target:
         type: choice
         required: true
-        options: [linux, win, mac, android, android-arm64-startup, android-x86_64-startup, linux-upgrade, win-upgrade, mac-upgrade]
+        options: [linux, win, mac, android-arm64, android-x86_64, android-arm64-startup, android-x86_64-startup, linux-upgrade, win-upgrade, mac-upgrade]
       tag:
         type: string
         required: true

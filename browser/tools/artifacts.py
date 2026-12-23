@@ -14,6 +14,7 @@ import tempfile
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+ANDROID_CPUS = {"arm64": "arm64", "x64": "x86_64"}
 MAC_APP = "REZICS Browser.app"
 MAC_RESOURCES = Path(MAC_APP) / "Contents/Resources"
 MAC_BINARIES = Path(MAC_APP) / "Contents/MacOS"
@@ -116,7 +117,7 @@ def stage_runtime(src, out, dest, target):
 def archive(work, src, out, android_cpu, version, revision, source_revision, modified):
     android = android_cpu is not None
     target = "android" if android else {"darwin": "mac", "win32": "win", "linux": "linux"}[sys.platform]
-    cpu = {"arm64": "arm64", "x64": "x86_64"}[android_cpu] if android else platform.machine().lower()
+    cpu = ANDROID_CPUS[android_cpu] if android else platform.machine().lower()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = f"rezics-browser-{target}-{cpu}-{version}-{source_revision[:12]}-{stamp}"
     parent = work / "artifacts"

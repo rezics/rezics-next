@@ -28,13 +28,15 @@ def resolve(requested):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--android", action="store_true")
+    browser.android_options(parser)
     parser.add_argument("--upgrade-from", type=Path, help="Check a desktop upgrade from a local build.json")
     parser.add_argument("--jobs", type=int, default=12)
     parser.add_argument("--version", help="Reproduce an exact tag instead of checking for a newer Stable")
     parser.add_argument("--report", action="store_true", help="Send the outcome to the dev issue workflow")
-    parser.set_defaults(command="build", archive=True, android_cpu=None)
+    parser.set_defaults(command="build", archive=True)
     args = parser.parse_args()
+    if args.android_cpu and not args.android:
+        parser.error("--android-cpu requires --android")
     if args.android and args.upgrade_from:
         parser.error("Use android_launch.py for Android")
     if args.jobs < 1 or (args.android and sys.platform != "linux"):
@@ -57,7 +59,11 @@ def main():
     if candidate is None:
         return
     tag, revision = candidate
-    target = "android" if args.android else {"linux": "linux", "win32": "win", "darwin": "mac"}[sys.platform]
+    if args.android:
+        args.android_cpu = args.android_cpu or "arm64"
+        target = "android-" + browser.ANDROID_CPUS[args.android_cpu]
+    else:
+        target = {"linux": "linux", "win32": "win", "darwin": "mac"}[sys.platform]
     data = {"source": source, "target": target, "tag": tag, "upstream": revision}
 
     def stage(name):

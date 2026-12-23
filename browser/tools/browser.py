@@ -14,7 +14,7 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
-from artifacts import MAC_BINARIES, MAC_RESOURCES, archive
+from artifacts import ANDROID_CPUS, MAC_BINARIES, MAC_RESOURCES, archive
 from components import components, hosts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -192,12 +192,16 @@ def prepare(android):
     return WORK / ("android" if android else "chromium") / "src"
 
 
+def android_options(parser):
+    parser.add_argument("--android", action="store_true")
+    parser.add_argument("--android-cpu", choices=tuple(ANDROID_CPUS),
+                        help="Android ABI for build, defaults to arm64")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("sync", "build", "check", "components", "patch", "unpatch", "hosts"))
-    parser.add_argument("--android", action="store_true")
-    parser.add_argument("--android-cpu", choices=("arm64", "x64"),
-                        help="Android ABI for build, defaults to arm64")
+    android_options(parser)
     parser.add_argument("--archive", action="store_true", help="Stage a local artifact after a successful build")
     parser.add_argument("--version", default=PIN)
     parser.add_argument("--jobs", type=int, default=12)

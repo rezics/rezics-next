@@ -63,7 +63,11 @@ checkout separate. Run one job per directory. Do not attach a personal workstati
 ```sh
 python3 browser/tools/candidate.py --jobs 12
 python3 browser/tools/candidate.py --android --jobs 6
+python3 browser/tools/candidate.py --android --android-cpu x64 --jobs 6
 ```
+
+Android defaults to ARM64. Choose `--android-cpu x64` for an x86-64 emulator.
+Both builds can reuse an Android checkout sequentially. Each has its own output directory.
 
 The command uses the same Stable discovery and patch check as the scheduled workflow.
 It exits without compiling if there is no newer candidate. It fetches the verified tag,
@@ -88,10 +92,10 @@ verification are separate decisions. Dispatch is asynchronous. Inspect the
 returned run for tracker failures. Cancellations and modified checkouts do not report
 success. Discovery failures remain with Chromium Stable.
 
-The [Android launch and restart check](android.md#check-a-fresh-launch) uses this workflow
-with separate targets for ARM64 and x86-64. Startup and compilation have independent
-issues. A successful build cannot close a startup failure, and a successful emulator
-launch cannot close a failed build.
+The [Android launch and restart check](android.md#check-a-fresh-launch) uses this workflow.
+Each Android architecture has independent build and startup issues. For example,
+a successful ARM64 build cannot close a failed x86-64 build. An emulator launch
+can only resolve a startup issue for the matching architecture and Chromium version.
 
 ## Desktop profile upgrades
 

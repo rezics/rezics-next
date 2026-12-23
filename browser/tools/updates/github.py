@@ -10,6 +10,7 @@ from check import PLATFORMS, ROOT, TAGS, fetch, version
 
 MARKER = "<!-- rezics-next:browser:chromium-stable -->"
 COMPONENTS = "<!-- rezics-next:browser:components -->"
+ANDROID_BUILDS = {"android-arm64": "arm64", "android-x86_64": "x64"}
 REPO = os.environ["GITHUB_REPOSITORY"]
 BASE = os.environ["GITHUB_SHA"]
 URL = f"{os.environ['GITHUB_SERVER_URL']}/{REPO}"
@@ -183,7 +184,8 @@ Leave progress in comments. Another failed run updates this description.
 def native(report):
     source, upstream, tag = report["source"], report["upstream"], report["tag"]
     target, outcome = report["target"], report["outcome"]
-    startup = target in ("android-arm64-startup", "android-x86_64-startup")
+    build = target.removesuffix("-startup")
+    startup = build != target and build in ANDROID_BUILDS
     upgrade = target in ("linux-upgrade", "mac-upgrade", "win-upgrade")
     key = f"{target}:{tag}"
     if upgrade:
@@ -199,7 +201,7 @@ def native(report):
     elif startup:
         if outcome not in ("launch-timeout", "tab-crash", "app-crash", "restore-error", "ready"):
             raise ValueError("Invalid startup report")
-    elif target not in ("linux", "win", "mac", "android") or outcome not in (
+    elif target not in ("linux", "win", "mac", *ANDROID_BUILDS) or outcome not in (
             "sync", "patches", "components", "generation", "compilation", "hosts", "archive", "built"):
         raise ValueError("Invalid native build report")
     version(tag)
@@ -238,9 +240,9 @@ and failed at **{stage}** on the candidate. Inspect the local failure before cha
 
 Only a successful profile upgrade from that baseline closes this issue automatically.
 """)
+    android = f" --android --android-cpu {ANDROID_BUILDS[build]}" if build in ANDROID_BUILDS else ""
     if startup:
-        abi = target.split("-")[1]
-        flag = " --android-cpu x64" if abi == "x86_64" else ""
+        abi = build.removeprefix("android-")
         reason = {
             "launch-timeout": "Activity Manager timed out",
             "tab-crash": "the first tab crashed",
@@ -254,14 +256,13 @@ A [native emulator run]({RUN}) reported that {reason}. Check host load and the l
 The report includes no device identifiers, UI contents or log excerpts.
 
 1. Use a clean checkout of the recorded product commit and a disposable {abi} emulator.
-2. Sync the recorded Chromium tag and run `python3 browser/tools/browser.py build --android{flag} --archive` for that pin.
+2. Run `python3 browser/tools/candidate.py --version {tag}{android}` to reproduce the APK.
 3. Follow the [startup check]({URL}/blob/dev/browser/docs/android.md#check-a-fresh-launch)
    with the new local receipt and a clean emulator. Publish changes on dev before reporting.
 
 Use the current startup checker on dev to confirm both the first launch and a cold restart
 for the same architecture and Chromium tag before reporting success.
 """)
-    android = " --android" if target == "android" else ""
     publish(issues, marker, f"REZICS Browser {target} build blocked on Chromium {tag} during {outcome}",
             f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
 
