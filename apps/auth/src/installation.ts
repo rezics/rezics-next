@@ -13,19 +13,18 @@ export async function registrationDigest(value: unknown) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(value)));
   return Array.from(hash, (n) => n.toString(16).padStart(2, '0')).join('');
 }
-type StoredKey = { privateKey: CryptoKey; publicKey: string };
+type Key = { privateKey: CryptoKey; publicKey: string };
+type StoredKey = Key & { approval: Key };
+async function generate(): Promise<Key> {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  return { privateKey: pair.privateKey, publicKey: encode(await crypto.subtle.exportKey('spki', pair.publicKey)) };
+}
 
 // The private signing key is never serialized to browser storage or exported as bytes.
 // Creation and lookup share one IndexedDB write transaction across all tabs.
 async function localKey(accountId: string, create: boolean, replacement?: string): Promise<StoredKey> {
   let candidate: StoredKey | undefined;
-  if (create) {
-    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
-    candidate = {
-      privateKey: pair.privateKey,
-      publicKey: encode(await crypto.subtle.exportKey('spki', pair.publicKey)),
-    };
-  }
+  if (create) candidate = { ...(await generate()), approval: await generate() };
   return new Promise((resolve, reject) => {
     const opening = indexedDB.open('rezics-account-installations', 1);
     opening.onupgradeneeded = () => opening.result.createObjectStore('keys');
@@ -50,7 +49,8 @@ async function localKey(accountId: string, create: boolean, replacement?: string
       };
       transaction.oncomplete = () => {
         db.close();
-        if (!stored || stored.privateKey.extractable) reject(new Error('Device unavailable'));
+        if (!stored || stored.privateKey.extractable || !stored.approval || stored.approval.privateKey.extractable)
+          reject(new Error('Device unavailable'));
         else resolve(stored);
       };
       transaction.onabort = () => {
@@ -64,7 +64,11 @@ async function localKey(accountId: string, create: boolean, replacement?: string
 export async function signInstallation(accountId: string, purpose: string, challenge: string) {
   return sign(await localKey(accountId, purpose === 'login' || purpose === 'enroll'), accountId, purpose, challenge);
 }
-async function sign(key: StoredKey, accountId: string, purpose: string, challenge: string) {
+export async function signApproval(accountId: string, challenge: string) {
+  const key = await localKey(accountId, false);
+  return sign(key.approval, accountId, 'approval', challenge);
+}
+async function sign(key: Key, accountId: string, purpose: string, challenge: string) {
   const signature = await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' },
     key.privateKey,
@@ -104,20 +108,21 @@ export async function createDeviceCredential(
 export async function createApprover(accountId: string, challenge: string, replace = false) {
   const key = await localKey(replace ? 'replacement:' + accountId + ':' + (await digest(challenge)) : accountId, true);
   const proof = await sign(key, accountId, 'enroll', challenge);
+  const binding = await sign(key.approval, accountId, 'enroll-approval', await digest([challenge, proof.publicKey]));
   const response = await createDeviceCredential(
     accountId,
-    await digest(['approve', accountId, challenge, proof.publicKey]),
+    await digest(['approve', accountId, challenge, proof.publicKey, binding.publicKey]),
     'approval',
   );
   const assertion = await startAuthentication({
     optionsJSON: {
       rpId: 'rezics.com',
-      challenge: await digest(['exercise', accountId, challenge, proof.publicKey]),
+      challenge: await digest(['exercise', accountId, challenge, proof.publicKey, binding.publicKey]),
       userVerification: 'required',
       allowCredentials: [{ type: 'public-key', id: response.id }],
     },
   });
-  return { proof, response, assertion, ...(replace ? { replacement: await digest(challenge) } : {}) };
+  return { proof, binding, response, assertion, ...(replace ? { replacement: await digest(challenge) } : {}) };
 }
 export async function commitReplacement(accountId: string, enrollment: Enrollment) {
   if (!enrollment.replacement) throw new Error('Missing replacement');

@@ -740,8 +740,8 @@ leaves the events available and has no effect on sessions, app connections or cr
 ## Account protection
 
 A protected sign-in continues through [installation proof](../../services/auth/README.md#installation-and-approval)
-before navigation. IndexedDB holds a non-extractable per-account signing key. The second, device-bound
-WebAuthn approval credential requires a local user check. The QR goes to `/login#approve=<review-id>` and
+before navigation. IndexedDB holds separate non-extractable installation and approval keys.
+A WebAuthn verification additionally confirms each approval with the user. The QR goes to `/login#approve=<review-id>` and
 carries no session or sign-in secret. The approver compares the installation fingerprint, target, time and
 requested powers before allowing or declining. Approval grants no Vault access.
 

@@ -29,13 +29,18 @@ test('a new browser needs the reviewed key, exact approval and a final installat
       approver = authenticator();
     const secret = randomBytes(32).toString('base64url');
     const proof = trusted('enroll', secret);
+    const localApproval = installation(id);
+    const binding = localApproval('enroll-approval', digest([secret, proof.publicKey]));
     const enrollment = await verifyApprover(issuer, id, secret, {
       proof,
+      binding,
       response: approver.registration({
-        challenge: digest(['approve', id, secret, proof.publicKey]),
+        challenge: digest(['approve', id, secret, proof.publicKey, binding.publicKey]),
         user: { id: digest(id) },
       }),
-      assertion: approver.assertion({ challenge: digest(['exercise', id, secret, proof.publicKey]) }),
+      assertion: approver.assertion({
+        challenge: digest(['exercise', id, secret, proof.publicKey, binding.publicKey]),
+      }),
     });
     const connection = await f.pool.connect();
     try {
@@ -64,8 +69,15 @@ test('a new browser needs the reviewed key, exact approval and a final installat
       const reviewProof = trusted('review', review);
       const details = await (await post({ op: 'review', review, proof: reviewProof })).json();
       expect(details).toMatchObject({ scope: 'temporary', account_id: id });
-      const decide = (decision: 'deny' | 'approve', assertion: unknown) =>
-        post({ op: 'decide', decision, review, proof: reviewProof, assertion });
+      const decide = (decision: 'deny' | 'approve', assertion: unknown, signer = localApproval) =>
+        post({
+          op: 'decide',
+          decision,
+          review,
+          proof: reviewProof,
+          assertion,
+          authorization: signer('approval', (decision === 'deny' ? details.deny : details.options).challenge),
+        });
       const finish = (key = browser) =>
         post({ op: 'finish', challenge, proof: key('finish', digest([challenge, 'temporary'])) });
       return { details, decide, finish };
@@ -76,6 +88,8 @@ test('a new browser needs the reviewed key, exact approval and a final installat
     const approved = await attempt();
     expect(await (await approved.finish()).json()).toEqual({ waiting: true });
     expect((await f.pool.query('SELECT id FROM session WHERE "userId"=$1', [id])).rows).toHaveLength(0);
+    // A copied WebAuthn credential and the ordinary installation key alone cannot authorize a new device.
+    expect((await approved.decide('approve', approver.assertion(approved.details.options), trusted)).status).toBe(403);
     expect((await approved.decide('approve', approver.assertion(approved.details.options))).status).toBe(200);
     expect((await approved.finish(trusted)).status).toBe(403);
     const result = await approved.finish();

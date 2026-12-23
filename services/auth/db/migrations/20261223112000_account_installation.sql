@@ -11,12 +11,13 @@ CREATE TABLE public.auth_installation (
   account_id text NOT NULL REFERENCES public.auth_device_policy(account_id) ON DELETE CASCADE,
   public_key text NOT NULL,
   approval_id text UNIQUE,
+  approval_binding text UNIQUE CHECK(approval_binding<>id),
   approval_public_key text,
   approval_counter bigint,
   label text NOT NULL,
   enrolled_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   PRIMARY KEY (id),
-  CHECK ((approval_id IS NULL) = (approval_public_key IS NULL)
+  CHECK ((approval_id IS NULL) = (approval_binding IS NULL) AND (approval_id IS NULL) = (approval_public_key IS NULL)
          AND (approval_id IS NULL) = (approval_counter IS NULL))
 );
 CREATE INDEX auth_passkey_material ON public.passkey USING hash ("publicKey");

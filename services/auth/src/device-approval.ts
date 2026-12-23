@@ -235,7 +235,15 @@ export async function loginRequest(
     }
     if (body.decision !== 'approve' && body.decision !== 'deny' && !(body.decision === 'vault' && target.vault))
       throw new InstallationDenied();
-    await checkApproval(connection, issuer, account, id, approvalChallenge(row, body.decision), body.assertion);
+    await checkApproval(
+      connection,
+      issuer,
+      account,
+      id,
+      approvalChallenge(row, body.decision),
+      body.assertion,
+      body.authorization,
+    );
     const handoff = body.decision === 'vault' ? randomUUID() : undefined;
     if (body.decision === 'deny') await consume(connection, row);
     else
@@ -310,11 +318,11 @@ export async function loginRequest(
     if (!approval || target.scope !== 'approver') throw new InstallationDenied();
     await distinctKey(connection, approval);
     const added = await connection.query(
-      `UPDATE auth_installation SET approval_id=$1,approval_public_key=$2,approval_counter=$3
+      `UPDATE auth_installation SET approval_id=$1,approval_public_key=$2,approval_counter=$3,approval_binding=$7
       WHERE account_id=$4 AND id=$5 AND approval_id IS NULL AND EXISTS(SELECT 1 FROM auth_installation_session s
       JOIN session ON session.id=s.session_id WHERE s.session_id=$6 AND s.installation_id=$5 AND NOT s.temporary
       AND session."userId"=$4 AND session."expiresAt">clock_timestamp())`,
-      [approval.id, approval.publicKey, approval.counter, account, id, previousId],
+      [approval.id, approval.publicKey, approval.counter, account, id, previousId, approval.binding],
     );
     if (!added.rowCount) throw new InstallationDenied();
     return json({ promoted: true });
@@ -365,7 +373,7 @@ export async function actionProof(connection: PoolClient, issuer: string, source
     throw new InstallationDenied();
   const challenge = approvalChallenge(row, 'confirm');
   if (verifyInstallation(account, 'confirm', challenge, body.proof) !== device.id) throw new InstallationDenied();
-  await checkApproval(connection, issuer, account, device.id, challenge, body.assertion);
+  await checkApproval(connection, issuer, account, device.id, challenge, body.assertion, body.authorization);
   if (current.level === 'advanced')
     await verifyHardware(connection, issuer, account, digest(['hardware', challenge]), body.hardware);
   await connection.query(

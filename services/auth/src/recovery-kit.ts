@@ -22,6 +22,7 @@ export function bootstrapFingerprint({ credential, approver, keyHash }: Bootstra
     approver.id,
     approver.publicKey,
     approver.approval.id,
+    approver.approval.binding,
     approver.approval.publicKey,
   ]);
 }

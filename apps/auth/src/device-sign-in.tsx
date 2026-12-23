@@ -6,7 +6,7 @@ import qrcode from 'qrcode-generator';
 import { AuthActions, AuthNotice, AuthTask } from './auth-task-view';
 import { AuthButton as Button } from './button';
 import { deviceRequest } from './device-approval';
-import { createApprover, digest, signInstallation } from './installation';
+import { createApprover, digest, signInstallation, signApproval } from './installation';
 import { m } from './paraglide/messages.js';
 
 export type PendingLogin = {
@@ -226,15 +226,17 @@ export function ReviewDevice({ review }: { review: string }) {
     setBusy(true);
     try {
       const proof = await signInstallation(details.account_id, 'review', review);
-      const assertion = await startAuthentication({
-        optionsJSON: decision === 'approve' ? details.options : decision === 'vault' ? details.vault! : details.deny,
-      });
+      const optionsJSON =
+        decision === 'approve' ? details.options : decision === 'vault' ? details.vault! : details.deny;
+      const assertion = await startAuthentication({ optionsJSON });
+      const authorization = await signApproval(details.account_id, optionsJSON.challenge);
       const result = await deviceRequest<{ done: boolean; handoff?: string }>({
         op: 'decide',
         review,
         decision,
         assertion,
         proof,
+        authorization,
       });
       if (result.done !== true) throw new Error();
       if (decision === 'vault' && result.handoff && /^[0-9a-f-]{36}$/.test(result.handoff)) {

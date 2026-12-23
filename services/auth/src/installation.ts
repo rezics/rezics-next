@@ -17,7 +17,7 @@ export const digest = (value: unknown) => createHash('sha256').update(JSON.strin
 export type VerifiedEnrollment = {
   id: string;
   publicKey: string;
-  approval: VerifiedKey | null;
+  approval: (VerifiedKey & { binding: string }) | null;
 };
 type VerifiedKey = { id: string; publicKey: string; counter: number };
 type KeyRow = { id: string; publicKey: string; counter: string };
@@ -50,7 +50,7 @@ export function verifyInstallation(accountId: string, purpose: string, challenge
   return createHash('sha256').update(der).digest('base64url');
 }
 
-async function verifyKey(issuer: string, challenge: string, response: unknown) {
+async function verifyKey(issuer: string, challenge: string, response: unknown, hardware = true) {
   const result = await verifyRegistrationResponse({
     response: response as RegistrationResponseJSON,
     expectedChallenge: challenge,
@@ -64,8 +64,7 @@ async function verifyKey(issuer: string, challenge: string, response: unknown) {
     !result.verified ||
     !info ||
     !info.userVerified ||
-    info.credentialBackedUp ||
-    info.credentialDeviceType !== 'singleDevice'
+    (hardware && (info.credentialBackedUp || info.credentialDeviceType !== 'singleDevice'))
   )
     throw new InstallationDenied();
   return {
@@ -84,20 +83,29 @@ export async function verifyApprover(
   challenge: string,
   enrollment: unknown,
 ): Promise<VerifiedEnrollment> {
-  const { proof, response, assertion } = enrollment as {
+  const { proof, binding, response, assertion } = enrollment as {
+    binding: { publicKey: string; signature: string };
     assertion: unknown;
     proof: { publicKey: string; signature: string };
     response: RegistrationResponseJSON;
   };
   const id = verifyInstallation(accountId, 'enroll', challenge, proof);
-  const { key } = await verifyKey(issuer, digest(['approve', accountId, challenge, proof.publicKey]), response);
+  const authority = verifyInstallation(accountId, 'enroll-approval', digest([challenge, proof.publicKey]), binding);
+  if (authority === id) throw new InstallationDenied();
+  const { key } = await verifyKey(
+    issuer,
+    digest(['approve', accountId, challenge, proof.publicKey, binding.publicKey]),
+    response,
+    false,
+  );
   key.counter = await checkKey(
     issuer,
     { ...key, counter: String(key.counter) },
-    digest(['exercise', accountId, challenge, proof.publicKey]),
+    digest(['exercise', accountId, challenge, proof.publicKey, binding.publicKey]),
     assertion,
+    false,
   );
-  return { id, publicKey: proof.publicKey, approval: key };
+  return { id, publicKey: proof.publicKey, approval: { ...key, binding: authority } };
 }
 
 export async function distinctKey(connection: Database, key: VerifiedKey) {
@@ -124,8 +132,8 @@ export async function addInstallation(
   if (approval) await distinctKey(connection, approval);
   const result = await connection.query(
     `INSERT INTO auth_installation
-    (account_id,id,public_key,approval_id,approval_public_key,approval_counter,label)
-    SELECT $1,$2,$3,$4,$5,$6,$7 WHERE (SELECT count(*) FROM auth_installation WHERE account_id=$1)<32`,
+    (account_id,id,public_key,approval_id,approval_public_key,approval_counter,label,approval_binding)
+    SELECT $1,$2,$3,$4,$5,$6,$7,$8 WHERE (SELECT count(*) FROM auth_installation WHERE account_id=$1)<32`,
     [
       accountId,
       verified.id,
@@ -134,6 +142,7 @@ export async function addInstallation(
       approval?.publicKey ?? null,
       approval?.counter ?? null,
       label,
+      approval?.binding ?? null,
     ],
   );
   if (!result.rowCount) throw new InstallationDenied();
@@ -170,7 +179,7 @@ export function keyOptions(id: string, challenge: string): PublicKeyCredentialRe
   };
 }
 
-async function checkKey(issuer: string, row: KeyRow, challenge: string, assertion: unknown) {
+async function checkKey(issuer: string, row: KeyRow, challenge: string, assertion: unknown, hardware = true) {
   const response = assertion as AuthenticationResponseJSON;
   if (!row || response?.id !== row.id) throw new InstallationDenied();
   const result = await verifyAuthenticationResponse({
@@ -182,7 +191,11 @@ async function checkKey(issuer: string, row: KeyRow, challenge: string, assertio
     credential: { id: row.id, publicKey: Buffer.from(row.publicKey, 'base64'), counter: Number(row.counter) },
   });
   const info = result.authenticationInfo;
-  if (!result.verified || !info.userVerified || info.credentialBackedUp || info.credentialDeviceType !== 'singleDevice')
+  if (
+    !result.verified ||
+    !info.userVerified ||
+    (hardware && (info.credentialBackedUp || info.credentialDeviceType !== 'singleDevice'))
+  )
     throw new InstallationDenied();
   return info.newCounter;
 }
@@ -194,16 +207,18 @@ export async function checkApproval(
   installation: string,
   challenge: string,
   assertion: unknown,
+  authorization: unknown,
 ) {
   const row = (
-    await connection.query<KeyRow>(
-      `SELECT approval_id AS id,approval_public_key AS "publicKey",approval_counter AS counter
+    await connection.query<KeyRow & { binding: string }>(
+      `SELECT approval_binding AS binding,approval_id AS id,approval_public_key AS "publicKey",approval_counter AS counter
     FROM auth_installation WHERE account_id=$1 AND id=$2 AND approval_id IS NOT NULL FOR UPDATE`,
       [account, installation],
     )
   ).rows[0];
-  if (!row) throw new InstallationDenied();
-  const counter = await checkKey(issuer, row, challenge, assertion);
+  if (!row || verifyInstallation(account, 'approval', challenge, authorization) !== row.binding)
+    throw new InstallationDenied();
+  const counter = await checkKey(issuer, row, challenge, assertion, false);
   await connection.query('UPDATE auth_installation SET approval_counter=$1 WHERE id=$2', [counter, installation]);
 }
 

@@ -19,16 +19,21 @@ function prepare(options: Options) {
   const actor = options.account_id;
   const passkey = authenticator();
   const approval = authenticator();
-  const signing = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-  const publicKey = signing.publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
-  const proof = (purpose: string, challenge: string) => ({
-    publicKey,
-    signature: sign('sha256', Buffer.from(JSON.stringify(['rezics-account-v1', actor, purpose, challenge])), {
-      key: signing.privateKey,
-      dsaEncoding: 'ieee-p1363',
-    }).toString('base64url'),
-  });
-  const approve = (action: string) => digest([action, actor, options.approval, publicKey]);
+  function signingKey() {
+    const signing = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const publicKey = signing.publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
+    const proof = (purpose: string, challenge: string) => ({
+      publicKey,
+      signature: sign('sha256', Buffer.from(JSON.stringify(['rezics-account-v1', actor, purpose, challenge])), {
+        key: signing.privateKey,
+        dsaEncoding: 'ieee-p1363',
+      }).toString('base64url'),
+    });
+    return { publicKey, proof };
+  }
+  const { publicKey, proof } = signingKey();
+  const binding = signingKey().proof('enroll-approval', digest([options.approval, publicKey]));
+  const approve = (action: string) => digest([action, actor, options.approval, publicKey, binding.publicKey]);
   return {
     proof,
     passkey,
@@ -36,6 +41,7 @@ function prepare(options: Options) {
       registration: passkey.registration(options.registration),
       exercise: passkey.assertion(options.exercise),
       enrollment: {
+        binding,
         proof: proof('enroll', options.approval),
         response: approval.registration({ challenge: approve('approve'), user: { id: key() } }),
         assertion: approval.assertion({ challenge: approve('exercise') }),

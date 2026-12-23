@@ -1,6 +1,6 @@
 import { startAuthentication, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { authPostBounded } from './api';
-import { signInstallation } from './installation';
+import { signInstallation, signApproval } from './installation';
 
 type ConfirmationHeaders = { 'x-device-confirmation'?: string };
 export async function deviceRequest<T>(
@@ -39,6 +39,7 @@ export async function sensitiveAction(
     challenge: request.challenge,
     proof,
     assertion,
+    authorization: await signApproval(accountId, request.options.challenge),
     hardware,
   });
   if (!result.confirmed) throw new Error('Device confirmation unavailable');

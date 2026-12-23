@@ -633,8 +633,23 @@ Account with approval or temporary access in `request`. The QR carries a separat
 trusted browser signs that identifier to read details, then verifies a decision with a separate WebAuthn
 credential. `finish` requires the original challenge and target key signature. `cancel` and denial consume the
 attempt. Temporary sessions last at most ten minutes and cannot become approvers. Ordinary enrollment retains
-only public material. Approval credentials require user verification and a signed single-device assertion at
-enrollment and on every use.
+only public material. An approver has an independent installation-local signing key. Enrollment binds its
+public key and a separate WebAuthn credential to the installation. Each approval needs a signature
+from this key and a user-verified WebAuthn assertion for the same action. Restoring a synced
+authenticator on a different device does not restore the approval key. Only attested, single-device
+credentials can serve as Advanced external hardware keys.
+
+For hosted Vault, a signed decision may continue the phone review. The original Account attempt's
+deadline and a new correlation ID follow the approved installation session into one issuer-confirmed
+pairing. Only the private Vault Web channel receives this association. An ordinary approval omits it.
+Vault verifies the recipient and obtains an independent user-confirmed transfer signature.
+
+An interactive HTTPS sign-in offers browser-managed DBSC at `/sessions/bind`. The registration
+challenge lives for 90 seconds and is never reissued on cookie reads or account selection. After
+registration, the issuer requires both the native session and the corresponding five-minute grant.
+`/sessions/refresh` rotates that grant with a fresh one-use ES256 proof. Each saved account has
+its own cookie and key. Supported clients can renew while the original native session remains live.
+On browsers without DBSC the Account approval and installation checks still apply.
 
 Security uses `status` to read the policy and this installation's powers. `confirm-options` and `confirm`
 bind approval to a session, action and payload. The exact mutation consumes the resulting
