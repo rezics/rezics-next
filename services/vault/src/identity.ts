@@ -116,12 +116,12 @@ export async function authenticate(request: Request, body?: unknown, heartbeat?:
   return { ...row, device };
 }
 
-async function approve(account: string, code: string, grant: string) {
+async function approve(account: string, code: string, grant: string, handoff?: string, deadline?: string) {
   // A revoke and re-grant between the Web check and this request must not authorize an old browser.
   await requireApproval(account, grant);
   const result = await pool.query(
-    'UPDATE vault_pairing SET account=$1,generation=$3 WHERE challenge=$2 AND expires>now() AND account IS NULL',
-    [account, digest(code), grant],
+    'UPDATE vault_pairing SET account=$1,generation=$3,handoff=$4,handoff_deadline=$5 WHERE challenge=$2 AND expires>now() AND account IS NULL',
+    [account, digest(code), grant, handoff ?? null, deadline ?? null],
   );
   return result.rowCount === 1;
 }
@@ -150,9 +150,9 @@ async function redeem(request: Request, body: unknown, device: string, ticket: s
          AND ($6::uuid IS NULL OR EXISTS (
            SELECT 1 FROM vault_emergency WHERE id=$6 AND status='granted' FOR SHARE
          ))
-       RETURNING account,device,generation,installation
-     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation,installation)
-       SELECT $5,account,device,$6,generation,$7,installation FROM approved`,
+       RETURNING account,device,generation,installation,handoff,handoff_deadline
+     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation,installation,handoff,handoff_deadline)
+       SELECT $5,account,device,$6,generation,$7,installation,handoff,handoff_deadline FROM approved`,
     [ticket, device, approved.account, approved.generation, digest(session), delegation ?? null, ownerGrant],
   );
   return inserted.rowCount ? { token: session, account: approved.account } : reject(410);
@@ -370,7 +370,18 @@ export const identityRoutes = new Elysia({ name: 'vault-identity' })
     if (!hosted()) return browserApproval(request, input);
     const { account, binding } = websiteApproval(request, body);
     if (typeof input.code !== 'string' || !/^[A-F0-9]{12}$/.test(input.code)) return reject();
-    return (await approve(account, input.code, binding)) ? { approved: true } : reject();
+    const { handoff, deadline } = body as { handoff?: string; deadline?: string };
+    if (handoff !== undefined || deadline !== undefined) {
+      if (
+        typeof handoff !== 'string' ||
+        !validDevice(handoff) ||
+        typeof deadline !== 'string' ||
+        !Number.isFinite(Date.parse(deadline)) ||
+        Date.parse(deadline) > Date.now() + 600000
+      )
+        return reject();
+    }
+    return (await approve(account, input.code, binding, handoff, deadline)) ? { approved: true } : reject();
   })
   .post('/v1/login/disconnect', async ({ request, body }) => {
     const { account, binding } = websiteApproval(request, body);

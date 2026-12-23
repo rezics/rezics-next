@@ -18,7 +18,7 @@ import {
 type Database = Pool | PoolClient;
 type Policy = { level: 'enhanced' | 'advanced'; generation: string };
 type RequestScope = 'temporary' | 'account' | 'approver';
-type Target = { scope: RequestScope | 'choose'; installation: VerifiedEnrollment };
+type Target = { vault?: boolean; scope: RequestScope | 'choose'; installation: VerifiedEnrollment };
 type Challenge = {
   challenge_hash: string;
   review_id: string;
@@ -34,6 +34,7 @@ type Challenge = {
   label: string;
   target: Target | null;
   approved_by: string | null;
+  vault_handoff: string | null;
   created_at: Date;
   expires_at: Date;
 };
@@ -193,7 +194,7 @@ function approvalChallenge(row: Challenge, decision: string) {
   ]);
 }
 
-export type LoginProof = { id: string; temporary: boolean };
+export type LoginProof = { id: string; temporary: boolean; handoff?: string; deadline?: Date };
 type Establish = (row: Challenge, installation: LoginProof) => Promise<Response>;
 type Json = (data: unknown) => Response;
 export async function loginRequest(
@@ -228,18 +229,21 @@ export async function loginRequest(
         fingerprint: target.installation.id.slice(0, 10),
         time: row.created_at,
         options: keyOptions(credential, challenge),
+        vault: target.vault ? keyOptions(credential, approvalChallenge(row, 'vault')) : undefined,
         deny: keyOptions(credential, approvalChallenge(row, 'deny')),
       });
     }
-    if (body.decision !== 'approve' && body.decision !== 'deny') throw new InstallationDenied();
+    if (body.decision !== 'approve' && body.decision !== 'deny' && !(body.decision === 'vault' && target.vault))
+      throw new InstallationDenied();
     await checkApproval(connection, issuer, account, id, approvalChallenge(row, body.decision), body.assertion);
+    const handoff = body.decision === 'vault' ? randomUUID() : undefined;
     if (body.decision === 'deny') await consume(connection, row);
     else
-      await connection.query('UPDATE auth_device_challenge SET approved_by=$1 WHERE challenge_hash=$2', [
-        id,
-        row.challenge_hash,
-      ]);
-    return json({ done: true });
+      await connection.query(
+        'UPDATE auth_device_challenge SET approved_by=$1,vault_handoff=$3 WHERE challenge_hash=$2',
+        [id, row.challenge_hash, handoff ?? null],
+      );
+    return json({ done: true, handoff });
   }
 
   if (row.previous_session !== previousId) throw new InstallationDenied();
@@ -287,7 +291,8 @@ export async function loginRequest(
         ? await verifyApprover(issuer, account, digest(['enroll', secret]), body.enrollment)
         : target.installation;
     if (installation.id !== target.installation.id) throw new InstallationDenied();
-    const next: Target = { scope, installation };
+    if (body.vault && (body.vault !== true || scope !== 'account' || promotion)) throw new InstallationDenied();
+    const next: Target = { scope, installation, ...(body.vault ? { vault: true } : {}) };
     await connection.query('UPDATE auth_device_challenge SET target=$1 WHERE challenge_hash=$2', [
       next,
       row.challenge_hash,
@@ -315,7 +320,11 @@ export async function loginRequest(
     return json({ promoted: true });
   }
   if (target.scope !== 'temporary') await addInstallation(connection, account, target.installation, row.label);
-  return establish(row, { id, temporary: target.scope === 'temporary' });
+  return establish(row, {
+    id,
+    temporary: target.scope === 'temporary',
+    ...(target.vault && row.vault_handoff ? { handoff: row.vault_handoff, deadline: row.expires_at } : {}),
+  });
 }
 
 export async function actionProof(connection: PoolClient, issuer: string, source: ReviewedSession, body: Input) {

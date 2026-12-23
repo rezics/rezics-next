@@ -13,7 +13,7 @@ import { input } from './input.ts';
 import { canApprove, requireThat, verifySignature, rewrap, type Session } from './store.ts';
 
 type RequestRow = Omit<DeviceRequest, 'expires'> & { expires: Date };
-const fields = 'r.id, r.device, r.public_key AS "publicKey", r.expires, r.purpose, r.binding';
+const fields = 'r.id, r.device, r.public_key AS "publicKey", r.expires, r.purpose, r.binding, r.handoff';
 const current = 'r.expires > clock_timestamp() AND r.base=p.protection_id';
 function challenge(row: RequestRow): DeviceRequest {
   return {
@@ -22,6 +22,7 @@ function challenge(row: RequestRow): DeviceRequest {
     publicKey: row.publicKey,
     purpose: row.purpose,
     binding: row.binding,
+    handoff: row.handoff,
     expires: row.expires.toISOString(),
   };
 }
@@ -104,14 +105,17 @@ export async function ask(s: Session, digest: string, body: unknown) {
   );
   await s.tx.rows('DELETE FROM vault_recovery_requests WHERE expires<=clock_timestamp()');
   const row = await s.tx.first<RequestRow>(
-    `INSERT INTO vault_recovery_requests AS r(id,profile,device,session_digest,public_key,base,purpose,binding)
+    `INSERT INTO vault_recovery_requests AS r(id,profile,device,session_digest,public_key,base,purpose,binding,handoff,expires)
        SELECT $1,p.id,$3,t.digest,$5,p.protection_id,
          CASE WHEN p.wrapped_key IS NULL THEN 'unlock' ELSE 'reset' END,
-         encode(sha256(convert_to(json_build_array(t.account,t.digest,t.generation,t.installation,p.protection_id)::text,'UTF8')),'hex')
+         encode(sha256(convert_to(json_build_array(t.account,t.digest,t.generation,t.installation,p.protection_id,t.handoff)::text,'UTF8')),'hex'),
+         CASE WHEN t.handoff_deadline>clock_timestamp() AND p.wrapped_key IS NULL THEN t.handoff END,
+         CASE WHEN t.handoff_deadline>clock_timestamp() AND p.wrapped_key IS NULL THEN t.handoff_deadline
+           ELSE clock_timestamp()+interval '10 minutes' END
        FROM vault_profiles p JOIN vault_sessions t ON p.account=t.account
        WHERE p.id=$2 AND t.device=$3 AND t.digest=$4 AND t.issued>clock_timestamp()-interval '10 minutes'
        ON CONFLICT (profile,device) DO UPDATE SET id=EXCLUDED.id,public_key=EXCLUDED.public_key,
-       base=EXCLUDED.base,purpose=EXCLUDED.purpose,binding=EXCLUDED.binding,promote=false,expires=EXCLUDED.expires,session_digest=EXCLUDED.session_digest,authority=NULL,envelope=NULL,proof=NULL
+       base=EXCLUDED.base,purpose=EXCLUDED.purpose,binding=EXCLUDED.binding,handoff=EXCLUDED.handoff,promote=false,expires=EXCLUDED.expires,session_digest=EXCLUDED.session_digest,authority=NULL,envelope=NULL,proof=NULL
        RETURNING ${fields}`,
     id,
     s.actor,
@@ -120,6 +124,14 @@ export async function ask(s: Session, digest: string, body: unknown) {
     publicKey,
   );
   requireThat(row, 401);
+  if (row.handoff) {
+    const consumed = await s.tx.first(
+      'UPDATE vault_sessions SET handoff=NULL,handoff_deadline=NULL WHERE digest=$1 AND handoff=$2 RETURNING digest',
+      digest,
+      row.handoff,
+    );
+    requireThat(consumed, 409);
+  }
   s.changed.add(s.actor);
   return challenge(row);
 }

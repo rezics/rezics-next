@@ -27,6 +27,10 @@ CREATE INDEX auth_installation_owner ON public.auth_installation(account_id);
 CREATE TABLE public.auth_installation_session (
   session_id text PRIMARY KEY REFERENCES public.session(id) ON DELETE CASCADE,
   installation_id text NOT NULL,
+  vault_handoff uuid UNIQUE,
+  vault_deadline timestamptz,
+  CHECK ((vault_handoff IS NULL) = (vault_deadline IS NULL)),
+  CHECK (NOT temporary OR vault_handoff IS NULL),
   temporary boolean NOT NULL
 );
 CREATE INDEX auth_installation_sessions ON public.auth_installation_session(installation_id);
@@ -79,6 +83,7 @@ CREATE TABLE public.auth_device_challenge (
   label text NOT NULL,
   target jsonb,
   approved_by text,
+  vault_handoff uuid UNIQUE,
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   expires_at timestamptz NOT NULL DEFAULT statement_timestamp() + interval '5 minutes'
 );

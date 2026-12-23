@@ -25,6 +25,10 @@ Object.assign(process.env, {
   VAULT_SESSION_ORIGIN: sessionOrigin,
   VAULT_SESSION_SECRET: sessionKey,
 });
+const review = crypto.randomUUID(),
+  handoff = crypto.randomUUID(),
+  deadline = new Date(Date.now() + 60000).toISOString();
+let protectedLogin = false;
 let grant = '',
   nonce = '',
   live = true,
@@ -64,13 +68,26 @@ globalThis.fetch = Object.assign(
       }
       case sessionOrigin + '/internal/vault/session':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + sessionKey);
-        const sessionBody = (await req.json()) as { code?: string };
+        const sessionBody = (await req.json()) as { code?: string; review?: string };
         assert.deepEqual(
           sessionBody,
           sessionBody.code
-            ? { account, session: sid, code: 'ABCD0123EFFF', generation: grant }
+            ? {
+                account,
+                session: sid,
+                code: 'ABCD0123EFFF',
+                generation: grant,
+                ...(sessionBody.review ? { review } : {}),
+              }
             : { account, session: sid },
         );
+        if (protectedLogin && sessionBody.code) {
+          if (!sessionBody.review) return Response.json({ review }, { status: 202 });
+          return new Response(null, {
+            status: 204,
+            headers: { 'X-Vault-Handoff': handoff, 'X-Vault-Deadline': deadline },
+          });
+        }
         return new Response(null, { status: live ? 204 : 403 });
       case sync + '/v1/login/disconnect':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + relay);
@@ -83,7 +100,13 @@ globalThis.fetch = Object.assign(
         return grant ? Response.json({ generation: grant }) : new Response(null, { status: 403 });
       case sync + '/v1/login/approve':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + relay);
-        assert.deepEqual(await req.json(), { account, code: 'ABCD0123EFFF', generation: grant, session: sid });
+        assert.deepEqual(await req.json(), {
+          account,
+          code: 'ABCD0123EFFF',
+          generation: grant,
+          session: sid,
+          ...(protectedLogin ? { handoff, deadline } : {}),
+        });
         approvals++;
         return Response.json({ approved: true });
       default:
@@ -148,6 +171,27 @@ assert.equal((await visit('/auth/session', otherSession)).status, 403);
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
 assert.equal(approvals, 2);
 
+// A protected session cannot approve a code before the exact issuer review or replay the callback.
+protectedLogin = true;
+const protectedBrowser = cookie(await login());
+const protectedViewer = await (await visit('/auth/session', protectedBrowser)).json();
+const decision = await visit(
+  '/auth/vault',
+  protectedBrowser,
+  new URLSearchParams({ code: 'ABCD0123EFFF', csrf_token: protectedViewer.csrf }),
+);
+assert.equal(decision.headers.get('location'), issuer + '/vault-pair#' + review);
+assert.equal((await visit('/auth/vault/confirmed?review=' + crypto.randomUUID(), protectedBrowser)).status, 403);
+assert.equal(approvals, 2);
+assert.equal((await visit('/auth/vault/confirmed?review=' + review, protectedBrowser)).status, 200);
+assert.equal((await visit('/auth/vault/confirmed?review=' + review, protectedBrowser)).status, 403);
+assert.equal(approvals, 3);
+assert.equal(
+  (await visit('/auth/continue?review=' + handoff, protectedBrowser)).headers.get('location'),
+  '/#handoff=' + handoff,
+);
+protectedLogin = false;
+
 // Different native login, stale tab and explicit product sign-out all retire old forms.
 const fresh = cookie(await login());
 assert.equal((await visit('/auth/vault', fresh, body)).status, 403);
@@ -177,4 +221,4 @@ const expired = cookie(await login());
 live = false;
 assert.equal((await visit('/auth/session', expired)).status, 400);
 assert.equal((await login()).status, 400);
-assert.equal(approvals, 2);
+assert.equal(approvals, 3);

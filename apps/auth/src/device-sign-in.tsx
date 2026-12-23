@@ -31,6 +31,7 @@ function NewInstallation({
   isCurrent: () => boolean;
 }) {
   const [busy, setBusy] = useState(false);
+  const [vault, setVault] = useState(false);
   const [scan, setScan] = useState<{ review: string; scope: Scope; expiry: string } | null>(null);
   const code = useMemo(() => {
     if (!scan) return;
@@ -49,6 +50,7 @@ function NewInstallation({
         op: 'request',
         challenge,
         scope,
+        vault: vault && scope === 'account',
         enrollment,
       });
       if (!/^[0-9a-f-]{36}$/.test(result.review) || !Number.isFinite(Date.parse(result.expires_at))) throw new Error();
@@ -97,12 +99,26 @@ function NewInstallation({
           <div className="grid justify-items-center gap-3">
             <img src={code} width="236" height="236" className="max-w-full rounded-md" alt={m.auth_device_new()} />
             <p>{powers[scan.scope]()}</p>
+            {vault && scan.scope === 'account' && (
+              <p>After sign-in, continue in Vault on this device. Keep your phone nearby to verify the transfer.</p>
+            )}
             <p role="status">{m.auth_device_wait({ time: new Date(scan.expiry).toLocaleTimeString() })}</p>
           </div>
         ) : (
           <div className="grid gap-3">
+            {!choice.promotion && (
+              <label className="flex gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={vault}
+                  disabled={busy}
+                  onChange={(event) => setVault(event.target.checked)}
+                />
+                Also request Vault access with Account sign-in
+              </label>
+            )}
             {(['account', 'approver', 'temporary'] as const)
-              .filter((scope) => !choice.promotion || scope === 'approver')
+              .filter((scope) => (choice.promotion ? scope === 'approver' : !vault || scope === 'account'))
               .map((scope) => (
                 <Button
                   key={scope}
@@ -183,6 +199,7 @@ type Review = {
   time: string;
   options: PublicKeyCredentialRequestOptionsJSON;
   deny: PublicKeyCredentialRequestOptionsJSON;
+  vault?: PublicKeyCredentialRequestOptionsJSON;
 };
 export function ReviewDevice({ review }: { review: string }) {
   const [details, setDetails] = useState<Review | null>(null);
@@ -204,16 +221,26 @@ export function ReviewDevice({ review }: { review: string }) {
     });
     return () => controller.abort();
   }, [review]);
-  async function decide(decision: 'approve' | 'deny') {
+  async function decide(decision: 'approve' | 'deny' | 'vault') {
     if (!details || busy) return;
     setBusy(true);
     try {
       const proof = await signInstallation(details.account_id, 'review', review);
       const assertion = await startAuthentication({
-        optionsJSON: decision === 'approve' ? details.options : details.deny,
+        optionsJSON: decision === 'approve' ? details.options : decision === 'vault' ? details.vault! : details.deny,
       });
-      const result = await deviceRequest<{ done: boolean }>({ op: 'decide', review, decision, assertion, proof });
+      const result = await deviceRequest<{ done: boolean; handoff?: string }>({
+        op: 'decide',
+        review,
+        decision,
+        assertion,
+        proof,
+      });
       if (result.done !== true) throw new Error();
+      if (decision === 'vault' && result.handoff && /^[0-9a-f-]{36}$/.test(result.handoff)) {
+        location.assign('https://vault.rezics.com/auth/continue?review=' + result.handoff);
+        return;
+      }
       setMessage(decision === 'approve' ? m.auth_device_approved() : m.auth_device_denied());
     } catch {
       setMessage(m.auth_device_unavailable());
@@ -235,10 +262,19 @@ export function ReviewDevice({ review }: { review: string }) {
             <p>{new Date(details.time).toLocaleString()}</p>
             <p>{[details.client, ...details.scopes].join(' · ')}</p>
           </AuthNotice>
-          <p>{m.auth_device_no_vault()}</p>
+          <p>
+            {details.vault
+              ? 'This device also requested Vault. You can continue to Vault to verify its encryption key, or allow only the account sign-in.'
+              : m.auth_device_no_vault()}
+          </p>
           <AuthActions>
+            {details.vault && (
+              <Button disabled={busy} onClick={() => void decide('vault')}>
+                Approve sign-in and review Vault access
+              </Button>
+            )}
             <Button disabled={busy} onClick={() => void decide('approve')}>
-              {m.auth_device_allow()}
+              {details.vault ? 'Approve Account only' : m.auth_device_allow()}
             </Button>
             <Button disabled={busy} variant="outline" onClick={() => void decide('deny')}>
               {m.auth_device_deny()}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { DeviceRequest, State } from '@rezics/vault';
+import { comparisonCode, type DeviceRequest, type State } from '@rezics/vault';
 import { Refused } from '@rezics/vault/view';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -242,6 +242,113 @@ function DecisionPrompt({ decision, close }: { decision: Decision; close: () => 
           {title}
         </Button>
       </form>
+    </Prompt>
+  );
+}
+
+// Account sends only a correlation ID. Match against the current encrypted
+// profile's live inbox. The original session and a fresh local proof are both
+// required even when the user follows the link directly from the phone review.
+export function ContinueApproval({ state }: { state: State }) {
+  const [handoff, setHandoff] = useState(() => /^#handoff=([0-9a-f-]{36})$/.exec(location.hash)?.[1]);
+  const [expired, setExpired] = useState(false);
+  const [code, setCode] = useState<{ id: string; value: string }>();
+  const client = useClient();
+  const { pending, error, run } = useTask();
+  const request = handoff
+    ? state.recovery?.requests.find((r) => r.handoff === handoff && r.purpose === 'unlock')
+    : undefined;
+  useEffect(() => {
+    if (!handoff) return;
+    const timer = window.setTimeout(() => setExpired(true), 600000);
+    return () => window.clearTimeout(timer);
+  }, [handoff]);
+  useEffect(() => {
+    const { profileId: id, publicKey, signingKey } = state;
+    if (!request || !id || !publicKey || !signingKey) return;
+    let live = true;
+    void comparisonCode({ id, publicKey, signingKey }, request)
+      .then((value) => {
+        if (live) setCode({ id: request.id, value });
+      })
+      .catch(() => {
+        if (live) setExpired(true);
+      });
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(request.expires) - Date.now()));
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [request, state.profileId, state.publicKey, state.signingKey]);
+  if (!handoff) return null;
+  function close() {
+    if (location.hash === '#handoff=' + handoff) history.replaceState(null, '', location.pathname + location.search);
+    setHandoff(undefined);
+  }
+  const ready =
+    state.approvalByDevice &&
+    state.enrolled &&
+    state.recovery?.trusted.some((t) => t.id === state.enrolled && t.device === state.device);
+  return (
+    <Prompt
+      title="Continue your device sign-in"
+      description="Your Account sign-in was approved. Sharing Vault requires a separate device check."
+      close={close}
+    >
+      <div className="grid gap-3">
+        {expired ? (
+          <Failure message="The transfer expired. Start again on the new device." />
+        ) : !state.approvalByDevice || (state.recovery && !ready) ? (
+          <p>
+            This installation cannot approve with its device lock. Use another trusted device or your independent Vault
+            recovery code.
+          </p>
+        ) : request && ready && code?.id === request.id ? (
+          <>
+            <p>
+              Approve only if your new device shows this exact code. It will receive all synced vaults, without
+              permission to approve others.
+            </p>
+            <p dir="ltr" className="font-mono text-xl tracking-widest">
+              {code.value.match(/.{1,4}/g)?.join(' ')}
+            </p>
+            <Value label={text.deviceName} value={request.device} />
+            <Deadline expires={request.expires} />
+            <Button
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  await client.approveRequest(request.id, code.value, '', false);
+                  close();
+                })
+              }
+            >
+              Codes match · Approve Vault access
+            </Button>
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  await client.denyRequest(request.id);
+                  close();
+                })
+              }
+            >
+              {words.deny}
+            </Button>
+          </>
+        ) : (
+          <p role="status">
+            On the new device, open Vault with the account you just approved and connect this browser. Keep this screen
+            open while the device connects.
+          </p>
+        )}
+        <Failure message={error} />
+        <Button variant="ghost" disabled={pending} onClick={close}>
+          Close without sharing
+        </Button>
+      </div>
     </Prompt>
   );
 }

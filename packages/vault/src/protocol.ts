@@ -85,6 +85,7 @@ export type Device = { id: string; lastSeen: string; revoked: boolean; label: De
 export type KeyTransfer = { box: string; proof: string };
 export type Trust = { id: string; device: string; verifier: string; proof: string };
 export type DeviceRequest = {
+  handoff?: string | null;
   id: string;
   device: string;
   publicKey: string;
@@ -116,6 +117,7 @@ export const deviceContext = (profile: Keys, r: DeviceRequest, promote = false) 
     r.publicKey,
     r.expires,
     r.binding,
+    r.handoff ?? null,
     r.purpose,
     promote,
   ]);

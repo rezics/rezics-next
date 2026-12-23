@@ -73,7 +73,7 @@ const denied = () => new Response(null, { status: 403, headers });
 
 // One process. Restarts require sign-in again, never device re-enrollment.
 // Evict the oldest ephemeral records rather than retaining abandoned login attempts.
-type Login = { verifier: string; nonce: string; state: string; pair: boolean; manage: boolean };
+type Login = { verifier: string; nonce: string; state: string; pair: boolean; manage: boolean; handoff?: string };
 type Session = {
   account: string;
   csrf: string;
@@ -122,7 +122,7 @@ function rememberLogout(response: Response, value: boolean) {
   );
 }
 
-async function login(pair: boolean, choose: boolean, manage = false) {
+async function login(pair: boolean, choose: boolean, manage = false, handoff?: string) {
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
@@ -140,7 +140,7 @@ async function login(pair: boolean, choose: boolean, manage = false) {
     url.pathname = '/login';
     url.searchParams.set('prompt', 'select_account');
   }
-  return logins.set(redirect(url.href), { verifier, state, nonce, pair, manage });
+  return logins.set(redirect(url.href), { verifier, state, nonce, pair, manage, handoff });
 }
 
 function post(url: string, token: string, data: object) {
@@ -196,7 +196,15 @@ async function complete(request: Request, query: string) {
   if (!current) return accessPage(403, pending.pair);
   const session = { account, session: sid, generation: current, csrf: oidc.randomState() };
   const response = sessions.set(
-    redirect(pending.pair ? '/auth/vault' : pending.manage ? '/auth/account' : '/'),
+    redirect(
+      pending.handoff
+        ? '/#handoff=' + pending.handoff
+        : pending.pair
+          ? '/auth/vault'
+          : pending.manage
+            ? '/auth/account'
+            : '/',
+    ),
     session,
   );
   rememberLogout(response, false);
@@ -272,7 +280,10 @@ async function approve(request: Request, session: Session, values: URLSearchPara
         : redirect(confirmation);
     }
     if (decision.status !== 204) return decision.status === 403 ? denied() : accessPage(503, true);
+    const handoff = decision.headers.get('X-Vault-Handoff');
+    const deadline = decision.headers.get('X-Vault-Deadline');
     const response = await post(sync + '/v1/login/approve', pairingSecret, {
+      ...(handoff && deadline && review ? { handoff, deadline } : {}),
       ...approval(session),
       code,
     });
@@ -297,6 +308,11 @@ async function approve(request: Request, session: Session, values: URLSearchPara
 
 export async function handle(request: Request) {
   const { pathname: path, search, searchParams } = new URL(request.url);
+  if (path === '/auth/continue' && request.method === 'GET') {
+    const review = searchParams.get('review');
+    if (!review || !/^[0-9a-f-]{36}$/.test(review)) return denied();
+    return sessions.read(request) ? redirect('/#handoff=' + review) : login(false, false, false, review);
+  }
   const confirmed = path === '/auth/vault/confirmed';
   const pairing = path === '/auth/vault' || confirmed;
   const viewer = path === '/auth/session';

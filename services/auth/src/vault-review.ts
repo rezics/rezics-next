@@ -24,12 +24,28 @@ export async function reviewPairing(db: Pool, account: string, session: string, 
     .digest('base64url');
   if (review !== undefined) {
     if (typeof review !== 'string' || !/^[0-9a-f-]{36}$/.test(review)) return denied();
-    const result = await db.query(
-      `DELETE FROM auth_vault_review
-      WHERE session_id=$1 AND review=$2 AND fingerprint=$3 AND approved AND expires_at>clock_timestamp()`,
+    // Only a completed installation-bound review can carry the optional Account handoff.
+    // Consume both references in one statement. No caller-supplied correlation is accepted.
+    const result = await db.query<{ handoff: string | null; deadline: Date | null }>(
+      `WITH used AS (DELETE FROM auth_vault_review
+      WHERE session_id=$1 AND review=$2 AND fingerprint=$3 AND approved AND expires_at>clock_timestamp()
+      RETURNING session_id), existing AS MATERIALIZED (
+        SELECT s.session_id,s.vault_handoff,s.vault_deadline FROM auth_installation_session s
+        JOIN used USING(session_id) WHERE NOT s.temporary FOR UPDATE OF s
+      )
+      UPDATE auth_installation_session i SET vault_handoff=NULL,vault_deadline=NULL
+      FROM existing e WHERE e.session_id=i.session_id
+      RETURNING e.vault_handoff AS handoff,e.vault_deadline AS deadline`,
       [session, review, fingerprint],
     );
-    return result.rowCount === 1 ? ok() : denied();
+    const used = result.rows[0];
+    if (!used) return denied();
+    const response = ok();
+    if (used.handoff && used.deadline && used.deadline.getTime() > Date.now()) {
+      response.headers.set('X-Vault-Handoff', used.handoff);
+      response.headers.set('X-Vault-Deadline', used.deadline.toISOString());
+    }
+    return response;
   }
   const policy = await db.query('SELECT 1 FROM auth_device_policy WHERE account_id=$1', [account]);
   if (!policy.rowCount) return ok();

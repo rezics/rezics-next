@@ -25,6 +25,7 @@ import {
   type Assistance,
 } from './trusted';
 export * from './client';
+export { comparisonCode } from './trusted';
 export { Refused } from './sync';
 export { restorable } from './operations';
 

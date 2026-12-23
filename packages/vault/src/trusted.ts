@@ -13,7 +13,10 @@ import type { Disk } from './storage';
 import type { Platform } from './ports';
 import { Remote } from './sync';
 
-export async function comparisonCode(profile: Profile, request: DeviceRequest) {
+export async function comparisonCode(
+  profile: Pick<Profile, 'id' | 'signingKey' | 'publicKey'>,
+  request: DeviceRequest,
+) {
   // Bind the code typed on the approving device to the actual in-memory key,
   // both device and profile identities, and the server's immutable deadline.
   const value = new TextEncoder().encode(deviceContext(profile, request));

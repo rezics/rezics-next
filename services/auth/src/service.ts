@@ -827,8 +827,14 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 if (!session) throw new APIError('UNAUTHORIZED');
                 if (selected.installation) {
                   await database.query(
-                    'INSERT INTO auth_installation_session(session_id,installation_id,temporary) VALUES($1,$2,$3)',
-                    [session.id, selected.installation.id, selected.installation.temporary],
+                    'INSERT INTO auth_installation_session(session_id,installation_id,temporary,vault_handoff,vault_deadline) VALUES($1,$2,$3,$4,$5)',
+                    [
+                      session.id,
+                      selected.installation.id,
+                      selected.installation.temporary,
+                      selected.installation.handoff ?? null,
+                      selected.installation.deadline ?? null,
+                    ],
                   );
                 }
                 if (selected.opening) {

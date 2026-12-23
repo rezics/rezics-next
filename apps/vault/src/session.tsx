@@ -31,7 +31,7 @@ import { AuthenticatorPage } from './authenticator-page';
 import { liveFolder } from './folders';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
-import { WaitingForDevice } from './trusted';
+import { WaitingForDevice, ContinueApproval } from './trusted';
 import { recovery as words } from './messages';
 import { EmergencyNotice } from './emergency';
 import { group } from './model';
@@ -206,6 +206,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
             {automatic.attention}
           </Button>
         )}
+        {routing && !state.delegation && <ContinueApproval state={state} />}
         {state.passwordChange && <PasswordNotice state={state} />}
         {!!state.recovery?.requests.length && state.enrolled && (
           <Button
