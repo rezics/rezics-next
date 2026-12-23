@@ -117,8 +117,11 @@ export async function cancelRequest({ server, request }: Assistance) {
   await locked(server).request('/recovery/cancel', 'POST', { id: request.id });
 }
 export async function getApproval({ server, request, profile }: Assistance) {
-  const { delivery } = await server.request<{ delivery: DeviceDelivery | null }>('/recovery/request/' + request.id);
-  if (!delivery) return;
+  const delivery = await locked(server).request<DeviceDelivery>(
+    '/recovery/request/' + request.id + '/claim',
+    'POST',
+    {},
+  );
   const { authority, recipient } = delivery;
   if (authority.device === request.device || deviceContext(profile, request) !== deviceContext(profile, recipient))
     throw Error('The approval does not match this request.');
@@ -131,6 +134,7 @@ export async function receiveDevice(
   approval: DeviceDelivery,
   password: string | null,
   valid: () => boolean,
+  temporary: boolean,
 ) {
   const { profile, server, request } = help;
   const { authority, transfer } = approval;
@@ -151,7 +155,7 @@ export async function receiveDevice(
   if (!valid()) throw Error('Start recovery again.');
   await server.request('/recovery/request/' + request.id + '/complete', 'POST', {
     previous: profile.protectionId,
-    ...update,
+    ...(password === null ? { temporary } : update),
   });
   return { ...profile, ...update };
 }

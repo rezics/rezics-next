@@ -164,8 +164,8 @@ async function authorized<T>(
       session.delegated = true;
       identity.account = credentials.account;
     }
-    // Only the two session-bound calls that create or cancel a request can
-    // run while locked. Authority follows the handler, independently of URL spelling.
+    // Create, cancel and single-use claim can run while locked.
+    // These operations require the specific installation and session. Authority follows the handler, independently of URL spelling.
     if (request.method !== 'GET' && scope !== 'request') {
       const signature = request.headers.get('X-Vault-Proof');
       requireThat(signature && signature.length === 88, 403);
@@ -275,15 +275,16 @@ const app = new Elysia()
     ),
   )
   .get('/v1/recovery/request/:id', ({ request, params }) =>
-    recoveryCall(request, async (s, _, digest) => ({
-      delivery: await trusted.delivery(s, input.id(params.id), digest),
-    })),
+    recoveryCall(request, (s, _, digest) => trusted.ready(s, input.id(params.id), digest)),
+  )
+  .post('/v1/recovery/request/:id/claim', ({ request, params, body }) =>
+    authorized(request, (s, _, digest) => trusted.claim(s, input.id(params.id), digest), body, 'request'),
   )
   .delete('/v1/recovery/request/:id', ({ request, params }) =>
     recoveryCall(request, (s) => trusted.cancel(s, input.id(params.id))),
   )
   .put('/v1/recovery/request/:id', ({ request, params, body }) =>
-    recoveryCall(request, (s, i) => trusted.approve(s, i, input.id(params.id), body), body),
+    recoveryCall(request, (s, i, digest) => trusted.approve(s, i, input.id(params.id), body, digest), body),
   )
   .post('/v1/recovery/request/:id/complete', ({ request, params, body }) =>
     recoveryCall(request, (s, _, digest) => trusted.complete(s, input.id(params.id), digest, body), body),
@@ -436,6 +437,7 @@ async function start() {
     await lease.query(`
       TRUNCATE vault_sessions,vault_pairing,vault_recovery_requests;
       UPDATE vault_trust SET disabled=true,device_wrap=NULL;
+      UPDATE vault_devices SET can_approve=false;
       DELETE FROM vault_grants g USING vaults v WHERE g.vault=v.id AND g.recipient<>v.owner;
       DELETE FROM vault_objects WHERE touched IS NOT NULL;
       UPDATE vaults SET epoch=epoch+1 WHERE NOT destroyed;

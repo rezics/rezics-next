@@ -10,6 +10,7 @@ import {
   type Trust,
 } from '@rezics/vault/protocol';
 import { input } from './input.ts';
+import { requireApproval } from './access.ts';
 import { canApprove, requireThat, verifySignature, rewrap, type Session } from './store.ts';
 
 type RequestRow = Omit<DeviceRequest, 'expires'> & { expires: Date };
@@ -115,7 +116,7 @@ export async function ask(s: Session, digest: string, body: unknown) {
        FROM vault_profiles p JOIN vault_sessions t ON p.account=t.account
        WHERE p.id=$2 AND t.device=$3 AND t.digest=$4 AND t.issued>clock_timestamp()-interval '10 minutes'
        ON CONFLICT (profile,device) DO UPDATE SET id=EXCLUDED.id,public_key=EXCLUDED.public_key,
-       base=EXCLUDED.base,purpose=EXCLUDED.purpose,binding=EXCLUDED.binding,handoff=EXCLUDED.handoff,promote=false,expires=EXCLUDED.expires,session_digest=EXCLUDED.session_digest,authority=NULL,envelope=NULL,proof=NULL
+       base=EXCLUDED.base,purpose=EXCLUDED.purpose,binding=EXCLUDED.binding,handoff=EXCLUDED.handoff,promote=false,expires=EXCLUDED.expires,session_digest=EXCLUDED.session_digest,authority=NULL,authorizing_session=NULL,claimed_at=NULL,envelope=NULL,proof=NULL
        RETURNING ${fields}`,
     id,
     s.actor,
@@ -150,7 +151,7 @@ export async function cancel(s: Session, id: string, digest?: string) {
   return { ok: true };
 }
 
-export async function approve(s: Session, identity: Identity, id: string, body: unknown) {
+export async function approve(s: Session, identity: Identity, id: string, body: unknown, digest: string) {
   requireThat(await canApprove(s), 403);
   const { authority, box, proof, promote } = input.deviceApproval(body);
   const trust = await s.tx.first<Trust>(
@@ -170,22 +171,61 @@ export async function approve(s: Session, identity: Identity, id: string, body: 
   requireThat(row, 410);
   await verifySignature(trust.verifier, proof, approvalProof(deviceContext(identity, challenge(row), promote), box));
   await s.tx.rows(
-    'UPDATE vault_recovery_requests SET authority=$2,envelope=$3,proof=$4,promote=$5 WHERE id=$1',
+    'UPDATE vault_recovery_requests SET authority=$2,envelope=$3,proof=$4,promote=$5,authorizing_session=$6 WHERE id=$1',
     id,
     authority,
     box,
     proof,
     promote,
+    digest,
   );
   s.changed.add(s.actor);
   return { ok: true };
 }
 
-export async function delivery(s: Session, id: string, digest: string): Promise<DeviceDelivery | null> {
+export async function ready(s: Session, id: string, digest: string) {
+  const status = await s.tx.first<{ ready: boolean }>(
+    `SELECT r.authority IS NOT NULL AS ready FROM vault_recovery_requests r JOIN vault_profiles p ON r.profile=p.id
+     WHERE r.id=$1 AND r.profile=$2 AND r.device=$3 AND r.session_digest=$4 AND r.claimed_at IS NULL AND ${current}`,
+    id,
+    s.actor,
+    s.device,
+    digest,
+  );
+  requireThat(status, 410);
+  return status;
+}
+
+// Polling returns no key material. Only the reviewed, session-bound installation
+// can claim the encrypted envelope, exactly once. A lost response needs fresh review.
+export async function claim(s: Session, id: string, digest: string) {
+  const approved = await delivery(s, id, digest);
+  requireThat(approved, 409);
+  const consumed = await s.tx.first(
+    `UPDATE vault_recovery_requests SET claimed_at=clock_timestamp()
+     WHERE id=$1 AND profile=$2 AND device=$3 AND session_digest=$4 AND claimed_at IS NULL
+     AND expires>clock_timestamp() AND authority=$5 RETURNING id`,
+    id,
+    s.actor,
+    s.device,
+    digest,
+    approved.authority.id,
+  );
+  requireThat(consumed, 410);
+  return approved;
+}
+
+async function delivery(s: Session, id: string, digest: string): Promise<DeviceDelivery | null> {
   const row = await s.tx.first<
-    RequestRow & { promote: boolean; authority: string | null; envelope: string; proof: string }
+    RequestRow & {
+      authorizing_session: string;
+      promote: boolean;
+      authority: string | null;
+      envelope: string;
+      proof: string;
+    }
   >(
-    `SELECT ${fields},r.promote,r.authority,r.envelope,r.proof FROM vault_recovery_requests r JOIN vault_profiles p ON r.profile=p.id
+    `SELECT ${fields},r.promote,r.authority,r.authorizing_session,r.envelope,r.proof FROM vault_recovery_requests r JOIN vault_profiles p ON r.profile=p.id
       WHERE r.id=$1 AND r.profile=$2 AND r.device=$3 AND r.session_digest=$4 AND ${current}`,
     id,
     s.actor,
@@ -200,6 +240,18 @@ export async function delivery(s: Session, id: string, digest: string): Promise<
     row.authority,
   );
   requireThat(authority, 410);
+  const source = await s.tx.first<{ account: string; generation: string | null }>(
+    `
+    SELECT t.account,t.generation FROM vault_sessions t
+    JOIN vault_profiles p ON p.account=t.account JOIN vault_devices d ON d.profile=p.id AND d.id=t.device
+    WHERE t.digest=$1 AND t.device=$2 AND t.delegation IS NULL AND t.expires>clock_timestamp()
+      AND p.id=$3 AND t.installation=d.installation AND d.can_approve AND NOT d.revoked FOR SHARE OF t,d`,
+    row.authorizing_session,
+    authority.device,
+    s.actor,
+  );
+  requireThat(source, 410);
+  await requireApproval(source.account, source.generation);
   return {
     promote: row.promote,
     recipient: challenge(row),
@@ -218,7 +270,7 @@ export async function complete(s: Session, id: string, digest: string, body: unk
   requireThat(
     await s.tx.first(
       `DELETE FROM vault_recovery_requests WHERE id=$1 AND profile=$2 AND device=$3
-    AND session_digest=$4 AND authority IS NOT NULL AND expires>clock_timestamp() RETURNING id`,
+    AND session_digest=$4 AND claimed_at IS NOT NULL AND authority IS NOT NULL AND expires>clock_timestamp() RETURNING id`,
       id,
       s.actor,
       s.device,
@@ -226,14 +278,15 @@ export async function complete(s: Session, id: string, digest: string, body: unk
     ),
     410,
   );
-  if (approved.promote)
+  const unlock = approved.recipient.purpose === 'unlock' ? input.finishUnlock(body) : undefined;
+  if (approved.promote && !unlock?.temporary)
     await s.tx.rows(
       'UPDATE vault_devices SET can_approve=true WHERE profile=$1 AND id=$2 AND NOT revoked',
       s.actor,
       s.device,
     );
-  if (approved.recipient.purpose === 'unlock') {
-    const { previous } = input.finishUnlock(body);
+  if (unlock) {
+    const { previous } = unlock;
     requireThat(
       await s.tx.first(
         'SELECT 1 FROM vault_profiles WHERE id=$1 AND protection_id=$2 AND wrapped_key IS NULL',

@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS vault_recovery_requests (
     promote boolean NOT NULL DEFAULT false,
     expires timestamptz(3) NOT NULL DEFAULT clock_timestamp() + interval '10 minutes',
     authority uuid,
+    authorizing_session text REFERENCES vault_sessions(digest) ON DELETE CASCADE,
+    claimed_at timestamptz,
+    CHECK ((authority IS NULL) = (authorizing_session IS NULL)),
+    CHECK (authority IS NOT NULL OR claimed_at IS NULL),
     envelope text,
     proof text,
     FOREIGN KEY (profile,device) REFERENCES vault_devices,
@@ -47,6 +51,8 @@ CREATE TABLE IF NOT EXISTS vault_recovery_requests (
     UNIQUE (profile,device),
     CHECK ((authority IS NULL) = (envelope IS NULL) AND (envelope IS NULL) = (proof IS NULL))
 );
+CREATE INDEX IF NOT EXISTS vault_transfer_source ON vault_recovery_requests(authorizing_session);
+CREATE INDEX IF NOT EXISTS vault_transfer_target ON vault_recovery_requests(session_digest);
 CREATE INDEX IF NOT EXISTS vault_pairing_login ON vault_pairing (account, generation);
 CREATE INDEX IF NOT EXISTS vault_session_login ON vault_sessions (account, generation);
 CREATE INDEX IF NOT EXISTS vault_session_expiry ON vault_sessions (expires);

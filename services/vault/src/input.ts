@@ -154,7 +154,7 @@ export const input = {
   ),
   requestKey: validate(T.Object({ id: uuid, publicKey: key }, closed)),
   deviceApproval: validate(T.Object({ authority: uuid, box, proof: bytes(64), promote: T.Boolean() }, closed)),
-  finishUnlock: validate(T.Object({ previous: uuid }, closed)),
+  finishUnlock: validate(T.Object({ previous: uuid, temporary: T.Boolean() }, closed)),
   delegation: validate(T.Object({ box, proof: bytes(64) }, closed)),
   replacement: validate(
     T.Object({ previous: uuid, protectionId: uuid, wrappedKey: bytes(88), proof: bytes(64) }, closed),

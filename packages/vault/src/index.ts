@@ -954,7 +954,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
     async checkAssistance() {
       if (!assistance) throw Error('Start recovery again.');
-      return !!(await getApproval(assistance));
+      const { server, request } = assistance;
+      return (await server.request<{ ready: boolean }>('/recovery/request/' + request.id)).ready;
     },
     cancelAssistance() {
       const a = assistance;
@@ -981,7 +982,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       try {
         const delivery = await getApproval(a);
         if (!delivery) throw Error('Wait for approval on the other device.');
-        const profile = await receiveDevice(host, a, delivery, password, valid);
+        const profile = await receiveDevice(host, a, delivery, password, valid, once);
         if (!valid()) throw Error('Vault changed. Start again.');
         for (const r of before.replicas) await verifyDirectory(host, profile, r.directory);
         const next: Disk = { ...before, profile, account: a.account, server: a.server.server };

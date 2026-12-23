@@ -87,12 +87,27 @@ consent ends the pending request. Choose **Start again** in Vault for a new one.
 
 ## Recovery and delegated sessions
 
-An account password reset by email must keep the original account subject. The same mailbox on a
+Account recovery must keep the original account subject. The same mailbox on a
 new subject cannot retrieve the original Vault. Only a client with local key material can proceed.
 The service permits a newly paired account to start a ten-minute recovery request and cancel its
 own request. The approval is bound to the exact device, profile, deadline, ephemeral key and pairing
-session. A second, previously enrolled installation signs the encrypted delivery after a local
-passphrase check. A password change or device revocation invalidates conflicting deliveries.
+session. A second, previously enrolled installation signs the encrypted delivery after device
+verification or a separate approval passphrase. A protection change or device revocation invalidates
+conflicting deliveries. The status read returns only readiness. The signed installation request to
+`POST /v1/recovery/request/:id/claim` returns the envelope once. Claim and completion check the
+approver's live session and trust alongside the recipient's grant. A lost claim response requires a new
+review. A temporary decryption session cannot acquire approval rights through that transfer.
+
+For Enhanced and Advanced accounts the private issuer session check opens a five-minute review tied
+to this account, login, grant and exact code. The Account page shows the last four characters and
+requires a signature from the enrolled installation. Vault Web consumes the review with its original
+session before sending the approval to Sync. A shared-computer Account session cannot start this flow.
+
+When a new sign-in also requested Vault, the approver can continue into Vault on the same phone.
+Only the signed combined decision creates a correlation ID. The ID carries no authority. It follows
+one verified pairing and one request and expires by the original login deadline. The phone shows
+the comparison code derived from the exact ephemeral recipient. Sharing requires a matching code
+and fresh local verification. The Account-only decision leaves this link absent.
 
 A completed takeover uses the contact's own pairing flow. The optional delegation ID selects
 one live grant. Every request rechecks the contact, grant and owner device. On hosted Sync the
