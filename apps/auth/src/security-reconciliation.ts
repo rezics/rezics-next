@@ -251,7 +251,8 @@ const act = createServerFn({ method: 'POST' })
 // still use the same finite wait, cancellation and acknowledgement handling.
 export const securityTargetBrowserTransport = {
   read: (value: SecurityTarget, signal: AbortSignal) => readback({ data: value, signal }),
-  act: (value: SecurityTarget, signal: AbortSignal) => act({ data: value, signal }),
+  act: (value: SecurityTarget, signal: AbortSignal, headers: Record<string, string> = {}) =>
+    act({ data: value, signal, headers }),
 };
 
 export async function readSecurityTarget(value: SecurityTarget, signal?: AbortSignal): Promise<SecurityReadback> {
@@ -283,6 +284,7 @@ export async function readSecurityTarget(value: SecurityTarget, signal?: AbortSi
 export async function performSecurityAction(
   value: SecurityTarget,
   signal?: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<SecurityActionResult> {
-  return waitForSecurityAction((signal) => securityTargetBrowserTransport.act(value, signal), signal);
+  return waitForSecurityAction((signal) => securityTargetBrowserTransport.act(value, signal, headers), signal);
 }

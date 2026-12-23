@@ -618,6 +618,36 @@ credential; it does not create another session store or a long-term bearer
 credential. Key signin still passes all native session hooks, consent and epoch
 checks. Credential keys never join Auth's public signing JWKS.
 
+## Installation and approval
+
+[Account protection](../../docs/accounts.md#passwordless-accounts-and-device-approval) runs in the same native
+issuance transaction as passkey authentication. The session hook stops protected primary authentication
+before insertion and returns HTTP 202 with an opaque challenge and optional hardware options. The issuer
+stores a digest, the account, client and scopes, presented session, Access floor and policy generation.
+An attempt lasts five minutes. The owner lock serializes approval, consumption and revocation. Each account
+can have 16 pending attempts and 32 installations. The authenticator sweep also retires expired attempts.
+
+`POST /signin/installation` takes a JSON `op` and at most 64 KiB. `prove` checks a P-256 installation signature
+and any required hardware assertion. A known installation can finish immediately. A new one selects Account,
+Account with approval or temporary access in `request`. The QR carries a separate review identifier. A
+trusted browser signs that identifier to read details, then verifies a decision with a separate WebAuthn
+credential. `finish` requires the original challenge and target key signature. `cancel` and denial consume the
+attempt. Temporary sessions last at most ten minutes and cannot become approvers. Ordinary enrollment retains
+only public material. Approval credentials require user verification and a signed single-device assertion at
+enrollment and on every use.
+
+Security uses `status` to read the policy and this installation's powers. `confirm-options` and `confirm`
+bind approval to a session, action and payload. The exact mutation consumes the resulting
+`x-device-confirmation` within 60 seconds. Policy changes and device removal advance the native Access
+floor and retire sessions. Passwordless upgrade installs the recovery digest and approver only after a
+verified email, fresh passkey sign-in and another passkey assertion bound to the new installation and kit.
+
+Advanced enrollment accepts two distinct hardware models with full packed attestation. Deployment administrators
+populate `auth_security_key_trust` only with independently verified AAGUID and lowercase SHA-256 pairs for
+the exact DER batch attestation certificate of external, non-exportable, user-verifying security keys.
+An empty trust list disables enrollment. Every subsequent hardware proof checks current trust. Either key can
+sign in and approve a sensitive action alongside the approver proof. Recovery requires the registered spare.
+
 ## Passkeys and credential freshness
 
 Decision: admit discoverable authentication options at the plugin HTTP boundary using the pinned producer's
@@ -656,7 +686,7 @@ share the native `/signin` attempt budget. Errors use fixed codes.
 | Route                             | Contract                                                                                                                                                                                                                                                                |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /signin/passkey/options`    | `{}`; returns discoverable `PublicKeyCredentialRequestOptionsJSON`, including `userVerification: "required"` and no credential allow list, plus a ceremony cookie.                                                                                                      |
-| `POST /signin/passkey`            | `{ response, client_id, scope }` and ceremony cookie; verifies an assertion and returns the same session proof and cookie as `/signin`, with `amr: ["pop"]`. Access, epochs, consent, session binding and replacement of the presented session follow password sign-in. |
+| `POST /signin/passkey`            | `{ response, client_id, scope }` and ceremony cookie; verifies an assertion. Protected accounts continue with [installation proof](#installation-and-approval). Only completed sign-in returns the session proof and cookie. |
 | `POST /passkeys/register/options` | Session cookie and `{}`; returns `PublicKeyCredentialCreationOptionsJSON` plus a ceremony cookie.                                                                                                                                                                       |
 | `POST /passkeys/register`         | Session and ceremony cookies and `{ response, name? }`; verifies, stages, approves and applies `add-passkey`, returning 201 `{ id, name, created_at }`. Names contain 1–128 characters after trimming; absent names are null.                                           |
 | `GET /passkeys`                   | Session cookie; returns `{ passkeys: [{ id, name, created_at, last_used_at }] }` for this person only, limited to 32. `last_used_at` is null before the first sign-in.                                                                                                  |

@@ -39,6 +39,7 @@ const TOTP_PERIOD = 30;
 const expiryStatements = [
   { table: 'auth_authenticator_enrollment', key: 'account_id' },
   { table: 'auth_authenticator_challenge', key: 'challenge_hash' },
+  { table: 'auth_device_challenge', key: 'challenge_hash' },
 ].map(
   ({ table, key }) => `WITH candidates AS MATERIALIZED (
   SELECT ctid FROM ${table} WHERE expires_at<=statement_timestamp() ORDER BY expires_at,${key} LIMIT 2000

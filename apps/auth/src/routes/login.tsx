@@ -1,3 +1,4 @@
+import { ReviewDevice } from '../device-sign-in';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import { AuthButton as Button } from '../button';
@@ -55,6 +56,20 @@ export const Route = createFileRoute('/login')({
 });
 
 function LoginPage() {
+  const [review, setReview] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const match = /^#approve=([0-9a-f-]{36})$/.exec(location.hash);
+    if (match?.[1]) setReview(match[1]);
+  }, []);
+  if (review)
+    return (
+      <AuthPage heading={m.auth_device_new()}>
+        <ReviewDevice review={review} />
+      </AuthPage>
+    );
+  return <SignInPage />;
+}
+function SignInPage() {
   const { journey, records, dismiss } = useLoginJourney();
   const current = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -648,6 +663,36 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                     {message}
                   </ErrorAlert>
                 ) : null}
+                <section
+                  aria-label={m.auth_login_passkey()}
+                  aria-busy={passkeySupport === 'checking' || (pending && passkeyPending)}
+                  className="grid min-w-0 content-start gap-3 [&_button]:w-full"
+                >
+                  {pageData.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport) ? (
+                    <AuthActions>
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="lg"
+                        disabled={pending}
+                        aria-busy={passkeyPending}
+                        onClick={() => void submitPasskey()}
+                      >
+                        <KeyRound aria-hidden="true" />
+                        {m.auth_login_passkey()}
+                      </Button>
+                    </AuthActions>
+                  ) : null}
+                  {!pageData.methods.passkey ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {m.auth_login_passkey_method_unavailable()}
+                    </p>
+                  ) : passkeySupport === 'none' ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {m.auth_login_passkey_browser_unsupported()}
+                    </p>
+                  ) : null}
+                </section>
                 <PasswordSignInFields
                   email={{
                     ref: emailInput,
@@ -675,46 +720,22 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                   passwordError={passwordError}
                 />
                 <div className="-mt-3">{recoveryLink}</div>
-                <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 items-start gap-3">
                   <section
                     aria-label={m.auth_login_password()}
                     className="grid min-w-0 content-start gap-3 [&_button]:w-full"
                   >
                     <AuthActions>
-                      <Button type="submit" size="lg" disabled={pending} aria-busy={pending && !passkeyPending}>
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        size="lg"
+                        disabled={pending}
+                        aria-busy={pending && !passkeyPending}
+                      >
                         {m.auth_login_heading()}
                       </Button>
                     </AuthActions>
-                  </section>
-                  <section
-                    aria-label={m.auth_login_passkey()}
-                    aria-busy={passkeySupport === 'checking' || (pending && passkeyPending)}
-                    className="grid min-w-0 content-start gap-3 [&_button]:w-full"
-                  >
-                    {pageData.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport) ? (
-                      <AuthActions>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="lg"
-                          disabled={pending}
-                          aria-busy={passkeyPending}
-                          onClick={() => void submitPasskey()}
-                        >
-                          <KeyRound aria-hidden="true" />
-                          {m.auth_login_passkey()}
-                        </Button>
-                      </AuthActions>
-                    ) : null}
-                    {!pageData.methods.passkey ? (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        {m.auth_login_passkey_method_unavailable()}
-                      </p>
-                    ) : passkeySupport === 'none' ? (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        {m.auth_login_passkey_browser_unsupported()}
-                      </p>
-                    ) : null}
                   </section>
                 </div>
               </form>

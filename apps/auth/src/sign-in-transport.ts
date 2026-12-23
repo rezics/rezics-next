@@ -1,3 +1,4 @@
+import type { PendingLogin } from './device-sign-in';
 import {
   parseSignInError,
   parseSignInOptions,
@@ -32,9 +33,10 @@ async function receive<T>(
   parse: (v: unknown) => T | null,
   primary?: SignInChallenge['primary'],
   factorCompletion = false,
+  isCurrent: () => boolean = () => true,
 ): Promise<AuthPostResult<T> | ChallengeResponse> {
   try {
-    return await privateAuthRead<AuthPostResult<T> | ChallengeResponse>(async (signal) => {
+    const result = await privateAuthRead<AuthPostResult<T> | ChallengeResponse | PendingLogin>(async (signal) => {
       const response = await fetch(path, {
         method: 'POST',
         credentials: 'same-origin',
@@ -49,7 +51,9 @@ async function receive<T>(
         response.status === 200
           ? bytes
           : response.status === 202 && primary
-            ? challengeBytes
+            ? primary === 'pop'
+              ? 4096
+              : challengeBytes
             : signInResponseBytes.error,
         signal,
       );
@@ -57,6 +61,22 @@ async function receive<T>(
         const admitted = parse(value);
         if (admitted) return { ok: true, body: admitted };
       } else if (response.status === 202 && primary) {
+        if (
+          primary === 'pop' &&
+          value &&
+          typeof value === 'object' &&
+          'status' in value &&
+          value.status === 'installation_required' &&
+          'account_id' in value &&
+          typeof value.account_id === 'string' &&
+          value.account_id.length <= 1024 &&
+          'challenge' in value &&
+          typeof value.challenge === 'string' &&
+          /^[A-Za-z0-9_-]{43}$/.test(value.challenge) &&
+          'hardware' in value &&
+          (value.hardware === null || typeof value.hardware === 'object')
+        )
+          return value as PendingLogin;
         if (
           value &&
           typeof value === 'object' &&
@@ -97,6 +117,21 @@ async function receive<T>(
       }
       return { ok: false, status: 503, code: 'unavailable', retryAfter: null };
     });
+    if ('account_id' in result) {
+      const { finishDeviceLogin } = await import('./device-sign-in');
+      const proof = await finishDeviceLogin(result, isCurrent);
+      const admitted = parse(proof);
+      if (
+        !admitted ||
+        !proof ||
+        typeof proof !== 'object' ||
+        !('account_id' in proof) ||
+        proof.account_id !== result.account_id
+      )
+        return { ok: false, status: 401, code: 'authentication_denied', retryAfter: null };
+      return { ok: true, body: admitted };
+    }
+    return result;
   } catch {
     return { ok: false, status: 503, code: 'unavailable', retryAfter: null };
   }
@@ -107,10 +142,19 @@ export function submitSignIn(
   path: '/signin' | '/signin/passkey',
   body: unknown,
   profile: SignInProfile,
+  isCurrent?: () => boolean,
 ): Promise<SignInTransportResult> {
   const fixed = { client_id: profile.client_id, scope: [...profile.scope] };
   const primary = path === '/signin' ? 'pwd' : 'pop';
-  return receive(path, body, signInProofBytes(fixed), (value) => parseSignInProof(value, fixed, primary), primary);
+  return receive(
+    path,
+    body,
+    signInProofBytes(fixed),
+    (value) => parseSignInProof(value, fixed, primary),
+    primary,
+    false,
+    isCurrent,
+  );
 }
 
 export function submitSignInFactor(

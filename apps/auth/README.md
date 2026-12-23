@@ -295,7 +295,7 @@ A deliberate new authentication needs current advice; retained return never star
 step-up helpers retain their native preflight/readback and conservative possible-dispatch classification.
 
 The whole-call bound remains one bounded native page read per entry, retained return or deliberate read Retry,
-one password authentication or two passkey Auth calls (options plus response, with the existing four-minute options
+one password authentication or two primary passkey Auth calls (options plus response, with the existing four-minute options
 cache), and the existing native preflight/readback for operation confirmation. Local phase observation, dismissal,
 focus and return history add zero I/O, inventory scans, polling or speculative commands.
 
@@ -308,13 +308,13 @@ validation and the native handler does not return a navigation target. The page-
 same-origin hint for an already signed-in visitor; the native authorization route checks the session again on use.
 Recovery links to `/recovery`; sign-up preserves the login query.
 
-Where the browser has WebAuthn, the page also offers passkeys. `src/passkeys.ts` holds every WebAuthn call, using
+Where the browser has WebAuthn, login offers the passkey first. `src/passkeys.ts` starts the primary prompt using
 `@simplewebauthn/browser` and the shared bounded sign-in receiver. A "Sign in with a passkey" button asks `POST /signin/passkey/options`
 with `{}` for discoverable-credential options, prompts, and sends `{ response, client_id: "login", scope: [] }` to
-`POST /signin/passkey`, which answers like `/signin`; success resumes with `signInTarget`. Where the browser supports
+`POST /signin/passkey`, which can require [device approval](#account-protection). Success resumes with `signInTarget`. Where the browser supports
 conditional mediation, the email field carries `autocomplete="username webauthn"` and the same ceremony runs in the
 background so the browser can offer passkeys in autofill. Both start from one set of options, which the page shares for
-four minutes, so a sign-in is two Auth calls however it starts. A dismissed explicit prompt (`NotAllowedError`) gives an attached next step; replacing idle conditional mediation is silent. A definitive refusal shows a passkey-specific alert; an unconfirmed outcome offers
+four minutes, so the primary ceremony takes two Auth calls. A dismissed explicit prompt (`NotAllowedError`) gives an attached next step; replacing idle conditional mediation is silent. A definitive refusal shows a passkey-specific alert; an unconfirmed outcome offers
 current-session review. Without WebAuthn the page shows no passkey control and the email field keeps
 `autocomplete="username"`.
 
@@ -727,6 +727,20 @@ Looking at the page never clears the alert. A changed account or event history r
 response may mean the review was recorded. Reload to see the current state. Marking a history reviewed
 leaves the events available and has no effect on sessions, app connections or credentials.
 
+## Account protection
+
+A protected sign-in continues through [installation proof](../../services/auth/README.md#installation-and-approval)
+before navigation. IndexedDB holds a non-extractable per-account signing key. The second, device-bound
+WebAuthn approval credential requires a local user check. The QR goes to `/login#approve=<review-id>` and
+carries no session or sign-in secret. The approver compares the installation fingerprint, target, time and
+requested powers before allowing or declining. Approval grants no Vault access.
+
+The primary passkey request counts below cover Standard protection. Returning protected browsers add one
+proof request. New devices add a scope choice and one completion check every 2.5 seconds while the five-minute
+attempt remains pending. The approving browser makes two review requests and one decision. Security adds
+one status request and, for protected accounts, a recovery status read. Protected passkey and email mutations
+add two requests to confirm the exact action before the existing native write.
+
 ## Security
 
 Security opens with the current identity and a checkup. The checkup shows session and passkey counts only for
@@ -739,6 +753,7 @@ cached return do not repeat the initial focus jump.
 | Destination               | Task                                                        |
 | ------------------------- | ----------------------------------------------------------- |
 | `/security#checkup`       | Review sign-in methods, sessions and app access             |
+| `/security#account-protection` | Switch to passwordless sign-in, manage approvers and security keys |
 | `/security#email`         | Change sign-in and recovery email                           |
 | `/security#password`      | Add or change a password                                    |
 | `/security#authenticator` | Manage a phone authenticator and backup codes               |

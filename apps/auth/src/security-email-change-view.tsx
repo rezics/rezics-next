@@ -28,6 +28,7 @@ type Props = {
   stepUp: () => void;
   sessionEnded: (notice: string) => void;
   source?: EmailChangeTransport;
+  protectedAccount?: boolean;
   locale: string;
 };
 
@@ -101,7 +102,16 @@ function EmailProofForm({
   );
 }
 
-export function SecurityEmailChangeView({ target, disabled, begin, stepUp, sessionEnded, source, locale }: Props) {
+export function SecurityEmailChangeView({
+  target,
+  disabled,
+  begin,
+  stepUp,
+  sessionEnded,
+  source,
+  locale,
+  protectedAccount,
+}: Props) {
   const [state, setState] = useState<EmailChangeResult | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -147,7 +157,7 @@ export function SecurityEmailChangeView({ target, disabled, begin, stepUp, sessi
     setBusy(true);
     setReview(null);
     setMessage('');
-    const result = await performEmailChange(request, held.signal, source);
+    const result = await performEmailChange(request, held.signal, source, protectedAccount);
     if (!held.isCurrent() || held.signal.aborted) return;
     sending.current = false;
     setBusy(false);
