@@ -1,0 +1,82 @@
+diff --git a/extensions/browser/management_policy.cc b/extensions/browser/management_policy.cc
+--- a/extensions/browser/management_policy.cc
++++ b/extensions/browser/management_policy.cc
+@@ -6,6 +6,7 @@
+
+ #include "base/barrier_callback.h"
+ #include "base/logging.h"
++#include "extensions/common/constants.h"
+
+ namespace extensions {
+
+@@ -234,6 +235,12 @@
+
+ bool ManagementPolicy::HasEnterpriseForcedAccess(
+     const extensions::Extension& extension) const {
++  // The two built-in REZICS actions are not removable, but their page
++  // access is subject to both user and administrator site restrictions.
++  if (extension.location() == mojom::ManifestLocation::kComponent &&
++      extension_misc::IsRezicsClient(extension.id())) {
++    return false;
++  }
+   return !UserMayModifySettings(&extension, nullptr) ||
+          MustRemainInstalled(&extension, nullptr);
+ }
+diff --git a/chrome/browser/ui/toolbar/toolbar_actions_model.cc b/chrome/browser/ui/toolbar/toolbar_actions_model.cc
+--- a/chrome/browser/ui/toolbar/toolbar_actions_model.cc
++++ b/chrome/browser/ui/toolbar/toolbar_actions_model.cc
+@@ -453,11 +453,6 @@
+ bool ToolbarActionsModel::IsPolicyBlockedHost(const GURL& url) const {
+   extensions::ManagementPolicy* policy =
+       extensions::ExtensionSystem::Get(profile_)->management_policy();
+-  auto is_enterprise_extension =
+-      [policy](const extensions::Extension& extension) {
+-        return !policy->UserMayModifySettings(&extension, nullptr) ||
+-               policy->MustRemainInstalled(&extension, nullptr);
+-      };
+
+   // `url` is NOT a policy-blockedsite when there are no extensions installed.
+   if (action_ids().empty()) {
+@@ -468,7 +463,7 @@
+     // Skip enterprise extensions since they could still access policy-blocked
+     // sites.
+     const extensions::Extension* extension = GetExtensionById(action_id);
+-    if (is_enterprise_extension(*extension)) {
++    if (policy->HasEnterpriseForcedAccess(*extension)) {
+       continue;
+     }
+
+diff --git a/chrome/browser/ui/extensions/extensions_menu_view_model.cc b/chrome/browser/ui/extensions/extensions_menu_view_model.cc
+--- a/chrome/browser/ui/extensions/extensions_menu_view_model.cc
++++ b/chrome/browser/ui/extensions/extensions_menu_view_model.cc
+@@ -128,6 +128,11 @@
+
+   // The extension wants site access if it at least wants "on click" access.
+   auto* permissions_manager = PermissionsManager::Get(&profile);
++  // The site-wide block applies to bundled actions. A separate per-action
++  // control must not try to withhold a component's fixed permissions.
++  if (!permissions_manager->CanAffectExtension(extension)) {
++    return false;
++  }
+   bool extension_wants_access = permissions_manager->CanUserSelectSiteAccess(
+       extension, url, PermissionsManager::UserSiteAccess::kOnClick);
+   if (!extension_wants_access) {
+diff --git a/extensions/common/extension_features.cc b/extensions/common/extension_features.cc
+--- a/extensions/common/extension_features.cc
++++ b/extensions/common/extension_features.cc
+@@ -178,13 +178,8 @@
+
+ BASE_FEATURE(kExtensionTabContextMenu, base::FEATURE_ENABLED_BY_DEFAULT);
+
+-BASE_FEATURE(kExtensionsMenuAccessControl,
+-#if BUILDFLAG(IS_ANDROID)
+-             base::FEATURE_ENABLED_BY_DEFAULT
+-#else
+-             base::FEATURE_DISABLED_BY_DEFAULT
+-#endif
+-);
++// Keep the per-site extension switch available on desktop and Android.
++BASE_FEATURE(kExtensionsMenuAccessControl, base::FEATURE_ENABLED_BY_DEFAULT);
+
+ BASE_FEATURE(kExtensionsMenuAccessControlWithPermittedSites,
+              "ExtensionsMenuAccessControlWithPermittedSitesName",
