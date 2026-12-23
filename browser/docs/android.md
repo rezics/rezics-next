@@ -120,7 +120,11 @@ The command checks the receipt, package, ABI, version and emulator before instal
 It leaves an existing installation alone. It opens the browser once. Handle prompts
 on the device yourself. The check runs for up to 90 seconds after a successful
 Activity Manager start. It looks for **Pin site** and **Add server** in the browser's
-accessibility tree. The browser stays installed for inspection. Use another clean image
+accessibility tree. When only a Web View and the REZICS menu are visible, the check
+temporarily forwards the emulator's debugging socket to a local port. It reads the
+package, version and list of tabs. Only the single new tab with Workspace's initial
+title **New tab · Personal** qualifies. It closes the forward without attaching to a
+page or saving tab metadata. The browser stays installed for inspection. Use another clean image
 for the next fresh launch. Check upgrades and saved data separately.
 
 On a trusted builder, add `--report` to send only the typed outcome and build identifiers

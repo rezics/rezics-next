@@ -1,6 +1,8 @@
 """Install a trusted local APK on a disposable Android emulator and verify Workspace."""
 
 import argparse
+import http.client
+import json
 import os
 from pathlib import Path
 import re
@@ -58,7 +60,46 @@ def screen(xml):
         return "tab-crash"
     if "Pin site" in labels and "Add server" in labels:
         return "ready"
+    if "Web View" in labels and "REZICS Browser menu" in labels:
+        return "web-view"
     return None
+
+
+def workspace_tab(adb, tag):
+    # Android sometimes exposes only the renderer surface to UI Automator.
+    # Read target metadata on the disposable device without attaching to a page.
+    port = run(*adb, "forward", "tcp:0", "localabstract:chrome_devtools_remote")
+    if not port.isdecimal() or not 0 < int(port) < 65536:
+        raise RuntimeError("ADB did not allocate a local port")
+
+    def metadata(path):
+        connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=3)
+        try:
+            connection.request("GET", path)
+            reply = connection.getresponse()
+            limit = 512 * 1024
+            body = reply.read(limit + 1)
+            if reply.status != 200 or len(body) > limit:
+                return None
+            return json.loads(body)
+        finally:
+            connection.close()
+
+    try:
+        version = metadata("/json/version")
+        if (not isinstance(version, dict) or version.get("Android-Package") != PACKAGE
+                or version.get("Browser") != f"Chrome/{tag}"):
+            return False
+        targets = metadata("/json/list")
+        if not isinstance(targets, list) or not all(isinstance(t, dict) for t in targets):
+            return False
+        pages = [t for t in targets if t.get("type") == "page"]
+        return (len(pages) == 1 and pages[0].get("url") == "chrome://newtab/"
+                and pages[0].get("title") == "New tab · Personal")
+    except (OSError, http.client.HTTPException, ValueError):
+        return False
+    finally:
+        run(*adb, "forward", "--remove", f"tcp:{port}")
 
 
 def crashes(adb):
@@ -71,7 +112,7 @@ def crashes(adb):
     ))
 
 
-def launch(adb):
+def launch(adb, tag):
     before = crashes(adb)
     started = run(*adb, "shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
                   "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE, timeout=120)
@@ -86,7 +127,14 @@ def launch(adb):
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         # /dev/tty needs a terminal even when the builder is non-interactive.
-        state = screen(run(*adb, "shell", "-tt", "uiautomator", "dump", "/dev/tty"))
+        try:
+            state = screen(run(*adb, "shell", "-tt", "uiautomator", "dump", "/dev/tty"))
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 137:
+                raise
+            state = None
+        if state == "web-view":
+            state = "ready" if workspace_tab(adb, tag) else None
         if crashes(adb) - before:
             return "app-crash"
         if state:
@@ -122,7 +170,7 @@ def main():
         parser.error("Use a clean emulator without Chromium command-line overrides")
     if "Success" not in run(*adb, "install", apk, timeout=240).splitlines():
         raise RuntimeError("APK installation failed")
-    outcome = launch(adb)
+    outcome = launch(adb, data["tag"])
     print(f"Android {cpu} {data['tag']} {outcome}", flush=True)
     if args.report:
         dispatch(gh, os.environ.copy(), {**data, "outcome": outcome})
