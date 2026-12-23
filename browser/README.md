@@ -17,6 +17,14 @@ Vault is the only bundled client that requests temporary access to the active pa
 The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords and
 autofill for the remaining browser settings, including payment methods and addresses.
 Opening Vault from Settings, the profile menu or Workspace grants no page access.
+Open **Extensions** on a regular website to control access for that site. Turning
+off **Allow extensions** blocks Vault from inspecting or filling a login and
+Workspace from reading the document. The managers remain available. Reload if
+prompted. Turning access back on does not select a login or approve a disclosure.
+The [menu](patches/011-extension-site-controls.patch) treats the bundled actions as
+subject to site controls even though they cannot be uninstalled. Administrator
+restrictions and privileged pages keep their Chromium rules.
+
 For release checks, try a blocked site, revoke an optional Workspace grant and confirm
 the results after a restart. Check that Incognito shows neither bundled action nor page.
 

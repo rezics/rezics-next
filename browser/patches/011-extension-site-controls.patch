@@ -61,6 +61,21 @@ diff --git a/chrome/browser/ui/extensions/extensions_menu_view_model.cc b/chrome
    bool extension_wants_access = permissions_manager->CanUserSelectSiteAccess(
        extension, url, PermissionsManager::UserSiteAccess::kOnClick);
    if (!extension_wants_access) {
+@@ -298,6 +303,14 @@
+       site_interaction);
+   site_permissions_button_state.text = GetSitePermissionsButtonText(
+       extension, profile, web_contents, site_interaction);
++  // A static label must not invite the user to change a fixed permission.
++  if (!is_enterprise &&
++      site_permissions_button_state.status ==
++          ExtensionsMenuViewModel::ControlState::Status::kDisabled) {
++    site_permissions_button_state.accessible_name =
++        site_permissions_button_state.text;
++    return site_permissions_button_state;
++  }
+   site_permissions_button_state.accessible_name =
+       GetSitePermissionsButtonAccName(is_enterprise, site_interaction,
+                                       site_permissions_button_state.text);
 diff --git a/extensions/common/extension_features.cc b/extensions/common/extension_features.cc
 --- a/extensions/common/extension_features.cc
 +++ b/extensions/common/extension_features.cc

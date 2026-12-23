@@ -10,7 +10,8 @@ import { Prompt, useClient } from './ui';
 type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
 type Request = Target | string | undefined;
 const changed = 'The page changed or the request expired. Open Vault again from the login page.';
-const unsupported = 'To fill a login, open Vault from a secure HTTPS page after it finishes loading.';
+const unsupported =
+  'Vault cannot access this page. Check that the HTTPS page has loaded and that extensions are allowed on this site, then open Vault again.';
 const noForm = 'Vault could not find a single supported login form. Check the page and enter your login manually.';
 
 let request: Request;
