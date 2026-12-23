@@ -81,6 +81,7 @@ type Session = {
   session: string;
   closing?: boolean;
   approval?: Promise<Response>;
+  pending?: { review: string; code: string };
 };
 function records<T>(name: string, seconds: number) {
   const values = new Map<string, { expires: number; data: T }>();
@@ -247,7 +248,7 @@ async function submit(request: Request, session: Session, path: string, resumePa
   }
 }
 
-async function approve(request: Request, session: Session, values: URLSearchParams) {
+async function approve(request: Request, session: Session, values: URLSearchParams, review?: string) {
   const page = (outcome: Parameters<typeof pairingPage>[0]['outcome']) =>
     pairingPage({ account: session.account, csrf: session.csrf, origin: sync, outcome });
   const raw = values.get('code') ?? '';
@@ -255,6 +256,22 @@ async function approve(request: Request, session: Session, values: URLSearchPara
     return page({ status: 400, error: 'Enter the 12 characters shown in Vault.' });
   const code = raw.replace(/[ -]/g, '').toUpperCase();
   try {
+    const decision = await post(sessionOrigin + '/internal/vault/session', sessionSecret, {
+      ...approval(session),
+      code,
+      review,
+    });
+    if (session.closing || sessions.read(request) !== session) return denied();
+    if (decision.status === 202 && !review) {
+      const result = (await decision.json()) as { review: string };
+      if (!/^[0-9a-f-]{36}$/.test(result.review)) return denied();
+      session.pending = { review: result.review, code };
+      const confirmation = issuer + '/vault-pair#' + result.review;
+      return request.headers.get('accept') === 'application/json'
+        ? Response.json({ confirmation }, { status: 202, headers })
+        : redirect(confirmation);
+    }
+    if (decision.status !== 204) return decision.status === 403 ? denied() : accessPage(503, true);
     const response = await post(sync + '/v1/login/approve', pairingSecret, {
       ...approval(session),
       code,
@@ -280,7 +297,8 @@ async function approve(request: Request, session: Session, values: URLSearchPara
 
 export async function handle(request: Request) {
   const { pathname: path, search, searchParams } = new URL(request.url);
-  const pairing = path === '/auth/vault';
+  const confirmed = path === '/auth/vault/confirmed';
+  const pairing = path === '/auth/vault' || confirmed;
   const viewer = path === '/auth/session';
   const choose = path === '/auth/switch';
   const account = path === '/auth/account';
@@ -301,6 +319,7 @@ export async function handle(request: Request) {
     return new Response(null, { status: 404 });
   const session = sessions.read(request);
   if (!session) {
+    if (confirmed) return denied();
     if (request.method === 'POST') return accessPage(400);
     if (choose) return login(resumePair, true);
     if (!shell && !pairing && !account) return denied();
@@ -321,6 +340,18 @@ export async function handle(request: Request) {
   if (account || choose) return accountPage(issuer, session, resumePair);
   // Never embed account-specific tokens in the offline shell or service worker cache.
   if (viewer) return Response.json({ account: session.account, csrf: session.csrf }, { headers });
+  if (confirmed) {
+    const pending = session.pending;
+    if (request.method !== 'GET' || !pending || session.approval || searchParams.get('review') !== pending.review)
+      return denied();
+    session.pending = undefined;
+    session.approval = approve(request, session, new URLSearchParams({ code: pending.code }), pending.review);
+    try {
+      return await session.approval;
+    } finally {
+      session.approval = undefined;
+    }
+  }
   if (pairing) {
     if (request.method === 'POST') return submit(request, session, path, false);
     return pairingPage({ account: session.account, csrf: session.csrf, origin: sync, outcome: 'form' });

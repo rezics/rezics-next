@@ -1,3 +1,4 @@
+import { confirmPairing, reviewPairing } from './vault-review.ts';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
   LAUNCHER_DEVICE_SCOPES,
@@ -3379,6 +3380,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const protocol = await website.handler(request, deadline);
         if (protocol) return protocol;
         if (url.origin !== options.issuer || (url.search && !inventoryRead && !consentRead)) throw new Denied(400);
+        if (url.pathname === '/vault-pair' && request.method === 'POST') {
+          if (
+            request.headers.get('origin') !== options.issuer ||
+            request.headers.has('authorization') ||
+            request.headers.get('sec-fetch-site') === 'cross-site'
+          )
+            throw new Denied(403);
+          const human = await sessionProof(request.headers);
+          const session = proofSources.get(human)!.id;
+          if (!(await website.vaultSession(human.account_id, session))) throw new Denied(403);
+          return await confirmPairing(database, human.account_id, session, await bodyOf(request));
+        }
         if (url.pathname === '/internal/vault/session') {
           const key = options.vaultSessionSecret;
           if (request.method !== 'POST' || !key || !options.installedWebClients?.vault) throw new Denied(404);
@@ -3392,8 +3405,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           )
             throw new Denied(401);
           const body = await bodyOf(request);
-          fields(body, ['account', 'session']);
-          if (!(await website.vaultSession(text(body.account), text(body.session)))) throw new Denied(403);
+          fields(body, ['account', 'session', 'code', 'generation', 'review']);
+          const account = text(body.account),
+            session = text(body.session);
+          if (!(await website.vaultSession(account, session))) throw new Denied(403);
+          if (body.code !== undefined) return await reviewPairing(database, account, session, body);
           return new Response(null, { status: 204, headers: { 'cache-control': 'private, no-store' } });
         }
         if (identityRead || activityRead || activityReview || exportRead) {

@@ -6,6 +6,7 @@ export const authUiPagePaths = new Set([
   '/signup',
   '/consent',
   '/device',
+  '/vault-pair',
   '/developers',
   '/apps',
   '/activity',

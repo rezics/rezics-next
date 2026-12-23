@@ -64,7 +64,13 @@ globalThis.fetch = Object.assign(
       }
       case sessionOrigin + '/internal/vault/session':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + sessionKey);
-        assert.deepEqual(await req.json(), { account, session: sid });
+        const sessionBody = (await req.json()) as { code?: string };
+        assert.deepEqual(
+          sessionBody,
+          sessionBody.code
+            ? { account, session: sid, code: 'ABCD0123EFFF', generation: grant }
+            : { account, session: sid },
+        );
         return new Response(null, { status: live ? 204 : 403 });
       case sync + '/v1/login/disconnect':
         assert.equal(req.headers.get('authorization'), 'Bearer ' + relay);

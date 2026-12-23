@@ -28,6 +28,11 @@ async function connectBrowser(viewer: Viewer, code: string) {
     signal: AbortSignal.timeout(10000),
   });
   if (response.status === 400 || response.status === 403) throw Error(text.sessionChanged);
+  if (response.status === 202) {
+    const url = trustedUrl((await response.json()).confirmation);
+    if (new URL(url).pathname !== '/vault-pair') throw Error(text.connectFailed);
+    return url;
+  }
   if (!response.ok || (await response.json()).approved !== true) throw Error(text.connectFailed);
 }
 
@@ -183,7 +188,10 @@ function Approval({
         </p>
       </div>
       <p>
-        {text.pairingInstructions} <strong dir="ltr">{new URL(request.url).origin}</strong>. {text.pairingReturn}
+        {new URL(request.url).pathname === '/vault-pair'
+          ? 'Confirm the last four characters in your REZICS Account at'
+          : text.pairingInstructions}{' '}
+        <strong dir="ltr">{new URL(request.url).origin}</strong>. {text.pairingReturn}
       </p>
       <Button
         className="ui-control"
@@ -341,7 +349,11 @@ export function SignIn({
                   throw Error(text.invalidUrl);
                 if (hosted && viewer && challenge.url === location.origin + '/auth/vault') {
                   // Only approve the challenge we just requested from the configured Sync origin.
-                  await connectBrowser(viewer, challenge.code);
+                  const url = await connectBrowser(viewer, challenge.code);
+                  if (url) {
+                    setRequest({ code: challenge.code, url, expires: Date.now() + 5 * 60 * 1000 });
+                    return;
+                  }
                   const result = await client.finishLogin();
                   if (result === 'password') setConfirm(true);
                   if (result === 'connected') done();

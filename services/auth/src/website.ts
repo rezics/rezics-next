@@ -251,6 +251,19 @@ export function websiteRoutes(input: {
       !isInteractiveAuthenticationMethods(session.authMethods.split(' '))
     )
       deny('invalid_grant');
+    const protectedSession = await database.query<{ temporary: boolean | null }>(
+      `
+      SELECT s.temporary FROM auth_device_policy p LEFT JOIN auth_installation_session s ON s.session_id=$2
+      WHERE p.account_id=$1`,
+      [session.userId, session.id],
+    );
+    const device = protectedSession.rows[0];
+    if (
+      device &&
+      (device.temporary === null ||
+        (device.temporary && (clientId === VAULT_WEB_CLIENT_ID || scopes.includes('offline_access'))))
+    )
+      deny('invalid_grant');
     const registered = await client(clientId);
     if (scopes.some((scope) => !registered.scopes.includes(scope))) deny('invalid_scope');
     // The existing first-party consent projection is also the reduction index.
@@ -885,6 +898,14 @@ export function websiteRoutes(input: {
             // A revoked family is final; refuse before any native issuance work.
             if (!(await familyActive(record.authorizationCodeId))) deny('invalid_grant');
             sessionId = record.sessionId;
+            if (
+              (
+                await database.query('SELECT 1 FROM auth_installation_session WHERE session_id=$1 AND temporary', [
+                  sessionId,
+                ])
+              ).rowCount
+            )
+              deny('invalid_grant');
             scopes = fields.has('scope') ? fields.get('scope')!.split(' ') : record.scopes;
             if (scopes.some((scope) => !record.scopes.includes(scope))) deny('invalid_scope');
             family = record.authorizationCodeId;
