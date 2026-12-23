@@ -7,6 +7,9 @@ exercise only the permissions they hold. Operators can open product capabilities
 
 ## Done when
 
+- A human can register, sign in, authorize devices and recover without a password under the
+  [selected protection policy](../accounts.md#passwordless-accounts-and-device-approval).
+
 - A person can check their security, manage connections and download selected private data. An app owner
   can register a test client, request publication and retire it. An independent user can approve, decline
   or disconnect [Sign in with REZICS](../accounts.md#sign-in-with-rezics) without granting private API access.

@@ -327,6 +327,60 @@ The credential contract includes passwords, passkeys, TOTP with backup codes and
 `private_key_jwt`, available to either kind of actor. Passkeys currently require a human's own account and verified
 user presence and verification for `rp.id = rezics.com`. [Passkeys and credential freshness][auth-passkeys]
 
+### Passwordless accounts and device approval
+
+Make a discoverable passkey the first choice for a human account. Verify the contact address and
+bind the pending registration, handle, account ID, first installation and WebAuthn ceremony together.
+Keep signup admission and expiry. Verify user presence and verification at the Account issuer, then
+exercise the new passkey before activation. Never generate a placeholder password. An existing owner
+can switch after fresh authentication, a successful passkey sign-in, approval enrollment and verification
+of the independent recovery plan. Retire the password, obsolete challenges, old sessions and refresh
+authority through Access. Keep a working interactive credential and recovery path on every change.
+An account's only bootstrap credential must be usable outside its own [Vault](vault.md#device-unlock).
+
+| Protection | Returning sign-in | New installation | Security changes |
+| --- | --- | --- | --- |
+| Standard | Password or verified passkey, plus any configured phone factor | Same, with optional approval | Fresh verification under the current policy |
+| Enhanced (default for new passwordless accounts) | Verified passkey and the enrolled installation's signature | Verified passkey and explicit confirmation from an existing approver | Fresh, action-specific approver confirmation |
+| Advanced | Verified primary passkey and a separate external security key | Both proofs and existing device approval | Fresh hardware and approver confirmation |
+
+An installation may use Account alone, also hold a Vault key, or be explicitly authorized to approve
+another device. Show these permissions separately. Only the initial protected registration or upgrade
+can bootstrap the first approver. Later enrollment requires an existing approver's authorization of
+the exact key and scope. Losing the last device does not reopen bootstrap. Keep installation signing,
+interactive approval and Vault decryption keys separate. Never synchronize approval keys, even when
+the primary passkey syncs. Require a fresh local user check on approval. Hardware assurance requires
+verified provenance, non-exportability and user verification. A credential ID, backup flag or client
+claim alone cannot establish this. Require a spare hardware key before enabling Advanced protection.
+
+After primary verification hold the attempt without issuing any session, OAuth code or refresh grant.
+A returning installation proves possession silently where supported. Otherwise show a QR code for a
+trusted phone to scan. Show the target, time and requested powers before biometric or device-lock
+confirmation. Allow denial and cancellation. Bind the one-use challenge to the pending sign-in,
+issuer, subject, client, installation public key, current authorization generation and exact action.
+Expire within ten minutes. A shared computer gets an optional temporary Account-only session without
+long-lived renewal or enrollment. A combined [Vault transfer](vault.md#device-unlock) requires its own
+proof even when presented in one review. An Account-only decision cannot release a Vault key.
+
+Require the current policy for adding or retiring credentials, changing recovery details, promoting
+devices and relaxing protection. No OTP, backup code or email reset can replace enhanced or advanced
+approval. Revoke a lost device's authority, sessions, pending deliveries and future sync together.
+Show remaining approvers and warn that previously decrypted copies cannot be recalled.
+
+Bind public-client access and refresh tokens to proof of possession under [DPoP](https://www.rfc-editor.org/rfc/rfc9449).
+Use short-lived browser cookies with [device-bound renewal](https://developer.chrome.com/docs/web-platform/device-bound-session-credentials)
+where available. Always require independent installation evidence for protected enrollment, pairing
+and sensitive actions. A copied cookie must not enroll its own replacement key.
+
+Prefer another approver for recovery. After total device loss, require the separately saved Account
+recovery key, proof of the previously verified mailbox and a 72-hour hold. Notify the old channels
+and let the owner cancel. Unverified requests cannot lock out the owner. Advanced recovery requires
+the independent recovery proof and registered spare hardware key with no email substitution. Recheck
+the pending authorization and apply the Access fence before replacing credentials. Enroll a fresh
+passkey and approver, retire prior sessions and approvals and rotate recovery material. Preserve the
+original subject. Never set a password implicitly or supply a Vault key. Explain permanent loss if
+no recovery route remains. Keep secrets out of logs, analytics, URLs and public profile data.
+
 ### Phone authenticator and backup codes
 
 Auth keeps one verified authenticator and at most one pending setup per account. The service requires an exact direct
@@ -372,7 +426,7 @@ The base's [credential effects][credential-effects] enforce a 600-second own-hum
 implemented in the [request contract][request-access], and [Auth][auth-service] currently records passkeys as
 `pop` instead of `hwk`. See [Kernel claim and verification contract][auth-claims].
 
-Human recovery uses Better Auth's verified recovery token, a bound single-use proof and the Access-first barrier;
+Password-based human recovery uses Better Auth's verified recovery token, a bound single-use proof and the Access-first barrier;
 unknown, inactive and automated addresses receive the same start response without recovery mail. Automated
 accounts have no email recovery: their operators reset credentials or revoke their sessions. Recovery cannot
 upgrade a stale session, and only trusted new-establishment evidence can clear its fence. See

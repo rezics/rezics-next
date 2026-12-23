@@ -4,6 +4,14 @@
 These checks qualify an isolated private candidate with synthetic data. They do not contact a
 deployed REZICS account, a hosted storage provider or a production database.
 
+## Passwordless access
+
+Check first creation, returning autofill, offline relaunch, explicit lock, sign-out and account switch.
+Approve one laptop for Account alone and one for Vault. Verify no self-promotion, no transfer after
+denial or expiry and no sync with a copied session alone. Exercise interrupted protection changes,
+stale offline writers, recovery with RV1, takeover, local-only codes and loss of all decryption paths.
+Check native platform protection separately from Web PRF and unsupported-client behavior.
+
 ## Indexed storage and Authenticator
 
 The indexed client, chunk protocol and v2 portable archive require new qualification. Earlier

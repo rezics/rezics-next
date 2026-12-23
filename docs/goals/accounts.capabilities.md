@@ -4,6 +4,14 @@ This manifest maps the accounts capabilities to native acceptance; product docum
 
 Decision: capability rows record source-backed native coverage and its evidence limits; source presence alone does not claim execution, release, promotion or browser qualification. It covers [Agents and public profiles](../scope.md), [Follows](../scope.md), [Accounts, authentication, preferences and deletion](../scope.md), [Realms and Spaces (membership and Access)](../scope.md), [Notifications (preferences)](../scope.md), and [platform gates](../scope.md).
 
+## Passwordless access
+
+Exercise verified signup, cancellation, duplicate completion, upgrade and retirement of password
+access. Confirm no session or OAuth authority before the second proof. Copying a synced credential and
+cookie to another installation cannot promote it. Exercise denial, revocation during approval, return
+sign-in, temporary access, spare-key enforcement, downgrade, hold cancellation and post-recovery
+session retirement. Check the real browser renewal and public-client token binding independently.
+
 ## Account centre and developer connections
 
 Accounts owns Auth, Connect and security acceptance. Web owns personal export acceptance. These are

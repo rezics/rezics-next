@@ -7,6 +7,9 @@ Manage personal and team credentials locally and across devices, with encrypted 
 
 ## Done when
 
+An authorized person can use [device unlock](../vault.md#device-unlock) without a master password,
+transfer access with an existing approver and recover an encrypted archive offline.
+
 A person without an account can create, use, back up and recover a vault offline. Two authorized devices
 converge after an interruption, retain both concurrent edits and reconcile them in a new commit. A team
 can grant one item or the vault without disclosing prior history. Removing access stops future delivery.

@@ -83,7 +83,7 @@ decrypted or exported by another person cannot be recalled. Keep a separately pr
 
 ## Roles and visibility
 
-The local password or recovery code opens the profile on a trusted client. The account session can
+A device key, optional local password or recovery code opens the profile on a trusted client. The account session can
 retrieve ciphertext, ask an enrolled device for help and cancel its own request. Vault and access
 mutations additionally require the profile's signature over the device, request
 method, target and body digest. Device revocation stops delivery, including streams, independently of
@@ -100,18 +100,56 @@ enforce current membership and prevent replay of old grants. Withdrawing access 
 Changing one grant leaves any independent overlapping access in place. A writable recipient who can
 decrypt an item can also copy it. This release does not offer non-exportable delegated use of a password.
 
+## Device unlock
+
+Offer **Use my device lock** first on supported hosted installations and **Use a separate master
+password** as an explicit choice. Keep standalone offline creation and independent OIDC sync.
+After [Account sign-in](accounts.md#passwordless-accounts-and-device-approval), a previously enrolled
+installation opens its matching profile within the platform's unlocked window. Avoid another REZICS
+prompt. Honor local verification when the system requires it. Explicit lock, device lock, idle timeout,
+sign-out and account switch close views, clear in-memory secrets and stop autofill. A refreshed session
+cannot undo a lock. Explicit device unlock remains available offline.
+
+Generate a random profile key on the client. Store a separate locally protected wrapping on each
+installation. Device-only profiles have no password wrapping. Never synchronize local wrapping keys,
+approval secrets or sessions in a backup. Prefer device-only Keychain and Secure Enclave, hardware-backed
+Android Keystore or TPM protection. Web may use a dedicated Vault credential with WebAuthn PRF plus
+an installation-local key. Keep PRF output local even during WebAuthn response serialization. Never
+accept a synced login passkey as the only decryption key. On unsupported installations offer temporary
+approved access or a separate master password. Do not silently fall back to unprotected disk storage.
+
+Confirm the independent RV1 recovery copy outside Vault. Verify local reopen and recovery before
+removing password protection. Conditionally replace the synchronized protection state and preserve
+unpublished edits, history and independent grants. Stale offline writes cannot silently reinstate an old
+wrapper. Previously exported archives and offline devices retain their old unlocking paths.
+
+On another installation review Account sign-in, Vault delivery and approval rights separately. Keep
+approval rights off by default. A phone authorized for both can approve the first two in one interaction.
+Bind the recipient's ephemeral key, profile, server, account, installation, requested permissions, expiry
+and pairing transaction to the review. Require fresh local verification on the approving device. Seal
+the profile key only for the reviewed recipient. Recheck session, grants and revocation on redemption.
+Cancel on account change, denial or expiry. An Account-only approval leaves Vault locked. A reader's
+profile signature cannot authorize its own promotion or a change to recovery authorities. Require
+installation possession in addition to the session for sync reads, writes, renewals and stream opening.
+A locked installation may still sync ciphertext. Device revocation stops future delivery. Review
+released secrets and replace compromised credentials after theft.
+
+Show when third-party authenticator seeds travel with Vault. Offer local-only storage with a loss
+warning. A copied seed can still generate codes. Never use a code inside Vault as its own independent
+approval.
+
 ## Recovery authority
 
-Keep three secrets separate. The account password controls pairing, the Vault master password
-unlocks the profile locally, and a vault's destruction code authorizes erasure. Saving the independent
-profile recovery code requires confirming the last four characters. Account email recovery restores
+Account controls pairing, the local device or optional master password unlocks the profile, and
+a vault's destruction code authorizes erasure. Saving the independent
+profile recovery code requires confirming the last four characters. Account recovery restores
 the original account's pairing ability. It cannot supply a profile key. On a replacement device,
 pair to the original account and server before using that code. Offline recovery instead requires
 a local profile or a portable backup. Restoring with a code verifies the archive before saving
-a new password wrapper. Keep the original archive and the code in separate places.
+a new device or password wrapper. Without any decryption path, explain that the old data cannot be recovered. Keep the original archive and the code in separate places.
 
 A device can opt in to [trusted recovery](../apps/vault/README.md#trusted-devices).
-Enrollment requires a master password check and a different approval passphrase. The installation
+In separate password mode, enrollment requires a master password check and a different approval passphrase. The installation
 keeps two random keys protected by that passphrase. One signs approvals, the other opens a separate
 server-held encrypted copy of the profile key after fresh account pairing on that installation.
 The service knows the verification key and enrollment ID. The device private material stays out of
@@ -120,15 +158,15 @@ and cancels its outstanding deliveries.
 
 Another device can ask for help with a fresh account approval. The requester holds an ephemeral
 private key in memory. The approving client checks a comparison code bound to both the profile
-and request, requires the independent passphrase, and signs a delivery sealed to the requester.
+and request, requires fresh device verification or the independent approval passphrase, and signs a delivery sealed to the requester.
 Only that pairing session can fetch it. Requests expire after ten minutes. A successful reset
 preserves the profile key and local edit queues, compares and replaces the server's previous
-password wrapper, invalidates pending requests and leaves the original recovery code usable.
+protection state, invalidates pending requests and leaves the original recovery code usable.
 
 [Emergency access](../apps/vault/EMERGENCY.md) is optional. Invitation, acceptance, owner confirmation
 and a timed claim are distinct steps. Server time governs the waiting period. The owner can deny
 until the claim commits. A read grant covers current and future versions of one vault. Full takeover
-can replace the synced profile password, then authorize a separate installation through the contact's
+can replace the synced profile protection, then authorize a separate installation through the contact's
 own account. The service checks that delegation on every request. It grants no REZICS Account session
 for the owner. The service must enforce withholding of sealed keys before release. An administrator
 and the designated contact acting together are outside that guarantee. Revocation cannot retrieve a
