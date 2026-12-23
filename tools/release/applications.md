@@ -71,6 +71,21 @@ Omit `chromium` for Vault. The optional plain-text summary appears in the update
 240-character limit. Pair `windows`, `linux`, `macos` or `android` with `x64` or `arm64`. Use `support`
 for auxiliary files. Clients require a matching installer. Only named regular files are uploaded.
 
+## Publish a testing preview
+
+For an explicitly approved development test, keep `qualified` false and use `--preview` on both commands.
+Publish only to beta or nightly. Describe the supported machines, signing status, untested platforms and
+known limitations in the public notes. Use a distinct test profile and synthetic data.
+
+```sh
+bun run release plan browser .temp/preview/browser --channel beta --preview
+bun run release publish browser .temp/preview/browser --channel beta --preview --approve
+```
+
+The release tool signs the preview designation into both the artifact manifest and the channel,
+labels the GitHub prerelease and blocks promotion to stable. Reserve a new version for a qualified build.
+Keep platform signing keys outside Git and reuse the preview certificate for subsequent Android test builds.
+
 ## Publish and recover
 
 ```sh

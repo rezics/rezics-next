@@ -11,6 +11,7 @@ export type Asset = { name: string; platform: string; bytes: number; sha256: str
 export type ApplicationRelease = {
   version: string;
   source: string;
+  preview?: true;
   summary?: string;
   chromium?: string;
   assets: Asset[];

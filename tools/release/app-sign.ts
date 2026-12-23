@@ -29,6 +29,7 @@ export async function issue(
   release: ApplicationRelease | null,
 ): Promise<Envelope> {
   if (!prior && release) throw Error('Initialize a new channel with an empty index');
+  if (channel === 'stable' && release?.preview) throw Error('A testing preview cannot be signed for stable');
   const issued = Date.now();
   const index: Index = {
     schema: 1,

@@ -24,8 +24,8 @@ import { read, repository as sourceRepo, run } from './runtime.ts';
 export const applicationUsage = `Installed applications (browser or vault)
 bun run release status <product>
 bun run release build <product>
-bun run release plan <product> <directory> --channel beta|nightly
-bun run release publish <product> <directory> --channel beta|nightly --approve
+bun run release plan <product> <directory> --channel beta|nightly [--preview]
+bun run release publish <product> <directory> --channel beta|nightly [--preview] --approve
 bun run release promote <product> --channel stable --approve
 bun run release withdraw|renew <product> --channel stable|beta|nightly --approve`;
 
@@ -63,10 +63,14 @@ function source(product: Product, r: ApplicationRelease, branch: 'main' | 'dev')
     throw Error('Chromium revision differs from source');
 }
 
-async function candidate(product: Product, dir: string): Promise<ApplicationRelease> {
+async function candidate(product: Product, dir: string, preview: boolean): Promise<ApplicationRelease> {
   const input = read(join(dir, 'candidate.json'));
-  if (input.product !== product || input.qualified !== true)
-    throw Error('Expected a qualified candidate for ' + product);
+  if (input.product !== product || input.qualified !== !preview)
+    throw Error(
+      preview
+        ? 'Expected an unqualified testing candidate for ' + product
+        : 'Expected a qualified candidate for ' + product,
+    );
   const r: ApplicationRelease = input.release;
   validateRelease(product, r);
   const assets = [];
@@ -90,6 +94,7 @@ async function candidate(product: Product, dir: string): Promise<ApplicationRele
   return {
     version: r.version,
     source: r.source,
+    ...(preview ? { preview: true as const } : {}),
     ...(r.summary ? { summary: r.summary } : {}),
     ...(product === 'browser' ? { chromium: r.chromium! } : {}),
     assets,
@@ -110,6 +115,13 @@ function inspect(name: string) {
 
 function publishAssets(product: Product, r: ApplicationRelease, dir?: string) {
   const name = tag(product, r.version);
+  const title =
+    'REZICS ' +
+    product[0]!.toUpperCase() +
+    product.slice(1) +
+    ' ' +
+    r.version +
+    (r.preview ? ' · Testing preview' : '');
   const manifest =
     JSON.stringify(signed(product, JSON.stringify({ schema: 'rezics.release.v1', product, release: r }))) + '\n';
   const files = [
@@ -156,7 +168,7 @@ function publishAssets(product: Product, r: ApplicationRelease, dir?: string) {
         '--prerelease',
         '--latest=false',
         '--title',
-        product + ' ' + r.version,
+        title,
         '--notes-file',
         join(dir, 'notes.md'),
         file,
@@ -169,7 +181,17 @@ function publishAssets(product: Product, r: ApplicationRelease, dir?: string) {
   }
   verify(remote);
   if (dir && remote.draft) {
-    ghRelease('edit', name, '--draft=false', '--prerelease', '--latest=false');
+    ghRelease(
+      'edit',
+      name,
+      '--title',
+      title,
+      '--notes-file',
+      join(dir, 'notes.md'),
+      '--draft=false',
+      '--prerelease',
+      '--latest=false',
+    );
     remote = inspect(name);
     verify(remote);
   }
@@ -221,13 +243,18 @@ export async function applications(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { approve: { type: 'boolean' }, channel: { type: 'string' }, help: { type: 'boolean' } },
+    options: {
+      approve: { type: 'boolean' },
+      preview: { type: 'boolean' },
+      channel: { type: 'string' },
+      help: { type: 'boolean' },
+    },
   });
   if (values.help) return console.log(applicationUsage);
   const [action, app, directory] = positionals;
   const product = app as Product;
   if (action === 'status' || action === 'build') {
-    if (values.channel || values.approve || positionals.length !== 2) throw Error(applicationUsage);
+    if (values.channel || values.approve || values.preview || positionals.length !== 2) throw Error(applicationUsage);
     if (action === 'build') {
       run(
         product === 'browser'
@@ -260,6 +287,7 @@ export async function applications(args: string[]) {
     (!stage && !['promote', 'renew', 'withdraw'].includes(action)) ||
     positionals.length !== (stage ? 3 : 2) ||
     (stage && channel === 'stable') ||
+    (!stage && values.preview) ||
     (action === 'promote' && channel !== 'stable') ||
     (action === 'plan' ? values.approve : !values.approve)
   )
@@ -269,11 +297,12 @@ export async function applications(args: string[]) {
   let dir: string | undefined;
   if (stage) {
     dir = resolve(directory!);
-    release = await candidate(product, dir);
+    release = await candidate(product, dir, values.preview === true);
     source(product, release, 'dev');
   } else if (action === 'promote') {
     release = (await current(product, 'beta')).release;
     if (!release) throw Error('No beta to promote');
+    if (release.preview) throw Error('Testing previews cannot be promoted. Qualify a new version first.');
     source(product, release, 'main');
   } else if (action === 'withdraw') {
     if (!release) throw Error('Channel is already empty');
