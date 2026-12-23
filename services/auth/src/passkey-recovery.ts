@@ -408,6 +408,11 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
         await connection.query('DELETE FROM auth_authenticator_challenge WHERE account_id=$1', [id]);
         await connection.query('DELETE FROM auth_authenticator_enrollment WHERE account_id=$1', [id]);
         await connection.query('DELETE FROM auth_authenticator WHERE account_id=$1', [id]);
+        await connection.query('DELETE FROM auth_recovery_mail WHERE account_id=$1', [id]);
+        await connection.query(
+          "DELETE FROM verification WHERE erasure_account_id=$1 AND erasure_format IN ('reset-v1','webauthn-v1')",
+          [id],
+        );
         await connection.query('DELETE FROM auth_public_key WHERE account_id=$1', [id]);
         await connection.query('DELETE FROM passkey WHERE "userId"=$1', [id]);
         await connection.query(
