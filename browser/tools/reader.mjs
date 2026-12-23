@@ -6,22 +6,11 @@ import { createRequire } from "node:module"
 import { resolve } from "node:path"
 
 const { chromium } = createRequire(new URL("../../apps/vault/package.json", import.meta.url))("playwright")
-const binary = process.argv[2]
-if (!binary) throw Error("Pass the path to the browser executable.")
-await mkdir(resolve(".temp"), { recursive: true })
-const root = await mkdtemp(resolve(".temp/reader-"))
 const url = "https://notes.example.invalid/survey"
 const model = "http://127.0.0.1:11434/api/"
-const prompts = []
-let ctx
-try {
-  ctx = await chromium.launchPersistentContext(root, {
-    executablePath: resolve(binary), chromiumSandbox: true, headless: false, locale: "en-US", viewport: null,
-    env: { ...process.env, TMPDIR: root },
-    ignoreDefaultArgs: ["--disable-extensions", "--disable-component-extensions-with-background-pages",
-      "--enable-automation", "--test-type"],
-    args: ["--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND"],
-  })
+
+async function exercise(ctx, android, restarted) {
+  const prompts = []
   await ctx.setOffline(true)
   await ctx.route(/^https?:/, async route => {
     const request = route.request()
@@ -36,13 +25,36 @@ try {
     }
     return route.abort()
   })
+
   const [workspace] = ctx.pages()
-  const source = await ctx.newPage()
-  await source.goto(url)
-  await workspace.goto("chrome://newtab/")
-  await workspace.bringToFront()
+  if (android) {
+    assert.equal(ctx.pages().length, 1)
+    await workspace.addLocatorHandler(workspace.locator("input:focus, textarea:focus"), async field => {
+      await field.blur()
+      await workspace.waitForFunction(() => visualViewport.height >= innerHeight - 1)
+    })
+  } else {
+    await workspace.goto("chrome://newtab/")
+  }
   const reader = workspace.locator(".reader")
   const button = name => reader.getByRole("button", { name, exact: true })
+  const origins = () => workspace.evaluate(async () => (await chrome.permissions.getAll()).origins)
+  assert.deepEqual(await origins(), [])
+  if (restarted) {
+    await workspace.getByRole("button", { name: "Agents", exact: true }).click()
+    return denyModel()
+  }
+
+  const source = await ctx.newPage()
+  await source.goto(url)
+  await workspace.bringToFront()
+  if (android) {
+    // A debugger focus change alone need not select the tab on the device.
+    await workspace.evaluate(async () => {
+      const current = await chrome.tabs.getCurrent()
+      await chrome.tabs.update(current.id, { active: true })
+    })
+  }
   const review = button("Preview text")
   const send = button("Send to fixture")
   const error = reader.getByRole("alert")
@@ -98,7 +110,59 @@ try {
   assert.equal(await followUp.count(), 0)
   assert.equal(prompts.length, 1)
   console.log("Verified field checks before preview, disclosure and follow-up. One reviewed request reached the model.")
-} finally {
-  await ctx?.close()
-  await rm(root, { recursive: true, force: true })
+  await source.close()
+  const grants = workspace.locator(".grants")
+  const revoke = grants.getByRole("button", { name: "Revoke", exact: true })
+  assert.equal(await revoke.count(), 2)
+  await revoke.first().click()
+  await revoke.last().click()
+  await grants.waitFor({ state: "hidden" })
+  assert.deepEqual(await origins(), [])
+  if (!android) await denyModel()
+
+  async function denyModel() {
+    console.log("Deny the new request for 127.0.0.1.")
+    await button("Find models").click()
+    const denied = reader.getByText("Local model access declined.", { exact: true })
+    await denied.or(reader.getByRole("combobox", { name: "Model", exact: true })).waitFor({ timeout: 90000 })
+    assert.equal(await denied.isVisible(), true)
+    assert.deepEqual(await origins(), [])
+    console.log("Revoked both sites and verified that an old grant cannot restore access.")
+  }
+}
+
+async function desktop(binary) {
+  if (!binary) throw Error("Pass the path to the browser executable.")
+  await mkdir(resolve(".temp"), { recursive: true })
+  const root = await mkdtemp(resolve(".temp/reader-"))
+  let ctx
+  try {
+    ctx = await chromium.launchPersistentContext(root, {
+      executablePath: resolve(binary), chromiumSandbox: true, headless: false, locale: "en-US", viewport: null,
+      env: { ...process.env, TMPDIR: root },
+      ignoreDefaultArgs: ["--disable-extensions", "--disable-component-extensions-with-background-pages",
+        "--enable-automation", "--test-type"],
+      args: ["--no-first-run", "--no-default-browser-check", "--host-resolver-rules=MAP * ~NOTFOUND"],
+    })
+    await exercise(ctx, false, false)
+  } finally {
+    await ctx?.close()
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+const [, , target, port, phase] = process.argv
+if (target === "--android") {
+  assert.match(port, /^\d{1,5}$/)
+  assert.ok(["review", "restart"].includes(phase))
+  const browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, { noDefaults: true, timeout: 15000 })
+  const [ctx] = browser.contexts()
+  try {
+    await exercise(ctx, true, phase === "restart")
+  } finally {
+    await ctx?.setOffline(false)
+    await browser.close()
+  }
+} else {
+  await desktop(target)
 }

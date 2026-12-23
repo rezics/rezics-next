@@ -189,11 +189,37 @@ def launch(adb, tag, before, *, restart=False):
     raise RuntimeError("No conclusive Workspace result. Check the emulator screen and local logs.")
 
 
+def check_reader(adb, tag):
+    """Revoke the fixture grants, interrupt the process and check a fresh request."""
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("Install Node.js and the Vault workspace dependencies")
+
+    def exercise(phase):
+        with debug_port(adb) as port:
+            if workspace_tab(port, tag) != "ready":
+                raise RuntimeError("Expected one Workspace tab on the verified APK")
+            script = Path(__file__).with_name("reader.mjs")
+            subprocess.run([node, script, "--android", port, phase], timeout=300, check=True)
+
+    before = crashes(adb)
+    exercise("review")
+    # Do not background first. That would hide a delayed preference write.
+    run(*adb, "shell", "am", "force-stop", PACKAGE)
+    if launch(adb, tag, before, restart=True) != "ready":
+        raise RuntimeError("Workspace did not reopen after revocation")
+    exercise("restart")
+    if crashes(adb) - before:
+        raise RuntimeError("App crash while checking site revocation")
+
+
 def options(upgrade=False):
     parser = argparse.ArgumentParser(description="Check an APK upgrade on a disposable emulator." if upgrade else __doc__)
     parser.add_argument("receipt", type=Path, help="Path to the trusted archive's build.json")
     if upgrade:
         parser.add_argument("--upgrade-from", type=Path, required=True, help="Earlier trusted Android build.json")
+    else:
+        parser.add_argument("--reader", action="store_true", help="Also check reader consent and revocation interactively")
     parser.add_argument("--emulator", required=True, help="Serial of a fresh, disposable emulator")
     parser.add_argument("--report", action="store_true", help="Report a confirmed result to the dev issue workflow")
     args = parser.parse_args()
@@ -253,6 +279,8 @@ def main():
         dispatch(args.gh, os.environ.copy(), {**data, "outcome": outcome})
     if outcome != "ready":
         raise SystemExit(1)
+    if args.reader:
+        check_reader(adb, data["tag"])
 
 
 if __name__ == "__main__":

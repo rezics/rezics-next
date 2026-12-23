@@ -58,11 +58,13 @@ permissions for all extensions still apply. Revoking a site cannot recall earlie
 
 From the repository root, run `node browser/tools/reader.mjs /path/to/browser` with the
 desktop executable and the Vault app's Playwright dependency installed. In the disposable
-profile, approve only the two expected prompts for `127.0.0.1` and `notes.example.invalid`.
+profile, allow the first two prompts for `127.0.0.1` and `notes.example.invalid`.
+After the check revokes both sites, deny the new request for `127.0.0.1`.
 The check intercepts the synthetic survey and model requests offline. It verifies a
 payment field appearing after preview, an authentication code inside nested components
 and a passkey field appearing before a follow-up. Only the clean, reviewed survey should
 reach the simulated model. The profile is removed when the check exits.
+Use [the Android reader check](android.md#check-reader-permissions) to include a cold restart.
 
 ### Use a local model
 

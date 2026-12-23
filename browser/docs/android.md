@@ -157,6 +157,17 @@ Both launches must reach Workspace for a success report. Missing prerequisites,
 translation, device errors and inconclusive screens fail locally without updating
 GitHub. Check the other paths below separately.
 
+### Check reader permissions
+
+Add `--reader` to the fresh launch command to run the [reader check](agents.md#check-a-desktop-build)
+after startup. Install Node.js and the Vault app's Playwright dependency first.
+The checker attaches to the verified emulator and intercepts the test page and
+model requests offline. Allow the first requests for `127.0.0.1` and `notes.example.invalid`.
+After the two grants are revoked, the checker stops the app without backgrounding
+it first. A cold restart must show no grants. Deny the new request for `127.0.0.1`.
+The checker verifies that access stays revoked. This interactive result stays
+local. The optional GitHub report covers startup only.
+
 ## Check an APK upgrade
 
 Use the [same emulator prerequisites](#check-a-fresh-launch) with another clean image.
