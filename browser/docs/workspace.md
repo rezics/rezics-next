@@ -41,18 +41,12 @@ The last delivered addresses remain in plain text in Workspace while Vault is lo
 
 - A snapshot contains distinct HTTPS origins and SSH, SFTP, RDP or VNC hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Titles, usernames, credentials, file information, browser tabs, account data and agent permissions never travel between components.
 - Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Local collection changes stay on the device until you publish a snapshot or revision. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
-- The requesting tab accepts a new exchange for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. Only explicitly followed notes can update later. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../apps/vault/src/browser-workspace-snapshot.ts). The fixed route contains no snapshot data.
+- The requesting tab accepts a new exchange for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. Only explicitly followed notes can update later. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../packages/browser-contract/src/workspace.ts). The fixed route contains no snapshot data.
 
 ## Packaging and boundaries
 
-Run from the integrated repository with both the remote component and agent worker present.
+[Build the Browser interface](../../apps/browser/README.md) in the monorepo.
 
-```sh
-cd browser/ui/workspace
-bun install --frozen-lockfile
-bun run build
-```
-
-Deploy the entire generated `dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the [reader](agents.md) in `assistant.html`, the remote tab from `browser/ui/remote/RemoteTab.tsx`, local assets and `browser/ui/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
+Deploy the entire generated `apps/browser/dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the [reader](agents.md) in `assistant.html`, the remote tab from `apps/browser/src/remote/RemoteTab.tsx`, local assets and `apps/browser/src/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
 
 The component needs Chromium extension support for new tab overrides, storage, tabs, search and agent messaging. Platform integrations supply the native services. Responsive layouts use a bottom navigation bar on narrow screens. Tab group controls and local folder pickers depend on the corresponding platform APIs.

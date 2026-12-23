@@ -11,6 +11,9 @@ The browser owns the [Chromium integration](../../browser/README.md). Account ow
 - Use Chromium, Blink and V8 for Linux, Windows, macOS and Android phones and tablets. Defer Apple
   mobile distribution until upstream and platform rules support that engine. Keep the browser profile
   distinct from stock Chromium. Preserve site sign-in, extension support and ordinary browser controls.
+- Build the [Browser interface](../../apps/browser/README.md) with the shared REZICS components, mark, typography
+  and navigation. Offer AI actions where people already work with a page, search or tab. Keep ordinary
+  browsing and tab management usable without opening an assistant.
 - Web, local and remote resources share the workspace and tab controls. Persist resource descriptions.
   Reopening a tab cannot reconnect a server or silently transfer a file. Keep protocol adapters separate.
   A shared workspace does not share an account session, file grant or unlocked vault.

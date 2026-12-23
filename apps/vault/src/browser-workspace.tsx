@@ -18,7 +18,7 @@ import {
   type Direction,
   type Destination,
   type Snapshot,
-} from './browser-workspace-snapshot';
+} from '@rezics/browser-contract/workspace';
 import { group, writable } from './model';
 import { Failure, Field, useClient, useTask } from './ui';
 

@@ -12,7 +12,7 @@ The ARM64 development build targets `org.rezics.browser` with the launcher label
 **REZICS Browser**. Chromium's build target still names the output `ChromePublic.apk`.
 Look in `.temp/browser/android/src/out/Rezics/apks/` when using the default build directory.
 The [Android launcher](../patches/140-android-brand.patch) uses the
-[Workspace mark](../ui/workspace/public/mark.svg) for its adaptive, round and
+[REZICS mark](../../apps/web/public/favicon.svg) for its adaptive, round and
 monochrome layers. Keep the mark inside the adaptive icon safe zone when changing it.
 
 For an x86-64 Android emulator use `python3 browser/tools/browser.py build --android --android-cpu x64 --archive`.

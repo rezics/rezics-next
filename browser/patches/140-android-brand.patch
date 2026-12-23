@@ -1,11 +1,11 @@
 diff --git a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml b/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
 --- a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
 +++ b/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
-@@ -5,25 +5,17 @@
+@@ -5,25 +5,15 @@
  found in the LICENSE file.
  -->
  
-+<!-- Keep the Workspace mark inside the adaptive icon safe zone. -->
++<!-- Keep the REZICS mark inside the adaptive icon safe zone. -->
  <vector xmlns:android="http://schemas.android.com/apk/res/android"
 -    android:width="90dp"
 -    android:height="90dp"
@@ -18,7 +18,7 @@ diff --git a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml 
 +    android:height="108dp"
 +    android:viewportWidth="54"
 +    android:viewportHeight="54">
-+    <group android:translateX="7" android:translateY="7">
++    <group android:translateX="14" android:translateY="14" android:scaleX="0.026" android:scaleY="0.026">
          <path
 -            android:pathData="M35.7727,42.5589C36.3164,40.5268 37.5153,38.7308 39.1836,37.4494C40.8519,36.168 42.8963,35.4727 44.9999,35.4714H60.2305C58.6975,33.0202 56.5955,30.9753 54.1031,29.5104C51.6106,28.0454 48.8014,27.2038 45.9141,27.0569C43.0267,26.91 40.1466,27.4623 37.5184,28.6667C34.8901,29.8711 32.5914,31.6922 30.8176,33.9752L35.7727,42.5589Z"
 -            android:fillColor="#000000"/>
@@ -31,10 +31,8 @@ diff --git a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml 
 -        <path
 -            android:pathData="M45,51.7842C48.7279,51.7842 51.75,48.7621 51.75,45.0342C51.75,41.3063 48.7279,38.2842 45,38.2842C41.2721,38.2842 38.25,41.3063 38.25,45.0342C38.25,48.7621 41.2721,51.7842 45,51.7842Z"
 -            android:fillColor="#000000"/>
-+            android:pathData="M10,30 V10 h12 a7,7 0,0 1,0 14 h-1 l8,6 M10,30 l10,-13"
-+            android:strokeColor="#F0FFF6"
-+            android:strokeLineJoin="round"
-+            android:strokeWidth="4.2"/>
++            android:pathData="M0 571.429 642.857 142.857 571.429 428.571 1000 142.857v285.714L357.143 857.143l71.428-285.714L0 857.143Z"
++            android:fillColor="#DF3D35"/>
      </group>
  </vector>
 diff --git a/chrome/android/java/res_base/drawable/ic_launcher.xml b/chrome/android/java/res_base/drawable/ic_launcher.xml
@@ -48,7 +46,7 @@ diff --git a/chrome/android/java/res_base/drawable/ic_launcher.xml b/chrome/andr
 -    <foreground android:drawable="@mipmap/layered_app_icon"/>
 +    <background>
 +        <shape android:shape="rectangle">
-+            <solid android:color="#15564D"/>
++            <solid android:color="#FFFFFF"/>
 +        </shape>
 +    </background>
 +    <foreground android:drawable="@drawable/themed_app_icon"/>
@@ -65,7 +63,7 @@ diff --git a/chrome/android/java/res_base/drawable/ic_launcher_round.xml b/chrom
 -    <foreground android:drawable="@mipmap/layered_app_icon_foreground"/>
 +    <background>
 +        <shape android:shape="rectangle">
-+            <solid android:color="#15564D"/>
++            <solid android:color="#FFFFFF"/>
 +        </shape>
 +    </background>
 +    <foreground android:drawable="@drawable/themed_app_icon"/>

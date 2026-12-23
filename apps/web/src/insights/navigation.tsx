@@ -16,7 +16,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
-import { shellNavigationLinkClass } from '../shell/navigation-view';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import type { Days } from './activity';
 import type { Result, Scope } from './contract';
 import { bookInsightsHref, queueHref } from './links';

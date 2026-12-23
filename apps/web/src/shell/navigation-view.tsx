@@ -1,3 +1,4 @@
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BookOpen,
@@ -326,9 +327,6 @@ function NavigationEntry({
     return <TemplateNavigation entry={entry}>{children}</TemplateNavigation>;
   return entry.operation ? <OperationEntry entry={entry}>{children}</OperationEntry> : children(entry);
 }
-
-export const shellNavigationLinkClass =
-  'ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
 
 export function NavigationLink({
   entry,

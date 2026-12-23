@@ -1,3 +1,4 @@
+import { phoneTabClass } from '@rezics/ui/platform-bar';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { publicationReturnForPlace } from '../threads/publication-return';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
@@ -16,8 +17,7 @@ import { ShellPathLink } from './path-link';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
 
 type Session = SessionState | 'unknown';
-export const phoneTabClass =
-  'ui-touch-target relative flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1 text-center text-xs leading-tight wrap-anywhere font-medium text-muted-foreground outline-none transition-colors duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
+
 type CreationMenuState = {
   pathname: string;
   session: Session;

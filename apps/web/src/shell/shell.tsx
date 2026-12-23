@@ -5,8 +5,9 @@ import { AppearanceControls, AppearancePreferenceSync } from './appearance-contr
 import './detail-layout.css';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
-import { RezicsMark } from './mobile-mark';
-import { PhoneNavigation, phoneTabClass, shellSignInHref } from './phone-navigation';
+import { RezicsMark } from '@rezics/ui/rezics-mark';
+import { phoneTabClass } from '@rezics/ui/platform-bar';
+import { PhoneNavigation, shellSignInHref } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';

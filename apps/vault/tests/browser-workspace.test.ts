@@ -6,7 +6,7 @@ import {
   project,
   snapshotOf,
   subscription,
-} from '../src/browser-workspace-snapshot';
+} from '@rezics/browser-contract/workspace';
 
 test('a snapshot with private note fields can be projected for import but cannot be republished', () => {
   const snapshot = snapshotOf([{ kind: 'site', origin: 'https://example.org' }]);

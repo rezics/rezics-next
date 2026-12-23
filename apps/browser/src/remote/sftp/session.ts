@@ -1,0 +1,87 @@
+import { RemoteError, type RemoteHost } from '../host';
+
+export interface Entry {
+  name: string;
+  kind: 'folder' | 'file' | 'link' | 'other';
+  size: number | null;
+  modified: number | null;
+}
+
+export interface Directory {
+  type: 'entries';
+  path: string;
+  items: Entry[];
+  incomplete: boolean;
+}
+
+type Request =
+  | { type: 'list'; path: string }
+  | { type: 'mkdir'; name: string }
+  | { type: 'rename'; name: string; to: string }
+  | { type: 'delete'; name: string; directory: boolean }
+  | { type: 'upload' | 'download'; name: string; size: number }
+  | { type: 'chunk'; data: string }
+  | { type: 'next' | 'cancel' };
+
+type Response = Directory | { type: 'chunk'; data: string } | { type: 'next' | 'done' };
+type Message =
+  | Response
+  | { type: 'ready' }
+  | { type: 'error'; message: string }
+  | { type: 'staged'; path: string }
+  | { type: 'cleaned' };
+
+// SFTP has one outstanding request. A chunk needs a reply before the next one.
+export class FileSession {
+  private pending?: { resolve: (value: Response) => void; reject: (error: Error) => void };
+  private staging?: string;
+
+  constructor(private readonly host: RemoteHost) {}
+
+  start(ready: () => void, interrupted: (path: string) => void) {
+    const uncertain = () => {
+      if (this.staging) interrupted(this.staging);
+      this.staging = undefined;
+    };
+    this.host.disconnectWarning = () =>
+      this.staging
+        ? 'Disconnecting can leave a temporary upload on the server. Use Cancel first to request cleanup. Disconnect now?'
+        : undefined;
+    this.host.start<Message>(
+      (message) => {
+        if (message.type === 'ready') return ready();
+        // Progress notices never consume the pending chunk's reply.
+        if (message.type === 'staged') {
+          this.staging = message.path;
+          return;
+        }
+        if (message.type === 'cleaned') {
+          this.staging = undefined;
+          return;
+        }
+        if (message.type === 'done') this.staging = undefined;
+        if (message.type === 'error') uncertain();
+        const pending = this.pending;
+        this.pending = undefined;
+        if (message.type === 'error') pending?.reject(new RemoteError(message.message));
+        else pending?.resolve(message);
+      },
+      () => {
+        uncertain();
+        this.pending?.reject(new RemoteError('Connection ended.'));
+        this.pending = undefined;
+      },
+    );
+  }
+
+  file(request: Request): Promise<Response> {
+    if (this.pending) return Promise.reject(new RemoteError('The connection is busy.'));
+    return new Promise((resolve, reject) => {
+      this.pending = { resolve, reject };
+      if (!this.host.send(request)) {
+        this.pending = undefined;
+        reject(new RemoteError('Connection ended.'));
+      }
+    });
+  }
+}

@@ -1,0 +1,80 @@
+import { useState, type ReactNode } from 'react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { FormActions } from '@rezics/ui/form-layout';
+import { Button } from '@rezics/ui/shadcn/button';
+import { errorText } from './library';
+
+export function Dialog({
+  title,
+  children,
+  close,
+  save,
+  label = 'Save',
+  danger = false,
+  disabled = false,
+}: {
+  title: string;
+  children: ReactNode;
+  close: () => void;
+  save?: (form: FormData, event: Event) => Promise<unknown>;
+  disabled?: boolean;
+  label?: string;
+  danger?: boolean;
+}) {
+  const [trigger] = useState(() => document.activeElement);
+  const [open, setOpen] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <ResponsiveDialog
+      title={title}
+      description={null}
+      closeLabel="Close"
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) setOpen(next);
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) close();
+      }}
+      finalFocus={() => (trigger instanceof HTMLElement && trigger.isConnected ? trigger : false)}
+    >
+      <form
+        className="workspace-form"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!open || !save || busy || disabled) return;
+          const data = new FormData(event.currentTarget);
+          setBusy(true);
+          try {
+            await save(data, event.nativeEvent);
+            setOpen(false);
+          } catch (e) {
+            setError(errorText(e));
+            setBusy(false);
+          }
+        }}
+      >
+        {children}
+        {error && <p role="alert">{error}</p>}
+        {save && (
+          <FormActions className="justify-end">
+            <Button variant="ghost" type="button" className="ui-control" disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="ui-control"
+              variant={danger ? 'destructive' : 'default'}
+              disabled={busy || disabled}
+            >
+              {label}
+            </Button>
+          </FormActions>
+        )}
+      </form>
+    </ResponsiveDialog>
+  );
+}
+
+export const field = (data: FormData, name: string) => String(data.get(name) ?? '').trim();

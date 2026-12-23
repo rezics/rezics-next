@@ -13,7 +13,7 @@ import {
   workspaceId,
   type Delivery,
   type Snapshot,
-} from './browser-workspace-snapshot';
+} from '@rezics/browser-contract/workspace';
 
 // Private, device-local consent. Keep identifiers in Vault. The workspace
 // sees only a random handle. No decrypted note or account name is persisted here.

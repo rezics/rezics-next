@@ -71,15 +71,15 @@ connection settings before allowing access. Disconnect in KRDC when finished.
 
 ## Adding a protocol
 
-The [protocol catalog](../ui/remote/catalog.ts) defines each protocol's ID, label, icon, supported platforms, default port, fields and adapter. [ConnectionForm](../ui/remote/ConnectionForm.tsx) validates the same fields when saving a link and starting a session. The workspace uses the catalog for saved links, search results and icons. Keep client-specific behavior inside the adapter.
+The [protocol catalog](../../apps/browser/src/remote/catalog.ts) defines each protocol's ID, label, icon, supported platforms, default port, fields and adapter. [ConnectionForm](../../apps/browser/src/remote/ConnectionForm.tsx) validates the same fields when saving a link and starting a session. The workspace uses the catalog for saved links, search results and icons. Keep client-specific behavior inside the adapter.
 
-1. Define the protocol and minimum port in the [shared destination format](../../apps/vault/src/browser-workspace-snapshot.ts). Register a catalog entry. For a browser session, provide a lazy tab component and keep its messages and state in its own module. For an external client, provide a handoff action that confirms the destination and sends one explicit request.
+1. Define the protocol and minimum port in the [shared destination format](../../packages/browser-contract/src/workspace.ts). Register a catalog entry. For a browser session, provide a lazy tab component and keep its messages and state in its own module. For an external client, provide a handoff action that confirms the destination and sends one explicit request.
 2. Add the corresponding variant to the [native dispatcher](../crates/remote/src/main.rs). Accept only the expected typed fields. Validate the address in the host and reject extra fields. Resolve any executable through a platform integration with fixed arguments.
 3. Document client requirements and ownership of sign-in, data and session lifetime. Keep unavailable protocols out of the connection form. Saving a link never requires a native host. Never add a URL handler, automatic connection or agent command to launch a client.
 
 ## Integration
 
-[RemoteTab](../ui/remote/RemoteTab.tsx) receives a saved destination from trusted workspace storage. Only a direct user submission starts [Chromium native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). SSH and SFTP each own a port, host process and OpenSSH child per tab. A desktop handoff sends one message and returns after launching the system client. No website, extension messaging endpoint or agent tool receives the port. Do not expose the tab as a web-accessible resource.
+[RemoteTab](../../apps/browser/src/remote/RemoteTab.tsx) receives a saved destination from trusted workspace storage. Only a direct user submission starts [Chromium native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). SSH and SFTP each own a port, host process and OpenSSH child per tab. A desktop handoff sends one message and returns after launching the system client. No website, extension messaging endpoint or agent tool receives the port. Do not expose the tab as a web-accessible resource.
 
 Build the host with `cargo build --release --locked --manifest-path crates/remote/Cargo.toml`. The binary is `rezics-browser-remote` (`.exe` on Windows). After placing it in its final installation directory, generate the manifest using the installer paths.
 

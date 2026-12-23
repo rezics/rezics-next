@@ -6,6 +6,9 @@ and a [page assistant and local agent bridge](docs/agents.md). The [product cont
 distinguishes development builds from a qualified distribution. Existing [Connect and Scripts](../docs/browser.md)
 installations remain independent clients.
 
+The [Browser interface](../apps/browser/README.md) shares Web’s header and navigation and uses the same
+controls as Vault. Keep platform integration and Chromium changes here.
+
 ## Work from a site
 
 The toolbar starts with Vault and Workspace pinned in a regular profile unless a managed
@@ -43,7 +46,7 @@ Use Git, Python 3.10+, the root Bun version, a current Rust toolchain and a loca
 Run from the monorepo root.
 
 ```sh
-bun install --frozen-lockfile --filter @rezics/vault-app
+bun install --frozen-lockfile --filter @rezics/vault-app --filter @rezics/browser-workspace
 rustup target add wasm32-unknown-unknown
 python3 browser/tools/browser.py sync
 python3 browser/tools/browser.py build --jobs 12

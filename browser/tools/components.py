@@ -76,10 +76,9 @@ def pack(stage):
 
 def components(destination, android=False):
     destination.parent.mkdir(parents=True, exist_ok=True)
-    workspace = ROOT / "ui/workspace"
+    workspace = ROOT.parent / "apps/browser"
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         stage = Path(tmp)
-        run(workspace, "bun", "install", "--frozen-lockfile")
         run(workspace, "bun", "run", "build")
         shutil.copytree(workspace / "dist", stage / "workspace")
         run(ROOT.parent / "apps/vault", "bun", "run", "build:extension",
