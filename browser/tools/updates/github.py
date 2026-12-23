@@ -195,7 +195,7 @@ def native(report):
         stages = {"workspace": "Workspace", "account": "REZICS Account", "vault": "Vault"}
         if fedora:
             cpus = ("x86_64", "aarch64")
-            stages.update(credits="Chromium credits", removal="package removal")
+            stages.update(credits="Chromium credits", removal="package removal", agents="agent isolation and approval")
             release, first = report["release"], report["previous_release"]
             if (not all(re.fullmatch(r"[1-9][0-9]{0,9}", n) and int(n) <= 2147483647 for n in (first, release))
                     or (before == tag and int(first) >= int(release))):

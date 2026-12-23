@@ -72,7 +72,14 @@ a disposable mount namespace with a writable overlay, both signature checks and
 only the preview repository enabled. The browser runs separately from the installed
 files with its sandbox on. The [profile check](updates.md) closes the baseline
 before the upgrade and also checks both built-in credits pages. RPM verifies each
-installation. Removal must preserve every profile file and remove the installed
+installation. The installed [MCP check](../tools/agent_profiles.mjs) starts two
+additional offline profiles with a shared temporary runtime directory. It checks
+exclusive connection, concurrent requests, cancellation, explicit link approval,
+disconnection with a pending call and transfer of control to the second profile.
+It rejects delivery by any server started before connection or on the previous
+profile. No test page can access the network.
+
+Removal must preserve every profile file and remove the installed
 program, native hosts, notices, launcher and icon. The tool discards the entire
 temporary directory afterward. A desktop session and clean-machine dependency
 resolution require separate checks.
@@ -90,7 +97,7 @@ Only the architecture, Chromium and product revisions, RPM release numbers
 and typed outcome go to the workflow. Baseline failures, signature errors,
 missing dependencies and inconclusive transactions stop locally.
 
-Failures in Workspace, Account, Vault, credits or removal update an issue
+Failures in Workspace, Account, Vault, credits, agent isolation or removal update an issue
 for this architecture, baseline and target Chromium version. A successful
 Fedora rehearsal of the same or a newer package release closes it. A
 desktop archive check cannot clear a Fedora failure. Keep signing material

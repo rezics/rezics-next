@@ -126,6 +126,19 @@ def rehearse(root, previous, current, key):
             if child.poll() is None:
                 child.kill()
 
+    if outcome == "upgraded":
+        # These two profiles share only an isolated OS runtime directory.
+        # A timeout or unavailable host is not evidence of cross-profile delivery.
+        agent = subprocess.run(["node", script.with_name("agent_profiles.mjs"), binary, root / "agents"],
+                               env=env, timeout=180, stdout=subprocess.PIPE, text=True)
+        result = (agent.returncode, agent.stdout.strip())
+        if result == (1, "agents"):
+            outcome = "agents"
+        elif result != (0, "isolated"):
+            raise RuntimeError("Inconclusive installed agent check")
+        else:
+            print("Installed MCP approval, cancellation and profile isolation verified", flush=True)
+
     def files():
         return {p.relative_to(profile): digest(p) for p in profile.rglob("*") if p.is_file() and not p.is_symlink()}
 
