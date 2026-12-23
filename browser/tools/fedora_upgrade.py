@@ -1,6 +1,7 @@
 """Rehearse a signed DNF update between two trusted local Fedora snapshots."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import platform
@@ -13,6 +14,7 @@ import tempfile
 from artifacts import digest
 from browser import WORK
 from linux_rpm import FILENAME, NAME
+from qualification import dispatch
 from updates.check import version
 
 INSTALL = ("bin/rezics-browser", "lib64/rezics-browser", "share/applications/org.rezics.browser.desktop",
@@ -84,6 +86,15 @@ def transaction(sandbox, repo, action):
     subprocess.run([*sandbox, "rpm", "-V", NAME], check=True, timeout=60)
 
 
+def installed(root, tag):
+    receipt = root / "usr/share/doc" / NAME / "build.json"
+    data = json.loads(receipt.read_text())
+    if (data["target"] != "linux" or data["cpu"] != platform.machine() or data["modified"] is not False
+            or data["channel"] != "local-development" or data["chromium"]["tag"] != tag):
+        raise ValueError("Unexpected installed receipt")
+    return data
+
+
 def rehearse(root, previous, current, key):
     before, first = release(previous)
     after, second = release(current)
@@ -93,6 +104,7 @@ def rehearse(root, previous, current, key):
         raise ValueError("Provide the trusted armored public certificate")
     sandbox = isolate(root, key)
     transaction(sandbox, previous, "install")
+    base = installed(root, before)
     home = root / "home"
     home.mkdir()
     profile = home / "profile"
@@ -105,9 +117,11 @@ def rehearse(root, previous, current, key):
             if not select.select([child.stdout], [], [], 240)[0] or child.stdout.readline() != "closed\n":
                 raise RuntimeError("Could not establish a closed, working baseline")
             transaction(sandbox, current, "upgrade")
+            candidate = installed(root, after)
             outcome, _ = child.communicate("installed\n", timeout=240)
-            if child.returncode or outcome.strip() != "upgraded":
-                raise RuntimeError("The upgraded browser failed profile verification")
+            outcome = outcome.strip()
+            if child.returncode or outcome not in {"upgraded", "workspace", "account", "vault", "credits"}:
+                raise RuntimeError("Inconclusive installed browser check")
         finally:
             if child.poll() is None:
                 child.kill()
@@ -116,10 +130,18 @@ def rehearse(root, previous, current, key):
         return {p.relative_to(profile): digest(p) for p in profile.rglob("*") if p.is_file() and not p.is_symlink()}
 
     protected = files()
+    if not protected:
+        raise RuntimeError("Missing test profile before removal")
     transaction(sandbox, current, "remove")
-    if not protected or protected != files() or any(os.path.lexists(root / "usr" / path) for path in INSTALL):
-        raise RuntimeError("Removal changed profile data or left installation files")
-    print(f"Verified installation, upgrade {before}-{first} to {after}-{second}, and removal")
+    if protected != files() or any(os.path.lexists(root / "usr" / path) for path in INSTALL):
+        outcome = "removal"
+    print(f"Fedora {before}-{first} to {after}-{second} including removal: {outcome}")
+    return {
+        "target": "fedora-upgrade", "cpu": candidate["cpu"], "outcome": outcome,
+        "tag": after, "source": candidate["source"], "upstream": candidate["chromium"]["commit"],
+        "previous_tag": before, "previous_source": base["source"],
+        "release": str(second), "previous_release": str(first),
+    }
 
 
 if __name__ == "__main__":
@@ -127,9 +149,17 @@ if __name__ == "__main__":
     parser.add_argument("--upgrade-from", type=Path, required=True, help="Earlier signed repository directory")
     parser.add_argument("current", type=Path, help="New signed repository directory")
     parser.add_argument("--key", type=Path, required=True, help="Independently trusted public certificate")
+    parser.add_argument("--report", action="store_true", help="Dispatch a confirmed result to the dev workflow")
     args = parser.parse_args()
+    gh = shutil.which("gh") if args.report else None
+    if args.report and not gh:
+        parser.error("Reporting requires the GitHub CLI")
     if os.geteuid() == 0 or not shutil.which("bwrap"):
         parser.error("Run as an ordinary Fedora user with bubblewrap installed")
     WORK.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=WORK, prefix="dnf-") as directory:
-        rehearse(Path(directory), args.upgrade_from.resolve(), args.current.resolve(), args.key.resolve())
+        report = rehearse(Path(directory), args.upgrade_from.resolve(), args.current.resolve(), args.key.resolve())
+    if gh:
+        dispatch(gh, os.environ.copy(), report)
+    if report["outcome"] != "upgraded":
+        raise SystemExit(1)

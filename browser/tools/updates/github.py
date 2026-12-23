@@ -186,19 +186,30 @@ def native(report):
     target, outcome = report["target"], report["outcome"]
     build = target.removesuffix("-startup")
     startup = build != target and build in ANDROID_BUILDS
-    upgrade = target in ("linux-upgrade", "mac-upgrade", "win-upgrade", "android-upgrade")
+    fedora = target == "fedora-upgrade"
+    upgrade = fedora or target in ("linux-upgrade", "mac-upgrade", "win-upgrade", "android-upgrade")
     key = f"{target}:{tag}"
     if upgrade:
         cpu, before, baseline = report["cpu"], report["previous_tag"], report["previous_source"]
         cpus = ("x86_64", "arm64") if target == "android-upgrade" else ("x86_64", "amd64", "arm64", "aarch64")
-        if (outcome not in ("workspace", "account", "vault", "upgraded")
+        stages = {"workspace": "Workspace", "account": "REZICS Account", "vault": "Vault"}
+        if fedora:
+            cpus = ("x86_64", "aarch64")
+            stages.update(credits="Chromium credits", removal="package removal")
+            release, first = report["release"], report["previous_release"]
+            if (not all(re.fullmatch(r"[1-9][0-9]{0,9}", n) and int(n) <= 2147483647 for n in (first, release))
+                    or (before == tag and int(first) >= int(release))):
+                raise ValueError("Invalid Fedora release pair")
+        if (outcome not in stages and outcome != "upgraded"
                 or cpu not in cpus
-                or version(before) > version(tag) or (before == tag and baseline == source)
+                or version(before) > version(tag) or (not fedora and before == tag and baseline == source)
                 or not re.fullmatch("[a-f0-9]{40}", baseline)):
             raise ValueError("Invalid upgrade report")
         if baseline != BASE and api(f"compare/{baseline}...{BASE}?per_page=1")["status"] != "ahead":
             raise ValueError("The baseline is outside the published dev history")
         key += f":{cpu}:{before}:{baseline}"
+        if fedora:
+            key += f":{first}"
     elif startup:
         if outcome not in ("launch-timeout", "tab-crash", "app-crash", "restore-error", "ready"):
             raise ValueError("Invalid startup report")
@@ -221,14 +232,31 @@ def native(report):
         if not previous:
             raise ValueError("Preserve the manually edited issue for review")
         prior = previous.group(1)
+        if fedora:
+            rpm = re.search(r"^Fedora release `([1-9][0-9]{0,9})`", body, re.M)
+            if not rpm or int(rpm[1]) > int(release) or (rpm[1] == release and prior != source):
+                raise ValueError("Preserve a newer, ambiguous or manually edited Fedora issue")
         if prior != source and api(f"compare/{prior}...{source}?per_page=1")["status"] != "ahead":
             raise ValueError("A newer or unrelated build owns the issue")
     if outcome in ("built", "ready", "upgraded"):
         return publish(issues, marker)
     if upgrade:
+        stage = stages[outcome]
+        if fedora:
+            return publish(issues, marker, f"REZICS Browser Fedora {cpu} · {stage} failed on {tag}-{release}",
+                           f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
+Fedora release `{release}` · {cpu}
+
+The [installed browser check]({RUN}) verified both signed packages and found a failure
+in **{stage}**. The baseline was `{before}-{first}` on product commit `{baseline}`.
+
+1. Reproduce with the same [local Fedora snapshots]({URL}/blob/dev/browser/docs/fedora.md#rehearse-an-update).
+2. Inspect the local logs. Keep keys, profiles, browser data and package files off GitHub.
+3. Publish the repair on dev and increase the candidate release number when rebuilding this tag.
+   Report a successful Fedora upgrade from the same baseline on this architecture to close the issue.
+""")
         platform = target.removesuffix("-upgrade")
         guide = "android.md#check-an-apk-upgrade" if platform == "android" else "updates.md#desktop-profile-upgrades"
-        stage = {"workspace": "Workspace", "account": "REZICS Account", "vault": "Vault"}[outcome]
         return publish(issues, marker, f"REZICS Browser {platform} {cpu} · {stage} failed after upgrade to {tag}",
                        f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
 

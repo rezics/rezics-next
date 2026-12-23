@@ -6,7 +6,7 @@ on:
       target:
         type: choice
         required: true
-        options: [linux, win, mac, android-arm64, android-x86_64, android-arm64-startup, android-x86_64-startup, android-upgrade, linux-upgrade, win-upgrade, mac-upgrade]
+        options: [linux, win, mac, android-arm64, android-x86_64, android-arm64-startup, android-x86_64-startup, android-upgrade, linux-upgrade, win-upgrade, mac-upgrade, fedora-upgrade]
       tag:
         type: string
         required: true
@@ -19,7 +19,7 @@ on:
       outcome:
         type: choice
         required: true
-        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash, restore-error, workspace, account, vault, upgraded]
+        options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash, restore-error, workspace, account, vault, credits, removal, upgraded]
       cpu:
         type: string
         description: Upgrade architecture
@@ -29,10 +29,16 @@ on:
       previous_source:
         type: string
         description: Baseline product commit
+      release:
+        type: string
+        description: Fedora candidate release number
+      previous_release:
+        type: string
+        description: Fedora baseline release number
 
 permissions: {}
 concurrency:
-  group: browser-native-${{ inputs.target }}-${{ inputs.tag }}-${{ inputs.cpu }}-${{ inputs.previous_tag }}-${{ inputs.previous_source }}
+  group: browser-native-${{ inputs.target }}-${{ inputs.tag }}-${{ inputs.cpu }}-${{ inputs.previous_tag }}-${{ inputs.previous_source }}-${{ inputs.previous_release }}
   cancel-in-progress: false
 
 jobs:

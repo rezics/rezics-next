@@ -81,6 +81,23 @@ Also exercise two failed transactions in isolation. Modify a copy of the signed
 metadata, then try an unsigned RPM under valid signed metadata. Each transaction
 must fail and leave the previous version installed.
 
+## Report a confirmed regression
+
+Add `--report` to the rehearsal on a trusted qualification host with the
+[GitHub CLI configured for native reports](updates.md#dedicated-builders).
+The tool reads the product identities from both verified installations.
+Only the architecture, Chromium and product revisions, RPM release numbers
+and typed outcome go to the workflow. Baseline failures, signature errors,
+missing dependencies and inconclusive transactions stop locally.
+
+Failures in Workspace, Account, Vault, credits or removal update an issue
+for this architecture, baseline and target Chromium version. A successful
+Fedora rehearsal of the same or a newer package release closes it. A
+desktop archive check cannot clear a Fedora failure. Keep signing material
+off this host and use a separate release number for every rebuild.
+
+## Release requirements
+
 Public distribution still needs a release decision, dependency license and corresponding
 source review, a protected signing service, key rotation and revocation procedures, and
 a monitored repository with freshness and rollback controls. The recipe's license field

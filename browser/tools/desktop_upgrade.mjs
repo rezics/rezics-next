@@ -102,6 +102,6 @@ try {
   // the stage, exception class and code location in the qualification flow.
   const location = error.stack?.match(/desktop_upgrade\.mjs:\d+(:\d+)?/)?.[0]
   console.error("Desktop upgrade stopped at", stage, error.name, location ?? "")
-  if (["workspace", "account", "vault"].includes(stage)) console.log(stage)
+  if (["workspace", "account", "vault", "credits"].includes(stage)) console.log(stage)
   else process.exitCode = 1
 }
