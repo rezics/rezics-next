@@ -268,6 +268,7 @@ async function approve(request: Request, session: Session, values: URLSearchPara
       ...approval(session),
       code,
       review,
+      callback,
     });
     if (session.closing || sessions.read(request) !== session) return denied();
     if (decision.status === 202 && !review) {

@@ -106,7 +106,7 @@ export async function changeProtection(
         connection,
         issuer,
         account,
-        digest(['upgrade', secret, enrollment.id, enrollment.approval?.id, body.key]),
+        digest(['upgrade', secret, enrollment.id, enrollment.approval?.id, enrollment.approval?.binding, body.key]),
         body.assertion,
       );
       await installRecoveryKey(connection, account, body.key);

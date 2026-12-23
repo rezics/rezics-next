@@ -348,8 +348,9 @@ An installation may use Account alone, also hold a Vault key, or be explicitly a
 another device. Show these permissions separately. Only the initial protected registration or upgrade
 can bootstrap the first approver. Later enrollment requires an existing approver's authorization of
 the exact key and scope. Losing the last device does not reopen bootstrap. Keep installation signing,
-interactive approval and Vault decryption keys separate. Never synchronize approval keys, even when
-the primary passkey syncs. Require a fresh local user check on approval. Hardware assurance requires
+interactive approval and Vault decryption keys separate. Never synchronize the signing key for approval. An authenticator may synchronize the
+primary credential or the separate user-verification credential. Neither can approve a device
+without the enrolled installation's independent signature over that decision. Hardware assurance requires
 verified provenance, non-exportability and user verification. A credential ID, backup flag or client
 claim alone cannot establish this. Require a spare hardware key before enabling Advanced protection.
 

@@ -113,6 +113,7 @@ export function DeviceSettings({ accountId, disabled, onProtectedOwner }: Props)
           options.challenge,
           await installationId(enrollment.proof),
           enrollment.assertion.id,
+          await installationId(enrollment.binding),
           selected.key,
         ]);
         const assertion = await startAuthentication({

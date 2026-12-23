@@ -3,10 +3,9 @@ import { backup, recoverCopy } from '../src/archive';
 import type { Content, Edit } from '../src/client';
 import { content } from '../src/content';
 import { encryptEdits } from '../src/operations';
-import type { Platform } from '../src/ports';
 import { Timeline } from '../src/projection';
 import { log, Store, type Rows } from '../src/storage';
-import { storage } from './memory';
+import { storage, testPlatform } from './memory';
 
 test('editing an attached local key never publishes it and a portable restore cannot resolve either local code', async () => {
   const profile = {
@@ -36,7 +35,7 @@ test('editing an attached local key never publishes it and a portable restore ca
     head: 0,
   };
   // Keep signed payloads visible so an accidentally serialized seed is detectable.
-  const host = {
+  const host = testPlatform({
     ...storage().host,
     async signingKey() {
       return profile.signingKey;
@@ -66,7 +65,7 @@ test('editing an attached local key never publishes it and a portable restore ca
     async verifyArchive(digest: string, mac: string) {
       expect(mac).toBe(digest);
     },
-  } as Platform;
+  });
   const store = new Store(storage().host);
   const replica = { directory, commits: log(), pending: log(), cursor: 0, published: false };
   await store.put(store.state, { ...store.state, profile, replicas: [replica] });

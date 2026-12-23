@@ -5,6 +5,7 @@ CREATE UNLOGGED TABLE public.auth_vault_review (
   review uuid NOT NULL UNIQUE,
   fingerprint text NOT NULL,
   suffix text NOT NULL,
+  callback text NOT NULL,
   approved boolean NOT NULL DEFAULT false,
   expires_at timestamptz NOT NULL
 );

@@ -10,8 +10,11 @@ type Input = Record<string, unknown>;
 // Only Vault Web may create and consume a review, over the private authenticated channel.
 // The public review ID identifies the transaction but cannot grant access to either service.
 export async function reviewPairing(db: Pool, account: string, session: string, body: Input) {
-  const { code, generation, review } = body;
+  const { code, generation, review, callback } = body;
   if (
+    typeof callback !== 'string' ||
+    !callback ||
+    callback.length > 2048 ||
     typeof code !== 'string' ||
     !/^[A-F0-9]{12}$/.test(code) ||
     typeof generation !== 'string' ||
@@ -20,7 +23,7 @@ export async function reviewPairing(db: Pool, account: string, session: string, 
   )
     return denied();
   const fingerprint = createHash('sha256')
-    .update(JSON.stringify([account, session, generation, code]))
+    .update(JSON.stringify([account, session, generation, code, callback]))
     .digest('base64url');
   if (review !== undefined) {
     if (typeof review !== 'string' || !/^[0-9a-f-]{36}$/.test(review)) return denied();
@@ -51,12 +54,14 @@ export async function reviewPairing(db: Pool, account: string, session: string, 
   if (!policy.rowCount) return ok();
   const id = randomUUID();
   const inserted = await db.query(
-    `INSERT INTO auth_vault_review(session_id,review,fingerprint,suffix,expires_at)
-    SELECT session_id,$2,$3,$4,clock_timestamp()+interval '5 minutes' FROM auth_installation_session
+    `INSERT INTO auth_vault_review(session_id,review,fingerprint,suffix,callback,expires_at)
+    SELECT session_id,$2,$3,$4,$5,clock_timestamp()+interval '5 minutes' FROM auth_installation_session
+    JOIN auth_client c ON c.client_id='rezics-vault-web' AND c.first_party AND NOT c.disabled
+      AND NOT c.erasure_fenced AND c."redirectUris" @> jsonb_build_array($5::text)
     WHERE session_id=$1 AND NOT temporary
     ON CONFLICT (session_id) DO UPDATE SET review=excluded.review,fingerprint=excluded.fingerprint,
-      suffix=excluded.suffix,expires_at=excluded.expires_at,approved=false`,
-    [session, id, fingerprint, code.slice(-4)],
+      suffix=excluded.suffix,callback=excluded.callback,expires_at=excluded.expires_at,approved=false`,
+    [session, id, fingerprint, code.slice(-4), callback],
   );
   return inserted.rowCount === 1 ? Response.json({ review: id }, { status: 202, headers }) : denied();
 }
@@ -67,10 +72,11 @@ export async function confirmPairing(db: Pool, account: string, session: string,
   const row = (
     await db.query<{ installation_id: string; fingerprint: string; suffix: string; redirect: string }>(
       `
-    SELECT s.installation_id,r.fingerprint,r.suffix,c."redirectUris"[1] AS redirect
+    SELECT s.installation_id,r.fingerprint,r.suffix,r.callback AS redirect
     FROM auth_vault_review r JOIN auth_installation_session s USING(session_id)
     JOIN auth_installation i ON i.id=s.installation_id
     JOIN auth_client c ON c.client_id='rezics-vault-web' AND c.first_party AND NOT c.disabled AND NOT c.erasure_fenced
+    AND c."redirectUris" @> jsonb_build_array(r.callback)
     WHERE r.session_id=$1 AND r.review=$2 AND i.account_id=$3 AND NOT s.temporary AND NOT r.approved
       AND r.expires_at>clock_timestamp()`,
       [session, review, account],

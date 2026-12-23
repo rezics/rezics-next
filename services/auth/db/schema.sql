@@ -5360,6 +5360,7 @@ CREATE UNLOGGED TABLE public.auth_vault_review (
     review uuid NOT NULL,
     fingerprint text NOT NULL,
     suffix text NOT NULL,
+    callback text NOT NULL,
     approved boolean DEFAULT false NOT NULL,
     expires_at timestamp with time zone NOT NULL
 );

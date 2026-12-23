@@ -1,4 +1,7 @@
 import { test, expect } from 'bun:test';
+import { exportJWK, generateKeyPair } from 'jose';
+import type { PublicJwks } from '../src/index.ts';
+import { confirmPairing, reviewPairing } from '../src/vault-review.ts';
 import { generateKeyPairSync, sign, randomBytes } from 'node:crypto';
 import { digest, installApprover, verifyApprover } from '../src/installation.ts';
 import { authenticator } from './support/passkey-authenticator.ts';
@@ -52,7 +55,7 @@ test('a new browser needs the reviewed key, exact approval and a final installat
       connection.release();
     }
     const post = (body: unknown) => f.request('/signin/installation', body);
-    async function attempt() {
+    async function attempt(combined = false) {
       const options = await f.request('/signin/passkey/options', {});
       const primary = await f.request(
         '/signin/passkey',
@@ -64,22 +67,23 @@ test('a new browser needs the reviewed key, exact approval and a final installat
       const { challenge } = await primary.json();
       const response = await post({ op: 'prove', challenge, proof: browser('login', challenge) });
       expect(await response.json()).toMatchObject({ choose: true });
-      const request = await post({ op: 'request', challenge, scope: 'temporary' });
+      const scope = combined ? 'account' : 'temporary';
+      const request = await post({ op: 'request', challenge, scope, vault: combined });
       const { review } = await request.json();
       const reviewProof = trusted('review', review);
       const details = await (await post({ op: 'review', review, proof: reviewProof })).json();
-      expect(details).toMatchObject({ scope: 'temporary', account_id: id });
-      const decide = (decision: 'deny' | 'approve', assertion: unknown, signer = localApproval) =>
+      expect(details).toMatchObject({ scope, account_id: id });
+      const decide = (decision: 'deny' | 'approve' | 'vault', assertion: unknown, signer = localApproval) =>
         post({
           op: 'decide',
           decision,
           review,
           proof: reviewProof,
           assertion,
-          authorization: signer('approval', (decision === 'deny' ? details.deny : details.options).challenge),
+          authorization: signer('approval', (decision === 'approve' ? details.options : details[decision]).challenge),
         });
       const finish = (key = browser) =>
-        post({ op: 'finish', challenge, proof: key('finish', digest([challenge, 'temporary'])) });
+        post({ op: 'finish', challenge, proof: key('finish', digest([challenge, scope])) });
       return { details, decide, finish };
     }
     const denied = await attempt();
@@ -105,6 +109,44 @@ test('a new browser needs the reviewed key, exact approval and a final installat
     expect((await f.pool.query('SELECT id FROM auth_installation WHERE account_id=$1', [id])).rows).toEqual([
       { id: enrollment.id },
     ]);
+
+    const origin = 'https://vault.rezics.test';
+    const pair = await generateKeyPair('ES256');
+    const publicJwks = {
+      keys: [{ ...(await exportJWK(pair.publicKey)), kid: 'vault', alg: 'ES256', use: 'sig' }],
+    } as PublicJwks;
+    await f.service.internal.registerVaultClient({ origin, publicJwks });
+    const context = { code: '1122AABBCCDD', generation: 'grant', callback: origin + '/auth/callback' };
+    const temporary = (
+      await f.pool.query(
+        'SELECT session_id FROM auth_installation_session WHERE temporary AND installation_id<>$1 LIMIT 1',
+        [enrollment.id],
+      )
+    ).rows[0].session_id;
+    expect((await reviewPairing(f.pool, id, temporary, context)).status).toBe(403);
+    const combined = await attempt(true);
+    const decision = await combined.decide('vault', approver.assertion(combined.details.vault));
+    const { handoff } = await decision.json();
+    expect(typeof handoff).toBe('string');
+    expect((await combined.finish()).status).toBe(200);
+    const session = (
+      await f.pool.query('SELECT session_id FROM auth_installation_session WHERE vault_handoff=$1', [handoff])
+    ).rows[0].session_id;
+    const start = await reviewPairing(f.pool, id, session, context);
+    expect(start.status).toBe(202);
+    const { review } = await start.json();
+    const inspect = await confirmPairing(f.pool, id, session, { review, action: 'inspect' });
+    const { challenge } = await inspect.json();
+    const confirm = (signer: typeof browser) =>
+      confirmPairing(f.pool, id, session, { review, action: 'confirm', proof: signer('vault-pair', challenge) });
+    expect((await confirm(trusted)).status).toBe(403);
+    expect(await (await confirm(browser)).json()).toEqual({
+      returnTo: origin + '/auth/vault/confirmed?review=' + review,
+    });
+    expect((await reviewPairing(f.pool, id, session, { ...context, review, generation: 'changed' })).status).toBe(403);
+    const consumed = await reviewPairing(f.pool, id, session, { ...context, review });
+    expect(consumed.headers.get('X-Vault-Handoff')).toBe(handoff);
+    expect((await reviewPairing(f.pool, id, session, { ...context, review })).status).toBe(403);
   } finally {
     await f.close();
   }

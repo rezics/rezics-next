@@ -163,7 +163,9 @@ and cancels its outstanding deliveries.
 Another device can ask for help with a fresh account approval. The requester holds an ephemeral
 private key in memory. The approving client checks a comparison code bound to both the profile
 and request, requires fresh device verification or the independent approval passphrase, and signs a delivery sealed to the requester.
-Only that pairing session can fetch it. Requests expire after ten minutes. A successful reset
+Only that pairing session can claim the envelope, once. Polling provides readiness alone.
+Signing out either installation cancels an unclaimed delivery. A lost response requires a new
+request. The maximum lifetime is ten minutes or the earlier combined Account review deadline. A successful reset
 preserves the profile key and local edit queues, compares and replaces the server's previous
 protection state, invalidates pending requests and leaves the original recovery code usable.
 
@@ -249,7 +251,7 @@ requires the [separate database and journal procedure](../services/vault/README.
 ## Master passwords across devices
 
 Changing the master password works offline. Use the new password on this device immediately.
-Save a fingerprint of the last synchronized password wrapper with the change. Leave the old
+Save the last synchronized protection version with the change. Leave the old
 wrapper out of local retry metadata and new exports. When the server still has that version, an
 unlocked device publishes the new wrapper with a conditional write. A matching wrapper on the
 next read acknowledges a lost response. Item history and the recovery code stay unchanged.

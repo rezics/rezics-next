@@ -76,6 +76,7 @@ globalThis.fetch = Object.assign(
                 account,
                 session: sid,
                 code: 'ABCD0123EFFF',
+                callback: origin + '/auth/callback',
                 generation: grant,
                 ...(sessionBody.review ? { review } : {}),
               }

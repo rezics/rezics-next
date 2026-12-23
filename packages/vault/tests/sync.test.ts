@@ -6,7 +6,7 @@ import { log, Store, type Disk } from '../src/storage';
 import { Refused, Remote, synchronize } from '../src/sync';
 import type { Directory } from '../src/protocol';
 
-import { storage } from './memory';
+import { storage, testPlatform } from './memory';
 async function fixture() {
   const profile = {
     id: crypto.randomUUID(),
@@ -128,9 +128,9 @@ test('device-only backups retain recovery and pending edits without installation
   const { disk, reader, batch } = await fixture();
   disk.profile!.wrappedKey = null;
   disk.deviceLock = { id: 'local-id', credential: 'prf-id', installation: disk.device, sealed: 'device-only' };
-  disk.trust = { id: 'authority', server: 'sync', protected: 'approval' };
+  disk.trust = { id: 'authority', server: 'sync', protected: 'approval', deviceUnlock: true };
   disk.ticket = { ciphertext: 'session', box: 'ticket' };
-  const host = { authenticateArchive: async () => 'mac' } as Platform;
+  const host = testPlatform({ ...storage().host, authenticateArchive: async () => 'mac' });
   let json = '';
   for await (const part of backup(host, reader, () => {})) json += part;
   const archive = JSON.parse(json);

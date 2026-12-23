@@ -3669,7 +3669,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           )
             throw new Denied(401);
           const body = await bodyOf(request);
-          fields(body, ['account', 'session', 'code', 'generation', 'review']);
+          fields(body, ['account', 'session', 'code', 'generation', 'review', 'callback']);
           const account = text(body.account),
             session = text(body.session);
           if (!(await website.vaultSession(account, session))) throw new Denied(403);
