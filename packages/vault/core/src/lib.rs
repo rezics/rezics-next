@@ -21,7 +21,19 @@ type Sensitive = Zeroizing<String>;
 enum Request {
     Create {
         id: String,
-        password: Sensitive,
+        protection_id: String,
+        password: Option<Sensitive>,
+    },
+    WrapLocal {
+        installation: String,
+        key: Sensitive,
+    },
+    OpenLocal {
+        owner: Recipient,
+        installation: String,
+        key: Sensitive,
+        sealed: String,
+        confirm: bool,
     },
     Unlock {
         profile: Profile,
@@ -71,6 +83,7 @@ enum Request {
         recipient: Recipient,
     },
     TakeOver {
+        protection_id: String,
         context: String,
         envelope: String,
         profile: Profile,
@@ -173,11 +186,28 @@ impl Vault {
         let request = Zeroizing::new(request);
         let command = serde_json::from_str(&request).map_err(|_| "Invalid vault request.")?;
         let value = match command {
-            Request::Create { id, password } => {
+            Request::Create { id, protection_id, password } => {
                 self.lock();
-                let (session, profile, recovery_code) = Session::create(id, &password)?;
+                let (session, profile, recovery_code) = Session::create(id, protection_id, password.as_ref().map(|p| p.as_str()))?;
                 self.session = Some(session);
                 json!({ "profile": profile, "recoveryCode": recovery_code })
+            }
+            Request::WrapLocal { installation, key } => {
+                json!(self.active()?.wrap_local(&installation, &key)?)
+            }
+            Request::OpenLocal { owner, installation, key, sealed, confirm } => {
+                if !confirm {
+                    self.lock();
+                }
+                let candidate = Session::open_local(owner, &installation, &key, &sealed)?;
+                if confirm {
+                    if candidate.public_signing_key()? != self.active()?.public_signing_key()? {
+                        return Err("The device key does not match this profile.");
+                    }
+                } else {
+                    self.session = Some(candidate);
+                }
+                json!(null)
             }
             Request::Unlock {
                 profile,
@@ -268,6 +298,7 @@ impl Vault {
                 json!({"box":sealed,"proof":proof})
             }
             Request::TakeOver {
+                protection_id,
                 context,
                 envelope,
                 profile,
@@ -275,7 +306,7 @@ impl Vault {
             } => {
                 let (wrapped, proof) = self
                     .active()?
-                    .take_over(&context, &envelope, profile, &password)?;
+                    .take_over(&context, &envelope, profile, &protection_id, &password)?;
                 json!({"wrappedKey":wrapped,"proof":proof})
             }
             Request::Seal {

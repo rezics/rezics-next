@@ -82,3 +82,12 @@ pub fn write<R: Runtime>(
     }
     Ok(())
 }
+
+// UI code never calls the plugin directly. Both approval and profile operations
+// require a new platform authorization, even within an unlocked app session.
+pub fn device_lock<R: Runtime>(
+    app: &AppHandle<R>,
+    request: Value,
+) -> Result<Value, &'static str> {
+    call(app, "deviceLock", request).map_err(|_| "Device unlock is unavailable.")
+}

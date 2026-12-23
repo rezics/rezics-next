@@ -13,15 +13,23 @@ import { requireThat, verifySignature, rewrap, type Session } from './store.ts';
 
 type RequestRow = Omit<DeviceRequest, 'expires'> & { expires: Date };
 const fields = 'r.id, r.device, r.public_key AS "publicKey", r.expires, r.purpose, r.binding';
-const current = "r.expires > clock_timestamp() AND r.base=p.protection_id";
+const current = 'r.expires > clock_timestamp() AND r.base=p.protection_id';
 function challenge(row: RequestRow): DeviceRequest {
-  return { id: row.id, device: row.device, publicKey: row.publicKey, purpose:row.purpose, binding:row.binding, expires: row.expires.toISOString() };
+  return {
+    id: row.id,
+    device: row.device,
+    publicKey: row.publicKey,
+    purpose: row.purpose,
+    binding: row.binding,
+    expires: row.expires.toISOString(),
+  };
 }
 
 export async function canApprove(s: Session) {
   return !!(await s.tx.first(
     'SELECT 1 FROM vault_devices WHERE profile=$1 AND id=$2 AND can_approve AND NOT revoked FOR SHARE',
-    s.actor, s.device,
+    s.actor,
+    s.device,
   ));
 }
 
@@ -43,7 +51,7 @@ export async function recoveryInbox(s: Session): Promise<RecoveryInbox> {
 
 export async function enroll(s: Session, identity: Identity, body: unknown) {
   const trust = input.trust(body);
-  requireThat(trust.device === s.device && await canApprove(s), 403);
+  requireThat(trust.device === s.device && (await canApprove(s)), 403);
   await verifySignature(identity.signingKey, trust.proof, trustProof(identity, trust));
   await s.tx.rows(
     'INSERT INTO vault_trust (id,profile,device,verifier,proof,device_wrap) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -59,7 +67,7 @@ export async function enroll(s: Session, identity: Identity, body: unknown) {
 }
 
 export async function disable(s: Session, id: string) {
-  requireThat(await canApprove(s),403);
+  requireThat(await canApprove(s), 403);
   requireThat(
     await s.tx.first(
       'UPDATE vault_trust SET disabled=true,device_wrap=NULL WHERE profile=$1 AND id=$2 RETURNING id',
@@ -70,7 +78,9 @@ export async function disable(s: Session, id: string) {
   );
   await s.tx.rows(
     'UPDATE vault_devices SET can_approve=false WHERE profile=$1 AND id=(SELECT device FROM vault_trust WHERE id=$2) AND id<>$3',
-    s.actor,id,s.device,
+    s.actor,
+    id,
+    s.device,
   );
   await s.tx.rows('DELETE FROM vault_recovery_requests WHERE profile=$1 AND authority=$2', s.actor, id);
   s.changed.add(s.actor);
@@ -136,7 +146,7 @@ export async function approve(s: Session, identity: Identity, id: string, body: 
     s.device,
   );
   requireThat(row, 410);
-  await verifySignature(trust.verifier, proof, approvalProof(deviceContext(identity, challenge(row),promote), box));
+  await verifySignature(trust.verifier, proof, approvalProof(deviceContext(identity, challenge(row), promote), box));
   await s.tx.rows(
     'UPDATE vault_recovery_requests SET authority=$2,envelope=$3,proof=$4,promote=$5 WHERE id=$1',
     id,
@@ -150,7 +160,9 @@ export async function approve(s: Session, identity: Identity, id: string, body: 
 }
 
 export async function delivery(s: Session, id: string, digest: string): Promise<DeviceDelivery | null> {
-  const row = await s.tx.first<RequestRow & { promote:boolean; authority: string | null; envelope: string; proof: string }>(
+  const row = await s.tx.first<
+    RequestRow & { promote: boolean; authority: string | null; envelope: string; proof: string }
+  >(
     `SELECT ${fields},r.promote,r.authority,r.envelope,r.proof FROM vault_recovery_requests r JOIN vault_profiles p ON r.profile=p.id
       WHERE r.id=$1 AND r.profile=$2 AND r.device=$3 AND r.session_digest=$4 AND ${current}`,
     id,
@@ -166,16 +178,20 @@ export async function delivery(s: Session, id: string, digest: string): Promise<
     row.authority,
   );
   requireThat(authority, 410);
-  return { promote:row.promote, recipient: challenge(row), authority, transfer: { box: row.envelope, proof: row.proof } };
+  return {
+    promote: row.promote,
+    recipient: challenge(row),
+    authority,
+    transfer: { box: row.envelope, proof: row.proof },
+  };
 }
 
 export async function complete(s: Session, id: string, digest: string, body: unknown) {
-
   // Serialize competing completions before locking one request. A password
   // update invalidates every outstanding request in the same transaction.
   await s.tx.rows('SELECT id FROM vault_profiles WHERE id=$1 FOR NO KEY UPDATE', s.actor);
   const approved = await delivery(s, id, digest);
-  requireThat(approved,409);
+  requireThat(approved, 409);
   // Locking the approving enrollment above serializes this decision with revocation.
   requireThat(
     await s.tx.first(
@@ -188,18 +204,26 @@ export async function complete(s: Session, id: string, digest: string, body: unk
     ),
     410,
   );
-  if (approved.promote) await s.tx.rows(
-    'UPDATE vault_devices SET can_approve=true WHERE profile=$1 AND id=$2 AND NOT revoked',s.actor,s.device,
-  );
+  if (approved.promote)
+    await s.tx.rows(
+      'UPDATE vault_devices SET can_approve=true WHERE profile=$1 AND id=$2 AND NOT revoked',
+      s.actor,
+      s.device,
+    );
   if (approved.recipient.purpose === 'unlock') {
-    const {previous} = input.finishUnlock(body);
-    requireThat(await s.tx.first(
-      'SELECT 1 FROM vault_profiles WHERE id=$1 AND protection_id=$2 AND wrapped_key IS NULL',s.actor,previous,
-    ),409);
+    const { previous } = input.finishUnlock(body);
+    requireThat(
+      await s.tx.first(
+        'SELECT 1 FROM vault_profiles WHERE id=$1 AND protection_id=$2 AND wrapped_key IS NULL',
+        s.actor,
+        previous,
+      ),
+      409,
+    );
     s.changed.add(s.actor);
-    return {ok:true};
+    return { ok: true };
   }
-  const {previous,protectionId,wrappedKey}=input.key(body);
+  const { previous, protectionId, wrappedKey } = input.key(body);
   requireThat(wrappedKey);
   return rewrap(s, previous, protectionId, wrappedKey);
 }

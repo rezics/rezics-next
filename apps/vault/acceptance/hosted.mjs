@@ -101,7 +101,7 @@ await fixture(async (ctx) => {
   const peer = randomUUID();
   const delegation = randomUUID();
   ctx.sql(`
-    INSERT INTO vault_profiles VALUES ('${peer}','${contact}','public','signing','wrapped','recovery');
+    INSERT INTO vault_profiles VALUES ('${peer}','${contact}','public','signing',gen_random_uuid(),'wrapped','recovery');
     INSERT INTO vault_emergency(id,owner,contact,role,delay,status,requested,deadline)
       VALUES ('${delegation}','${profile.id}','${peer}','takeover',7,'granted',now()-interval '8 days',now()-interval '1 day');
     INSERT INTO vault_takeovers(emergency,completed) VALUES ('${delegation}',now());

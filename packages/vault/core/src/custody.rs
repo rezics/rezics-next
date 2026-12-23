@@ -52,6 +52,14 @@ fn read_code(prefix: &str, value: &str) -> Result<Key> {
     Ok(key)
 }
 
+fn local_key(encoded: &str) -> Result<Key> {
+    let mut key = Key::default();
+    if STANDARD.decode_slice(encoded, key.as_mut()).map_err(|_| UNLOCK)? != 32 {
+        return Err(UNLOCK);
+    }
+    Ok(key)
+}
+
 fn password_key(password: &str, salt: &[u8]) -> Result<Key> {
     if password.is_empty() {
         return Err("Enter a vault password.");
@@ -100,7 +108,8 @@ pub struct Recipient {
 pub struct Profile {
     #[serde(flatten)]
     owner: Recipient,
-    wrapped_key: String,
+    protection_id: String,
+    wrapped_key: Option<String>,
     recovery: String,
 }
 
@@ -157,7 +166,7 @@ fn public_key(key: &Key) -> String {
 }
 
 impl Session {
-    pub fn create(id: String, password: &str) -> Result<(Self, Profile, String)> {
+    pub fn create(id: String, protection_id: String, password: Option<&str>) -> Result<(Self, Profile, String)> {
         let key = random_key();
         let owner = Recipient {
             id,
@@ -167,7 +176,8 @@ impl Session {
         let rescue = random_key();
         let profile = Profile {
             owner: session.owner.clone(),
-            wrapped_key: session.rewrap(password)?,
+            protection_id,
+            wrapped_key: password.map(|value| session.rewrap(value)).transpose()?,
             recovery: STANDARD.encode(encrypt(
                 &rescue,
                 &session.owner.binding("recovery"),
@@ -184,7 +194,7 @@ impl Session {
             let record = STANDARD.decode(profile.recovery).map_err(|_| UNLOCK)?;
             decrypt(&rescue, &owner.binding("recovery"), &record)
         } else {
-            let wrapped = STANDARD.decode(profile.wrapped_key).map_err(|_| UNLOCK)?;
+            let wrapped = STANDARD.decode(profile.wrapped_key.ok_or(UNLOCK)?).map_err(|_| UNLOCK)?;
             let (salt, record) = wrapped.split_at_checked(16).ok_or(UNLOCK)?;
             decrypt(
                 &password_key(password, salt)?,
@@ -210,6 +220,22 @@ impl Session {
             return Err(UNLOCK);
         }
         Ok(())
+    }
+
+    pub fn wrap_local(&self, installation: &str, key: &str) -> Result<String> {
+        let binding = self.owner.binding(&format!("local:{installation}"));
+        Ok(STANDARD.encode(encrypt(&local_key(key)?, &binding, self.key.as_slice())?))
+    }
+
+    pub fn open_local(owner: Recipient, installation: &str, key: &str, sealed: &str) -> Result<Self> {
+        let binding = owner.binding(&format!("local:{installation}"));
+        let data = STANDARD.decode(sealed).map_err(|_| UNLOCK)?;
+        let raw = Zeroizing::new(decrypt(&local_key(key)?, &binding, &data)?);
+        let key: Key = Zeroizing::new(raw.as_slice().try_into().map_err(|_| UNLOCK)?);
+        if public_key(&key) != owner.public_key {
+            return Err(UNLOCK);
+        }
+        Ok(Self { owner, key })
     }
 
     pub fn rewrap(&self, password: &str) -> Result<String> {

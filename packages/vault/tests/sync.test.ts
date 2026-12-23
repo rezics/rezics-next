@@ -10,6 +10,7 @@ async function fixture() {
     id: crypto.randomUUID(),
     publicKey: 'local',
     signingKey: 'signing',
+    protectionId: crypto.randomUUID(),
     wrappedKey: 'key',
     recovery: 'recovery',
   };

@@ -20,6 +20,7 @@ export type Disk = {
   version: 2;
   profile?: Profile;
   device: string;
+  deviceLock?: import('./device-lock').DeviceLock;
   trust?: { id: string; protected: string; server: string };
   delegation?: string;
   replicas: Replica[];

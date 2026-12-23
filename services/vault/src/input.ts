@@ -15,7 +15,7 @@ function bytes(size: number) {
 }
 
 const key = bytes(32);
-const wrappedKey = bytes(88);
+const wrappedKey = T.Union([bytes(88), T.Null()]);
 const box = bytes(112);
 const person = {
   id: uuid,
@@ -124,14 +124,21 @@ export const input = {
     requireThat(typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)));
     return Number(value);
   },
-  profile: validate(T.Object({ id: uuid, publicKey: key, signingKey: key, wrappedKey, recovery: bytes(72) }, closed)),
-  key: validate(T.Object({ previous: wrappedKey, wrappedKey }, closed)),
+  profile: validate(
+    T.Object(
+      { id: uuid, publicKey: key, signingKey: key, protectionId: uuid, wrappedKey, recovery: bytes(72) },
+      closed,
+    ),
+  ),
+  key: validate(T.Object({ previous: uuid, protectionId: uuid, wrappedKey }, closed)),
   trust: validate(T.Object({ id: uuid, device: uuid, verifier: key, unlock: bytes(72), proof: bytes(64) }, closed)),
   requestKey: validate(T.Object({ id: uuid, publicKey: key }, closed)),
   deviceApproval: validate(T.Object({ authority: uuid, box, proof: bytes(64), promote: T.Boolean() }, closed)),
   finishUnlock: validate(T.Object({ previous: uuid }, closed)),
   delegation: validate(T.Object({ box, proof: bytes(64) }, closed)),
-  replacement: validate(T.Object({ previous: wrappedKey, wrappedKey, proof: bytes(64) }, closed)),
+  replacement: validate(
+    T.Object({ previous: uuid, protectionId: uuid, wrappedKey: bytes(88), proof: bytes(64) }, closed),
+  ),
   label: validate(
     T.Object(
       {

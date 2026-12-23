@@ -42,7 +42,7 @@ async function released(s: Session, id: string) {
     completed: Date | null;
   }>(
     `SELECT p.account, jsonb_build_object('id',p.id,'publicKey',p.public_key,'signingKey',p.signing_key,
-         'wrappedKey',p.wrapped_key,'recovery',p.recovery) AS owner,t.envelope,t.proof,t.completed
+         'protectionId',p.protection_id,'wrappedKey',p.wrapped_key,'recovery',p.recovery) AS owner,t.envelope,t.proof,t.completed
        FROM vault_emergency e JOIN vault_takeovers t ON t.emergency=e.id
        JOIN vault_profiles p ON p.id=e.owner
        WHERE e.id=$1 AND e.contact=$2 AND e.status='granted' AND e.role='takeover'
@@ -76,15 +76,15 @@ export async function releaseKey(s: Session, id: string) {
 }
 
 export async function resetByContact(s: Session, id: string, body: unknown) {
-  const { previous, wrappedKey, proof } = input.replacement(body);
+  const { previous, protectionId, wrappedKey, proof } = input.replacement(body);
   const { owner, completed } = await released(s, id);
   const context = takeoverContext(id, owner, await person(s.tx, s.actor));
-  await verifySignature(owner.signingKey, proof, replacementProof(context, previous, wrappedKey));
+  await verifySignature(owner.signingKey, proof, replacementProof(context, previous, protectionId, wrappedKey));
   if (completed) {
-    requireThat(owner.wrappedKey === wrappedKey, 409);
+    requireThat(owner.protectionId === protectionId && owner.wrappedKey === wrappedKey, 409);
     return { ok: true };
   }
-  await rewrap({ ...s, actor: owner.id }, previous, wrappedKey);
+  await rewrap({ ...s, actor: owner.id }, previous, protectionId, wrappedKey);
   // Never return a usable transfer twice after reset. The owner retains the original recovery code.
   await s.tx.rows(
     'UPDATE vault_takeovers SET completed=clock_timestamp(), envelope=NULL,proof=NULL WHERE emergency=$1',

@@ -142,6 +142,7 @@ impl Session {
         context: &str,
         sealed: &str,
         profile: Profile,
+        protection_id: &str,
         password: &str,
     ) -> Result<(String, String)> {
         if !context.starts_with("[\"rezics-vault-takeover-v1\",") {
@@ -152,7 +153,8 @@ impl Session {
         let message = serde_json::to_string(&(
             "rezics-vault-replace-v1",
             context,
-            &profile.wrapped_key,
+            &profile.protection_id,
+            protection_id,
             &next,
         ))
         .map_err(|_| REFUSED)?;

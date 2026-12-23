@@ -4,6 +4,9 @@
   "windows": ["main"],
   "permissions": [
     "allow-vault-request",
+    "allow-vault-supports-device-lock",
+    "allow-vault-device-key",
+    "allow-vault-remove-device-key",
     "allow-vault-manifest",
     "allow-vault-scan",
     "allow-vault-count",

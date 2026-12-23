@@ -1,4 +1,5 @@
 mod backups;
+mod device;
 mod storage;
 
 use rezics_vault_core::Vault;
@@ -217,6 +218,9 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             vault_request,
+            device::vault_supports_device_lock,
+            device::vault_device_key,
+            device::vault_remove_device_key,
             vault_manifest,
             vault_scan,
             vault_count,

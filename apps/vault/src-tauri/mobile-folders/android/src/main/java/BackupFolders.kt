@@ -22,6 +22,9 @@ import kotlin.concurrent.thread
 
 @TauriPlugin
 class BackupFolders(private val host: Activity) : Plugin(host) {
+    @Command
+    fun deviceLock(invoke: Invoke) = DeviceLock.perform(host, invoke)
+
     private val resolver = host.contentResolver
     private val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
