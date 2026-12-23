@@ -133,8 +133,10 @@ python3 browser/tools/android_launch.py /path/to/build.json --emulator emulator-
 ```
 
 The command checks the receipt, package, ABI, version and emulator before installing.
-It leaves an existing installation alone. Handle first-launch prompts on the device,
-then leave the new tab selected. After confirming Workspace, the checker backgrounds
+It leaves an existing installation alone. On a disposable English emulator it declines
+the REZICS notification invitation and acknowledges the bottom toolbar explanation
+when the native buttons can be identified. Handle any remaining prompts on the device
+and leave the new tab selected. After confirming Workspace, the checker backgrounds
 the disposable browser, stops only its package and requires a second launch that
 Activity Manager identifies as cold. Each launch gets up to 90 seconds. The checker
 looks for **Pin site** and **Add server** in the browser's
@@ -154,6 +156,37 @@ after the full wait and three consecutive matching observations at the end.
 Both launches must reach Workspace for a success report. Missing prerequisites,
 translation, device errors and inconclusive screens fail locally without updating
 GitHub. Check the other paths below separately.
+
+## Check an APK upgrade
+
+Use the [same emulator prerequisites](#check-a-fresh-launch) with another clean image.
+Install Node.js and the Vault workspace dependencies. Supply two trusted APK receipts
+for the same architecture with compatible Android signatures. A newer product revision
+can have the same Chromium version.
+
+```sh
+python3 browser/tools/android_upgrade.py --emulator emulator-5554 --upgrade-from /baseline/build.json /candidate/build.json
+```
+
+The checker binds to one ADB transport. It installs the baseline, pins a fictional
+site and creates a local vault and login. After a cold restart it checks the pin,
+opens the signed-out REZICS Account page and requires a new unlock to recover the
+original login. It checks the installed APK digest before replacing that same package
+and repeats the checks on the candidate. A successful check locks Vault and leaves
+the package installed. Discard this emulator image after inspection.
+
+This check uses [Playwright over CDP](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)
+through a temporary local ADB forward on each launch. It only starts automation after
+verifying the package, browser version and single new tab. Generated credentials stay
+in the controller's memory and the disposable test profile. Never use a personal device,
+real accounts or a shared debugging port.
+
+Add `--report` to publish a typed result through the [native workflow](updates.md#dedicated-builders).
+Candidate failures in Workspace, Account or Vault have a separate tracker for each ABI,
+baseline product revision and pair of Chromium tags. Only a successful upgrade from that
+baseline can close it automatically. Installation, launch, transport, baseline and other
+inconclusive errors stay local. Check fresh startup separately. This exercise does not
+qualify store delivery, release signing or a hosted account.
 
 ## Device checks before release
 

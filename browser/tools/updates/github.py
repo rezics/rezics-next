@@ -186,15 +186,16 @@ def native(report):
     target, outcome = report["target"], report["outcome"]
     build = target.removesuffix("-startup")
     startup = build != target and build in ANDROID_BUILDS
-    upgrade = target in ("linux-upgrade", "mac-upgrade", "win-upgrade")
+    upgrade = target in ("linux-upgrade", "mac-upgrade", "win-upgrade", "android-upgrade")
     key = f"{target}:{tag}"
     if upgrade:
         cpu, before, baseline = report["cpu"], report["previous_tag"], report["previous_source"]
+        cpus = ("x86_64", "arm64") if target == "android-upgrade" else ("x86_64", "amd64", "arm64", "aarch64")
         if (outcome not in ("workspace", "account", "vault", "upgraded")
-                or cpu not in ("x86_64", "amd64", "arm64", "aarch64")
+                or cpu not in cpus
                 or version(before) > version(tag) or (before == tag and baseline == source)
                 or not re.fullmatch("[a-f0-9]{40}", baseline)):
-            raise ValueError("Invalid desktop upgrade report")
+            raise ValueError("Invalid upgrade report")
         if baseline != BASE and api(f"compare/{baseline}...{BASE}?per_page=1")["status"] != "ahead":
             raise ValueError("The baseline is outside the published dev history")
         key += f":{cpu}:{before}:{baseline}"
@@ -226,15 +227,16 @@ def native(report):
         return publish(issues, marker)
     if upgrade:
         platform = target.removesuffix("-upgrade")
+        guide = "android.md#check-an-apk-upgrade" if platform == "android" else "updates.md#desktop-profile-upgrades"
         stage = {"workspace": "Workspace", "account": "REZICS Account", "vault": "Vault"}[outcome]
         return publish(issues, marker, f"REZICS Browser {platform} {cpu} · {stage} failed after upgrade to {tag}",
                        f"""Product commit `{source}` · [Chromium {tag}]({TAGS}{tag}) `{upstream}`
 
-The [desktop upgrade check]({RUN}) reopened a disposable offline profile successfully on the baseline
+The [upgrade check]({RUN}) reopened a disposable local profile successfully on the baseline
 and failed at **{stage}** on the candidate. Inspect the local failure before changing the product.
 
 1. Use trusted {platform} {cpu} archives. The baseline used product `{baseline}` with Chromium `{before}`.
-2. Follow the [profile upgrade instructions]({URL}/blob/dev/browser/docs/updates.md#desktop-profile-upgrades)
+2. Follow the [profile upgrade instructions]({URL}/blob/dev/browser/docs/{guide})
    to check the same pair with a fresh, fictional profile. Keep browser profiles and logs local.
 3. Publish the fix on dev and report the new result with the same baseline, target and Chromium tag.
 

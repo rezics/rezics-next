@@ -1,6 +1,7 @@
 """Install a trusted local APK on a disposable Android emulator and verify Workspace."""
 
 import argparse
+from contextlib import contextmanager
 import http.client
 import json
 import os
@@ -56,10 +57,27 @@ def screen(xml):
         root = ET.fromstring(xml[first:last + len("</hierarchy>")])
     except ET.ParseError:
         return None
-    labels = {node.get(key) for node in root.iter("node") if node.get("package") == PACKAGE
-              for key in ("text", "content-desc")}
+    nodes = [node for node in root.iter("node") if node.get("package") == PACKAGE]
+    labels = {node.get(key) for node in nodes for key in ("text", "content-desc")}
     if "Aw, Snap!" in labels and "Reload" in labels:
         return "tab-crash"
+    # Only dismiss these two native education prompts on the disposable device.
+    # Never act on a system permission dialog or a label inside web content.
+    for title, button in (
+        ("Notifications from REZICS Browser", "No thanks"),
+        ("A new look for easy access to your essentials", "Got it"),
+    ):
+        if title not in labels:
+            continue
+        targets = [n for n in nodes if n.get("text") == button and n.get("enabled") == "true"
+                   and n.get("clickable") == "true" and n.get("resource-id", "").startswith(PACKAGE + ":id/")]
+        if len(targets) == 1:
+            bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", targets[0].get("bounds", ""))
+            if bounds:
+                x, y, right, bottom = map(int, bounds.groups())
+                if x < right and y < bottom:
+                    return (x + right) // 2, (y + bottom) // 2
+        return None
     if "Pin site" in labels and "Add server" in labels:
         return "ready"
     if "Web View" in labels and "REZICS Browser menu" in labels:
@@ -67,13 +85,20 @@ def screen(xml):
     return None
 
 
-def workspace_tab(adb, tag):
-    # Android sometimes exposes only the renderer surface to UI Automator.
-    # Read target metadata on the disposable device without attaching to a page.
+@contextmanager
+def debug_port(adb):
     port = run(*adb, "forward", "tcp:0", "localabstract:chrome_devtools_remote")
     if not port.isdecimal() or not 0 < int(port) < 65536:
         raise RuntimeError("ADB did not allocate a local port")
+    try:
+        yield port
+    finally:
+        run(*adb, "forward", "--remove", f"tcp:{port}")
 
+
+def workspace_tab(port, tag):
+    # Android sometimes exposes only the renderer surface to UI Automator.
+    # Read target metadata on the disposable device without attaching to a page.
     def metadata(path):
         connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=3)
         try:
@@ -106,8 +131,6 @@ def workspace_tab(adb, tag):
         return None
     except (OSError, http.client.HTTPException, ValueError):
         return None
-    finally:
-        run(*adb, "forward", "--remove", f"tcp:{port}")
 
 
 def crashes(adb):
@@ -138,6 +161,7 @@ def launch(adb, tag, before, *, restart=False):
         print("Waiting for Workspace. Resolve any first-launch prompts on the emulator.", flush=True)
     deadline = time.monotonic() + 90
     internal_titles = 0
+    dismissed = set()
     while time.monotonic() < deadline:
         # /dev/tty needs a terminal even when the builder is non-interactive.
         try:
@@ -146,8 +170,12 @@ def launch(adb, tag, before, *, restart=False):
             if exc.returncode != 137:
                 raise
             state = None
-        if state == "web-view":
-            state = workspace_tab(adb, tag)
+        if isinstance(state, tuple) and state not in dismissed:
+            dismissed.add(state)
+            run(*adb, "shell", "input", "tap", *map(str, state))
+        elif state == "web-view":
+            with debug_port(adb) as port:
+                state = workspace_tab(port, tag)
         if crashes(adb) - before:
             return "app-crash"
         if state in ("ready", "tab-crash"):
@@ -161,9 +189,11 @@ def launch(adb, tag, before, *, restart=False):
     raise RuntimeError("No conclusive Workspace result. Check the emulator screen and local logs.")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def options(upgrade=False):
+    parser = argparse.ArgumentParser(description="Check an APK upgrade on a disposable emulator." if upgrade else __doc__)
     parser.add_argument("receipt", type=Path, help="Path to the trusted archive's build.json")
+    if upgrade:
+        parser.add_argument("--upgrade-from", type=Path, required=True, help="Earlier trusted Android build.json")
     parser.add_argument("--emulator", required=True, help="Serial of a fresh, disposable emulator")
     parser.add_argument("--report", action="store_true", help="Report a confirmed result to the dev issue workflow")
     args = parser.parse_args()
@@ -172,7 +202,12 @@ def main():
     gh = shutil.which("gh")
     if args.report and not gh:
         parser.error("Reporting requires the GitHub CLI")
-    adb = ("adb", "-s", args.emulator)
+    # A replacement emulator can reuse a serial. Bind this run to one transport.
+    devices = run("adb", "devices", "-l")
+    transport = re.findall(rf"^{re.escape(args.emulator)}\s+device\s+.*\btransport_id:(\d+)\b", devices, re.M)
+    if len(transport) != 1:
+        parser.error("Select one connected Android emulator with current SDK Platform-Tools")
+    adb = ("adb", "-t", transport[0])
 
     def prop(name):
         return run(*adb, "shell", "getprop", name)
@@ -182,23 +217,40 @@ def main():
     apk, cpu, data = verify(args.receipt)
     if prop("ro.product.cpu.abi") != ABIS[cpu]:
         parser.error("Use the emulator's primary ABI. Translation cannot qualify a native build.")
-    if run(*adb, "shell", "pm", "list", "packages", PACKAGE):
+    if run(*adb, "shell", "pm", "list", "packages", "-u", PACKAGE):
         parser.error("Use a fresh emulator. An existing install or profile will not be replaced.")
     if "chrome-command-line" in run(*adb, "shell", "ls", "/data/local/tmp").splitlines():
         parser.error("Use a clean emulator without Chromium command-line overrides")
-    if "Success" not in run(*adb, "install", apk, timeout=240).splitlines():
+    args.adb = adb
+    args.gh = gh if args.report else None
+    args.apk, args.cpu, args.data = apk, cpu, data
+    return args
+
+
+def install(adb, apk, *, replace=False):
+    if "Success" not in run(*adb, "install", "-r" if replace else "-R", apk, timeout=240).splitlines():
         raise RuntimeError("APK installation failed")
+
+
+def stop(adb):
+    run(*adb, "shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    run(*adb, "shell", "am", "force-stop", PACKAGE)
+
+
+def main():
+    args = options()
+    adb, data = args.adb, args.data
+    install(adb, args.apk)
     before = crashes(adb)
     outcome = launch(adb, data["tag"], before)
     if outcome == "ready":
         print("Workspace opened. Backgrounding and restarting the disposable browser.", flush=True)
-        run(*adb, "shell", "input", "keyevent", "KEYCODE_HOME")
-        time.sleep(2)
-        run(*adb, "shell", "am", "force-stop", PACKAGE)
+        stop(adb)
         outcome = launch(adb, data["tag"], before, restart=True)
-    print(f"Android {cpu} {data['tag']} {outcome}", flush=True)
-    if args.report:
-        dispatch(gh, os.environ.copy(), {**data, "outcome": outcome})
+    print(f"Android {args.cpu} {data['tag']} {outcome}", flush=True)
+    if args.gh:
+        dispatch(args.gh, os.environ.copy(), {**data, "outcome": outcome})
     if outcome != "ready":
         raise SystemExit(1)
 

@@ -6,7 +6,7 @@ on:
       target:
         type: choice
         required: true
-        options: [linux, win, mac, android-arm64, android-x86_64, android-arm64-startup, android-x86_64-startup, linux-upgrade, win-upgrade, mac-upgrade]
+        options: [linux, win, mac, android-arm64, android-x86_64, android-arm64-startup, android-x86_64-startup, android-upgrade, linux-upgrade, win-upgrade, mac-upgrade]
       tag:
         type: string
         required: true
@@ -22,13 +22,13 @@ on:
         options: [sync, patches, components, generation, compilation, hosts, archive, built, ready, launch-timeout, tab-crash, app-crash, restore-error, workspace, account, vault, upgraded]
       cpu:
         type: string
-        description: Desktop upgrade architecture
+        description: Upgrade architecture
       previous_tag:
         type: string
-        description: Desktop baseline Chromium tag
+        description: Baseline Chromium tag
       previous_source:
         type: string
-        description: Desktop baseline product commit
+        description: Baseline product commit
 
 permissions: {}
 concurrency:
