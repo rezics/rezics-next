@@ -1,13 +1,15 @@
 import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
 import { createRequire } from "node:module"
+import { once } from "node:events"
+import { createInterface } from "node:readline"
 import {
   button, click, dialog, field, onboard, restored, save, shown, title, unlock
 } from "../../apps/vault/acceptance/actors.mjs"
 
 const require = createRequire(new URL("../../apps/vault/package.json", import.meta.url))
 const { chromium } = require("playwright")
-const [, , profile, previous, previousTag, current, currentTag] = process.argv
+const [, , profile, previous, previousTag, current, currentTag, mode] = process.argv
 const label = "Upgrade journal"
 let stage = "baseline"
 
@@ -52,6 +54,13 @@ try {
   })
 
   async function inspect(page, check) {
+    if (mode === "--installed") {
+      stage = "credits"
+      await page.goto("chrome://credits/")
+      const html = await page.content()
+      assert.ok(html.includes("https://crates.io/crates/anyhow"))
+      assert.ok(html.includes("https://github.com/google/brotli"))
+    }
     if (check) stage = "workspace"
     await page.goto("chrome://newtab/")
     await shown(page, label)
@@ -74,6 +83,17 @@ try {
   }
 
   await run(previous, previousTag, page => inspect(page, false))
+  if (mode === "--installed") {
+    // Let the package manager replace the browser only after both baseline
+    // sessions have closed. Keep the synthetic Vault credentials in this process.
+    stage = "installation"
+    const input = createInterface({ input: process.stdin })
+    const next = once(input, "line")
+    console.log("closed")
+    const [reply] = await next
+    input.close()
+    assert.equal(reply, "installed")
+  }
   stage = "launch"
   await run(current, currentTag, page => inspect(page, true))
   console.log("upgraded")

@@ -54,12 +54,32 @@ verified snapshot moves into place. Keep the public certificate separate. Provis
 on the qualification host as an armored public key through a trusted channel and check
 its fingerprint independently. Never place the private key on that host.
 
-Use [DNF5](https://dnf5.readthedocs.io/en/latest/dnf5.conf.5.html) with
-`pkg_gpgcheck=1`, `repo_gpgcheck=1`, `skip_if_unavailable=0` and
-`includepkgs=rezics-browser-preview`. Test a modified metadata file and an unsigned
-RPM under valid signed metadata. Each transaction must fail and leave the previous
-version installed. Close the browser before upgrading. Check that removal preserves
-the profile and removes the launcher and both native hosts.
+## Rehearse an update
+
+Use a Fedora 45 builder with the package dependencies already installed, no installed
+preview, [DNF5](https://dnf5.readthedocs.io/en/latest/dnf5.conf.5.html), bubblewrap
+with writable overlay support, Node.js and the Vault workspace dependencies.
+Run without elevated privileges. Use only snapshots and an armored public key from
+trusted sources. The installed browser runs as your user.
+
+```sh
+python3 browser/tools/fedora_upgrade.py --upgrade-from "$PREVIOUS_SNAPSHOT" \
+  "$NEW_SNAPSHOT" --key "$TRUSTED_PUBLIC_KEY"
+```
+
+The tool snapshots the installed RPM database. DNF runs without network access in
+a disposable mount namespace with a writable overlay, both signature checks and
+only the preview repository enabled. The browser runs separately from the installed
+files with its sandbox on. The [profile check](updates.md) closes the baseline
+before the upgrade and also checks both built-in credits pages. RPM verifies each
+installation. Removal must preserve every profile file and remove the installed
+program, native hosts, notices, launcher and icon. The tool discards the entire
+temporary directory afterward. A desktop session and clean-machine dependency
+resolution require separate checks.
+
+Also exercise two failed transactions in isolation. Modify a copy of the signed
+metadata, then try an unsigned RPM under valid signed metadata. Each transaction
+must fail and leave the previous version installed.
 
 Public distribution still needs a release decision, dependency license and corresponding
 source review, a protected signing service, key rotation and revocation procedures, and
