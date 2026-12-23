@@ -7,7 +7,7 @@ const clients = new Map([
   }],
   ['linux', {
     name: 'KRDC',
-    notice: 'Install KRDC with RDP support at /usr/bin/krdc. It opens separately and may use saved credentials and sharing settings. Verify the computer identity before continuing.',
+    notice: 'Requires /usr/bin/krdc with RDP support. KRDC may reuse saved logins, save passwords outside Vault or share your clipboard. Check sharing settings and verify the server before signing in.',
   }],
 ])
 
@@ -24,5 +24,5 @@ export async function openDesktop({ host, port }: { host: string; port: number }
   if (reply?.type !== 'launched') {
     throw new RemoteError(reply?.type === 'fatal' ? reply.message : UNAVAILABLE)
   }
-  return client.name + ' started. Continue in the desktop app.'
+  return client.name + ' started. Sign in and disconnect there. Closing this tab leaves the app open.'
 }
