@@ -1,3 +1,4 @@
+import { verifyDPoP } from '@rezics/auth-contract/dpop';
 import { expect, test } from 'bun:test';
 import { extensionHost, startCommand } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -18,12 +19,19 @@ function terminal(root: string, profile: string, endpoint = 'https://api.example
     if (typeof input === 'object') await writeFile(file, JSON.stringify(input));
     const args = input === undefined ? [] : [typeof input === 'string' ? input : file];
     const { code, stdout, stderr } = await startCommand(
-      [...extensionHost, '--data-dir', join(root, profile), command, ...args],
+      [
+        ...extensionHost,
+        '--data-dir',
+        join(root, profile),
+        command,
+        ...args,
+        ...(command === 'sync-preferences' ? ['--device'] : []),
+      ],
       {
         cwd: root,
         windowsHide: true,
-        env: { ...process.env, REZICS_CATALOG_URL: endpoint },
-        stdin: credential ? Buffer.from(credential) : 'ignore',
+        env: { ...process.env, REZICS_CATALOG_URL: endpoint, REZICS_AUTH_URL: endpoint },
+        stdin: 'ignore',
         timeout: 20_000,
       },
     ).done;
@@ -140,13 +148,47 @@ test('a signed-in caller moves favorites across profiles through the private app
   const credential = 'fixture-credential';
   const cloud = { kind: 'settings', id: 'default', revision: 2, generation: 1, value: null as object | null };
   const bodies: unknown[] = [];
+  let jkt: string | undefined;
+  let scope: string | undefined;
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
+      const url = new URL(request.url);
+      const proof = await verifyDPoP(
+        request.headers.get('DPoP'),
+        request.method,
+        url,
+        url.pathname.startsWith('/v1/') ? credential : undefined,
+      );
+      if (!proof) return new Response(null, { status: 401 });
+      if (url.pathname === '/device_authorization') {
+        jkt = proof.jkt;
+        scope = new URLSearchParams(await request.text()).get('scope')!;
+        return Response.json({
+          device_code: 'd'.repeat(43),
+          user_code: 'TEST-1234',
+          verification_uri: url.origin + '/device',
+          expires_in: 60,
+          interval: 1,
+        });
+      }
+      if (proof.jkt !== jkt) return new Response(null, { status: 401 });
+      if (url.pathname === '/token')
+        return Response.json({
+          token_type: 'DPoP',
+          access_token: credential,
+          account_id: accountId,
+          scope,
+          expires_in: 300,
+          refresh_token: 'r'.repeat(43),
+          grant_id: 'g'.repeat(43),
+          refresh_expires_in: 1200,
+        });
+      if (url.pathname === '/revoke') return new Response(null);
       if (
         new URL(request.url).pathname !== '/v1/accounts/' + accountId + '/application-data/launcher/settings/default' ||
-        request.headers.get('authorization') !== 'Bearer ' + credential
+        request.headers.get('authorization') !== 'DPoP ' + credential
       )
         return new Response(null, { status: 403 });
       if (request.method === 'PUT') {

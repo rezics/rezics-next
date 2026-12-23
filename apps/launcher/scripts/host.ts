@@ -1,5 +1,5 @@
 import { isInstallPlatform, type HostCommandDeclaration, type Instance } from '@rezics/launcher-contract';
-import { createRezicsLibraryReader, syncPreferences } from '@rezics/launcher-core';
+import { createRezicsLibraryReader, syncPreferences, type DeviceAccess } from '@rezics/launcher-core';
 import { initExtension, prepareExtension, testExtension } from './extension-author';
 import { serveMcp } from './mcp';
 import { developExtension } from './extension-dev';
@@ -20,7 +20,7 @@ import { automationFrameLimit, sendAutomation } from '../src/main/automation-tra
 import { createLauncherHost, LauncherProfileBusyError, type LauncherHost } from '../src/main/host';
 import { optionalText, record, text } from '../src/main/rpc-values';
 import { readPackagedMinecraftClientId } from '../src/shared/minecraft-client';
-import { createRezicsDeviceClient } from './rezics-device-authorization';
+import { createRezicsDeviceClient, deviceAccess } from './rezics-device-authorization';
 
 declare const REZICS_PACKAGED_LAUNCHER_HOST: boolean;
 const resources =
@@ -66,7 +66,7 @@ const localCommands = {
   },
   'sync-preferences': {
     input: 'json',
-    description: 'Preview or sync preferences using a REZICS credential on standard input.',
+    description: 'Preview or sync preferences with one browser approval.',
   },
   'read-library': { input: 'json', description: 'Read a REZICS shelf using a credential from standard input.' },
   'read-library-device': {
@@ -86,9 +86,10 @@ type CommandDescription = HostCommandDeclaration & { name: string; plugin?: stri
 function describeCommand(declaration: CommandDescription) {
   if (declaration.input === 'none') return declaration;
   const argument = declaration.argument ?? (declaration.input === 'text' ? 'value' : 'file');
-  if (declaration.name === 'read-library-device') return { ...declaration, argument };
+  if (declaration.name === 'read-library-device' || declaration.name === 'sync-preferences')
+    return { ...declaration, argument };
   const stdin =
-    declaration.name === 'read-library' || declaration.name === 'sync-preferences'
+    declaration.name === 'read-library'
       ? 'credential'
       : declaration.input === 'json' || declaration.input === 'json-with-base'
         ? 'json'
@@ -111,7 +112,7 @@ function usage() {
     ...commands,
     'read-library-device accepts --revoke after the query file.',
     'sync-preferences accepts --device after the request file for one browser approval.',
-    'Use - for piped JSON. read-library and sync-preferences reserve standard input for the credential.',
+    'Use - for piped JSON. read-library reserves standard input for the credential.',
   ].join('\n');
 }
 
@@ -194,12 +195,11 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
     return;
   }
   if (command === 'sync-preferences') {
-    if (input === '-')
-      throw new Error('Supply a sync request file. Standard input is reserved for the REZICS credential.');
+    if (input === '-') throw new Error('Supply a sync request file for device approval.');
     const request = record(await readJson(resolve(input)));
-    const sync = (readCredential: () => Promise<string | undefined>) =>
+    const sync = (access: DeviceAccess) =>
       syncPreferences(catalogUrl, request, {
-        readCredential,
+        access,
         readLocal: async () => (await localAutomation(dataDir, { command: 'read-portable-preferences' })).value,
         applyLocal: async (patch, expected) =>
           (
@@ -209,7 +209,7 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
             })
           ).value,
       });
-    const result = approveSync ? await withSettingsApproval(request, sync) : await sync(readToken);
+    const result = await withSettingsApproval(request, sync);
     console.log(JSON.stringify(result));
     return;
   }
@@ -322,7 +322,8 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
     throw new Error('Use a boolean for the Installed filter.');
   }
   const cursor = optionalText(fields.cursor, 4096);
-  if (installPlatform !== undefined && !isInstallPlatform(installPlatform)) throw new Error('Invalid installation source.');
+  if (installPlatform !== undefined && !isInstallPlatform(installPlatform))
+    throw new Error('Invalid installation source.');
   const query = {
     kind,
     ...(cursor && { cursor }),
@@ -330,7 +331,7 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
     ...(installPlatform && { installPlatform }),
   } as const;
 
-  async function report(credential: typeof readToken, signal?: AbortSignal) {
+  async function report(credential: typeof readToken | (() => DeviceAccess), signal?: AbortSignal) {
     const read = createRezicsLibraryReader(
       catalogUrl,
       async (signal) => {
@@ -353,14 +354,14 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
   try {
-    const token = await client.authorize(
+    const access = await client.authorize(
       (code, url) => console.error(`On a device with a browser, open ${url} and enter code ${code}.`),
       cancel.signal,
     );
     try {
-      await report(async () => token, cancel.signal);
+      await report(() => access, cancel.signal);
     } finally {
-      if (device.revoke) await client.revoke(token);
+      if (device.revoke) await access.revoke();
     }
   } finally {
     process.off('SIGINT', interrupt);
@@ -368,10 +369,7 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
   }
 }
 
-async function withSettingsApproval<T>(
-  request: Record<string, unknown>,
-  sync: (readCredential: () => Promise<string | undefined>) => Promise<T>,
-) {
+async function withSettingsApproval<T>(request: Record<string, unknown>, sync: (access: DeviceAccess) => Promise<T>) {
   const { action, accountId } = request;
   if (
     typeof action !== 'string' ||
@@ -398,10 +396,10 @@ async function withSettingsApproval<T>(
       cancel.signal.throwIfAborted();
       if (accountId.toLowerCase() !== session.grant.accountId.toLowerCase())
         throw new Error('The approved REZICS account does not match the request.');
-      return await sync(async () => session.token);
+      return await sync(deviceAccess(client.catalog, session.token, session.grant.key));
     } finally {
       await client
-        .revoke(session.grant.refresh, 'refresh_token')
+        .revoke(session.grant)
         .catch(() => console.error('Could not confirm sign-out. Revoke Launcher settings CLI in account security.'));
     }
   } finally {

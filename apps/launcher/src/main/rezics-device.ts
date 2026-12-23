@@ -3,7 +3,12 @@ import type { LauncherOptions } from '@rezics/launcher-core';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createRezicsDeviceClient, validGrant, type DeviceGrant } from '../../scripts/rezics-device-authorization';
+import {
+  createRezicsDeviceClient,
+  deviceAccess,
+  validGrant,
+  type DeviceGrant,
+} from '../../scripts/rezics-device-authorization';
 import type { DeviceRequest, DeviceState, RezicsDeviceApi } from '../shared/rezics-device';
 import type { RezicsShelfOptions } from './rezics-shelf';
 
@@ -185,7 +190,11 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
       await (entry.renewing ??= renew(entry));
     if (!enabled || account !== entry || signal.aborted || !entry.token) throw new Error(warning ?? signIn);
     if (!scopes.every((scope) => entry.grant.scopes.includes(scope))) throw new Error(permissions);
-    return { token: entry.token, accountId: entry.grant.accountId, signal };
+    return {
+      ...deviceAccess(client().catalog, entry.token, entry.grant.key),
+      accountId: entry.grant.accountId,
+      signal,
+    };
   }
 
   const handlers = {
@@ -254,7 +263,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
         }
         if (signal.aborted) {
           await client()
-            .revoke(session.grant.refresh, 'refresh_token')
+            .revoke(session.grant)
             .catch(() => {});
           return;
         }
@@ -300,7 +309,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
         // Rotation can finish after disconnect. Revoke the latest credential for this grant only.
         await entry.renewing;
         try {
-          await client().revoke(entry.grant.refresh, 'refresh_token');
+          await client().revoke(entry.grant);
         } catch {
           throw new Error('Signed out locally. Revoke this device in REZICS Security to confirm removal.');
         }

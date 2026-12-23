@@ -687,6 +687,7 @@ export function websiteRoutes(input: {
               scopes_supported: device ? [...new Set([...scopes, ...LAUNCHER_DEVICE_SCOPES])] : scopes,
               ...(device && {
                 device_authorization_endpoint: device.endpoint,
+                dpop_signing_alg_values_supported: ['ES256'],
                 grant_types_supported: [
                   ...new Set([
                     ...(Array.isArray(metadata.grant_types_supported) ? metadata.grant_types_supported : []),

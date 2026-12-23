@@ -1,5 +1,6 @@
+import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
 import { afterAll, expect, test } from 'bun:test';
-import { SignJWT, generateKeyPair, exportJWK } from 'jose';
+import { calculateJwkThumbprint, SignJWT, generateKeyPair, exportJWK } from 'jose';
 import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import {
   clearApplicationData,
@@ -67,13 +68,18 @@ async function person(admitted = true) {
 }
 
 async function credential(accountId: string, scope: string, clientId: string, requestedBy?: string) {
+  const key = clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? await createProofKey() : null;
   const bearer = await new SignJWT({
     client_id: clientId,
     scope,
     authn_epoch: 1,
     auth_time: Math.floor(Date.now() / 1000),
     amr: ['pwd'],
-    ...(clientId === DEVICE_AUTHORIZATION_CLIENT_ID && { grant_id: 'd'.repeat(43), device_check: 'p'.repeat(43) }),
+    ...(key && {
+      cnf: { jkt: await calculateJwkThumbprint(key) },
+      grant_id: 'd'.repeat(43),
+      device_check: 'p'.repeat(43),
+    }),
     ...(requestedBy && { requested_by: requestedBy }),
     sid: uuid(),
   })
@@ -85,9 +91,10 @@ async function credential(accountId: string, scope: string, clientId: string, re
     .setExpirationTime('5m')
     .sign(pair.privateKey);
   return createKernelClient(auth.audience, {
-    headers: { authorization: 'Bearer ' + bearer },
+    headers: { authorization: (key ? 'DPoP ' : 'Bearer ') + bearer },
     fetch: (async (input, init) => {
       const request = new Request(input, init);
+      if (key) request.headers.set('DPoP', await signDPoP(key, request.method, new URL(request.url), bearer));
       const response = await kernel.handle(request);
       const exposure = new URL(request.url).pathname === '/v1/platform/exposure';
       expect(response.headers.get('cache-control')).toBe(exposure ? 'no-store' : 'private, no-store');
@@ -433,9 +440,10 @@ test('game PUT validates the raw body and key and accounts for padding across al
   expect((await target.put(body, { headers: { 'idempotency-key': '"not-a-uuid"' } })).status).toBe(400);
   expect((await target.put(body, options())).data).toEqual({ generation: 0, revision: 1 });
   expect((await readGameSave(web, id, gameKey)).value).toEqual(body.value);
-  await pool.query("UPDATE application_data.namespace SET used_bytes=8388608 WHERE account_id=$1 AND app='game_saves'", [
-    id,
-  ]);
+  await pool.query(
+    "UPDATE application_data.namespace SET used_bytes=8388608 WHERE account_id=$1 AND app='game_saves'",
+    [id],
+  );
   await expect(writeGameSave(web, id, createSave())).rejects.toMatchObject({ status: 413 });
   expect((await writeApplicationData(await device(id), id, createSettings())).revision).toBe(1);
 });

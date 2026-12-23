@@ -3,6 +3,7 @@
 Private ESM shapes, host ports, and browser-response ceilings shared by Auth, Access, and trusted composition. It does not store credentials or execute workflows. Product identity, delegation, consent, and preferences stay in [Accounts, authentication and access](../../docs/accounts.md).
 
 `package.json` exports [`src/index.ts`](./src/index.ts) as the package root. Import from `@rezics/auth-contract`.
+The separate Node entry `@rezics/auth-contract/dpop` signs and verifies [Launcher request proofs](../../services/auth/README.md#device-authorization) with JOSE. The issuer consumes the returned replay digest once.
 
 ## Boundaries
 

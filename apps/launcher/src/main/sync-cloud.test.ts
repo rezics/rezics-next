@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -31,7 +32,11 @@ async function fixture() {
       catalogUrl,
       fetch: fetcher,
       currentAccount: () => ({ accountId, signal: controller.signal }),
-      authorize: async () => ({ accountId, signal: controller.signal, token: 'test-credential' }),
+      authorize: async () => ({
+        accountId,
+        signal: controller.signal,
+        ...fixtureAccess(catalogUrl, 'test-credential'),
+      }),
       changed() {},
     };
     const sync = createSyncQueue(options);

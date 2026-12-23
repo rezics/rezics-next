@@ -134,8 +134,7 @@ export async function searchPublicPlatforms(
     );
     signal.throwIfAborted();
     const data = result.data;
-    if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8)
-      throw new Error();
+    if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8) throw new Error();
     return data.subjects.flatMap(({ type, id, labels }) => {
       if (type !== 'rezics:Platform' || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
       const title = pickText(labels, ctx.locale).text?.trim().slice(0, 160);
@@ -155,9 +154,9 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     if (!grant || grant.accountId !== session.accountId) return null;
     const signal = AbortSignal.any([session.signal, grant.signal, AbortSignal.timeout(15_000)]);
     signal.throwIfAborted();
-    const headers = { authorization: 'Bearer ' + grant.token, 'accept-language': localeChain(ctx.locale).join(', ') };
-    const client = createKernelClient(new URL(ctx.catalogUrl).origin, { headers, fetch: fetcher });
-    return { client, token: grant.token, request: { signal, cache: 'no-store', redirect: 'error' } as const };
+    const headers = { 'accept-language': localeChain(ctx.locale).join(', ') };
+    const client = createKernelClient(new URL(ctx.catalogUrl).origin, { headers, fetch: grant.signedFetch(fetcher) });
+    return { client, grant, token: grant.token, request: { signal, cache: 'no-store', redirect: 'error' } as const };
   }
 
   async function owned(platformId: string, cursor?: string): Promise<OwnedPage> {
@@ -268,7 +267,7 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
         const read = createRezicsLibraryReader(
           ctx.catalogUrl,
           async () => [],
-          () => auth.token,
+          () => auth.grant,
           ctx.locale,
           fetcher,
         );

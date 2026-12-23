@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import type { ApplicationDataKey, ApplicationDataRecord, ApplicationDataValues } from '@rezics/client';
 import type { Instance, PlayerCollection, VisualNovelJournalDraft } from '@rezics/launcher-contract';
 import { afterEach, expect, mock, test } from 'bun:test';
@@ -79,7 +80,7 @@ async function device(storage: ReturnType<typeof cloud>, prefix: string, fetcher
       currentAccount: () => ({ accountId: account, signal: controller.signal }),
       authorize: async (scopes: string[]) => {
         expect(scopes).toEqual(['private_file:read']);
-        return { accountId: account, signal: controller.signal, token: 'synthetic' };
+        return { accountId: account, signal: controller.signal, ...fixtureAccess(catalogUrl, 'synthetic') };
       },
       changed() {},
     } as unknown as CloudContext,

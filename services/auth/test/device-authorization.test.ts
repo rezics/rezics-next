@@ -1,3 +1,4 @@
+import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -6,7 +7,7 @@ import {
   LAUNCHER_DEVICE_SCOPES,
   deviceStatusBinding,
 } from '@rezics/auth-contract';
-import { createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify } from 'jose';
+import { calculateJwkThumbprint, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify } from 'jose';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
 import { createAuthService, type AccessAccount, type AuthService } from '../src/index.ts';
@@ -32,10 +33,12 @@ function json(path: string, body: object, cookie = '', origin = issuer) {
     }),
   );
 }
-function form(path: string, body: Record<string, string> = {}) {
+const proofKey = await createProofKey();
+async function form(path: string, body: Record<string, string> = {}, proof?: string) {
   return service.handler(
     new Request(`${issuer}${path}`, {
       method: 'POST',
+      headers: { dpop: proof ?? (await signDPoP(proofKey, 'POST', new URL(issuer + path))) },
       body: new URLSearchParams({ client_id: client, resource, ...body }),
     }),
   );
@@ -153,6 +156,15 @@ test('device requests bind the code, selected browser session and account throug
   const bobReview = await (await inspect(second.user_code, bob.cookie)).json();
   expect(await (await decide(bobReview.review, 'approve', bob.cookie)).json()).toEqual({ status: 'approved' });
   await due();
+  await expectError(
+    await form(
+      '/token',
+      { grant_type: grantType, device_code: first.device_code },
+      await signDPoP(await createProofKey(), 'POST', new URL(issuer + '/token')),
+    ),
+    400,
+    'expired_token',
+  );
   const redemptions = await Promise.all([poll(first.device_code), poll(first.device_code)]);
   expect(redemptions.filter((reply) => reply.status === 200)).toHaveLength(1);
   const cli = await redemptions.find((reply) => reply.ok)!.json();
@@ -164,7 +176,9 @@ test('device requests bind the code, selected browser session and account throug
     (await jwtVerify(token, keys, { issuer, audience: resource, typ: 'at+jwt' })).payload;
   const aliceClaims = await verify(aliceBearer);
   const bobClaims = await verify(bobBearer);
+  expect(cli.token_type).toBe('DPoP');
   expect(aliceClaims).toMatchObject({
+    cnf: { jkt: await calculateJwkThumbprint(proofKey) },
     sub: alice.id,
     client_id: client,
     scope: DEVICE_AUTHORIZATION_SCOPES.join(' '),
@@ -283,7 +297,11 @@ async function named(actor: Awaited<ReturnType<typeof person>>, name: string, sc
 const renew = (refresh_token: string, fields: Record<string, string> = {}) =>
   form('/token', { grant_type: 'refresh_token', refresh_token, ...fields });
 
-async function live(bearer: string, scope?: string) {
+async function live(
+  bearer: string,
+  scope?: string,
+  replay = createHash('sha256').update(randomUUID()).digest('base64url'),
+) {
   const p = decodeJwt(bearer);
   const binding = createHash('sha256')
     .update(
@@ -294,6 +312,7 @@ async function live(bearer: string, scope?: string) {
         Number(p.auth_time),
         p.amr as string[],
         scope ?? String(p.scope),
+        (p.cnf as { jkt: string }).jkt,
       ),
     )
     .digest('base64url');
@@ -301,7 +320,7 @@ async function live(bearer: string, scope?: string) {
     new Request(issuer + '/device/status', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ grant_id: p.grant_id, device_check: p.device_check, binding, exp: p.exp }),
+      body: JSON.stringify({ grant_id: p.grant_id, device_check: p.device_check, binding, exp: p.exp, replay }),
     }),
   );
 }
@@ -324,7 +343,33 @@ test('unnamed requests cannot obtain renewable or write scopes, and invalid labe
     );
 });
 
-test('rotation and reuse revoke one family and its live bearer, preserving another device and the browser', async () => {
+test('proof reuse and a different grant key cannot rotate or revoke a live Launcher grant', async () => {
+  const grant = await named(await person(), 'Desktop');
+  const other = await createProofKey();
+  const refresh = { grant_type: 'refresh_token', refresh_token: grant.refresh_token };
+  await expectError(await form('/token', refresh, ''), 400, 'invalid_dpop_proof');
+  await expectError(
+    await form('/token', refresh, await signDPoP(other, 'POST', new URL(issuer + '/token'))),
+    400,
+    'invalid_grant',
+  );
+  for (const token of [grant.refresh_token, grant.access_token])
+    expect((await form('/revoke', { token }, await signDPoP(other, 'POST', new URL(issuer + '/revoke')))).status).toBe(
+      200,
+    );
+  const checks = await Promise.all([
+    live(grant.access_token, undefined, 'J'.repeat(43)),
+    live(grant.access_token, undefined, 'J'.repeat(43)),
+  ]);
+  expect(checks.map((check) => check.status).sort()).toEqual([204, 401]);
+  const proof = await signDPoP(proofKey, 'POST', new URL(issuer + '/token'));
+  const next = await form('/token', refresh, proof);
+  expect(next.status).toBe(200);
+  await expectError(await form('/token', refresh, proof), 400, 'invalid_dpop_proof');
+  expect((await live((await next.json()).access_token)).status).toBe(204);
+}, 30000);
+
+test('rotation and reuse revoke one family and its live access token, preserving another device and the browser', async () => {
   const user = await person();
   const one = await named(user, 'Laptop');
   const two = await named(user, 'Laptop');

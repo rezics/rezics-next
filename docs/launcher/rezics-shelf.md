@@ -72,7 +72,9 @@ the production pair `https://auth.rezics.com` and `https://api.rezics.com`. For 
 both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints. Main opens only the exact
 issuer `/device` address. Neither code travels in that URL.
 
-A five-minute maximum bearer stays in memory. Only an explicitly remembered device stores a rotating
+An access token lasts up to five minutes and stays in memory. Each device grant has a new P-256 key.
+Launcher signs a fresh [DPoP proof](../../services/auth/README.md#device-authorization) for each issuer request
+and protected API call. Only an explicitly remembered device stores its private signing key and rotating
 refresh credential in the profile's `rezics-device.vault`. The whole record is protected by Electron
 safeStorage and bound to the profile, issuer and API origins. Linux requires a supported protected
 backend and encrypted provider bytes. Launcher never writes a plaintext fallback. Concurrent uses

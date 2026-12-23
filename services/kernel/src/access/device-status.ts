@@ -1,3 +1,4 @@
+import { verifyDPoP, proofLimit } from '@rezics/auth-contract/dpop';
 import {
   DEVICE_STATUS_PATH,
   deviceStatusBinding,
@@ -7,7 +8,7 @@ import {
 import { createHash } from 'node:crypto';
 import type { JWTPayload } from 'jose';
 import type { AuthenticationConfig } from './authenticate.ts';
-import type { AccessContext, AuthenticationContext } from './check.ts';
+import { AuthenticationError, type AccessContext, type AuthenticationContext } from './check.ts';
 import { remaining, within } from './deadline.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { DEVICE_STATUS_WORK } from './authentication-work.ts';
@@ -19,9 +20,26 @@ export async function activeDevice(
   config: AuthenticationConfig,
   payload: JWTPayload,
   context: AccessContext & AuthenticationContext,
+  resource: Request,
+  token: string,
 ): Promise<boolean> {
   const { grant_id, device_check, sid, scope, amr, exp } = payload;
+  const jkt = (payload.cnf as { jkt?: unknown } | undefined)?.jkt;
+  const proof = resource.headers.get('dpop');
+  const target = new URL(resource.url);
+  const audience = new URL(config.audience);
+  // The TLS terminator preserves Host. Never derive a signing origin from forwarded headers.
+  if (target.protocol === 'http:' && target.host === audience.host) target.protocol = audience.protocol;
+  const local =
+    config.audience === 'https://api.rezics.test' &&
+    target.protocol === 'http:' &&
+    ['127.0.0.1', '[::1]', 'localhost'].includes(target.hostname);
   if (
+    (!local && target.origin !== audience.origin) ||
+    !proof ||
+    proof.length > proofLimit ||
+    typeof jkt !== 'string' ||
+    !digest.test(jkt) ||
     typeof grant_id !== 'string' ||
     !digest.test(grant_id) ||
     typeof device_check !== 'string' ||
@@ -37,14 +55,26 @@ export async function activeDevice(
     return false;
   const binding = createHash('sha256')
     .update(
-      deviceStatusBinding(sid, payload.sub!, payload.authn_epoch as number, payload.auth_time as number, amr, scope),
+      deviceStatusBinding(
+        sid,
+        payload.sub!,
+        payload.authn_epoch as number,
+        payload.auth_time as number,
+        amr,
+        scope,
+        jkt,
+      ),
     )
     .digest('base64url');
-  const body = JSON.stringify({ grant_id, device_check, binding, exp });
-  const bytes = Buffer.byteLength(body);
-  if (bytes > DEVICE_STATUS_WORK.bytes) return false;
-
+  let bytes = Buffer.byteLength(proof);
+  if (bytes > proofLimit) return false;
   const check = async () => {
+    const key = await verifyDPoP(proof, resource.method, target, token);
+    if (!key) throw new AuthenticationError(401, 'DPoP error="invalid_dpop_proof"');
+    if (key.jkt !== jkt) return false;
+    const body = JSON.stringify({ grant_id, device_check, binding, exp, replay: key.replay });
+    bytes += Buffer.byteLength(body);
+    if (bytes > DEVICE_STATUS_WORK.bytes) return false;
     const deadline = Math.min(context.deadline, Date.now() + 3000);
     const timeout = AbortSignal.timeout(remaining(deadline));
     const signal = context.signal ? AbortSignal.any([context.signal, timeout]) : timeout;

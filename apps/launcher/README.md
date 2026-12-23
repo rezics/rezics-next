@@ -78,7 +78,7 @@ Run the host with `--commands` to read its versioned JSON command list. It inclu
 form, owning bundled plugin when applicable, and whether it requires a running host. Commands with
 `"stdin": "json"` accept `-` in place of the file path. Send one UTF-8 JSON value of up to 16 MiB.
 Relative paths in piped JSON resolve from the host command's working directory. For file input they resolve
-from the directory containing the JSON file. Both Library commands use a query file. `read-library` and `sync-preferences` advertise
+from the directory containing the JSON file. Both Library commands use a query file. Only `read-library` advertises
 `"stdin": "credential"`. `--help` prints the command names for terminal use. Both options work without a profile.
 
 ```sh
@@ -135,12 +135,12 @@ requires a linked installation from that source. Both filters run locally. Kerne
 Library and Reading Progress for the caller.
 `read-library-device` displays an issuer URL and a short code on standard error. Open that address in a browser,
 sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
-The account needs a platform grant for Launcher device authorization. The command keeps its short-lived credential
-in memory for the read and handles cancellation with Ctrl+C. When you need to revoke the session through Auth,
+The account needs a platform grant for Launcher device authorization. The command keeps its short-lived access token
+and per-approval DPoP signing key in memory for the read and handles cancellation with Ctrl+C. When you need to revoke the session through Auth,
 append `--revoke` after the query file. This revokes the session for that read. Other devices retain their access.
 For the development stack, set `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` to the issuer and Kernel loopback HTTP origins.
 
-For `read-library`, supply a short-lived bearer credential with `library_entry:list` and `progress_session:list`
+For `read-library`, supply an independent non-Launcher bearer credential with `library_entry:list` and `progress_session:list`
 through standard input. Embedders can provide `readRezicsLibraryToken` on the host options. Each command reads
 one Kernel page in its own process. For a page with entries, it queries the running host for the local
 installation list or opens the profile if it is free. It joins by Subject and applies the Installed filter
@@ -158,7 +158,7 @@ Both commands keep credentials in their own process memory.
 `sync-preferences request.json --device` requests a browser approval for one command. Check that the
 account matches the request. The process keeps credentials in memory and requests revocation when it
 finishes. If sign-out fails or the process is killed, remove **Launcher settings CLI** in Security.
-Omit `--device` to pass a separate authorized Launcher credential on standard input. Preview and pull need
+The command always uses device approval, including when `--device` is omitted. Preview and pull need
 `app_data:read`. Push and clear also need `app_data:write`. The command only touches the
 [Application Data settings record](../../services/kernel/src/application-data/README.md). Begin with
 `{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or

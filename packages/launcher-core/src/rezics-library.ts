@@ -9,7 +9,14 @@ import {
   type RezicsLibraryQuery,
 } from '@rezics/launcher-contract';
 
-type LibraryCredential = (signal?: AbortSignal) => string | undefined | Promise<string | undefined>;
+export type DeviceAccess = {
+  token: string;
+  signedFetch(fetcher?: typeof fetch): typeof fetch;
+};
+
+// Independently provisioned stdin readers can still present their own non-Launcher bearer.
+type Credential = string | DeviceAccess | undefined;
+type LibraryCredential = (signal?: AbortSignal) => Credential | Promise<Credential>;
 
 function problemCode(value: unknown) {
   return value && typeof value === 'object' && 'code' in value ? value.code : undefined;
@@ -49,11 +56,17 @@ export function createRezicsLibraryReader(
     const deadline = AbortSignal.timeout(15_000);
     const request = signal ? AbortSignal.any([signal, deadline]) : deadline;
     try {
-      const token = await readCredential?.(request);
+      const credential = await readCredential?.(request);
+      const token = typeof credential === 'string' ? credential : credential?.token;
       signal?.throwIfAborted();
-      if (!token || !/^[A-Za-z0-9._~+/\-]+=*$/u.test(token)) return { status: 'authorization-required' };
+      if (!credential || !token || !/^[A-Za-z0-9._~+/\-]+=*$/u.test(token)) return { status: 'authorization-required' };
       // The client remembers the REZICS session returned to one reader.
-      const client = createKernelClient(origin, fetcher ? { fetch: fetcher } : {});
+      const client = createKernelClient(
+        origin,
+        typeof credential === 'string'
+          ? { headers: { authorization: 'Bearer ' + credential }, ...(fetcher && { fetch: fetcher }) }
+          : { fetch: credential.signedFetch(fetcher) },
+      );
       const readPage = (view: 'FULL' | 'BASIC') =>
         client.libraryEntries.get({
           query: {
@@ -64,7 +77,7 @@ export function createRezicsLibraryReader(
             limit: 24,
             ...(query.cursor && { cursor: query.cursor }),
           },
-          headers: { authorization: `Bearer ${token}`, 'accept-language': language },
+          headers: { 'accept-language': language },
           fetch: { signal: request, redirect: 'error', cache: 'no-store' },
         });
       const full = await readPage('FULL');
@@ -92,7 +105,8 @@ export function createRezicsLibraryReader(
         try {
           for (const instance of await installations(request)) {
             const platform = installedFrom(instance);
-            if (!instance.subjectId || !platform || (query.installPlatform && query.installPlatform !== platform)) continue;
+            if (!instance.subjectId || !platform || (query.installPlatform && query.installPlatform !== platform))
+              continue;
             const id = instance.subjectId.toLowerCase();
             const matching = bySubject.get(id);
             if (matching) matching.push(instance);

@@ -15,7 +15,7 @@ import { signSessionAccessToken } from './session-proof-capability.ts';
 
 export type DeviceTokens = {
   access_token: string;
-  token_type: 'Bearer';
+  token_type: 'DPoP';
   expires_in: number;
   scope: string;
   account_id?: string;
@@ -44,11 +44,12 @@ type Grant = {
   authnEpoch: number;
   expiresAt: Date;
   device_grant_id: string;
+  dpop_jkt: string;
   device_generation: number;
   device_name: string | null;
 };
 const columns = `s.id,s."userId",s."grantedScope",s."authTime",s."authMethods",s."authnEpoch",s."expiresAt",
-                 s.device_grant_id,s.device_generation,s.device_name`;
+                 s.dpop_jkt,s.device_grant_id,s.device_generation,s.device_name`;
 const refreshPattern = /^rd1\.([A-Za-z0-9_-]{43})\.(0|[1-9][0-9]{0,9})\.([A-Za-z0-9_-]{43})$/;
 const digestPattern = /^[A-Za-z0-9_-]{43}$/;
 const ceiling = [...LAUNCHER_DEVICE_SCOPES].sort();
@@ -66,15 +67,25 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
   const same = (a: string, b: string) => timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const binding = (g: Grant) =>
     createHash('sha256')
-      .update(deviceStatusBinding(g.id, g.userId, g.authnEpoch, g.authTime, g.authMethods.split(' '), g.grantedScope))
+      .update(
+        deviceStatusBinding(
+          g.id,
+          g.userId,
+          g.authnEpoch,
+          g.authTime,
+          g.authMethods.split(' '),
+          g.grantedScope,
+          g.dpop_jkt,
+        ),
+      )
       .digest('base64url');
 
-  function parseRefresh(value: string) {
+  function parseRefresh(value: string, jkt: string) {
     const match = refreshPattern.exec(value);
     if (!match) return null;
     const grantId = match[1]!;
     const generation = Number(match[2]);
-    if (generation > 2147483647 || !same(mac('refresh', grantId, generation), match[3]!)) return null;
+    if (generation > 2147483647 || !same(mac('refresh', grantId, generation, jkt), match[3]!)) return null;
     return { grantId, generation };
   }
 
@@ -124,6 +135,7 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
           return input.signDeviceToken({
             ...claims,
             sid: g.id,
+            cnf: { jkt: g.dpop_jkt },
             grant_id: g.device_grant_id,
             device_check: mac('status', g.device_grant_id, binding(g), claims.exp),
           });
@@ -138,7 +150,7 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
     if (expiresIn < 1) deny(400, 'invalid_grant');
     const result: DeviceTokens = {
       access_token: accessToken,
-      token_type: 'Bearer',
+      token_type: 'DPoP',
       expires_in: expiresIn,
       scope: g.grantedScope,
     };
@@ -146,36 +158,58 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
       if (!isDeviceName(g.device_name)) deny(400, 'invalid_grant');
       result.account_id = g.userId;
       result.grant_id = g.device_grant_id;
-      result.refresh_token = `rd1.${g.device_grant_id}.${g.device_generation}.${mac('refresh', g.device_grant_id, g.device_generation)}`;
+      result.refresh_token = `rd1.${g.device_grant_id}.${g.device_generation}.${mac('refresh', g.device_grant_id, g.device_generation, g.dpop_jkt)}`;
       result.refresh_expires_in = Math.min(deviceIdleSeconds, Math.floor((g.expiresAt.getTime() - now) / 1000));
     }
     return result;
   }
 
+  async function consumeProof(digest: string) {
+    // Also reclaim a bounded number on use so busy API traffic cannot outrun the scheduled sweep.
+    const result = await database.query(
+      `WITH expired AS MATERIALIZED (
+         SELECT digest FROM auth_dpop_replay WHERE expires_at < statement_timestamp()
+         ORDER BY expires_at, digest LIMIT 2 FOR UPDATE SKIP LOCKED
+       ), removed AS (
+         DELETE FROM auth_dpop_replay WHERE digest IN (SELECT digest FROM expired)
+       )
+       INSERT INTO auth_dpop_replay(digest) VALUES ($1) ON CONFLICT DO NOTHING`,
+      [digest],
+    );
+    return result.rowCount === 1;
+  }
+
   return {
+    consumeProof,
     /** Called inside the transaction consuming the approved code and creating the session. */
-    async establish(id: string, deviceName: string | null) {
+    async establish(id: string, deviceName: string | null, jkt: string) {
       const result = await database.query<Grant>(
-        `UPDATE session s SET device_grant_id=$2,device_name=$3
+        `UPDATE session s SET device_grant_id=$2,device_name=$3,dpop_jkt=$5
          WHERE id=$1 AND "clientId"=$4 AND device_grant_id IS NULL RETURNING ${columns}`,
-        [id, randomBytes(32).toString('base64url'), deviceName, clientId],
+        [id, randomBytes(32).toString('base64url'), deviceName, clientId, jkt],
       );
       return tokens(result.rows[0] ?? deny(400, 'invalid_grant'));
     },
 
-    async refresh(value: string, requested: string | null, deadline: number) {
-      const { grantId, generation } = parseRefresh(value) ?? deny(400, 'invalid_grant');
+    async refresh(value: string, requested: string | null, deadline: number, jkt: string) {
+      const { grantId, generation } = parseRefresh(value, jkt) ?? deny(400, 'invalid_grant');
       const before = await current(grantId);
-      if (!before?.device_name || generation > before.device_generation) deny(400, 'invalid_grant');
+      if (!before?.device_name || before.dpop_jkt !== jkt || generation > before.device_generation)
+        deny(400, 'invalid_grant');
       if (generation < before.device_generation) {
-        await database.query('DELETE FROM session WHERE device_grant_id=$1 AND "clientId"=$2', [grantId, clientId]);
+        await database.query('DELETE FROM session WHERE device_grant_id=$1 AND "clientId"=$2 AND dpop_jkt=$3', [
+          grantId,
+          clientId,
+          jkt,
+        ]);
         deny(400, 'invalid_grant');
       }
       if (!(await admitted(before, deadline))) deny(400, 'access_denied');
       const result = await input.withIssuance(clientId, () =>
         input.withConsent(before.userId, clientId, async (connection) => {
           const row = await current(grantId, true);
-          if (!row?.device_name || row.id !== before.id || row.userId !== before.userId) return null;
+          if (!row?.device_name || row.dpop_jkt !== jkt || row.id !== before.id || row.userId !== before.userId)
+            return null;
           if (row.device_generation !== generation) {
             // Commit the deletion before returning invalid_grant to the losing caller.
             await connection.query('DELETE FROM session WHERE id=$1', [row.id]);
@@ -198,21 +232,23 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
       return result ?? deny(400, 'invalid_grant');
     },
 
-    async revokeRefresh(value: string) {
-      const family = parseRefresh(value);
+    async revokeRefresh(value: string, jkt: string) {
+      const family = parseRefresh(value, jkt);
       if (!family) return false;
       await database.query(
-        'DELETE FROM session WHERE device_grant_id=$1 AND "clientId"=$2 AND device_name IS NOT NULL',
-        [family.grantId, clientId],
+        'DELETE FROM session WHERE device_grant_id=$1 AND "clientId"=$2 AND device_name IS NOT NULL AND dpop_jkt=$3',
+        [family.grantId, clientId, jkt],
       );
       return true;
     },
 
     /** Kernel sends a purpose-specific proof only. It cannot be redeemed or used as a bearer. */
     async status(body: Record<string, unknown>, deadline: number) {
-      const { grant_id: id, device_check: proof, binding: digest, exp } = body;
+      const { grant_id: id, device_check: proof, binding: digest, exp, replay } = body;
       if (
-        Object.keys(body).length !== 4 ||
+        Object.keys(body).length !== 5 ||
+        typeof replay !== 'string' ||
+        !digestPattern.test(replay) ||
         typeof exp !== 'number' ||
         !Number.isSafeInteger(exp) ||
         typeof digest !== 'string' ||
@@ -226,6 +262,7 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
       if (exp <= Date.now() / 1000 || !same(mac('status', id, digest, exp), proof)) deny(401, 'invalid_token');
       const row = await current(id);
       if (!row || !same(binding(row), digest) || !(await admitted(row, deadline))) deny(401, 'invalid_token');
+      if (!(await consumeProof(replay))) deny(401, 'invalid_token');
       return new Response(null, {
         status: 204,
         headers: { 'Cache-Control': 'private, no-store', 'X-Rezics-Device-Status': 'active' },

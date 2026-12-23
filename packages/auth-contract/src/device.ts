@@ -53,8 +53,9 @@ export function deviceStatusBinding(
   authTime: number,
   methods: readonly string[],
   scope: string,
+  jkt: string,
 ): string {
-  return JSON.stringify([session, subject, epoch, authTime, methods, scope]);
+  return JSON.stringify([session, subject, epoch, authTime, methods, scope, jkt]);
 }
 
 export type NamedDevice = { name: string; scopes: string[] };

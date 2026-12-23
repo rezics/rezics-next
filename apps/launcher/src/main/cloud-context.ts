@@ -1,3 +1,4 @@
+import type { DeviceAccess } from '@rezics/launcher-core';
 import type { LauncherHost } from './host';
 import type { CloudSync } from './sync-queue';
 
@@ -8,7 +9,7 @@ export type CloudContext = Pick<LauncherHost, 'core' | 'overlay' | 'tasks'> & {
   catalogUrl: string;
   locale: string;
   currentAccount(): CloudAccount | undefined;
-  authorize(scopes: readonly string[]): Promise<CloudAccount & { token: string }>;
+  authorize(scopes: readonly string[]): Promise<CloudAccount & DeviceAccess>;
   changed(): void;
   sync: CloudSync;
 };

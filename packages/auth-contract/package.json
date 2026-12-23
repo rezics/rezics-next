@@ -2,7 +2,13 @@
   "name": "@rezics/auth-contract",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./dpop": "./src/dpop.ts"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
   "scripts": {
     "check": "oxfmt --check . && bun check --no-script -p tsconfig.json",
     "typecheck": "bun check --no-script -p tsconfig.json"

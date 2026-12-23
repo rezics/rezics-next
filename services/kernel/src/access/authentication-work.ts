@@ -1,3 +1,4 @@
+import { proofLimit } from '@rezics/auth-contract/dpop';
 import { memoizedValue } from '../memoized.ts';
 import type { Access } from '../request/access.ts';
 import type { Pool } from 'pg';
@@ -71,13 +72,13 @@ const checkout: AccessWork = Object.freeze({
   emptySeeks: 0,
 });
 
-/** Three fixed SHA-256 values and the expiration, one bodyless issuer verdict. */
+/** One embedded public key proof, four SHA-256 values and expiration, one bodyless issuer verdict. */
 export const DEVICE_STATUS_WORK: AccessWork = Object.freeze({
-  keys: 0,
-  points: 1,
+  keys: 1,
+  points: 2,
   witnesses: 0,
   rows: 1,
-  bytes: 208,
+  bytes: 272 + proofLimit,
   emptySeeks: 0,
 });
 

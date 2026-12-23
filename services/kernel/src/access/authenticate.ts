@@ -400,7 +400,11 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
     );
   }
 
-  const authenticateCurrent = async (token: string, context: NativeAuthenticationContext): Promise<AccountActor> => {
+  const authenticateCurrent = async (
+    token: string,
+    context: NativeAuthenticationContext,
+    dpopRequest?: Request,
+  ): Promise<AccountActor> => {
     try {
       remaining(context.deadline);
       context.signal?.throwIfAborted();
@@ -484,8 +488,9 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       if (protectedHeader.typ !== 'at+jwt' || typeof protectedHeader.kid !== 'string' || !protectedHeader.kid)
         throw invalid();
       claims(payload, config, at, scopeClaimLimit);
-      if (payload.client_id === DEVICE_AUTHORIZATION_CLIENT_ID && !(await activeDevice(config, payload, context)))
-        throw invalid();
+      if (payload.client_id === DEVICE_AUTHORIZATION_CLIENT_ID) {
+        if (!dpopRequest || !(await activeDevice(config, payload, context, dpopRequest, token))) throw invalid();
+      } else if (dpopRequest || Object.hasOwn(payload, 'cnf')) throw invalid();
       const accountId = payload.sub!;
       // Authentication keeps its single actor point read on the account anchor.
       const observedAt = Date.now();
@@ -557,10 +562,16 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       throwAccessUnavailable(error, context.deadline);
       if (isRequestAbort(context, error)) throw error;
       if (error instanceof ProblemError && error.code === 'account_suspended') throw error;
+      if (dpopRequest && error instanceof AuthenticationError && error.challenge.startsWith('DPoP ')) throw error;
+      if (dpopRequest) throw new AuthenticationError(401, 'DPoP error="invalid_token"');
       throw invalid();
     }
   };
-  const authenticate: Access['authenticate'] = async (token, context: NativeAuthenticationContext) => {
+  const authenticate: Access['authenticate'] = async (
+    token,
+    context: NativeAuthenticationContext,
+    dpopRequest?: Request,
+  ) => {
     if (!context.work) {
       const invocation: AuthenticationInvocation = {
         token,
@@ -568,7 +579,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
         deadline: context.deadline,
         metrics: authenticationMetrics(),
       };
-      return calls.run(invocation, () => authenticateCurrent(token, context));
+      return calls.run(invocation, () => authenticateCurrent(token, context, dpopRequest));
     }
     const invocation: OriginalAuthenticationInvocation & { metrics: AuthenticationMetrics } = {
       token,
@@ -581,7 +592,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       const result = await runOriginalAuthentication(authenticate, invocation, () =>
         calls.run(invocation, async () => {
           try {
-            return { state: 'actor' as const, actor: await authenticateCurrent(token, context) };
+            return { state: 'actor' as const, actor: await authenticateCurrent(token, context, dpopRequest) };
           } catch (error) {
             if (
               error instanceof AuthenticationError ||
@@ -598,6 +609,8 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       throwAccessUnavailable(error, context.deadline);
       if (isRequestAbort(context, error)) throw error;
       if (error instanceof ProblemError && error.code === 'account_suspended') throw error;
+      if (dpopRequest && error instanceof AuthenticationError && error.challenge.startsWith('DPoP ')) throw error;
+      if (dpopRequest) throw new AuthenticationError(401, 'DPoP error="invalid_token"');
       throw invalid();
     }
   };

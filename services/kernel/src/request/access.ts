@@ -209,7 +209,7 @@ export interface Access {
    */
   readonly kindAudience?: KindAudienceAccess;
   /** Authentication has no authorization-time input; preserve its native request contract. */
-  authenticate(token: string, context: AuthenticationContext): Promise<AccountActor>;
+  authenticate(token: string, context: AuthenticationContext, dpopRequest?: Request): Promise<AccountActor>;
   prepareReadDecisions?(input: PrepareReadDecisionsInput): Promise<ReadDecisions>;
   prepare?(actor: Actor, action: string, resource: Resource, context: AccessContext): Promise<unknown>;
   preparePage?(actor: Actor, action: string, page: ResourcePage, context: AccessContext): Promise<unknown>;
@@ -360,15 +360,17 @@ export async function actorOf(
   if (authorization === null) return { kind: 'anonymous' };
 
   const scheme = /^([^\s]+)(?:[ \t]+|$)/.exec(authorization)?.[1];
-  if (scheme?.toLowerCase() !== 'bearer') {
+  const bound = scheme?.toLowerCase() === 'dpop';
+  if (!bound && scheme?.toLowerCase() !== 'bearer') {
     throw new AuthenticationError(401, 'Bearer');
   }
 
-  const credentials = /^Bearer[ \t]+([A-Za-z0-9\-._~+/]+=*)$/i.exec(authorization);
+  if (bound !== request.headers.has('dpop')) throw new AuthenticationError(401, 'DPoP error="invalid_dpop_proof"');
+  const credentials = /^(?:Bearer|DPoP)[ \t]+([A-Za-z0-9\-._~+/]+=*)$/i.exec(authorization);
   if (!credentials) throw invalidRequest();
   if (context.work && !hasOriginalAuthenticator(access.authenticate))
     context.work.unavailable('Auth bearer authentication native work producer');
-  return access.authenticate(credentials[1]!, context);
+  return bound ? access.authenticate(credentials[1]!, context, request) : access.authenticate(credentials[1]!, context);
 }
 
 export const anonymousAccess: Access = {
