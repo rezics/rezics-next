@@ -38,7 +38,7 @@ def main():
     if args.android_cpu and not args.android:
         parser.error("--android-cpu requires --android")
     if args.android and args.upgrade_from:
-        parser.error("Use android_launch.py for Android")
+        parser.error("Run android_upgrade.py separately on a fresh emulator")
     if args.jobs < 1 or (args.android and sys.platform != "linux"):
         parser.error("Use at least one job and build Android on Linux")
     gh = shutil.which("gh")

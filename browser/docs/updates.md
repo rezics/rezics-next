@@ -96,6 +96,8 @@ The [Android launch and restart check](android.md#check-a-fresh-launch) uses thi
 Each Android architecture has independent build and startup issues. For example,
 a successful ARM64 build cannot close a failed x86-64 build. An emulator launch
 can only resolve a startup issue for the matching architecture and Chromium version.
+Run the [APK upgrade check](android.md#check-an-apk-upgrade) on a separate emulator
+to verify a profile across an Android package update.
 
 ## Desktop profile upgrades
 
