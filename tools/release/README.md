@@ -1,5 +1,8 @@
 # Manual product releases
 
+For installed Browser and Vault builds, see [Application releases and automatic checks](applications.md).
+The commands below cover the hosted services.
+
 The [Product build workflow](../../.github/workflows/product-build.yml) accepts one component per dispatch.
 It publishes an image to GHCR or archives Cloudflare Build Output, then attaches a JSON manifest.
 It has no deployment credentials. A push never deploys these products. Keep the existing

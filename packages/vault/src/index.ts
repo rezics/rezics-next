@@ -763,7 +763,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const entered = generation;
       await host.confirm(profile, code, true);
       const valid = () => setup === pending && store.state === source && generation === entered && unlocked;
-      if ((await server.account.current()) !== account || !valid())
+      if ((await pending.server.account.current()) !== account || !valid())
         throw Error('Check the active account and start again.');
       const next = { ...source, server: server.server, account };
       await saveTicket(server, next);

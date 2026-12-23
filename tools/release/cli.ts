@@ -3,6 +3,8 @@ import { resolve, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { initialize } from './init.ts';
+import { applications, applicationUsage } from './application.ts';
+import { products, type Product } from '../../packages/updater/src/index.ts';
 import {
   migrationTargets,
   names,
@@ -25,7 +27,9 @@ bun run release deploy <component> <run-id> [--env staging|production]
 bun run release rollback <component> [--env staging|production]
 
 Default environment is staging. Production accepts successful main builds only.
-Components: ${names.join(', ')}`;
+Components: ${names.join(', ')}
+
+${applicationUsage}`;
 const workflow = 'product-build.yml';
 const options = {
   domain: { type: 'string' },
@@ -218,6 +222,7 @@ async function operate(p: Profile, action: string, name: Target | undefined, id:
 
 async function main() {
   process.umask(0o077);
+  if (products.includes(process.argv[3] as Product)) return applications(process.argv.slice(2));
   const { values, positionals } = parseArgs({ options, allowPositionals: true, args: process.argv.slice(2) });
   const [action, component, id] = positionals;
   if (!action || values.help) return console.log(usage);

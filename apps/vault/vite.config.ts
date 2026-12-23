@@ -33,6 +33,10 @@ export default defineConfig(({ mode }) => {
   const port = 1470;
   return {
     base: './',
+    define: {
+      'import.meta.env.TAURI_ENV_PLATFORM': JSON.stringify(process.env.TAURI_ENV_PLATFORM ?? ''),
+      'import.meta.env.TAURI_ENV_ARCH': JSON.stringify(process.env.TAURI_ENV_ARCH ?? ''),
+    },
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     publicDir: extension ? 'extension' : false,

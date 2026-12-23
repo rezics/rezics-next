@@ -62,11 +62,13 @@
     },
     "apps/browser": {
       "name": "@rezics/browser-workspace",
+      "version": "0.1.0",
       "dependencies": {
         "@fontsource-variable/geist-mono": "5.3.1",
         "@fontsource-variable/manrope": "5.3.2",
         "@rezics/browser-contract": "workspace:*",
         "@rezics/ui": "workspace:*",
+        "@rezics/updater": "workspace:*",
         "@xterm/addon-fit": "0.11.0",
         "@xterm/xterm": "6.0.0",
         "lucide-react": "1.94.0",
@@ -249,14 +251,15 @@
         "@peculiar/x509": "1.14.3",
         "@rezics/browser-contract": "workspace:*",
         "@rezics/ui": "workspace:*",
+        "@rezics/updater": "workspace:*",
         "@rezics/vault": "workspace:*",
         "@tauri-apps/api": "2.13.0",
         "@tauri-apps/plugin-dialog": "2.9.0",
         "@tauri-apps/plugin-fs": "2.8.0",
         "@tauri-apps/plugin-opener": "2.7.3",
         "asn1js": "3.1.0",
-        "openid-client": "6.9.1",
         "lucide-react": "1.94.0",
+        "openid-client": "6.9.1",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -683,6 +686,16 @@
         "react-dom": "19.3.1",
       },
     },
+    "packages/updater": {
+      "name": "@rezics/updater",
+      "dependencies": {
+        "@rezics/ui": "workspace:*",
+        "react": "19.3.1",
+      },
+      "devDependencies": {
+        "@types/react": "19.3.4",
+      },
+    },
     "packages/vault": {
       "name": "@rezics/vault",
       "dependencies": {
@@ -798,6 +811,17 @@
         "@types/pg": "8.23.1",
         "@types/spdx-license-ids": "3.0.0",
         "dbmate": "2.39.0",
+      },
+    },
+    "services/updates": {
+      "name": "@rezics/updates",
+      "dependencies": {
+        "@rezics/updater": "workspace:*",
+      },
+      "devDependencies": {
+        "@cloudflare/vite-plugin": "2.2.0",
+        "@cloudflare/workers-types": "5.20261216.1",
+        "vite": "8.4.4",
       },
     },
     "services/vault": {
@@ -1741,6 +1765,10 @@
     "@rezics/search-text": ["@rezics/search-text@workspace:packages/search-text"],
 
     "@rezics/ui": ["@rezics/ui@workspace:packages/ui"],
+
+    "@rezics/updater": ["@rezics/updater@workspace:packages/updater"],
+
+    "@rezics/updates": ["@rezics/updates@workspace:services/updates"],
 
     "@rezics/vault": ["@rezics/vault@workspace:packages/vault"],
 

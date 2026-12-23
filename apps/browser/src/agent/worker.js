@@ -3,12 +3,28 @@ import { nativeMessaging } from '../native';
 import { saveSources, sourceLinks } from '../workspace/store';
 import { receiveUpdates } from '../workspace/shared';
 import { registerKeyword } from './omnibox';
+import { check } from '@rezics/updater/client';
+import { browserUpdates } from '../updates';
 
 // The native bridge only requests work. Approval and disclosure belong to the
 // top-level workspace. A stopped worker loses its port, approvals and pending data.
 const storageReady = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 receiveUpdates(storageReady);
 registerKeyword();
+
+const alarm = 'application-updates';
+function refreshUpdates() {
+  void storageReady.then(() => check(browserUpdates, 'background')).catch(() => {});
+}
+function scheduleUpdates() {
+  void chrome.alarms?.create(alarm, { periodInMinutes: 360 });
+  refreshUpdates();
+}
+chrome.runtime.onInstalled.addListener(scheduleUpdates);
+chrome.runtime.onStartup.addListener(scheduleUpdates);
+chrome.alarms?.onAlarm.addListener(({ name }) => {
+  if (name === alarm) refreshUpdates();
+});
 
 // Opening the reader never selects a source, requests a site grant or starts
 // inference. Android packages omit the desktop side panel permission.

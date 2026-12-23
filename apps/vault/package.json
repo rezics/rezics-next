@@ -44,6 +44,7 @@
     "asn1js": "3.1.0",
     "@rezics/browser-contract": "workspace:*",
     "@rezics/ui": "workspace:*",
+    "@rezics/updater": "workspace:*",
     "@rezics/vault": "workspace:*",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",

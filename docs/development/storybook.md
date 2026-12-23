@@ -212,8 +212,10 @@ checks the HTML for the same Story address with a fresh HTTP request. It reloads
 deployed bootstrap module has changed. Same-build failures keep Storybook's error, and the retry guard
 prevents reloads from looping during propagation. [Vite load error handling](https://vite.dev/guide/build.html#load-error-handling)
 
-GitHub Actions installs dependencies from the lockfile and caches the static Storybook artifact by build identity and
-toolchain. The build checks the artifact identity before reuse and records the triggering commit in the published
+GitHub Actions installs dependencies from the lockfile and builds the Vault worker before caching the static
+Storybook artifact by build identity and toolchain. On a clean local checkout run `rustup target add wasm32-unknown-unknown`
+and `bun run --cwd packages/vault wasm` before building the full catalogue. The build includes the generated worker
+in the artifact identity, checks that identity before reuse and records the triggering commit in the published
 `build.json`.
 
 Store the dedicated Cloudflare `CLOUDFLARE_API_TOKEN` as a secret in the repository's `storybook` GitHub environment.

@@ -34,6 +34,10 @@ jobs:
       - uses: ./.github/actions/setup-rezics-bun
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Build the Vault worker imported by the catalogue
+        run: |
+          rustup target add wasm32-unknown-unknown
+          bun run --cwd packages/vault wasm
       - name: Read Storybook build identity
         id: storybook
         shell: bash

@@ -1,4 +1,7 @@
 import { useCallback, useState } from 'react';
+import { isTauri } from '@tauri-apps/api/core';
+import { UpdateCheck } from '@rezics/updater/react';
+import { vaultUpdates } from './updates';
 import { Download, RefreshCw } from 'lucide-react';
 import type { KnownDevice, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
@@ -302,6 +305,11 @@ export function Settings({
       </FormSection>
       <AutomaticBackups status={backupStatus} />
       <Security state={state} forgetBackups={backupStatus?.forget} />
+      {!browserClient && isTauri() && (
+        <FormSection title="About & updates">
+          <UpdateCheck target={vaultUpdates} />
+        </FormSection>
+      )}
     </article>
   );
 }

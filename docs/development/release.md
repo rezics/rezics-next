@@ -12,6 +12,8 @@ tracks the installed digest, revision, configuration reference and previous comp
 provider and consumer contracts in both directions before a change. Publish a compatible provider first.
 Keep the previous reader available while any installed client or rollback target can still write its format.
 Approval to deploy a product leaves its exposure policy and individual grants unchanged.
+Use [application releases](../../tools/release/applications.md) for installed applications. Each application
+has independent download artifacts, channel approvals and update checks.
 
 ## Post-launch cadence
 

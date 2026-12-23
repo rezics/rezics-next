@@ -1,4 +1,6 @@
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
+import { UpdateCheck, UpdatePrompt } from '@rezics/updater/react';
+import { browserUpdates } from '../updates';
 import { PlatformBar, platformSearchClass, phoneTabClass, shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ListRow } from '@rezics/ui/list-row';
@@ -210,6 +212,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const section = typeof view === 'string' ? view : 'Agents';
   const [editor, edit] = useState<Editor>();
   const [picker, setPicker] = useState(false);
+  const [updates, setUpdates] = useState(false);
   const [transfer, setTransfer] = useState<Direction>();
   const [error, setError] = useState('');
   const tabs = useTabs();
@@ -258,6 +261,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const commands: Command[] = [
     ...shortcuts,
     { title: 'Switch workspace', icon: LayoutGrid, action: () => setPicker(true) },
+    { title: 'Check for updates', icon: ArrowUpRight, action: () => setUpdates(true) },
     ...vault,
     ...sections.map(({ title, icon }) => ({ title, icon, action: () => setSection(title) })),
     ...space.items.map((item) => ({
@@ -295,6 +299,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   );
   return (
     <div className="shell">
+      <UpdatePrompt target={browserUpdates} />
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background pt-[env(safe-area-inset-top)]">
         <PlatformBar
           actionsClassName="max-sm:gap-0"
@@ -549,6 +554,16 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
             </div>
           )}
           <footer className="actions">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setPicker(false);
+                setUpdates(true);
+              }}
+            >
+              About &amp; updates
+            </Button>
             <Button variant="ghost" type="button" onClick={() => changeSpace('rename')}>
               <Pencil />
               Rename
@@ -563,6 +578,11 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
         </Dialog>
       )}
 
+      {updates && (
+        <Dialog title="About & updates" close={() => setUpdates(false)}>
+          <UpdateCheck target={browserUpdates} />
+        </Dialog>
+      )}
       {transfer && <WorkspaceTransfer space={space} direction={transfer} close={() => setTransfer(undefined)} />}
       {editor && <Editors key={editor.kind} editor={editor} space={space} close={() => edit(undefined)} />}
     </div>

@@ -670,6 +670,8 @@ export function previewClient(scenario: Scenario): Client {
     startLogin: unavailable,
     finishLogin: unavailable,
     cancelLogin() {},
+    finishSetup: unavailable,
+    cancelSetup() {},
     recover: unavailable,
     unlockSynced: unavailable,
     setPassword: unavailable,

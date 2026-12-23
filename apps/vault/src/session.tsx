@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { isTauri } from '@tauri-apps/api/core';
+import { UpdatePrompt } from '@rezics/updater/react';
+import { vaultUpdates } from './updates';
 import {
   Clock3,
   Folder,
@@ -144,6 +146,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
   if (code) return <SaveCode code={code} recovery={false} done={() => setCode('')} />;
   return (
     <div className="vault-shell">
+      {!browserClient && isTauri() && active !== 'settings' && <UpdatePrompt target={vaultUpdates} />}
       <header className="border-b px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Brand />

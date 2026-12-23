@@ -1,0 +1,16 @@
+{
+  "name": "@rezics/updates",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rezics/updater": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
+    "vite": "8.4.4",
+    "@cloudflare/workers-types": "5.20261216.1"
+  }
+}
