@@ -10,7 +10,7 @@ import {
   type Trust,
 } from '@rezics/vault/protocol';
 import { input } from './input.ts';
-import { requireThat, verifySignature, rewrap, type Session } from './store.ts';
+import { canApprove, requireThat, verifySignature, rewrap, type Session } from './store.ts';
 
 type RequestRow = Omit<DeviceRequest, 'expires'> & { expires: Date };
 const fields = 'r.id, r.device, r.public_key AS "publicKey", r.expires, r.purpose, r.binding';
@@ -26,21 +26,13 @@ function challenge(row: RequestRow): DeviceRequest {
   };
 }
 
-export async function canApprove(s: Session) {
-  return !!(await s.tx.first(
-    'SELECT 1 FROM vault_devices WHERE profile=$1 AND id=$2 AND can_approve AND NOT revoked FOR SHARE',
-    s.actor,
-    s.device,
-  ));
-}
-
 export async function recoveryInbox(s: Session): Promise<RecoveryInbox> {
   const canEnroll = await canApprove(s);
   const trusted = await s.tx.rows<Trust>(
     'SELECT id,device,verifier,proof FROM vault_trust WHERE profile=$1 AND NOT disabled ORDER BY id',
     s.actor,
   );
-  if (!trusted.some((t) => t.device === s.device)) return { canEnroll, trusted, requests: [] };
+  if (!canEnroll || !trusted.some((t) => t.device === s.device)) return { canEnroll, trusted, requests: [] };
   const requests = await s.tx.rows<RequestRow>(
     `SELECT ${fields} FROM vault_recovery_requests r JOIN vault_profiles p ON r.profile=p.id
        WHERE r.profile=$1 AND r.device<>$2 AND r.authority IS NULL AND ${current} ORDER BY r.expires`,
@@ -133,6 +125,7 @@ export async function ask(s: Session, digest: string, body: unknown) {
 }
 
 export async function cancel(s: Session, id: string, digest?: string) {
+  if (!digest) requireThat(await canApprove(s), 403);
   await s.tx.rows(
     `DELETE FROM vault_recovery_requests WHERE profile=$1 AND id=$2
        AND ($3::text IS NULL OR (device=$4 AND session_digest=$3))`,
@@ -146,6 +139,7 @@ export async function cancel(s: Session, id: string, digest?: string) {
 }
 
 export async function approve(s: Session, identity: Identity, id: string, body: unknown) {
+  requireThat(await canApprove(s), 403);
   const { authority, box, proof, promote } = input.deviceApproval(body);
   const trust = await s.tx.first<Trust>(
     'SELECT id,device,verifier,proof FROM vault_trust WHERE profile=$1 AND id=$2 AND device=$3 AND NOT disabled FOR SHARE',

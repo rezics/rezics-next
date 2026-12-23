@@ -97,6 +97,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     checking?: ReturnType<Client['finishLogin']>;
   };
   let pairing: Pairing | undefined;
+  let setup: Pairing['approved'];
   let temporary = false;
   let assistance: Assistance | undefined;
   let recovery: State['recovery'];
@@ -144,6 +145,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
             : 'pending'
           : undefined,
       transfer: status === 'syncing' ? transfer : undefined,
+      setupAccount: setup?.account,
       signedIn: !!api || !!store.state.ticket,
       pairedAccount:
         unlocked && (api || store.state.ticket) && !store.state.delegation ? store.state.account : undefined,
@@ -641,6 +643,22 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
       if (!(e instanceof Refused && e.status === 404)) throw e;
       if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
+      if (
+        !source.profile &&
+        expected &&
+        server.account &&
+        browser?.server === server.server &&
+        !attempt.restore &&
+        !attempt.assist &&
+        !attempt.delegation
+      ) {
+        // A live, paired Sync lookup is the only evidence of a missing hosted profile.
+        // Keep this session in memory until independent recovery has been confirmed.
+        setup = attempt.approved;
+        pairing = undefined;
+        emit();
+        return 'connected';
+      }
       if (!source.profile || attempt.assist || attempt.delegation)
         throw Error('No synced Vault found. Check the server and sign in with the original account.');
       if (source.replicas.some((r) => r.published))
@@ -726,6 +744,40 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         throw e;
       }
     },
+    cancelSetup() {
+      if (!setup) return;
+      releaseApproval(setup.server);
+      setup = undefined;
+      emit();
+    },
+    async finishSetup(code, approver) {
+      const pending = setup;
+      const source = store.state;
+      const profile = active();
+      if (!pending || !pending.server.account || source.account || source.server || (approver && !source.deviceLock))
+        throw Error('Connect this profile again from Settings.');
+      const { server, account } = pending;
+      const entered = generation;
+      await host.confirm(profile, code, true);
+      const valid = () => setup === pending && store.state === source && generation === entered && unlocked;
+      if ((await server.account.current()) !== account || !valid())
+        throw Error('Check the active account and start again.');
+      const next = { ...source, server: server.server, account };
+      await saveTicket(server, next);
+      if (!valid()) throw Error('Vault locked.');
+      // The profile endpoint compares the complete immutable identity on conflict.
+      // A concurrent first setup must never replace another device's profile.
+      await server.request('/profile', 'PUT', profile);
+      if (!valid()) throw Error('Vault locked.');
+      if (approver) next.trust = await trustDevice(host, server, next, '', '');
+      if (!valid()) throw Error('Vault locked.');
+      await write(source, next);
+      if (generation !== entered || setup !== pending) throw Error('Unlock Vault again.');
+      setup = undefined;
+      watch(server);
+      emit();
+      schedule(0);
+    },
     unlock: (password) => open(password, false),
     unlockDevice: () => open(null, false),
     async useDeviceLock(password, code) {
@@ -779,6 +831,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         stop();
       }
       client.cancelLogin();
+      client.cancelSetup();
       client.cancelAssistance();
       recovery = undefined;
       unlocked = false;
@@ -806,6 +859,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
     async startLogin(address, purpose, delegation, expectedAccount) {
+      client.cancelSetup();
       client.cancelLogin();
       const url = endpoint(address);
       if (browser?.server === url) {

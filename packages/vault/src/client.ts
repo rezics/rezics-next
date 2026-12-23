@@ -97,6 +97,7 @@ export type State = {
   vaults: View[];
   server?: string;
   signedIn: boolean;
+  setupAccount?: string;
   pairedAccount?: string;
   status: 'local' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'sign-in' | 'account-paused';
   error?: string;
@@ -134,6 +135,8 @@ export interface Client {
   subscribe(listener: () => void): () => void;
   // returns independent recovery code, auto-unlocks. create a vault separately.
   create(password: string | null): Promise<string>;
+  finishSetup(recovery: string, approver: boolean): Promise<void>;
+  cancelSetup(): void;
   unlockDevice(): Promise<void>;
   useDeviceLock(currentPassword: string, recoveryCode: string): Promise<void>;
   unlock(password: string): Promise<void>;

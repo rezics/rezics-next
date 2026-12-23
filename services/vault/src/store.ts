@@ -125,7 +125,16 @@ export async function rewrap(
   return { ok: true };
 }
 
+export async function canApprove(s: Session) {
+  return !!(await s.tx.first(
+    'SELECT 1 FROM vault_devices WHERE profile=$1 AND id=$2 AND can_approve AND NOT revoked FOR SHARE',
+    s.actor,
+    s.device,
+  ));
+}
+
 export async function revokeDevice(s: Session, target: string) {
+  requireThat(target === s.device || (await canApprove(s)), 403);
   const { tx, actor, changed } = s;
   s.revokedDevice = target;
   requireThat(
@@ -145,6 +154,11 @@ export async function revokeDevice(s: Session, target: string) {
   );
   await tx.rows(
     'DELETE FROM vault_pairing WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',
+    target,
+    actor,
+  );
+  await tx.rows(
+    'DELETE FROM vault_sessions WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',
     target,
     actor,
   );

@@ -20,6 +20,10 @@ export function Center({ children }: { children: ReactNode }) {
 }
 
 export function SaveCode({ code, recovery, done }: { code: string; recovery: boolean; done: () => void }) {
+  const client = useClient();
+  const staged = recovery && client.snapshot().setupAccount;
+  const [approver, setApprover] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   if (checking)
@@ -32,16 +36,55 @@ export function SaveCode({ code, recovery, done }: { code: string; recovery: boo
             onSubmit={(event) => {
               event.preventDefault();
               const value = String(new FormData(event.currentTarget).get('suffix')).trim();
-              if (value === code.slice(-4) || value === code) done();
-              else setError(text.codeMismatch);
+              if (saving) return;
+              if (value !== code.slice(-4) && value !== code) return setError(text.codeMismatch);
+              if (!staged) return done();
+              setSaving(true);
+              void client
+                .finishSetup(code, approver)
+                .then(done)
+                .catch(() => {
+                  setSaving(false);
+                  setError(
+                    'Could not finish setup. Check the account and connection, or continue locally and reconnect in Settings.',
+                  );
+                });
             }}
           >
             <Field name="suffix" type="password" label={text.lastFour} required />
             <Failure message={error} />
-            <Button type="submit">{text.confirmRecovery}</Button>
+            {staged && client.snapshot().deviceLock && (
+              <>
+                <Label className="ui-touch-target">
+                  <Checkbox checked={approver} onCheckedChange={setApprover} disabled={saving} />
+                  Allow this device to approve access to Vault on other devices
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  Choose this on a personal device. Without an approver, you will need your recovery code to open Vault
+                  on another device.
+                </p>
+              </>
+            )}
+            <Button type="submit" disabled={saving}>
+              {text.confirmRecovery}
+            </Button>
+            {!!staged && error && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => {
+                  client.cancelSetup();
+                  done();
+                }}
+              >
+                Keep a local copy
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
+              disabled={saving}
               onClick={() => {
                 setError('');
                 setChecking(false);
@@ -81,7 +124,7 @@ type GateProps = {
 
 export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode }: GateProps) {
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
-  const [route, go] = useState<Route>(syncEntry && !profileId ? 'connect' : undefined);
+  const [route, go] = useState<Route>((syncEntry || hostedSync) && !profileId ? 'connect' : undefined);
   if (
     (!profileId && (route === 'connect' || route === 'restore' || route === 'takeover')) ||
     route === 'assist' ||
@@ -96,6 +139,11 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
           server={route === 'assist' ? assistServer : refreshServer}
           mode={route}
         />
+        {route === 'connect' && !profileId && (
+          <Button variant="ghost" onClick={() => go(undefined)}>
+            Use an offline Vault or import a backup
+          </Button>
+        )}
       </Center>
     );
   const mode = profileId
@@ -132,7 +180,7 @@ function Credentials({
   go: (route?: Route) => void;
 }) {
   const client = useClient();
-  const { deviceLock, supportsDeviceLock, passwordProtected } = client.snapshot();
+  const { deviceLock, supportsDeviceLock, passwordProtected, setupAccount } = client.snapshot();
   const [useRecovery, setUseRecovery] = useState(mode === 'import' && supportsDeviceLock);
   const [separate, setSeparate] = useState(false);
   const { pending, error, run } = useTask();
@@ -154,7 +202,9 @@ function Credentials({
     recover: supportsDeviceLock ? text.recoverVault : text.recover,
   };
   const help = {
-    create: hostedSync ? text.hostedWelcome : text.welcomeDetail,
+    create: setupAccount
+      ? 'No Vault is synced with this account yet. Create one and save your recovery code outside Vault.'
+      : text.welcomeDetail,
     unlock: needsApproval ? text.noPassword : approved ? text.approved : undefined,
     import: text.importHelp,
     recover: approved ? text.recoverApproved : text.recoverLocal,
@@ -249,7 +299,11 @@ function Credentials({
           )}
         </form>
       )}
-      {mode === 'create' ? (
+      {mode === 'create' && setupAccount ? (
+        <Button variant="ghost" disabled={pending} onClick={() => client.cancelSetup()}>
+          Use an offline Vault
+        </Button>
+      ) : mode === 'create' ? (
         <div className="grid gap-2">
           <h2 className="text-sm font-medium">{text.returning}</h2>
           <Button variant="outline" disabled={pending} onClick={() => go('connect')}>

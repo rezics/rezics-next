@@ -48,7 +48,7 @@ export function Revoke({ label, action }: { label: string; action: () => Promise
   );
 }
 
-function DeviceRow({ device, current }: { device: KnownDevice; current: boolean }) {
+function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; current: boolean; canRevoke: boolean }) {
   const client = useClient();
   const { pending, error, run } = useTask();
   const [edit, setEdit] = useState(false);
@@ -71,7 +71,7 @@ function DeviceRow({ device, current }: { device: KnownDevice; current: boolean 
           <Button variant="outline" size="sm" className="ui-touch-target" onClick={() => setEdit(true)}>
             {text.rename}
           </Button>
-          {!current && (
+          {!current && canRevoke && (
             <Revoke
               label={[device.name, device.id].filter(Boolean).join(' · ')}
               action={() => client.revokeDevice(device.id)}
@@ -272,8 +272,17 @@ export function Settings({
       </FormSection>
       {state.signedIn && (
         <FormSection title={text.devices}>
+          <p className="text-sm text-muted-foreground">
+            Revoking a device stops future sync. Change exposed passwords and replace copied authenticator secrets.
+            Offline copies can still be opened.
+          </p>
           {state.devices.map((device) => (
-            <DeviceRow key={device.id} device={device} current={device.id === state.device} />
+            <DeviceRow
+              canRevoke={!!state.recovery?.canEnroll}
+              key={device.id}
+              device={device}
+              current={device.id === state.device}
+            />
           ))}
         </FormSection>
       )}

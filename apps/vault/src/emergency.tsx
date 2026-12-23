@@ -178,6 +178,7 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
           {actions(row, owner).map((name, index) => (
             <Button
               key={name}
+              disabled={owner && (name === 'confirm' || name === 'revoke') && !state.recovery?.canEnroll}
               variant={index || name === 'revoke' ? 'outline' : 'default'}
               onClick={() => setAction(name)}
             >
@@ -310,7 +311,17 @@ export function EmergencySection({ state, openVault }: Props) {
       ))}
       {state.signedIn && (
         <>
-          <Button className="justify-self-start" variant="outline" onClick={() => setInvite(true)}>
+          {state.recovery && !state.recovery.canEnroll && (
+            <p className="text-sm text-muted-foreground">
+              Manage emergency access from an approval device or verify your Vault recovery code in Trusted devices.
+            </p>
+          )}
+          <Button
+            className="justify-self-start"
+            variant="outline"
+            disabled={!state.recovery?.canEnroll}
+            onClick={() => setInvite(true)}
+          >
             {words.invite}
           </Button>
           <Activity profile={state.profileId!} />
