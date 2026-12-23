@@ -37,11 +37,11 @@ def prepare(bundle, name, android):
     if name == "vault":
         manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*"]
         icon = "vault-48.png"
-        shutil.copyfile(ROOT.parent / "apps/vault/src-tauri/icons/icon.png", bundle / icon)
+        (bundle.parent / "workspace/vault.png").rename(bundle / icon)
         manifest["icons"] = {"48": icon}
         manifest["action"]["default_icon"] = icon
     else:
-        if not (bundle / "assistant.html").is_file() or not (bundle / "mark.png").is_file():
+        if not all((bundle / file).is_file() for file in ("assistant.html", "mark.png", "ask.png")):
             raise ValueError("Workspace is missing the browser assistant")
         if android:
             # Use the same reader in a regular tab on phones and tablets.

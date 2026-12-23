@@ -1,3 +1,4 @@
+import { Button } from '@rezics/ui/shadcn/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { ArrowUpRight, Globe2, Search, Sparkles, X, type LucideIcon } from 'lucide-react';
@@ -21,8 +22,9 @@ export function CommandBar({
   ask?: (question: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState(false);
-  const [index, setIndex] = useState(0);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [index, setIndex] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const value = query.trim();
   const commandOnly = value.startsWith('>');
@@ -42,11 +44,13 @@ export function CommandBar({
     asking && reader
       ? [reader]
       : commands.filter((c) => (c.title + ' ' + (c.detail || '')).toLowerCase().includes(needle)).slice(0, 7);
+  // Only a local match can be activated by Enter before the user picks a result.
+  const defaultIndex = choices.length ? 0 : -1;
   if (value && !commandOnly) {
     const address =
       !/\s/.test(value) &&
       (/^(?:[a-z][a-z\d+.\-]*:|localhost(?:[:/]|$)|\[|[./~])/i.test(value) || /^[^/]*[.@]/.test(value));
-    choices.unshift({
+    choices.push({
       title: address ? 'Open address' : 'Search the web',
       detail: value,
       icon: address ? Globe2 : Search,
@@ -57,8 +61,8 @@ export function CommandBar({
         }),
     });
   }
-  const selected = Math.min(index, choices.length - 1);
-  const visible = focused && !!value;
+  const selected = Math.min(index ?? defaultIndex, choices.length - 1);
+  const visible = !!value;
   useEffect(() => {
     function focus(event: KeyboardEvent) {
       if (
@@ -66,12 +70,12 @@ export function CommandBar({
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        document.querySelector('[role="dialog"]') ||
+        document.querySelector('[role="dialog"], [role="menu"]') ||
         (event.target as HTMLElement)?.matches('input, select, textarea, [contenteditable]')
       )
         return;
       event.preventDefault();
-      input.current?.focus();
+      setOpen(true);
     }
     document.addEventListener('keydown', focus);
     return () => document.removeEventListener('keydown', focus);
@@ -86,16 +90,47 @@ export function CommandBar({
     }
     input.current?.setCustomValidity('');
     setQuery('');
-    setIndex(0);
-    input.current?.blur();
+    setIndex(null);
+    setOpen(false);
     command.action();
   }
 
+  if (!open)
+    return (
+      <div className="flex items-center justify-center gap-1 max-sm:gap-0 md:gap-2">
+        <Button
+          variant="ghost"
+          ref={trigger}
+          onClick={() => setOpen(true)}
+          title="Find in workspace (/)"
+          aria-label="Find in workspace"
+          size="icon"
+          className="ui-touch-target md:w-auto md:gap-2 md:px-3"
+        >
+          <Search />
+          <span className="max-md:hidden">Find in workspace</span>
+          <Kbd className="max-md:hidden">/</Kbd>
+        </Button>
+        {ask && (
+          <Button
+            variant="secondary"
+            size="icon"
+            className="ui-touch-target md:w-auto md:gap-2 md:px-3"
+            title="Ask REZICS"
+            aria-label="Ask REZICS"
+            onClick={() => ask('')}
+          >
+            <Sparkles />
+            <span className="max-md:hidden">Ask REZICS</span>
+          </Button>
+        )}
+      </div>
+    );
   return (
     <div
-      className="relative"
+      className="relative max-md:absolute max-md:inset-x-0 max-md:top-full max-md:border-b max-md:bg-background max-md:p-2"
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
       <InputGroup className="h-10">
@@ -104,6 +139,7 @@ export function CommandBar({
         </InputGroupAddon>
         <InputGroupInput
           ref={input}
+          autoFocus
           type="text"
           value={query}
           role="combobox"
@@ -114,20 +150,20 @@ export function CommandBar({
           aria-expanded={visible}
           aria-controls={visible ? 'results' : undefined}
           aria-activedescendant={visible && selected >= 0 ? 'result-' + selected : undefined}
-          placeholder="Search or enter a URL"
+          placeholder="Find tabs, links and actions"
           title="Type > for commands"
-          onFocus={() => setFocused(true)}
           onChange={(e) => {
             e.currentTarget.setCustomValidity('');
             setQuery(e.currentTarget.value);
-            setIndex(0);
+            setIndex(null);
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === 'Escape') {
               e.currentTarget.setCustomValidity('');
               setQuery('');
-              input.current?.blur();
+              setOpen(false);
+              requestAnimationFrame(() => trigger.current?.focus());
             }
             if (!visible) return;
             if (e.key === 'Enter') {
@@ -136,7 +172,8 @@ export function CommandBar({
             }
             if (choices.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
               e.preventDefault();
-              const next = (selected + (e.key === 'ArrowUp' ? -1 : 1) + choices.length) % choices.length;
+              const next =
+                e.key === 'ArrowUp' ? (selected <= 0 ? choices.length : selected) - 1 : (selected + 1) % choices.length;
               setIndex(next);
               document.getElementById('result-' + next)?.scrollIntoView({ block: 'nearest' });
             }

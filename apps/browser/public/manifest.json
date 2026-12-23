@@ -7,7 +7,7 @@
   "chrome_url_overrides": { "newtab": "index.html" },
   "omnibox": { "keyword": "rezics" },
   "icons": { "16": "mark.png", "48": "mark.png" },
-  "action": { "default_title": "Ask REZICS about your tabs", "default_icon": "mark.png" },
+  "action": { "default_title": "Ask REZICS about your tabs", "default_icon": "ask.png" },
   "side_panel": { "default_path": "assistant.html" },
   "commands": { "_execute_action": { "suggested_key": { "default": "Ctrl+Shift+Y" } } },
   "background": { "service_worker": "agent.js", "type": "module" },

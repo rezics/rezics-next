@@ -252,15 +252,14 @@ body {
 
   @media (width < 48rem) {
     .rail {
-      @apply fixed inset-x-0 top-auto bottom-0 z-30 grid w-full grid-cols-5 gap-0 border-t bg-background px-1 pt-1;
-      padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
+      @apply static grid w-full grid-cols-5 gap-0 border-b bg-background p-1;
     }
     .count {
       @apply absolute end-[10%] top-0 rounded-full bg-primary px-1 text-[0.625rem] text-primary-foreground;
     }
     .work {
       @apply p-4;
-      padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     }
     .rows li {
       @apply gap-0;
@@ -272,7 +271,7 @@ body {
       @apply max-h-[40dvh];
     }
     .toast {
-      bottom: calc(5rem + env(safe-area-inset-bottom));
+      bottom: calc(1rem + env(safe-area-inset-bottom));
     }
   }
   @media (width < 34rem) {

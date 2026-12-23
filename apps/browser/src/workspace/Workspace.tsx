@@ -285,16 +285,25 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
     </Button>
   );
 
+  const commandBar = (
+    <CommandBar
+      key={section}
+      run={run}
+      commands={commands}
+      ask={section === 'Agents' ? undefined : (question) => setSection({ question })}
+    />
+  );
   return (
     <div className="shell">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background pt-[env(safe-area-inset-top)]">
         <PlatformBar
+          actionsClassName="max-sm:gap-0"
           leading={
             <>
               <Button
                 variant="ghost"
                 size="icon"
-                className="ui-touch-target"
+                className="ui-touch-target max-sm:hidden"
                 aria-label="REZICS"
                 onClick={() => setSection('Home')}
               >
@@ -302,42 +311,43 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
               </Button>
               <Button
                 variant="ghost"
-                className="ui-touch-target min-w-0 shrink"
+                className="ui-touch-target min-w-0 shrink max-sm:gap-1 max-sm:px-0 md:max-w-56"
                 onClick={() => setPicker(true)}
                 aria-haspopup="dialog"
                 title="Manage workspaces"
               >
+                <span className="shrink-0 sm:hidden max-[360px]:[&_svg]:size-5">
+                  <RezicsMark />
+                </span>
                 <bdi className="truncate">{space.name}</bdi>
                 <ChevronsUpDown />
               </Button>
             </>
           }
-          actions={vault.map((item) => (
-            <Button
-              variant="ghost"
-              key={item.title}
-              onClick={item.action}
-              size="icon"
-              className="ui-touch-target lg:w-auto lg:gap-2 lg:px-3"
-              title={item.title}
-              aria-label={item.title}
-            >
-              <item.icon />
-              <span className="hidden lg:inline">{item.title}</span>
-            </Button>
-          ))}
+          actions={
+            <>
+              {mobile && commandBar}
+              {vault.map((item) => (
+                <Button
+                  variant="ghost"
+                  key={item.title}
+                  onClick={item.action}
+                  size="icon"
+                  className="ui-touch-target lg:w-auto lg:gap-2 lg:px-3"
+                  title={item.title}
+                  aria-label={item.title}
+                >
+                  <item.icon />
+                  <span className="hidden lg:inline">{item.title}</span>
+                </Button>
+              ))}
+            </>
+          }
         >
-          <div className={platformSearchClass}>
-            <CommandBar
-              key={section}
-              run={run}
-              commands={commands}
-              ask={section === 'Agents' ? undefined : (question) => setSection({ question })}
-            />
-          </div>
+          <div className={platformSearchClass + ' max-md:hidden'}>{!mobile && commandBar}</div>
         </PlatformBar>
       </header>
-      <div className="flex items-start">
+      <div className="md:flex md:items-start">
         <nav className="rail" aria-label="Workspace">
           {sections.map(({ title, icon: Icon }) => {
             const count = title === 'Tabs' ? tabs.tabs.length : title === 'Agents' ? waiting : 0;
@@ -359,7 +369,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
 
         <main className="work">
           <header className="section-head">
-            <h1>{section}</h1>
+            <h1 className="max-md:sr-only">{section}</h1>
             {section === 'Home' && <div className="actions shortcuts">{shortcuts.map(quickButton)}</div>}
           </header>
 

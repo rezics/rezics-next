@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
+import { KeyRound, Sparkles } from 'lucide-react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
 import { defineConfig } from 'vite';
 
@@ -19,6 +22,15 @@ export default defineConfig({
           fileName: 'mark.png',
           source: await sharp(mark).resize(48, 48).ensureAlpha().png().toBuffer(),
         });
+        // Native action buttons have no label in the toolbar. Match their in-page controls.
+        for (const [name, icon] of Object.entries({ ask: Sparkles, vault: KeyRound })) {
+          const svg = renderToStaticMarkup(createElement(icon, { size: 48, color: '#737373', strokeWidth: 2.4 }));
+          this.emitFile({
+            type: 'asset',
+            fileName: name + '.png',
+            source: await sharp(Buffer.from(svg)).png().toBuffer(),
+          });
+        }
       },
     },
   ],
