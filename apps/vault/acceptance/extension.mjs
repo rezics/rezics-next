@@ -88,7 +88,44 @@ await withExtension(async ({ context, url }) => {
   assert.equal(await username.inputValue(), 'member@example.invalid');
   assert.ok((await password.inputValue()) === secret);
   assert.equal(login.url(), site + '/signin');
+
+  // A second window has its own visible manager. The first must not win a
+  // broadcast race for a request from the second, even when already unlocked.
+  await reopened.bringToFront();
+  const [manager] = await Promise.all([
+    context.waitForEvent('page'),
+    reopened.evaluate(async () => {
+      await chrome.windows.create({
+        url: chrome.runtime.getURL('index.html'),
+        focused: true,
+        top: 0,
+        left: 0,
+        width: 900,
+        height: 700,
+      });
+    }),
+  ]);
+  await field(manager, 'Master password').waitFor();
+  const windowId = (page) => page.evaluate(async () => (await chrome.tabs.getCurrent()).windowId);
+  assert.notEqual(await windowId(manager), await windowId(reopened));
+  const [source] = await Promise.all([
+    context.waitForEvent('page'),
+    manager.evaluate(async () => {
+      await chrome.tabs.create({ url: 'about:blank', active: true });
+    }),
+  ]);
+  await source.route(other + '/signin', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Other window</title>' }),
+  );
+  await source.goto(other + '/signin');
+  await source.bringToFront();
+  execFileSync('python3', [join(import.meta.dirname, 'shortcut.py')]);
+  await manager.waitForFunction(async () => (await chrome.tabs.getCurrent()).active);
+  await unlock(manager);
+  await button(manager, 'Dismiss').waitFor();
+  assert.equal(await button(reopened, 'Dismiss').count(), 0);
+  assert.equal(context.pages().filter((page) => page.url() === url).length, 2);
   console.info(
-    'Passed · shortcut opens the manager, matches only the saved origin, waits for confirmation and fills without submitting',
+    'Passed · shortcut uses the source window, matches the origin and fills only after confirmation without submitting',
   );
 });

@@ -29,7 +29,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     sender.frameId !== 0
   )
     return;
-  if (!pending || !sender.tab?.active || sender.tab.id !== pending.managerId || sender.tab.windowId !== pending.windowId) {
+  if (
+    !pending ||
+    !sender.tab?.active ||
+    sender.tab.id !== pending.managerId ||
+    sender.tab.windowId !== pending.windowId
+  ) {
     reply(null);
     return;
   }
@@ -60,11 +65,24 @@ async function capture(tab) {
 }
 
 async function showManager(windowId) {
-  // Android can open another options tab on every invocation. Only reuse our
-  // exact manager URL in the source window. Leave Account and sync tabs alone.
-  const tabs = await chrome.tabs.query({ windowId });
-  const existing = tabs.find((tab) => tab.url === manager && !tab.pendingUrl);
-  if (existing?.id != null) return chrome.tabs.update(existing.id, { active: true });
+  // Android can open another options tab on each invocation. Desktop can
+  // expose chrome://vault/ as the tab URL. Match our actual extension page
+  // in the source window so Account and sync tabs stay separate.
+  let id;
+  if (chrome.runtime.getContexts) {
+    const [view] = await chrome.runtime.getContexts({
+      contextTypes: ['TAB'],
+      documentUrls: [manager],
+      frameIds: [0],
+      windowIds: [windowId],
+    });
+    id = view?.tabId;
+  } else {
+    // Standalone extension on Chromium 106–115.
+    const tabs = await chrome.tabs.query({ windowId });
+    id = tabs.find((tab) => tab.url === manager && !tab.pendingUrl)?.id;
+  }
+  if (id != null) return chrome.tabs.update(id, { active: true });
   return chrome.tabs.create({ windowId, url: manager, active: true });
 }
 
