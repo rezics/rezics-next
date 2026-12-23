@@ -1,3 +1,4 @@
+import type { DeviceAccess } from './rezics-library.ts';
 import {
   createKernelClient,
   isLauncherPreferences,
@@ -11,7 +12,7 @@ import { revisionOf } from './extensions/registry.ts';
 type PreferencePorts = {
   readLocal(): Promise<unknown>;
   applyLocal(patch: LauncherPreferences, expected: LauncherPreferences): Promise<unknown>;
-  readCredential(): Promise<string | undefined>;
+  access: DeviceAccess;
   fetch?: typeof fetch;
 };
 
@@ -35,13 +36,7 @@ export async function syncPreferences(endpoint: string, request: Record<string, 
   ) {
     throw new Error('Choose an account and a sync action.');
   }
-  const credential = await ports.readCredential();
-  if (!credential || !/^[A-Za-z0-9._~+/\-]+=*$/u.test(credential))
-    throw new Error('Supply a REZICS credential on standard input.');
-  const client = createKernelClient(url.origin, {
-    headers: { authorization: 'Bearer ' + credential },
-    ...(ports.fetch && { fetch: ports.fetch }),
-  });
+  const client = createKernelClient(url.origin, { fetch: ports.access.signedFetch(ports.fetch) });
   const local = await ports.readLocal();
   if (!isLauncherPreferences(local) || !local.overlay || !local.favoriteExtensions) {
     throw new Error('This profile could not supply its portable preferences.');

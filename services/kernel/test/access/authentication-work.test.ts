@@ -1,7 +1,8 @@
+import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { Pool } from 'pg';
 import { withQueryAccounting } from '../../src/database/pool.ts';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import { calculateJwkThumbprint, decodeJwt, exportJWK, generateKeyPair, importJWK, SignJWT, type JWK } from 'jose';
 import { createAccess } from '../../src/access/index.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { authenticationWorkBound } from '../../src/access/authentication-work.ts';
@@ -452,7 +453,9 @@ test('Launcher authentication requires a fresh issuer verdict even with a cached
       },
     },
   });
+  const key = await createProofKey();
   const fields = {
+    cnf: { jkt: await calculateJwkThumbprint(key) },
     client_id: 'rezics-launcher',
     scope: 'library_entry:list',
     sid: 'test-session',
@@ -460,10 +463,34 @@ test('Launcher authentication requires a fresh issuer verdict even with a cached
     device_check: 'Y'.repeat(43),
   };
   const value = await token(fields);
-  const authenticate = (value: string) => {
+  const url = new URL('/v1/libraryEntries?view=FULL', audience);
+  const authenticate = async (value: string, proof?: string) => {
     const deadline = Date.now() + 5000;
-    return observeActor(launcher, bearer(value), { pool, deadline, work: accounting(deadline).work });
+    const request = new Request(url, {
+      headers: { authorization: 'DPoP ' + value, dpop: proof ?? (await signDPoP(key, 'GET', url, value)) },
+    });
+    return observeActor(launcher, request, { pool, deadline, work: accounting(deadline).work });
   };
+  await expect(observeActor(launcher, bearer(value), { pool, deadline: Date.now() + 5000 })).rejects.toMatchObject({
+    status: 401,
+  });
+  const { d: _private, ...jwkPublic } = key;
+  const payload = decodeJwt(await signDPoP(key, 'GET', url, value));
+  const withClaims = async (fields: Record<string, unknown>) =>
+    new SignJWT({ ...payload, ...fields })
+      .setProtectedHeader({ alg: 'ES256', typ: 'dpop+jwt', jwk: jwkPublic })
+      .sign(await importJWK(key, 'ES256'));
+  for (const proof of [
+    await withClaims({ iat: Math.floor(Date.now() / 1000) - 61 }),
+    await withClaims({ iat: Math.floor(Date.now() / 1000) + 120 }),
+    await withClaims({ jti: '' }),
+    await signDPoP(key, 'POST', url, value),
+    await signDPoP(key, 'GET', new URL('/v1/other', url), value),
+    await signDPoP(key, 'GET', url, 'another.access.token'),
+    await signDPoP(key, 'GET', url),
+    await signDPoP(await createProofKey(), 'GET', url, value),
+  ])
+    await expect(authenticate(value, proof)).rejects.toMatchObject({ status: 401 });
   for (const malformed of [{ device_check: null }, { scope: 'account:manage' }, { sid: '' }])
     await expect(authenticate(await token({ ...fields, ...malformed }))).rejects.toMatchObject({ status: 401 });
   expect(calls).toBe(0);

@@ -42,7 +42,12 @@ function fixtureContracts(): void {
   >();
   same<Equal<ContentCredential, { readonly bearer: string; readonly actor: AccountActor }>>();
   same<Equal<Actor, AccountActor | { kind: 'anonymous' }>>();
-  same<Equal<Access['authenticate'], (token: string, context: AuthenticationContext) => Promise<AccountActor>>>();
+  same<
+    Equal<
+      Access['authenticate'],
+      (token: string, context: AuthenticationContext, dpopRequest?: Request) => Promise<AccountActor>
+    >
+  >();
   same<
     Equal<
       ContentActors,

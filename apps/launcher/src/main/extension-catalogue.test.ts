@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import type { ExtensionManifest } from '@rezics/launcher-contract';
 import { extensionRelease, extensionSigningPayload } from '@rezics/launcher-contract/registry';
 import { createLauncher } from '@rezics/launcher-core';
@@ -110,7 +111,7 @@ async function fixture() {
   const authorize = mock(async (_scopes: readonly string[]) => ({
     accountId: owner,
     signal: new AbortController().signal,
-    token: 'fixture-report',
+    ...fixtureAccess(endpoint, 'fixture-report'),
   }));
   function open() {
     const { workbench } = createLauncher({
@@ -219,7 +220,7 @@ test('reporting checks account and exact signed release and sends credentials on
     expect(report.url).toBe(versions + '/v1.0.0/reports');
     expect(report.options).toMatchObject({ method: 'POST', redirect: 'error', body: '{"reason":"Wrong publisher"}' });
     const headers = new Headers(report.options?.headers);
-    expect(headers.get('authorization')).toBe('Bearer fixture-report');
+    expect(headers.get('authorization')).toBe('DPoP fixture-report');
     expect(headers.get('idempotency-key')).toMatch(/^"[a-f0-9-]{36}"$/u);
   } finally {
     await dispose();

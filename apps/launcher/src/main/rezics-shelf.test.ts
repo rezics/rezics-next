@@ -15,7 +15,7 @@ const offer = {
   user_code: 'XW98-AK24',
   expires_in: 90,
 };
-const grant = { token_type: 'Bearer', access_token: token, scope: scopes, expires_in: 300 };
+const grant = { token_type: 'DPoP', access_token: token, scope: scopes, expires_in: 300 };
 const instances: Instance[] = [
   { id: 'one', name: 'Local copy', kind: 'local', subjectId },
   { id: 'two', name: 'Second copy', kind: 'visual-novel', subjectId: subjectId.toUpperCase() },
@@ -92,7 +92,7 @@ test('one explicit approval reads one permitted page, exposes just matched IDs a
   expect(read.url.searchParams.get('type')).toBe('schema:VideoGame');
   expect(read.init.redirect).toBe('error');
   expect(read.init.cache).toBe('no-store');
-  expect(new Headers(read.init.headers).get('authorization')).toBe('Bearer ' + token);
+  expect(new Headers(read.init.headers).get('authorization')).toBe('DPoP ' + token);
   for (const value of [token, offer.device_code, 'private-continuation', 'Local copy']) {
     expect(JSON.stringify([shown, page])).not.toContain(value);
   }

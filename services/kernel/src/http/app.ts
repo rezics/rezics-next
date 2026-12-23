@@ -297,7 +297,12 @@ export function createApp({
           : await admission.verify(job, mounted?.requiresNormal === true, () =>
               measurePostHistoryPhase('authentication', async () => {
                 try {
-                  return await actorOf(accessForApp(), request, { pool, deadline: job.deadline, signal: job.signal });
+                  // DPoP signs the public URL, before the custom method router rewrites :verb.
+                  return await actorOf(accessForApp(), originalRequests.get(request) ?? request, {
+                    pool,
+                    deadline: job.deadline,
+                    signal: job.signal,
+                  });
                 } catch (error) {
                   throwAccessUnavailable(error, job.deadline);
                   if (job.signal.aborted && Object.is(error, job.signal.reason)) throw error;

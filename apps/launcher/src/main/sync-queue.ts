@@ -98,8 +98,7 @@ export function createSyncQueue(options: Options) {
     if (auth.accountId !== accountId || auth.signal.aborted) throw new Error('Select the same account to continue.');
     return {
       client: createKernelClient(origin, {
-        headers: { authorization: 'Bearer ' + auth.token },
-        ...(options.fetch && { fetch: options.fetch }),
+        fetch: auth.signedFetch(options.fetch),
       }),
       signal: AbortSignal.any([session, auth.signal, AbortSignal.timeout(30_000)]),
     };

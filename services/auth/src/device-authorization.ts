@@ -1,3 +1,4 @@
+import { verifyDPoP } from '@rezics/auth-contract/dpop';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
   DEVICE_AUTHORIZATION_SCOPES as deviceScopes,
@@ -23,6 +24,7 @@ const interval = 5;
 type Evidence = { id: string; proof: SessionProof };
 type Attempt = {
   device_hash: string;
+  dpop_jkt: string;
   device_name: string | null;
   requested_scope: string;
   status: 'pending' | 'approved' | 'denied' | 'consumed';
@@ -75,8 +77,8 @@ export function deviceAuthorization(
     createHmac('sha256', secret)
       .update(JSON.stringify(['device-authorization-v1', issuer, purpose, ...values]))
       .digest('base64url');
-  const evidenceBinding = (evidence: Evidence, row: Pick<Attempt, 'device_name' | 'requested_scope'>) =>
-    seal('source', evidence.id, evidence.proof, row.device_name, row.requested_scope);
+  const evidenceBinding = (evidence: Evidence, row: Pick<Attempt, 'device_name' | 'requested_scope' | 'dpop_jkt'>) =>
+    seal('source', evidence.id, evidence.proof, row.device_name, row.requested_scope, row.dpop_jkt);
 
   async function answer(work: () => Promise<Response>) {
     try {
@@ -112,6 +114,12 @@ export function deviceAuthorization(
     )
       deny(status, 'access_denied');
   }
+  async function proofKey(request: Request, path: string) {
+    const proof = await verifyDPoP(request.headers.get('dpop'), 'POST', new URL(issuer + path));
+    if (!proof || !(await grants.consumeProof(proof.replay))) deny(400, 'invalid_dpop_proof');
+    return proof.jkt;
+  }
+
   async function start(request: Request) {
     const fields = await input.readForm(request);
     clientFields(fields, ['scope', 'device_name']);
@@ -128,14 +136,15 @@ export function deviceAuthorization(
     if (!access.canUseDeviceAuthorization) deny(503, 'temporarily_unavailable');
     if (!(await chargeTransportAttempt(database, secret, issuer, 'device-issue', 60, 30, 300))) deny(429, 'slow_down');
     await currentClient();
+    const jkt = await proofKey(request, '/device_authorization');
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const deviceCode = randomBytes(32).toString('base64url');
       const userCode = Array.from(randomBytes(10), (byte) => alphabet[byte & 31]).join('');
       const result = await database.query(
-        `INSERT INTO auth_device_authorization(device_hash,user_hash,expires_at,next_poll_at,device_name,requested_scope)
-         VALUES ($1,$2,statement_timestamp()+$3*interval '1 second',statement_timestamp()+$4*interval '1 second',$5,$6)
+        `INSERT INTO auth_device_authorization(device_hash,user_hash,expires_at,next_poll_at,device_name,requested_scope,dpop_jkt)
+         VALUES ($1,$2,statement_timestamp()+$3*interval '1 second',statement_timestamp()+$4*interval '1 second',$5,$6,$7)
          ON CONFLICT DO NOTHING`,
-        [seal('device', deviceCode), seal('user', userCode), expiresIn, interval, name, requestedScope],
+        [seal('device', deviceCode), seal('user', userCode), expiresIn, interval, name, requestedScope, jkt],
       );
       if (result.rowCount) {
         return json({
@@ -159,8 +168,8 @@ export function deviceAuthorization(
     const code = body.user_code.toUpperCase().replace(/[\t -]/g, '');
     if (!codePattern.test(code)) deny(400, 'invalid_request');
     const row = (
-      await database.query<Pick<Attempt, 'device_hash' | 'device_name' | 'requested_scope'>>(
-        `SELECT device_hash,device_name,requested_scope FROM auth_device_authorization
+      await database.query<Pick<Attempt, 'device_hash' | 'device_name' | 'requested_scope' | 'dpop_jkt'>>(
+        `SELECT device_hash,device_name,requested_scope,dpop_jkt FROM auth_device_authorization
          WHERE user_hash=$1 AND status='pending' AND expires_at>statement_timestamp()`,
         [seal('user', code)],
       )
@@ -188,8 +197,8 @@ export function deviceAuthorization(
     const [deviceHash, signature] = review.split('.') as [string, string];
     const client = await currentClient(403);
     const row = (
-      await database.query<Pick<Attempt, 'device_name' | 'requested_scope'>>(
-        `SELECT device_name,requested_scope FROM auth_device_authorization
+      await database.query<Pick<Attempt, 'device_name' | 'requested_scope' | 'dpop_jkt'>>(
+        `SELECT device_name,requested_scope,dpop_jkt FROM auth_device_authorization
          WHERE device_hash=$1 AND status='pending' AND expires_at>statement_timestamp()`,
         [deviceHash],
       )
@@ -227,9 +236,17 @@ export function deviceAuthorization(
            source_binding=CASE WHEN $2='approved' THEN $4 END,
            source_slot=CASE WHEN $2='approved' THEN (SELECT slot FROM free_slot) END
          WHERE device_hash=$1 AND status='pending' AND expires_at>clock_timestamp()
-           AND device_name IS NOT DISTINCT FROM $5 AND requested_scope=$6
+           AND device_name IS NOT DISTINCT FROM $5 AND requested_scope=$6 AND dpop_jkt=$7
            AND ($2='denied' OR EXISTS (SELECT 1 FROM free_slot))`,
-        [deviceHash, approved ? 'approved' : 'denied', browser.id, sourceBinding, row.device_name, row.requested_scope],
+        [
+          deviceHash,
+          approved ? 'approved' : 'denied',
+          browser.id,
+          sourceBinding,
+          row.device_name,
+          row.requested_scope,
+          row.dpop_jkt,
+        ],
       );
       if (!result.rowCount) deny(409, 'stale_review');
       await connection.query('COMMIT');
@@ -241,7 +258,7 @@ export function deviceAuthorization(
     }
     return json({ status: approved ? 'approved' : 'denied' });
   }
-  async function poll(fields: URLSearchParams, deadline: number) {
+  async function poll(fields: URLSearchParams, deadline: number, jkt: string) {
     clientFields(fields, ['grant_type', 'device_code']);
     if (fields.get('grant_type') !== grantType) deny(400, 'unsupported_grant_type');
     const deviceCode = fields.get('device_code') ?? '';
@@ -251,7 +268,7 @@ export function deviceAuthorization(
     const row = (
       await database.query<Attempt & { slow: boolean; expired: boolean }>(
         `WITH prior AS MATERIALIZED (
-           SELECT * FROM auth_device_authorization WHERE device_hash=$1 FOR UPDATE
+           SELECT * FROM auth_device_authorization WHERE device_hash=$1 AND dpop_jkt=$2 FOR UPDATE
          ), observed AS MATERIALIZED (
            SELECT prior.*,clock_timestamp() AS instant FROM prior
          ), paced AS (
@@ -266,7 +283,7 @@ export function deviceAuthorization(
          )
          SELECT observed.*,next_poll_at>instant AND paced.device_hash IS NOT NULL AS slow,
                 expires_at<=instant AS expired FROM observed LEFT JOIN paced USING (device_hash)`,
-        [deviceHash],
+        [deviceHash, jkt],
       )
     ).rows[0];
     if (!row || row.expired) deny(400, 'expired_token');
@@ -286,25 +303,25 @@ export function deviceAuthorization(
         const result = await database.query(
           `UPDATE auth_device_authorization SET status='consumed',source_session_id=NULL,source_binding=NULL,
              source_slot=NULL,device_name=NULL
-           WHERE device_hash=$1 AND status='approved' AND source_session_id=$2 AND source_binding=$3
+           WHERE device_hash=$1 AND status='approved' AND source_session_id=$2 AND source_binding=$3 AND dpop_jkt=$4
              AND expires_at>clock_timestamp()`,
-          [deviceHash, browser.id, row.source_binding],
+          [deviceHash, browser.id, row.source_binding, jkt],
         );
         if (!result.rowCount) deny(400, 'invalid_grant');
       },
       row.requested_scope.split(' '),
       row.device_name === null ? 300 : deviceIdleSeconds,
-      (id) => grants.establish(id, row.device_name),
+      (id) => grants.establish(id, row.device_name, jkt),
     );
     return json(token);
   }
 
-  async function revoke(fields: URLSearchParams) {
+  async function revoke(fields: URLSearchParams, jkt: string) {
     clientFields(fields, ['token', 'token_type_hint']);
     const token = fields.get('token');
     if (!token) deny(400, 'invalid_request');
     // RFC 7009 hints do not override the authenticated token type.
-    if (await grants.revokeRefresh(token)) return json(null);
+    if (await grants.revokeRefresh(token, jkt)) return json(null);
     const keys = createLocalJWKSet(await input.getJwks());
     let claims;
     try {
@@ -320,6 +337,7 @@ export function deviceAuthorization(
     }
     if (
       claims?.client_id === clientId &&
+      (claims.cnf as { jkt?: unknown } | undefined)?.jkt === jkt &&
       claims.aud === input.audience &&
       typeof claims.sub === 'string' &&
       typeof claims.sid === 'string' &&
@@ -332,8 +350,8 @@ export function deviceAuthorization(
       claims.authn_epoch > 0
     ) {
       await database.query(
-        'DELETE FROM session WHERE id=$1 AND "userId"=$2 AND "clientId"=$3 AND "authnEpoch"=$4 AND device_grant_id=$5',
-        [claims.sid, claims.sub, clientId, claims.authn_epoch, claims.grant_id],
+        'DELETE FROM session WHERE id=$1 AND "userId"=$2 AND "clientId"=$3 AND "authnEpoch"=$4 AND device_grant_id=$5 AND dpop_jkt=$6',
+        [claims.sid, claims.sub, clientId, claims.authn_epoch, claims.grant_id, jkt],
       );
     }
     return json(null);
@@ -368,12 +386,15 @@ export function deviceAuthorization(
       return answer(async () => {
         if (request.headers.has('cookie') || request.headers.has('authorization') || request.headers.has('origin'))
           deny(400, 'invalid_request');
-        if (path === '/revoke') return revoke(fields);
+        if (!(await chargeTransportAttempt(database, secret, issuer, 'device-token', 60, 300, 3000)))
+          deny(429, 'slow_down');
+        const jkt = await proofKey(request, path);
+        if (path === '/revoke') return revoke(fields, jkt);
         if (fields.get('grant_type') === 'refresh_token') {
           clientFields(fields, ['grant_type', 'refresh_token', 'scope']);
-          return json(await grants.refresh(fields.get('refresh_token') ?? '', fields.get('scope'), deadline));
+          return json(await grants.refresh(fields.get('refresh_token') ?? '', fields.get('scope'), deadline, jkt));
         }
-        return poll(fields, deadline);
+        return poll(fields, deadline, jkt);
       });
     },
     async discovery() {

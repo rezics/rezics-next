@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { PRIVATE_FILE_CHUNK_BYTES, type PrivateFileInput, type PrivateFileSnapshot } from '@rezics/client';
 import { createLauncher } from '@rezics/launcher-core';
 import { expect, test } from 'bun:test';
@@ -23,7 +24,7 @@ function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
-      expect(request.headers.get('authorization')).toBe('Bearer synthetic');
+      expect(request.headers.get('authorization')).toBe('DPoP synthetic');
       if (path.endsWith('/application-data/launcher/profile/' + profileId)) {
         return Response.json({
           kind: 'profile',
@@ -113,7 +114,13 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     const storage = privateStorage();
     const desktop = () =>
       createCloud(
-        { dataDir, catalogUrl, core, tasks, authorize: async () => ({ accountId, token: 'synthetic', signal }) },
+        {
+          dataDir,
+          catalogUrl,
+          core,
+          tasks,
+          authorize: async () => ({ accountId, ...fixtureAccess(catalogUrl, 'synthetic'), signal }),
+        },
         storage.fetcher,
       ).handlers;
     let api = desktop();
@@ -176,7 +183,7 @@ test('an interrupted VN upload and download resume on the bound edition, with se
         tasks,
         authorize: async (scopes) => {
           expect(scopes.every((scope) => scope.startsWith('private_file:'))).toBeTrue();
-          return { accountId, token: 'synthetic', signal };
+          return { accountId, ...fixtureAccess(catalogUrl, 'synthetic'), signal };
         },
       },
       storage.fetcher,
@@ -286,7 +293,7 @@ test('local games transfer only a confirmed, linked snapshot and restore separat
           core,
           authorize: async (scopes) => {
             if (readOnly) expect(scopes).toEqual(['private_file:read']);
-            return { accountId, signal, token: 'synthetic' };
+            return { accountId, signal, ...fixtureAccess(catalogUrl, 'synthetic') };
           },
         },
         storage.fetcher,

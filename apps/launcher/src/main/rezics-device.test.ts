@@ -1,3 +1,4 @@
+import { verifyDPoP } from '@rezics/auth-contract/dpop';
 import { afterEach, expect, mock, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -18,7 +19,7 @@ const request = { name: 'Gaming PC', remember: true, scopes };
 const first = {
   scope: scopes.join(' '),
   access_token: 'synthetic.access.one',
-  token_type: 'Bearer',
+  token_type: 'DPoP',
   account_id: randomUUID(),
   grant_id: 'a'.repeat(43),
   refresh_token: 'fixture.' + 'b'.repeat(43),
@@ -111,6 +112,9 @@ test('remembered sessions bind the issuer and account, rotate once on demand and
   expect(requests.at(-1)?.url.pathname).toBe('/revoke');
   expect(requests.at(-1)?.form.get('token')).toBe(rotated.refresh_token);
   expect(requests.at(-1)?.form.get('token_type_hint')).toBe('refresh_token');
+  const proofs = await Promise.all(requests.map(({ url, headers }) => verifyDPoP(headers.get('dpop'), 'POST', url)));
+  expect(proofs.every((proof) => proof && proof.jkt === proofs[0]?.jkt)).toBe(true);
+  expect(new Set(proofs.map((proof) => proof?.replay)).size).toBe(requests.length);
   expect(a.signal.aborted).toBe(true);
   expect(existsSync(file)).toBe(false);
   expect(resumed.currentAccount()).toBeUndefined();
@@ -137,7 +141,7 @@ test('temporary approval works without a vault, reads multiple pages and drops p
   await shelf.handlers.beginRezicsShelf(nextPage, 'video-games', firstPage);
   expect(await shelf.handlers.finishRezicsShelf(nextPage)).toMatchObject({ status: 'ready' });
   expect(requests[3]?.url.searchParams.get('cursor')).toBe('first-private-cursor');
-  expect(requests[3]?.headers.get('Authorization')).toBe('Bearer ' + first.access_token);
+  expect(requests[3]?.headers.get('Authorization')).toBe('DPoP ' + first.access_token);
   await device.handlers.setRezicsConnected(false);
   expect(signal.aborted).toBe(true);
   await expect(device.authorize(scopes)).rejects.toThrow('Sign in');

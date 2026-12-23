@@ -1,3 +1,4 @@
+import type { DeviceAccess } from '../rezics-library.ts';
 import {
   extensionIdPattern,
   maxExtensionBytes,
@@ -131,7 +132,7 @@ export class ExtensionCatalogue {
     path: string,
     signal?: AbortSignal,
     query?: Record<string, string>,
-    report?: { reason: string; token: string },
+    report?: { reason: string; access: DeviceAccess },
   ) {
     if (!this.endpoint) throw new Error('The REZICS catalogue is unavailable.');
     const url = new URL(this.endpoint);
@@ -150,7 +151,8 @@ export class ExtensionCatalogue {
     signal?.throwIfAborted();
     try {
       const timeout = AbortSignal.timeout(20_000);
-      const response = await this.fetcher(url, {
+      const send = report ? report.access.signedFetch(this.fetcher) : this.fetcher;
+      const response = await send(url, {
         cache: 'no-store',
         credentials: 'omit',
         redirect: 'error',
@@ -158,7 +160,6 @@ export class ExtensionCatalogue {
         headers: {
           accept: 'application/json',
           ...(report && {
-            authorization: 'Bearer ' + report.token,
             'Idempotency-Key': JSON.stringify(randomUUID()),
             'content-type': 'application/json',
           }),
@@ -237,13 +238,13 @@ export class ExtensionCatalogue {
     return { ...result, source };
   }
 
-  async report(ref: CatalogueSelection, reason: string, token: string, signal: AbortSignal) {
+  async report(ref: CatalogueSelection, reason: string, access: DeviceAccess, signal: AbortSignal) {
     const message = reason.trim();
     if (!message || message.length > 1000 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(message))
       throw new Error('Describe the problem on one line in up to 1,000 characters.');
     const { release } = await this.status(ref, signal);
     const path = '/' + release.packageId + '/releases/' + release.artifact.tag + '/reports';
-    const receipt = await this.request(path, signal, undefined, { reason: message, token });
+    const receipt = await this.request(path, signal, undefined, { reason: message, access });
     return checked(v.object({ reportId: v.pipe(v.string(), v.minLength(1), v.maxLength(128)) }), receipt);
   }
 }

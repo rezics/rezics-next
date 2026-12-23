@@ -53,7 +53,7 @@ async function native(ctx: CloudContext, accountId: string, scopes: string[], fe
   });
   if (grant.accountId !== accountId || !grant.token) throw new RemoteFailure('denied');
   grant.signal.throwIfAborted();
-  const client = createKernelClient(root, { headers: { authorization: 'Bearer ' + grant.token }, fetch: fetcher });
+  const client = createKernelClient(root, { fetch: grant.signedFetch(fetcher) });
   const signal = AbortSignal.any([grant.signal, AbortSignal.timeout(15_000)]);
   return { client, options: { fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'error' } as const } };
 }

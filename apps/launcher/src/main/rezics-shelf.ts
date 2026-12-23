@@ -1,6 +1,6 @@
 import { DEVICE_AUTHORIZATION_SCOPES } from '@rezics/auth-contract';
 import type { Instance, RezicsLibraryQuery } from '@rezics/launcher-contract';
-import { createRezicsLibraryReader } from '@rezics/launcher-core';
+import { createRezicsLibraryReader, type DeviceAccess } from '@rezics/launcher-core';
 import { createRezicsDeviceClient } from '../../scripts/rezics-device-authorization';
 import type { createRezicsDevice } from './rezics-device';
 import type { RezicsShelfApi, ShelfFailure, ShelfKind, ShelfOffer, ShelfPage } from '../shared/rezics-shelf';
@@ -77,15 +77,15 @@ export function createRezicsShelf(
     } catch {
       return { status: 'configuration' };
     }
-    let token: string | undefined;
+    let credential: DeviceAccess;
     try {
       if (session && device) {
         notify({ status: 'reading' });
         const access = await device.authorize(DEVICE_AUTHORIZATION_SCOPES);
         if (access.signal !== session.signal) return { status: 'cancelled' };
-        token = access.token;
+        credential = access;
       } else
-        token = await client.authorize((userCode, verificationUri) => {
+        credential = await client.authorize((userCode, verificationUri) => {
           // The device client has checked an exact issuer + /device URI and a display-safe user code.
           if (signal.aborted) return;
           operation.verificationUri = verificationUri;
@@ -99,10 +99,11 @@ export function createRezicsShelf(
     }
     try {
       signal.throwIfAborted();
+      const { token } = credential;
       const read = createRezicsLibraryReader(
         options.catalogUrl,
         installations,
-        () => token,
+        () => credential,
         options.locale,
         options.fetcher,
       );
@@ -121,7 +122,7 @@ export function createRezicsShelf(
       }
       const entries = page.entries.map(({ subjectId, title, installations }) => ({
         subjectId,
-        title: title && !title.includes(token!) ? title.slice(0, 512) : null,
+        title: title && !title.includes(token) ? title.slice(0, 512) : null,
         installationIds: installations.map((instance) => instance.id),
       }));
       if (page.next) continuation = { id: operation.id, kind: query.kind, cursor: page.next };
@@ -134,8 +135,6 @@ export function createRezicsShelf(
       };
     } catch {
       return signal.aborted ? { status: 'cancelled' } : { status: 'unavailable' };
-    } finally {
-      token = undefined;
     }
   }
 

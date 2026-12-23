@@ -11,7 +11,13 @@ import {
   type PrivateFileInput,
   type PrivateFileSnapshot,
 } from '@rezics/client';
-import { cloudWorldId, decodeCloudSave, encodeCloudSave, localSaveChanged, LocalSaveProblem } from '@rezics/launcher-core';
+import {
+  cloudWorldId,
+  decodeCloudSave,
+  encodeCloudSave,
+  localSaveChanged,
+  LocalSaveProblem,
+} from '@rezics/launcher-core';
 import type { MinecraftWorld, Snapshot } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -144,7 +150,7 @@ export function createCloud(
       const auth = await ctx.authorize(scopes);
       await check();
       if (auth.accountId !== accountId) throw new SaveProblem(changed);
-      return createKernelClient(origin, { fetch: fetcher, headers: { authorization: 'Bearer ' + auth.token } });
+      return createKernelClient(origin, { fetch: auth.signedFetch(fetcher) });
     }
     async function profileVersion() {
       const auth = await ctx.authorize(['app_data:read']).catch(() => {
@@ -154,7 +160,7 @@ export function createCloud(
       });
       if (auth.accountId !== accountId) throw new SaveProblem(changed);
       const remote = await readApplicationData(
-        createKernelClient(origin, { fetch: fetcher, headers: { authorization: 'Bearer ' + auth.token } }),
+        createKernelClient(origin, { fetch: auth.signedFetch(fetcher) }),
         accountId,
         { kind: 'profile', id: profileId },
         auth.signal,

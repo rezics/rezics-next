@@ -996,6 +996,20 @@ Device forms include `client_id=rezics-launcher` and the exact API `resource`. U
 no cookies, no Authorization header, no browser Origin and no query parameters. Keep credentials, codes, reviews
 and protocol bodies out of logs and URLs. The browser uses only same-origin Auth JSON with its human session.
 
+For [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html#section-4.3), generate a fresh P-256 key before
+requesting a device code. Send one `DPoP` header signed with ES256 on `/device_authorization`, every `/token`
+poll and renewal, and `/revoke`. Auth binds the thumbprint to the attempt, browser review and eventual grant.
+Use `typ=dpop+jwt` and a public `jwk` containing only `kty`, `crv`, `x` and `y`. Include the exact HTTP method
+in `htm`, the absolute URL without query or fragment in `htu`, integer Unix seconds in `iat` within 60 seconds
+and a fresh random base64url `jti` (16–128 characters). Proofs are limited to 2,048 bytes.
+Auth records a digest of the key thumbprint and proof identifier across all endpoints for at least 125 seconds.
+The indexed protocol expiry sweep reclaims expired digests.
+
+Kernel requests require `Authorization: DPoP <access_token>` and a new proof with `ath` equal to the
+base64url SHA-256 hash of the access token. The signed access token's `cnf.jkt` must match this key.
+Preserve the public Host and path at the TLS proxy. Kernel uses the configured HTTPS origin. Launcher tokens are
+ineligible for bearer authentication.
+
 | Endpoint | Contract |
 | --- | --- |
 | `POST /device_authorization` | Unnamed form omits `scope` or sends exactly `DEVICE_AUTHORIZATION_SCOPES`. Named form includes `device_name` and a nonempty space-separated `scope` subset without duplicates. A name opts into renewal. Returns `device_code`, `user_code`, `verification_uri`, `expires_in=600` and `interval=5`. |
@@ -1003,7 +1017,7 @@ and protocol bodies out of logs and URLs. The browser uses only same-origin Auth
 | `POST /device/verify/inspect`, `POST /device/verify/decide` | Browser JSON. Inspection returns registered application, account label, untrusted device name or null, exact sorted scopes and sealed review. Decision takes this review and explicit `approve` or `deny`. |
 | `POST /token` | Use `grant_type=urn:ietf:params:oauth:grant-type:device_code` and the private `device_code`. Wait for the interval, continue on `authorization_pending` and add five seconds on each `slow_down`. |
 | `POST /token` | Use `grant_type=refresh_token` and the current `refresh_token`. Omit `scope` to accept the current grant, including browser reductions. A supplied subset permanently narrows the grant. |
-| `POST /revoke` | Send a refresh credential or live signed Launcher bearer as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
+| `POST /revoke` | Send a refresh credential or live signed Launcher access token as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
 | `POST /device/reduce` | Browser JSON with `reviewed_session_id` of the viewer, target `session_id`, exact `reviewed_scopes` and a strict nonempty `scopes` subset. Returns `{ "status": "reduced" }`. Stale or foreign targets cannot be changed. Use `/sessions/revoke` to end the session. |
 
 Names are trimmed, printable labels up to 64 UTF-16 units under `isDeviceName`. Never populate one from a path,
@@ -1014,7 +1028,7 @@ Removing the approving browser cancels unredeemed approvals. Indexed maintenance
 attempts. Poll pacing uses an exact locked row. Consumption, session creation and signing commit together before
 the issuer replies. A lost exchange requires a new approval.
 
-Both token responses include `access_token`, `token_type=Bearer`, `expires_in` (at most 300 seconds) and `scope`.
+Both token responses include `access_token`, `token_type=DPoP`, `expires_in` (at most 300 seconds) and `scope`.
 Named responses also include `account_id`, random `grant_id`, opaque `refresh_token` and `refresh_expires_in` in
 seconds. Preserve the original authentication time, methods and epoch on renewal. Serialize refreshes and
 atomically replace the protected credential. Never retry an ambiguous refresh. Require new approval if the
@@ -1024,7 +1038,7 @@ replacement is lost or more scopes are needed.
 
 One bounded native session owns the grant. It holds the label, current scope set, random family identifier,
 rotation counter and deadlines. The issuer authenticates a counter with a purpose-separated HMAC bound to
-issuer, resource, client and family. It stores no refresh credential or token history. The current counter
+issuer, resource, client, key thumbprint and family. It stores no refresh credential or token history. The current counter
 advances under the session row lock. A valid earlier counter deletes that family, including a racing winner.
 A forged value cannot trigger revocation. Session removal, eviction and account erasure remove the grant.
 The empty Launcher consent marker keeps the owner in the client reduction and erasure traversal. It grants
@@ -1034,7 +1048,8 @@ Kernel verifies the signed access token, then checks the device on **every** req
 hits. Route `POST /device/status` to the same trusted issuer over HTTPS or the in-process binding. Never cache
 the response. The [introspection caching risk](https://www.rfc-editor.org/rfc/rfc7662.html#section-4) would
 otherwise delay revocation. This private check accepts only a random grant ID, expiry, a SHA-256 binding of the
-signed session, subject, epoch, original authentication evidence and scopes, and a dedicated HMAC proof.
+signed session, subject, epoch, original authentication evidence, scopes and key thumbprint, the replay digest
+and a dedicated HMAC proof.
 It carries no JWT, refresh credential, account ID, cookie or session ID. The proof authorizes only that status
 check. Auth verifies it before reading live session, exact scopes, current registration and owner coverage,
 account state, floor and direct platform grant. Only HTTP 204 with `X-Rezics-Device-Status: active` admits the

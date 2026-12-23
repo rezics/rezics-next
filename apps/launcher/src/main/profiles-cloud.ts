@@ -191,8 +191,7 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
           const access = await ctx.authorize(['private_file:read']);
           if (access.accountId !== account) throw new ReviewError(changed);
           const client = createKernelClient(new URL(ctx.catalogUrl).origin, {
-            fetch: fetcher,
-            headers: { authorization: 'Bearer ' + access.token },
+            fetch: access.signedFetch(fetcher),
           });
           const { snapshots } = await listPrivateFiles(client, account, access.signal);
           const expected = privateSaveKind(game);

@@ -205,7 +205,7 @@ export type Launcher = LauncherApi & {
 };
 
 export { visualNovelInstallationKey } from './visual-novel-discovery.ts';
-export { createRezicsLibraryReader } from './rezics-library.ts';
+export { createRezicsLibraryReader, type DeviceAccess } from './rezics-library.ts';
 export { parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 export { minecraftWorldImportName } from './world-transfer.ts';
 export { LocalSaveProblem, localSaveChanged } from './local-cloud-save.ts';
@@ -273,7 +273,13 @@ async function waitForMinecraftExit(child: ChildProcess, signal: AbortSignal) {
 
 export { openOverlayPreferences } from './overlay-preferences.ts';
 export { syncPreferences } from './preference-sync.ts';
-export { applyGamePack, listGamePacks, reviewGamePack, type GamePackRequest, type GamePackTarget } from './game-packs.ts';
+export {
+  applyGamePack,
+  listGamePacks,
+  reviewGamePack,
+  type GamePackRequest,
+  type GamePackTarget,
+} from './game-packs.ts';
 export { packExtension, validateExtensionFile } from './extensions/registry.ts';
 export { searchMarketplace } from './extensions/marketplace.ts';
 export type { LoaderRequest } from './extensions/mods.ts';

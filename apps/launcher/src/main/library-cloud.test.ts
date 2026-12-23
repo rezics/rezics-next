@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { expect, mock, test } from 'bun:test';
 import { searchPublicPlatforms } from './library-source-reader';
 import { createCloud } from './library-cloud';
@@ -47,7 +48,10 @@ function fixture(sources: LibrarySource[], replies: (Response | Promise<Response
     },
     { preconnect: fetch.preconnect },
   );
-  const authorize = mock(async (_scopes: readonly string[]) => ({ ...session, token }));
+  const authorize = mock(async (_scopes: readonly string[]) => ({
+    ...session,
+    ...fixtureAccess('http://127.0.0.1:3310', token),
+  }));
   const context = {
     catalogUrl: 'http://127.0.0.1:3310/v1',
     locale: 'zh-TW',
@@ -113,7 +117,7 @@ test('the picker reads only owner metadata, restricts selection and never enumer
     expect(init.redirect).toBe('error');
     expect(init.cache).toBe('no-store');
     expect(new Headers(init.headers).get('accept-language')).toBe('zh-TW, zh, zh-Hant, zh-Hans, en');
-    expect(new Headers(init.headers).get('authorization')).toBe('Bearer ' + token);
+    expect(new Headers(init.headers).get('authorization')).toBe('DPoP ' + token);
   }
 });
 
@@ -232,9 +236,10 @@ test('a sparse curated page keeps repeated occurrences and strips notes and unre
 
 test('public installation search needs no account and projects only a platform ID and display title', async () => {
   const row = { id: manual, type: 'rezics:Platform', labels: { en: 'Harbour' }, secret: 'discard' };
-  const { fetcher, requests, authorize } = fixture([], [
-    response({ subjects: [row, { ...row, type: 'schema:VideoGame' }, { ...row, id: 'invalid' }] }),
-  ]);
+  const { fetcher, requests, authorize } = fixture(
+    [],
+    [response({ subjects: [row, { ...row, type: 'schema:VideoGame' }, { ...row, id: 'invalid' }] })],
+  );
   const ctx = { catalogUrl: 'https://catalog.example.invalid/v1', locale: 'en' };
   const signal = new AbortController().signal;
   await expect(searchPublicPlatforms(ctx, 'a'.repeat(121), signal, fetcher)).rejects.toThrow();

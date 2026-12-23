@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -37,7 +38,7 @@ async function fixture() {
       );
     }
     expect(url.pathname).toBe('/v1/libraryEntries/' + second);
-    expect(headers.get('authorization')).toBe('Bearer ' + token);
+    expect(headers.get('authorization')).toBe('DPoP ' + token);
     expect(options?.redirect).toBe('error');
     libraryCalls.push(options!.method!);
     if (options?.method === 'GET') return Response.json({ code: 'not_found' }, { status: 404 });
@@ -66,7 +67,7 @@ async function fixture() {
     currentAccount: () => (controller.signal.aborted ? undefined : account),
     authorize: async (scopes) => {
       expect(scopes).toEqual(['library_entry:read', 'library_entry:update']);
-      return { ...account, token };
+      return { ...account, ...fixtureAccess(catalogUrl, token) };
     },
     changed: () => {},
   });
@@ -225,7 +226,8 @@ test('collect keeps existing progress and never treats an authorization failure 
     if (methods.length === 1) return Response.json({ libraryEntry: { subjectId: second, state: 'completed' } });
     return Response.json({ code: 'denied' }, { status: 403 });
   }) as typeof fetch;
-  const collect = () => collectSubject(catalogUrl, token, new AbortController().signal, second, first, fetcher);
+  const collect = () =>
+    collectSubject(catalogUrl, fixtureAccess(catalogUrl, token), new AbortController().signal, second, first, fetcher);
   await collect();
   await expect(collect()).rejects.toThrow();
   expect(methods).toEqual(['GET', 'GET']);

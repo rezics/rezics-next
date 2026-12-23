@@ -1,3 +1,4 @@
+import type { CloudContext } from './cloud-context';
 import type { ExtensionSource, ProviderSaveReview, WorkbenchDesktopApi } from '@rezics/launcher-contract';
 import type { Launcher, LoaderRequest } from '@rezics/launcher-core';
 import type { MarketplaceApi } from '../shared/marketplace';
@@ -16,7 +17,7 @@ export function workbenchRpc(
   pick: PickOpenPath,
   changed: () => void,
   modsChanged: (instanceId: string) => void,
-  authorize?: (scopes: readonly string[]) => Promise<{ accountId: string; token: string; signal: AbortSignal }>,
+  authorize?: CloudContext['authorize'],
 ) {
   let extension: { source: ExtensionSource; revision: string } | undefined;
   let mods: { request: LoaderRequest; revision: string } | undefined;
@@ -61,7 +62,7 @@ export function workbenchRpc(
       if (!authorize) throw new Error('Sign in to REZICS to report this release.');
       const session = await authorize(['launcher:report']);
       if (session.accountId !== expected) throw new Error('Account changed. Review the report again.');
-      return workbench.catalogue.report(ref, message, session.token, AbortSignal.any([window, session.signal]));
+      return workbench.catalogue.report(ref, message, session, AbortSignal.any([window, session.signal]));
     },
     listWorkbenchExtensions: () => workbench.list(),
     listExtensionActivity: () => workbench.listActivity(),

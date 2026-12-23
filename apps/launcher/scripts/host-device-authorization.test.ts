@@ -1,3 +1,4 @@
+import { verifyDPoP } from '@rezics/auth-contract/dpop';
 import { expect, test } from 'bun:test';
 import { hostScript, startCommand } from './host-fixture';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -12,15 +13,26 @@ test('reads the Library through the headless Launcher and revokes on explicit re
   const token = 'signed.fixture.bearer';
   const scopes = 'library_entry:list progress_session:list';
   const calls: { path: string; form?: Record<string, string>; authorization?: string | null }[] = [];
+  let jkt: string | undefined;
+  const proofs = new Set<string>();
   const fixture = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request, server) {
       const url = new URL(request.url);
+      const proof = await verifyDPoP(
+        request.headers.get('DPoP'),
+        request.method,
+        url,
+        request.method === 'GET' ? token : undefined,
+      );
+      if (!proof || (jkt && proof.jkt !== jkt) || proofs.has(proof.replay)) return new Response(null, { status: 401 });
+      jkt = proof.jkt;
+      proofs.add(proof.replay);
       if (url.pathname === '/v1/libraryEntries' && request.method === 'GET') {
         const authorization = request.headers.get('authorization');
         calls.push({ path: url.pathname, authorization });
-        return authorization === `Bearer ${token}`
+        return authorization === `DPoP ${token}`
           ? Response.json({ libraryEntries: [], next: null })
           : new Response(null, { status: 401 });
       }
@@ -37,7 +49,7 @@ test('reads the Library through the headless Launcher and revokes on explicit re
             interval: 1,
           });
         case '/token':
-          return Response.json({ access_token: token, token_type: 'Bearer', expires_in: 300, scope: scopes });
+          return Response.json({ access_token: token, token_type: 'DPoP', expires_in: 300, scope: scopes });
         case '/revoke':
           return new Response(null, { status: 200 });
         default:
@@ -86,7 +98,7 @@ test('reads the Library through the headless Launcher and revokes on explicit re
           device_code: privateCode,
         },
       },
-      { path: '/v1/libraryEntries', authorization: `Bearer ${token}` },
+      { path: '/v1/libraryEntries', authorization: `DPoP ${token}` },
       {
         path: '/revoke',
         form: {

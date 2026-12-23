@@ -71,14 +71,15 @@ The [Accounts contract](../accounts.md#launcher-device-authorization) and
 - [Device grant cases](../../services/auth/test/device-authorization.test.ts) cover named expiry, replay,
   racing refreshes, gate loss, narrower scopes and independent devices with identical labels on one account.
   [The composed MFA case](../../services/auth/test/authenticator.test.ts) uses the native issuer and Access
-  to check authentication evidence and live bearer refusal after reduction or revocation. The existing CLI
-  bearer and browser remain usable on the same account.
+  to check authentication evidence and live token refusal after reduction or revocation. The existing CLI
+  and browser remain usable on the same account.
 - [Native Access cases](../../services/kernel/test/access/gates/granting.test.ts) exercise ordinary Global
-  grant and revoke. [Bearer authentication](../../services/kernel/test/access/authentication-work.test.ts)
-  requires a fresh issuer answer on cached signatures and fails closed on issuer outage.
+  grant and revoke. [Launcher authentication](../../services/kernel/test/access/authentication-work.test.ts)
+  rejects bearer presentation, a mismatched DPoP method, URL, access-token hash or key, and requires a fresh
+  issuer answer on cached signatures. An issuer outage fails closed.
 - The [composed device walk](../../apps/web/scripts/device-authorization-walk.ts) uses the real Launcher command,
   two independent browser contexts, native Auth and Kernel. It exercises cross-account refusal and reads with
-  the original Launcher bearers after Alice revokes her session. It reports outcomes without recording codes
+  fresh proofs for the original access tokens after Alice revokes her session. It reports outcomes without recording codes
   or credentials. Integrated acceptance remains pending under the maintainer's verification deferral.
   Run the walk with shared capacity and both native and browser admission.
 

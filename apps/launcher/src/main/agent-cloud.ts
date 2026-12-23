@@ -1,3 +1,4 @@
+import type { DeviceAccess } from '@rezics/launcher-core';
 import { createKernelClient } from '@rezics/client';
 import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
@@ -43,15 +44,14 @@ function receipt(plan: Plan): AgentReceipt {
 // Omission of the revision is the Kernel's create-only operation. Never edit an existing entry.
 export async function collectSubject(
   origin: string,
-  token: string,
+  access: DeviceAccess,
   signal: AbortSignal,
   subjectId: string,
   key: string,
   fetcher?: typeof fetch,
 ) {
   const client = createKernelClient(origin.replace(/\/(?:v1\/?)?$/, ''), {
-    headers: { authorization: 'Bearer ' + token },
-    ...(fetcher && { fetch: fetcher }),
+    fetch: access.signedFetch(fetcher),
   });
   const route = client.libraryEntries({ subjectId });
   const request = {
@@ -173,7 +173,7 @@ export function createCloud(ctx: Services) {
             if (access.accountId !== ctx.currentAccount()?.accountId) throw stale;
             const request = AbortSignal.any([access.signal, signal]);
             request.throwIfAborted();
-            await collectSubject(ctx.catalogUrl, access.token, request, plan.subjectId, plan.key, ctx.fetcher);
+            await collectSubject(ctx.catalogUrl, access, request, plan.subjectId, plan.key, ctx.fetcher);
             break;
           }
         }

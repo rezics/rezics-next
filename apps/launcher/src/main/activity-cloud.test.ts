@@ -1,3 +1,4 @@
+import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -33,7 +34,11 @@ async function fixture() {
     async authorize(scopes: string[]) {
       grants.push(scopes);
       if (device.revoked) throw new Error('secret authorization details');
-      return { accountId: device.accountId, signal: device.controller.signal, token: 'private-token' };
+      return {
+        accountId: device.accountId,
+        signal: device.controller.signal,
+        ...fixtureAccess('https://catalog.example.invalid', 'private-token'),
+      };
     },
     core: { listInstances: async () => [{ ...game, subjectId: device.linked }] },
   } as unknown as CloudContext;
@@ -103,7 +108,7 @@ test('only a reviewed run leaves the profile and an interrupted upload retries t
     expect(request.url).toBe('https://catalog.example.invalid/v1/footprints');
     expect(request.method).toBe('POST');
     expect(request.headers.get('idempotency-key')).toBe(JSON.stringify('launcher-run-' + run.originId));
-    expect(request.headers.get('authorization')).toBe('Bearer private-token');
+    expect(request.headers.get('authorization')).toBe('DPoP private-token');
     expect(request.redirect).toBe('error');
     expect(await request.json()).toEqual(run);
   }

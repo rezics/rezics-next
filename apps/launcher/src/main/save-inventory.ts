@@ -15,7 +15,7 @@ export function accountStorage(
   const origin = new URL(ctx.catalogUrl).origin;
   async function inspect(write = false) {
     const grant = await ctx.authorize(write ? ['private_file:read', 'private_file:write'] : ['private_file:read']);
-    const client = createKernelClient(origin, { fetch: fetcher, headers: { authorization: 'Bearer ' + grant.token } });
+    const client = createKernelClient(origin, { fetch: grant.signedFetch(fetcher) });
     const list = await listPrivateFiles(client, grant.accountId, grant.signal);
     grant.signal.throwIfAborted();
     return { grant, client, list };

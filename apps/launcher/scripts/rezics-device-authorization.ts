@@ -1,9 +1,40 @@
+import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
+import type { DeviceAccess } from '@rezics/launcher-core';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
   DEVICE_AUTHORIZATION_SCOPES as scopes,
   isLauncherScopeSet,
 } from '@rezics/auth-contract';
 import { setTimeout as delay } from 'node:timers/promises';
+
+type ProofKey = Awaited<ReturnType<typeof createProofKey>>;
+
+/** Sign the final Kernel URL and method after client path rewriting, including each retry. */
+export function deviceAccess(origin: string, token: string, key: ProofKey): DeviceAccess {
+  return {
+    token,
+    signedFetch(fetcher = fetch) {
+      return (async (input, init) => {
+        const source = input instanceof Request ? input : undefined;
+        const url = new URL(source?.url ?? String(input));
+        if (url.origin !== origin || url.username || url.password || !url.pathname.startsWith('/v1/'))
+          throw new Error('Untrusted REZICS API target.');
+        const method = (init?.method ?? source?.method ?? 'GET').toUpperCase();
+        const headers = new Headers(init?.headers ?? source?.headers);
+        headers.set('authorization', 'DPoP ' + token);
+        headers.set('dpop', await signDPoP(key, method, url, token));
+        return fetcher(source ?? url.href, {
+          ...init,
+          method,
+          headers,
+          redirect: 'error',
+          credentials: 'omit',
+          cache: 'no-store',
+        });
+      }) as typeof fetch;
+    },
+  };
+}
 
 const productionIssuer = 'https://auth.rezics.com';
 const productionResource = 'https://api.rezics.com';
@@ -105,7 +136,7 @@ function readAccessToken(reply: Record<string, unknown>, expected: readonly stri
     access_token.length > 8_192 ||
     !/^[A-Za-z0-9._~+/\-]+=*$/u.test(access_token) ||
     typeof token_type !== 'string' ||
-    token_type.toLowerCase() !== 'bearer' ||
+    token_type.toLowerCase() !== 'dpop' ||
     !isSecondCount(expires_in, 300) ||
     typeof scope !== 'string' ||
     scope.split(' ').sort().join(' ') !== [...expected].sort().join(' ')
@@ -124,8 +155,10 @@ export function createRezicsDeviceClient(
   const { issuer, resource } = deviceEndpoints(issuerSetting, catalogSetting);
   const verificationUri = new URL('/device', issuer).href;
 
-  async function post(path: string, data: Record<string, string>, signal: AbortSignal) {
-    return fetcher(new URL(path, issuer), {
+  async function post(path: string, data: Record<string, string>, signal: AbortSignal, key: ProofKey) {
+    const url = new URL(path, issuer);
+    return fetcher(url, {
+      headers: { DPoP: await signDPoP(key, 'POST', url) },
       method: 'POST',
       body: new URLSearchParams({ client_id: clientId, resource, ...data }),
       cache: 'no-store',
@@ -141,11 +174,13 @@ export function createRezicsDeviceClient(
     signal: AbortSignal,
   ) {
     signal.throwIfAborted();
+    const key = await createProofKey();
     const startedAt = time.now();
     const start = await post(
       '/device_authorization',
       request,
       AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]),
+      key,
     ).catch(() => {
       signal.throwIfAborted();
       throw new Error('Could not reach the REZICS issuer.');
@@ -172,6 +207,7 @@ export function createRezicsDeviceClient(
         '/token',
         { grant_type: deviceGrant, device_code: offer.deviceCode },
         AbortSignal.any([signal, pollTimeout]),
+        key,
       ).catch(() => undefined);
       signal.throwIfAborted();
       if (poll && poll.status >= 300 && poll.status < 400) {
@@ -187,7 +223,7 @@ export function createRezicsDeviceClient(
         interval *= 2;
         continue;
       }
-      if (poll.ok) return reply;
+      if (poll.ok) return { reply, key };
       if (reply.error === 'authorization_pending') continue;
       if (reply.error === 'slow_down') {
         interval += 5_000;
@@ -202,8 +238,12 @@ export function createRezicsDeviceClient(
   }
 
   async function authorize(showCode: (code: string, uri: string) => void, signal: AbortSignal) {
-    const reply = await exchange({ scope: scopes.join(' ') }, showCode, signal);
-    return readAccessToken(reply, scopes);
+    const { reply, key } = await exchange({ scope: scopes.join(' ') }, showCode, signal);
+    const token = readAccessToken(reply, scopes);
+    return {
+      ...deviceAccess(new URL(catalogSetting).origin, token, key),
+      revoke: () => revoke(token, 'access_token', key),
+    };
   }
 
   async function approveDevice(
@@ -212,8 +252,8 @@ export function createRezicsDeviceClient(
     showCode: (code: string, uri: string) => void,
     signal: AbortSignal,
   ) {
-    const reply = await exchange({ scope: requested.join(' '), device_name: name }, showCode, signal);
-    return readSession(reply, requested);
+    const { reply, key } = await exchange({ scope: requested.join(' '), device_name: name }, showCode, signal);
+    return readSession(reply, requested, key);
   }
 
   async function renewDevice(previous: DeviceGrant) {
@@ -222,25 +262,29 @@ export function createRezicsDeviceClient(
       '/token',
       { grant_type: 'refresh_token', refresh_token: previous.refresh },
       AbortSignal.timeout(requestTimeout),
+      previous.key,
     );
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       throw new Error('Device access could not be renewed.');
     }
-    return readSession(await readReply(response), previous.scopes, previous);
+    return readSession(await readReply(response), previous.scopes, previous.key, previous);
   }
 
-  async function revoke(token: string, hint: 'access_token' | 'refresh_token' = 'access_token') {
-    const response = await post('/revoke', { token_type_hint: hint, token }, AbortSignal.timeout(requestTimeout)).catch(
-      () => undefined,
-    );
+  async function revoke(token: string, hint: 'access_token' | 'refresh_token', key: ProofKey) {
+    const response = await post(
+      '/revoke',
+      { token_type_hint: hint, token },
+      AbortSignal.timeout(requestTimeout),
+      key,
+    ).catch(() => undefined);
     await response?.body?.cancel().catch(() => {});
     if (!response?.ok) throw new Error('Could not confirm REZICS session revocation.');
   }
 
   return {
     authorize,
-    revoke,
+    revoke: (grant: DeviceGrant) => revoke(grant.refresh, 'refresh_token', grant.key),
     approveDevice,
     renewDevice,
     origin: issuer.origin,
@@ -249,6 +293,7 @@ export function createRezicsDeviceClient(
 }
 
 export type DeviceGrant = {
+  key: ProofKey;
   accountId: string;
   grantId: string;
   refresh: string;
@@ -258,6 +303,9 @@ export type DeviceGrant = {
 
 export function validGrant(grant: DeviceGrant, allowed: readonly string[]) {
   return (
+    grant.key?.kty === 'EC' &&
+    grant.key.crv === 'P-256' &&
+    [grant.key.d, grant.key.x, grant.key.y].every((v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(v)) &&
     typeof grant.accountId === 'string' &&
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(grant.accountId) &&
     typeof grant.grantId === 'string' &&
@@ -270,7 +318,12 @@ export function validGrant(grant: DeviceGrant, allowed: readonly string[]) {
   );
 }
 
-function readSession(reply: Record<string, unknown>, allowed: readonly string[], previous?: DeviceGrant) {
+function readSession(
+  reply: Record<string, unknown>,
+  allowed: readonly string[],
+  key: ProofKey,
+  previous?: DeviceGrant,
+) {
   const { account_id, grant_id, refresh_token, refresh_expires_in, expires_in, scope } = reply;
   const invalid = new Error('REZICS returned an invalid device session.');
   if (
@@ -283,6 +336,7 @@ function readSession(reply: Record<string, unknown>, allowed: readonly string[],
   )
     throw invalid;
   const grant = {
+    key,
     accountId: account_id,
     grantId: grant_id,
     refresh: refresh_token,

@@ -595,7 +595,11 @@ you started. The label helps identify the request and can repeat across devices.
 human browser session. Switching accounts or sessions requires another review. Automated and operator-opened
 sessions cannot approve. The verification URL contains no code.
 
-- The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds one bearer in memory for the
+Each approval binds a new [DPoP key](https://www.rfc-editor.org/rfc/rfc9449.html) before Auth issues the code.
+Launcher proves possession for every poll, renewal, revocation and API call. An access or refresh token alone
+cannot authorize a request. Remembering a device protects its private signing key alongside the refresh token.
+
+- The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds its credential in memory for the
   command and cannot renew. Its session lasts at most five minutes.
 - [Settings sync](../apps/launcher/README.md#native-preference-sync) with `--device` uses a named approval
   for that command and requests revocation on exit. Remove the session in Security if the process is interrupted.
@@ -603,7 +607,7 @@ sessions cannot approve. The verification URL contains no code.
   application can renew for up to 90 days. After 30 days without renewal the person approves again. The session
   retains the original authentication time, methods and account epoch. Every access token lasts at most five minutes.
 - Security lists sessions with the application and expiry. Each named session shows its label and approved
-  permissions. Removing a permission invalidates broader bearers and limits the next renewal. Adding permissions
+  permissions. Removing a permission invalidates broader access tokens and limits the next renewal. Adding permissions
   requires fresh approval. Sign out to remove the entire grant. Signing out the approving browser cancels pending
   approvals and leaves already established sessions independent.
 

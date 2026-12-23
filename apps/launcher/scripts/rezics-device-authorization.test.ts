@@ -51,11 +51,12 @@ test('shows the short code, backs off, and revokes only when asked', async () =>
     oauthError('authorization_pending'),
     oauthError('slow_down', 429),
     new Error('socket closed'),
-    Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, scope: scopes }),
+    Response.json({ access_token: accessToken, token_type: 'DPoP', expires_in: 300, scope: scopes }),
     new Response(null, { status: 200 }),
   );
   const codes: string[][] = [];
-  const token = await client.authorize((code, url) => codes.push([code, url]), new AbortController().signal);
+  const access = await client.authorize((code, url) => codes.push([code, url]), new AbortController().signal);
+  const { token } = access;
   expect(token).toBe(accessToken);
   expect(codes).toEqual([[offer.user_code, verification]]);
   expect(requests.map(({ path, at }) => [path, at])).toEqual([
@@ -78,7 +79,7 @@ test('shows the short code, backs off, and revokes only when asked', async () =>
       device_code: deviceCode,
     });
   }
-  await client.revoke(token);
+  await access.revoke();
   expect(requests.at(-1)).toMatchObject({
     path: '/revoke',
     form: {
@@ -130,4 +131,12 @@ test('keeps mismatched issuer addresses, redirect targets and invalid short code
     expect(prompt).toBe(false);
     expect(requests).toHaveLength(1);
   }
+});
+
+test('a device exchange refuses a bearer response even with the reviewed scope', async () => {
+  const { client } = fixture(
+    Response.json(offer),
+    Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, scope: scopes }),
+  );
+  await expect(client.authorize(() => {}, new AbortController().signal)).rejects.toThrow('invalid device session');
 });

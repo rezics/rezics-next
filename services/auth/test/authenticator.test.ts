@@ -1,3 +1,4 @@
+import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
@@ -86,6 +87,7 @@ beforeAll(async () => {
           'device_check',
           'exp',
           'grant_id',
+          'replay',
         ]);
         return service.handler(request);
       },
@@ -656,10 +658,19 @@ test('device authorization requires a completed MFA browser and preserves its au
   });
   const { secret } = await enable(subject, sessionCookie(await signin(subject)));
 
-  const deviceForm = (path: string, fields: Record<string, string> = {}) =>
+  const key = await createProofKey();
+  async function authenticateDevice(token: string) {
+    const target = new URL('/v1/libraryEntries', audience);
+    const request = new Request(target, {
+      headers: { authorization: 'DPoP ' + token, dpop: await signDPoP(key, 'GET', target, token) },
+    });
+    return nativeAccess.authenticate(token, { pool: kernelPool, deadline: Date.now() + 10000 }, request);
+  }
+  const deviceForm = async (path: string, fields: Record<string, string> = {}) =>
     host.handler(
       new Request(issuer + path, {
         method: 'POST',
+        headers: { dpop: await signDPoP(key, 'POST', new URL(issuer + path)) },
         body: new URLSearchParams({ client_id: DEVICE_AUTHORIZATION_CLIENT_ID, resource: audience, ...fields }),
       }),
     );
@@ -709,7 +720,7 @@ test('device authorization requires a completed MFA browser and preserves its au
     amr: nativeMfa,
     auth_time: proof.auth_time,
   });
-  expect(await authenticate(bearer)).toMatchObject({ accountId: subject.accountId });
+  expect(await authenticateDevice(bearer)).toMatchObject({ accountId: subject.accountId });
 
   // The same native Access instance has already verified this CLI signature.
   // A named device on the same account must retire independently, including cache hits.
@@ -731,7 +742,7 @@ test('device authorization requires a completed MFA browser and preserves its au
       device_code: offer.device_code,
     })
   ).json();
-  expect(await authenticate(named.access_token)).toMatchObject({ scopes: ['app_data:read', 'app_data:write'] });
+  expect(await authenticateDevice(named.access_token)).toMatchObject({ scopes: ['app_data:read', 'app_data:write'] });
   const narrowed = await (
     await deviceForm('/token', {
       grant_type: 'refresh_token',
@@ -739,16 +750,16 @@ test('device authorization requires a completed MFA browser and preserves its au
       scope: 'app_data:read',
     })
   ).json();
-  await expect(authenticate(named.access_token)).rejects.toMatchObject({ status: 401 });
-  expect(await authenticate(narrowed.access_token)).toMatchObject({ scopes: ['app_data:read'] });
+  await expect(authenticateDevice(named.access_token)).rejects.toMatchObject({ status: 401 });
+  expect(await authenticateDevice(narrowed.access_token)).toMatchObject({ scopes: ['app_data:read'] });
   expect(decodeJwt(narrowed.access_token)).toMatchObject({ amr: nativeMfa, auth_time: proof.auth_time });
   expect(
     (await deviceForm('/revoke', { token: narrowed.refresh_token, token_type_hint: 'refresh_token' })).status,
   ).toBe(200);
-  await expect(authenticate(narrowed.access_token)).rejects.toMatchObject({ status: 401 });
-  expect(await authenticate(bearer)).toMatchObject({ accountId: subject.accountId });
+  await expect(authenticateDevice(narrowed.access_token)).rejects.toMatchObject({ status: 401 });
+  expect(await authenticateDevice(bearer)).toMatchObject({ accountId: subject.accountId });
   expect((await request('/session', undefined, browser)).status).toBe(200);
   expect((await request('/sessions/revoke', { session_id: decodeJwt(bearer).sid }, browser)).status).toBe(200);
-  await expect(authenticate(bearer)).rejects.toMatchObject({ status: 401 });
+  await expect(authenticateDevice(bearer)).rejects.toMatchObject({ status: 401 });
   expect((await request('/session', undefined, browser)).status).toBe(200);
 }, 120_000);
