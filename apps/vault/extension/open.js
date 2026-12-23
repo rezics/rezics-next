@@ -5,13 +5,21 @@ const manager = chrome.runtime.getURL('index.html');
 
 function revoke(tabId) {
   if (opening?.tabId === tabId) opening = undefined;
-  if (pending?.tabId === tabId) pending = undefined;
+  if (pending?.target.tabId === tabId) pending = undefined;
 }
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if (change.status === 'loading' || change.url !== undefined || change.discarded) revoke(tabId);
+  if (pending?.managerId === tabId && (change.discarded || (change.url && change.url !== manager))) pending = undefined;
 });
-chrome.tabs.onRemoved.addListener(revoke);
-chrome.tabs.onReplaced.addListener((_, removed) => revoke(removed));
+function removed(tabId) {
+  revoke(tabId);
+  if (pending?.managerId === tabId) pending = undefined;
+}
+chrome.tabs.onRemoved.addListener(removed);
+chrome.tabs.onReplaced.addListener((_, old) => removed(old));
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  if (pending?.windowId === windowId && pending.managerId !== tabId) pending = undefined;
+});
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (
@@ -21,7 +29,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     sender.frameId !== 0
   )
     return;
-  reply(pending ?? null);
+  if (!pending || !sender.tab?.active || sender.tab.id !== pending.managerId || sender.tab.windowId !== pending.windowId) {
+    reply(null);
+    return;
+  }
+  reply(pending.target);
   pending = undefined;
 });
 
@@ -47,6 +59,15 @@ async function capture(tab) {
   };
 }
 
+async function showManager(windowId) {
+  // Android can open another options tab on every invocation. Only reuse our
+  // exact manager URL in the source window. Leave Account and sync tabs alone.
+  const tabs = await chrome.tabs.query({ windowId });
+  const existing = tabs.find((tab) => tab.url === manager && !tab.pendingUrl);
+  if (existing?.id != null) return chrome.tabs.update(existing.id, { active: true });
+  return chrome.tabs.create({ windowId, url: manager, active: true });
+}
+
 chrome.action.onClicked.addListener(async (tab) => {
   const attempt = { tabId: tab.id };
   opening = attempt;
@@ -54,9 +75,11 @@ chrome.action.onClicked.addListener(async (tab) => {
   // Restricted pages still open the manager, without a fill target.
   const target = await capture(tab).catch(() => undefined);
   if (opening !== attempt) return;
+  const owner = await showManager(tab.windowId).catch(() => undefined);
+  if (opening !== attempt) return;
   opening = undefined;
-  pending = target ?? { unavailable: true };
-  await chrome.runtime.openOptionsPage();
-  // A newly opened manager also calls claim on startup in case its listener is not installed yet.
-  if (pending) await chrome.runtime.sendMessage('vault-target-ready').catch(() => {});
+  if (owner?.id == null || owner.windowId !== tab.windowId) return;
+  pending = { managerId: owner.id, windowId: owner.windowId, target: target ?? { unavailable: true } };
+  // A new manager also claims on startup if its listener is not installed yet.
+  await chrome.runtime.sendMessage('vault-target-ready').catch(() => {});
 });

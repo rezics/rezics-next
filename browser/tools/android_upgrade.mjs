@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 import { createInterface } from "node:readline"
+import { dismissKeyboard } from "./android_ui.mjs"
 import {
   button, click, dialog, field, onboard, restored, save, shown, title, unlock
 } from "../../apps/vault/acceptance/actors.mjs"
@@ -12,14 +13,6 @@ const { chromium } = require("playwright")
 const [, , workspace, vault] = process.argv
 const label = "Upgrade journal"
 let stage = "setup"
-
-async function dismissKeyboard(page) {
-  // Android can cover a visible form button without resizing the layout viewport.
-  await page.addLocatorHandler(page.locator("input:focus, textarea:focus"), async input => {
-    await input.blur()
-    await page.waitForFunction(() => visualViewport.height >= innerHeight - 1)
-  })
-}
 
 async function open(page, name, url) {
   const [tab] = await Promise.all([

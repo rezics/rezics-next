@@ -37,5 +37,7 @@ username or email input and one current-password input. Vault declines ambiguous
 submission destinations, embedded frames and multi-step logins. Use the manager directly for unsupported forms.
 
 The toolbar uses `activeTab` and `scripting` without persistent host permissions. The manager receives only
-a temporary target description. After confirmation it writes the selected login directly in an isolated
+a temporary target description. The action reuses a manager in the website's window or opens one there.
+Only that active manager can claim the pending request. Account and sync tabs stay separate.
+After confirmation it writes the selected login directly in an isolated
 script bound to the original document. The script reads no input values and returns only success or failure.

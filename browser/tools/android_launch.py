@@ -10,20 +10,15 @@ import re
 import shutil
 import subprocess
 import time
-import xml.etree.ElementTree as ET
 
+from android_ui import PACKAGE, activate_vault, run, screen
 from browser import WORK
 from components import IDENTITY
 from qualification import dispatch, verified
 
-PACKAGE = "org.rezics.browser"
 WORKSPACE_PAGE = f"chrome-extension://{IDENTITY['workspace']['id']}/index.html"
+VAULT_PAGE = f"chrome-extension://{IDENTITY['vault']['id']}/index.html"
 ABIS = {"arm64": "arm64-v8a", "x86_64": "x86_64"}
-
-
-def run(*args, timeout=30, env=None):
-    result = subprocess.run(args, stdout=subprocess.PIPE, text=True, env=env, timeout=timeout, check=True)
-    return result.stdout.strip()
 
 
 def verify(receipt):
@@ -45,44 +40,6 @@ def verify(receipt):
         raise ValueError("Unexpected package, version, label or ABI")
     return apk, cpu, {"tag": tag, "source": data["source"], "upstream": data["chromium"]["commit"],
                       "target": f"android-{cpu}-startup"}
-
-
-def screen(xml):
-    # uiautomator can emit diagnostics around the XML. Never print or retain
-    # the hierarchy, which could include information from another app.
-    first, last = xml.find("<hierarchy"), xml.rfind("</hierarchy>")
-    if first == -1 or last <= first:
-        return None
-    try:
-        root = ET.fromstring(xml[first:last + len("</hierarchy>")])
-    except ET.ParseError:
-        return None
-    nodes = [node for node in root.iter("node") if node.get("package") == PACKAGE]
-    labels = {node.get(key) for node in nodes for key in ("text", "content-desc")}
-    if "Aw, Snap!" in labels and "Reload" in labels:
-        return "tab-crash"
-    # Only dismiss these two native education prompts on the disposable device.
-    # Never act on a system permission dialog or a label inside web content.
-    for title, button in (
-        ("Notifications from REZICS Browser", "No thanks"),
-        ("A new look for easy access to your essentials", "Got it"),
-    ):
-        if title not in labels:
-            continue
-        targets = [n for n in nodes if n.get("text") == button and n.get("enabled") == "true"
-                   and n.get("clickable") == "true" and n.get("resource-id", "").startswith(PACKAGE + ":id/")]
-        if len(targets) == 1:
-            bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", targets[0].get("bounds", ""))
-            if bounds:
-                x, y, right, bottom = map(int, bounds.groups())
-                if x < right and y < bottom:
-                    return (x + right) // 2, (y + bottom) // 2
-        return None
-    if "Pin site" in labels and "Add server" in labels:
-        return "ready"
-    if "Web View" in labels and "REZICS Browser menu" in labels:
-        return "web-view"
-    return None
 
 
 @contextmanager
@@ -189,6 +146,35 @@ def launch(adb, tag, before, *, restart=False):
     raise RuntimeError("No conclusive Workspace result. Check the emulator screen and local logs.")
 
 
+def check_fill(adb, tag):
+    """Exercise the native extension menu without exporting the test credentials."""
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("Install Node.js and the Vault workspace dependencies")
+    script = Path(__file__).with_name("android_fill.mjs")
+    child = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DEBUG", "PWDEBUG")}
+    before = crashes(adb)
+    with debug_port(adb) as port:
+        if workspace_tab(port, tag) != "ready":
+            raise RuntimeError("Expected one Workspace tab on the verified APK")
+        with subprocess.Popen([node, script, port, WORKSPACE_PAGE, VAULT_PAGE], text=True,
+                              stdout=subprocess.PIPE, env=child) as helper:
+            try:
+                for phase in ("other", "block", "reload", "confirm"):
+                    if helper.stdout.readline().strip() != phase:
+                        raise RuntimeError(f"Vault fixture did not reach {phase}")
+                    print(f"Android Vault action · {phase}", flush=True)
+                    activate_vault(adb, phase)
+                if helper.stdout.readline().strip() != "verified" or helper.wait(timeout=15):
+                    raise RuntimeError("Vault could not confirm a single fill without submission")
+            finally:
+                if helper.poll() is None:
+                    helper.kill()
+    if crashes(adb) - before:
+        raise RuntimeError("App crash while checking Vault")
+    print("Android Vault site controls, document change and confirmed fill verified.", flush=True)
+
+
 def check_reader(adb, tag):
     """Revoke the fixture grants, interrupt the process and check a fresh request."""
     node = shutil.which("node")
@@ -219,6 +205,7 @@ def options(upgrade=False):
     if upgrade:
         parser.add_argument("--upgrade-from", type=Path, required=True, help="Earlier trusted Android build.json")
     else:
+        parser.add_argument("--fill", action="store_true", help="Check Vault and the native site switch offline")
         parser.add_argument("--reader", action="store_true", help="Also check reader consent and revocation interactively")
     parser.add_argument("--emulator", required=True, help="Serial of a fresh, disposable emulator")
     parser.add_argument("--report", action="store_true", help="Report a confirmed result to the dev issue workflow")
@@ -279,6 +266,8 @@ def main():
         dispatch(args.gh, os.environ.copy(), {**data, "outcome": outcome})
     if outcome != "ready":
         raise SystemExit(1)
+    if args.fill:
+        check_fill(adb, data["tag"])
     if args.reader:
         check_reader(adb, data["tag"])
 

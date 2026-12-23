@@ -6,14 +6,12 @@ import re
 import shutil
 import subprocess
 
-from android_launch import (PACKAGE, WORKSPACE_PAGE, crashes, debug_port, install, launch,
-                            options, run, stop, verify, workspace_tab)
+from android_launch import (VAULT_PAGE, WORKSPACE_PAGE, crashes, debug_port, install,
+                            launch, options, stop, verify, workspace_tab)
+from android_ui import PACKAGE, run
 from artifacts import digest
-from components import IDENTITY
 from qualification import dispatch
 from updates.check import version
-
-VAULT_PAGE = f"chrome-extension://{IDENTITY['vault']['id']}/index.html"
 
 
 def installed(adb, apk):

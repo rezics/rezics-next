@@ -157,6 +157,20 @@ Both launches must reach Workspace for a success report. Missing prerequisites,
 translation, device errors and inconclusive screens fail locally without updating
 GitHub. Check the other paths below separately.
 
+### Check Vault site access
+
+Add `--fill` to the fresh launch command on an English phone emulator. Install Node.js
+and the Vault app's Playwright dependency first. Leave the emulator in the foreground
+and let the checker operate the native **Extensions** menu. It uses a disposable local
+profile, a random login secret and two intercepted HTTPS pages under `.invalid`.
+
+The checker opens the locked manager from the toolbar on a different origin, blocks
+the matching site, then allows it and reloads. A second reload at the same address
+must cancel an outstanding confirmation. A fresh action must fill both fields only
+after confirmation and leave the form unsubmitted. The checker locks Vault and
+returns to Workspace. The encrypted fixture remains in the disposable image.
+Discard it after inspection. The optional GitHub report covers startup only.
+
 ### Check reader permissions
 
 Add `--reader` to the fresh launch command to run the [reader check](agents.md#check-a-desktop-build)
