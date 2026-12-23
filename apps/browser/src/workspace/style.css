@@ -36,15 +36,11 @@ body {
   .shell {
     @apply min-h-dvh;
   }
-  .rail {
-    @apply sticky grid w-56 shrink-0 gap-1 p-3 pt-6;
-    top: calc(4rem + env(safe-area-inset-top));
-  }
   .count {
-    @apply ms-auto text-xs tabular-nums;
+    @apply text-xs tabular-nums;
   }
   .work {
-    @apply mx-auto min-w-0 max-w-5xl flex-1 p-6;
+    @apply mx-auto min-w-0 max-w-5xl p-6;
   }
   .work > section,
   .assistant > section {
@@ -251,9 +247,6 @@ body {
   }
 
   @media (width < 48rem) {
-    .rail {
-      @apply static grid w-full grid-cols-5 gap-0 border-b bg-background p-1;
-    }
     .count {
       @apply absolute end-[10%] top-0 rounded-full bg-primary px-1 text-[0.625rem] text-primary-foreground;
     }

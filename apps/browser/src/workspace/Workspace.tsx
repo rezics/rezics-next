@@ -347,118 +347,119 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
           <div className={platformSearchClass + ' max-md:hidden'}>{!mobile && commandBar}</div>
         </PlatformBar>
       </header>
-      <div className="md:flex md:items-start">
-        <nav className="rail" aria-label="Workspace">
-          {sections.map(({ title, icon: Icon }) => {
-            const count = title === 'Tabs' ? tabs.tabs.length : title === 'Agents' ? waiting : 0;
-            return (
-              <Button
-                variant="ghost"
-                className={mobile ? phoneTabClass + ' h-auto' : shellNavigationLinkClass + ' w-full justify-start'}
-                key={title}
-                aria-current={section === title ? 'page' : undefined}
-                onClick={() => setSection(title)}
-              >
-                <Icon />
-                {title}
-                {count > 0 && <span className="count">{count}</span>}
-              </Button>
-            );
-          })}
-        </nav>
-
-        <main className="work">
-          <header className="section-head">
-            <h1 className="max-md:sr-only">{section}</h1>
-            {section === 'Home' && <div className="actions shortcuts">{shortcuts.map(quickButton)}</div>}
-          </header>
-
-          {section === 'Home' && (
-            <>
-              {waiting > 0 && (
-                <Button variant="secondary" className="notice ui-control" onClick={() => setSection('Agents')}>
-                  <Bot />
-                  {waiting} agent {waiting === 1 ? 'task needs' : 'tasks need'} review <ArrowUpRight />
+      <main className="work">
+        <h1 className="sr-only">{section}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <nav
+            className="flex gap-1 max-md:-mx-4 max-md:-mt-4 max-md:flex-[1_0_100%] max-md:gap-0 max-md:border-b max-md:p-1"
+            aria-label="Workspace"
+          >
+            {sections.map(({ title, icon: Icon }) => {
+              const count = title === 'Tabs' ? tabs.tabs.length : title === 'Agents' ? waiting : 0;
+              return (
+                <Button
+                  variant="ghost"
+                  className={mobile ? phoneTabClass + ' h-auto' : shellNavigationLinkClass}
+                  key={title}
+                  aria-current={section === title ? 'page' : undefined}
+                  onClick={() => setSection(title)}
+                >
+                  <Icon />
+                  {title}
+                  {count > 0 && <span className="count">{count}</span>}
                 </Button>
+              );
+            })}
+          </nav>
+
+          {section === 'Home' && <div className="actions shortcuts">{shortcuts.map(quickButton)}</div>}
+        </div>
+
+        {section === 'Home' && (
+          <>
+            {waiting > 0 && (
+              <Button variant="secondary" className="notice ui-control" onClick={() => setSection('Agents')}>
+                <Bot />
+                {waiting} agent {waiting === 1 ? 'task needs' : 'tasks need'} review <ArrowUpRight />
+              </Button>
+            )}
+            <section>
+              <div className="section-head">
+                <h2>Pinned sites</h2>
+              </div>
+              {!sites.length ? (
+                <p className="empty">Use the star beside an open tab to keep it here.</p>
+              ) : (
+                <Resources items={sites} edit={edit} run={run} />
               )}
+            </section>
+            {(files.length > 0 || servers.length > 0) && (
               <section>
                 <div className="section-head">
-                  <h2>Pinned sites</h2>
+                  <h2>Files &amp; servers</h2>
                 </div>
-                {!sites.length ? (
-                  <p className="empty">Use the star beside an open tab to keep it here.</p>
-                ) : (
-                  <Resources items={sites} edit={edit} run={run} />
-                )}
+                <Resources items={space.items.filter((i) => i.kind !== 'site')} edit={edit} run={run} />
               </section>
-              {(files.length > 0 || servers.length > 0) && (
-                <section>
-                  <div className="section-head">
-                    <h2>Files &amp; servers</h2>
-                  </div>
-                  <Resources items={space.items.filter((i) => i.kind !== 'site')} edit={edit} run={run} />
-                </section>
-              )}
-              {space.following?.map((source) => (
-                <SharedList key={source.id} source={source} space={space} />
-              ))}
-            </>
-          )}
+            )}
+            {space.following?.map((source) => (
+              <SharedList key={source.id} source={source} space={space} />
+            ))}
+          </>
+        )}
 
-          {(section === 'Home' || section === 'Tabs') && (
-            <section>
-              <div className="section-head">
-                <h2>In this window</h2>
-                <small>{tabs.tabs.length} open</small>
-              </div>
-              <Tabs
-                ask={(source) => setSection({ question: '', source })}
-                state={tabs}
-                run={run}
-                addSite={(url, name) => edit({ kind: 'site', url, name })}
-              />
-            </section>
-          )}
-
-          {section === 'Files' && (
-            <section>
-              <div className="section-head">
-                <h2>Local links</h2>
-                <div className="actions">{fileCommands.map(quickButton)}</div>
-              </div>
-              {files.length ? (
-                <Resources items={files} edit={edit} run={run} />
-              ) : (
-                <p className="empty">Open a local file{fileCommands.length > 1 && ' or folder'} in a read-only tab.</p>
-              )}
-            </section>
-          )}
-
-          {section === 'Servers' && (
-            <section>
-              <div className="section-head">
-                <h2>Saved connections</h2>
-                {quickButton(addServer)}
-              </div>
-              {servers.length ? (
-                <Resources items={servers} edit={edit} run={run} />
-              ) : (
-                <p className="empty">Add a server and choose how to connect to it.</p>
-              )}
-            </section>
-          )}
-
-          {section === 'Agents' && (
-            <Agents
-              source={typeof view === 'string' ? undefined : view.source}
-              state={agents}
-              tabs={tabs.tabs}
-              space={space}
-              draft={typeof view === 'string' ? undefined : view.question}
+        {(section === 'Home' || section === 'Tabs') && (
+          <section>
+            <div className="section-head">
+              <h2>In this window</h2>
+              <small>{tabs.tabs.length} open</small>
+            </div>
+            <Tabs
+              ask={(source) => setSection({ question: '', source })}
+              state={tabs}
+              run={run}
+              addSite={(url, name) => edit({ kind: 'site', url, name })}
             />
-          )}
-        </main>
-      </div>
+          </section>
+        )}
+
+        {section === 'Files' && (
+          <section>
+            <div className="section-head">
+              <h2>Local links</h2>
+              <div className="actions">{fileCommands.map(quickButton)}</div>
+            </div>
+            {files.length ? (
+              <Resources items={files} edit={edit} run={run} />
+            ) : (
+              <p className="empty">Open a local file{fileCommands.length > 1 && ' or folder'} in a read-only tab.</p>
+            )}
+          </section>
+        )}
+
+        {section === 'Servers' && (
+          <section>
+            <div className="section-head">
+              <h2>Saved connections</h2>
+              {quickButton(addServer)}
+            </div>
+            {servers.length ? (
+              <Resources items={servers} edit={edit} run={run} />
+            ) : (
+              <p className="empty">Add a server and choose how to connect to it.</p>
+            )}
+          </section>
+        )}
+
+        {section === 'Agents' && (
+          <Agents
+            source={typeof view === 'string' ? undefined : view.source}
+            state={agents}
+            tabs={tabs.tabs}
+            space={space}
+            draft={typeof view === 'string' ? undefined : view.question}
+          />
+        )}
+      </main>
 
       {error && (
         <div className="toast" role="alert">
