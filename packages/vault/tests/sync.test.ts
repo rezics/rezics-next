@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
+import { syncPassword } from '../src/password';
+import { backup } from '../src/archive';
 import { log, Store, type Disk } from '../src/storage';
 import { Refused, Remote, synchronize } from '../src/sync';
 import type { Directory } from '../src/protocol';
@@ -99,4 +101,46 @@ test('a revoked grant causes a new directory read while a revoked device require
     });
     expect(disk.replicas[0]?.pending.length).toBe(1);
   }
+});
+
+test('a second device-only state cannot acknowledge or publish a stale offline password', async () => {
+  const { disk, server } = await fixture();
+  disk.account = 'owner';
+  const old = crypto.randomUUID();
+  const current = { ...disk.profile!, account: disk.account, protectionId: crypto.randomUUID(), wrappedKey: null };
+  disk.passwordChange = { base: old };
+  const writes: string[] = [];
+  const api = server((path) => writes.push(path));
+  await syncPassword(disk, current, api, true);
+  expect(writes).toEqual([]);
+  expect(disk.passwordChange.review).toBeTruthy();
+  expect(disk.profile!.wrappedKey).toBe('key');
+
+  // A deliberate password addition based on the current state can publish.
+  disk.passwordChange = { base: current.protectionId };
+  await syncPassword(disk, current, api, true);
+  expect(writes).toEqual(['/profile/key']);
+  expect(disk.passwordChange).toBeUndefined();
+});
+
+test('device-only backups retain recovery and pending edits without installation authority', async () => {
+  const { disk, reader, batch } = await fixture();
+  disk.profile!.wrappedKey = null;
+  disk.deviceLock = { id: 'local-id', credential: 'prf-id', installation: disk.device, sealed: 'device-only' };
+  disk.trust = { id: 'authority', server: 'sync', protected: 'approval' };
+  disk.ticket = { ciphertext: 'session', box: 'ticket' };
+  const host = { authenticateArchive: async () => 'mac' } as Platform;
+  let json = '';
+  for await (const part of backup(host, reader, () => {})) json += part;
+  const archive = JSON.parse(json);
+  expect(archive.records[0]).toEqual(['profile', { profile: disk.profile }]);
+  expect(archive.records).toContainEqual(['pending', batch]);
+  for (const local of [
+    disk.device,
+    disk.deviceLock.credential!,
+    disk.deviceLock.sealed,
+    disk.trust.protected,
+    disk.ticket.ciphertext,
+  ])
+    expect(json).not.toContain(local);
 });
