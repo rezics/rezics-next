@@ -17,7 +17,7 @@ import { atlasListHref, atlasNewHref, useAtlasSession } from '../atlas/api';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
-import { shellNavigationLinkClass } from '../shell/navigation-view';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { PageHeading } from '../shell/page-heading';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { OwnDraftPageData } from '../threads';

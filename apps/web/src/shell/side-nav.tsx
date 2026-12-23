@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { navigationPathMatches, navigationPathname, type NavigationVisit } from './navigation';
-import { shellNavigationLinkClass } from './navigation-view';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { ShellPathLink } from './path-link';
 import { useShellWorkspaceNavigation } from './contextual-navigation';
 import { useLocation } from '@tanstack/react-router';

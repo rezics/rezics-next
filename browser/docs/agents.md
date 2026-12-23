@@ -7,7 +7,9 @@ Select **REZICS Workspace** in the desktop toolbar to open the reader in the
 The suggested [shortcut](https://developer.chrome.com/docs/extensions/reference/api/commands)
 is Ctrl+Shift+Y (Command+Shift+Y on macOS). Check `chrome://extensions/shortcuts` for
 the assigned key. Android and windows without a usable panel open a separate tab.
-You can also open **Agents** in a regular workspace.
+You can also open **Agents** in a regular workspace. On Home or Tabs, open **More** beside an eligible
+HTTPS page and choose **Ask about this tab**. This selects the source for a draft. Check its address
+before choosing **Preview text**.
 
 On desktop, type `rezics` in the address bar and press Tab. Wait for the
 [extension keyword](https://developer.chrome.com/docs/extensions/reference/api/omnibox)
@@ -27,9 +29,9 @@ selection. Hiding the assistant page clears previews and answers and cancels pen
 External agent approvals remain in Workspace.
 
 Choose up to four loaded HTTPS pages in the
-current window. Enter a question or choose a prompt for the last question. Use **Add
+current window. Enter a question or choose a prompt from **Templates** for the last question. Use **Add
 question** for up to six questions in the same request. Select **Preview text**. The built-in reader and
-external agents use the [same page reader](../ui/agent/page.ts). Both require site access and
+external agents use the [same page reader](../../apps/browser/src/agent/page.ts). Both require site access and
 a separate decision to share text. The reader divides its 24,000-character limit evenly
 across pages. It checks each document again before sending. Reloading even one source at
 the same address changes the document and invalidates the preview. Neither client runs

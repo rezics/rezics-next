@@ -1,6 +1,6 @@
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { shellNavigationLinkClass } from '../shell/navigation-view';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { ShellPathLink } from '../shell/path-link';
 import { feedPath, type FeedDefinition } from './model';
 import { useFeed } from './use-feed';

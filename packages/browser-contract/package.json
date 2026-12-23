@@ -1,0 +1,14 @@
+{
+  "name": "@rezics/browser-contract",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./workspace": "./src/workspace.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10"
+  }
+}

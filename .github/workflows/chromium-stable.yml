@@ -99,7 +99,7 @@ jobs:
       - name: Package desktop and Android components
         if: runner.os == 'Linux'
         run: |
-          bun install --frozen-lockfile --filter @rezics/vault-app
+          bun install --frozen-lockfile --filter @rezics/vault-app --filter @rezics/browser-workspace
           rustup target add wasm32-unknown-unknown
           python3 browser/tools/browser.py components
           python3 browser/tools/browser.py components --android

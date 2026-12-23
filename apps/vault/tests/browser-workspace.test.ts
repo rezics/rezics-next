@@ -6,7 +6,7 @@ import {
   project,
   snapshotOf,
   subscription,
-} from '../src/browser-workspace-snapshot';
+} from '@rezics/browser-contract/workspace';
 
 test('a snapshot with private note fields can be projected for import but cannot be republished', () => {
   const snapshot = snapshotOf([{ kind: 'site', origin: 'https://example.org' }]);
@@ -27,7 +27,7 @@ test('adding missing destinations preserves a local SSH identity without hiding 
 test('follow messages reject note metadata, embedded identities and data on control messages', () => {
   const host = { kind: 'ssh', host: 'example.org', port: 22 } as const;
   const snapshot = snapshotOf([host]);
-  const change = { type: subscription, link: crypto.randomUUID(), action: 'replace', snapshot };
+  const change = { type: subscription, link: crypto.randomUUID(), action: 'replace', snapshot } as const;
   expect(delivery(change)).toEqual(change);
   expect(delivery({ ...change, title: 'Team' })).toBeUndefined();
   expect(

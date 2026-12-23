@@ -1,3 +1,4 @@
+import { PlatformBar, platformSearchClass } from '@rezics/ui/platform-bar';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, LogIn, MessageCircle, Plus } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -84,81 +85,59 @@ export function TopBar({
       )}
     >
       {skipNavigation}
-      <div
-        data-platform-bar
-        className={cn(
-          'min-h-[calc(4rem-1px)] w-full items-center py-2',
+      <PlatformBar
+        compact={!!compactZone}
+        leading={
+          <>
+            <div className="size-11 shrink-0 md:hidden">{navigation}</div>
+            {logo}
+            {compactZone && (
+              <div
+                data-shell-zone-header-identity
+                className="flex min-w-0 max-w-64 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+              >
+                <ZoneHeaderBrand
+                  artwork={compactZone.artwork}
+                  avatar={compactZone.avatar}
+                  mark={compactZone.mark}
+                  compact
+                />
+                <div className="min-w-0 max-w-48">
+                  <ZoneHeaderTitle home={compactZone.home} compact />
+                </div>
+              </div>
+            )}
+          </>
+        }
+        actions={actions}
+        actionsClassName={
           compactZone
-            ? 'flex gap-x-[clamp(.25rem,1vw,1rem)] px-[clamp(.375rem,1vw,1rem)]'
-            : 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-3 md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_42rem),40rem)_minmax(0,1fr)] lg:gap-x-4',
-        )}
+            ? '[&_[data-account-unavailable]]:max-w-[min(35vw,18rem)]'
+            : zone
+              ? 'max-w-[calc(100vw-7rem)]'
+              : 'max-w-[calc(100vw-4.5rem)]'
+        }
       >
         <div
-          data-shell-header-leading
-          className="col-start-1 row-start-1 flex min-h-11 min-w-0 items-center gap-1 sm:gap-2 lg:min-h-10"
-        >
-          <div className="size-11 shrink-0 md:hidden">{navigation}</div>
-          {logo}
-          {compactZone && (
-            <div
-              data-shell-zone-header-identity
-              className="flex min-w-0 max-w-64 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
-            >
-              <ZoneHeaderBrand
-                artwork={compactZone.artwork}
-                avatar={compactZone.avatar}
-                mark={compactZone.mark}
-                compact
-              />
-              <div className="min-w-0 max-w-48">
-                <ZoneHeaderTitle home={compactZone.home} compact />
-              </div>
-            </div>
-          )}
-        </div>
-        <div
-          data-shell-header-middle
-          className={
-            compactZone
-              ? 'flex min-w-0 flex-[1_0_5.25rem] items-center gap-1 max-md:basis-[5.75rem] pointer-coarse:basis-[5.75rem]'
-              : 'contents'
-          }
-        >
+          ref={zoneHeader?.setSlot}
+          data-shell-zone-header-slot
+          hidden={!compactZone}
+          className="min-w-0 max-w-[calc(100%_-_2.75rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+        />
+        <div ref={space} className={compactZone ? 'ui-touch-target ms-auto min-w-10 max-w-lg flex-1' : 'contents'}>
           <div
-            ref={zoneHeader?.setSlot}
-            data-shell-zone-header-slot
-            hidden={!compactZone}
-            className="min-w-0 max-w-[calc(100%_-_2.75rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
-          />
-          <div ref={space} className={compactZone ? 'ui-touch-target ms-auto min-w-10 max-w-lg flex-1' : 'contents'}>
-            <div
-              data-shell-header-search
-              data-search-presentation={searchPresentation}
-              className={cn(
-                'relative min-h-10',
-                icon ? 'ui-touch-target ms-auto w-10' : 'min-w-0 w-full',
-                !compactZone && 'col-span-2 col-start-1 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1',
-              )}
-            >
-              {search ?? <ShellSearch presentation={searchPresentation} />}
-            </div>
+            data-shell-header-search
+            data-search-presentation={searchPresentation}
+            className={cn(
+              'relative min-h-10',
+              icon ? 'ui-touch-target ms-auto w-10' : 'min-w-0 w-full',
+              !compactZone && platformSearchClass,
+            )}
+          >
+            {search ?? <ShellSearch presentation={searchPresentation} />}
           </div>
         </div>
-        <div
-          data-shell-header-actions
-          className={cn(
-            'row-start-1 flex min-w-0 items-center justify-end justify-self-end gap-1',
-            compactZone
-              ? 'shrink-0 [&_[data-account-unavailable]]:max-w-[min(35vw,18rem)]'
-              : cn(
-                  'col-start-2 flex-wrap md:max-w-80 md:col-start-3',
-                  zone ? 'max-w-[calc(100vw-7rem)]' : 'max-w-[calc(100vw-4.5rem)]',
-                ),
-          )}
-        >
-          {actions}
-        </div>
-      </div>
+      </PlatformBar>
     </header>
   );
 }

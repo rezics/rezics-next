@@ -1,0 +1,292 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/geist-mono';
+@import '@rezics/ui/styles.css';
+@source "../../../../packages/ui/src/**/*.{ts,tsx}";
+
+@source not "../../dist";
+@source not "../../node_modules";
+
+body {
+  font: 0.875rem/1.5 var(--font-interface);
+  color: var(--foreground);
+  background: var(--background);
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  :where(.work, .viewer, .assistant, .remote-setup) h1 {
+    @apply text-2xl font-bold tracking-tight;
+  }
+  :where(.work, .viewer, .assistant) h2 {
+    @apply text-base font-semibold;
+  }
+  :where(.work, .viewer, .assistant) h3 {
+    @apply text-sm font-semibold;
+  }
+  :where(.work, .viewer, .assistant, .workspace-form, .remote-setup) p {
+    @apply text-muted-foreground;
+  }
+  small {
+    @apply text-xs font-normal text-muted-foreground;
+  }
+  [role='alert'] {
+    @apply text-destructive;
+  }
+  .shell {
+    @apply min-h-dvh;
+  }
+  .count {
+    @apply text-xs tabular-nums;
+  }
+  .work {
+    @apply mx-auto min-w-0 max-w-5xl p-6;
+  }
+  .work > section,
+  .assistant > section {
+    @apply mt-6;
+  }
+  .section-head,
+  .actions,
+  .group-label {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+  }
+  .section-head {
+    @apply mb-3 justify-between;
+  }
+  .empty,
+  .shared-note {
+    @apply my-3 text-sm text-muted-foreground;
+  }
+  .shared-destination {
+    @apply font-mono;
+  }
+  .rows li {
+    @apply flex min-w-0 items-center gap-1 py-1;
+  }
+  .tile {
+    @apply grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground;
+  }
+  .row-label {
+    @apply min-w-0 text-start font-medium;
+  }
+  .row-label > * {
+    @apply block truncate;
+  }
+  .group-label {
+    @apply mt-4 mb-2 text-xs text-muted-foreground;
+  }
+  .dot {
+    @apply size-2.5 rounded-full bg-muted-foreground;
+  }
+  /* These are Chromium tab group colors, independent of the application theme. */
+  .dot[data-color='blue'] {
+    @apply bg-blue-500;
+  }
+  .dot[data-color='yellow'] {
+    @apply bg-yellow-500;
+  }
+  .dot[data-color='purple'] {
+    @apply bg-purple-500;
+  }
+  .dot[data-color='green'] {
+    @apply bg-green-500;
+  }
+  .dot[data-color='red'] {
+    @apply bg-red-500;
+  }
+  .dot[data-color='pink'] {
+    @apply bg-pink-500;
+  }
+  .dot[data-color='cyan'] {
+    @apply bg-cyan-500;
+  }
+  .dot[data-color='orange'] {
+    @apply bg-orange-500;
+  }
+
+  #results {
+    @apply absolute inset-x-0 top-full z-10 mt-2 max-h-[min(54dvh,24rem)] overflow-y-auto rounded-2xl border bg-popover p-1 text-popover-foreground shadow-md;
+  }
+  #results li {
+    @apply flex min-h-11 items-center gap-3 rounded-xl px-3 py-2;
+  }
+  #results [role='option'] {
+    @apply cursor-pointer hover:bg-accent aria-selected:bg-accent;
+  }
+  #results svg {
+    @apply size-4 shrink-0 text-muted-foreground;
+  }
+  #results svg:last-child {
+    @apply ms-auto;
+  }
+  .notice {
+    @apply mt-3 w-full;
+  }
+  .notice svg:last-child {
+    @apply ms-auto;
+  }
+
+  .workspace-form,
+  .reader .task {
+    @apply grid min-w-0 grid-cols-1 gap-4;
+  }
+  .workspace-form footer {
+    @apply justify-end border-t pt-4;
+  }
+  .workspace-form :is(ul, ol),
+  .source-links {
+    @apply max-h-[38dvh] overflow-y-auto;
+  }
+  .source-links label {
+    @apply min-h-11 grid-cols-[auto_minmax(0,1fr)] cursor-pointer items-center gap-3 py-2;
+  }
+  .choices {
+    @apply grid min-w-0 grid-cols-1 gap-1;
+  }
+  .toast {
+    @apply fixed bottom-6 left-1/2 z-50 flex w-max max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-xl border bg-popover p-3 shadow-md;
+  }
+
+  .agent-panel > p,
+  .grants p {
+    @apply my-3;
+  }
+  .agent-panel .task {
+    @apply mt-4 border-t pt-4;
+  }
+  .task summary {
+    @apply cursor-pointer text-muted-foreground;
+  }
+  .task ol {
+    @apply max-h-60 overflow-y-auto;
+  }
+  .agent-panel .task :is(.actions, p, details) {
+    @apply mt-3;
+  }
+  .status,
+  .answer summary span {
+    @apply rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground;
+  }
+  .agent-excerpt {
+    @apply my-2 max-h-[45vh] overflow-auto rounded-xl bg-muted p-4 font-sans whitespace-pre-wrap select-text;
+  }
+  .reader .task code {
+    @apply text-xs text-muted-foreground;
+  }
+  .reader .answer {
+    @apply grid min-w-0 grid-cols-1 gap-2;
+  }
+  .reader .answer p[dir] {
+    @apply whitespace-pre-wrap text-foreground;
+  }
+  .reader .answer details {
+    @apply border-t;
+  }
+  .reader .answer summary {
+    @apply py-3 text-foreground;
+  }
+  .reader .answer summary span {
+    @apply ms-2 inline-block;
+  }
+  .reader .workflows,
+  .reader .task,
+  .reader .source-preview {
+    @apply mt-4;
+  }
+  .reader .workflow {
+    @apply inline-flex max-w-full items-center;
+  }
+  .reader .workflow bdi {
+    @apply truncate;
+  }
+  .reader .reader-row {
+    @apply flex flex-wrap items-end gap-2;
+  }
+  .reader .reader-row label {
+    @apply flex-1;
+  }
+  .reader .reader-row code {
+    @apply w-full;
+  }
+  .current-source span {
+    @apply min-w-0;
+  }
+  .current-source bdi {
+    @apply mt-1 block text-xs font-normal;
+  }
+  .assistant {
+    @apply mx-auto max-w-3xl px-4 pt-3 pb-10;
+  }
+  .assistant > header {
+    @apply flex items-center gap-2 border-b pb-3;
+  }
+  .assistant > header bdi {
+    @apply truncate font-semibold;
+  }
+  .assistant > header button {
+    @apply ms-auto;
+  }
+  .assistant .reader .reader-row label {
+    @apply basis-1/2;
+  }
+  .grants code {
+    @apply min-w-0 flex-1;
+  }
+  .viewer {
+    @apply mx-auto max-w-5xl px-4 py-6;
+  }
+  .viewer :is(h1, p) {
+    @apply my-5;
+  }
+  .viewer pre {
+    @apply rounded-xl bg-muted p-5 font-mono whitespace-pre-wrap;
+  }
+  .image-preview {
+    @apply mx-auto max-h-[70dvh] object-contain;
+  }
+
+  @media (width < 48rem) {
+    .count {
+      @apply absolute end-[10%] top-0 rounded-full bg-primary px-1 text-[0.625rem] text-primary-foreground;
+    }
+    .work {
+      @apply p-4;
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+    .rows li {
+      @apply gap-0;
+    }
+    .tab-group .row-main > svg {
+      @apply hidden;
+    }
+    #results {
+      @apply max-h-[40dvh];
+    }
+    .toast {
+      bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+  }
+  @media (width < 34rem) {
+    .shortcuts {
+      @apply grid w-full grid-cols-2;
+    }
+  }
+}
+
+/* These controls contain variable length text or two lines of metadata. */
+.row-main {
+  @apply h-auto min-w-0 flex-1 justify-start gap-3 rounded-md px-2 py-2 text-start whitespace-normal;
+}
+.choices button {
+  @apply h-auto min-h-11 justify-start text-start whitespace-normal;
+}
+.current-source {
+  @apply mb-3 h-auto w-full justify-start rounded-xl py-3 text-start whitespace-normal;
+}
+.workflow button:first-child {
+  @apply min-w-0 shrink;
+}
+.assistant button {
+  @apply max-w-full;
+}

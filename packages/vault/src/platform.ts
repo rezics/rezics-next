@@ -82,7 +82,7 @@ function workerBridge<Input>(start: () => Worker) {
 }
 
 function persistence(run: (query: Query) => Promise<unknown>): Persistence {
-  async function request<T extends Query>(query: T) {
+  async function request<T extends Query>(query: T): Promise<Awaited<ReturnType<Persistence[T['action']]>>> {
     validate(query);
     return (await run(query)) as Awaited<ReturnType<Persistence[T['action']]>>;
   }

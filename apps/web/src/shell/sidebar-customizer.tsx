@@ -18,7 +18,7 @@ import {
   toggleKey,
   type SidebarSection,
 } from './sidebar-model';
-import { shellNavigationLinkClass } from './navigation-view';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 
 function Reorder({ index, length, onMove }: { index: number; length: number; onMove: (to: number) => void }) {
   return (

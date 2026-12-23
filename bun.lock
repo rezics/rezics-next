@@ -60,6 +60,30 @@
         "vitest": "5.1.2",
       },
     },
+    "apps/browser": {
+      "name": "@rezics/browser-workspace",
+      "dependencies": {
+        "@fontsource-variable/geist-mono": "5.3.1",
+        "@fontsource-variable/manrope": "5.3.2",
+        "@rezics/browser-contract": "workspace:*",
+        "@rezics/ui": "workspace:*",
+        "@xterm/addon-fit": "0.11.0",
+        "@xterm/xterm": "6.0.0",
+        "lucide-react": "1.94.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@types/chrome": "0.3.10",
+        "@types/react": "19.3.4",
+        "@types/react-dom": "19.3.0",
+        "@types/wicg-file-system-access": "2023.10.7",
+        "sharp": "0.35.6",
+        "tailwindcss": "4.3.5",
+        "vite": "8.4.4",
+      },
+    },
     "apps/browser-extension": {
       "name": "@rezics/browser-extension",
       "version": "0.1.0",
@@ -223,6 +247,7 @@
         "@fontsource-variable/geist-mono": "5.3.1",
         "@fontsource-variable/manrope": "5.3.2",
         "@peculiar/x509": "1.14.3",
+        "@rezics/browser-contract": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@rezics/vault": "workspace:*",
         "@tauri-apps/api": "2.13.0",
@@ -365,6 +390,12 @@
       "version": "0.1.0",
       "devDependencies": {
         "@types/bun": "1.5.0",
+      },
+    },
+    "packages/browser-contract": {
+      "name": "@rezics/browser-contract",
+      "devDependencies": {
+        "@types/chrome": "0.3.10",
       },
     },
     "packages/browser-sdk": {
@@ -1644,11 +1675,15 @@
 
     "@rezics/bounds": ["@rezics/bounds@workspace:packages/bounds"],
 
+    "@rezics/browser-contract": ["@rezics/browser-contract@workspace:packages/browser-contract"],
+
     "@rezics/browser-extension": ["@rezics/browser-extension@workspace:apps/browser-extension"],
 
     "@rezics/browser-scripts": ["@rezics/browser-scripts@workspace:apps/browser-scripts"],
 
     "@rezics/browser-sdk": ["@rezics/browser-sdk@workspace:packages/browser-sdk"],
+
+    "@rezics/browser-workspace": ["@rezics/browser-workspace@workspace:apps/browser"],
 
     "@rezics/client": ["@rezics/client@workspace:packages/client"],
 
@@ -2106,6 +2141,8 @@
 
     "@types/whatwg-mimetype": ["@types/whatwg-mimetype@3.0.2", "", {}, "sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA=="],
 
+    "@types/wicg-file-system-access": ["@types/wicg-file-system-access@2023.10.7", "", {}, "sha512-g49ijasEJvCd7ifmAY2D0wdEtt1xRjBbA33PJTiv8mKBr7DoMsPeISoJ8oQOTopSRi+FBWPpPW5ouDj2QPKtGA=="],
+
     "@types/ws": ["@types/ws@8.18.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w=="],
 
     "@types/yargs": ["@types/yargs@17.0.24", "", { "dependencies": { "@types/yargs-parser": "*" } }, "sha512-6i0aC7jV6QzQB8ne1joVZ0eSFIstHsCrobmOtghM11yGlH0j43FKL2UhWdELkyps0zuf7qVTUVCCR+tgSlyLLw=="],
@@ -2197,6 +2234,10 @@
     "@xmcl/user": ["@xmcl/user@4.4.2", "", { "dependencies": { "undici": "^7.24.0", "uuid": "^14.0.0" } }, "sha512-WVxw8VVdcBx1v+heJtCMpFVQm8zwak6meHCBUSfW3+97jQsBK1/IYuelXqB8xbpYn0FqmDsN+O04ULsd1OpoDw=="],
 
     "@xmldom/xmldom": ["@xmldom/xmldom@0.8.15", "", {}, "sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA=="],
+
+    "@xterm/addon-fit": ["@xterm/addon-fit@0.11.0", "", {}, "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g=="],
+
+    "@xterm/xterm": ["@xterm/xterm@6.0.0", "", {}, "sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg=="],
 
     "@xyflow/react": ["@xyflow/react@13.1.0", "", { "dependencies": { "@xyflow/system": "1.0.2", "classcat": "^5.0.5", "react-compiler-runtime": "^1.0.0", "zustand": "^5.0.15" }, "peerDependencies": { "@types/react": ">=18", "@types/react-dom": ">=18", "react": ">=18", "react-dom": ">=18" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-oghKYdtrt8SksOILgBuyxUJTG/0GRMnDvL6w/2gRk+V2MtPd598YqB3m+tP2BtLP7WpshSnfSutbuApfKigjLQ=="],
 

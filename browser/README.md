@@ -6,13 +6,16 @@ and a [page assistant and local agent bridge](docs/agents.md). The [product cont
 distinguishes development builds from a qualified distribution. Existing [Connect and Scripts](../docs/browser.md)
 installations remain independent clients.
 
+The [Browser interface](../apps/browser/README.md) shares Web’s header and navigation and uses the same
+controls as Vault. Keep platform integration and Chromium changes here.
+
 ## Work from a site
 
-The toolbar starts with Vault and Workspace pinned in a regular profile unless a managed
+The toolbar starts with Vault (key) and Workspace (sparkles) pinned in a regular profile unless a managed
 preference says otherwise. Unpin either through Extensions to keep it in the menu.
 Select Workspace to open the [reader](docs/agents.md#ask-about-open-pages) alongside
 the current page on desktop or in another tab on Android. On a loaded
-HTTPS page, invoke the action to [add or fill a login](../apps/vault/AUTOFILL.md).
+HTTPS page, select Vault to [add or fill a login](../apps/vault/AUTOFILL.md).
 Vault is the only bundled client that requests temporary access to the active page.
 The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords and
 autofill for the remaining browser settings, including payment methods and addresses.
@@ -43,7 +46,7 @@ Use Git, Python 3.10+, the root Bun version, a current Rust toolchain and a loca
 Run from the monorepo root.
 
 ```sh
-bun install --frozen-lockfile --filter @rezics/vault-app
+bun install --frozen-lockfile --filter @rezics/vault-app --filter @rezics/browser-workspace
 rustup target add wasm32-unknown-unknown
 python3 browser/tools/browser.py sync
 python3 browser/tools/browser.py build --jobs 12

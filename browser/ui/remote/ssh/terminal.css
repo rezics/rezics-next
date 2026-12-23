@@ -1,8 +1,0 @@
-.remote-terminal {
-  flex: 1;
-  min-height: 0;
-  padding: 12px;
-  background: #10171f;
-}
-
-.remote-terminal .xterm { height: 100%; }

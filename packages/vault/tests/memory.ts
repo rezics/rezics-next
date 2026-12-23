@@ -1,4 +1,9 @@
-import type { Persistence, Snapshot } from '../src/ports';
+import type { Persistence, Platform, Snapshot } from '../src/ports';
+
+// Check the signatures of the ports each scenario implements. Unused ports stay absent.
+export function testPlatform(ports: Persistence & Partial<Platform>): Platform {
+  return ports as Platform;
+}
 
 export function storage() {
   let manifest: string | null = null;

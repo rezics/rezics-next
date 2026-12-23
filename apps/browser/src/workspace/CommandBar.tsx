@@ -1,0 +1,237 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
+import { Kbd } from '@rezics/ui/shadcn/kbd';
+import { ArrowUpRight, Globe2, Search, Sparkles, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { siteUrl, type Run } from './library';
+
+export type Command = {
+  title: string;
+  detail?: string;
+  icon: LucideIcon;
+  action: () => void;
+};
+
+export function CommandBar({
+  commands,
+  run,
+  ask,
+}: {
+  commands: Command[];
+  run: Run;
+  ask?: (question: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [index, setIndex] = useState<number | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const value = query.trim();
+  const commandOnly = value.startsWith('>');
+  const asking = ask && /^>\s*ask(?:\s|$)/i.test(value);
+  const question = asking ? value.replace(/^>\s*ask\s*/i, '') : value;
+  const reader =
+    ask && (!commandOnly || asking)
+      ? {
+          title: 'Ask REZICS',
+          detail: question || 'Choose tabs and review before sending',
+          icon: Sparkles,
+          action: () => ask(question),
+        }
+      : undefined;
+  const needle = (commandOnly ? value.slice(1) : value).trim().toLowerCase();
+  const choices =
+    asking && reader
+      ? [reader]
+      : commands.filter((c) => (c.title + ' ' + (c.detail || '')).toLowerCase().includes(needle)).slice(0, 7);
+  // Only a local match can be activated by Enter before the user picks a result.
+  const defaultIndex = choices.length ? 0 : -1;
+  if (value && !commandOnly) {
+    const address =
+      !/\s/.test(value) &&
+      (/^(?:[a-z][a-z\d+.\-]*:|localhost(?:[:/]|$)|\[|[./~])/i.test(value) || /^[^/]*[.@]/.test(value));
+    choices.push({
+      title: address ? 'Open address' : 'Search the web',
+      detail: value,
+      icon: address ? Globe2 : Search,
+      action: () =>
+        run(async () => {
+          if (address) return chrome.tabs.update({ url: siteUrl(value).href });
+          return chrome.search.query({ text: value, disposition: 'CURRENT_TAB' });
+        }),
+    });
+  }
+  const selected = Math.min(index ?? defaultIndex, choices.length - 1);
+  const visible = !!value;
+  useEffect(() => {
+    function focus(event: KeyboardEvent) {
+      if (
+        event.key !== '/' ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        document.querySelector('[role="dialog"], [role="menu"]') ||
+        (event.target as HTMLElement)?.matches('input, select, textarea, [contenteditable]')
+      )
+        return;
+      event.preventDefault();
+      setOpen(true);
+    }
+    document.addEventListener('keydown', focus);
+    return () => document.removeEventListener('keydown', focus);
+  }, []);
+
+  function choose(command?: Command) {
+    if (!command) return;
+    if (command === reader && question.length > 2000) {
+      input.current?.setCustomValidity('Shorten the question to 2,000 characters before opening the reader.');
+      input.current?.reportValidity();
+      return;
+    }
+    input.current?.setCustomValidity('');
+    setQuery('');
+    setIndex(null);
+    setOpen(false);
+    command.action();
+  }
+
+  if (!open)
+    return (
+      <div className="flex items-center justify-center gap-1 max-sm:gap-0 md:gap-2">
+        <Button
+          variant="ghost"
+          ref={trigger}
+          onClick={() => setOpen(true)}
+          title="Find in workspace (/)"
+          aria-label="Find in workspace"
+          size="icon"
+          className="ui-touch-target md:w-auto md:gap-2 md:px-3"
+        >
+          <Search />
+          <span className="max-md:hidden">Find in workspace</span>
+          <Kbd className="max-md:hidden">/</Kbd>
+        </Button>
+        {ask && (
+          <Button
+            variant="secondary"
+            size="icon"
+            className="ui-touch-target md:w-auto md:gap-2 md:px-3"
+            title="Ask REZICS"
+            aria-label="Ask REZICS"
+            onClick={() => ask('')}
+          >
+            <Sparkles />
+            <span className="max-md:hidden">Ask REZICS</span>
+          </Button>
+        )}
+      </div>
+    );
+  return (
+    <div
+      className="relative max-md:absolute max-md:inset-x-0 max-md:top-full max-md:border-b max-md:bg-background max-md:p-2"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <InputGroup className="h-10">
+        <InputGroupAddon>
+          <Search />
+        </InputGroupAddon>
+        <InputGroupInput
+          ref={input}
+          autoFocus
+          type="text"
+          value={query}
+          role="combobox"
+          aria-label="Search, open an address or run a command"
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
+          aria-expanded={visible}
+          aria-controls={visible ? 'results' : undefined}
+          aria-activedescendant={visible && selected >= 0 ? 'result-' + selected : undefined}
+          placeholder="Find tabs, links and actions"
+          title="Type > for commands"
+          onChange={(e) => {
+            e.currentTarget.setCustomValidity('');
+            setQuery(e.currentTarget.value);
+            setIndex(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Escape') {
+              e.currentTarget.setCustomValidity('');
+              setQuery('');
+              setOpen(false);
+              requestAnimationFrame(() => trigger.current?.focus());
+            }
+            if (!visible) return;
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              choose(choices[selected]);
+            }
+            if (choices.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+              e.preventDefault();
+              const next =
+                e.key === 'ArrowUp' ? (selected <= 0 ? choices.length : selected) - 1 : (selected + 1) % choices.length;
+              setIndex(next);
+              document.getElementById('result-' + next)?.scrollIntoView({ block: 'nearest' });
+            }
+          }}
+        />
+        <InputGroupAddon align="inline-end">
+          {query ? (
+            <InputGroupButton
+              size="icon-sm"
+              aria-label="Clear"
+              onClick={() => {
+                input.current?.setCustomValidity('');
+                setQuery('');
+                input.current?.focus();
+              }}
+            >
+              <X />
+            </InputGroupButton>
+          ) : (
+            <Kbd className="max-sm:hidden">/</Kbd>
+          )}
+          {reader && (
+            <InputGroupButton
+              size="sm"
+              variant="secondary"
+              className="ui-touch-target"
+              aria-label="Ask REZICS"
+              title="Choose tabs and review before sending"
+              onClick={() => choose(reader)}
+            >
+              <Sparkles />
+              <span className="max-sm:hidden">Ask REZICS</span>
+            </InputGroupButton>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
+      {visible && (
+        <ul id="results" role="listbox">
+          {choices.map((command, i) => (
+            <li
+              key={i}
+              id={'result-' + i}
+              aria-selected={i === selected}
+              role="option"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => choose(command)}
+            >
+              <command.icon />
+              <span className="row-label">
+                <bdi>{command.title}</bdi>
+                {command.detail && <small>{command.detail}</small>}
+              </span>
+              <ArrowUpRight />
+            </li>
+          ))}
+          {!choices.length && <li>No matching commands</li>}
+        </ul>
+      )}
+    </div>
+  );
+}

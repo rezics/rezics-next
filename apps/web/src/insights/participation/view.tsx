@@ -10,7 +10,7 @@ import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
-import { shellNavigationLinkClass } from '../../shell/navigation-view';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { PageHeading } from '../../shell/page-heading';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { QuestionStatus } from '../../threads/question-status';

@@ -4,8 +4,8 @@ REZICS Workspace is the bundled Manifest V3 new tab page. It works without an ac
 
 ## Using the workspace
 
-- With focus in the page, press `/` to focus search. Enter a web address or submit a search through the configured browser provider. Type `>` to restrict results to local commands, links and tabs. Use the arrow keys and Enter to choose a result or Escape to dismiss.
-- On Home, select **Ask REZICS** to draft a question about open tabs. To use the keyboard, type `>ask What changed between these reports?` and press Enter. This opens the [reader](agents.md#ask-about-open-pages) without searching the web or calling a model. Choose your source tabs and review the text before sending. Pressing Enter on ordinary search text still uses your search provider.
+- Select **Find in workspace** or press `/` with focus in the page. Local commands, links and tabs appear first. Use the arrow keys and Enter to choose a result or Escape to dismiss. To leave the workspace, explicitly select **Open address** or **Search the web**. Type `>` to hide both options.
+- On Home, select **Ask REZICS** to draft a question about open tabs. To use the keyboard, type `>ask What changed between these reports?` in workspace search and press Enter. This opens the [reader](agents.md#ask-about-open-pages) without searching the web or calling a model. Choose your source tabs and review the text before sending.
 - Pin a site from Home or star an open tab. The form omits query strings and fragments when prefilling from a tab. Save only public links. The Tabs view controls the current Chromium window, including other workspaces' tabs. Pinning a browser tab and saving a site are separate operations.
 - Choose a file or directory to open a read-only tab. The profile keeps a handle in IndexedDB. Chromium may require another access grant after a restart. The viewer renders text and common raster images, with text limited to the first MiB. HTML and scripts stay inert. Platforms without the File System Access pickers can preview individual files for the life of the tab.
 - Under Servers, choose a [remote protocol](remote.md) and save its destination. Opening a link shows the connection form on supported systems or the saved address on other devices. A person must confirm the session or system client handoff there.
@@ -41,18 +41,12 @@ The last delivered addresses remain in plain text in Workspace while Vault is lo
 
 - A snapshot contains distinct HTTPS origins and SSH, SFTP, RDP or VNC hosts and ports. Web paths are discarded. Links with queries, fragments or embedded credentials and REZICS account and Vault hosts are excluded. Check the displayed addresses for sensitive host names. Titles, usernames, credentials, file information, browser tabs, account data and agent permissions never travel between components.
 - Imports persist in the browser profile after a note is deleted, access is revoked or Vault locks. Local collection changes stay on the device until you publish a snapshot or revision. The current, readable, conflict-free revision of a valid snapshot note is eligible for import. Editing its structured body by hand may make it ineligible.
-- The requesting tab accepts a new exchange for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. Only explicitly followed notes can update later. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../apps/vault/src/browser-workspace-snapshot.ts). The fixed route contains no snapshot data.
+- The requesting tab accepts a new exchange for five minutes from the specific top-level bundled Vault tab it opened. Keep the request dialog open during handoff. Start again if it expires, the tab closes or the target vault changes. The unlocked Vault page initiates the exchange on a user gesture. Only explicitly followed notes can update later. No background process reads Vault notes for Workspace. Both components use the [same strict snapshot format](../../packages/browser-contract/src/workspace.ts). The fixed route contains no snapshot data.
 
 ## Packaging and boundaries
 
-Run from the integrated repository with both the remote component and agent worker present.
+[Build the Browser interface](../../apps/browser/README.md) in the monorepo.
 
-```sh
-cd browser/ui/workspace
-bun install --frozen-lockfile
-bun run build
-```
+Deploy the entire generated `apps/browser/dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the [reader](agents.md) in `assistant.html`, the remote tab from `apps/browser/src/remote/RemoteTab.tsx`, local assets and `apps/browser/src/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
 
-Deploy the entire generated `dist/` directory as a Chromium component. The manifest key fixes the workspace ID to `ahdcelmknnjdmlmajacngngdgonjggde`. The build includes the [reader](agents.md) in `assistant.html`, the remote tab from `browser/ui/remote/RemoteTab.tsx`, local assets and `browser/ui/agent/worker.js` as `agent.js`. The extension exposes no resources, content scripts or messaging entry points to websites. Resource routes contain opaque identifiers resolved against trusted local storage. External parameters cannot supply connection settings.
-
-The component needs Chromium extension support for new tab overrides, storage, tabs, search and agent messaging. Platform integrations supply the native services. Responsive layouts use a bottom navigation bar on narrow screens. Tab group controls and local folder pickers depend on the corresponding platform APIs.
+The component needs Chromium extension support for new tab overrides, storage, tabs, search and agent messaging. Platform integrations supply the native services. Workspace sections run across the page below the header. This leaves space for Chromium’s vertical tabs on desktop and bottom controls on phones. Tab group controls and local folder pickers depend on the corresponding platform APIs.

@@ -1,0 +1,58 @@
+.remote-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+}
+
+.remote-setup {
+  padding: 1.5rem 1rem;
+  overflow: auto;
+}
+.remote-setup > :is(form, section) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  width: min(28rem, 100%);
+  margin: auto;
+}
+.remote-setup fieldset {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.remote-trust {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+  color: var(--muted-foreground);
+}
+.remote-trust svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+}
+.remote-tab > header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.remote-tab > header code {
+  margin-right: auto;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.remote-notice {
+  padding: 0.75rem 1rem;
+  background: var(--muted);
+}
+@media (width < 48rem) {
+  .remote-tab > header > strong {
+    display: none;
+  }
+}

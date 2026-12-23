@@ -52,7 +52,7 @@ def require(root, names):
 def windows_launcher(dest):
     shutil.copy2(ROOT / "tools/desktop.ps1", dest / "desktop.ps1")
     # A single-entry ICO can contain the workspace's original RGBA PNG.
-    png = (ROOT / "ui/workspace/public/mark.png").read_bytes()
+    png = (ROOT.parent / "apps/browser/dist/mark.png").read_bytes()
     if png[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">IIBB", png[16:26]) != (48, 48, 8, 6):
         raise RuntimeError("Expected a 48px RGBA workspace icon")
     directory = struct.pack("<HHHBBBBHHII", 0, 1, 1, 48, 48, 0, 0, 1, 32, len(png), 22)
@@ -99,7 +99,7 @@ def stage_runtime(src, out, dest, target):
             # The upstream developer wrapper can register a Chromium launcher on startup.
             # Registration of this archive is always an explicit per-user action.
             shutil.copy2(ROOT / "tools/desktop.py", dest / "desktop.py")
-            shutil.copy2(ROOT / "ui/workspace/public/mark.svg", dest / "rezics-browser.svg")
+            shutil.copy2(ROOT.parent / "apps/browser/dist/mark.svg", dest / "rezics-browser.svg")
             required.extend(["desktop.py", "rezics-browser.svg"])
         require(dest, required)
         if not any((dest / name).is_file() for name in ("v8_context_snapshot.bin", "snapshot_blob.bin")):

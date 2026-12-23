@@ -1,12 +1,11 @@
 import { expect, spyOn, test } from 'bun:test';
 import { connect } from '../src/index';
-import { storage } from './memory';
-import type { Platform } from '../src/ports';
+import { storage, testPlatform } from './memory';
 import { Remote } from '../src/sync';
 import { Store } from '../src/storage';
 
 test('an account switch during device approval releases the device before any profile read or write', async () => {
-  const client = await connect(storage().host as Platform);
+  const client = await connect(testPlatform(storage().host));
   const requests: string[] = [];
   const api = spyOn(Remote.prototype, 'request').mockImplementation(async <T>(path: string): Promise<T> => {
     requests.push(path);
@@ -50,13 +49,13 @@ test('an account switch locks the paired browser and resuming the original sessi
     account: 'original',
     ticket: { ciphertext: 'sealed', box: 'box' },
   });
-  const host = {
+  const host = testPlatform({
     ...memory.host,
     unlock: async () => {},
     open: async () => 'fixture',
     signingKey: async () => profile.signingKey,
     lock: async () => {},
-  } as Platform;
+  });
   let current: string | null = 'different';
   const client = await connect(host, { server, current: async () => current });
   const requests: string[] = [];

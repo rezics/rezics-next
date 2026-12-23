@@ -1,0 +1,59 @@
+import { createRoot } from 'react-dom/client';
+import { errorText, isLocal, isServer, readLibrary, useLibrary } from './library';
+import { Workspace } from './Workspace';
+import './style.css';
+
+const container = document.getElementById('root')!;
+const root = createRoot(container);
+
+function NewTab() {
+  const { library, error } = useLibrary();
+  if (error)
+    return (
+      <main className="viewer" role="alert">
+        {error}
+      </main>
+    );
+  if (!library) return null;
+  const space = library.spaces.find((s) => s.id === library.current) ?? library.spaces[0];
+  return <Workspace key={space.id} space={space} spaces={library.spaces} />;
+}
+
+async function start() {
+  await globalThis.chrome?.storage?.local?.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  const route = location.hash;
+  if (route === '#pick') {
+    const { LocalTab } = await import('./LocalTab');
+    root.render(<LocalTab />);
+    return;
+  }
+  const id = /^#item=([a-f\d-]{36})$/.exec(route)?.[1];
+  if (!id) {
+    root.render(<NewTab />);
+    return;
+  }
+  // Routes carry only an opaque identifier. No authority or connection parameters come from URLs.
+  const item = (await readLibrary()).spaces
+    .flatMap((s) => [...s.items, ...(s.following?.flatMap((source) => source.items) ?? [])])
+    .find((i) => i.id === id);
+  if (!item || item.kind === 'site') throw new Error('This workspace link no longer exists.');
+  document.title = item.name + ' · REZICS';
+  if (isLocal(item)) {
+    const { LocalTab } = await import('./LocalTab');
+    root.render(<LocalTab item={item} />);
+  } else if (isServer(item)) {
+    const { RemoteTab } = await import('../remote/RemoteTab');
+    container.className = 'remote-root';
+    root.render(<RemoteTab initial={item} />);
+  }
+}
+
+start().catch((e) =>
+  root.render(
+    <main className="viewer">
+      <h1>Unable to open tab</h1>
+      <p role="alert">{errorText(e)}</p>
+      <a href="./index.html">Return to workspace</a>
+    </main>,
+  ),
+);
