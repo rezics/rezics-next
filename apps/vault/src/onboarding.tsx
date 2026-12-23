@@ -81,7 +81,7 @@ type GateProps = {
 
 export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode }: GateProps) {
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
-  const [route, go] = useState<Route>(syncEntry && !profileId ? 'connect' : undefined);
+  const [route, go] = useState<Route | undefined>(syncEntry && !profileId ? 'connect' : undefined);
   if (
     (!profileId && (route === 'connect' || route === 'restore' || route === 'takeover')) ||
     route === 'assist' ||

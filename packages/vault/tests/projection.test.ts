@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { Platform } from '../src/ports';
 import { Timeline } from '../src/projection';
 import { log, root, Store } from '../src/storage';
-import { storage } from './memory';
+import { storage, testPlatform } from './memory';
 import type { Batch, Commit, Content } from '../src/client';
 
 test('cached history preserves branches, erased edges and offline spending without reopening the ledger', async () => {
@@ -35,7 +34,7 @@ test('cached history preserves branches, erased edges and offline spending witho
   const item = crypto.randomUUID();
   const recovery = crypto.randomUUID();
   const list: Content = { kind: 'recovery', title: 'Printout', secret: 'alpha\nbeta' };
-  const host = {
+  const host = testPlatform({
     ...persistence,
     async open(_aad: string, data: string) {
       return data;
@@ -44,7 +43,7 @@ test('cached history preserves branches, erased edges and offline spending witho
     async localIndex(rows: [string, string][]) {
       return rows.map(([, text]) => text);
     },
-  } as Platform;
+  });
   function revision(id: string, parents: string[], value: Content) {
     return {
       id: crypto.randomUUID(),
@@ -121,7 +120,7 @@ test('cached history preserves branches, erased edges and offline spending witho
   expect(first.moments[0]?.id).toBe(pending.id);
   const rest = await reopened.history({ before: first.next });
   expect([...first.moments, ...rest.moments].map((p) => p.id)).toEqual(
-    [pending, ...batches.toReversed()].map((p) => p.id),
+    [pending, ...batches.slice().reverse()].map((p) => p.id),
   );
   expect((await reopened.history({ item: recovery })).moments.map((p) => p.id)).toEqual([pending.id, start.id]);
   expect((await reopened.history({ cutoff: 501 })).moments.map((p) => p.id)).toEqual([pending.id]);
