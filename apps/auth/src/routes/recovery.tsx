@@ -1,3 +1,4 @@
+import { PasskeyBootstrap } from '../passkey-bootstrap';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -148,6 +149,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const page = advice.state.kind === 'ready' ? advice.state.page : null;
   const [credentials, setCredentials] = useState<{ accountId: string; token: string } | null>(null);
   const [email, setEmail] = useState('');
+  const [recoverPasskey, setRecoverPasskey] = useState(false);
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
@@ -557,9 +559,23 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     );
   }
 
+  if (recoverPasskey)
+    return (
+      <AuthPage heading={m.auth_kit_recovery()}>
+        <PasskeyBootstrap
+          login={recoverySignInHref(continuation, signInNavigation.websiteOrigin)}
+          cancel={() => setRecoverPasskey(false)}
+        />
+      </AuthPage>
+    );
   return (
-    <AuthPage heading={m.auth_recovery_heading()}>
+    <AuthPage heading={m.auth_kit_recovery()}>
       {readAdvice}
+      <p>{m.auth_kit_prefer()}</p>
+      <Button disabled={pending || unknown} onClick={() => setRecoverPasskey(true)}>
+        {m.auth_kit_recover()}
+      </Button>
+      <h2>{m.auth_recovery_heading()}</h2>
       {historical ? <RecoveryHistory summary={attempt.returned} /> : null}
       <form
         ref={form}

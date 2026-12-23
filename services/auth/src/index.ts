@@ -250,6 +250,7 @@ export interface AuthServiceOptions {
   siteActions?: ReadonlyMap<string, { anonymous: boolean; replay?: 'self-account-read' }>;
   recoveryDelivery?: {
     deliver(input: {
+      purpose?: import('./recovery-kit.ts').AccountMail['purpose'];
       deliveryId: string;
       accountId: string;
       email: string;
@@ -367,6 +368,7 @@ export interface AuthService {
     /** One bounded expiry batch per authenticator setup and sign-in challenge. */
     pruneExpiredAuthenticatorArtifacts?(): Promise<number>;
     redriveEmailChanges?(): Promise<number>;
+    redrivePasskeyRecovery?(): Promise<number>;
     /** Bounded deployment disposition only; no coverage or participant acknowledgement. */
     scrubMetadataConfiguration(store: MetadataConfigurationStore): Promise<MetadataScrubPage>;
     /** Bounded maintenance; the host registers and schedules these ports. */
@@ -381,6 +383,13 @@ export interface AuthService {
     trimSessionHistory(accountId: string, batch?: number): Promise<SessionTrim>;
     sessionUpgradePage(after: string, limit?: number): Promise<string[]>;
     signing: SigningControl;
+    sendAccountMail(input: import('./recovery-kit.ts').AccountMail): Promise<void>;
+    provisionPasskey(
+      input: import('./bootstrap-passkey.ts').VerifiedSignup & {
+        authorization: string;
+        sourceRegistrationId: string;
+      },
+    ): Promise<ProvisioningResult>;
     provisionPassword(input: {
       authorization: string;
       email: string;

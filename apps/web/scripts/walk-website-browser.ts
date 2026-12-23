@@ -38,6 +38,7 @@ export async function submitWalkRegistration(
   const form = page.locator('html[data-hydrated] #signup-form');
   await form.locator('#signup-turnstile span').waitFor({ timeout: navigation.timeout });
   if (!localPage(page.url(), stack.issuer, '/signup')) throw new Error('Unexpected registration destination');
+  await form.locator('#signup-switch-method').click();
   await form.locator('input[name="handle"]').fill(reader.handle);
   await form.locator('input[name="email"]').fill(reader.email);
   await form.locator('input[name="password"]').fill(reader.password);

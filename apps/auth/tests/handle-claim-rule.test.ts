@@ -113,6 +113,7 @@ async function open(path: ClaimPage, locale: string): Promise<Page> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.locator('input[name="handle"]').waitFor();
   if (path === '/signup') {
+    await page.locator('#signup-switch-method').click();
     await page.locator('[data-fixture-token="ready"]').waitFor({ state: 'attached' });
     await page.locator('input[type="email"]').fill('claim@example.test');
     await page.locator('#signup-password').fill('claim-password');

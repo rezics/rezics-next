@@ -717,6 +717,7 @@ export function localStackRecoveryDelivery(
 ): NonNullable<import('../src/index.ts').AuthServiceOptions['recoveryDelivery']> {
   return {
     async deliver({ accountId, email, token, url }) {
+      if (email.includes('/') || email.includes('\\')) throw new Error('Invalid mailbox');
       await mkdir(directory, { recursive: true, mode: 0o700 });
       await chmod(directory, 0o700);
       await privateFile(resolve(directory, `${email}.json`), `${JSON.stringify({ accountId, token, url })}\n`);

@@ -1238,7 +1238,7 @@ async function startStack(): Promise<
         }
         if (
           pageOrigin &&
-          ((serviceRequest.method === 'POST' && url.pathname === '/signup') || url.pathname === '/registration-page')
+          ((serviceRequest.method === 'POST' && (url.pathname === '/signup' || url.pathname.startsWith('/signup/passkey/'))) || url.pathname === '/registration-page')
         )
           return signupHandler!(serviceRequest);
         if (

@@ -1,3 +1,4 @@
+import { bootstrapFingerprint } from './recovery-kit.ts';
 import type { BarrierProof, BarrierProofExpectation } from '@rezics/auth-contract';
 export type { BarrierProof, BarrierProofExpectation } from '@rezics/auth-contract';
 import { createHash } from 'node:crypto';
@@ -114,6 +115,36 @@ export function createBarrierProofVerifier({ database }: { database: Pool }) {
           (e[12] as string[]).some((scope) => !target.client_scopes.includes(scope))
         )
           return null;
+      } else if (e[0] === 'passkey-recovery-v1') {
+        if (
+          e.length !== 9 ||
+          !bounded(e[4], 36) ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(e[4]) ||
+          !bounded(e[5], 36) ||
+          e[7] !== 'replace-passkey' ||
+          typeof e[8] !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(e[8]) ||
+          hash(JSON.stringify(['passkey-recovery-source', e[4], e[8]])) !== e[3] ||
+          hash(JSON.stringify(['auth-recovery-v1', expected.accountId, e[3]])) !== expected.operationKey
+        )
+          return null;
+        const source = (
+          await database.query(
+            `SELECT h.effect FROM auth_recovery_hold h JOIN auth_device_policy d USING(account_id)
+           JOIN auth_recovery_kit k USING(account_id) JOIN auth_recovery r USING(account_id)
+           JOIN "user" u ON u.id=h.account_id
+           WHERE h.account_id=$1 AND h.attempt_id=$2::uuid AND h.proof_reference=$3
+             AND h.ready_at<=statement_timestamp() AND h.notice_at IS NOT NULL
+             AND h.challenge_until>statement_timestamp() AND h.expires_at>statement_timestamp()
+             AND h.authn_epoch=$4 AND d.level=h.level AND d.generation=h.generation AND k.key_hash=h.key_hash
+             AND r.proof_hash=$5 AND r.consumed_operation=$6 AND r.consumed_at IS NOT NULL
+             AND r.consumed_verification_id=h.attempt_id::text AND r.authn_epoch=h.authn_epoch AND r.expires_at>=$7
+             AND u."emailVerified"`,
+            [expected.accountId, e[4], reference, expected.previousEpoch, e[3], expected.operationKey, row.expires_at],
+          )
+        ).rows[0];
+        const effect = source?.effect;
+        if (!effect?.approver?.approval || !effect.credential || bootstrapFingerprint(effect) !== e[6]) return null;
       } else {
         if (
           e.length !== 9 ||
@@ -126,7 +157,8 @@ export function createBarrierProofVerifier({ database }: { database: Pool }) {
             `SELECT r.authn_epoch,r.expires_at,r.consumed_verification_id,a.password,a."updatedAt"
           FROM auth_recovery r JOIN account a ON a.id=$4 AND a."userId"=r.account_id AND a."providerId"='credential'
           WHERE r.proof_hash=$1 AND r.account_id=$2 AND r.consumed_operation=$3
-            AND r.consumed_at IS NOT NULL AND r.expires_at>statement_timestamp()`,
+            AND r.consumed_at IS NOT NULL AND r.expires_at>statement_timestamp()
+            AND NOT EXISTS(SELECT 1 FROM auth_device_policy WHERE account_id=r.account_id)`,
             [e[3], expected.accountId, expected.operationKey, e[5]],
           )
         ).rows[0];

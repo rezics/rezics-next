@@ -268,6 +268,7 @@ test(
           expect(await tab.locator('html').getAttribute('lang')).toBe(locale);
           expect(await tab.getByRole('heading').count()).toBeGreaterThan(0);
           if (path === '/signup') {
+            await tab.locator('#signup-switch-method').click();
             const widget = tab.locator('.auth-signup-turnstile > [data-action="signup"]');
             await widget.waitFor({ state: 'attached' });
             expect(await widget.getAttribute('data-language')).toBe(locale);

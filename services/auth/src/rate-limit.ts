@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import type { BetterAuthOptions } from 'better-auth';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 export const attemptStatement = readFileSync(new URL('./rate-limit.sql', import.meta.url), 'utf8');
 const transport = new AsyncLocalStorage<string>();
@@ -106,6 +106,20 @@ export async function pruneAuthAttempts(database: Pool, batch = 1000): Promise<n
 /** The verified recovery account, never its network address, owns this exact
  * counter association. Both writes and the erasure fence share one transaction;
  * the key remains attributable after an Auth secret generation retires. */
+export async function chargeLockedAccountAttempt(
+  connection: PoolClient,
+  accountId: string,
+  key: string,
+  window: number,
+  maximum: number,
+) {
+  await connection.query('INSERT INTO auth_attempt_account(account_id,key) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
+    accountId,
+    key,
+  ]);
+  return connection.query<{ allowed: boolean }>(attemptStatement, [key, window, maximum]);
+}
+
 export async function chargeAccountAttempt(
   database: Pool,
   accountId: string,
@@ -116,11 +130,7 @@ export async function chargeAccountAttempt(
   const connection = await database.connect();
   try {
     await connection.query('BEGIN');
-    await connection.query('INSERT INTO auth_attempt_account(account_id,key) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
-      accountId,
-      key,
-    ]);
-    const result = await connection.query<{ allowed: boolean }>(attemptStatement, [key, window, maximum]);
+    const result = await chargeLockedAccountAttempt(connection, accountId, key, window, maximum);
     await connection.query('COMMIT');
     return result;
   } catch (error) {

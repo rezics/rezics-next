@@ -211,10 +211,13 @@ export function nativeErasureFixtures() {
 export async function nativeFixture(
   options: {
     restartable?: boolean;
+    issuer?: string;
+    turnstile?: import('../../src/turnstile.ts').TurnstileConfiguration;
     openPool?: (url: string) => Promise<Pool>;
     startHost?: (host: Awaited<ReturnType<typeof createAuthHost>>) => Promise<void>;
   } = {},
 ) {
+  const selectedIssuer = options.issuer ?? issuer;
   const resources = nativeFixtureResources();
   let phase = 'Auth test database acquisition';
   try {
@@ -260,10 +263,10 @@ export async function nativeFixture(
     const access = modules.createAccess({
       actions,
       auth: {
-        issuer,
+        issuer: selectedIssuer,
         audience: 'https://native-erasure.api.test',
-        jwksUrl: `${issuer}/.well-known/jwks.json`,
-        fetch: async () => host.service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
+        jwksUrl: `${selectedIssuer}/.well-known/jwks.json`,
+        fetch: async () => host.service.handler(new Request(`${selectedIssuer}/.well-known/jwks.json`)),
       },
     });
     const proofs = createNativeWorkflowProofPorts({ database: proofPool });
@@ -302,7 +305,7 @@ export async function nativeFixture(
       createAuthHost({
         database: pool,
         systemDatabasePool: pool,
-        issuer,
+        issuer: selectedIssuer,
         audience: 'https://native-erasure.api.test',
         secret,
         signing: { activeKid: key.kid, privateKeys: [key] },
@@ -315,6 +318,7 @@ export async function nativeFixture(
             deliveries.push(message);
           },
         },
+        ...(options.turnstile ? { turnstile: options.turnstile } : {}),
         stagingKey,
         executorId: `erasure-${randomUUID()}`,
         maintenanceSchedule: '* * * * * *',
@@ -328,9 +332,9 @@ export async function nativeFixture(
     await host.service.internal.registerClient({ clientId: 'erasure-web', firstParty: true, scopes });
     const call = (path: string, body: unknown, cookie = '') =>
       host.handler(
-        new Request(`${issuer}${path}`, {
+        new Request(`${selectedIssuer}${path}`, {
           method: 'POST',
-          headers: { origin: issuer, 'content-type': 'application/json', cookie },
+          headers: { origin: selectedIssuer, 'content-type': 'application/json', cookie },
           body: JSON.stringify(body),
         }),
       );

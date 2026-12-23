@@ -468,7 +468,7 @@ function mutations(fetch: typeof globalThis.fetch) {
   }) as typeof globalThis.fetch;
 }
 
-async function signup() {
+async function signup(password = true) {
   delete window.turnstile;
   const ui = await mounted();
   const config = { siteKey: 'default-page-key', scriptUrl: source() };
@@ -516,6 +516,7 @@ async function signup() {
   try {
     await router.load();
     await ui.render(createElement(RouterProvider, { router }));
+    if (password) await flush(() => ui.host.querySelector<HTMLButtonElement>('#signup-switch-method')!.click());
     expect(ui.host.querySelector('input[name=handle]'), ui.host.textContent ?? '').not.toBeNull();
     expect(scripts().map((script) => script.src)).toContain(config.scriptUrl);
   } catch (error) {
@@ -557,7 +558,39 @@ async function signup() {
   return { ui, config, query, router, fill, fillAll, input, submit, retry, retryOriginal };
 }
 
-test('mounted default signup recovers a failed script by explicit accessible retry and retains its fields', async () => {
+test('default signup sends no password and waits for email proof before a passkey can be created', async () => {
+  const page = await signup(false);
+  const api = provider();
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  mutations((async (path: string, init: RequestInit) => {
+    calls.push({ path, body: JSON.parse(String(init.body)) });
+    return Response.json({ registration_id: 'r'.repeat(32) });
+  }) as typeof fetch);
+  try {
+    expect(page.ui.host.querySelector('input[type=password]')).toBeNull();
+    await page.fill('handle', 'Reader_1');
+    await page.fill('email', 'reader@example.test');
+    await scriptEvent(scripts().at(-1)!, 'load', api.api);
+    await flush(() => api.widgets[0]!.options.callback('signup-token'));
+    await page.submit();
+    expect(calls).toEqual([
+      {
+        path: '/signup/passkey/start',
+        body: {
+          key: expect.any(String),
+          handle: 'reader_1',
+          email: 'reader@example.test',
+          turnstile_token: 'signup-token',
+        },
+      },
+    ]);
+    expect(page.ui.host.querySelector('input[autocomplete=one-time-code]')).not.toBeNull();
+  } finally {
+    await page.ui.close();
+  }
+});
+
+test('mounted Standard password signup recovers a failed script by explicit accessible retry and retains its fields', async () => {
   const page = await signup();
   const calls: unknown[] = [];
   mutations((async (...args: unknown[]) => {
@@ -593,7 +626,7 @@ test('mounted default signup recovers a failed script by explicit accessible ret
   }
 });
 
-test('mounted default signup preserves the key and original request token, consumes network failures, and excludes duplicate pending submits', async () => {
+test('mounted Standard password signup preserves the key and original request token, consumes network failures, and excludes duplicate pending submits', async () => {
   const page = await signup();
   const api = provider();
   const requests: { path: string; init: RequestInit; body: Record<string, unknown> }[] = [];
@@ -655,7 +688,7 @@ test('mounted default signup preserves the key and original request token, consu
   }
 });
 
-test('mounted default signup refuses invalid passwords before dispatch without consuming verification', async () => {
+test('mounted Standard password signup refuses invalid passwords before dispatch without consuming verification', async () => {
   const page = await signup();
   const api = provider();
   let requests = 0;
@@ -719,7 +752,7 @@ test('repeated explicit failure/retry/retirement keeps one script, one widget an
   );
 });
 
-test('mounted default signup exposes bounded loading and API failure recovery through its real retry control', async () => {
+test('mounted Standard password signup exposes bounded loading and API failure recovery through its real retry control', async () => {
   for (const fault of ['never-load', 'missing-api', 'never-ready', 'ready', 'render'] as const) {
     await withClock(async (clock) => {
       const page = await signup();
@@ -761,7 +794,7 @@ test('mounted default signup exposes bounded loading and API failure recovery th
   }
 });
 
-test('default signup success still sends the original signup and signin protocol and resumes the OIDC query', async () => {
+test('Standard password signup success still sends the original signup and signin protocol and resumes the OIDC query', async () => {
   const page = await signup();
   const api = provider();
   const requests: { path: string; init: RequestInit; body: unknown }[] = [];
@@ -825,7 +858,7 @@ test('default signup success still sends the original signup and signin protocol
   }
 });
 
-test('default signup keeps handle privacy, unsupported rate limits, outages and recovery links while refreshing each failed request', async () => {
+test('Standard password signup keeps handle privacy, unsupported rate limits, outages and recovery links while refreshing each failed request', async () => {
   for (const [status, code] of [
     [409, 'handle_unavailable'],
     [409, 'registration_denied'],
@@ -928,7 +961,7 @@ test('late ready and reset work cannot replace a successor, and source changes r
   });
 });
 
-test('leaving default signup during a pending request prevents late page state and challenge resets', async () => {
+test('leaving Standard password signup during a pending request prevents late page state and challenge resets', async () => {
   const page = await signup();
   const api = provider();
   let release!: () => void;

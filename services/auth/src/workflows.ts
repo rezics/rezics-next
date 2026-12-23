@@ -1,3 +1,5 @@
+import { passkeySignup } from './passkey-signup.ts';
+import type { VerifiedSignup } from './bootstrap-passkey.ts';
 import { registrationAccountId, registrationAcknowledgement } from '@rezics/auth-contract';
 import type {
   AccountWorkflowPorts,
@@ -133,6 +135,7 @@ type Stage = {
   creation_context_version: number;
   creation_scope_digest: Buffer | null;
 };
+type RegistrationCredential = { email: string; password: string } | VerifiedSignup;
 type RegistrationInput = { registrationId: string };
 type RegistrationStartEvent = RegistrationReference | { error: 'handle_unavailable' };
 type RegistrationCredentialEvent = { accountId: string } | { error: 'registration_denied' };
@@ -336,23 +339,19 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       JSON.stringify(scope ? [id, accountId, handle, scope.toString('hex')] : [id, accountId, handle]),
     );
   }
-  function sealCredential(
-    id: string,
-    accountId: string,
-    handle: string,
-    scope: Buffer,
-    input: { email: string; password: string },
-  ) {
+  function sealCredential(id: string, accountId: string, handle: string, scope: Buffer, input: RegistrationCredential) {
     if (
       typeof input.email !== 'string' ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) ||
       input.email.length > 254 ||
-      typeof input.password !== 'string' ||
-      input.password.length < 8 ||
-      input.password.length > 128
+      ('password' in input &&
+        (typeof input.password !== 'string' || input.password.length < 8 || input.password.length > 128))
     )
       denied();
-    const credential = { email: input.email.toLowerCase(), password: input.password };
+    const credential =
+      'bootstrap' in input
+        ? { email: input.email.toLowerCase(), bootstrap: input.bootstrap }
+        : { email: input.email.toLowerCase(), password: input.password };
     const nonce = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, nonce);
     cipher.setAAD(credentialAad(id, accountId, handle, scope));
@@ -645,8 +644,16 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         decipher.setAuthTag(encrypted.subarray(12, 28));
         const clear = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
         try {
-          const credential = JSON.parse(clear.toString('utf8')) as { email: string; password: string };
+          const credential = JSON.parse(clear.toString('utf8')) as RegistrationCredential;
           try {
+            if ('bootstrap' in credential) {
+              if (!publicRegistration || request) denied();
+              return await auth.internal.provisionPasskey({
+                authorization,
+                ...credential,
+                sourceRegistrationId: id,
+              });
+            }
             return await auth.internal.provisionPassword({
               authorization,
               ...credential,
@@ -654,7 +661,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
               sourceRegistrationId: id,
             });
           } catch (error) {
-            if (publicRegistration && isUniqueViolation(error))
+            if (publicRegistration && (isUniqueViolation(error) || ('bootstrap' in credential && isRefusal(error))))
               return { accountId: row.account_id, conflict: 'registration_denied' as const };
             throw error;
           }
@@ -792,9 +799,11 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       if (first !== 'expire' && !(await isExpired(input.registrationId))) {
         const installed = await provision(input.registrationId, undefined, true);
         if ('conflict' in installed) {
-          await finishExpiredRegistration(claim, input.registrationId, row.account_id);
           const deniedEvent = { error: 'registration_denied' as const };
           await DBOS.setEvent('credential', deniedEvent);
+          // Access releases held handles only at the authoritative expiry.
+          await DBOS.recv<string>('activation', { deadlineEpochMS: Date.parse(claim.expiresAt) });
+          await finishExpiredRegistration(claim, input.registrationId, row.account_id);
           return { accountId: row.account_id, error: deniedEvent.error };
         }
         if (!('expired' in installed)) {
@@ -1444,7 +1453,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     if ('error' in result) throw new RegistrationFailure(result.error);
     return result;
   }
-  async function install(input: { registrationId: string; email: string; password: string }) {
+  async function install(input: RegistrationCredential & { registrationId: string }) {
     active();
     const row = await stage(input.registrationId);
     if (row.expired_at || (!row.completed_at && required(row.expires_at).getTime() <= now().getTime())) denied();
@@ -1472,8 +1481,16 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       input,
     );
     const changed = await database.query(
-      'UPDATE auth_registration_stage SET ciphertext=CASE WHEN credential_digest IS NULL THEN $2 ELSE ciphertext END, credential_digest=$3 WHERE registration_id=$1 AND creation_context_version=1 AND creation_scope_digest=$4 AND (credential_digest IS NULL OR credential_digest=$3) RETURNING registration_id',
-      [row.registration_id, ciphertext, digest, row.creation_scope_digest],
+      `WITH admitted AS MATERIALIZED (
+        UPDATE auth_signup_passkey SET consumed=true WHERE registration_id=$1 AND $5
+          AND NOT cancelled AND expires_at>statement_timestamp() RETURNING registration_id
+       )
+       UPDATE auth_registration_stage SET ciphertext=CASE WHEN credential_digest IS NULL THEN $2 ELSE ciphertext END,
+       credential_digest=$3 WHERE registration_id=$1 AND creation_context_version=1 AND creation_scope_digest=$4
+       AND (credential_digest IS NULL OR credential_digest=$3)
+       AND CASE WHEN $5 THEN EXISTS(SELECT 1 FROM admitted)
+                ELSE NOT EXISTS(SELECT 1 FROM auth_signup_passkey WHERE registration_id=$1) END RETURNING registration_id`,
+      [row.registration_id, ciphertext, digest, row.creation_scope_digest, 'bootstrap' in input],
     );
     if (!changed.rowCount) throw new RegistrationFailure('registration_denied');
     const ref = reference(row);
@@ -1494,6 +1511,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     if (result.expired) denied();
     return { accountId: result.accountId };
   }
+  const signup = passkeySignup(database, auth, digestKey, begin, install, activateRegistration);
   async function runOperation(key: string, input: AccountOperation) {
     active();
     input = { ...input, operationKey: requestKey(key) };
@@ -1799,7 +1817,8 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     },
     close,
     beginRegistration: (input: { key: string; handle: string }) => begin(input),
-    installRegistrationCredential: install,
+    installRegistrationCredential: (input: { registrationId: string; email: string; password: string }) =>
+      install(input),
     activateRegistration,
     async register(input: { key: string; handle: string; email: string; password: string }) {
       const ref = await begin(input, input);
@@ -2023,7 +2042,8 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     resumeClientReduction: (key: string) => resumeRequest(workflowId(`client-reduction:${requestKey(key)}`)),
     async handler(request: Request): Promise<Response> {
       const url = new URL(request.url);
-      if (url.pathname !== '/signup' && url.pathname !== '/registration-page') return auth.handler(request);
+      const passkey = url.pathname.startsWith('/signup/passkey/');
+      if (!passkey && url.pathname !== '/signup' && url.pathname !== '/registration-page') return auth.handler(request);
       const response = (value: unknown, status: number) =>
         Response.json(value, { status, headers: { 'cache-control': 'no-store' } });
       if (url.pathname === '/registration-page') {
@@ -2051,6 +2071,8 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         request.method !== 'POST' ||
         url.search ||
         request.headers.get('origin') !== new URL(auth.verifier.issuer).origin ||
+        request.headers.get('sec-fetch-site') === 'cross-site' ||
+        request.headers.has('authorization') ||
         request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json'
       )
         return response({ error: 'registration_denied' }, 400);
@@ -2064,7 +2086,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
             const next = await reader.read();
             if (next.done) break;
             size += next.value.byteLength;
-            if (size > 16384) return response({ error: 'registration_denied' }, 400);
+            if (size > (passkey ? 65536 : 16384)) return response({ error: 'registration_denied' }, 400);
             chunks.push(next.value);
           }
         } finally {
@@ -2076,24 +2098,30 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         } catch {
           return response({ error: 'registration_denied' }, 400);
         }
-        if (
-          !body ||
-          typeof body !== 'object' ||
-          Array.isArray(body) ||
-          Object.keys(body).some((field) => !['key', 'handle', 'email', 'password', 'turnstile_token'].includes(field))
-        )
+        if (!body || typeof body !== 'object' || Array.isArray(body))
           return response({ error: 'registration_denied' }, 400);
         const input = body as Record<string, unknown>;
-        const passwordLimits = await auth.registrationPasswordLimits();
+        if (passkey && url.pathname !== '/signup/passkey/start') {
+          try {
+            return response(await signup.next(url.pathname, input), 200);
+          } catch (error) {
+            if (error instanceof RegistrationFailure) return response({ error: error.code }, 409);
+            return response({ error: 'registration_denied' }, 400);
+          }
+        }
+        const fields = ['key', 'handle', 'email', 'turnstile_token', ...(passkey ? [] : ['password'])];
+        const passwordLimits = passkey ? null : await auth.registrationPasswordLimits();
         if (
-          ['key', 'handle', 'email', 'password', 'turnstile_token'].some((field) => typeof input[field] !== 'string') ||
+          Object.keys(input).length !== fields.length ||
+          fields.some((field) => typeof input[field] !== 'string') ||
           !(input.key as string) ||
           (input.key as string).length > 128 ||
           !isClaimHandle(input.handle) ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email as string) ||
           (input.email as string).length > REGISTRATION_EMAIL_MAX_LENGTH ||
-          (input.password as string).length < passwordLimits.minLength ||
-          (input.password as string).length > passwordLimits.maxLength ||
+          (passwordLimits &&
+            ((input.password as string).length < passwordLimits.minLength ||
+              (input.password as string).length > passwordLimits.maxLength)) ||
           !(input.turnstile_token as string) ||
           (input.turnstile_token as string).length > 4096
         )
@@ -2112,6 +2140,8 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         }
         if (!verified) return response({ error: 'registration_denied' }, 400);
         try {
+          if (passkey)
+            return response(await signup.start(input.key as string, input.handle, input.email as string), 200);
           const ref = await begin(
             { key: input.key as string, handle: input.handle as string },
             { email: input.email as string, password: input.password as string },

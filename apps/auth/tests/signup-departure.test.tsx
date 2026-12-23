@@ -86,6 +86,7 @@ async function setup() {
     expect(token).not.toBe(previous);
   };
   await loadWidget();
+  await flush(() => page.host.querySelector<HTMLButtonElement>('#signup-switch-method')!.click());
   const input = (name: string) => page.host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   const edit = (name: string, value: string) => flush(() => fill(input(name), value));
   const choose = (label: string) =>
@@ -164,7 +165,7 @@ test('empty and whitespace-only details do not warn; Stay preserves invalid inpu
   expect(p.unload()).toBe(true); // Even a whitespace password is private entered data.
   await p.navigate();
   await p.choose('Leave');
-  expect(p.input('password').value).toBe('');
+  expect(p.host.querySelector('input[name=password]')).toBeNull();
   expect(p.unload()).toBe(false);
 });
 test('Stay retains a pending creation and retry key; Leave fences late creation and clears secrets', async () => {
@@ -197,7 +198,7 @@ test('Stay retains a pending creation and retry key; Leave fences late creation 
   expect(p.host.querySelector('input[name="password"]')).toBeNull();
   expect(p.unload()).toBe(false);
   await p.choose('I have reviewed this');
-  expect(p.input('password').value).toBe('');
+  expect(p.host.querySelector('input[name=password]')).toBeNull();
 });
 
 test('a failed registration-page refresh preserves an unresolved attempt without reopening editable fields', async () => {

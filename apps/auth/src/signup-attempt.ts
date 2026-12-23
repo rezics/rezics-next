@@ -201,6 +201,10 @@ export class SignupAttemptController {
     return true;
   }
 
+  passkeyCreated() {
+    if (this.#active && this.#phase.kind === 'draft') this.#set({ kind: 'created' });
+  }
+
   beginSignIn(): boolean {
     if (!this.#active || this.#phase.kind !== 'created') return false;
     this.#set({ kind: 'signing-in' });

@@ -44,7 +44,7 @@ export function createOriginalLifecycleSourceReader({ database }: { database: Po
              FROM auth_registration_stage WHERE registration_id=$4 LIMIT 1) s ON true
            WHERE r.idempotency_key=$1 AND r.account_id=$2 AND r.reservation_id=$3
              AND r.registration_id=$3 AND r.owner_id=r.account_id AND r.credential_id IS NOT NULL
-             AND r.provisioning_kind IN ('password','credentialless') AND octet_length(r.digest)=32
+             AND r.provisioning_kind IN ('password','credentialless','passkey') AND octet_length(r.digest)=32
              AND r.erasure_stage_id=$4 AND s.account_id=r.account_id AND s.reservation_id=r.reservation_id
              AND s.pending_reference IS NOT NULL AND s.activation_key=$5 AND s.expires_at=r.expires_at`,
             [
@@ -117,11 +117,13 @@ export function createOriginalLifecycleSourceReader({ database }: { database: Po
       if (
         !Array.isArray(e) ||
         e.length !== 9 ||
-        e[0] !== 'recovery-v1' ||
+        !(
+          (e[0] === 'recovery-v1' && e[7] === 'set-password') ||
+          (e[0] === 'passkey-recovery-v1' && e[7] === 'replace-passkey' && e[6] === row.credential_fingerprint)
+        ) ||
         e[1] !== input.accountId ||
         e[2] !== row.previous_epoch ||
         e[5] !== row.credential_id ||
-        e[7] !== 'set-password' ||
         e[8] !== row.effect_commitment ||
         !/^[a-f0-9]{64}$/.test(row.effect_commitment) ||
         hash(e) !== row.digest ||

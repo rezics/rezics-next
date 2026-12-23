@@ -1,3 +1,6 @@
+import { passkeyRecovery } from './passkey-recovery.ts';
+import { installBootstrap, type Bootstrap } from './bootstrap-passkey.ts';
+import { accountMail } from './recovery-kit.ts';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
   LAUNCHER_DEVICE_SCOPES,
@@ -280,12 +283,15 @@ function recoveryJson(data: unknown, status = 200): Response {
     throw new RecoveryProjectionError();
   return jsonText(body, status);
 }
-async function bodyOf(request: {
-  headers: { get(name: string): string | null };
-  body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null;
-}): Promise<Record<string, unknown>> {
+async function bodyOf(
+  request: {
+    headers: { get(name: string): string | null };
+    body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null;
+  },
+  limit = 16384,
+): Promise<Record<string, unknown>> {
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') throw new Denied(415);
-  if (Number(request.headers.get('content-length') ?? 0) > 16384) throw new Denied(413);
+  if (Number(request.headers.get('content-length') ?? 0) > limit) throw new Denied(413);
   // Bound the streamed body too; Content-Length is not evidence of its size.
   const reader = request.body?.getReader();
   if (!reader) throw new Denied(400);
@@ -296,7 +302,7 @@ async function bodyOf(request: {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 16384) throw new Denied(413);
+      if (size > limit) throw new Denied(413);
       chunks.push(value);
     }
   } finally {
@@ -407,6 +413,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     async (connection, reset) => {
       const owner = await lockEmailChangeOwner(connection, reset.accountId);
       if (!owner || owner.email !== reset.email || owner.emailChangeApplying) throw new Denied();
+      await requireStandardRecovery(connection, reset.accountId);
       const current = await recoveryAccount(reset.accountId);
       if (current.authnEpoch !== reset.epoch) throw new Denied();
     },
@@ -1562,6 +1569,40 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       account.authnEpoch <= 2147483647
     );
   }
+  const recovery = passkeyRecovery(options, {
+    human: humanProof,
+    recoveryAccount,
+    publish: publishBarrier,
+    apply: applyBarrier,
+    async authorize(id, epoch, reference, key) {
+      if (!trustedAccess.authorizeRecovery || !trustedAccess.completeRecovery) throw new Denied();
+      if (
+        !(await barrierProofs.verify(reference, {
+          accountId: id,
+          purpose: 'recovery',
+          previousEpoch: epoch,
+          operationKey: key,
+        }))
+      )
+        throw new Denied();
+      const receipt = await trustedAccess.authorizeRecovery({
+        accountId: id,
+        proofEpoch: epoch,
+        proofReference: reference,
+        operationKey: key,
+      });
+      invalidation(receipt, id, epoch);
+      await confirmReceipt(receipt, 'recovery', key);
+      const current = await recoveryAccount(id);
+      if (!current.fenced || current.authnEpoch !== receipt.minimumAuthnEpoch || current.authnEpoch !== epoch + 1)
+        throw new Denied();
+      return receipt;
+    },
+  });
+  async function requireStandardRecovery(connection: Pick<PoolClient, 'query'>, id: string) {
+    if ((await connection.query('SELECT 1 FROM auth_device_policy WHERE account_id=$1', [id])).rowCount)
+      throw new Denied();
+  }
   async function deliverRecovery({ email, continuation }: ReturnType<typeof recoveryStartRequest>) {
     const found = await database.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [email]);
     const accountId = found.rows[0]?.id;
@@ -1574,6 +1615,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       return;
     const account = await trustedAccess.readRecoveryAccount(accountId);
     if (!recoverableHuman(account, accountId)) return;
+    await requireStandardRecovery(database, accountId);
     // Admit the account before minting a proof, so a cooled-down start stores nothing.
     const key = createHmac('sha256', options.secret)
       .update(JSON.stringify(['auth-recovery-mail-v1', accountId]))
@@ -1965,6 +2007,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     receipt: ProvisioningReceiptMetadata | undefined;
     email: string | null;
     hash: string | null;
+    bootstrap?: Bootstrap;
     digest: Buffer;
   }): Promise<ProvisioningResult> {
     const { account, receipt, receiptKey } = input;
@@ -2046,15 +2089,17 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       } else {
         // These are the installed Better Auth owner and credential models, not a
         // second credential registry. Their receipt commits in this same transaction.
-        await connection.query(
-          'INSERT INTO "user" (id,name,email,"emailVerified",image) VALUES ($1,\'\',$2,false,NULL)',
-          [account.accountId, input.email],
-        );
+        await connection.query('INSERT INTO "user" (id,name,email,"emailVerified",image) VALUES ($1,\'\',$2,$3,NULL)', [
+          account.accountId,
+          input.email,
+          !!input.bootstrap,
+        ]);
         const credentialId = randomUUID();
         await connection.query(
           'INSERT INTO account (id,"accountId","providerId","userId",password,"updatedAt") VALUES ($1,$2,\'credential\',$2,$3,CURRENT_TIMESTAMP)',
           [credentialId, account.accountId, input.hash],
         );
+        if (input.bootstrap) await installBootstrap(connection, account.accountId, input.bootstrap, 'registration');
         if (creationStage) {
           // The party guard binds receipt registration/reservation/expiry to the locked stage reservation.
           // A stub or Access approval without a receipt still copies that identity; nulls are refused.
@@ -2084,7 +2129,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               receipt?.expiresAt ?? creationStage.expires_at,
               account.accountId,
               credentialId,
-              input.hash === null ? 'credentialless' : 'password',
+              input.bootstrap ? 'passkey' : input.hash === null ? 'credentialless' : 'password',
               creationStage.registration_id,
               creationStage.creation_scope_digest,
             ],
@@ -2376,6 +2421,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         );
       },
       pruneExpiredAuthenticatorArtifacts: () => authenticator.pruneExpiredArtifacts(database),
+      redrivePasskeyRecovery: recovery.maintain,
       pruneExpiredVerifications: () => pruneExpiredVerifications(database),
       ...(emailChange
         ? {
@@ -2408,6 +2454,33 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       trimSessionHistory: (accountId, batch) => trimSessionHistory(database, accountId, batch),
       sessionUpgradePage: (after, limit) => sessionUpgradePage(database, after, limit),
       signing: signer.control,
+      sendAccountMail: (input) => accountMail(options, input),
+      async provisionPasskey(input) {
+        const { account, receipt } = await pendingProvisioning(input.authorization);
+        if (account.automated || !input.sourceRegistrationId) throw new Denied();
+        const digest = createHmac('sha256', options.secret)
+          .update(
+            JSON.stringify([
+              'auth-passkey-provisioning-v1',
+              account.accountId,
+              input.email,
+              input.bootstrap,
+              receiptBinding(receipt),
+            ]),
+          )
+          .digest();
+        return commitProvisioning({
+          authorization: input.authorization,
+          receiptKey: `registration:${input.sourceRegistrationId}`,
+          sourceRegistrationId: input.sourceRegistrationId,
+          account,
+          receipt,
+          email: input.email,
+          hash: null,
+          bootstrap: input.bootstrap,
+          digest,
+        });
+      },
       async provisionPassword(input) {
         const { account, receipt } = await pendingProvisioning(input.authorization);
         if (
@@ -3189,6 +3262,22 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       };
       const deadline = Date.now() + 3000;
       try {
+        if (url.pathname.startsWith('/recovery/passkey/')) {
+          if (
+            request.method !== 'POST' ||
+            url.search ||
+            request.headers.has('authorization') ||
+            request.headers.get('origin') !== options.issuer ||
+            request.headers.get('sec-fetch-site') === 'cross-site'
+          )
+            throw new Denied(403);
+          const body = await bodyOf(request, 65536);
+          try {
+            return respond(await recovery.handle(url.pathname, request.headers, body));
+          } catch {
+            return respond({ error: 'recovery_unavailable' }, 400);
+          }
+        }
         if (url.pathname === '/platform-admin')
           return platformAdminRequest(service, trustedAccess.platformAdmin, request, deadline);
         if (url.pathname.startsWith('/connect/') || url.pathname === '/developer/apps') {
@@ -3760,6 +3849,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           )
             throw new Denied(400);
           const account = await recoveryAccount(accountId);
+          await requireStandardRecovery(database, accountId);
           const sourceHash = proofHash(token);
           const operationKey = digestOf(['auth-recovery-v1', accountId, sourceHash]);
           const effectCommitment = createHmac('sha256', options.secret)
@@ -3796,6 +3886,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             await connection.query('BEGIN');
             const owner = await lockEmailChangeOwner(connection, accountId);
             if (!owner) throw new Denied();
+            await requireStandardRecovery(connection, accountId);
             const source = (
               await connection.query<{
                 authn_epoch: number;
@@ -3885,6 +3976,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             await mutation.query('BEGIN');
             // An earlier exact recovery receipt may settle under the same owner lock as email apply.
             if (!(await lockEmailChangeOwner(mutation, accountId))) throw new Denied();
+            await requireStandardRecovery(mutation, accountId);
             const current = (
               await mutation.query(
                 'SELECT password,"updatedAt","userId","accountId","providerId" FROM account WHERE id=$1 FOR UPDATE',

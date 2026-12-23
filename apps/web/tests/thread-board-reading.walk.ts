@@ -298,6 +298,7 @@ async function signUp(page: Page, web: string, issuer: string): Promise<{ handle
     .locator('html[data-hydrated]')
     .waitFor({ state: 'attached', timeout: 60_000 })
     .catch(() => undefined);
+  await page.locator('#signup-switch-method').click();
   const handleField = page.locator('#signup-handle');
   if ((await handleField.count()) > 0) await handleField.fill(handle);
   else

@@ -113,6 +113,7 @@ async function setup() {
 
   const input = (name: string) => page.host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   const ready = async () => {
+    await flush(() => page.host.querySelector<HTMLButtonElement>('#signup-switch-method')!.click());
     await flush(() => fill(input('handle'), 'Reader_1'));
     await flush(() => fill(input('email'), 'reader@example.test'));
     await flush(() => fill(input('password'), 'private-password'));
@@ -182,6 +183,7 @@ test('persisted return keeps only an unknown outcome, fences late creation, and 
   expect(p.host.querySelector('form')).not.toBeNull();
   expect(p.host.textContent).toContain('This is a new registration');
   await p.loadWidget();
+  await flush(() => p.host.querySelector<HTMLButtonElement>('#signup-switch-method')!.click());
   await flush(() => fill(p.input('handle'), 'Reader_2'));
   await flush(() => fill(p.input('email'), 'reader2@example.test'));
   await flush(() => fill(p.input('password'), 'another-private-password'));

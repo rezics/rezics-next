@@ -79,6 +79,8 @@ const nativePrefixes = [
   '/email-change/',
   '/authenticator/',
   '/passkeys/',
+  '/signup/passkey/',
+  '/recovery/passkey/',
   '/api/',
   '/oauth2/',
 ];

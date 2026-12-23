@@ -45,6 +45,7 @@ export function registerAuthMaintenance(
   const sweepExpiredVerifications = step('sweepExpiredVerifications', () => auth.internal.pruneExpiredVerifications());
   const nativeErasure = step('nativeErasure', redrive);
   const emailChanges = step('emailChanges', () => auth.internal.redriveEmailChanges?.() ?? Promise.resolve(0));
+  const recovery = step('passkeyRecovery', () => auth.internal.redrivePasskeyRecovery?.() ?? Promise.resolve(0));
   const authenticator = step(
     'authenticator',
     () => auth.internal.pruneExpiredAuthenticatorArtifacts?.() ?? Promise.resolve(0),
@@ -69,6 +70,7 @@ export function registerAuthMaintenance(
       await sharedCopies();
       await emailChanges();
       await authenticator();
+      await recovery();
     },
     { name: 'auth.maintenance.tick' },
   );
