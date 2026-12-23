@@ -1,3 +1,4 @@
+import { sensitiveAction } from './device-approval';
 import { securityJsonStringBytes, securityResponseLimits } from '@rezics/auth-contract';
 import { createServerFn } from '@tanstack/react-start';
 import { readJsonBounded } from './private-auth-json';
@@ -270,9 +271,22 @@ export async function performEmailChange(
   request: EmailChangeRequest,
   signal: AbortSignal,
   source?: EmailChangeTransport,
+  protectedAccount = false,
 ): Promise<EmailChangeResult> {
+  let headers: Record<string, string> = {};
+  if (protectedAccount && !source && (request.action === 'start' || request.action === 'apply')) {
+    try {
+      headers = await sensitiveAction(
+        request.accountId,
+        'email-' + request.action,
+        request.action === 'start' ? request.newEmail : request.operationId,
+      );
+    } catch {
+      return { kind: 'denied' };
+    }
+  }
   const dispatch = (requestSignal: AbortSignal) =>
-    source ? source(request, requestSignal) : requestEmailChange({ data: request, signal: requestSignal });
+    source ? source(request, requestSignal) : requestEmailChange({ data: request, signal: requestSignal, headers });
   const receive = (value: unknown) => receivePageReply(value, request);
   if (request.action !== 'status') return waitForSecurityReply(dispatch, receive, signal);
   try {

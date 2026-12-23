@@ -673,6 +673,7 @@
         "@better-fetch/fetch": "1.3.3",
         "@dbos-inc/dbos-sdk": "5.8.0",
         "@rezics/auth-contract": "workspace:*",
+        "@simplewebauthn/server": "13.3.3",
         "better-auth": "1.8.0-beta.3",
         "better-call": "1.4.4",
         "jose": "6.3.1",

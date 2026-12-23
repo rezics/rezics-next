@@ -1,3 +1,5 @@
+import { sensitiveAction } from './device-approval';
+import { registrationDigest } from './installation';
 import { observeLogin, loginResultPhase, type LoginPhaseObserver } from './login-return';
 import {
   browserSupportsWebAuthn,
@@ -113,7 +115,7 @@ export async function signInWithPasskey({
           ? accountOperationProfile(operation)
           : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
   observe('dispatched');
-  const result = signInResult(await submitSignIn('/signin/passkey', { response, ...profile }, profile));
+  const result = signInResult(await submitSignIn('/signin/passkey', { response, ...profile }, profile, isCurrent));
   observe(loginResultPhase(result));
   return result;
 }
@@ -191,6 +193,7 @@ async function postCreated(
   body: unknown,
   caller?: AbortSignal,
   dispatch?: () => void,
+  headers?: Record<string, string>,
 ): Promise<AuthPostResult<PasskeyEnrollmentCreated> | UnknownRegistration | PreDispatchCancellation> {
   if (caller?.aborted) return { ok: false, reason: 'cancelled' };
   const controller = new AbortController();
@@ -207,7 +210,7 @@ async function postCreated(
   });
   try {
     // The race also ends a transport that ignores abort, through body completion.
-    return await Promise.race([sendCreated(path, body, controller.signal, dispatch), stopped]);
+    return await Promise.race([sendCreated(path, body, controller.signal, dispatch, headers), stopped]);
   } finally {
     clearTimeout(timer);
     caller?.removeEventListener('abort', cancel);
@@ -219,6 +222,7 @@ async function sendCreated(
   body: unknown,
   signal: AbortSignal,
   dispatch?: () => void,
+  headers?: Record<string, string>,
 ): Promise<AuthPostResult<PasskeyEnrollmentCreated> | UnknownRegistration | PreDispatchCancellation> {
   let dispatched = false;
   try {
@@ -231,7 +235,7 @@ async function sendCreated(
       redirect: 'error',
       cache: 'no-store',
       signal,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
     });
     const value = await readJsonBounded(
@@ -284,6 +288,7 @@ export async function addPasskey(
   name: string,
   signal?: AbortSignal,
   onPhase?: PasskeyAddPhaseCallback,
+  protectedAccount?: string,
 ): Promise<PasskeyAddResult> {
   const observe = (phase: PasskeyAddPhase) => observePasskeyAdd(onPhase, phase);
   if (signal?.aborted) {
@@ -321,11 +326,25 @@ export async function addPasskey(
     return { ok: false, reason: 'cancelled' };
   }
   const chosen = name.trim() || defaultPasskeyName();
+  let headers: Record<string, string> = {};
+  if (protectedAccount) {
+    try {
+      headers = await sensitiveAction(
+        protectedAccount,
+        'add-passkey',
+        await registrationDigest([response, chosen?.trim() ?? null]),
+      );
+    } catch {
+      observe('cancelled');
+      return { ok: false, reason: 'cancelled' };
+    }
+  }
   const created = await postCreated(
     '/passkeys/register',
     chosen ? { response, name: chosen } : { response },
     signal,
     () => observe('registration-dispatched'),
+    headers,
   );
   if ('reason' in created) {
     observe(created.reason === 'unknown' ? 'unknown' : 'cancelled');

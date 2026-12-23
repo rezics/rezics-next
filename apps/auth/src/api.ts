@@ -19,6 +19,7 @@ export async function authPostBounded(
   body: unknown,
   maxBytes: number,
   caller?: AbortSignal,
+  confirmation?: { 'x-device-confirmation'?: string },
 ): Promise<BoundedAuthPostResult> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,7 +39,11 @@ export async function authPostBounded(
     }, AUTH_POST_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([postBounded(path, body, maxBytes, controller.signal), deadline, cancelled]);
+    return await Promise.race([
+      postBounded(path, body, maxBytes, controller.signal, confirmation),
+      deadline,
+      cancelled,
+    ]);
   } finally {
     clearTimeout(timer);
     caller?.removeEventListener('abort', cancel);
@@ -109,6 +114,7 @@ async function postBounded(
   body: unknown,
   maxBytes: number,
   signal: AbortSignal,
+  confirmation?: { 'x-device-confirmation'?: string },
 ): Promise<BoundedAuthPostResult> {
   try {
     const response = await fetch(path, {
@@ -116,7 +122,7 @@ async function postBounded(
       credentials: 'same-origin',
       redirect: 'error',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...confirmation },
       body: JSON.stringify(body),
       signal,
     });

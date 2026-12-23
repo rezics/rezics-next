@@ -1,3 +1,5 @@
+import { DeviceSettings } from './device-settings';
+import { sensitiveAction } from './device-approval';
 import { PasskeyRenameView, type PasskeyRenameLease } from './passkey-rename-view';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -207,6 +209,8 @@ function SecurityPageView({
   const [loadState, setLoadState] = useState<LoadState>('loading');
   useSecurityEntry(loadState === 'ready');
   const [accountId, setAccountId] = useState('');
+  const [protectedOwner, setProtectedOwner] = useState('');
+  const protectedAccount = !!accountId && protectedOwner === accountId;
   const [page, setPage] = useState<SecurityPageEnvelope | null>(null);
   const [sessions, setSessions] = useState<SecuritySession[]>([]);
   const [loadMessage, setLoadMessage] = useState('');
@@ -861,8 +865,19 @@ function SecurityPageView({
     setSessionError('');
     setPasskeyNotice('');
     setPasskeyError('');
+    let headers: Record<string, string> = {};
+    if (!securitySource && protectedAccount && target.kind === 'passkey') {
+      try {
+        headers = await sensitiveAction(target.accountId, 'remove-passkey', target.id);
+      } catch {
+        if (activeOperation.current === dispatch) finishAction(target, { kind: 'denied' }, current);
+        return;
+      }
+      if (activeOperation.current !== dispatch || activeAccount.current !== target.accountId) return;
+    }
     const result = await waitForSecurityAction(
-      (signal) => (securitySource ? securitySource.act(target, signal) : performSecurityAction(target, signal)),
+      (signal) =>
+        securitySource ? securitySource.act(target, signal) : performSecurityAction(target, signal, headers),
       lifetime.current.signal,
     );
     if (
@@ -1178,9 +1193,14 @@ function SecurityPageView({
     setPasskeyNotice('');
     setPasskeyError('');
     const generation = authorityGeneration.current;
-    const result = await addPasskey(passkeyName, lifetime.current.signal, (phase) => {
-      if (enrollmentController.current.observe(attemptId, phase)) syncEnrollment();
-    });
+    const result = await addPasskey(
+      passkeyName,
+      lifetime.current.signal,
+      (phase) => {
+        if (enrollmentController.current.observe(attemptId, phase)) syncEnrollment();
+      },
+      protectedAccount ? owner : undefined,
+    );
     if (authorityGeneration.current !== generation) return;
     if (activeAccount.current !== owner) return;
     const held = activeOperation.current as SecurityOperation | null;
@@ -1359,11 +1379,12 @@ function SecurityPageView({
     />
   ) : null;
   const showPasswordForm =
-    !passwordReturnHistory ||
-    (passwordReturnAcknowledged &&
-      loadState === 'ready' &&
-      Boolean(activeAccount.current) &&
-      canAct(currentPasswordAdvice.current));
+    !protectedAccount &&
+    (!passwordReturnHistory ||
+      (passwordReturnAcknowledged &&
+        loadState === 'ready' &&
+        Boolean(activeAccount.current) &&
+        canAct(currentPasswordAdvice.current)));
 
   useLayoutEffect(() => {
     if (passwordReturnHistory && passwordReturnAcknowledged) passwordInput.current?.focus();
@@ -1461,7 +1482,7 @@ function SecurityPageView({
     operation.target.id === id;
   const orderedSessions = [...sessions].sort((left, right) => Number(right.current) - Number(left.current));
   const showEmail = !initial || Boolean(securitySource?.emailChange);
-  const showAuthenticator = !initial || Boolean(securitySource?.authenticator);
+  const showAuthenticator = !protectedAccount && (!initial || Boolean(securitySource?.authenticator));
 
   return (
     <>
@@ -1558,8 +1579,17 @@ function SecurityPageView({
                   passkeys={passkeysLoad.kind !== 'hidden'}
                 />
               ) : null}
+              {page && !initial ? (
+                <DeviceSettings
+                  key={page.viewer.session_id}
+                  accountId={accountId}
+                  disabled={operationBlocked}
+                  onProtectedOwner={setProtectedOwner}
+                />
+              ) : null}
               {page && showEmail ? (
                 <SecurityEmailChangeView
+                  protectedAccount={protectedAccount}
                   key={`email-change:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
                   target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
                   disabled={operationBlocked}

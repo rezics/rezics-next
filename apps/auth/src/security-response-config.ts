@@ -111,6 +111,10 @@ export const readSecurityIssuerResponse = createServerOnlyFn(
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           Accept: 'application/json',
           Origin: callerOrigin,
+          ...(request.headers.has('x-device-confirmation') &&
+          ['/passkeys/remove', '/email-change/start', '/email-change/apply'].includes(path)
+            ? { 'x-device-confirmation': request.headers.get('x-device-confirmation')! }
+            : {}),
           Cookie: request.headers.get('cookie') ?? '',
         },
         redirect: 'manual',

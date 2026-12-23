@@ -69,6 +69,18 @@ import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import { deviceAuthorization } from './device-authorization.ts';
 import type { DeviceTokens } from './device-grants.ts';
 import { createAuthenticatorStore } from './authenticator.ts';
+import {
+  actionProof,
+  consumeConfirmation,
+  loginRequest,
+  owner as deviceOwner,
+  policy,
+  readAttempt,
+  startLogin,
+  type LoginProof,
+} from './device-approval.ts';
+import { distinctKey } from './installation.ts';
+import { changeProtection, deviceStatus } from './device-settings.ts';
 import { securityInventory, type SecurityInventoryInput } from './security-inventory.ts';
 import { securityActivity, reviewSecurityActivity, securityActivityPending } from './security-activity.ts';
 import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
@@ -180,6 +192,8 @@ interface Binding {
   method?: 'pwd' | 'pop' | 'private_key_jwt' | 'operator' | 'pwd otp mfa' | 'pop otp mfa';
   primaryAttempt?: { connection: PoolClient; previousId: string | null; deadline: number };
   challenge?: string;
+  installation?: LoginProof;
+  pendingLogin?: Awaited<ReturnType<typeof startLogin>>;
   authenticatorFailure?: AuthenticatorDenied;
   subjectId?: string;
   epoch?: number;
@@ -280,12 +294,15 @@ function recoveryJson(data: unknown, status = 200): Response {
     throw new RecoveryProjectionError();
   return jsonText(body, status);
 }
-async function bodyOf(request: {
-  headers: { get(name: string): string | null };
-  body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null;
-}): Promise<Record<string, unknown>> {
+async function bodyOf(
+  request: {
+    headers: { get(name: string): string | null };
+    body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null;
+  },
+  limit = 16384,
+): Promise<Record<string, unknown>> {
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') throw new Denied(415);
-  if (Number(request.headers.get('content-length') ?? 0) > 16384) throw new Denied(413);
+  if (Number(request.headers.get('content-length') ?? 0) > limit) throw new Denied(413);
   // Bound the streamed body too; Content-Length is not evidence of its size.
   const reader = request.body?.getReader();
   if (!reader) throw new Denied(400);
@@ -296,7 +313,7 @@ async function bodyOf(request: {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 16384) throw new Denied(413);
+      if (size > limit) throw new Denied(413);
       chunks.push(value);
     }
   } finally {
@@ -558,6 +575,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     // Commit the provider's primary challenge consumption on an ordinary refusal.
     if (attempt.refusal) return json({ error: 'account_suspended', code: attempt.refusal.body?.code }, 403);
     if (attempt.authenticatorFailure) return authenticatorRefusal(attempt.authenticatorFailure);
+    if (attempt.pendingLogin) return json(attempt.pendingLogin, 202);
     if (attempt.challenge) return json({ status: 'second_factor_required', challenge_id: attempt.challenge }, 202);
     return project(response);
   }
@@ -804,6 +822,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               await runWithTransaction(ctx.context.adapter, async () => {
                 const session = await ctx.context.internalAdapter.createSession(user.id);
                 if (!session) throw new APIError('UNAUTHORIZED');
+                if (selected.installation) {
+                  await database.query(
+                    'INSERT INTO auth_installation_session(session_id,installation_id,temporary) VALUES($1,$2,$3)',
+                    [session.id, selected.installation.id, selected.installation.temporary],
+                  );
+                }
                 if (selected.opening) {
                   await database.query(
                     'INSERT INTO auth_session_opening (session_id, subject_account_id, acting_human_id, operator_account_id, receipt_id) VALUES ($1,$2,$3,$4,$5)',
@@ -817,7 +841,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                   );
                   await recordOpeningConsent(user.id, selected);
                 }
-                await setSessionCookie(ctx, { session, user });
+                await setSessionCookie(ctx, { session, user }, selected.installation?.temporary);
               });
               return ctx.json({ success: true });
             }),
@@ -836,7 +860,6 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               if (!selected) throw new APIError('UNAUTHORIZED', { message: 'Trusted session establishment required' });
               try {
                 const account = await activeActor(session.userId, false, !selected.opening);
-                await allowed(account.accountId, selected);
                 if (
                   (selected.emailAdmission && (!selected.subjectId || selected.epoch === undefined)) ||
                   (selected.subjectId && selected.subjectId !== session.userId) ||
@@ -851,12 +874,34 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 )
                   throw new Denied();
                 // A device exchange carries a verified source session, rather than a new primary ceremony.
-                if (!selected.deviceEvidence && (method === 'pwd' || method === 'pop')) {
+                if (!selected.deviceEvidence && !selected.installation && !selected.opening) {
                   const attempt = selected.primaryAttempt;
                   if (attempt) {
                     const owner = await lockEmailChangeOwner(attempt.connection, account.accountId);
                     if (!owner || owner.emailChangeApplying) throw new Denied();
                   }
+                  const current = await policy(database, account.accountId);
+                  if (current) {
+                    if (method !== 'pop' || !attempt) throw new Denied();
+                    selected.pendingLogin = await startLogin(
+                      attempt.connection,
+                      options.issuer,
+                      {
+                        accountId: account.accountId,
+                        clientId: selected.clientId,
+                        scopes: selected.scopes,
+                        epoch: account.authnEpoch,
+                        sessionId: attempt.previousId,
+                      },
+                      current,
+                      securityDisplay(session.userAgent, securityResponseLimits.userAgent) || 'Browser',
+                    );
+                    throw new APIError('UNAUTHORIZED');
+                  }
+                }
+                await allowed(account.accountId, selected);
+                if (!selected.deviceEvidence && !selected.installation && (method === 'pwd' || method === 'pop')) {
+                  const attempt = selected.primaryAttempt;
                   const factor = await authenticator.status(database, account.accountId);
                   if (factor) {
                     if (!attempt) throw new Denied();
@@ -885,6 +930,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 return {
                   data: {
                     ...session,
+                    ...(selected.installation?.temporary ? { expiresAt: new Date(Date.now() + 600000) } : {}),
                     userAgent: securityDisplay(session.userAgent, securityResponseLimits.userAgent),
                     clientId: selected.clientId,
                     grantedScope: selected.scopes.join(' '),
@@ -1031,6 +1077,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           [source.id, accountId, epoch, authTime, methods, source.proof.client_id, source.proof.scope.join(' ')],
         );
         if (!current.rowCount) throw new Denied();
+        const installation = (
+          await database.query<{ installation_id: string; temporary: boolean }>(
+            'SELECT installation_id,temporary FROM auth_installation_session WHERE session_id=$1',
+            [source.id],
+          )
+        ).rows[0];
+        if (installation?.temporary || (!installation && (await policy(database, accountId)))) throw new Denied();
         await consume();
         const expiresAt = new Date((Math.floor(Date.now() / 1000) + lifetime) * 1000);
         const session = await sessionBinding(
@@ -1038,6 +1091,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           () => ctx.internalAdapter.createSession(accountId, false, { expiresAt, userAgent: 'REZICS Launcher' }, true),
         );
         if (!session) throw new Denied();
+        if (installation)
+          await database.query(
+            'INSERT INTO auth_installation_session(session_id,installation_id,temporary) VALUES($1,$2,false)',
+            [session.id, installation.installation_id],
+          );
         return establish(session.id);
       }),
     );
@@ -1342,9 +1400,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       if (!options.emailChangeDelivery) throw new Denied(503);
       const newEmail = normalizeEmailChangeAddress(text(body.new_email).trim());
       if (!newEmail) throw new Denied(400);
-      const started = await withEmailChangeReview(headers, reviewed, (human, connection) =>
-        emailChanges.start({ ...selectedOperation, fromEpoch: human.authn_epoch, newEmail }, connection),
-      );
+      const started = await withEmailChangeReview(headers, reviewed, async (human, connection) => {
+        await consumeConfirmation(connection, sessionId, accountId, 'email-start', body.new_email, headers);
+        return emailChanges.start({ ...selectedOperation, fromEpoch: human.authn_epoch, newEmail }, connection);
+      });
       if (!started) throw new Denied(409);
       if (!(await emailChange.sendChallenges(started.attempt, started.challenges))) throw new Denied(503);
       return json(emailChangeReply(started.attempt));
@@ -1365,8 +1424,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (!options.emailChangeDelivery && !continuation && exact?.state !== 'complete') throw new Denied(503);
     const prepared =
       continuation ??
-      (await withEmailChangeReview(headers, reviewed, (human, connection) =>
-        exact?.state === 'complete' && exact.appliedEpoch === human.authn_epoch
+      (await withEmailChangeReview(headers, reviewed, async (human, connection) => {
+        await consumeConfirmation(connection, sessionId, accountId, 'email-apply', operationId, headers);
+        return exact?.state === 'complete' && exact.appliedEpoch === human.authn_epoch
           ? Promise.resolve(exact)
           : emailChanges.prepareApply(
               {
@@ -1389,8 +1449,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 },
               },
               connection,
-            ),
-      ));
+            );
+      }));
     if (!prepared) throw new Denied(409);
     const finished = await emailChange.finish(prepared);
     if (!finished) throw new Denied(409);
@@ -1749,6 +1809,90 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return response;
   }
 
+  async function installationRequest(headers: Headers, body: Record<string, unknown>, deadline: number) {
+    if (headers.has('authorization')) throw new Denied(403);
+    const issuer = options.issuer;
+    const op = text(body.op);
+    if (['review', 'decide', 'prove', 'request', 'finish', 'cancel'].includes(op)) {
+      const previous = await presentedSession(headers);
+      const pending = await readAttempt(database, body, issuer);
+      return nativeAuthenticatorTransaction(pending.client_id, async (connection) => {
+        const held = await lockEmailChangeOwner(connection, pending.account_id);
+        if (!held || held.emailChangeApplying) throw new Denied();
+        const row = await readAttempt(connection, body, issuer, true);
+        if (row.account_id !== pending.account_id || (await activeActor(row.account_id)).authnEpoch !== row.authn_epoch)
+          throw new Denied();
+        return loginRequest(
+          connection,
+          issuer,
+          body,
+          row,
+          previous?.session.id ?? null,
+          json,
+          async (challenge, installation) => {
+            if (previous && !(await lockAuthenticatorSession(connection, previous.session.id))) throw new Denied();
+            const result = await establish(
+              {
+                clientId: challenge.client_id,
+                scopes: challenge.scopes,
+                subjectId: challenge.account_id,
+                epoch: challenge.authn_epoch,
+                method: 'pop',
+                installation,
+              },
+              headers,
+            );
+            if (previous) await (await getContext()).internalAdapter.deleteSession(previous.session.token);
+            return result;
+          },
+        );
+      });
+    }
+    const initial = await humanProof(headers);
+    const sessionId = proofSources.get(initial)!.id;
+    if (initial.account_id !== text(body.account_id) || !isInteractiveAuthenticationMethods(initial.amr))
+      throw new Denied();
+    return nativeAuthenticatorTransaction(initial.client_id, async (connection) => {
+      const held = await lockEmailChangeOwner(connection, initial.account_id);
+      if (!held || held.emailChangeApplying || !(await lockAuthenticatorSession(connection, sessionId)))
+        throw new Denied();
+      const human = await humanProof(headers);
+      if (proofSources.get(human)?.id !== sessionId || human.account_id !== initial.account_id) throw new Denied();
+      const source = { human, sessionId };
+      if (op === 'confirm-options' || op === 'confirm') {
+        freshAuthentication(human);
+        return json(await actionProof(connection, issuer, source, body));
+      }
+      const canManage =
+        interactiveSecuritySession(human) &&
+        human.amr[0] === 'pop' &&
+        trustedNowSeconds() - human.auth_time <= securityFreshAuthenticationSeconds &&
+        !!(await trustedAccess.authenticator?.manage(human, deadline));
+      if (op === 'status') return json(await deviceStatus(connection, source, canManage));
+      if (!canManage) throw new StepUpRequired();
+      if (op === 'promotion-options') {
+        const current = await policy(connection, human.account_id);
+        if (!current) throw new Denied();
+        return json(
+          await startLogin(
+            connection,
+            issuer,
+            deviceOwner(source),
+            current,
+            securityDisplay(headers.get('user-agent'), securityResponseLimits.userAgent) || 'Browser',
+            true,
+          ),
+        );
+      }
+      return json(
+        await changeProtection(connection, issuer, headers, source, body, async () => {
+          await website.invalidateReviewedSession(sessionId, human.account_id, human.authn_epoch);
+          if ((await activeActor(human.account_id)).authnEpoch !== human.authn_epoch + 1) throw new Denied();
+        }),
+      );
+    });
+  }
+
   async function completeAuthenticatorSignIn(headers: Headers, body: Record<string, unknown>, deadline: number) {
     fields(body, ['challenge_id', 'method', 'code']);
     const challengeId = text(body.challenge_id);
@@ -1836,6 +1980,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const accountId = initial.account_id;
     const sessionId = proofSources.get(initial)!.id;
     const epoch = initial.authn_epoch;
+    if (await policy(database, accountId)) throw new Denied(403);
     await requireAuthenticatorGrant(accountId, epoch, deadline);
     if (!hasSecurityScope) return json({ account_id: accountId, session_id: sessionId, step_up_required: true });
     if (!(await trustedAccess.authenticator?.manage(initial, deadline))) throw new Denied(403);
@@ -2607,6 +2752,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         freshCredentialProof(human, input.subjectAccountId);
         await activeActor(text(input.subjectAccountId));
         if ((input.credential as { kind?: string })?.kind === 'passkey') throw new Denied(400);
+        if (await policy(database, input.subjectAccountId)) throw new Denied(403);
         const { credential } = await credentials.normalize(input.credential);
         if (credential.kind === 'password' && credential.password !== null) {
           const config = (await getContext()).password.config;
@@ -2834,6 +2980,24 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             return result;
           }
           await credentials.current(connection, locked);
+          if (locked.credential.kind === 'passkey' && !locked.credential.remove)
+            await distinctKey(connection, {
+              id: locked.credential.credentialID,
+              publicKey: locked.credential.publicKey,
+              counter: locked.credential.counter,
+            });
+          if (!subject.automated && (await policy(connection, subject.accountId))) {
+            const credential = locked.credential;
+            if (credential.kind !== 'passkey') throw new Denied(403);
+            await consumeConfirmation(
+              connection,
+              proofSources.get(human)!.id,
+              subject.accountId,
+              b.purpose,
+              credential.remove ? credential.id : credential.registrationDigest,
+              input.headers,
+            );
+          }
           if (
             !subject.automated &&
             (b.purpose === 'remove-password' || b.purpose === 'remove-key' || b.purpose === 'remove-passkey')
@@ -3485,11 +3649,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 fresh: trustedNowSeconds() - human.auth_time <= 600,
                 credentialScope: human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0]),
                 sessionRevokeScope: interactiveSecuritySession(human),
-                passwordCommands: !!(
-                  trustedAccess.approveCredentialEffect &&
-                  trustedAccess.revalidateCredentialEffect &&
-                  trustedAccess.advanceCredentialFloor
-                ),
+                passwordCommands:
+                  !(await policy(database, human.account_id)) &&
+                  !!(
+                    trustedAccess.approveCredentialEffect &&
+                    trustedAccess.revalidateCredentialEffect &&
+                    trustedAccess.advanceCredentialFloor
+                  ),
                 credentialCommands: !!(
                   trustedAccess.passkeys &&
                   trustedAccess.approveCredentialEffect &&
@@ -3630,6 +3796,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               '/signin',
               '/signin/key',
               '/signin/authenticator',
+              '/signin/installation',
               '/signin/passkey/options',
               '/signin/passkey',
               '/passkeys/register/options',
@@ -3692,6 +3859,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               ? recoveryJson(recoveryNativeError, 503)
               : json({ error: 'authentication_denied' }, 503);
           return response;
+        }
+        if (url.pathname === '/signin/installation') {
+          const body = await bodyOf(request, 65536);
+          if (!(await chargeTransportAttempt(database, options.secret, options.issuer, 'installation', 60, 120, 6000)))
+            throw new Denied(429);
+          return await installationRequest(request.headers, body, deadline);
         }
         const body = await bodyOf(request);
         if (isEmailChangePath(url.pathname)) return await handleEmailChange(url.pathname, request.headers, body);
