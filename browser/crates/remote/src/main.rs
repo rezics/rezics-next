@@ -1,5 +1,5 @@
+mod desktop;
 mod openssh;
-mod rdp;
 mod sftp;
 mod terminal;
 #[cfg(windows)]
@@ -19,7 +19,8 @@ const ORIGIN: &str = "chrome-extension://ahdcelmknnjdmlmajacngngdgonjggde/";
 enum Open {
     Ssh(openssh::Target),
     Sftp(openssh::Target),
-    Rdp(rdp::Target),
+    Rdp(desktop::Target),
+    Vnc(desktop::Target),
 }
 
 fn validate_address(host: &str, port: u16) -> Result<()> {
@@ -55,6 +56,7 @@ async fn serve() -> Result<()> {
     match wire::read::<Open>()? {
         Open::Ssh(target) => terminal::run(target).await,
         Open::Sftp(target) => sftp::run(target).await,
-        Open::Rdp(target) => rdp::launch(target),
+        Open::Rdp(target) => desktop::launch(desktop::Protocol::Rdp, target),
+        Open::Vnc(target) => desktop::launch(desktop::Protocol::Vnc, target),
     }
 }

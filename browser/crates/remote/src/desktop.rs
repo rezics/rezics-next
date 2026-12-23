@@ -10,14 +10,22 @@ pub struct Target {
     port: u16,
 }
 
-pub fn launch(target: Target) -> Result<()> {
+pub enum Protocol {
+    Rdp,
+    Vnc,
+}
+
+pub fn launch(protocol: Protocol, target: Target) -> Result<()> {
     crate::validate_address(&target.host, target.port)?;
+    if matches!(protocol, Protocol::Vnc) && target.port < 100 {
+        return Err("Use the full VNC port number from 100 to 65535.");
+    }
     let host = if target.host.contains(':') {
         format!("[{}]", target.host)
     } else {
         target.host
     };
-    client(&format!("{host}:{}", target.port))?
+    client(protocol, &format!("{host}:{}", target.port))?
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -27,9 +35,12 @@ pub fn launch(target: Target) -> Result<()> {
 }
 
 #[cfg(windows)]
-fn client(server: &str) -> Result<Command> {
+fn client(protocol: Protocol, server: &str) -> Result<Command> {
     use crate::windows;
 
+    if !matches!(protocol, Protocol::Rdp) {
+        return Err("The VNC client requires Linux.");
+    }
     let system = windows::system_directory()?;
     let mut command = Command::new(system.join("mstsc.exe"));
     command
@@ -42,9 +53,13 @@ fn client(server: &str) -> Result<Command> {
 }
 
 #[cfg(target_os = "linux")]
-fn client(server: &str) -> Result<Command> {
+fn client(protocol: Protocol, server: &str) -> Result<Command> {
     use std::os::unix::process::CommandExt;
 
+    let scheme = match protocol {
+        Protocol::Rdp => "rdp",
+        Protocol::Vnc => "vnc",
+    };
     // Pass only the desktop session and user directories. KRDC handles its own
     // settings and prompts. No shell, browser pipes or URL handler lookup.
     let mut command = Command::new("/usr/bin/krdc");
@@ -53,7 +68,7 @@ fn client(server: &str) -> Result<Command> {
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
         .process_group(0)
-        .arg(format!("rdp://{server}"));
+        .arg(format!("{scheme}://{server}"));
     for key in [
         "HOME",
         "USER",
@@ -80,6 +95,6 @@ fn client(server: &str) -> Result<Command> {
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-fn client(_: &str) -> Result<Command> {
-    Err("Remote Desktop handoff requires Windows or Linux.")
+fn client(_: Protocol, _: &str) -> Result<Command> {
+    Err("Desktop handoff is unavailable on this platform.")
 }

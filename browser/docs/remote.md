@@ -1,6 +1,6 @@
 # Remote connections
 
-Under **Servers**, save the protocol, host and port. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session.
+Under **Servers**, save the protocol, host and port. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535. VNC requires the full TCP port from 100 to 65535. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session.
 
 All platforms can save and edit destinations. On a device without a compatible client, the tab displays the address and lists supported systems. Use a [Vault snapshot](workspace.md#optional-vault-snapshots) to take the link to another device. Desktop users can optionally save an SSH or SFTP username in the local profile. Enter a username before connecting. Snapshots exclude usernames.
 
@@ -9,6 +9,7 @@ All platforms can save and edit destinations. On a device without a compatible c
 | SSH | Linux, macOS, Windows | 22 | Terminal in the browser tab |
 | SFTP | Linux, macOS, Windows | 22 | File manager in the browser tab |
 | RDP | Windows, Linux | 3389 | Windows Remote Desktop Connection or KRDC |
+| VNC | Linux | 5900 | KRDC |
 
 ## SSH and SFTP setup
 
@@ -55,17 +56,30 @@ If a certificate is unfamiliar, compare the fingerprint with the server administ
 through a trusted channel before continuing. Closing the browser tab leaves the client
 open. Use **Disconnect** in the client to end the connection.
 
+## VNC
+
+On Linux, install KRDC with its VNC plugin. Choose **VNC desktop** and enter the full TCP
+port. For display 1 on the default port range, enter 5901. The browser rejects ports
+below 100 because [KRDC interprets them as display numbers](https://github.com/KDE/krdc/blob/master/doc/index.docbook).
+This keeps the address in a shared snapshot, the confirmation and the launched client consistent.
+
+**Open VNC** asks for confirmation before starting `/usr/bin/krdc`. The browser passes
+only the protocol, host and port. Opening, reloading or restoring the link cannot
+start a session. Use a trusted protected network or a secure tunnel. The browser cannot
+ensure VNC transport encryption. Check the client’s saved credentials, clipboard and
+connection settings before allowing access. Disconnect in KRDC when finished.
+
 ## Adding a protocol
 
 The [protocol catalog](../ui/remote/catalog.ts) defines each protocol's ID, label, icon, supported platforms, default port, fields and adapter. [ConnectionForm](../ui/remote/ConnectionForm.tsx) validates the same fields when saving a link and starting a session. The workspace uses the catalog for saved links, search results and icons. Keep client-specific behavior inside the adapter.
 
-1. Register a catalog entry. For a browser session, provide a lazy tab component and keep its messages and state in its own module. For an external client, provide a handoff action that confirms the destination and sends one explicit request.
+1. Define the protocol and minimum port in the [shared destination format](../../apps/vault/src/browser-workspace-snapshot.ts). Register a catalog entry. For a browser session, provide a lazy tab component and keep its messages and state in its own module. For an external client, provide a handoff action that confirms the destination and sends one explicit request.
 2. Add the corresponding variant to the [native dispatcher](../crates/remote/src/main.rs). Accept only the expected typed fields. Validate the address in the host and reject extra fields. Resolve any executable through a platform integration with fixed arguments.
 3. Document client requirements and ownership of sign-in, data and session lifetime. Keep unavailable protocols out of the connection form. Saving a link never requires a native host. Never add a URL handler, automatic connection or agent command to launch a client.
 
 ## Integration
 
-[RemoteTab](../ui/remote/RemoteTab.tsx) receives a saved destination from trusted workspace storage. Only a direct user submission starts [Chromium native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). SSH and SFTP each own a port, host process and OpenSSH child per tab. An RDP handoff sends one message and returns after launching the system client. No website, extension messaging endpoint or agent tool receives the port. Do not expose the tab as a web-accessible resource.
+[RemoteTab](../ui/remote/RemoteTab.tsx) receives a saved destination from trusted workspace storage. Only a direct user submission starts [Chromium native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). SSH and SFTP each own a port, host process and OpenSSH child per tab. A desktop handoff sends one message and returns after launching the system client. No website, extension messaging endpoint or agent tool receives the port. Do not expose the tab as a web-accessible resource.
 
 Build the host with `cargo build --release --locked --manifest-path crates/remote/Cargo.toml`. The binary is `rezics-browser-remote` (`.exe` on Windows). After placing it in its final installation directory, generate the manifest using the installer paths.
 

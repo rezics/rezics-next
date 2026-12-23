@@ -27,7 +27,13 @@ export function requireGesture(event: Event, page: string) {
     throw Error('Open this action in a regular REZICS Browser tab.');
 }
 
-type Server = { kind: 'ssh' | 'sftp' | 'rdp'; host: string; port: number };
+// A shared destination always specifies a TCP port. KRDC interprets VNC
+// numbers below 100 as display numbers and would open a different port.
+export const minimumPort = { ssh: 1, sftp: 1, rdp: 1, vnc: 100 } as const;
+export type ServerKind = keyof typeof minimumPort;
+export const isServerKind = (kind: unknown): kind is ServerKind =>
+  typeof kind === 'string' && Object.hasOwn(minimumPort, kind);
+type Server = { kind: ServerKind; host: string; port: number };
 export type Destination = { kind: 'site'; origin: string } | Server;
 const format = 'rezics.workspace.v1';
 export type Snapshot = { format: typeof format; resources: Destination[] };
@@ -69,11 +75,11 @@ function destination(value: unknown): Destination {
   if (exact(value, ['kind', 'host', 'port'])) {
     const { kind, host, port } = value;
     if (
-      (kind === 'ssh' || kind === 'sftp' || kind === 'rdp') &&
+      isServerKind(kind) &&
       hostName(host) &&
       typeof port === 'number' &&
       Number.isInteger(port) &&
-      port > 0 &&
+      port >= minimumPort[kind] &&
       port <= 65535
     )
       return { kind, host, port };

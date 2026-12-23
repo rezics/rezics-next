@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { type Connection, defaultProtocol, isProtocol, protocolIds, protocols } from './catalog'
 import { RemoteError } from './host'
 import { nativeMessaging } from '../native'
+import { minimumPort } from '../../../apps/vault/src/browser-workspace-snapshot'
 
 function validHost(host: string) {
   if (/^[a-f\d:.]+$/i.test(host) && host.includes(':')) {
@@ -33,7 +34,8 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
     const host = String(data.get('host') ?? '').trim()
     const port = Number(data.get('port'))
     if (!validHost(host)) throw new RemoteError('Enter a hostname or IP address without a protocol or port.')
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RemoteError('Enter a port from 1 to 65535.')
+    if (!Number.isInteger(port) || port < minimumPort[kind] || port > 65535)
+      throw new RemoteError('Enter a port from ' + minimumPort[kind] + ' to 65535.')
     if (!protocol.username) return { kind, host, port }
     const username = String(data.get('username') ?? '').trim()
     if (saving && !username) return { kind, host, port }
@@ -60,7 +62,7 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
           spellCheck={false} placeholder="Hostname or IP address" defaultValue={initial?.host} />
       </label>
       <label>Port
-        <input key={protocol.port} name="port" required type="number" min={1} max={65535} defaultValue={initialPort} />
+        <input key={protocol.port} name="port" required type="number" min={minimumPort[kind]} max={65535} defaultValue={initialPort} />
       </label>
     </div>
     {protocol.username && (!saving || available || initial?.username) && <label>

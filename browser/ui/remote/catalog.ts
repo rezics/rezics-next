@@ -1,7 +1,8 @@
 import { lazy, type ComponentType } from 'react'
-import { FolderOpen, Monitor, TerminalSquare, type LucideIcon } from 'lucide-react'
+import { FolderOpen, Monitor, MonitorPlay, TerminalSquare, type LucideIcon } from 'lucide-react'
+import { isServerKind, type ServerKind } from '../../../apps/vault/src/browser-workspace-snapshot'
 import type { PaneProps } from './host'
-import { desktopNotice, desktopPlatforms, openDesktop } from './rdp'
+import { rdp, vnc } from './desktop'
 
 type Adapter =
   | { type: 'tab'; Pane: ComponentType<PaneProps> }
@@ -42,17 +43,21 @@ const catalog = {
     title: 'RDP desktop',
     icon: Monitor,
     port: 3389,
-    platforms: desktopPlatforms,
-    notice: desktopNotice,
-    adapter: { type: 'handoff', action: 'Open Remote Desktop', launch: openDesktop },
+    ...rdp,
   },
-} satisfies Record<string, Protocol>
+  vnc: {
+    title: 'VNC desktop',
+    icon: MonitorPlay,
+    port: 5900,
+    ...vnc,
+  },
+} satisfies Record<ServerKind, Protocol>
 
 export type ProtocolId = keyof typeof catalog
 export const protocols: Record<ProtocolId, Protocol> = catalog
 export const protocolIds = Object.keys(catalog) as ProtocolId[]
 export const defaultProtocol: ProtocolId = 'ssh'
-export const isProtocol = (value: string): value is ProtocolId => Object.hasOwn(catalog, value)
+export const isProtocol = isServerKind
 
 const platformNames: Record<string, string> = { linux: 'Linux', mac: 'macOS', win: 'Windows' }
 export function supportedSystems(protocol: Protocol) {
