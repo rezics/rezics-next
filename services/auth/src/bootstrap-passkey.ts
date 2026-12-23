@@ -113,7 +113,14 @@ export async function requireFreshBootstrap(connection: Pool | PoolClient, { cre
     publicKey: credential.publicKey,
     counter: credential.counter,
   });
-  if ((await connection.query('SELECT 1 FROM auth_installation WHERE id=$1', [approver.id])).rowCount)
+  if (
+    (
+      await connection.query(
+        'SELECT 1 FROM auth_installation WHERE id IN ($1,$2) OR approval_binding IN ($1,$2) LIMIT 1',
+        [approver.id, approver.approval.binding],
+      )
+    ).rowCount
+  )
     throw new Error('New installation required');
 }
 

@@ -24,8 +24,8 @@ export type RecoveryCopyCode =
   | 'callback-timeout';
 export type RecoveryCopySource = {
   deliveryId: string;
-  producer: 'better-auth-reset/1.8.0-beta.2/source-v1';
-  sourceComponent: 'verification';
+  producer: 'better-auth-reset/1.8.0-beta.2/source-v1' | 'account-mail/1';
+  sourceComponent: 'verification' | 'auth_signup_passkey' | 'auth_recovery_mail' | 'auth_recovery_hold';
   createdAt: Date;
   expiresAt: Date;
   roles: Record<RecoveryCopyRole, string | null>;

@@ -13,6 +13,7 @@ type Registration = {
   expires_at: Date;
   email_hash: string;
   consumed: boolean;
+  delivery_id: string;
 };
 
 export function passkeySignup(
@@ -58,9 +59,9 @@ export function passkeySignup(
          SELECT registration_id,$2,$3,LEAST(expires_at,statement_timestamp()+interval '10 minutes')
          FROM auth_registration_stage WHERE registration_id=$1 AND credential_digest IS NULL
            AND expires_at>statement_timestamp() AND expired_at IS NULL AND completed_at IS NULL
-         ON CONFLICT (registration_id) DO UPDATE SET registration_id=EXCLUDED.registration_id
-           WHERE NOT auth_signup_passkey.cancelled AND auth_signup_passkey.expires_at>statement_timestamp()
-         RETURNING email_hash,challenge,expires_at`,
+         ON CONFLICT (registration_id) DO UPDATE SET delivery_id=EXCLUDED.delivery_id
+           WHERE NOT auth_signup_passkey.cancelled AND NOT auth_signup_passkey.consumed AND auth_signup_passkey.expires_at>statement_timestamp()
+         RETURNING email_hash,challenge,expires_at,delivery_id`,
           [id, bind([id, email]), challenge()],
         )
       ).rows[0];
@@ -68,7 +69,7 @@ export function passkeySignup(
       await auth.internal.sendAccountMail({
         accountId: ref.accountId,
         email,
-        deliveryId: id,
+        deliveryId: source.delivery_id,
         purpose: 'signup',
         expiresAt: source.expires_at,
         code: code(id, email, source.challenge),
@@ -113,6 +114,7 @@ export function passkeySignup(
           `SELECT s.account_id,s.handle,p.challenge,p.email_hash,p.expires_at,p.consumed
          FROM auth_signup_passkey p JOIN auth_registration_stage s USING(registration_id)
          WHERE registration_id=$1 AND NOT p.cancelled AND s.expired_at IS NULL
+         AND NOT EXISTS(SELECT 1 FROM auth_erasure e WHERE e.account_id=s.account_id)
          AND p.expires_at>statement_timestamp() AND s.expires_at>statement_timestamp()`,
           [id],
         )

@@ -99,15 +99,17 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
       await admitMail(id);
       const proof = mailCode();
       const expiresAt = new Date(now() + 10 * minute);
+      const deliveryId = randomUUID();
       await database.query(
-        `INSERT INTO auth_recovery_mail(account_id,proof_hash,expires_at) VALUES ($1,$2,$3)
-          ON CONFLICT(account_id) DO UPDATE SET proof_hash=excluded.proof_hash,expires_at=excluded.expires_at`,
-        [id, bind([id, user.email, proof]), expiresAt],
+        `INSERT INTO auth_recovery_mail(account_id,proof_hash,expires_at,delivery_id) VALUES ($1,$2,$3,$4)
+          ON CONFLICT(account_id) DO UPDATE SET proof_hash=excluded.proof_hash,expires_at=excluded.expires_at,delivery_id=excluded.delivery_id`,
+        [id, bind([id, user.email, proof]), expiresAt, deliveryId],
       );
       await accountMail(options, {
         accountId: id,
         email: user.email,
         purpose: 'verify-contact',
+        deliveryId,
         code: proof,
         expiresAt,
       });
@@ -178,19 +180,29 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
     // Do not count a failed delivery towards the hold. Allow the delivery port
     // its full five-second deadline before the advertised 72-hour window begins.
     const ready = new Date(now() + interval + 5000);
+    const deliveryId = randomUUID();
+    check(
+      (
+        await database.query(
+          `UPDATE auth_recovery_hold SET ready_at=$3, delivery_id=$4
+       WHERE account_id=$1 AND attempt_id=$2 AND notice_at IS NULL AND ready_at IS NOT NULL`,
+          [id, attempt, ready, deliveryId],
+        )
+      ).rowCount,
+    );
     await accountMail(options, {
       accountId: id,
       email,
       purpose: 'recovery-hold',
-      deliveryId: digest(['hold', attempt, ready]),
+      deliveryId,
       expiresAt: ready,
     });
     check(
       (
         await database.query(
           `UPDATE auth_recovery_hold SET notice_at=statement_timestamp(),ready_at=$3,expires_at=$4
-           WHERE account_id=$1 AND attempt_id=$2 AND notice_at IS NULL AND $3 >= statement_timestamp() + interval '72 hours'`,
-          [id, attempt, ready, new Date(ready.getTime() + 7 * 24 * 60 * minute)],
+           WHERE account_id=$1 AND attempt_id=$2 AND delivery_id=$5 AND notice_at IS NULL AND $3 >= statement_timestamp() + interval '72 hours'`,
+          [id, attempt, ready, new Date(ready.getTime() + 7 * 24 * 60 * minute), deliveryId],
         )
       ).rowCount,
     );
@@ -200,6 +212,7 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
   async function start(owner: Owner) {
     const id = owner.account_id;
     const code = mailCode();
+    const deliveryId = randomUUID();
     const result = await transaction(async (connection) => {
       const { policy, hold, email } = await locked(connection, id);
       check(email === owner.email && policy.key_hash === owner.key_hash && policy.generation === owner.generation);
@@ -217,11 +230,11 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
       const until = new Date(now() + 10 * minute);
       await connection.query(
         `INSERT INTO auth_recovery_hold(account_id,attempt_id,authn_epoch,generation,level,key_hash,email_hash,
-         challenge,challenge_until,proof_hash,ready_at,notice_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         challenge,challenge_until,proof_hash,ready_at,notice_at,expires_at,delivery_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT(account_id) DO UPDATE SET attempt_id=excluded.attempt_id,authn_epoch=excluded.authn_epoch,
          generation=excluded.generation,level=excluded.level,key_hash=excluded.key_hash,email_hash=excluded.email_hash,
          challenge=excluded.challenge,challenge_until=excluded.challenge_until,proof_hash=excluded.proof_hash,
-         ready_at=excluded.ready_at,notice_at=excluded.notice_at,expires_at=excluded.expires_at,proof_reference=NULL,effect=NULL`,
+         ready_at=excluded.ready_at,notice_at=excluded.notice_at,expires_at=excluded.expires_at,delivery_id=excluded.delivery_id,proof_reference=NULL,effect=NULL`,
         [
           id,
           attempt,
@@ -236,6 +249,7 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
           active?.ready_at ?? null,
           active?.notice_at ?? null,
           active?.expires_at ?? until,
+          owner.level === 'enhanced' ? deliveryId : null,
         ],
       );
       return { attempt, nonce, until };
@@ -250,6 +264,7 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
       accountId: id,
       email: owner.email,
       purpose: 'recovery-code',
+      deliveryId,
       code,
       expiresAt: result.until,
     });
@@ -440,6 +455,11 @@ export function passkeyRecovery(options: AuthServiceOptions, ports: Ports) {
           /* Keep the original receipt for retry. */
         }
       }
+      // Keep cancellations through the reservation deadline, so retrying an
+      // expired or cancelled proof cannot reopen the original registration.
+      await database.query(`DELETE FROM auth_signup_passkey WHERE registration_id IN
+        (SELECT registration_id FROM auth_signup_passkey WHERE retire_at<=statement_timestamp()
+         ORDER BY retire_at,registration_id LIMIT 128 FOR UPDATE SKIP LOCKED)`);
       for (const table of ['auth_recovery_mail', 'auth_recovery_hold']) {
         await database.query(`DELETE FROM ${table} WHERE account_id IN
           (SELECT account_id FROM ${table} WHERE expires_at<=statement_timestamp()

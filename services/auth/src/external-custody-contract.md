@@ -32,6 +32,15 @@ satisfy this specification.
 | `host.ts` database identity and startup, `scripts/database.ts`                                                  | Host requires the system and product pool to name the same Auth database. The dbmate dump is schema-only and excludes `auth_dbos`; check/compiler databases are fixtures.                                                                                                                                                                                            | These are not a production backup inventory, data restore hook or independent deletion authority. Kernel and Auth remain separate credentials/stores.                                                                                                                                                                    |
 | `erasure-native.ts`, `consent-erasure.ts`, fixed native host continuation                                       | Permanent `auth_erasure` stores account, first accepted epoch barrier, applicability, coverage, native phase/checkpoint, original consent due/completion and pending reason; client replay fences also survive.                                                                                                                                                      | Reuse this progress and native producer locks. Current record has local `accepted_at`, not Access's immutable T/obligation tuple. Restoring a snapshot before its insertion loses it unless the receiving lifecycle below runs.                                                                                          |
 
+For passwordless signup, contact verification, recovery codes and hold notices,
+the approved proof row creates an `account-mail/1` intent in `auth_recovery_copy_source`
+in its own transaction. Each delivery uses a fresh opaque ID. Before sending,
+`recovery-kit.ts` spends that intent under the existing account fence. A timeout
+or resolved callback leaves the same locator at unknown custody. No proof,
+mailbox, key or code enters that locator. Erasing the account or expiring the
+registration removes usable proof material. Provider copies still require a
+receiving disposition.
+
 Inventory is finite and owner-specific, not a generic ownership graph. Include
 outbound reverse-proxy/access logs or database diagnostic exports only where the
 actual deployment enables them; their absence from this repository is unknown
