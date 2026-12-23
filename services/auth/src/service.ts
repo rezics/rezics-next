@@ -1,3 +1,4 @@
+import { browserBinding } from './browser-binding.ts';
 import { confirmPairing, reviewPairing } from './vault-review.ts';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
@@ -367,6 +368,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     kindConsent.writer,
   );
   const { database, withIssuance, withConsent, afterIssuance, materialize } = authority;
+  const bindingCookies = browserBinding(database, options.issuer);
   const inventory = securityInventory(database, options.secret, options.issuer, trustedNowSeconds, scopeLimit);
   issuerOrigin(options.issuer);
   const audience = new URL(options.audience);
@@ -928,7 +930,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       headers,
       query: { disableCookieCache: true, disableRefresh: true },
     });
-    if (!result) throw new Denied();
+    if (!result || !(await bindingCookies.permits(result.session.id, headers))) throw new Denied();
     return nativeSessionProof(result.session);
   }
 
@@ -1512,7 +1514,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const setCookies = response.headers.getSetCookie();
     const headers = new Headers({ cookie: setCookies.map((cookie) => cookie.split(';')[0]).join('; ') });
     try {
-      return json(await sessionProof(headers), 200, setCookies);
+      const proof = await sessionProof(headers);
+      const response = json(proof, 200, setCookies);
+      return isInteractiveDeviceSource(proof)
+        ? await bindingCookies.offer(proofSources.get(proof)!.id, response)
+        : response;
     } catch (error) {
       const created = await getAuth().api.getSession({ headers });
       if (created) await (await getContext()).internalAdapter.deleteSession(created.session.token);
@@ -1637,10 +1643,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   }
 
   async function presentedSession(headers: Headers) {
-    return await getAuth().api.getSession({
+    const current = await getAuth().api.getSession({
       headers,
       query: { disableCookieCache: true, disableRefresh: true },
     });
+    return current && (await bindingCookies.permits(current.session.id, headers)) ? current : null;
   }
   const accounts = browserAccounts(options.issuer, options.secret);
 
@@ -1653,7 +1660,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const current = session?.session.id ?? null;
     const saved = await accounts.read(headers);
     const active = async (entry: (typeof saved)[number]) => {
-      const selected = new Headers({ cookie: entry.cookie });
+      const selected = bindingCookies.savedHeaders(headers, entry.cookie);
       try {
         const proof = await humanProof(selected);
         if (
@@ -2335,11 +2342,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         return issued.token;
       },
       async hasCurrentAuthSession(headers) {
-        const current = await getAuth().api.getSession({
-          headers,
-          query: { disableCookieCache: true, disableRefresh: true },
-        });
-        return current !== null;
+        return (await presentedSession(headers)) !== null;
       },
       async isProofSessionCurrent(proof) {
         const scope = proofScope.getStore();
@@ -3190,6 +3193,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       };
       const deadline = Date.now() + 3000;
       try {
+        const browserResponse = await bindingCookies.route(
+          request,
+          async () => (await presentedSession(request.headers))?.session.id,
+        );
+        if (browserResponse) return browserResponse;
         if (url.pathname === '/platform-admin')
           return platformAdminRequest(service, trustedAccess.platformAdmin, request, deadline);
         if (url.pathname.startsWith('/connect/') || url.pathname === '/developer/apps') {
@@ -4234,10 +4242,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             return json({ client_id: clientId, scope: [] });
           }
           const outcome = await withIssuance(clientId, async () => {
-            const native = await getAuth().api.getSession({
-              headers: request.headers,
-              query: { disableCookieCache: true, disableRefresh: true },
-            });
+            const native = await presentedSession(request.headers);
             if (!native) throw new Denied();
             const session = native.session;
             const account = await activeActor(session.userId, true);
