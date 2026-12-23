@@ -17,6 +17,85 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: auth_account_mail_capture(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_account_mail_capture() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF pg_trigger_depth()<2 OR NEW.status<>'intent' OR NEW.attempts<>0 OR NEW.attempted_at IS NOT NULL
+     OR NEW.code<>'receiving-adapter-unavailable' THEN
+    RAISE EXCEPTION 'Auth account mail source unavailable' USING ERRCODE='55000';
+  END IF;
+  IF NEW.source_component='auth_signup_passkey' THEN
+    SELECT s.account_id,p.expires_at INTO NEW.account_id,NEW.expires_at
+      FROM auth_signup_passkey p JOIN auth_registration_stage s USING(registration_id)
+      WHERE p.delivery_id=NEW.delivery_id::uuid AND NOT p.cancelled AND NOT p.consumed;
+  ELSIF NEW.source_component='auth_recovery_mail' THEN
+    SELECT account_id,expires_at INTO NEW.account_id,NEW.expires_at
+      FROM auth_recovery_mail WHERE delivery_id=NEW.delivery_id::uuid;
+  ELSIF NEW.source_component='auth_recovery_hold' THEN
+    SELECT account_id,CASE WHEN proof_hash IS NULL THEN ready_at ELSE challenge_until END
+      INTO NEW.account_id,NEW.expires_at FROM auth_recovery_hold
+      WHERE delivery_id=NEW.delivery_id::uuid AND proof_reference IS NULL;
+  ELSE
+    RAISE EXCEPTION 'Auth account mail component unavailable' USING ERRCODE='55000';
+  END IF;
+  IF NOT FOUND OR NEW.expires_at<=statement_timestamp() THEN
+    RAISE EXCEPTION 'Auth account mail source unavailable' USING ERRCODE='55000';
+  END IF;
+  PERFORM auth_erasure_admit(NEW.account_id);
+  IF EXISTS(SELECT 1 FROM auth_erasure WHERE account_id=NEW.account_id) THEN
+    RAISE EXCEPTION 'Auth erasure fence' USING ERRCODE='55000';
+  END IF;
+  NEW.created_at:=statement_timestamp();
+  NEW.erasure_role_xid:=txid_current();
+  NEW.erasure_role_version:=1;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: auth_account_mail_intent(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_account_mail_intent() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.delivery_id IS NOT NULL AND (TG_OP='INSERT' OR NEW.delivery_id IS DISTINCT FROM OLD.delivery_id) THEN
+    INSERT INTO auth_recovery_copy_source(delivery_id,producer,source_component)
+      VALUES(NEW.delivery_id::text,'account-mail/1',TG_TABLE_NAME);
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: auth_admit_session_child(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_admit_session_child(source_id text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE parent session%ROWTYPE;
+BEGIN
+  SELECT "userId","clientId",erasure_human_id,erasure_operator_id,erasure_client_owner_id,erasure_source_client_owner_id
+  INTO parent."userId",parent."clientId",parent.erasure_human_id,parent.erasure_operator_id,
+       parent.erasure_client_owner_id,parent.erasure_source_client_owner_id
+  FROM session WHERE id=source_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Auth session unavailable' USING ERRCODE='55000'; END IF;
+  PERFORM auth_erasure_admit_client(parent."clientId");
+  PERFORM auth_erasure_admit(parent."userId");
+  PERFORM auth_erasure_admit(parent.erasure_human_id);
+  PERFORM auth_erasure_admit(parent.erasure_operator_id);
+  PERFORM auth_erasure_admit(parent.erasure_client_owner_id);
+  PERFORM auth_erasure_admit(parent.erasure_source_client_owner_id);
+END $$;
+
+
+--
 -- Name: auth_assert_session_capacity(text, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -44,8 +123,20 @@ CREATE FUNCTION public.auth_authenticator_owner_admission() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF TG_TABLE_NAME='auth_authenticator_challenge' THEN
+  IF TG_OP='UPDATE' AND OLD.account_id IS DISTINCT FROM NEW.account_id THEN
+    RAISE EXCEPTION 'Auth credential owner is immutable' USING ERRCODE='55000';
+  END IF;
+  IF TG_TABLE_NAME IN ('auth_authenticator_challenge','auth_device_challenge') THEN
+    IF TG_OP='UPDATE' AND OLD.client_id IS DISTINCT FROM NEW.client_id THEN
+      RAISE EXCEPTION 'Auth challenge client is immutable' USING ERRCODE='55000';
+    END IF;
     PERFORM auth_erasure_admit_client(NEW.client_id);
+  END IF;
+  IF TG_TABLE_NAME='auth_device_challenge' THEN
+    IF TG_OP='UPDATE' AND OLD.previous_session IS DISTINCT FROM NEW.previous_session THEN
+      RAISE EXCEPTION 'Auth prior session is immutable' USING ERRCODE='55000';
+    END IF;
+    IF NEW.previous_session IS NOT NULL THEN PERFORM auth_admit_session_child(NEW.previous_session); END IF;
   END IF;
   PERFORM auth_erasure_admit(NEW.account_id);
   RETURN NEW;
@@ -63,6 +154,23 @@ BEGIN
   IF (to_jsonb(NEW) - 'applied_at') IS DISTINCT FROM (to_jsonb(OLD) - 'applied_at')
     OR OLD.applied_at IS NOT NULL OR NEW.applied_at IS NULL THEN
     RAISE EXCEPTION 'Barrier evidence is immutable';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: auth_cap_temporary_session(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_cap_temporary_session() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW."expiresAt">OLD."expiresAt" AND EXISTS (
+    SELECT 1 FROM auth_installation_session WHERE session_id=OLD.id AND temporary
+  ) THEN
+    NEW."expiresAt":=OLD."expiresAt";
   END IF;
   RETURN NEW;
 END $$;
@@ -3126,6 +3234,29 @@ END $$;
 
 
 --
+-- Name: auth_passwordless_children_empty(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_passwordless_children_empty() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_TABLE_NAME='auth_client' THEN
+    IF EXISTS(SELECT 1 FROM auth_device_challenge WHERE client_id=OLD.client_id) THEN
+      RAISE EXCEPTION 'Auth native client children remain' USING ERRCODE='55000';
+    END IF;
+  ELSIF EXISTS(SELECT 1 FROM auth_device_challenge WHERE account_id=OLD.id)
+     OR EXISTS(SELECT 1 FROM auth_device_policy WHERE account_id=OLD.id)
+     OR EXISTS(SELECT 1 FROM auth_recovery_hold WHERE account_id=OLD.id)
+     OR EXISTS(SELECT 1 FROM auth_recovery_mail WHERE account_id=OLD.id)
+     OR EXISTS(SELECT 1 FROM auth_recovery_kit WHERE account_id=OLD.id) THEN
+    RAISE EXCEPTION 'Auth native user children remain' USING ERRCODE='55000';
+  END IF;
+  RETURN OLD;
+END $$;
+
+
+--
 -- Name: auth_provisioning_receipt_immutable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3230,11 +3361,10 @@ CREATE FUNCTION public.auth_recovery_copy_producer_cut() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  -- Native role projection finishes after INSERT but inside its supported
-  -- adapter transaction. This commit-time guard refuses old reset writers.
   IF EXISTS(SELECT 1 FROM verification WHERE id=NEW.id AND erasure_format='reset-v1'
       AND erasure_role_xid=txid_current())
-    AND NOT EXISTS(SELECT 1 FROM auth_recovery_copy_source WHERE delivery_id=NEW.id) THEN
+    AND NOT EXISTS(SELECT 1 FROM auth_recovery_copy_source WHERE delivery_id=NEW.id
+      AND producer='better-auth-reset/1.8.0-beta.2/source-v1' AND erasure_role_xid=txid_current()) THEN
     RAISE EXCEPTION 'Auth recovery Source producer unavailable' USING ERRCODE='55000';
   END IF;
   RETURN NULL;
@@ -3563,6 +3693,22 @@ END $$;
 
 
 --
+-- Name: auth_session_child_admission(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_session_child_admission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.session_id IS DISTINCT FROM NEW.session_id THEN
+    RAISE EXCEPTION 'Auth session attachment is immutable' USING ERRCODE='55000';
+  END IF;
+  PERFORM auth_admit_session_child(NEW.session_id);
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: auth_session_erasure_barrier(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3640,6 +3786,33 @@ BEGIN
     END IF;
   END IF;
   -- Native minimization may clear both fields. It cannot later restore an ACK.
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: auth_signup_admission(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_signup_admission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE source auth_registration_stage%ROWTYPE;
+BEGIN
+  SELECT account_id,expires_at INTO source.account_id,source.expires_at
+    FROM auth_registration_stage WHERE registration_id=NEW.registration_id
+      AND creation_context_version=1 AND creation_binding IS NULL AND creation_context IS NULL
+      AND expired_at IS NULL AND expires_at>statement_timestamp();
+  IF NOT FOUND OR NEW.expires_at>source.expires_at THEN
+    RAISE EXCEPTION 'Auth signup source unavailable' USING ERRCODE='55000';
+  END IF;
+  IF TG_OP='UPDATE' AND (ROW(OLD.registration_id,OLD.challenge,OLD.email_hash,OLD.expires_at)
+       IS DISTINCT FROM ROW(NEW.registration_id,NEW.challenge,NEW.email_hash,NEW.expires_at)
+       OR (OLD.cancelled AND NOT NEW.cancelled) OR (OLD.consumed AND NOT NEW.consumed)) THEN
+    RAISE EXCEPTION 'Auth signup source is immutable' USING ERRCODE='55000';
+  END IF;
+  PERFORM auth_erasure_admit(source.account_id);
+  NEW.retire_at:=source.expires_at;
   RETURN NEW;
 END $$;
 
@@ -3816,6 +3989,23 @@ CREATE TABLE public.auth_barrier_proof (
     CONSTRAINT auth_barrier_proof_previous_epoch_check CHECK ((previous_epoch >= 0)),
     CONSTRAINT auth_barrier_proof_purpose_check CHECK ((purpose = ANY (ARRAY['consent-reduction'::text, 'recovery'::text]))),
     CONSTRAINT auth_barrier_proof_reference_check CHECK ((reference ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: auth_browser_binding; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_browser_binding (
+    session_id text NOT NULL,
+    handle text NOT NULL,
+    public_key jsonb,
+    challenge text,
+    challenge_expires timestamp with time zone NOT NULL,
+    grant_digest text,
+    grant_expires timestamp with time zone,
+    CONSTRAINT auth_browser_binding_check CHECK (((public_key IS NULL) = (grant_digest IS NULL))),
+    CONSTRAINT auth_browser_binding_check1 CHECK (((public_key IS NULL) = (grant_expires IS NULL)))
 );
 
 
@@ -4094,14 +4284,65 @@ CREATE UNLOGGED TABLE public.auth_device_authorization (
     source_session_id text,
     source_binding text,
     source_slot integer,
+    dpop_jkt text NOT NULL,
     CONSTRAINT auth_device_authorization_check CHECK (((status = 'approved'::text) = (source_session_id IS NOT NULL))),
     CONSTRAINT auth_device_authorization_check1 CHECK (((status = 'approved'::text) = (source_binding IS NOT NULL))),
     CONSTRAINT auth_device_authorization_check2 CHECK (((status = 'approved'::text) = (source_slot IS NOT NULL))),
     CONSTRAINT auth_device_authorization_device_name_check CHECK (((char_length(device_name) >= 1) AND (char_length(device_name) <= 64))),
+    CONSTRAINT auth_device_authorization_dpop_jkt_check CHECK ((dpop_jkt ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT auth_device_authorization_interval_seconds_check CHECK (((interval_seconds >= 5) AND (interval_seconds <= 600))),
     CONSTRAINT auth_device_authorization_requested_scope_check CHECK (((octet_length(requested_scope) >= 1) AND (octet_length(requested_scope) <= 512))),
     CONSTRAINT auth_device_authorization_source_slot_check CHECK (((source_slot >= 1) AND (source_slot <= 8))),
     CONSTRAINT auth_device_authorization_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'denied'::text, 'consumed'::text])))
+);
+
+
+--
+-- Name: auth_device_challenge; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_device_challenge (
+    challenge_hash text NOT NULL,
+    review_id uuid NOT NULL,
+    issuer text NOT NULL,
+    account_id text NOT NULL,
+    client_id text NOT NULL,
+    scopes text[] NOT NULL,
+    authn_epoch integer NOT NULL,
+    generation bigint NOT NULL,
+    previous_session text,
+    action text NOT NULL,
+    digest text NOT NULL,
+    label text NOT NULL,
+    target jsonb,
+    approved_by text,
+    vault_handoff uuid,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    expires_at timestamp with time zone DEFAULT (statement_timestamp() + '00:05:00'::interval) NOT NULL
+);
+
+
+--
+-- Name: auth_device_policy; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_device_policy (
+    account_id text NOT NULL,
+    level text NOT NULL,
+    generation bigint DEFAULT 1 NOT NULL,
+    CONSTRAINT auth_device_policy_generation_check CHECK ((generation > 0)),
+    CONSTRAINT auth_device_policy_level_check CHECK ((level = ANY (ARRAY['enhanced'::text, 'advanced'::text])))
+);
+
+
+--
+-- Name: auth_dpop_replay; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_dpop_replay (
+    digest text NOT NULL,
+    expires_at timestamp with time zone DEFAULT (clock_timestamp() + '00:02:05'::interval) NOT NULL,
+    CONSTRAINT auth_dpop_replay_digest_check CHECK ((digest ~ '^[A-Za-z0-9_-]{43}$'::text))
 );
 
 
@@ -4303,6 +4544,40 @@ ALTER TABLE public.auth_erasure ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: auth_installation; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_installation (
+    id text NOT NULL,
+    account_id text NOT NULL,
+    public_key text NOT NULL,
+    approval_id text,
+    approval_binding text,
+    approval_public_key text,
+    approval_counter bigint,
+    label text NOT NULL,
+    enrolled_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT auth_installation_check CHECK ((approval_binding <> id)),
+    CONSTRAINT auth_installation_check1 CHECK ((((approval_id IS NULL) = (approval_binding IS NULL)) AND ((approval_id IS NULL) = (approval_public_key IS NULL)) AND ((approval_id IS NULL) = (approval_counter IS NULL))))
+);
+
+
+--
+-- Name: auth_installation_session; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_installation_session (
+    session_id text NOT NULL,
+    installation_id text NOT NULL,
+    vault_handoff uuid,
+    vault_deadline timestamp with time zone,
+    temporary boolean NOT NULL,
+    CONSTRAINT auth_installation_session_check CHECK (((vault_handoff IS NULL) = (vault_deadline IS NULL))),
+    CONSTRAINT auth_installation_session_check1 CHECK (((NOT temporary) OR (vault_handoff IS NULL)))
 );
 
 
@@ -4534,7 +4809,7 @@ CREATE TABLE public.auth_provisioning_receipt (
     erasure_source_client_id text,
     erasure_client_owner_id text,
     erasure_source_client_owner_id text,
-    CONSTRAINT auth_provisioning_evidence_complete CHECK ((((registration_id IS NULL) AND (reservation_id IS NULL) AND (authn_epoch IS NULL) AND (expires_at IS NULL) AND (owner_id IS NULL) AND (credential_id IS NULL) AND (provisioning_kind IS NULL)) OR ((registration_id IS NOT NULL) AND (reservation_id IS NOT NULL) AND (authn_epoch IS NOT NULL) AND ((authn_epoch >= 1) AND (authn_epoch <= '9007199254740991'::bigint)) AND (expires_at IS NOT NULL) AND (owner_id IS NOT NULL) AND (owner_id = account_id) AND (credential_id IS NOT NULL) AND (provisioning_kind IS NOT NULL) AND (provisioning_kind = ANY (ARRAY['password'::text, 'credentialless'::text, 'passkey'::text]))))),
+    CONSTRAINT auth_provisioning_evidence_complete CHECK ((((registration_id IS NULL) AND (reservation_id IS NULL) AND (authn_epoch IS NULL) AND (expires_at IS NULL) AND (owner_id IS NULL) AND (credential_id IS NULL) AND (provisioning_kind IS NULL)) OR ((registration_id IS NOT NULL) AND (reservation_id IS NOT NULL) AND ((authn_epoch >= 1) AND (authn_epoch <= '9007199254740991'::bigint)) AND (authn_epoch IS NOT NULL) AND (expires_at IS NOT NULL) AND (owner_id IS NOT NULL) AND (owner_id = account_id) AND (credential_id IS NOT NULL) AND (provisioning_kind IS NOT NULL) AND (provisioning_kind = ANY (ARRAY['password'::text, 'credentialless'::text, 'passkey'::text]))))),
     CONSTRAINT auth_provisioning_receipt_creation_approval_reference_check CHECK (((octet_length(creation_approval_reference) >= 1) AND (octet_length(creation_approval_reference) <= 4096))),
     CONSTRAINT auth_provisioning_receipt_creation_context_version_check CHECK ((creation_context_version = ANY (ARRAY[0, 1]))),
     CONSTRAINT auth_provisioning_receipt_creation_scope_digest_check CHECK ((octet_length(creation_scope_digest) = 32)),
@@ -4664,6 +4939,7 @@ CREATE TABLE public.auth_recovery_copy_source (
     attempted_at timestamp with time zone,
     erasure_role_version smallint DEFAULT 1 NOT NULL,
     erasure_role_xid bigint NOT NULL,
+    CONSTRAINT auth_recovery_copy_provenance CHECK ((((producer = 'better-auth-reset/1.8.0-beta.2/source-v1'::text) AND (source_component = 'verification'::text)) OR ((producer = 'account-mail/1'::text) AND (source_component = ANY (ARRAY['auth_signup_passkey'::text, 'auth_recovery_mail'::text, 'auth_recovery_hold'::text]))))),
     CONSTRAINT auth_recovery_copy_source_account_id_check CHECK (((octet_length(account_id) >= 1) AND (octet_length(account_id) <= 1024))),
     CONSTRAINT auth_recovery_copy_source_attempts_check CHECK ((attempts = ANY (ARRAY[0, 1]))),
     CONSTRAINT auth_recovery_copy_source_code_check CHECK ((code = ANY (ARRAY['receiving-adapter-unavailable'::text, 'receiving-result-unavailable'::text, 'legacy-void'::text, 'unsupported-result'::text, 'callback-failed'::text, 'callback-timeout'::text]))),
@@ -4675,9 +4951,7 @@ CREATE TABLE public.auth_recovery_copy_source (
     CONSTRAINT auth_recovery_copy_source_erasure_operator_id_check CHECK ((octet_length(erasure_operator_id) <= 1024)),
     CONSTRAINT auth_recovery_copy_source_erasure_role_version_check CHECK ((erasure_role_version = 1)),
     CONSTRAINT auth_recovery_copy_source_erasure_source_client_owner_id_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024)),
-    CONSTRAINT auth_recovery_copy_source_producer_check CHECK ((producer = 'better-auth-reset/1.8.0-beta.2/source-v1'::text)),
     CONSTRAINT auth_recovery_copy_source_sink_generation_check CHECK ((sink_generation IS NULL)),
-    CONSTRAINT auth_recovery_copy_source_source_component_check CHECK ((source_component = 'verification'::text)),
     CONSTRAINT auth_recovery_copy_source_status_check CHECK ((status = ANY (ARRAY['intent'::text, 'in-flight'::text, 'unknown'::text])))
 );
 
@@ -4709,6 +4983,55 @@ CREATE TABLE public.auth_recovery_establishment (
     CONSTRAINT auth_recovery_establishment_erasure_client_owner_id_check CHECK ((octet_length(erasure_client_owner_id) <= 1024)),
     CONSTRAINT auth_recovery_establishment_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
     CONSTRAINT auth_recovery_establishment_erasure_source_client_owner_i_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024))
+);
+
+
+--
+-- Name: auth_recovery_hold; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_recovery_hold (
+    account_id text NOT NULL,
+    attempt_id uuid NOT NULL,
+    authn_epoch integer NOT NULL,
+    generation bigint NOT NULL,
+    level text NOT NULL,
+    key_hash text NOT NULL,
+    email_hash text NOT NULL,
+    proof_hash text,
+    challenge text NOT NULL,
+    challenge_until timestamp with time zone NOT NULL,
+    ready_at timestamp with time zone,
+    expires_at timestamp with time zone NOT NULL,
+    notice_at timestamp with time zone,
+    proof_reference text,
+    effect jsonb,
+    delivery_id uuid,
+    CONSTRAINT auth_recovery_hold_check CHECK (((proof_reference IS NULL) = (effect IS NULL))),
+    CONSTRAINT auth_recovery_hold_level_check CHECK ((level = ANY (ARRAY['enhanced'::text, 'advanced'::text])))
+);
+
+
+--
+-- Name: auth_recovery_kit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_recovery_kit (
+    account_id text NOT NULL,
+    key_hash text NOT NULL,
+    CONSTRAINT auth_recovery_kit_key_hash_check CHECK ((key_hash ~ '^[a-f0-9]{64}$'::text))
+);
+
+
+--
+-- Name: auth_recovery_mail; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_recovery_mail (
+    account_id text NOT NULL,
+    proof_hash text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    delivery_id uuid DEFAULT gen_random_uuid() NOT NULL
 );
 
 
@@ -4908,6 +5231,33 @@ CREATE TABLE public.auth_security_activity (
 
 
 --
+-- Name: auth_security_key; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_security_key (
+    account_id text NOT NULL,
+    role text NOT NULL,
+    credential_id text NOT NULL,
+    public_key text NOT NULL,
+    counter bigint NOT NULL,
+    aaguid uuid NOT NULL,
+    certificate_sha256 text NOT NULL,
+    CONSTRAINT auth_security_key_role_check CHECK ((role = ANY (ARRAY['primary'::text, 'spare'::text])))
+);
+
+
+--
+-- Name: auth_security_key_trust; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_security_key_trust (
+    aaguid uuid NOT NULL,
+    certificate_sha256 text NOT NULL,
+    CONSTRAINT auth_security_key_trust_certificate_sha256_check CHECK ((certificate_sha256 ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
 -- Name: auth_session_opening; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4973,6 +5323,23 @@ CREATE TABLE public.auth_signing_key_archive (
 
 
 --
+-- Name: auth_signup_passkey; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_signup_passkey (
+    registration_id text NOT NULL,
+    email_hash text NOT NULL,
+    challenge text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    cancelled boolean DEFAULT false NOT NULL,
+    consumed boolean DEFAULT false NOT NULL,
+    retire_at timestamp with time zone NOT NULL,
+    delivery_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT auth_signup_passkey_check CHECK ((NOT (consumed AND cancelled)))
+);
+
+
+--
 -- Name: auth_traversal_ordinal; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -4982,6 +5349,20 @@ CREATE SEQUENCE public.auth_traversal_ordinal
     NO MINVALUE
     NO MAXVALUE
     CACHE 1;
+
+
+--
+-- Name: auth_vault_review; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE UNLOGGED TABLE public.auth_vault_review (
+    session_id text NOT NULL,
+    review uuid NOT NULL,
+    fingerprint text NOT NULL,
+    suffix text NOT NULL,
+    approved boolean DEFAULT false NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
 
 
 --
@@ -5269,11 +5650,14 @@ CREATE TABLE public.session (
     device_grant_id text,
     device_name text,
     device_generation integer DEFAULT 0 NOT NULL,
+    dpop_jkt text,
+    CONSTRAINT launcher_dpop_binding CHECK (((device_grant_id IS NULL) = (dpop_jkt IS NULL))),
     CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND ("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text, 'pwd otp mfa'::text, 'pop otp mfa'::text])))),
     CONSTRAINT session_device_generation_check CHECK ((device_generation >= 0)),
     CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-launcher'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
     CONSTRAINT session_device_grant_id_check CHECK ((device_grant_id ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT session_device_name_check CHECK (((char_length(device_name) >= 1) AND (char_length(device_name) <= 64))),
+    CONSTRAINT session_dpop_jkt_check CHECK ((dpop_jkt ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT session_erasure_client_owner_id_check CHECK ((octet_length(erasure_client_owner_id) <= 1024)),
     CONSTRAINT session_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
     CONSTRAINT session_erasure_source_client_owner_id_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024))
@@ -5400,6 +5784,22 @@ ALTER TABLE ONLY public.auth_barrier_proof
 
 ALTER TABLE ONLY public.auth_barrier_proof
     ADD CONSTRAINT auth_barrier_proof_pkey PRIMARY KEY (reference);
+
+
+--
+-- Name: auth_browser_binding auth_browser_binding_handle_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_browser_binding
+    ADD CONSTRAINT auth_browser_binding_handle_key UNIQUE (handle);
+
+
+--
+-- Name: auth_browser_binding auth_browser_binding_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_browser_binding
+    ADD CONSTRAINT auth_browser_binding_pkey PRIMARY KEY (session_id);
 
 
 --
@@ -5531,6 +5931,46 @@ ALTER TABLE ONLY public.auth_device_authorization
 
 
 --
+-- Name: auth_device_challenge auth_device_challenge_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_challenge
+    ADD CONSTRAINT auth_device_challenge_pkey PRIMARY KEY (challenge_hash);
+
+
+--
+-- Name: auth_device_challenge auth_device_challenge_review_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_challenge
+    ADD CONSTRAINT auth_device_challenge_review_id_key UNIQUE (review_id);
+
+
+--
+-- Name: auth_device_challenge auth_device_challenge_vault_handoff_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_challenge
+    ADD CONSTRAINT auth_device_challenge_vault_handoff_key UNIQUE (vault_handoff);
+
+
+--
+-- Name: auth_device_policy auth_device_policy_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_policy
+    ADD CONSTRAINT auth_device_policy_pkey PRIMARY KEY (account_id);
+
+
+--
+-- Name: auth_dpop_replay auth_dpop_replay_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_dpop_replay
+    ADD CONSTRAINT auth_dpop_replay_pkey PRIMARY KEY (digest);
+
+
+--
 -- Name: auth_effect_receipt auth_effect_receipt_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5592,6 +6032,46 @@ ALTER TABLE ONLY public.auth_erasure_cursor_cutover
 
 ALTER TABLE ONLY public.auth_erasure
     ADD CONSTRAINT auth_erasure_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_installation auth_installation_approval_binding_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation
+    ADD CONSTRAINT auth_installation_approval_binding_key UNIQUE (approval_binding);
+
+
+--
+-- Name: auth_installation auth_installation_approval_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation
+    ADD CONSTRAINT auth_installation_approval_id_key UNIQUE (approval_id);
+
+
+--
+-- Name: auth_installation auth_installation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation
+    ADD CONSTRAINT auth_installation_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_installation_session auth_installation_session_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation_session
+    ADD CONSTRAINT auth_installation_session_pkey PRIMARY KEY (session_id);
+
+
+--
+-- Name: auth_installation_session auth_installation_session_vault_handoff_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation_session
+    ADD CONSTRAINT auth_installation_session_vault_handoff_key UNIQUE (vault_handoff);
 
 
 --
@@ -5771,6 +6251,46 @@ ALTER TABLE ONLY public.auth_recovery_establishment
 
 
 --
+-- Name: auth_recovery_hold auth_recovery_hold_delivery_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_hold
+    ADD CONSTRAINT auth_recovery_hold_delivery_id_key UNIQUE (delivery_id);
+
+
+--
+-- Name: auth_recovery_hold auth_recovery_hold_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_hold
+    ADD CONSTRAINT auth_recovery_hold_pkey PRIMARY KEY (account_id);
+
+
+--
+-- Name: auth_recovery_kit auth_recovery_kit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_kit
+    ADD CONSTRAINT auth_recovery_kit_pkey PRIMARY KEY (account_id);
+
+
+--
+-- Name: auth_recovery_mail auth_recovery_mail_delivery_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_mail
+    ADD CONSTRAINT auth_recovery_mail_delivery_id_key UNIQUE (delivery_id);
+
+
+--
+-- Name: auth_recovery_mail auth_recovery_mail_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_mail
+    ADD CONSTRAINT auth_recovery_mail_pkey PRIMARY KEY (account_id);
+
+
+--
 -- Name: auth_recovery auth_recovery_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5859,6 +6379,46 @@ ALTER TABLE ONLY public.auth_security_activity
 
 
 --
+-- Name: auth_security_key auth_security_key_account_id_aaguid_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_security_key
+    ADD CONSTRAINT auth_security_key_account_id_aaguid_key UNIQUE (account_id, aaguid);
+
+
+--
+-- Name: auth_security_key auth_security_key_credential_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_security_key
+    ADD CONSTRAINT auth_security_key_credential_id_key UNIQUE (credential_id);
+
+
+--
+-- Name: auth_security_key auth_security_key_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_security_key
+    ADD CONSTRAINT auth_security_key_pkey PRIMARY KEY (account_id, role);
+
+
+--
+-- Name: auth_security_key auth_security_key_public_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_security_key
+    ADD CONSTRAINT auth_security_key_public_key_key UNIQUE (public_key);
+
+
+--
+-- Name: auth_security_key_trust auth_security_key_trust_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_security_key_trust
+    ADD CONSTRAINT auth_security_key_trust_pkey PRIMARY KEY (aaguid, certificate_sha256);
+
+
+--
 -- Name: auth_session_opening auth_session_opening_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5904,6 +6464,38 @@ ALTER TABLE ONLY public.auth_signing_key
 
 ALTER TABLE ONLY public.auth_signing_key
     ADD CONSTRAINT auth_signing_key_slot_key UNIQUE (slot);
+
+
+--
+-- Name: auth_signup_passkey auth_signup_passkey_delivery_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_signup_passkey
+    ADD CONSTRAINT auth_signup_passkey_delivery_id_key UNIQUE (delivery_id);
+
+
+--
+-- Name: auth_signup_passkey auth_signup_passkey_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_signup_passkey
+    ADD CONSTRAINT auth_signup_passkey_pkey PRIMARY KEY (registration_id);
+
+
+--
+-- Name: auth_vault_review auth_vault_review_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_vault_review
+    ADD CONSTRAINT auth_vault_review_pkey PRIMARY KEY (session_id);
+
+
+--
+-- Name: auth_vault_review auth_vault_review_review_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_vault_review
+    ADD CONSTRAINT auth_vault_review_review_key UNIQUE (review);
 
 
 --
@@ -6074,6 +6666,13 @@ CREATE INDEX "account_userId_idx" ON public.account USING btree ("userId");
 
 
 --
+-- Name: auth_approval_material; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_approval_material ON public.auth_installation USING hash (approval_public_key);
+
+
+--
 -- Name: auth_attempt_counter_retention; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6214,6 +6813,41 @@ CREATE INDEX auth_device_authorization_expiry_idx ON public.auth_device_authoriz
 
 
 --
+-- Name: auth_device_challenge_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_device_challenge_client ON public.auth_device_challenge USING btree (client_id, challenge_hash);
+
+
+--
+-- Name: auth_device_challenge_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_device_challenge_expiry ON public.auth_device_challenge USING btree (expires_at, challenge_hash);
+
+
+--
+-- Name: auth_device_challenge_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_device_challenge_owner ON public.auth_device_challenge USING btree (account_id, challenge_hash);
+
+
+--
+-- Name: auth_device_challenge_session; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_device_challenge_session ON public.auth_device_challenge USING btree (previous_session, challenge_hash);
+
+
+--
+-- Name: auth_dpop_replay_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_dpop_replay_expiry_idx ON public.auth_dpop_replay USING btree (expires_at, digest);
+
+
+--
 -- Name: auth_email_change_address_reservation; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6239,6 +6873,20 @@ CREATE INDEX auth_erasure_copy_pending ON public.auth_erasure USING btree (revis
 --
 
 CREATE INDEX auth_erasure_pending ON public.auth_erasure USING btree (revision, id) WHERE ((native_completed_at IS NULL) OR (native_role_version = 0) OR (native_phase_version < 3) OR (phase < 102));
+
+
+--
+-- Name: auth_installation_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_installation_owner ON public.auth_installation USING btree (account_id, id);
+
+
+--
+-- Name: auth_installation_sessions; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_installation_sessions ON public.auth_installation_session USING btree (installation_id);
 
 
 --
@@ -6277,6 +6925,13 @@ CREATE INDEX auth_native_proof_request_stage ON public.auth_workflow_request USI
 
 
 --
+-- Name: auth_passkey_material; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_passkey_material ON public.passkey USING hash ("publicKey");
+
+
+--
 -- Name: auth_provisioning_receipt_credential_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6305,6 +6960,27 @@ CREATE INDEX auth_recovery_account_id_idx ON public.auth_recovery USING btree (a
 
 
 --
+-- Name: auth_recovery_hold_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_recovery_hold_expiry ON public.auth_recovery_hold USING btree (expires_at, account_id);
+
+
+--
+-- Name: auth_recovery_hold_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_recovery_hold_pending ON public.auth_recovery_hold USING btree (challenge_until, account_id) WHERE (proof_reference IS NOT NULL);
+
+
+--
+-- Name: auth_recovery_mail_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_recovery_mail_expiry ON public.auth_recovery_mail USING btree (expires_at, account_id);
+
+
+--
 -- Name: auth_registration_stage_due; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6330,6 +7006,13 @@ CREATE INDEX auth_restore_live_work_state ON public.auth_restore_live_work USING
 --
 
 CREATE INDEX auth_session_opening_subject_account_id_idx ON public.auth_session_opening USING btree (subject_account_id);
+
+
+--
+-- Name: auth_signup_passkey_retire; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_signup_passkey_retire ON public.auth_signup_passkey USING btree (retire_at, registration_id);
 
 
 --
@@ -7761,6 +8444,13 @@ CREATE TRIGGER aa_native_terminal_fence BEFORE INSERT OR UPDATE ON public.auth_w
 
 
 --
+-- Name: auth_recovery_copy_source account_mail_capture; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER account_mail_capture BEFORE INSERT ON public.auth_recovery_copy_source FOR EACH ROW WHEN ((new.producer = 'account-mail/1'::text)) EXECUTE FUNCTION public.auth_account_mail_capture();
+
+
+--
 -- Name: auth_authenticator_challenge auth_authenticator_challenge_admission; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7786,6 +8476,20 @@ CREATE TRIGGER auth_authenticator_owner_admission BEFORE INSERT OR UPDATE ON pub
 --
 
 CREATE TRIGGER auth_barrier_proof_immutable BEFORE UPDATE ON public.auth_barrier_proof FOR EACH ROW EXECUTE FUNCTION public.auth_barrier_proof_immutable();
+
+
+--
+-- Name: auth_browser_binding auth_browser_binding_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_browser_binding_admit BEFORE INSERT OR UPDATE ON public.auth_browser_binding FOR EACH ROW EXECUTE FUNCTION public.auth_session_child_admission();
+
+
+--
+-- Name: session auth_cap_temporary_session; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_cap_temporary_session BEFORE UPDATE OF "expiresAt" ON public.session FOR EACH ROW EXECUTE FUNCTION public.auth_cap_temporary_session();
 
 
 --
@@ -7838,6 +8542,20 @@ CREATE TRIGGER auth_credential_stage_immutable BEFORE UPDATE ON public.auth_effe
 
 
 --
+-- Name: auth_device_challenge auth_device_challenge_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_device_challenge_admit BEFORE INSERT OR UPDATE ON public.auth_device_challenge FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
+-- Name: auth_device_policy auth_device_policy_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_device_policy_admit BEFORE INSERT OR UPDATE ON public.auth_device_policy FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
 -- Name: auth_email_change auth_email_change_claim_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7863,6 +8581,20 @@ CREATE TRIGGER auth_email_change_owner_admission BEFORE INSERT OR UPDATE ON publ
 --
 
 CREATE TRIGGER auth_erasure_proof_immutable BEFORE DELETE OR UPDATE ON public.auth_erasure FOR EACH ROW EXECUTE FUNCTION public.auth_erasure_proof_immutable();
+
+
+--
+-- Name: auth_installation auth_installation_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_installation_admit BEFORE INSERT OR UPDATE ON public.auth_installation FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
+-- Name: auth_installation_session auth_installation_session_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_installation_session_admit BEFORE INSERT OR UPDATE ON public.auth_installation_session FOR EACH ROW EXECUTE FUNCTION public.auth_session_child_admission();
 
 
 --
@@ -8006,6 +8738,27 @@ CREATE TRIGGER auth_receiving_work_guard BEFORE INSERT OR DELETE OR UPDATE ON pu
 
 
 --
+-- Name: auth_recovery_hold auth_recovery_hold_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_recovery_hold_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_hold FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
+-- Name: auth_recovery_kit auth_recovery_kit_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_recovery_kit_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_kit FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
+-- Name: auth_recovery_mail auth_recovery_mail_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_recovery_mail_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_mail FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
 -- Name: auth_client_reduction_progress auth_reduction_cursor_version; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8097,6 +8850,13 @@ CREATE TRIGGER auth_security_email AFTER UPDATE OF email ON public."user" FOR EA
 
 
 --
+-- Name: auth_security_key auth_security_key_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_security_key_admit BEFORE INSERT OR UPDATE ON public.auth_security_key FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
+
+
+--
 -- Name: passkey auth_security_passkey; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8125,10 +8885,24 @@ CREATE TRIGGER auth_session_revocation_result_immutable BEFORE UPDATE ON public.
 
 
 --
+-- Name: auth_signup_passkey auth_signup_passkey_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_signup_passkey_admit BEFORE INSERT OR UPDATE ON public.auth_signup_passkey FOR EACH ROW EXECUTE FUNCTION public.auth_signup_admission();
+
+
+--
 -- Name: user auth_user_cursor_version; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER auth_user_cursor_version BEFORE INSERT OR DELETE OR UPDATE ON public."user" FOR EACH ROW EXECUTE FUNCTION public.auth_require_cursor_cutover();
+
+
+--
+-- Name: auth_vault_review auth_vault_review_admit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_vault_review_admit BEFORE INSERT OR UPDATE ON public.auth_vault_review FOR EACH ROW EXECUTE FUNCTION public.auth_session_child_admission();
 
 
 --
@@ -8150,6 +8924,13 @@ CREATE TRIGGER configuration_fields BEFORE INSERT OR UPDATE ON public."oauthClie
 --
 
 CREATE TRIGGER configuration_fields BEFORE INSERT OR UPDATE ON public."oauthResource" FOR EACH ROW EXECUTE FUNCTION public.auth_configuration_resource_guard();
+
+
+--
+-- Name: auth_recovery_mail contact_mail_intent; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER contact_mail_intent AFTER INSERT OR UPDATE OF delivery_id ON public.auth_recovery_mail FOR EACH ROW EXECUTE FUNCTION public.auth_account_mail_intent();
 
 
 --
@@ -8405,6 +9186,20 @@ CREATE TRIGGER erasure_opening_session AFTER INSERT ON public.auth_session_openi
 
 
 --
+-- Name: auth_client erasure_passwordless_children; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER erasure_passwordless_children BEFORE DELETE ON public.auth_client FOR EACH ROW EXECUTE FUNCTION public.auth_passwordless_children_empty();
+
+
+--
+-- Name: user erasure_passwordless_children; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER erasure_passwordless_children BEFORE DELETE ON public."user" FOR EACH ROW EXECUTE FUNCTION public.auth_passwordless_children_empty();
+
+
+--
 -- Name: auth_client erasure_zero_children; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8457,7 +9252,7 @@ CREATE TRIGGER native_proof_minimize AFTER DELETE ON public.auth_workflow_reques
 -- Name: auth_recovery_copy_source recovery_copy_capture; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER recovery_copy_capture BEFORE INSERT ON public.auth_recovery_copy_source FOR EACH ROW EXECUTE FUNCTION public.auth_recovery_copy_capture();
+CREATE TRIGGER recovery_copy_capture BEFORE INSERT ON public.auth_recovery_copy_source FOR EACH ROW WHEN ((new.producer = 'better-auth-reset/1.8.0-beta.2/source-v1'::text)) EXECUTE FUNCTION public.auth_recovery_copy_capture();
 
 
 --
@@ -8465,6 +9260,13 @@ CREATE TRIGGER recovery_copy_capture BEFORE INSERT ON public.auth_recovery_copy_
 --
 
 CREATE TRIGGER recovery_copy_progress BEFORE DELETE OR UPDATE ON public.auth_recovery_copy_source FOR EACH ROW EXECUTE FUNCTION public.auth_recovery_copy_progress();
+
+
+--
+-- Name: auth_recovery_hold recovery_mail_intent; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER recovery_mail_intent AFTER INSERT OR UPDATE OF delivery_id ON public.auth_recovery_hold FOR EACH ROW EXECUTE FUNCTION public.auth_account_mail_intent();
 
 
 --
@@ -8486,6 +9288,13 @@ CREATE TRIGGER session_erasure_barrier BEFORE DELETE ON public."user" FOR EACH R
 --
 
 CREATE TRIGGER session_identity BEFORE UPDATE OF id, "userId" ON public.session FOR EACH ROW EXECUTE FUNCTION public.auth_session_identity();
+
+
+--
+-- Name: auth_signup_passkey signup_mail_intent; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER signup_mail_intent AFTER INSERT OR UPDATE OF delivery_id ON public.auth_signup_passkey FOR EACH ROW EXECUTE FUNCTION public.auth_account_mail_intent();
 
 
 --
@@ -8769,6 +9578,14 @@ ALTER TABLE ONLY public.auth_barrier_proof
 
 
 --
+-- Name: auth_browser_binding auth_browser_binding_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_browser_binding
+    ADD CONSTRAINT auth_browser_binding_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.session(id) ON DELETE CASCADE;
+
+
+--
 -- Name: auth_client_coverage auth_client_coverage_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8841,6 +9658,38 @@ ALTER TABLE ONLY public.auth_device_authorization
 
 
 --
+-- Name: auth_device_challenge auth_device_challenge_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_challenge
+    ADD CONSTRAINT auth_device_challenge_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_device_challenge auth_device_challenge_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_challenge
+    ADD CONSTRAINT auth_device_challenge_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.auth_client(client_id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_device_challenge auth_device_challenge_previous_session_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_challenge
+    ADD CONSTRAINT auth_device_challenge_previous_session_fkey FOREIGN KEY (previous_session) REFERENCES public.session(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_device_policy auth_device_policy_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_device_policy
+    ADD CONSTRAINT auth_device_policy_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
 -- Name: auth_email_change auth_email_change_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8862,6 +9711,22 @@ ALTER TABLE ONLY public.auth_email_change_delivery
 
 ALTER TABLE ONLY public.auth_erased_client
     ADD CONSTRAINT auth_erased_client_obligation_id_fkey FOREIGN KEY (obligation_id) REFERENCES public.auth_erasure(id);
+
+
+--
+-- Name: auth_installation auth_installation_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation
+    ADD CONSTRAINT auth_installation_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.auth_device_policy(account_id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_installation_session auth_installation_session_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_installation_session
+    ADD CONSTRAINT auth_installation_session_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.session(id) ON DELETE CASCADE;
 
 
 --
@@ -8945,6 +9810,30 @@ ALTER TABLE ONLY public.auth_recovery_establishment
 
 
 --
+-- Name: auth_recovery_hold auth_recovery_hold_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_hold
+    ADD CONSTRAINT auth_recovery_hold_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_recovery_kit auth_recovery_kit_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_kit
+    ADD CONSTRAINT auth_recovery_kit_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_recovery_mail auth_recovery_mail_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_recovery_mail
+    ADD CONSTRAINT auth_recovery_mail_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
 -- Name: auth_restore_live_partition auth_restore_live_partition_generation_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8993,11 +9882,35 @@ ALTER TABLE ONLY public.auth_security_activity
 
 
 --
+-- Name: auth_security_key auth_security_key_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_security_key
+    ADD CONSTRAINT auth_security_key_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.auth_device_policy(account_id) ON DELETE CASCADE;
+
+
+--
 -- Name: auth_session_opening auth_session_opening_subject_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.auth_session_opening
     ADD CONSTRAINT auth_session_opening_subject_account_id_fkey FOREIGN KEY (subject_account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_signup_passkey auth_signup_passkey_registration_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_signup_passkey
+    ADD CONSTRAINT auth_signup_passkey_registration_id_fkey FOREIGN KEY (registration_id) REFERENCES public.auth_registration_stage(registration_id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_vault_review auth_vault_review_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_vault_review
+    ADD CONSTRAINT auth_vault_review_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.auth_installation_session(session_id) ON DELETE CASCADE;
 
 
 --
@@ -9079,57 +9992,6 @@ ALTER TABLE ONLY public.session
 ALTER TABLE ONLY public.session
     ADD CONSTRAINT "session_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
-
--- The source stage remains the only reservation and owns expiry and erasure.
-CREATE TABLE public.auth_signup_passkey (
-  registration_id text PRIMARY KEY REFERENCES public.auth_registration_stage(registration_id) ON DELETE CASCADE,
-  email_hash text NOT NULL,
-  challenge text NOT NULL,
-  expires_at timestamptz NOT NULL,
-  cancelled boolean NOT NULL DEFAULT false,
-  consumed boolean NOT NULL DEFAULT false,
-  CHECK (NOT (consumed AND cancelled))
-);
-
-CREATE TABLE public.auth_recovery_kit (
-  account_id text PRIMARY KEY REFERENCES public."user"(id) ON DELETE CASCADE,
-  key_hash text NOT NULL CHECK (key_hash ~ '^[a-f0-9]{64}$')
-);
-
-CREATE TABLE public.auth_recovery_mail (
-  account_id text PRIMARY KEY REFERENCES public."user"(id) ON DELETE CASCADE,
-  proof_hash text NOT NULL,
-  expires_at timestamptz NOT NULL
-);
-CREATE INDEX auth_recovery_mail_expiry ON public.auth_recovery_mail(expires_at,account_id);
-
--- One open attempt per owner. Initiating an attempt has no effect on sign-in authority.
-CREATE TABLE public.auth_recovery_hold (
-  account_id text PRIMARY KEY REFERENCES public."user"(id) ON DELETE CASCADE,
-  attempt_id uuid NOT NULL,
-  authn_epoch integer NOT NULL,
-  generation bigint NOT NULL,
-  level text NOT NULL CHECK (level IN ('enhanced','advanced')),
-  key_hash text NOT NULL,
-  email_hash text NOT NULL,
-  proof_hash text,
-  challenge text NOT NULL,
-  challenge_until timestamptz NOT NULL,
-  ready_at timestamptz,
-  expires_at timestamptz NOT NULL,
-  notice_at timestamptz,
-  proof_reference text,
-  effect jsonb,
-  CHECK ((proof_reference IS NULL) = (effect IS NULL))
-);
-CREATE INDEX auth_recovery_hold_expiry ON public.auth_recovery_hold(expires_at,account_id);
-CREATE INDEX auth_recovery_hold_pending ON public.auth_recovery_hold(challenge_until,account_id) WHERE proof_reference IS NOT NULL;
-CREATE TRIGGER auth_recovery_kit_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_kit
-FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
-CREATE TRIGGER auth_recovery_mail_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_mail
-FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
-CREATE TRIGGER auth_recovery_hold_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_hold
-FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
 
 --
 -- PostgreSQL database dump complete
