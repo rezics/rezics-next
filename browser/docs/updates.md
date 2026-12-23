@@ -68,6 +68,15 @@ python3 browser/tools/candidate.py --android --android-cpu x64 --jobs 6
 
 Android defaults to ARM64. Choose `--android-cpu x64` for an x86-64 emulator.
 Both builds can reuse an Android checkout sequentially. Each has its own output directory.
+Use the same product revision and explicit `--version` for both when comparing results.
+
+Keep each builder's source and output trees at a stable filesystem location between
+updates. Copying a populated Chromium tree can invalidate the incremental build even
+when only `chrome/VERSION` changed upstream. If a small update starts a large rebuild,
+inspect `siso_explain` in the affected output directory. For example, regenerating the
+system module map can cause thousands of dependent C++ files to compile again.
+After an interruption, wait for the builder to exit and rerun the same command with
+the same tag and checkout. Keep the prior build receipt for the profile upgrade check.
 
 The command uses the same Stable discovery and patch check as the scheduled workflow.
 It exits without compiling if there is no newer candidate. It fetches the verified tag,
