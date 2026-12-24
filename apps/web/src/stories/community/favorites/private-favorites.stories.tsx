@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useState } from 'react';
+import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useRef, useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '@rezics/client';
 import { PageStory, PatternStory } from '../../page';
 import { FavoritesList } from '../../../favorites/list';
@@ -31,7 +33,17 @@ const entries: FavoriteEntry[] = [
   },
 ];
 
-function PrivateFavoritesFixture({ empty = false, readOnly = false }: { empty?: boolean; readOnly?: boolean }) {
+function PrivateFavoritesFixture({
+  empty = false,
+  readOnly = false,
+  failFirstNote = false,
+}: {
+  empty?: boolean;
+  readOnly?: boolean;
+  failFirstNote?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const failNext = useRef(failFirstNote);
   const [saved, setSaved] = useState(
     empty
       ? []
@@ -64,11 +76,12 @@ function PrivateFavoritesFixture({ empty = false, readOnly = false }: { empty?: 
     <PatternStory path="/favorites" visitor="Signed In">
       <main className="px-4 py-6">
         <FavoritesList
+          linkVisit={readOnly ? undefined : () => true}
           entries={visible}
           sort={sort}
           loading={false}
           updating={false}
-          failed={false}
+          failed={failed}
           hasPrevious={false}
           hasNext={false}
           canUpdate={!readOnly}
@@ -77,6 +90,12 @@ function PrivateFavoritesFixture({ empty = false, readOnly = false }: { empty?: 
           onPrevious={() => {}}
           onNext={() => {}}
           onCommand={(command, onSuccess) => {
+            if (command.kind === 'annotate' && failNext.current) {
+              failNext.current = false;
+              setFailed(true);
+              return;
+            }
+            setFailed(false);
             if (
               command.kind === 'annotate' &&
               saved.find((entry) => entry.id === command.id)?.note !== command.expectedNote
@@ -109,7 +128,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const PrivateList: Story = {
+export const PrivateList: Story = {};
+
+export const RetryNoteSave: Story = { args: { failFirstNote: true } };
+
+export const ManagePrivateNote: Story = {
+  tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const discussion = await canvas.findByRole('link', { name: 'Reading Field Notes' });
@@ -119,13 +143,14 @@ export const PrivateList: Story = {
       'href',
       `/${getLocale()}/threads/discussion-1/reading-field-notes?post=post-2#post-post-2`,
     );
+    const list = within(canvas.getByRole('list'));
     const search = canvas.getByRole('searchbox', { name: m.favorites_filter_note() });
     await userEvent.type(search, 'field');
-    await expect(canvas.getAllByRole('link')).toHaveLength(2);
+    await expect(list.getAllByRole('link')).toHaveLength(2);
     await userEvent.clear(search);
     await userEvent.type(search, 'review');
     await expect(canvas.getByText('Review my notes next week.')).toBeVisible();
-    await expect(canvas.queryByRole('link')).toBeNull();
+    await expect(list.queryByRole('link')).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, 'unmatched');
     await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none());
@@ -205,3 +230,40 @@ export const Closed: Story = {
     await expect(canvas.queryByRole('textbox', { name: m.favorites_private_note() })).toBeNull();
   },
 };
+
+function CollectionPicker() {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(true);
+  const [saved, setSaved] = useState<string[]>([]);
+  return (
+    <PatternStory path="/collections/reading" visitor="Signed In">
+      <SavedPagesContext.Provider
+        value={{
+          destinations: [
+            { id: 'club-autumn', title: 'Reading group' },
+            { id: 'club-spring', title: 'Reading group' },
+            { id: 'editions', title: 'Translation notes and annotated editions for the winter reading seminar' },
+          ],
+          has: (key) => saved.includes(key),
+          toggle: (key) =>
+            setSaved((previous) =>
+              previous.includes(key) ? previous.filter((item) => item !== key) : [...previous, key],
+            ),
+        }}
+      >
+        <Button ref={trigger} onClick={() => setOpen(true)}>
+          {m.favorites_save()}
+        </Button>
+        <SaveDialog
+          open={open}
+          triggerRef={trigger}
+          onOpenChange={setOpen}
+          current={() => true}
+          save={{ kind: 'save', resource: { resourceKind: 'collection', resourceId: 'reading' } }}
+        />
+      </SavedPagesContext.Provider>
+    </PatternStory>
+  );
+}
+
+export const SaveCollectionLink: Story = { render: () => <CollectionPicker /> };
