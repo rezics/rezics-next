@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
@@ -6,7 +7,7 @@ import { useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, t
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../../pages/data';
@@ -81,11 +82,7 @@ export type ReleaseFidelityTransport = {
 
 const actionClass = 'ui-control justify-start text-start';
 const actionSm = 'ui-control-sm justify-start text-start';
-const linkClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
+const linkClass = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
 const summaryClass = 'cursor-pointer font-medium [overflow-wrap:anywhere]';
 
 function relationSlot(row: ReleaseRow, stream: ReleaseStream, context: string): RelationSlot | undefined {
@@ -426,7 +423,9 @@ function ReleaseFidelityLive({
     const slot = row && relationSlot(row, read.stream, read.public.subject.context);
     if (!row?.statement || !slot) return;
     openingCorrection.current =
-      event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget ? receipt : undefined;
+      event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget
+        ? receipt
+        : undefined;
     setDraft({
       holder: row.holder,
       slot,
@@ -767,20 +766,26 @@ function ReleaseFidelityLive({
                     {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text ||
                       m.release_fidelity_title({}, o)}
                   </span>
-                  {subjectDestination && (
-                    <a href={subjectDestination} className={linkClass}>
-                      {m.candidate_view_public({}, o)}
-                    </a>
-                  )}
                 </p>
-                <div lang={title.lang ?? undefined}>
-                  <ViewHeading
-                    label={title.text || m.subject_value_unlabelled({}, o)}
-                    headingRef={heading}
-                    headingTabIndex={-1}
-                  />
-                </div>
-                <p className="max-w-prose text-sm text-muted-foreground">{m.release_fidelity_intro({}, o)}</p>
+                <h1
+                  ref={heading}
+                  tabIndex={-1}
+                  lang={title.lang ?? undefined}
+                  className="min-w-0 font-serif text-2xl font-semibold leading-tight wrap-anywhere sm:text-3xl"
+                >
+                  {subjectDestination ? (
+                    <ContentItemTitleLink
+                      stretch={false}
+                      href={subjectDestination}
+                      className="ui-touch-target inline-flex max-w-full items-center gap-1 hover:underline"
+                    >
+                      <span className="min-w-0">{title.text || m.subject_value_unlabelled({}, o)}</span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                    </ContentItemTitleLink>
+                  ) : (
+                    title.text || m.subject_value_unlabelled({}, o)
+                  )}
+                </h1>
               </header>
               {readable && acquisition}
               {readable &&
@@ -898,10 +903,44 @@ function ReleaseFidelityLive({
                   {!read.regionProperty && <p>{m.release_fidelity_region_unavailable({}, o)}</p>}
                 </section>
               </div>
-              <section
-                className="min-w-0 space-y-3 [&_[data-slot=select-value]]:min-w-0"
-                data-slot="release-related"
-              >
+              {(['identifiers', 'classification', 'facts', 'credits'] as const).map((group) =>
+                read.facts[group]?.length ? (
+                  <section key={group} className="space-y-3" data-slot={`release-${group}`}>
+                    <ContentItemHeading level={2} className="text-lg font-semibold">
+                      {group === 'classification'
+                        ? m.release_fidelity_classification({}, o)
+                        : group === 'credits'
+                          ? m.release_fidelity_credits({}, o)
+                          : group === 'identifiers'
+                            ? m.release_fidelity_identifiers({}, o)
+                            : m.release_fidelity_facts({}, o)}
+                    </ContentItemHeading>
+                    {read.facts[group]!.map((fact) => (
+                      <ContentItemFrame
+                        key={fact.property}
+                        as="div"
+                        className="grid min-w-0 gap-x-5 gap-y-1 border-t border-border py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                      >
+                        <p lang={fact.label.lang ?? undefined} className="text-sm text-muted-foreground">
+                          {fact.label.text}
+                        </p>
+                        {fact.statements.map((statement) => (
+                          <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
+                            <PartValue part={statement} read={read} locale={locale} />
+                            {statement.qualifiers.map((part, index) => (
+                              <div key={index} className="text-sm">
+                                <PartValue part={part} read={read} locale={locale} />
+                              </div>
+                            ))}
+                            {historicalNote(statement.rezics.release !== read.digest, o)}
+                          </div>
+                        ))}
+                      </ContentItemFrame>
+                    ))}
+                  </section>
+                ) : null,
+              )}
+              <section className="min-w-0 space-y-3 [&_[data-slot=select-value]]:min-w-0" data-slot="release-related">
                 <h2 ref={listHeading} tabIndex={-1} className="text-xl font-semibold">
                   {m.release_fidelity_related({}, o)}
                 </h2>
@@ -1003,7 +1042,11 @@ function ReleaseFidelityLive({
                                     snak={row.statement}
                                     related={row.related}
                                     locale={locale}
-                                    link={ReleaseValueLink}
+                                    link={
+                                      read.stream?.direction === 'forward' && companion
+                                        ? ReleaseSubjectLink
+                                        : ReleaseValueLink
+                                    }
                                   />
                                 </ListRowControl>
                               ) : null}
@@ -1126,43 +1169,6 @@ function ReleaseFidelityLive({
                   onOpeningFocus={focusCorrection}
                   onClose={closeCorrection}
                 />
-              )}
-              {(['classification', 'credits', 'identifiers', 'facts'] as const).map((group) =>
-                read.facts[group]?.length ? (
-                  <section key={group} className="space-y-3" data-slot={`release-${group}`}>
-                    <ContentItemHeading level={2} className="text-lg font-semibold">
-                      {group === 'classification'
-                        ? m.release_fidelity_classification({}, o)
-                        : group === 'credits'
-                          ? m.release_fidelity_credits({}, o)
-                          : group === 'identifiers'
-                            ? m.release_fidelity_identifiers({}, o)
-                            : m.release_fidelity_facts({}, o)}
-                    </ContentItemHeading>
-                    {read.facts[group]!.map((fact) => (
-                      <ContentItemFrame
-                        key={fact.property}
-                        as="div"
-                        className="grid min-w-0 gap-x-5 gap-y-1 border-t border-border py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                      >
-                        <p lang={fact.label.lang ?? undefined} className="text-sm text-muted-foreground">
-                          {fact.label.text}
-                        </p>
-                        {fact.statements.map((statement) => (
-                          <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
-                            <PartValue part={statement} read={read} locale={locale} />
-                            {statement.qualifiers.map((part, index) => (
-                              <div key={index} className="text-sm">
-                                <PartValue part={part} read={read} locale={locale} />
-                              </div>
-                            ))}
-                            {historicalNote(statement.rezics.release !== read.digest, o)}
-                          </div>
-                        ))}
-                      </ContentItemFrame>
-                    ))}
-                  </section>
-                ) : null,
               )}
               <OverviewSection
                 data-slot="release-sources"
@@ -1326,4 +1332,8 @@ function ReleaseStatementGate({
 
 function historicalNote(historical: boolean, o: { locale: never }) {
   return historical ? <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p> : null;
+}
+
+function ReleaseSubjectLink(props: Parameters<typeof ReleaseValueLink>[0]) {
+  return <ReleaseValueLink {...props}>{m.candidate_view_public()}</ReleaseValueLink>;
 }

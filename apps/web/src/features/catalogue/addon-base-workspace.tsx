@@ -214,6 +214,7 @@ export function AddonBaseWorkspace({
       <fieldset disabled={!canEdit} className="min-w-0 space-y-4">
         <EntityPicker
           label={m.addon_base({}, options)}
+          placeholder={m.addon_base({}, options)}
           value={pickerValue}
           src={coverSrc}
           disabled={!canChoose}

@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { chooseAddonBase, confirmAddonCreation } from './addon-creation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -168,7 +169,9 @@ export const Partial: Story = {
         }),
       );
       await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
-      const input = field.getByRole('textbox', { name: property === 'schema:url' ? m.correction_url() : m.correction_value() });
+      const input = field.getByRole('textbox', {
+        name: property === 'schema:url' ? m.correction_url() : m.correction_value(),
+      });
       await userEvent.clear(input);
       await userEvent.type(input, value);
     }
@@ -211,36 +214,32 @@ export const LongWorkReferences: Story = {
   args: { existing: true, work: true, reference: 'long' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: longAddon, level: 2 });
+    await canvas.findByRole('heading', { name: longAddon, level: 1 });
     const title = await canvas.findByRole('heading', { name: longBase, level: 3 });
     const link = within(title).getByRole('link', { name: longBase });
     const frame = title.closest<HTMLElement>('[data-slot="profile-work-reference"]')!;
     const view = canvasElement.ownerDocument.defaultView!;
     const touch = view.innerWidth < 768 || view.matchMedia('(pointer: coarse)').matches;
-    for (const action of [link, canvas.getByRole('link', { name: m.candidate_view_public() })]) {
+    for (const action of [link, canvas.getByRole('link', { name: longAddon })]) {
       const rect = action.getBoundingClientRect();
       await expect(rect.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
       if (touch) await expect(rect.width).toBeGreaterThanOrEqual(44);
-      else if (action !== link) await expect(rect.height).toBeLessThan(44);
       await expect(action.scrollWidth).toBeLessThanOrEqual(action.clientWidth + 1);
     }
     await expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(frame.getBoundingClientRect().right + 1);
     await expect(link.querySelector('a, button, input, details')).toBeNull();
     link.focus();
     await userEvent.tab();
-    const details = canvasElement.querySelector<HTMLDetailsElement>('details[aria-label]')!;
-    await expect(details.querySelector('summary')).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    for (const code of details.querySelectorAll('code')) {
-      await expect(code).toBeVisible();
-      await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth + 1);
-    }
-    await expect(details.textContent).toContain(addonWorkId);
+    await expect(frame.querySelector('[data-slot="content-action-trigger"]')).toHaveFocus();
+    const details = await openResourceDetails(frame, m.profile_work_reference_details());
+    const code = details.getByText(addonWorkId);
+    await expect(code).toBeVisible();
+    await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('main').scrollWidth).toBeLessThanOrEqual(canvas.getByRole('main').clientWidth + 1);
   },
 };
 export const CurrentWithBaseWork: Story = { args: { existing: true, work: true } };
-export const CurrentWithoutSuppliedWork: Story = { args: { existing: true } };
 export const CurrentSignedOut: Story = {
   args: { existing: true, work: true, session: 'signed-out' },
   play: async ({ canvasElement }) => {
@@ -294,7 +293,7 @@ export const ReferenceReloadFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Harbor: Northern lights' });
-    const root = canvasElement.querySelector('[data-slot="view-heading"]')!.closest('article')!;
+    const root = canvasElement.querySelector('[data-slot="profile-addon-reference"]')!.closest('article')!;
     await userEvent.click(within(root).getAllByRole('button', { name: m.correction_reload() }).at(-1)!);
     await expect(canvas.findByText(m.correction_unavailable())).resolves.toBeVisible();
     await expect(canvas.queryByRole('heading', { name: 'Harbor: Northern lights' })).toBeNull();

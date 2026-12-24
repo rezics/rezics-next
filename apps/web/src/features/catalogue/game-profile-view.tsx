@@ -1,14 +1,7 @@
+import { WorkIdentity, workLink } from './work-identity';
+import { WorkSections, workSectionTarget } from './work-sections';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import {
-  ProfileTask,
-  SpecialistSignIn,
-  UnfilledFields,
-  specialistHeading,
-  specialistLink,
-  specialistPage,
-  specialistRow,
-  specialistTitle,
-} from './specialist-profile';
+import { ProfileTask, SpecialistSignIn, UnfilledFields, specialistPage, specialistRow } from './specialist-profile';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { candidateContext } from '../pages/visit-host-port';
 import { gameClassificationReturnHref, gameVisitSearch, type GameCurrentVisit } from './game-current-visit';
@@ -21,8 +14,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'rea
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { CorrectionIdentityDetails } from './correction-identity-details';
+import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
@@ -36,7 +28,6 @@ import type { CreatedReader, CreateResult } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
 import { GameCreateReview } from './game-create-review';
 import { gameAdmitCreatedReader } from './game-create-review-model';
-import { SubjectTermsEntry } from './subject-terms-entry';
 import { PublicationEditorEntry } from './publication-editor-entry';
 import { AuthoredFieldEntry } from './authored-field-entry';
 import { SubjectFacts } from './subject-facts-view';
@@ -63,9 +54,6 @@ const gameActionClass =
   'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:h-auto';
 const gameReturnClass =
   'inline-flex min-w-0 max-w-full items-center whitespace-normal break-words [overflow-wrap:anywhere] underline';
-const gameSummaryActionsClass =
-  'flex min-w-0 max-w-full flex-wrap items-start gap-2 [overflow-wrap:anywhere] [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:[overflow-wrap:anywhere]';
-
 export type GameProfileTransport = {
   load: () => Promise<GameRead>;
   create: (command: GameCommand) => Promise<CreateResult>;
@@ -139,7 +127,6 @@ function GameProfileLive({
   const [readingRevision, setReadingRevision] = useState(0);
   const readingRevisionRef = useRef(0);
   const [drafts, setDrafts] = useState<Record<string, { key: string; statement: StatementInput }[]>>({});
-  const [createdId, setCreatedId] = useState<string>();
   const [observed, setObserved] = useState(query.data);
   const [lastReading, setLastReading] = useState<Extract<GameRead, { ok: true }> | undefined>(
     query.data?.ok && (!id || query.data.public) ? query.data : undefined,
@@ -407,20 +394,14 @@ function GameProfileLive({
   if (!id)
     return (
       <div ref={creationResult} className="space-y-6">
-        <p className="mx-auto max-w-3xl text-sm text-muted-foreground">{m.game_profile_grain({}, o)}</p>
-        {createdId && (
-          <p role="status" className="mx-auto max-w-3xl">
-            {m.game_profile_created_id({}, o)} <code className="break-all">{createdId}</code>
-          </p>
-        )}
         <CreateSubjectForm
           locale={locale}
           session={session}
-          onCreated={(result) => setCreatedId(result.id)}
           onNavigate={onNavigate}
           profile={{
             title: m.game_profile_title({}, o),
             scope: 'game',
+            intro: m.game_profile_grain({}, o),
             href: `/${locale}/catalogue/game`,
             control: (pointer, type) => gameCreationAddress(pointer, drafts[type] ?? [], read.release, locale),
             labelLanguage: (type) => pickText(read.release.types[type]?.labels ?? {}, locale).lang ?? undefined,
@@ -517,7 +498,6 @@ function GameCorrection({
   const o = { locale: locale as never };
   const subject = read.public.subject;
   const title = pickText(subject.labels, locale);
-  const type = pickText(read.release.types[subject.type]!.labels, locale);
   const canonical = subjectHref({ id: subject.id, label: title.text }, locale).href;
   const href = visit?.source ?? canonical;
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -618,21 +598,64 @@ function GameCorrection({
     }),
     [read.public, read.release, fields],
   );
+  const reloadFields = (
+    <Button
+      className={workLink}
+      type="button"
+      variant="link"
+      size="sm"
+      disabled={refreshing}
+      aria-busy={refreshing}
+      onClick={(event) => lifetime.active() && void refresh(event)}
+    >
+      {m.game_profile_refresh({}, o)}
+    </Button>
+  );
   return (
     <article ref={focusResult} className={specialistPage}>
       {visible && (
-        <header className="min-w-0 space-y-3">
-          <ViewHeading label={m.game_profile_title({}, o)} headingClassName={specialistHeading} />
-          <h2 className={specialistTitle}>
-            <a className={specialistLink} lang={title.lang ?? undefined} href={href}>
-              {title.text || m.subject_value_unlabelled({}, o)}
-            </a>
-          </h2>
-          <p className="text-sm font-medium [overflow-wrap:anywhere]" lang={type.lang ?? undefined}>
-            {type.text || m.guide_missing({}, o)}
-          </p>
-          <p className="text-sm">{m.specialist_identity_scope({}, o)}</p>
-          <p className="max-w-prose text-sm text-muted-foreground">{m.game_profile_grain({}, o)}</p>
+        <>
+          <WorkIdentity
+            subject={subject}
+            release={read.release}
+            locale={locale}
+            href={canonical}
+            name={m.game_profile_title({}, o)}
+            heading="h1"
+            actions={reloadFields}
+            help={
+              <>
+                <p>{m.specialist_identity_scope({}, o)}</p>
+                <p>{m.game_profile_grain({}, o)}</p>
+                <div className="flex flex-wrap gap-2">
+                  {session === 'signed-in' && (
+                    <>
+                      {read.release.types[subject.type]!.properties.some(
+                        (id) => read.release.properties[id]?.datatype === 'document',
+                      ) && <AuthoredFieldEntry id={subject.id} title={title.text} locale={locale} />}
+                      {subject.type !== 'wd:Q20631656' && <PublicationEditorEntry work={subject.id} locale={locale} />}
+                    </>
+                  )}
+                  <DefinitionGuideLink
+                    locale={locale}
+                    address={{ type: subject.type, returnTo: `${canonical}/game` }}
+                  />
+                </div>
+              </>
+            }
+          >
+            {session === 'signed-in' && (
+              <WorkSections
+                compact
+                locale={locale}
+                title={title.text}
+                sections={[
+                  { id: 'game-edit', label: m.game_profile_title({}, o) },
+                  { id: 'game-current', label: m.candidate_current({}, o) },
+                ]}
+              />
+            )}
+          </WorkIdentity>
           {visit?.source && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <a className={gameReturnClass} href={selectedReturnHref} onClick={correctionReturn}>
@@ -644,35 +667,11 @@ function GameCorrection({
               </p>
             </div>
           )}
-          <nav className={gameSummaryActionsClass} aria-label={m.facts_other_editors({}, o)}>
-            <a className={`${buttonVariants({ variant: 'outline' })} ${gameActionClass}`} href={canonical}>
-              {m.candidate_view_public({}, o)}
-            </a>
-            {session === 'signed-in' && (
-              <>
-                <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} />
-                {read.release.types[subject.type]!.properties.some(
-                  (id) => read.release.properties[id]?.datatype === 'document',
-                ) && <AuthoredFieldEntry id={subject.id} title={title.text} locale={locale} />}
-                {subject.type !== 'wd:Q20631656' && <PublicationEditorEntry work={subject.id} locale={locale} />}
-              </>
-            )}
-            <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${canonical}/game` }} />
-            <Button
-              className={gameActionClass}
-              type="button"
-              variant="outline"
-              disabled={refreshing}
-              aria-busy={refreshing}
-              onClick={(event) => lifetime.active() && void refresh(event)}
-            >
-              {m.game_profile_refresh({}, o)}
-            </Button>
-          </nav>
+
           <p role={refreshing ? 'status' : undefined} className="sr-only">
             {refreshing ? m.game_profile_refreshing({}, o) : m.game_profile_current({}, o)}
           </p>
-        </header>
+        </>
       )}
       {visible && selected && selectedStatement ? (
         <section
@@ -767,7 +766,7 @@ function GameCorrection({
           </div>
         ))
       ) : (
-        <div className="min-w-0 border-b border-border" hidden={!visible}>
+        <div id="game-edit" tabIndex={-1} className={workSectionTarget + ' border-b border-border'} hidden={!visible}>
           <ProfileTask visible={visible} label={m.game_profile_facts({}, o)}>
             <SubjectFacts
               embedded
@@ -806,7 +805,9 @@ function GameCorrection({
       )}
       {visible && (
         <div className="min-w-0 space-y-4">
-          <h2 className="text-xl font-semibold">{m.candidate_current({}, o)}</h2>
+          <h2 id="game-current" tabIndex={-1} className={workSectionTarget + ' text-xl font-semibold'}>
+            {m.candidate_current({}, o)}
+          </h2>
           {Object.entries(groups)
             .map(([group, ids]) => ({ group, ids: ids.filter((id) => subject.statements[id]?.length) }))
             .filter(({ ids }) => ids.length)
@@ -871,7 +872,6 @@ function GameCorrection({
           <p className="text-sm text-muted-foreground">{m.game_profile_support({}, o)}</p>
         </div>
       )}
-      {visible && <CorrectionIdentityDetails subject={subject} locale={locale} />}
     </article>
   );
 }

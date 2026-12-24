@@ -13,11 +13,7 @@ import type { ReleaseRow } from '../read';
 import type { AdmittedReleasePage, ReleaseOccurrence } from './state';
 
 const actionClass = 'ui-control justify-start text-start';
-const linkClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
+const linkClass = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
 
 type DetailState = 'loading' | 'available' | 'unavailable' | 'concealed' | 'unreadable' | 'stale';
 
@@ -126,16 +122,14 @@ export function ReleaseSelectedDetail({
 
       {row?.statement && row.readability === 'readable' && (
         <section className="min-w-0 space-y-3" data-slot="release-occurrence-evidence">
-          <h4 className="font-semibold">{propertyLabel(read, occurrence.relation, locale)}</h4>
-          <PropertyStatement
-            property={occurrence.relation}
-            statement={row.statement}
+          <h4 className="font-semibold">
+            {occurrence.direction === 'inverse' ? '←' : '→'} {propertyLabel(read, occurrence.relation, locale)}
+          </h4>
+          <SafePartValue
+            part={row.statement}
             read={{ release: read.release, public: { related: { ...read.public.related, ...row.related } } }}
             locale={locale}
           />
-          <p className="text-sm">
-            {occurrence.direction === 'inverse' ? '←' : '→'} {propertyLabel(read, occurrence.relation, locale)}
-          </p>
           <details className="text-sm">
             <NativeDisclosureSummary className="cursor-pointer font-medium">
               {m.sources_citations({}, o)}

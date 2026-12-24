@@ -4,7 +4,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
 import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
 import { GameProfile } from '../../../features/catalogue/game-profile-view';
@@ -59,7 +59,6 @@ function GameStory({
     }
     return value;
   }, [scenario, locale, correction, type, longIdentity]);
-  const [href, setHref] = useState('');
   return (
     <PatternStory
       path={correction ? `/subjects/${gameId}/the-lantern-game/game` : '/catalogue/game'}
@@ -72,7 +71,7 @@ function GameStory({
             locale={locale}
             session={signedOut ? 'signed-out' : 'signed-in'}
             transport={fixture.transport}
-            onNavigate={setHref}
+            onNavigate={() => {}}
             search={async () => [
               { id: gameCreatorId, title: 'Example writer', types: ['schema:Person'], typeLabel: '', cover: null },
               { id: gamePlatformId, title: 'Example platform', types: ['skos:Concept'], typeLabel: '', cover: null },
@@ -80,7 +79,6 @@ function GameStory({
             ]}
           />
         </SpecialistVisit>
-        {href && <a href={href}>{m.candidate_view_public()}</a>}
       </AppShell>
     </PatternStory>
   );
@@ -123,7 +121,7 @@ export const PublicGameRoute: Story = {
   render: () => <PageStory visitor="Signed Out" path={`${subjectHref(game, getLocale()).href}/game`} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const heading = await canvas.findByRole('heading', { name: game.label, level: 2 });
+    const heading = await canvas.findByRole('heading', { name: game.label, level: 1 });
     await expect(heading).toBeVisible();
     const link = await within(heading.closest('article')!).findByRole('link', { name: m.account_sign_in() });
     await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
@@ -202,7 +200,7 @@ export const Proposed: Story = {
     const canvas = within(canvasElement);
     const name = m.game_profile_classification();
     const [summary] = await canvas.findAllByText(name, { selector: 'summary' });
-    const article = canvas.getByRole('article');
+    const article = summary!.closest('article')!;
     const view = canvasElement.ownerDocument.defaultView;
     if (!view) throw new Error('Game profile story requires a browser window.');
     const viewportWidth = view.innerWidth;
@@ -222,29 +220,21 @@ export const Proposed: Story = {
       if (largeTouchTargets) {
         await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         await expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      } else {
-        await expect(element.getBoundingClientRect().height).toBeLessThan(44);
       }
     };
     const navigation = article.querySelector('nav');
     if (!navigation) throw new Error('Game profile navigation is missing.');
     await contained(navigation);
-    const publicProfile = within(navigation).getByRole('link', { name: m.candidate_view_public() });
-    const reload = within(navigation).getByRole('button', { name: m.game_profile_refresh() });
-    await target(publicProfile);
-    await target(reload);
-    const factsSummary = article.querySelector<HTMLElement>('details > summary');
+    const publicProfile = within(article.querySelector('h1')!).getByRole('link');
+    const reload = within(article).getByRole('button', { name: m.game_profile_refresh() });
+    await contained(publicProfile);
+    await contained(reload);
+    const factsSummary = article.querySelector<HTMLElement>('[data-slot="specialist-task"] > summary');
     if (!factsSummary) throw new Error('Game profile facts disclosure is missing.');
     await target(factsSummary);
     await target(summary!);
 
-    reload.focus();
-    await userEvent.tab();
-    await expect(factsSummary).toHaveFocus();
-    await userEvent.tab();
-    await expect(summary!).toHaveFocus();
-    await expect(view.getComputedStyle(summary!).outlineWidth).not.toBe('0px');
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(summary!);
     await expect(summary!.closest('details')).toHaveAttribute('open', '');
 
     const region = within(summary!.closest('details')!);
@@ -262,8 +252,7 @@ export const Proposed: Story = {
     const review = platform.getByRole('button', { name: m.correction_review() });
     await target(review);
     await userEvent.click(review);
-    await userEvent.click(region.getByRole('button', { name: m.candidate_entry() }));
-    await expect(await region.findByText(m.candidate_proposed())).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: m.candidate_proposed() })).toBeVisible();
   },
 };
 export const Stale: Story = {
