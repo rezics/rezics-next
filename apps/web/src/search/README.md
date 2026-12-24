@@ -179,6 +179,12 @@ global suggestions, syntax parsing, Recent and saved searches. The pathname, ses
 address identify a list draft. A page with presentation-only address changes can supply `list.draftKey`
 instead of the full address. Include every applied query field in that key and omit camera movement or selection.
 
+A workspace with additional exact lookups can pass them to `ShellSearch` as `lookups`. Give each
+one a stable ID, short localized scope name and an authorized submit handler. These choices appear
+inside the focus panel and always start blank. None receives text from another scope. An embedded
+workspace lookup without its own page form can pass its active list as `primary`. Retire the search
+when the workspace reader changes, and never mount a public fallback for a pending private field.
+
 The current admitted page can register a header search preset with its display scope, local Search action and
 the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
 properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared

@@ -1,4 +1,4 @@
-import { ClassificationId } from '../classification-identity';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { isLocale } from '../../../paraglide/runtime.js';
 import { reviewedHead, isExtensionComparison, isReleaseComparison, type PublicationPreview } from './model';
@@ -46,13 +46,13 @@ export function ImportReview({
               </>
             )}
           </p>
-          <ClassificationId id={identity.digest} peers={current ? [current.digest] : []} locale={locale} />
+          <ResourceIdentifier value={identity.digest} peers={current ? [current.digest] : []} locale={locale} />
         </div>
         {current && (
           <div className="min-w-0 sm:border-s sm:border-border sm:ps-5">
             <h2 className="text-sm text-muted-foreground">{m.definition_publication_current_head({}, o)}</h2>
             <p className="font-semibold tabular-nums">{current.head}</p>
-            <ClassificationId id={current.digest} peers={[identity.digest]} locale={locale} />
+            <ResourceIdentifier value={current.digest} peers={[identity.digest]} locale={locale} />
           </div>
         )}
       </section>

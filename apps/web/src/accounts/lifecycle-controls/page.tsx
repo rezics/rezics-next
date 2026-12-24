@@ -1,3 +1,4 @@
+import { AccountReference, InterventionIdentity } from '../intervention-identity';
 import { accountStatus } from './status';
 import { ResourceDetails } from '../../resource-details';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -28,7 +29,7 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads
 import { parseIntent, type Action, type Intent, type Outcome, type Page } from './data';
 import { commandRequest, reviewRequest } from './request';
 
-type DisplayIdentity = Readonly<{ displayName: string | null; handle: string | null }>;
+type DisplayIdentity = Readonly<{ kind: 'actor' | 'organization'; displayName: string | null; handle: string | null }>;
 type Confirmation = Readonly<{ intent: Intent; identity: DisplayIdentity }>;
 
 const identityLabel = (identity: DisplayIdentity) =>
@@ -335,19 +336,19 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
     <article className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-8 wrap-anywhere">
       <header className="flex flex-col gap-3">
         <PageHeading>{m.lifecycle_title()}</PageHeading>
-        {viewerId && <p className="text-sm text-muted-foreground">{m.access_acting_as({ name: viewerId })}</p>}
+        {viewerId && (
+          <AccountReference id={viewerId} label={m.lifecycle_acting_account()} otherId={accountId.current} />
+        )}
       </header>
       <ContentSection>
         <ContentSectionHeader>
-          <ContentSectionTitle>
-            <h2 className="flex flex-wrap items-baseline gap-x-3 text-xl">
-              <bdi>{contextIdentity ? identityLabel(contextIdentity) : m.lifecycle_target()}</bdi>
-              {contextIdentity?.displayName && contextIdentity.handle && (
-                <bdi className="text-base font-normal text-muted-foreground">@{contextIdentity.handle}</bdi>
-              )}
-            </h2>
-          </ContentSectionTitle>
-          {accountId.current && <AccountDetails accountId={accountId.current} />}
+          {contextIdentity && accountId.current ? (
+            <InterventionIdentity account={{ ...contextIdentity, id: accountId.current }} viewerId={viewerId} />
+          ) : (
+            <ContentSectionTitle>
+              <h2>{m.lifecycle_target()}</h2>
+            </ContentSectionTitle>
+          )}
         </ContentSectionHeader>
         <ContentSectionBody>
           <div
@@ -422,7 +423,11 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
                 ...(reason === '' ? {} : { reason }),
               }),
               // Display only: later availability reads must not relabel the confirmed request.
-              identity: Object.freeze({ displayName: page.account.displayName, handle: page.account.handle }),
+              identity: Object.freeze({
+                kind: page.account.kind,
+                displayName: page.account.displayName,
+                handle: page.account.handle,
+              }),
             });
           }}
         >

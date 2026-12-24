@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type MouseEventHandler, type ReactNode } from 'react';
@@ -8,8 +9,7 @@ import { m } from '../paraglide/messages.js';
 /** Long labels wrap on the official control instead of a custom target size. */
 export const moderationControl = 'ui-control';
 
-export const moderationLink =
-  'ui-control inline-flex items-center gap-2 text-sm underline underline-offset-4';
+export const moderationLink = 'ui-control inline-flex items-center gap-2 text-sm underline underline-offset-4';
 
 export function ModerationReadNotice({
   message,
@@ -106,11 +106,7 @@ export function ModerationScope({
     <div className="min-w-0 space-y-2 border-l-2 border-primary pl-4">
       <p className="text-xs font-medium text-muted-foreground">{m.moderation_scope_label()}</p>
       <p className="min-w-0 text-base font-semibold wrap-anywhere">{label || scopeLabel()}</p>
-      {id ? (
-        <p dir="ltr" className="select-text break-all font-mono text-xs text-muted-foreground">
-          {id}
-        </p>
-      ) : null}
+      {id && <ResourceIdentifier value={id} />}
     </div>
   );
 }

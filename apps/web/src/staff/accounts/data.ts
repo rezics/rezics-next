@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { VerificationReadError } from '../../settings/contract/verification';
 import { readVerification } from '../../account-verification/transport';
 import { readErasureStatus } from '../../accounts/erasure-progress/data';
 import { loadLifecycle, type Page as LifecyclePage } from '../../accounts/lifecycle-controls/data';
@@ -17,7 +18,7 @@ export type AccountDetail = {
   deleted: boolean;
   verification: boolean;
   erasure: boolean;
-  incomplete: boolean;
+  unavailable: ('access' | 'erasure' | 'verification' | 'profile')[];
 };
 export type AccountResult = { status: 'ready'; account: AccountDetail } | { status: 'missing' | 'unavailable' };
 
@@ -40,8 +41,11 @@ export async function readAccountDetail(
     loadLifecycle(client, authorization, accountId, undefined, signal),
     readErasureStatus(kernelOrigin, authorization, { accountId, viewerId }, undefined, signal),
     readVerification(client, accountId, authorization, signal).then(
-      () => true,
-      () => false,
+      () => 'ready' as const,
+      (error: unknown) =>
+        error instanceof VerificationReadError && [401, 403, 404].includes(error.failure.status)
+          ? ('hidden' as const)
+          : ('unavailable' as const),
     ),
     handle && identity && !('publicViews' in identity)
       ? resolveAccount(client, authorization, { handle }, signal).catch(() => null)
@@ -49,9 +53,12 @@ export async function readAccountDetail(
   ]);
   signal.throwIfAborted();
   const selected = lifecycle.status === 'ready' ? lifecycle : null;
-  const incomplete = lifecycle.status === 'unavailable' || erasure.status === 'unavailable';
+  const unavailable: AccountDetail['unavailable'] = [];
+  if (lifecycle.status === 'unavailable') unavailable.push('access');
+  if (erasure.status === 'unavailable') unavailable.push('erasure');
+  if (verification === 'unavailable') unavailable.push('verification');
   const target = selected?.account ?? identity;
-  if (!target) return { status: incomplete ? 'unavailable' : 'missing' };
+  if (!target) return { status: unavailable.length ? 'unavailable' : 'missing' };
   // ID lookup returns attribution only. Public links require a matching current handle and public view.
   const deleted = selected?.currentState === 'deleted' || identity?.state === 'deleted';
   const visible =
@@ -63,6 +70,7 @@ export async function readAccountDetail(
     'publicViews' in profile
       ? profile
       : null;
+  if (handle && !visible && !deleted) unavailable.push('profile');
   const views: AccountDetail['views'] = [];
   if (visible?.publicViews.posts) views.push('posts', 'discussion');
   if (visible?.publicViews.reviews) views.push('reviews');
@@ -80,9 +88,9 @@ export async function readAccountDetail(
       views,
       currentState: selected?.currentState ?? null,
       deleted,
-      verification,
+      verification: verification === 'ready',
       erasure: erasure.status === 'ready',
-      incomplete: incomplete || (!!handle && !visible && !deleted),
+      unavailable,
     },
   };
 }

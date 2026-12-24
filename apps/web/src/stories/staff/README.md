@@ -2,7 +2,9 @@
 
 Start with **Staff → Workspace → Overview → Operator overview**. The signed-in example combines a moderation
 queue, personal assignments, account lookup, a Global grant list and recent operator activity. In the header,
-choose User accounts and search for `@mira_atlas`. Open Community Moderator for a reviewer with one queue, Find Account for the keyboard journey and Partial Access
+focus search, choose the account scope and enter `@mira_atlas`. In **Accounts → Account Search**,
+open Partial Result and refresh the organization. By Handle opens the access tool for a suspended
+account and returns to the same link. Deleted by ID retains the deletion progress entry. Open Community Moderator for a reviewer with one queue, Find Account for the keyboard journey and Partial Access
 for a failed availability check. Under **Moderation → My Tasks**, open **Assignments And Transfers** and
 choose **Transfer offered to you**. Review the handoff before accepting it, changing priority or leaving an internal note.
 Under **Platform → Staff Permissions**, open **Platform Grants** to review the current grants before assigning

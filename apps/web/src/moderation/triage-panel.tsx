@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import { useRef, useState } from 'react';
@@ -13,22 +15,51 @@ import type { PrivateReaderOrigin } from './private-reader-origin';
 import { updateTriage, type TriageChange } from './triage-action';
 import { caseId, type Triage, type TriageCase } from './triage-model';
 
-export function Assignment({ state, viewer }: { state?: Triage | undefined; viewer?: string | undefined }) {
+export function Assignment({
+  state,
+  viewer,
+  peers = [],
+  summary = false,
+}: {
+  state?: Triage | undefined;
+  viewer?: string | undefined;
+  peers?: readonly string[];
+  summary?: boolean;
+}) {
+  const { assigneeId, offeredTo } = state ?? {};
+  const compared = [...peers, assigneeId, offeredTo, viewer].filter((id): id is string => !!id);
+  const reference = (id: string) =>
+    summary ? (
+      <code dir="ltr" title={id} className="text-xs">
+        {shortenIdentifier(id, compared)}
+      </code>
+    ) : (
+      <ResourceIdentifier value={id} peers={compared} />
+    );
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm wrap-anywhere">
-      {state?.urgent ? <Badge variant="destructive">{m.staff_triage_urgent()}</Badge> : null}
-      <span className="text-muted-foreground">
-        {!state?.assigneeId
-          ? m.staff_triage_unassigned()
-          : state.assigneeId === viewer
-            ? m.staff_triage_assigned_me()
-            : m.staff_triage_owner({ id: state.assigneeId })}
-      </span>
-      {state?.offeredTo ? (
-        <Badge variant="outline" className="h-auto whitespace-normal wrap-anywhere">
-          {state.offeredTo === viewer ? m.staff_triage_incoming() : m.staff_triage_offered({ id: state.offeredTo })}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm wrap-anywhere">
+      {state?.urgent && <Badge variant="destructive">{m.staff_triage_urgent()}</Badge>}
+      {offeredTo && offeredTo === viewer && (
+        <Badge variant="secondary" className="h-auto whitespace-normal wrap-anywhere">
+          {m.staff_triage_incoming()}
         </Badge>
-      ) : null}
+      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-muted-foreground">
+        {!assigneeId ? (
+          m.staff_triage_unassigned()
+        ) : assigneeId === viewer ? (
+          m.staff_triage_assigned_me()
+        ) : (
+          <>
+            {m.staff_triage_owner()} {reference(assigneeId)}
+          </>
+        )}
+      </div>
+      {offeredTo && offeredTo !== viewer && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+          {m.staff_triage_offered()} {reference(offeredTo)}
+        </div>
+      )}
     </div>
   );
 }
@@ -55,6 +86,12 @@ export function TriagePanel({
   const sending = useRef(false);
   const record = observation?.record ?? report;
   const state = record.triage;
+  const peers = [
+    origin.subject,
+    state?.assigneeId,
+    state?.offeredTo,
+    ...(record.notes ?? []).map((entry) => entry.actorId),
+  ].filter((id): id is string => !!id);
   const revision = state?.revision ?? 0;
   const mine = state?.assigneeId === origin.subject;
   const incoming = state?.offeredTo === origin.subject;
@@ -106,7 +143,7 @@ export function TriagePanel({
   return (
     <section className="min-w-0 space-y-3 border-y py-4 text-sm wrap-anywhere">
       <h2 className="font-semibold">{m.staff_triage_team()}</h2>
-      <Assignment state={state} viewer={origin.subject} />
+      <Assignment state={state} viewer={origin.subject} peers={peers} />
       {writable ? (
         <fieldset disabled={disabled} className="flex min-w-0 flex-wrap items-center gap-2">
           {!state?.assigneeId || incoming ? (
@@ -167,8 +204,8 @@ export function TriagePanel({
           {record.notes.map((entry) => (
             <li key={entry.revision}>
               <p className="whitespace-pre-wrap">{entry.text}</p>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {entry.actorId} · <ReportTime instant={entry.writtenAt} />
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <ResourceIdentifier value={entry.actorId} peers={peers} /> <ReportTime instant={entry.writtenAt} />
               </div>
             </li>
           ))}

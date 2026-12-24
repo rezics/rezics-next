@@ -1,4 +1,4 @@
-import { CommerceIdentifier } from './commerce-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
@@ -46,7 +46,7 @@ function AccessHistory({
             <div>
               <dt className="text-muted-foreground">{m.order_reference()}</dt>
               <dd className="mt-1">
-                <CommerceIdentifier value={record.orderId} />
+                <ResourceIdentifier value={record.orderId} />
               </dd>
             </div>
             {record.revokeReason !== null && (

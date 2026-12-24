@@ -11,6 +11,8 @@ type ReturnScope =
   | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
+  | 'staff-accounts'
+  | 'staff-tasks'
   | 'published-logs'
   | 'library-copies'
   | 'saved-chapters'
@@ -82,6 +84,7 @@ export function rememberHistoryReturnFocus(
     owner,
     ...((scope === 'home-feed' ||
       scope === 'global-discussions' ||
+      scope === 'staff-tasks' ||
       scope === 'platform-overview' ||
       scope === 'platform-copies' ||
       scope === 'public-collections' ||

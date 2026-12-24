@@ -1,3 +1,4 @@
+import type { PageStoryContext } from '../../page';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -5,6 +6,21 @@ import { selectVerificationStory } from '../../account/verification/fixtures';
 import { createAccountResponses } from '../accounts/responses';
 import { auditFixture } from '../platform/audit-fixture';
 import { createModerationResponses } from '../moderation/fixture';
+
+const visits = new WeakMap<HTMLElement, PageStoryContext>();
+
+export const rememberStaffVisit = (canvas: HTMLElement) => (visit: PageStoryContext) => {
+  visits.set(canvas, visit);
+  return () => {
+    if (visits.get(canvas) === visit) visits.delete(canvas);
+  };
+};
+
+export function backToStaff(canvas: HTMLElement) {
+  const visit = visits.get(canvas);
+  if (!visit) throw new Error('Missing staff workspace');
+  visit.router.history.back();
+}
 
 export const staffViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000411';
 const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000100';

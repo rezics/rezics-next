@@ -41,7 +41,7 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
   await expect(canvas.queryByText(id)).toBeNull();
   const details = await openResourceDetails(canvasElement, m.order_technical_details());
   await userEvent.click(
-    details.getByRole('button', { name: (name) => name.startsWith(m.classification_id_inspect()) }),
+    details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }),
   );
   await expect(details.getByText(id)).toBeVisible();
   if (taxCode) await expect(details.getByText(taxCode)).toBeVisible();

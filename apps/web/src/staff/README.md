@@ -20,10 +20,16 @@ its own deeper task navigation. Use the overview to switch duties. The applicati
   use its current exact permissions for lifecycle, verification and erasure. A duty template fills a grant draft.
   The editor checks the recipient, actions, resource and duration again at review and submission.
 
-Press Control+K or Command+K to focus the selected search. Public search accepts names and titles.
-User accounts starts with exact lookup and My tasks starts with report ID. The header shortcut on User
-accounts selects the current lookup for editing. Switching scopes starts a blank header search. Never
-send a private selection to public search when a duty expires. Return to Staff tools to see current duties.
+My tasks puts the transfer offer before the current assignee. The report reference opens separately
+from the case so copying it never navigates. Inside the case, inspect the assignment and note authors
+before taking over. Back rereads the selected window for the same session and history entry. Keep
+continuations in memory and return focus only if the original case is still available.
+
+Press Control+K or Command+K to focus the shared search. The focus panel offers the exact account
+and report lookups admitted for this workspace. User accounts starts with the account scope and My tasks
+starts with the report ID. Remove that scope for a fresh public search. Switching lookups clears unsubmitted
+text. Returning to the page's own scope restores its committed selection. A change of reader or lookup
+availability retires the drafts. Return to Staff tools to see current duties.
 A claim reviewer supplies an exact Realm ID. Local membership gives no platform approval rights.
 
 ## Composition and lifetime

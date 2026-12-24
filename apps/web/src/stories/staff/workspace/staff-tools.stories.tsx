@@ -47,10 +47,11 @@ export const FindAccount: Story = {
       localizeHref('/accounts'),
     );
     await expect(overview.queryByText(longGroup)).toBeNull();
-    await canvas.findByRole('option', { name: m.staff_nav_account() });
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.staff_nav_scope() }), 'accounts');
     await userEvent.keyboard('{Control>}k{/Control}');
-    const input = canvas.getByRole('searchbox', { name: m.staff_nav_search() });
+    await userEvent.click(
+      await canvas.findByRole('button', { name: m.header_search_in_scope({ scope: m.staff_nav_account() }) }),
+    );
+    const input = await canvas.findByRole('searchbox', { name: m.staff_accounts_query() });
     await expect(input).toHaveFocus();
     await userEvent.keyboard('@mira_atlas{Enter}');
     const view = await main(canvasElement);

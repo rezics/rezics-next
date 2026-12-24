@@ -5,7 +5,7 @@ import { CoverCard } from '@rezics/ui/cover-card';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { compareCollectionTitles, type CollectionComparison } from './collection-comparison';
-import { ShortIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { LayoutSelect } from '@rezics/ui/layout-select';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -145,17 +145,7 @@ function CollectionFacts({
           <bdi className="basis-full text-foreground">{collection.comparison.note}</bdi>
         ) : (
           <ListRowControl>
-            <ShortIdentifier
-              value={collection.id}
-              peers={collection.comparison.peers}
-              labels={{
-                copy: m.classification_id_copy(),
-                copied: m.classification_id_copied(),
-                failed: m.classification_id_failed(),
-                inspect: m.classification_id_inspect(),
-                collapse: m.classification_id_hide(),
-              }}
-            />
+            <ResourceIdentifier value={collection.id} peers={collection.comparison.peers} />
           </ListRowControl>
         ))}
     </div>

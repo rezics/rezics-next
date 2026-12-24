@@ -1,4 +1,4 @@
-import { CommunityIdentifier } from './community-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -105,7 +105,7 @@ export function RealmClaimStatusView({
         <PageHeading id={`${id}-heading`}>{m.realm_claim_status_heading()}</PageHeading>
         {receipt && (
           <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            {m.realm_review_realm()} <CommunityIdentifier value={receipt.realmId} peers={[receipt.requestId]} />
+            {m.realm_review_realm()} <ResourceIdentifier value={receipt.realmId} peers={[receipt.requestId]} />
           </div>
         )}
       </header>

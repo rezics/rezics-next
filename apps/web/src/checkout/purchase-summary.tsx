@@ -1,4 +1,4 @@
-import { CommerceIdentifier } from './commerce-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { m } from '../paraglide/messages.js';
 import { formatMinorAmount } from './money';
@@ -89,7 +89,7 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
           <div>
             <dt className="text-muted-foreground">{m.order_reference()}</dt>
             <dd className="mt-1">
-              <CommerceIdentifier value={order.id} />
+              <ResourceIdentifier value={order.id} />
             </dd>
           </div>
           {money?.taxCode ? (

@@ -52,6 +52,7 @@ function grant(id: string, action: string, valid = '(,)'): Grant {
 
 /** Keep the real routed session and grant editor. Only the Kernel replies are illustrative. */
 export function createAccountResponses(staffViewer: string) {
+  let archiveReads = 0;
   const reviewer = { ...employee, id: staffViewer, displayName: 'Rina Chen', handle: 'rina' };
   const page: AccessSnapshot = {
     resource: { route: 0, id: PAGE_GLOBAL_CONTEXT, type: 'semantic.context' },
@@ -82,10 +83,21 @@ export function createAccountResponses(staffViewer: string) {
       const accounts = id
         ? [employee, reviewer, editor, identity, archive].filter((item) => item.id === id)
         : [profile, editor, reviewer, archive].filter((item) => item.handle === handle);
+      if (handle === archive.handle) archiveReads++;
       if (accounts.length || handle === 'unlisted_reader') return Response.json({ accounts, next: null });
     }
-    if (url.pathname.startsWith(`/v1/accounts/${archive.id}/`))
-      return Response.json({ code: 'unavailable' }, { status: 503 });
+    if (url.pathname.startsWith(`/v1/accounts/${archive.id}/`)) {
+      if (archiveReads < 2) return Response.json({ code: 'unavailable' }, { status: 503 });
+      if (url.pathname.endsWith('/lifecycleReview'))
+        return Response.json({
+          account: { id: archive.id, kind: archive.kind, displayName: archive.displayName, handle: archive.handle },
+          current: { state: 'active', minimumAuthnEpoch: '1', fenced: false },
+          actions: [],
+        });
+      if (url.pathname.endsWith('/verification'))
+        return Response.json({ verificationRequest: null, viewerActions: [] });
+      return Response.json({ code: 'not_found' }, { status: 404 });
+    }
     if (url.pathname === `/v1/accounts/${employee.id}/lifecycleReview`)
       return Response.json({
         account: { id: employee.id, kind: employee.kind, displayName: employee.displayName, handle: employee.handle },

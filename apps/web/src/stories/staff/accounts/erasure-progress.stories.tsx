@@ -102,16 +102,11 @@ export const ReviewPending: Story = {
   },
   play: async ({ canvasElement, args, userEvent }) => {
     const main = within(await within(canvasElement).findByRole('main'));
-    const jump = main.getByRole('link', { name: m.author_erasure_view_progress() });
     const refresh = main.getByRole('button', { name: m.erasure_reload() });
     const progress = main.getByRole('region', { name: m.erasure_title() });
-    jump.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(progress).toHaveFocus();
     await expect(within(progress).getByText(m.erasure_not_reported())).toBeVisible();
     expect(args.reload).not.toHaveBeenCalled();
-    await userEvent.tab({ shift: true });
-    await expect(refresh).toHaveFocus();
+    refresh.focus();
     await userEvent.keyboard('{Enter}');
     expect(args.reload).toHaveBeenCalledTimes(1);
   },

@@ -1,14 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Badge } from '@rezics/ui/shadcn/badge';
+import { InterventionIdentity } from '../../accounts/intervention-identity';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowRight, RefreshCw, Search } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  BadgeCheck,
+  ChevronRight,
+  History,
+  RefreshCw,
+  Shield,
+  Trash2,
+  UserRoundCog,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { verificationPageTimeout, withVerificationDeadline } from '../../account-verification/deadline';
-import { reviewHref, verificationHref } from '../../account-verification/links';
+import { verificationHref } from '../../account-verification/links';
 import { accountStatus } from '../../accounts/lifecycle-controls/status';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../../moderation/private-reader-origin';
@@ -29,100 +39,85 @@ const views = {
   collections: m.subject_collections,
   realms: m.public_account_realms,
 };
-const links =
-  'flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4';
+const checks = {
+  access: m.lifecycle_title,
+  erasure: m.erasure_title,
+  verification: m.av_status_title,
+  profile: m.staff_accounts_public,
+};
+const row =
+  'flex min-h-12 items-center gap-3 border-b py-2.5 text-sm font-medium hover:bg-accent/60 focus-visible:bg-accent/60 [&>svg:last-child]:ms-auto [&>svg:last-child]:rtl:rotate-180 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground';
 
-function AccountSummary({ account }: { account: AccountDetail }) {
+function AccountActions({ account }: { account: AccountDetail }) {
   const audit = useStaffDuty('audit');
   const permissions = useStaffDuty('permissions');
-  const verification = useStaffDuty('verification');
   const { handle, id } = account;
-  const name = account.deleted
-    ? m.access_deleted_account()
-    : account.displayName || (handle ? `@${handle}` : m.lifecycle_unnamed_account());
   const path = `/platform/accounts/${id}`;
   return (
-    <section aria-labelledby="staff-account-name" className="grid min-w-0 gap-5 border-t pt-5 wrap-anywhere">
-      <header>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id="staff-account-name" className="text-xl font-semibold">
-            {name}
-          </h2>
-          {handle && account.displayName && <span className="text-muted-foreground">@{handle}</span>}
-          {!account.deleted && (
-            <Badge variant="secondary">
-              {account.kind === 'organization'
-                ? m.settings_verification_organization()
-                : account.automated
-                  ? m.public_account_automated()
-                  : m.settings_verification_person()}
-            </Badge>
-          )}
-        </div>
-        {account.verifiedAs && <p className="text-sm">{m.public_account_verified({ name: account.verifiedAs })}</p>}
-      </header>
-      <dl className="grid gap-2 text-sm">
-        <div className="flex flex-wrap gap-x-3">
-          <dt className="text-muted-foreground">{m.lifecycle_account_id()}</dt>
-          <dd className="select-all break-all font-mono">{id}</dd>
-        </div>
-        {account.currentState && (
-          <div className="flex flex-wrap gap-x-3">
-            <dt className="text-muted-foreground">{m.rwaccountstop_current()}</dt>
-            <dd className="font-medium">{accountStatus(account.currentState)}</dd>
-          </div>
-        )}
-      </dl>
-      {account.incomplete && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.staff_accounts_incomplete()}
-        </p>
-      )}
-      <div className="grid min-w-0 gap-4 md:grid-cols-2">
-        {(account.currentState || account.erasure || account.verification || permissions || audit) && (
-          <nav className="border-t pt-3" aria-label={m.staff_accounts_actions()}>
-            <h3 className="flex min-h-10 items-center font-semibold">{m.staff_accounts_actions()}</h3>
-            <div className={links}>
-              {account.currentState && <StaffLink href={path}>{m.lifecycle_title()}</StaffLink>}
-              {account.erasure && <StaffLink href={`${path}/erasure`}>{m.erasure_title()}</StaffLink>}
-              {account.verification && <a href={verificationHref(id)}>{m.av_status_title()}</a>}
-              {permissions && (
-                <StaffLink href={staffHref({ view: 'permissions', q: id })}>{m.staff_permissions_manage()}</StaffLink>
-              )}
-              {audit && (
-                <StaffLink href={staffHref({ view: 'audit', targetId: id })}>{m.staff_accounts_view_audit()}</StaffLink>
-              )}
-            </div>
-          </nav>
-        )}
-        {handle && (
-          <nav className="border-t pt-3" aria-label={m.staff_accounts_public()}>
-            <h3 className="font-semibold">
-              <a
-                className="ui-control inline-flex items-center gap-2 hover:underline"
-                href={accountHref(getLocale(), handle)}
+    <div className="col-span-full grid min-w-0 gap-4">
+      {(account.currentState || account.erasure || account.verification || permissions || audit) && (
+        <nav className="grid min-w-0 border-t" aria-label={m.staff_accounts_actions()}>
+          {account.currentState && (
+            <StaffLink href={path} className={row}>
+              <UserRoundCog aria-hidden />
+              {m.lifecycle_title()}
+              <span
+                className={
+                  account.currentState === 'suspended' ? 'font-semibold text-destructive' : 'text-muted-foreground'
+                }
               >
-                {m.staff_accounts_public()} <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
-              </a>
-            </h3>
-            <div className={links}>
-              {account.views.map((view) => (
-                <a key={view} href={accountHref(getLocale(), handle, view)}>
-                  {views[view]()}
-                </a>
-              ))}
-            </div>
-          </nav>
-        )}
-      </div>
-      {!account.verification && verification && (
-        <div className={`${links} border-t pt-2`}>
-          <a href={reviewHref()}>
-            {m.av_review_title()} <ArrowRight aria-hidden className="ms-2 size-4 rtl:rotate-180" />
-          </a>
-        </div>
+                {accountStatus(account.currentState)}
+              </span>
+              <ChevronRight aria-hidden />
+            </StaffLink>
+          )}
+          {account.erasure && (
+            <StaffLink className={row} href={`${path}/erasure`}>
+              <Trash2 aria-hidden />
+              {m.erasure_title()}
+              <ChevronRight aria-hidden />
+            </StaffLink>
+          )}
+          {account.verification && (
+            <a className={row} href={verificationHref(id)}>
+              <BadgeCheck aria-hidden />
+              {m.av_status_title()}
+              <ChevronRight aria-hidden />
+            </a>
+          )}
+          {permissions && (
+            <StaffLink className={row} href={staffHref({ view: 'permissions', q: id })}>
+              <Shield aria-hidden />
+              {m.staff_permissions_manage()}
+              <ChevronRight aria-hidden />
+            </StaffLink>
+          )}
+          {audit && (
+            <StaffLink className={row} href={staffHref({ view: 'audit', targetId: id })}>
+              <History aria-hidden />
+              {m.staff_accounts_view_audit()}
+              <ChevronRight aria-hidden />
+            </StaffLink>
+          )}
+        </nav>
       )}
-    </section>
+      {handle && (
+        <nav className="min-w-0" aria-label={m.staff_accounts_public()}>
+          <h3 className="font-semibold">
+            <a className="ui-control inline-flex items-center gap-2" href={accountHref(getLocale(), handle)}>
+              {m.staff_accounts_public()} <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+            </a>
+          </h3>
+          <div className="flex min-w-0 flex-wrap gap-x-5 text-sm text-primary [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+            {account.views.map((view) => (
+              <a key={view} href={accountHref(getLocale(), handle, view)}>
+                {views[view]()}
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
+    </div>
   );
 }
 
@@ -194,81 +189,114 @@ function AccountSearch({
       clearTimeout(expiry);
     };
   }, [attempt, csrf, initialQuery, revision, searching, source, viewerId]);
+  useRegisterHeaderSearchPreset(
+    useMemo(
+      () => ({
+        isCurrent: () => source.snapshot() === revision,
+        list: {
+          label: m.staff_accounts_query(),
+          scopeLabel: m.staff_nav_account(),
+          placeholder: m.staff_nav_lookup(),
+          query: initialQuery,
+          maxLength: 65,
+          spellCheck: false,
+          onDraftChange(draft: string) {
+            setInput(draft);
+            if (draft !== initialQuery) setResult(null);
+          },
+          onSubmit(query: string) {
+            if (query && !accountSelector(query)) return;
+            if (query === initialQuery) {
+              setInput(query);
+              setResult(null);
+              setAttempt((value) => value + 1);
+            } else {
+              void router.navigate({
+                to: '/platform/staff',
+                search: { view: 'accounts', ...(query ? { q: query } : {}) },
+              });
+            }
+          },
+        },
+      }),
+      [initialQuery, source, revision, router],
+    ),
+  );
   const invalid = !!input.trim() && !accountSelector(input);
+  const account = searching && result?.status === 'ready' ? result.account : undefined;
+  const page = useRef<HTMLElement>(null);
+  const owner = JSON.stringify([source.id, revision, viewerId, account?.id]);
+  useLayoutEffect(() => {
+    const root = page.current;
+    if (!root || !result) return;
+    restoreHistoryReturnFocus(router, 'staff-accounts', root, owner, (key) =>
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) => link.href === key),
+    );
+  }, [result, owner, router]);
+
+  if (!searching)
+    return (
+      <p role={invalid ? 'alert' : 'status'} className="text-sm text-muted-foreground">
+        {invalid ? m.staff_accounts_invalid() : m.staff_nav_accounts_detail()} {m.staff_accounts_name_hint()}
+      </p>
+    );
+  const problem = account?.unavailable.length
+    ? m.staff_accounts_incomplete({
+        checks: new Intl.ListFormat(getLocale()).format(account.unavailable.map((key) => checks[key]())),
+      })
+    : null;
   return (
-    <div
-      className="grid min-w-0 max-w-4xl gap-5"
+    <section
+      ref={page}
+      aria-labelledby={account ? 'staff-account-name' : undefined}
+      className="grid min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-4 wrap-anywhere"
       onClickCapture={(event) => {
-        if (!(event.target instanceof Element && event.target.closest('a'))) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+        if (!link) return;
         if (source.snapshot() !== revision || result?.status !== 'ready' || (result.validUntil ?? 0) <= Date.now()) {
           event.preventDefault();
           setResult({ status: 'expired' });
+          return;
         }
+        rememberHistoryReturnFocus(router, 'staff-accounts', event, owner, { link, key: link.href });
       }}
     >
-      <form
-        role="search"
-        aria-label={m.staff_accounts_query()}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const query = input.trim();
-          if (!query || invalid) return;
-          if (initialQuery === query) {
-            setInput(query);
-            setResult(null);
-            setAttempt((value) => value + 1);
-          } else {
-            void router.navigate({
-              to: '/platform/staff',
-              search: { view: 'accounts', q: query },
-            });
-          }
-        }}
-      >
-        <Field>
-          <FieldLabel htmlFor="staff-account-query">{m.staff_accounts_query()}</FieldLabel>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <Input
-              id="staff-account-query"
-              className="min-w-36 flex-1"
-              spellCheck={false}
-              autoCapitalize="none"
-              type="search"
-              value={input}
-              autoComplete="off"
-              maxLength={65}
-              aria-invalid={invalid}
-              onChange={(event) => {
-                setResult(null);
-                setInput(event.target.value);
-              }}
-            />
-            <Button className="ui-control" type="submit" disabled={!input.trim() || invalid || (searching && !result)}>
-              {searching && result ? <RefreshCw aria-hidden /> : <Search aria-hidden />}
-              {searching && result ? m.staff_accounts_refresh() : m.search_submit()}
-            </Button>
-          </div>
-          {invalid && (
-            <p role="alert" className="text-sm text-destructive">
-              {m.staff_accounts_invalid()} {m.staff_accounts_name_hint()}
-            </p>
-          )}
-        </Field>
-      </form>
-      {searching &&
-        (result?.status === 'ready' ? (
-          <AccountSummary account={result.account} />
-        ) : (
-          <p role="status" className="text-muted-foreground">
-            {!result
+      {account && (
+        <div className={problem ? 'col-span-full' : 'min-w-0'}>
+          <InterventionIdentity account={account} headingId="staff-account-name" viewerId={viewerId} />
+        </div>
+      )}
+      {(!account || problem) && (
+        <p role="status" className="flex items-start gap-2 self-center text-sm">
+          {problem && <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+          {problem ??
+            (!result
               ? m.staff_accounts_loading()
               : result.status === 'expired'
                 ? m.staff_accounts_expired()
                 : result.status === 'missing'
                   ? `${m.staff_accounts_missing()} ${m.staff_accounts_name_hint()}`
-                  : m.public_account_unavailable()}
-          </p>
-        ))}
-    </div>
+                  : m.public_account_unavailable())}
+        </p>
+      )}
+      <Button
+        type="button"
+        variant={account && !problem ? 'ghost' : 'outline'}
+        size={account && !problem ? 'icon' : 'default'}
+        className="ui-control self-start"
+        disabled={!result}
+        focusableWhenDisabled
+        title={m.staff_accounts_refresh()}
+        aria-label={m.staff_accounts_refresh()}
+        onClick={() => {
+          setResult(null);
+          setAttempt((value) => value + 1);
+        }}
+      >
+        <RefreshCw aria-hidden />
+        {(!account || problem) && m.staff_accounts_refresh()}
+      </Button>
+      {account && <AccountActions account={account} />}
+    </section>
   );
 }

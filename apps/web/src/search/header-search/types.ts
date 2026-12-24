@@ -24,6 +24,8 @@ export type ListSearch = Readonly<{
   spellCheck?: boolean;
   query: string;
   maxLength?: number;
+  /** Native validation for lookups with an exact syntax, such as a report ID. */
+  pattern?: string;
   /** Route-owned query identity when presentation changes also update the address. */
   draftKey?: string;
   /** Each selection stays on the list's own route. Active entries remove just that condition. */
@@ -47,3 +49,9 @@ export type HeaderSearchPreset = Readonly<{
   /** The page can retire this admission before its next render commits. */
   isCurrent?: () => boolean;
 }>;
+
+/** A workspace can also offer exact lookups outside its active list. These start empty. */
+export type SearchLookup = Pick<
+  ListSearch,
+  'label' | 'scopeLabel' | 'placeholder' | 'pattern' | 'maxLength' | 'onSubmit'
+> & { id: string };
