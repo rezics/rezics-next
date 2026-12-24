@@ -94,7 +94,7 @@ test('review context follows the current target and exact published citation, pr
   expect(linked).toContain('data-cited-value="0"');
 });
 
-test('the book header uses the same five stars as the review list for the exact standard vote', () => {
+test('the book header uses the same ten-point score as the review list for the exact standard vote', () => {
   const html = view({
     ...context,
     target: {
@@ -118,8 +118,7 @@ test('the book header uses the same five stars as the review list for the exact 
       ],
     },
   });
-  expect(html.match(/data-slot="book-rating-mark"/g)).toHaveLength(5);
-  expect(html).toContain('>4.25 / 5</span>');
+  expect(html).toContain('8.5 / 10</span>');
 });
 
 test('withheld targets stay explicit and absent or stale ratings do not decorate the review', () => {

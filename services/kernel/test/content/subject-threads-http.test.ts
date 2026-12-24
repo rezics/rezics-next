@@ -202,7 +202,7 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     { place: GLOBAL_CONTEXT, kind: 'discussion', reviewTotal: '1' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', following: '1' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', stars: '4' },
-    { place: GLOBAL_CONTEXT, kind: 'review', stars: '6' },
+    { place: GLOBAL_CONTEXT, kind: 'review', stars: '11' },
     { place: GLOBAL_CONTEXT, kind: 'review', stars: '4.5' },
     { place: GLOBAL_CONTEXT, kind: 'review', reviewTotal: '0' },
     { place: GLOBAL_CONTEXT, kind: 'review', q: '   ' },
@@ -528,33 +528,35 @@ test('star bands read only disclosed standard citations and bind continuation', 
     });
 
   await add(8, [standard(16)], 'taken_down');
-  const five = await add(7, [standard(17)]);
+  const nine = await add(7, [standard(17)]);
   await add(6, [customOnly]);
   await add(5);
-  const four = await add(4, [customOnly, standard(16)]);
-  const three = await add(3, [standard(12)]);
+  const eight = await add(4, [customOnly, standard(16)]);
+  const six = await add(3, [standard(12)]);
   const zero = await add(2, [standard(0)]);
+  const ten = await add(1, [standard(20)]);
 
-  const query = { place: GLOBAL_CONTEXT, kind: 'review', stars: '4', limit: '1', q: 'lantern', reviewTotal: '1' };
+  const query = { place: GLOBAL_CONTEXT, kind: 'review', stars: '8', limit: '1', q: 'lantern', reviewTotal: '1' };
   const first = await get(path(subjectId, query));
   expect(first.response.status).toBe(200);
   expect(first.body).toMatchObject({
     threads: [],
-    reviewQuery: { stars: 4, q: 'lantern' },
+    reviewQuery: { stars: 8, q: 'lantern' },
     reviewTotal: { state: 'exact', value: 1 },
     next: expect.any(String),
   });
   const cursor = first.body.next as string;
   const next = await get(path(subjectId, { ...query, cursor }));
   expect(next.response.status).toBe(200);
-  expect(next.body.threads.map((row: { id: string }) => row.id)).toEqual([four]);
+  expect(next.body.threads.map((row: { id: string }) => row.id)).toEqual([eight]);
   const mismatched = await get(path(subjectId, { ...query, cursor, stars: '5' }));
   expect(mismatched.response.status).toBe(400);
   expect(mismatched.body.code).toBe('invalid_cursor');
   for (const [stars, expected] of [
+    ['10', ten],
     ['1', zero],
-    ['3', three],
-    ['5', five],
+    ['6', six],
+    ['9', nine],
   ] as const) {
     const result = await get(path(subjectId, { ...query, limit: '20', stars }));
     expect(result.response.status).toBe(200);

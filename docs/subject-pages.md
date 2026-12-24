@@ -106,7 +106,7 @@ A parental guide preview is one example.
 
 The order beside Reviews defaults to recent activity. Newest first and Oldest first use publication time.
 Choosing an order on Overview opens full Reviews. Changing order starts a fresh window in the same place
-with the same text, rating criterion and stars. Filters retain the selected order. Scoped Discussion
+with the same text, rating criterion and score range. Filters retain the selected order. Scoped Discussion
 uses the same native control when it reads Subject threads.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
@@ -405,8 +405,8 @@ remaining themes, then show the article. Reclaim the space of each absent sectio
 
 On full Reviews, use the header search for review text. Offer up to two leading themes on focus. A condition
 change there submits the current text in the same place and order from the first window. Keep active themes,
-stars and rating questions removable even with no matches. Use the chart bars to choose or clear stars.
-Offer star links under **Filters** only when the chart cannot filter. Otherwise **Rating question** opens
+score ranges and rating questions removable even with no matches. Use the chart bars to choose or clear a range.
+Offer score ranges under **Filters** only when the chart cannot filter. Otherwise **Rating question** opens
 the available criteria. Restore keyboard focus to the corresponding control after a change. Omit ordering
 when there is only one possible result and no explicit order. A first visit with no reviews and no continuation
 needs no list search or filters. Keep any admitted writing invitation.
@@ -416,7 +416,7 @@ needs no list search or filters. Keep any admitted writing invitation.
 On any Subject with a Reviews section, show the leading [review themes](../services/kernel/src/content/README.md#review-themes)
 and their review counts on Overview and full Reviews when supplied. Keep these separate from the optional
 editorial Post and the distribution of ratings. A theme opens full Reviews for the same Subject and place,
-starting at the first window and retaining the review order, text, question and star band. Opening a review
+starting at the first window and retaining the review order, text, question and score range. Opening a review
 and going Back restores that filtered window. Clear the selected theme independently, even when its current
 name or the matching list is unavailable. On continuation retain the choice without repeating old counts.
 
@@ -543,19 +543,21 @@ Keep the distribution, review text search and filters on that view. Search start
 Filters offers published Global work questions in native directory order, one page on demand,
 alongside the admitted page criterion. These are possible filters, with no claim about prevalence or sentiment.
 Selecting a question matches the exact disclosed answer citation on the published opening, including secondary
-citations. Keep the search text and order, and drop incompatible standard stars for a custom question.
-Clearing the criterion alone retains compatible stars. Keep the filter removable if its current label is unavailable.
+citations. Keep the search text and order, and drop incompatible standard score ranges for a custom question.
+Clearing the criterion alone retains compatible score ranges. Keep the filter removable if its current label is unavailable.
 Question lookup failure leaves the feed usable. Only Content supplies a matching population total.
 The query matches titles and the current opening's unspoiled text.
-The Book community rating distribution links each star band to the canonical Reviews view. Activating the
-selected bar again clears the star band and starts a new window with the current text and rating criterion.
+The standard work distribution spans the available width and links ten ranges to Reviews through `stars=1..10`.
+Each range ends at its whole point. The first includes 0, 0.5 and 1. The last includes 9.5 and 10.
+The editor offers all 21 values. Clearing a rating removes the answer. It never records a zero. Activating the
+selected bar again clears the score range and starts a new window with the current text and rating criterion.
 Selection and search share the same native cursor scope and preserve each other. During a same-Book Global
 review update, keep the admitted title, ratings, count and rows visible until the next window arrives. Mark the
 review region busy and suspend row actions that need current advice during the update. The chart keeps its Global
 ratings population while the result window reports the admitted number of matching reviews.
 [Loaded-content continuity](development/feature-design.md#keep-loaded-content-visible-during-updates)
 
-Book review rows show five star marks for cited standard work ratings, preserving partial stars. The linked review retains citation provenance.
+Review rows and linked reviews show exact cited standard scores out of ten, including zero and half-points. The linked review retains citation provenance.
 The review card supplies author identity, media and permitted actions.
 Atlas and Harbour Lights supply reviewer totals and a follow action only in local Storybook data.
 Following in those demos updates the shown follower count for the visit.
@@ -596,7 +598,7 @@ icon and link. Use distinct icon colors for the three destinations. Show a count
 
 Show the public average beside a single star with the rating count and any exact review total for the
 same unfiltered Global read. Link this row to Reviews and its distribution. Label the reader’s own rating
-separately. Keep both scores at two decimal places, including fractional stars.
+separately. Keep both scores at two decimal places, including half-points.
 
 Open the personal rating from the cover actions. A reader reviews the score and its audience together,
 saves or clears the rating, then returns to the same action. Closing discards unsubmitted changes.
@@ -2733,8 +2735,7 @@ private intent and callbacks, including account/credential replacement and A-to-
 one original command with only its existing exact readback, or one current-answer read; there is no polling,
 persistence, per-row hydration or shared private intent cache.
 
-The compact headline uses the standard question's eligible Global figure. Convert the public 0–10 value
-to five stars and show the corresponding number to two decimal places. The accessible name includes the
+The compact headline uses the standard question's eligible Global figure. Show the public 0–10 value to two decimal places. The accessible name includes the
 maximum. A numeric score without stars needs a visible scale. Display the rating count and any exact
 review total independently. The initial Overview and Reviews reads request the bounded
 [review count](../services/kernel/src/content/README.md). An incomplete count supplies no total.

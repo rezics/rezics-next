@@ -20,7 +20,7 @@ import { Byline, fullDateTime, timeText } from '../../threads/byline';
 import type { PageAuthor } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
-import { BookRatingMarks } from './book-rating-stars';
+import { ReviewScore } from './book-rating-stars';
 import { standardBookReviewRating } from '@rezics/composition';
 
 type ReviewProfile = {
@@ -343,16 +343,7 @@ function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; local
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const stars = thread.bookRating ?? standardBookReviewRating(thread.voteCitation);
-  if (stars !== undefined) {
-    return (
-      <span data-slot="review-score" title={`${number.format(stars)} / ${number.format(5)}`}>
-        <BookRatingMarks value={stars} className="text-lg" />
-        <span className="sr-only">
-          {m.thread_provenance_rating({}, options)} {number.format(stars)} / {number.format(5)}
-        </span>
-      </span>
-    );
-  }
+  if (stars !== undefined) return <ReviewScore value={stars} locale={locale} />;
   const citation = thread.card?.citation;
   const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
   if (!recorded) return null;

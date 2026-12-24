@@ -125,7 +125,7 @@ test('guests can sign in to rate or review the displayed Book', () => {
   const section = document.querySelector('#book-ratings-and-reviews')!;
   expect(section.querySelector('h2')?.textContent).toBe('Ratings & Reviews');
   const invitation = section.querySelector('[data-slot=book-ratings-actions]')!;
-  expect(invitation.querySelectorAll('[data-slot=book-rating-star]')).toHaveLength(5);
+  expect(invitation.querySelector('[data-slot=book-rating-star]')).toBeNull();
   const link = invitation.querySelector('[data-slot=book-write-review]')!;
   expect(link.textContent).toBe('Sign in to write a review');
   const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
@@ -165,9 +165,9 @@ test('Book review invitations target the current place directly and preserve the
   expect(renderAuthoring('signed-out', undefined)).not.toContain('book-write-review');
 });
 
-test('five Book stars represent valid native choices and retain an exact current rating and clear action', () => {
-  expect(bookStarUnits(question)).toEqual([4, 8, 12, 16, 20]);
-  expect(bookStarUnits({ ...question, scale: { min: 1, max: 11, displayStep: 2 } })).toEqual([3, 5, 7, 9, 11]);
+test('half-point scores represent valid native choices and retain an exact current rating and clear action', () => {
+  expect(bookStarUnits(question)).toEqual(Array.from({ length: 21 }, (_, i) => i));
+  expect(bookStarUnits({ ...question, scale: { min: 1, max: 11, displayStep: 2 } })).toBeUndefined();
   expect(bookStarUnits({ ...question, scale: { min: 0, max: 24, displayStep: 2 } })).toBeUndefined();
   expect(bookStarUnits({ ...question, id: boardId })).toBeUndefined();
   const html = renderToStaticMarkup(
@@ -185,7 +185,7 @@ test('five Book stars represent valid native choices and retain an exact current
     />,
   );
   const document = renderedDocument(html);
-  expect(document.querySelectorAll('button[data-slot=book-rating-star]')).toHaveLength(5);
-  expect(document.body.textContent).toContain('Your rating: 3.75');
+  expect(document.querySelectorAll('button[data-slot=book-rating-star]')).toHaveLength(21);
+  expect(document.body.textContent).toContain('Your rating: 7.50 / 10');
   expect(document.body.textContent).toContain('Clear your rating');
 });

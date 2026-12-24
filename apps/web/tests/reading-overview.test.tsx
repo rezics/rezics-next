@@ -135,8 +135,8 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(header.querySelector('[data-slot=subject-library-actions]')).not.toBeNull();
     const headline = header.querySelector('[data-slot="work-rating-headline"]')!;
     expect(headline.getAttribute('href')).toContain('/reviews');
-    expect(headline.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('4.20 out of 5');
-    expect(headline.querySelector('strong')?.textContent).toBe('4.20');
+    expect(headline.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('8.40 out of 10');
+    expect(headline.querySelector('strong')?.textContent).toBe('8.40/10');
     expect(headline.textContent).toContain('1,203');
     expect(document.querySelectorAll('#work-ratings')).toHaveLength(1);
     expect(document.querySelector('[data-slot=subject-summary]')).not.toBeNull();
@@ -175,7 +175,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       expect(offered).toContain('contents');
       expect(header.querySelectorAll('[data-slot=book-more-actions] button')).toHaveLength(1);
       expect(header.querySelector('[data-slot=book-cover-rail] [data-slot=book-more-actions]')).toBeNull();
-      expect(document.querySelectorAll('#book-ratings-and-reviews [data-slot=book-rating-star]')).toHaveLength(5);
+      expect(document.querySelector('#book-ratings-and-reviews [data-slot=book-rating-stars]')).not.toBeNull();
       expect(
         header
           .querySelector('[data-slot=book-more-actions] [data-slot=resource-details]')
