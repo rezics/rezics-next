@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useId, useMemo, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
-import { DeleteRun, links, PrivateNote, RunEditor, runName, type RunProps } from './progress-fields';
+import { DeleteRun, links, PrivateNote, RunEditor, runLabel, type RunProps } from './progress-fields';
 import { activeRun, emptyRun, markTarget, runKey, saveRun, selectRun } from './progress-model';
 import { useProgressSession } from './progress-session';
 import { ProgressStatus, storageLabel, SyncControls } from './progress-sync';
@@ -18,15 +18,7 @@ function Playthroughs({ run, session }: RunProps) {
   const runs = book.local.runs.filter((item) => item.atlasId === run.atlasId);
   const saved = runs.some((item) => item.id === run.id);
   if (!runs.some((item) => item.id === 'default')) runs.push(emptyRun(run.atlasId));
-  const options = runs.map((item) => {
-    const name = runName(item);
-    return {
-      value: item.id,
-      label: runs.some((other) => item !== other && name === runName(other))
-        ? name + ' · ' + item.id.slice(0, 8)
-        : name,
-    };
-  });
+  const options = runs.map((item) => ({ value: item.id, label: runLabel(item, runs) }));
   function select(value: string | null) {
     const next = runs.find((item) => item.id === value);
     if (next) store.edit(book, selectRun(book, next));
@@ -36,7 +28,7 @@ function Playthroughs({ run, session }: RunProps) {
       <NativeDisclosure
         label={
           <>
-            <bdi>{runName(run)}</bdi> · {storageLabel(session)}
+            <bdi>{runLabel(run, runs)}</bdi> · {storageLabel(session)}
           </>
         }
       >

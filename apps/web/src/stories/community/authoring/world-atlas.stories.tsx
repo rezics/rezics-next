@@ -7,6 +7,7 @@ import type { AtlasDrawing } from '../../../atlas/source-model';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
+import { AtlasJourney } from './atlas-journey';
 import { town } from './lantern-bay';
 
 const id = (digit: number) => '0193f000-0000-7000-8000-0000000000' + digit;
@@ -170,4 +171,12 @@ export const WithdrawnSource: Story = {
     await expect(await page.findByText(m.atlas_reader_unavailable())).toBeVisible();
     await expect(page.queryByText('Main entrance')).toBeNull();
   },
+};
+
+export const Explore: Story = {
+  render: ({ unavailable }) => (
+    <PatternStory visitor="Signed In" path="/atlases?scope=mine&cursor=more">
+      <AtlasJourney unavailable={unavailable} atlas={atlas} drawings={drawings} />
+    </PatternStory>
+  ),
 };

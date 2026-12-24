@@ -1,9 +1,10 @@
 # Private exploration
 
 A reader can check the station on the city map, leave a private note about the last train and continue a
-second trip with another save. Open the playthrough name below the map to choose a trip, start one or edit
+second trip with another save. Open the playthrough name above the drawing to choose a trip, start one or edit
 its name, game version, mod set, save slot and player profile. These are private labels. Changing them
-keeps the same playthrough. Two playthroughs can have identical labels.
+keeps the same playthrough. When playthrough names match, a short identifier distinguishes them
+in the selector, Library and deletion prompt.
 
 **Visited** can be undone. A note has its own Save and Cancel actions. Save an empty note to remove it
 without changing the check. A notebook icon identifies saved notes on the map and in its list. Use
@@ -25,7 +26,10 @@ Book, Narrata story or Library reading session.
   browser. Signing out withdraws the controls for that Account but leaves its browser data on the device.
 - **Library → Exploration** lists the reader's own trips and offers **Resume exploring**. A return selects
   the playthrough on the device. No playthrough ID or note goes into the address. The Library reads the
-  current Atlas, or the original Post revision and occurrence, before offering a destination. For a Post
+  current Atlas, or the original Post revision and occurrence, before offering a destination. For an Atlas, Resume pins that revision and requests the first saved target
+  with a disclosed binding on the opening date and branch. Shared targets use the first eligible sheet in
+  author order. Without a match, the revision opens at its start. The reader still checks source access and
+  layer visibility. For a Post
   it selects the first saved target still on that map when possible. An unavailable source leaves only
   the reader's own labels, counts and editable records. Target numbers give positions in the private
   record. They never infer public marker names. A failed lookup has its own retry.

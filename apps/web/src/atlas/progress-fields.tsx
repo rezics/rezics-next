@@ -38,6 +38,13 @@ export function runName(run: ExplorationRun) {
   return run.id === 'default' ? m.atlas_progress_default() : m.atlas_progress_run() + ' · ' + run.id.slice(0, 8);
 }
 
+export function runLabel(run: ExplorationRun, runs: ExplorationRun[]) {
+  const name = runName(run);
+  return runs.some((other) => other.atlasId === run.atlasId && other.id !== run.id && runName(other) === name)
+    ? name + ' · ' + run.id.slice(0, 8)
+    : name;
+}
+
 export function fieldLabel(field: RunField) {
   return {
     label: m.atlas_progress_name(),
@@ -92,7 +99,7 @@ export function DeleteRun({ run, session: { store, book } }: RunProps) {
   return (
     <Confirm
       label={m.atlas_progress_delete()}
-      description={m.atlas_progress_confirm_delete({ name: runName(run) })}
+      description={m.atlas_progress_confirm_delete({ name: runLabel(run, book.local.runs) })}
       accept={() => store.edit(book, removeRun(book, run))}
     />
   );
@@ -130,7 +137,12 @@ function EditFields({ run, session, create, close }: RunProps & { create: boolea
       {changed ? <p role="alert">{m.atlas_progress_changed()}</p> : null}
       {session.phase === 'quota' ? <p role="alert">{m.atlas_progress_quota()}</p> : null}
       <FormActions>
-        <Button type="button" className="ui-control" onClick={save} disabled={changed || (create && !draft.label.trim())}>
+        <Button
+          type="button"
+          className="ui-control"
+          onClick={save}
+          disabled={changed || (create && !draft.label.trim())}
+        >
           {m.library_subject_save()}
         </Button>
         <Button type="button" className="ui-control" variant="ghost" onClick={close}>
