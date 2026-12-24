@@ -12,20 +12,21 @@ import { HostedPublicationPointView } from '../../../studio/hosted-publication-p
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
-type Scenario = 'review' | 'stale' | 'readback' | 'reader-link';
+type Scenario = 'unknown' | 'review' | 'stale' | 'readback' | 'reader-link';
 
 /** Constructed responses illustrate review/recovery; the native mounted journey owns acceptance. */
 async function prepare(scenario: Scenario, locale: Locale) {
+  const original = scenario === 'unknown' || scenario === 'reader-link';
   let owner: HostedOwnedBook = {
     viewer: { accountId: id(10), authnEpoch: 1 },
     scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
     item: {
       catalogueId: id(1),
-      threadId: id(2),
-      postRevisionId: id(3),
+      ...(original
+        ? { threadId: null, documentRevisionId: id(3), visibility: 'published' as const }
+        : { threadId: id(2), postRevisionId: id(3), postVisibility: 'published' as const }),
       headRevisionId: id(4),
       publicationId: id(5),
-      postVisibility: 'published',
       title: 'Field notes from the northern coast',
       createdAt: '2026-11-13T09:00:00Z',
     },
@@ -51,6 +52,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
     'blocks',
   );
   const target = { threadId: id(11), postId: id(12), revisionId: id(13), sha256: await editionDocumentDigest(body) };
+  const manuscript = { catalogueId: id(1), documentId: id(12), revisionId: id(13), sha256: target.sha256 };
   const chapter = {
     occurrenceId: id(20),
     parentId: null,
@@ -58,15 +60,18 @@ async function prepare(scenario: Scenario, locale: Locale) {
     kind: 'chapter' as const,
     availability: 'available' as const,
     title: 'The harbour at first light',
-    target,
+    target: original ? manuscript : target,
   };
   const sibling = {
     ...chapter,
     occurrenceId: id(21),
     position: 0,
     title: 'The road to the coast',
-    target: { ...target, postId: id(14) },
+    target: original
+      ? { ...manuscript, documentId: id(14), revisionId: id(15) }
+      : { ...target, postId: id(14), revisionId: id(15) },
   };
+  let lostReply = scenario === 'unknown';
   let readbackFails = scenario === 'readback';
   const visit = new HostedPublicationPointVisit({
     owner,
@@ -75,6 +80,19 @@ async function prepare(scenario: Scenario, locale: Locale) {
     csrfToken: 'illustrative-csrf',
     readVersion: async () =>
       ok({ exact: target, body, title: chapter.title, mediaIds: [], savedAt: '2026-11-13T09:00:00Z' }),
+    manuscripts: {
+      readDocument: async () =>
+        ok({
+          ...manuscript,
+          title: chapter.title,
+          authorId: owner.viewer.accountId,
+          body,
+          headRevisionId: id(16),
+          visibility: 'draft' as const,
+          licence: 'LicenseRef-rezics-terms',
+          subjectIds: [],
+        }),
+    },
     admit: async () => true,
     native: {
       readOwn: async () => ok(owner),
@@ -101,6 +119,10 @@ async function prepare(scenario: Scenario, locale: Locale) {
         if (scenario === 'stale')
           return { ok: false, error: { kind: 'stale', message: 'Illustrative stale publication' } };
         owner = { ...owner, item: { ...owner.item, publicationId: id(9) } };
+        if (lostReply) {
+          lostReply = false;
+          return { ok: false, error: { kind: 'uncertain', message: 'Reply lost' } };
+        }
         return ok({ catalogueId: id(1), revisionId: id(9) });
       },
     },
@@ -147,3 +169,4 @@ export const ExactSavedVersionReview: Story = { args: { scenario: 'review' } };
 export const StaleSnapshotRecovery: Story = { args: { scenario: 'stale' } };
 export const ConfirmedReadbackFailure: Story = { args: { scenario: 'readback' } };
 export const ConfirmedExactReaderLink: Story = { args: { scenario: 'reader-link' } };
+export const LostPublicationReply: Story = { args: { scenario: 'unknown' } };

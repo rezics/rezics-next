@@ -12,6 +12,7 @@ const fixtures = {
   saved: prepareManuscript('saved'),
   placed: prepareManuscript('placed'),
   published: prepareManuscript('published'),
+  release: prepareManuscript('release'),
   changed: prepareManuscript('changed-outline'),
 };
 
@@ -203,6 +204,11 @@ export const PublishOpening: Story = {
     await click(workspace, copy().opening);
     await reviewVisibility(workspace, 'publish');
   },
+};
+
+export const ChapterRelease: Story = {
+  name: 'Review or withdraw a chapter release',
+  render: () => <ManuscriptPage scenario="release" />,
 };
 
 export const WithdrawOpening: Story = {

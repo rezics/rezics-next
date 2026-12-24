@@ -628,7 +628,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       ) : null}
       {review ? (
         <section ref={reviewPanel} tabIndex={-1} className="studio-stack" aria-label={reviewLabel}>
-          <h3>{reviewLabel}</h3>
+          <h3>{review.kind === 'visibility' ? (review.visibility === 'published' ? copy.publish : copy.withdraw) : reviewLabel}</h3>
           {review.kind === 'visibility' ? (
             <p>{review.visibility === 'published' ? copy.publishHelp : copy.withdrawHelp}</p>
           ) : (
@@ -654,7 +654,13 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           )}
           <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} />
           <div className="studio-action-row">
-            <Button className="ui-control" type="button" disabled={phase !== 'review'} onClick={() => void visit.confirm(review)}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant={review.kind === 'visibility' && review.visibility !== 'published' ? 'destructive' : 'default'}
+              disabled={phase !== 'review'}
+              onClick={() => void visit.confirm(review)}
+            >
               {review.kind === 'visibility'
                 ? review.visibility === 'published'
                   ? copy.publish

@@ -581,7 +581,10 @@ export class HostedPublicationPointVisit {
       await publication.load();
       if (!this.current(request)) return;
       const page = publication.snapshot();
-      if (page.kind !== 'ready') return;
+      if (page.kind !== 'ready') {
+        if (page.kind === 'failed') this.update({ ...(this.state as Active), readbackError: page.error });
+        return;
+      }
       const owner = await this.options.native.readOwn(
         this.options.owner.viewer.accountId,
         receipt.catalogueId,
