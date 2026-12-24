@@ -142,7 +142,6 @@ test('Realm claim review prioritizes the human request and preserves visible app
         )?.closest('details');
         expect(guidance?.textContent).toContain(m.realm_review_guidance_authority());
         expect(guidance?.textContent).toContain(m.realm_review_guidance_privacy());
-        expect(row.textContent).toContain(m.realm_review_pending());
         identity(row);
         expect(row.querySelector('a')?.getAttribute('href')).toBe(reviewRequest.claimant!.href);
         expect(row.querySelectorAll('time')).toHaveLength(1);

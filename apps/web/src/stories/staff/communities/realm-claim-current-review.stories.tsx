@@ -149,7 +149,6 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
 }
 export const Ordinary: Story = { play: keyboardReview };
 
-export const TenRequests: Story = { args: { count: 10 } };
 export const TwentyRequests: Story = {
   args: { count: 20 },
   play: async ({ canvasElement }) => {

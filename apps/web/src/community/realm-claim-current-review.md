@@ -46,3 +46,14 @@ native work or replaying it. No intent transfers to another session. See `realm-
 Requester status remains a separately authorized generated `mine.get` or exact requester receipt read. Legitimate mine
 absence, denied exact missing, pending/approved and historical `currentEpisode` retain their existing meanings. An old
 approved receipt after re-orphaning never requests ownership in the new episode or implies a current grant.
+
+## Recognition and return
+
+The queue identifies pending requests once. Preserve native order and keep each account ID and request time
+visible beside its review action. Long display names can share a prefix. Keep the complete claimant label in
+request details and the complete Realm name in the review guidance. Confirmation shows both the Realm and
+account IDs even when names are available. Cancellation returns focus to the same request on the retained
+page. Staff tools returns to the claims entry. The Realm link opens the admitted Realm.
+
+The requester follows the exact request link and returns to the same Realm. Distinguish a previous pending
+request from a current one before the chronology. Only a current pending request can offer withdrawal.

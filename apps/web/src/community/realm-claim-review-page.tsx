@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStor
 import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import { staffHref } from '../staff/address';
+import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { m } from '../paraglide/messages.js';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -49,62 +51,71 @@ function sameRequest(a: RealmClaimReviewRequest, b: RealmClaimReviewRequest) {
 function ReferenceDetails({
   realmId,
   requestId,
-  episode,
+  showDates,
+  claimant,
 }: {
   realmId: string;
-  requestId?: string;
-  episode?: RealmClaimReviewRequest;
+  requestId: string;
+  showDates?: boolean;
+  claimant: RealmClaimReviewRequest | undefined;
 }) {
   return (
     <ManagementReferences label={m.community_management_details_claim_summary()}>
+      {claimant ? (
+        <ManagementField label={m.rw_claims_claimant()}>
+          <ClaimantName request={claimant} full />
+        </ManagementField>
+      ) : null}
       <ManagementField label={m.realm_review_realm()}>
         <Reference>{realmId}</Reference>
       </ManagementField>
-      {requestId ? (
-        <ManagementField label={m.realm_claim_reference()}>
-          <Reference>{requestId}</Reference>
-        </ManagementField>
-      ) : null}
-      {episode ? (
+      <ManagementField label={m.realm_claim_reference()}>
+        <Reference>{requestId}</Reference>
+      </ManagementField>
+      {showDates && claimant ? (
         <>
           <ManagementField label={m.realm_claim_orphaned_at()}>
-            <RealmClaimDate value={episode.orphanedAt} />
+            <RealmClaimDate value={claimant.orphanedAt} />
           </ManagementField>
           <ManagementField label={m.realm_claim_eligible_at()}>
-            <RealmClaimDate value={episode.claimEligibleAt} />
+            <RealmClaimDate value={claimant.claimEligibleAt} />
           </ManagementField>
         </>
       ) : null}
     </ManagementReferences>
   );
 }
-function ClaimantName({ request }: { request: RealmClaimReviewRequest }) {
+function ClaimantName({ request, full }: { request: RealmClaimReviewRequest; full?: boolean }) {
   const label =
     request.claimant?.label.trim() && request.claimant.label !== 'Claimant'
       ? request.claimant.label
       : m.rw_claims_claimant();
+  const name = <bdi className={full ? undefined : 'line-clamp-2'}>{label}</bdi>;
   return request.claimant?.href ? (
     <a
       href={request.claimant.href}
-      className="inline-block max-w-full content-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+      className="block w-fit max-w-full content-center hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <bdi>{label}</bdi>
+      {name}
     </a>
   ) : (
-    <bdi>{label}</bdi>
+    name
   );
 }
 function RequestDetails({ request, rowDetailsId }: { request: RealmClaimReviewRequest; rowDetailsId?: string }) {
   const compact = !!rowDetailsId;
   return (
-    <div className="w-full min-w-0 space-y-3">
+    <div className="@container w-full min-w-0 space-y-3">
       {!compact ? (
         <p className="font-medium">
           <ClaimantName request={request} />
         </p>
       ) : null}
-      <dl id={rowDetailsId} className="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <ManagementField label={m.realm_review_claimant()} className={compact ? '' : 'sm:col-span-2'}>
+      <dl
+        id={rowDetailsId}
+        className={compact ? 'grid min-w-0 gap-x-3 gap-y-1 @min-[28rem]:grid-cols-[16rem_minmax(0,1fr)]' : 'min-w-0'}
+      >
+        <ManagementField label={m.realm_review_claimant()}>
           <Reference>{request.claimantAccountId}</Reference>
         </ManagementField>
         {compact ? (
@@ -263,8 +274,10 @@ function RealmClaimReviewContent({
       return;
     }
     pendingFocus.current = null;
-    if (state.outcome === 'approved' && receiptBoundary.current) receiptBoundary.current.focus();
-    else if (state.outcome === 'uncertain')
+    if (state.outcome === 'approved' && receiptBoundary.current) {
+      receiptBoundary.current.focus();
+      receiptBoundary.current.scrollIntoView?.({ block: 'nearest' });
+    } else if (state.outcome === 'uncertain')
       (
         approvalRetryButton.current ??
         inspectionButton.current ??
@@ -303,13 +316,23 @@ function RealmClaimReviewContent({
       aria-labelledby={`${id}-heading`}
     >
       <header className="space-y-2">
-        {context && context.name.trim() ? (
-          <ClaimReturn realmId={realmId}>
-            <bdi>{context.name}</bdi>
-          </ClaimReturn>
-        ) : (
-          <ClaimReturn />
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          {context && context.name.trim() ? (
+            <ClaimReturn realmId={realmId}>
+              <bdi className="line-clamp-2">{context.name}</bdi>
+            </ClaimReturn>
+          ) : (
+            <ClaimReturn />
+          )}
+          {page || receipt ? (
+            <a
+              href={localizeHref(staffHref({ view: 'claims' }))}
+              className="ui-control inline-flex items-center text-sm underline underline-offset-4"
+            >
+              {m.staff_tools_title()}
+            </a>
+          ) : null}
+        </div>
         <PageHeading id={`${id}-heading`}>{m.realm_review_heading()}</PageHeading>
         {page && showQueue ? (
           <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_review_intro()}</p>
@@ -435,16 +458,20 @@ function RealmClaimReviewContent({
                     </ContentItemHeading>
                     <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
                   </div>
-                  {!context?.name.trim() ? (
-                    <dl>
-                      <ManagementField label={m.realm_review_realm()}>
-                        <Reference>{confirming.source.realmId}</Reference>
-                      </ManagementField>
-                    </dl>
-                  ) : null}
+                  <dl>
+                    <ManagementField label={m.realm_review_realm()}>
+                      <Reference>{confirming.source.realmId}</Reference>
+                    </ManagementField>
+                  </dl>
                   <RequestDetails request={confirming.source} />
-                  <ReferenceDetails realmId={confirming.source.realmId} requestId={confirming.source.requestId} />
-                  <div className="flex flex-wrap gap-3">
+                  <div
+                    className="flex scroll-my-28 flex-wrap gap-3"
+                    onFocus={(event) => {
+                      // The phone navigation can cover controls the browser considers visible.
+                      if (event.target.matches(':focus-visible'))
+                        event.currentTarget.scrollIntoView?.({ block: 'nearest' });
+                    }}
+                  >
                     <Button
                       className={claimAction}
                       disabled={!active || state.busy}
@@ -479,6 +506,11 @@ function RealmClaimReviewContent({
                     >
                       {m.realm_review_cancel()}
                     </Button>
+                    <ReferenceDetails
+                      realmId={confirming.source.realmId}
+                      requestId={confirming.source.requestId}
+                      claimant={confirming.source}
+                    />
                   </div>
                 </ManagementReview>
               </section>
@@ -537,7 +569,11 @@ function RealmClaimReviewContent({
                         </ManagementField>
                       </dl>
                     ) : null}
-                    <ReferenceDetails realmId={state.intent.realmId} requestId={state.intent.requestId} />
+                    <ReferenceDetails
+                      realmId={state.intent.realmId}
+                      requestId={state.intent.requestId}
+                      claimant={state.intent.source}
+                    />
                   </section>
                 ) : state.recoveryReady ? (
                   <p role="status">{m.realm_review_inspected_missing()}</p>
@@ -579,7 +615,7 @@ function RealmClaimReviewContent({
               <div
                 ref={receiptBoundary}
                 tabIndex={-1}
-                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <ContentItemHeading level={3} id={`${id}-receipt`} className="flex items-center gap-2 font-semibold">
                   <Check className="size-4" aria-hidden="true" />
@@ -598,7 +634,11 @@ function RealmClaimReviewContent({
               </dl>
               <p>{m.realm_review_success_help()}</p>
               {state.intent ? <ClaimHistory {...state.intent.source} approvedAt={receipt.approvedAt} /> : null}
-              <ReferenceDetails realmId={receipt.realmId} requestId={receipt.requestId} />
+              <ReferenceDetails
+                realmId={receipt.realmId}
+                requestId={receipt.requestId}
+                claimant={state.intent?.source}
+              />
             </ContentItemFrame>
             {!page ? (
               <div
@@ -652,7 +692,12 @@ function RealmClaimReviewContent({
                     }
                     metadata={<RequestDetails request={request} rowDetailsId={`${id}-details-${request.requestId}`} />}
                     state={
-                      <span className="text-xs font-medium text-muted-foreground">{m.realm_review_pending()}</span>
+                      <ReferenceDetails
+                        realmId={request.realmId}
+                        requestId={request.requestId}
+                        showDates
+                        claimant={request}
+                      />
                     }
                     actions={
                       <Button
@@ -677,9 +722,7 @@ function RealmClaimReviewContent({
                         <ArrowRight aria-hidden="true" />
                       </Button>
                     }
-                  >
-                    <ReferenceDetails realmId={request.realmId} requestId={request.requestId} episode={request} />
-                  </ManagementRow>
+                  />
                 ))}
               </ul>
             ) : (
@@ -714,6 +757,11 @@ function RealmClaimReviewContent({
             {m.realm_review_guidance_heading()}
           </NativeDisclosureSummary>
           <div className="max-w-prose space-y-3 py-2">
+            {context?.name ? (
+              <p dir="auto" className="font-medium">
+                {context.name}
+              </p>
+            ) : null}
             {context?.description ? <p dir="auto">{context.description}</p> : null}
             <p>{m.realm_review_guidance_dates()}</p>
             <p>{m.realm_review_guidance_authority()}</p>
