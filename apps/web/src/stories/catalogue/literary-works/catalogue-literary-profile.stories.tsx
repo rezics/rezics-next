@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
+import type { CandidateViewerActions } from '../../../subject/candidates';
 import { LiteraryProfile } from '../../../features/catalogue/literary-profile-view';
 import type { LiteraryType } from '../../../features/catalogue/literary-profile';
 import {
@@ -35,8 +36,23 @@ function LiteraryStory({
   const locale = getLocale();
   const fixture = useMemo(() => {
     const value = literaryFixture(scenario, locale, type, editing);
-    // Only supplied fixture terms are changed. No title lookup or production behavior is added.
     const current = value.publicRead();
+    if (editing && !signedOut && !longIdentity) {
+      const actions: CandidateViewerActions = {
+        subject: { state: 'available', actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }] },
+        context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+      };
+      const load = value.transport.load;
+      value.transport.load = async () => {
+        const read = await load();
+        return read.ok && read.current ? { ...read, current: { ...read.current, actions } } : read;
+      };
+      const reload = value.facts.read;
+      value.facts.read = async () => {
+        const read = await reload();
+        return read.ok ? { ...read, actions } : read;
+      };
+    }
     if (longIdentity) {
       current.subject.labels = {
         en: 'An original literary work with a very long complete title ' + 'Bibliography'.repeat(24),
@@ -73,7 +89,7 @@ function LiteraryStory({
     }
     if (uncertainCorrection) value.facts.propose = async () => ({ ok: false, reason: 'uncertain' });
     return value;
-  }, [scenario, locale, type, editing, longIdentity, uncertainCorrection]);
+  }, [scenario, locale, type, editing, signedOut, longIdentity, uncertainCorrection]);
   return (
     <PatternStory
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
@@ -102,7 +118,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Released book/series metadata and ordinary request seams. Native binding and visual acceptance are separate; no provider prose, covers or inferred word coverage.',
+          'Create a work or series, or review a correction to an existing record. The long-title example keeps permissions unavailable. Proposals use local fixtures.',
       },
     },
   },
@@ -243,6 +259,7 @@ export const ProposeChangedWordCount: Story = {
     const amount = controls.getByRole('textbox', { name: m.correction_amount() });
     await userEvent.clear(amount);
     await userEvent.type(amount, '+13000');
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     expect(await controls.findByText(m.correction_proposed())).toBeVisible();
     expect(controls.getByRole('link', { name: m.correction_review() }).getAttribute('href')).toContain(
@@ -292,9 +309,10 @@ export const Route: Story = {
 
     const navigation = article.querySelector('nav');
     if (!navigation) throw new Error('Literary profile navigation is missing.');
-    const publicLink = within(navigation).getByRole('link', { name: m.candidate_view_public() });
+    const editionLink = within(navigation).getByRole('link', { name: m.publication_add() });
     const changesLink = within(navigation).getByRole('link', { name: m.changes_title() });
-    await assertOwnedTarget(publicLink, navigation);
+    await assertOwnedTarget(editionLink, navigation);
+    await expect(editionLink).toHaveAttribute('href', expect.stringContaining('work=' + literaryWorkId));
     await assertOwnedTarget(changesLink, navigation);
     const publication = canvas.getByRole('button', { name: m.rw_works_publication() });
     publication.focus();
@@ -353,6 +371,7 @@ async function correctionFailure(canvasElement: HTMLElement, message: string) {
   const amount = field.getByRole('textbox', { name: m.correction_amount() });
   await userEvent.clear(amount);
   await userEvent.type(amount, '+13000');
+  await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   await expect(await field.findByText(message)).toBeVisible();
   await expect(amount).toHaveValue('+13000');

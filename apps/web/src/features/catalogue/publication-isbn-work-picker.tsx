@@ -30,9 +30,10 @@ export function PublicationIsbnWorkPicker({
         </p>
       </header>
       <ContentItemFrame as="div" className="min-w-0 space-y-4 border-t border-border bg-transparent pt-5">
+        <h2 className="text-lg font-semibold">{chooseBook}</h2>
         <EntityPicker
           label={chooseBook}
-          placeholder={m.nav_search({}, options)}
+          placeholder={m.book_curate_search({}, options)}
           value={[]}
           src={coverSrc}
           search={search}

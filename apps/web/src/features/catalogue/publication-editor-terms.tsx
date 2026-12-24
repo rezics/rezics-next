@@ -64,7 +64,7 @@ export function PublicationTerms({
                 const control = publicationTermControl(id, field, term.id);
                 const described =
                   [
-                    field !== 'description' ? `${control}-help` : undefined,
+                    field === 'aliases' || field === 'language' ? `${control}-help` : undefined,
                     invalid(control) ? `${control}-error` : undefined,
                   ]
                     .filter(Boolean)
@@ -116,11 +116,6 @@ export function PublicationTerms({
                     {field === 'aliases' && (
                       <FieldDescription id={`${control}-help`} className="text-start">
                         {m.catalogue_create_aliases_help({}, o)}
-                      </FieldDescription>
-                    )}
-                    {field === 'label' && (
-                      <FieldDescription id={`${control}-help`} className="text-start">
-                        {m.catalogue_create_duplicate_help({}, o)}
                       </FieldDescription>
                     )}
                     {invalid(control) && (

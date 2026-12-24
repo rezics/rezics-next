@@ -182,7 +182,11 @@ export function publicationDraft(
     (statements[prepared.property.id] ??= []).push(prepared);
   }
   const item: PublicationItem = { ...initial.item, statements };
-  const errors = [...initial.errors, ...validatePublication(read, item, relation)];
+  // Initial terms and the complete Subject both check the language rows.
+  const errors = [...initial.errors];
+  for (const error of validatePublication(read, item, relation)) {
+    if (!initial.errors.some((term) => term.pointer === error.pointer && term.code === error.code)) errors.push(error);
+  }
   if (!independent) errors.push({ pointer: '/independent', code: 'required' });
   return { item, errors };
 }

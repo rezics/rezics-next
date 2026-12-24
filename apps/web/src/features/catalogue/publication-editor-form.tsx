@@ -1,8 +1,10 @@
+import { ExternalLink } from 'lucide-react';
 import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
-import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import type { EntityPickerSearch, EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
@@ -22,6 +24,7 @@ import { cn } from '@rezics/ui/utils';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
+import { discoverySearchHref } from '../../search/search-params';
 import { subjectHref } from '../../subject/subject-href';
 import type { CreateFailure, CreateResult, TermDraft } from './create-subject';
 import { isAllowedCreateAuthority, observedCreateAuthority, type CreateAuthority } from './identity-intake';
@@ -55,7 +58,7 @@ const recoveryFocusClassName = 'focus-visible:outline-2 focus-visible:outline-of
 const selectClassName =
   'w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
 const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
-const linkClassName = 'inline-flex max-w-full items-center underline [overflow-wrap:anywhere]';
+const linkClassName = 'inline-flex max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere]';
 const actionLinkClassName = cn(buttonVariants(), actionClassName);
 const outlineLinkClassName = cn(buttonVariants({ variant: 'outline' }), actionClassName);
 
@@ -584,7 +587,9 @@ function PublicationEditorLive({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control" ref={stay}>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
+            <AlertDialogCancel className="ui-control" ref={stay}>
+              {m.thread_authoring_stay({}, o)}
+            </AlertDialogCancel>
             <AlertDialogAction className="ui-control" variant="destructive" onClick={() => navigation.proceed?.()}>
               {m.thread_authoring_leave({}, o)}
             </AlertDialogAction>
@@ -593,8 +598,35 @@ function PublicationEditorLive({
       </AlertDialog>
       <header className="space-y-3">
         <PageHeading>{m.publication_add({}, o)}</PageHeading>
-        {!created && !reviewing && (
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.publication_intro({}, o)}</p>
+        {read && !created && (
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground">{m.publication_work({}, o)}</p>
+            <ContentItemHeading className="font-serif text-2xl font-semibold">
+              <a
+                className={cn(linkClassName, 'min-h-11')}
+                href={back}
+                lang={pickText(read.public.subject.labels, locale).lang ?? undefined}
+              >
+                {title || m.subject_value_unlabelled({}, o)}
+              </a>
+            </ContentItemHeading>
+            <bdi dir="ltr" className="block font-mono text-xs text-muted-foreground">
+              {work}
+            </bdi>
+            {chooseBookHref && !reviewing && (
+              <div className="flex flex-wrap items-center gap-x-3 text-sm">
+                {facts.some(
+                  ({ key, statement }) =>
+                    key === 'isbn-handoff' &&
+                    statement.value.type === 'value' &&
+                    statement.value.content === initialIsbn,
+                ) && <bdi dir="ltr">ISBN {initialIsbn}</bdi>}
+                <a href={chooseBookHref} className={outlineLinkClassName}>
+                  {m.publication_change_work({}, o)}
+                </a>
+              </div>
+            )}
+          </div>
         )}
       </header>
       {created ? (
@@ -602,11 +634,14 @@ function PublicationEditorLive({
           as="div"
           role="status"
           aria-labelledby={`${id}-result`}
-          className="min-w-0 space-y-4 p-4 sm:p-6"
+          className="flex min-w-0 flex-col items-start gap-4 p-4 sm:p-6"
         >
           <ContentItemHeading id={`${id}-result`} className="text-xl font-semibold">
             {m.catalogue_create_created({}, o)}
           </ContentItemHeading>
+          <bdi dir="ltr" className="block max-w-full font-mono text-sm">
+            {created.id}
+          </bdi>
           {created.reader.state === 'ready' ? (
             <a href={created.reader.href} className={actionLinkClassName}>
               {m.catalogue_create_open({}, o)}
@@ -693,25 +728,31 @@ function PublicationEditorLive({
           )}
           {read && (
             <>
-              <ul className="min-w-0 list-none border-y border-border py-3">
-                <ContentItem
-                  title={title || m.subject_value_unlabelled({}, o)}
-                  href={back}
-                  context={m.publication_work({}, o)}
-                  preview={<p>{m.publication_duplicate({}, o)}</p>}
-                  actions={
+              {currentProfile && !reviewing && (
+                <div className="space-y-1 border-y border-border py-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-4">
                     <a
-                      href={`/${locale}/search?q=${encodeURIComponent(searchLabel)}`}
+                      href={discoverySearchHref(locale, {
+                        query: searchLabel,
+                        type: currentProfile.id,
+                        facets: {},
+                        cursor: undefined,
+                        sort: undefined,
+                      })}
                       target="_blank"
                       rel="noreferrer"
-                      className={outlineLinkClassName}
+                      className={cn(linkClassName, 'min-h-11 gap-1 font-medium')}
                     >
                       {m.publication_search({}, o)}
+                      <ExternalLink aria-hidden className="size-3.5 shrink-0" />
                     </a>
-                  }
-                  className="[&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
-                />
-              </ul>
+                    <p className="text-muted-foreground">{m.publication_duplicate({}, o)}</p>
+                  </div>
+                  <NativeDisclosure label={m.rw_works_scope({}, o)}>
+                    <p className="max-w-prose text-muted-foreground">{m.publication_intro({}, o)}</p>
+                  </NativeDisclosure>
+                </div>
+              )}
               {!profile && (
                 <ContentItemFrame
                   id={`${id}-unsupported-profile`}
@@ -721,11 +762,6 @@ function PublicationEditorLive({
                   className={cn('space-y-3 p-4', recoveryFocusClassName)}
                 >
                   <p>{m.publication_empty({}, o)}</p>
-                  {chooseBookHref && (
-                    <a href={chooseBookHref} className={outlineLinkClassName}>
-                      {m.publication_choose_book({}, o)}
-                    </a>
-                  )}
                 </ContentItemFrame>
               )}
             </>
@@ -734,7 +770,7 @@ function PublicationEditorLive({
             <form
               onSubmit={(event) => void submit(event)}
               noValidate
-              className="space-y-7"
+              className="space-y-7 [&_[id]]:scroll-mt-[calc(var(--shell-header-height,4rem)+3rem)]"
               aria-busy={busy || checking}
             >
               {reviewDefinitions && (
@@ -900,7 +936,7 @@ function PublicationEditorLive({
                             aria-describedby={controlErrorId(`${id}-relation`)}
                             aria-invalid={hasControlError(`${id}-relation`) || undefined}
                           >
-                            <SelectValue />
+                            <SelectValue>{name(relation) || relation}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>

@@ -1,4 +1,5 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ExternalLink } from 'lucide-react';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { WorkFactScope, WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import {
@@ -22,6 +23,7 @@ import type { CandidateTransport } from '../../subject/candidate-review';
 import { createTypes, type CreateTransport, type CreatedReader, type InitialSubject } from './create-subject';
 import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { PublicationEditorEntry } from './publication-editor-entry';
+import { bookDiscoveryHref } from '../../books/catalogue/model';
 import { BookRealmPublication } from './book-realm-publication';
 import { applyReuse, captureReuse, cloneReferenceGroup } from './reference-reuse';
 import { ReferenceReusePanel } from './reference-reuse-view';
@@ -643,7 +645,7 @@ function LiteraryProfileLive({
   const [drafts, setDrafts] = useState<Record<string, InitialRow[]>>({});
   const [reuse, setReuse] = useState<LiteraryReuseState | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number }>();
-  const [createdId, setCreatedId] = useState<string>();
+  const [created, setCreated] = useState<{ id: string; book: boolean }>();
   const expectedCreateType = useRef<string | undefined>(undefined);
   // Keep independently entered facts when switching Types; only the currently chosen Type is submitted.
   const latest = useRef(drafts);
@@ -670,21 +672,40 @@ function LiteraryProfileLive({
   const heading = (
     <header className="space-y-3">
       <ViewHeading
-        label={m.literary_title({}, o)}
+        label={id ? m.literary_title({}, o) : m.literary_create({}, o)}
         headingClassName={!id ? `font-sans ${keyboardFocus}` : 'font-sans text-lg sm:text-xl'}
         headingRef={!id ? creationHeading : undefined}
         headingTabIndex={!id ? -1 : undefined}
       />
       {!id && (
         <>
-          <p className="text-muted-foreground">{m.literary_intro({}, o)}</p>
-          <p className="text-sm text-muted-foreground">{m.literary_grain({}, o)}</p>
-          {createdId && (
+          {!created && (
+            <div className="space-y-1 text-sm">
+              <p>
+                {m.literary_create_hint({}, o)}{' '}
+                <a
+                  className="inline-flex min-h-11 items-center gap-1 font-medium"
+                  href={bookDiscoveryHref(locale, 'schema:Book')}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {m.book_curate_search({}, o)}
+                  <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                  <span className="sr-only"> {m.books_catalogue_new_tab({}, o)}</span>
+                </a>
+              </p>
+              <NativeDisclosure label={m.rw_works_scope({}, o)}>
+                <p>{m.literary_intro({}, o)}</p>
+                <p>{m.literary_grain({}, o)}</p>
+              </NativeDisclosure>
+            </div>
+          )}
+          {created && (
             <>
               <p role="status">
-                {m.literary_created_id({}, o)} <code className="break-all">{createdId}</code>
+                {m.literary_created_id({}, o)} <code className="break-all">{created.id}</code>
               </p>
-              <PublicationEditorEntry work={createdId} locale={locale} />
+              {created.book && <PublicationEditorEntry work={created.id} locale={locale} />}
             </>
           )}
         </>
@@ -723,7 +744,7 @@ function LiteraryProfileLive({
         <CreateSubjectForm
           locale={locale}
           session={session}
-          onAcknowledged={setCreatedId}
+          onAcknowledged={(id) => setCreated({ id, book: expectedCreateType.current === 'schema:Book' })}
           onNavigate={() => {
             /* Keep the exact current-reader link visible. */
           }}
@@ -772,7 +793,7 @@ function LiteraryProfileLive({
               // Retained choices support private drafts, including a Type that was subsequently retired.
               types: createTypes(read.release, locale).filter((type) => isLiteraryType(type.id)),
             },
-            title: m.literary_title({}, o),
+            title: m.literary_create({}, o),
             hideHeading: true,
             href: `/${locale}/catalogue/literary`,
             labelLanguage: (type) => pickText(read.release.types[type]?.labels ?? {}, locale).lang ?? undefined,
@@ -1021,13 +1042,10 @@ function LiteraryCorrection({
                   {m.literary_visit_return({}, o)}
                 </a>
               )}
-              <a className={workLink} href={href}>
-                {m.candidate_view_public({}, o)}
-              </a>
               <a className={workLink} href={`${href}/changes`}>
                 {m.changes_title({}, o)}
               </a>
-              <PublicationEditorEntry work={subject.id} locale={locale} />
+              {subject.type === 'schema:Book' && <PublicationEditorEntry work={subject.id} locale={locale} />}
             </WorkIdentity>
             {visible && privateFields && (
               <WorkSections
