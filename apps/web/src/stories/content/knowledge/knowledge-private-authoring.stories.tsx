@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -25,7 +25,7 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale, locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const notebookSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000044';
@@ -161,7 +161,8 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
   };
 }
 
-function KnowledgePrivateAuthoringExample({ scenario, locale = getLocale() }: { scenario: string; locale?: Locale }) {
+function KnowledgePrivateAuthoringExample({ scenario }: { scenario: string }) {
+  const locale = getLocale();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }),
   );
@@ -186,9 +187,6 @@ function KnowledgePrivateAuthoringExample({ scenario, locale = getLocale() }: { 
       history: createMemoryHistory({ initialEntries: ['/visit'] }),
     });
   }, [locale, operations]);
-  useEffect(() => {
-    void setLocale(locale, { reload: false });
-  }, [locale]);
   return (
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -201,7 +199,7 @@ const meta = {
   id: 'pages-knowledge-private-authoring',
   component: KnowledgePrivateAuthoringExample,
   args: { scenario: 'existing' },
-  argTypes: { scenario: { control: false }, locale: { options: locales, control: 'select' } },
+  argTypes: { scenario: { control: false } },
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },

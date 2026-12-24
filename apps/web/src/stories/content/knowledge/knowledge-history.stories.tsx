@@ -29,7 +29,7 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 import { m } from '../../../paraglide/messages.js';
-import { locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const viewer = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
@@ -224,7 +224,8 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     },
   };
 }
-function HistoryExample({ scenario, locale }: { scenario: Scenario; locale: Locale }) {
+function HistoryExample({ scenario }: { scenario: Scenario }) {
+  const locale = getLocale();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }),
   );
@@ -247,9 +248,6 @@ function HistoryExample({ scenario, locale }: { scenario: Scenario; locale: Loca
       history: createMemoryHistory({ initialEntries: ['/visit'] }),
     });
   }, [operations, locale]);
-  useEffect(() => {
-    setLocale(locale, { reload: false });
-  }, [locale]);
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -260,8 +258,8 @@ function HistoryExample({ scenario, locale }: { scenario: Scenario; locale: Loca
 const meta = {
   title: 'Content/Knowledge/History',
   component: HistoryExample,
-  args: { scenario: 'Revisions', locale: 'en' },
-  argTypes: { scenario: { control: false }, locale: { options: locales, control: 'select' } },
+  args: { scenario: 'Revisions' },
+  argTypes: { scenario: { control: false } },
   globals: { visitor: 'Signed In' },
   parameters: {
     layout: 'fullscreen',

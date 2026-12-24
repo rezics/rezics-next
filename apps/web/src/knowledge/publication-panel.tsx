@@ -543,7 +543,7 @@ export function KnowledgePublicationPanel({
     }
   }
 
-  const failureText = (failure: string) => {
+  const failureText = (failure: string, preview = false) => {
     switch (failure) {
       case 'conflict':
         return m.knowledge_publication_conflict({}, options);
@@ -552,7 +552,7 @@ export function KnowledgePublicationPanel({
       case 'not-found':
         return m.knowledge_private_not_found({}, options);
       case 'denied':
-        return m.knowledge_private_denied({}, options);
+        return preview ? m.knowledge_publication_preview_denied({}, options) : m.knowledge_publication_denied({}, options);
       case 'unknown':
       case 'preparing':
         return m.knowledge_private_preparing({}, options);
@@ -601,10 +601,13 @@ export function KnowledgePublicationPanel({
       >
         {m.knowledge_publication_heading({}, options)}
       </h2>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.knowledge_publication_intro({}, options)}
-      </p>
-      {admission !== 'available' ? <p role="status">{failureText(admission)}</p> : null}
+      {admission === 'available' ? (
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {m.knowledge_publication_intro({}, options)}
+        </p>
+      ) : (
+        <p role="status">{failureText(admission)}</p>
+      )}
       <p
         ref={savedSourceRef}
         tabIndex={-1}
@@ -743,7 +746,7 @@ export function KnowledgePublicationPanel({
         <p role="status">
           {previewAdmission === 'unavailable'
             ? m.knowledge_publication_preview_unavailable({}, options)
-            : failureText(previewAdmission)}
+            : failureText(previewAdmission, true)}
         </p>
       ) : null}
       {currentPreview === 'loading' ? (
@@ -752,7 +755,7 @@ export function KnowledgePublicationPanel({
         <p role="alert">
           {currentPreview === 'unavailable'
             ? m.knowledge_publication_preview_unavailable({}, options)
-            : failureText(currentPreview)}
+            : failureText(currentPreview, true)}
         </p>
       ) : null}
       {review && !currentReview ? <p role="status">{m.knowledge_publication_changed({}, options)}</p> : null}

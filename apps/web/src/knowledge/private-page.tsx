@@ -6,7 +6,7 @@ import { knowledgeAuthoringImageSelection as knowledgePrivateMediaSelection } fr
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageUploader, type KnowledgeImageUploadBinding } from './media-upload';
 import { useKnowledgeImageRenderer } from './media-view';
-import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl } from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import type { LocalReferenceSource } from './reference-local';
@@ -126,7 +126,6 @@ import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
 const inputClass = 'min-w-0 max-w-full whitespace-normal text-foreground';
-const linkClass = knowledgeLink;
 const defaultLicence = 'LicenseRef-rezics-terms';
 const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
@@ -2269,8 +2268,18 @@ function PrivateKnowledgeEditor({
     );
   }
 
-  const dirty = !sameDraft(draft, copyDraft(head));
+  const dirty = !sameDraft(draft, acknowledgedDraft ?? copyDraft(head));
   const revisionBusy = pending && revisionState === 'pending';
+  function draftStatus() {
+    if (revisionBusy) return m.knowledge_private_saving({}, options);
+    if (revisionIntent || requiresHeadReview) return null;
+    if (editorPending) return m.studio_workspace_snapshot_pending({}, options);
+    if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
+    if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
+    if (dirty) return m.knowledge_workspace_unsaved({}, options);
+    return acknowledgedDraft ? null : m.knowledge_private_current_head({}, options);
+  }
+  const status = draftStatus();
   const formLocked =
     !!revisionIntent || revisionBusy || lifecycle.locked || transferLocked || access.revise !== 'available';
   const transferBlocked =
@@ -2407,20 +2416,12 @@ function PrivateKnowledgeEditor({
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border pb-3">
             <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
-              {(!revisionIntent || revisionBusy) && !requiresHeadReview && (
+              {status && (
                 <p
                   role="status"
                   className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}
                 >
-                  {revisionBusy
-                    ? m.knowledge_private_saving({}, options)
-                    : editorPending
-                      ? m.studio_workspace_snapshot_pending({}, options)
-                      : dirty && versionRestored
-                        ? m.studio_workspace_restored({}, options)
-                        : dirty
-                          ? m.knowledge_workspace_unsaved({}, options)
-                          : m.knowledge_private_current_head({}, options)}
+                  {status}
                 </p>
               )}
               {head.publicationId && !access.collaborationRole && (
@@ -2512,7 +2513,9 @@ function PrivateKnowledgeEditor({
                   ? m.knowledge_private_readback_confirmed({}, options)
                   : readbackState === 'preparing'
                     ? m.knowledge_private_saved_receipt({}, options)
-                    : m.knowledge_private_document_acknowledged({}, options)}
+                    : readbackState === 'unavailable'
+                      ? m.knowledge_private_readback_failed({}, options)
+                      : m.knowledge_private_document_acknowledged({}, options)}
               </p>
               <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
                 <dl>
@@ -2523,7 +2526,17 @@ function PrivateKnowledgeEditor({
                   />
                 </dl>
               </KnowledgeDetails>
-              {readbackState === 'unavailable' || readbackState === 'not-found' || readbackState === 'denied' ? (
+              {readbackState === 'unavailable' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={controlClass}
+                  disabled={publicationBusy}
+                  onClick={() => void readCurrent('readback')}
+                >
+                  {m.knowledge_private_reread({}, options)}
+                </Button>
+              ) : readbackState === 'not-found' || readbackState === 'denied' ? (
                 <FailureNotice
                   state={readbackState}
                   locale={locale}
@@ -2704,18 +2717,7 @@ function PrivateKnowledgeEditor({
             label={m.knowledge_workspace_tools({}, options)}
             locked={lifecycle.locked || publicationBusy || transferLocked}
           >
-            <nav aria-label={m.knowledge_workspace_tools({}, options)} className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
-              <a href="#knowledge-revisions" className={linkClass}>
-                {m.knowledge_history_heading({}, options)}
-              </a>
-              {jump?.panel === 'knowledge-publication' ? (
-                returnControl
-              ) : (
-                <a href="#knowledge-publication" className={linkClass}>
-                  {m.knowledge_publication_heading({}, options)}
-                </a>
-              )}
-            </nav>
+            {jump?.panel === 'knowledge-publication' && returnControl}
             <KnowledgePublicationPanel
               head={reviewHead ?? head}
               binding={binding}
@@ -2767,7 +2769,7 @@ function PrivateKnowledgeEditor({
                   </Button>
                 </div>
               ) : null}
-              {transferSource && (
+              {transferSource && !revisionIntent && !acknowledgedDraft && (
                 <KnowledgeTransferCaller
                   source={{
                     representation: 'authoring',

@@ -34,7 +34,7 @@ import { readerSessionSource } from '../../../reader/lifetime';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/app-shell';
-import { locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale, type Locale } from '../../../paraglide/runtime.js';
 import {
   knowledgeLongStudyBody,
   knowledgeAdmitted,
@@ -359,7 +359,8 @@ function exampleSources(scenario: Scenario) {
   return { operations, navigation, publicSelections };
 }
 
-function WorkspaceExample({ scenario, locale }: { scenario: Scenario; locale: Locale }) {
+function WorkspaceExample({ scenario }: { scenario: Scenario }) {
+  const locale = getLocale();
   const [client] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: viewer, csrfToken });
@@ -511,9 +512,6 @@ function WorkspaceExample({ scenario, locale }: { scenario: Scenario; locale: Lo
       history: createMemoryHistory({ initialEntries: [initial] }),
     });
   }, [client, scenario, locale]);
-  useEffect(() => {
-    setLocale(locale, { reload: false });
-  }, [locale]);
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -526,8 +524,8 @@ const meta = {
   title: 'Content/Knowledge/Workspace',
   id: 'pages-knowledge-workspace',
   component: WorkspaceExample,
-  args: { scenario: 'writing', locale: 'en' },
-  argTypes: { scenario: { control: false }, locale: { control: 'select', options: locales } },
+  args: { scenario: 'writing' },
+  argTypes: { scenario: { control: false } },
   globals: { visitor: 'Signed In' },
   parameters: {
     layout: 'fullscreen',
@@ -547,8 +545,8 @@ export const Notebook: Story = { args: { scenario: 'notebook' } };
 export const CollaboratorList: Story = {
   tags: ['interaction'],
   args: { scenario: 'notebook' },
-  play: async ({ canvas, args }) => {
-    const options = { locale: args.locale };
+  play: async ({ canvas }) => {
+    const options = { locale: getLocale() };
     const name = m.knowledge_collaboration_manage({}, options);
     const open = await canvas.findByRole('button', { name });
     open.focus();
@@ -564,8 +562,8 @@ export const CollaboratorList: Story = {
 export const SharedReadingAndReturn: Story = {
   tags: ['interaction'],
   args: { scenario: 'shared' },
-  play: async ({ canvas, args }) => {
-    const options = { locale: args.locale };
+  play: async ({ canvas }) => {
+    const options = { locale: getLocale() };
     const name = `${m.knowledge_navigation_open_document({}, options)}: ${longTitle}`;
     const document = await canvas.findByRole('link', { name });
     await expect(canvas.queryByRole('button', { name: m.knowledge_collaboration_manage({}, options) })).toBeNull();
@@ -593,8 +591,8 @@ export const SharedReadingAndReturn: Story = {
 export const PreviewAndResume: Story = {
   tags: ['interaction'],
   args: { scenario: 'writing' },
-  play: async ({ canvas, args }) => {
-    const options = { locale: args.locale };
+  play: async ({ canvas }) => {
+    const options = { locale: getLocale() };
     const title = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' });
     await userEvent.clear(title);
     await userEvent.type(title, longTitle);
@@ -604,7 +602,7 @@ export const PreviewAndResume: Story = {
     const draft = within(await canvas.findByRole('article', { name: m.authored_draft_preview({}, options) }));
     await expect(draft.getByRole('heading', { level: 1, name: longTitle })).toBeVisible();
     await expect(canvas.getByText(m.knowledge_workspace_unsaved({}, options))).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.knowledge_publication_review({}, options) })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.knowledge_publication_review({}, options) })).not.toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.rw_knowledge_resume({}, options) }));
     await expect(title).toBeVisible();
     await expect(title).toHaveValue(longTitle);
@@ -634,13 +632,13 @@ export const NestedOutlineDraftAndBranchRecovery: Story = {
   tags: ['interaction'],
   name: 'Nested outline: retained draft and branch recovery',
   args: { scenario: 'branches' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale };
+    const options = { locale: getLocale() };
     const title = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' });
     await userEvent.clear(title);
     await userEvent.type(title, 'Keep this draft while browsing');
-    const navigation = await openWorkspaceOutline(canvasElement, args.locale);
+    const navigation = await openWorkspaceOutline(canvasElement, getLocale());
     const outline = within(navigation);
     // Browsers can separate the visible action from its screen-reader-only title suffix.
     const titledAction = (action: string, title: string) => (name: string) =>
@@ -700,13 +698,13 @@ export const NestedOutlineDraftAndBranchRecovery: Story = {
 export const IndependentRecovery: Story = {
   tags: ['interaction'],
   args: { scenario: 'recovery' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale as never };
+    const options = { locale: getLocale() };
     const title = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' });
     await userEvent.clear(title);
     await userEvent.type(title, 'Keep this local interpretation');
-    const navigation = await openWorkspaceOutline(canvasElement, args.locale);
+    const navigation = await openWorkspaceOutline(canvasElement, getLocale());
     await userEvent.click(
       await within(navigation).findByRole('button', { name: m.knowledge_navigation_retry({}, options) }),
     );
@@ -729,9 +727,9 @@ export const IndependentRecovery: Story = {
 export const PublicationReturn: Story = {
   tags: ['interaction'],
   args: { scenario: 'publication' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale as never };
+    const options = { locale: getLocale() };
     const original = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), {
       selector: 'input',
     });
@@ -756,7 +754,7 @@ export const PublicationReturn: Story = {
     const exact = await region.findByRole('link', { name: m.knowledge_publication_exact({}, options) });
     await expect(exact).toHaveAttribute(
       'href',
-      `/${args.locale}/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`,
+      `/${getLocale()}/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`,
     );
     await userEvent.click(exact);
     await expect(await canvas.findByText(m.knowledge_exact_kind({}, options))).toBeVisible();

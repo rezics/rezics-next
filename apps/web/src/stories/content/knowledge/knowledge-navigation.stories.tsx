@@ -17,7 +17,7 @@ import {
   type KnowledgeNavigationResult,
 } from '../../../knowledge/navigation-read';
 import { knowledgeViewports } from './knowledge-document-fixtures';
-import { locales, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
@@ -27,7 +27,8 @@ const structureRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000030';
 type Scenario = 'owned' | 'outline' | 'sparse' | 'changed' | 'unavailable' | 'keyboard-retry';
 
 /** Constructed signed-in examples, not native response recordings or admission evidence. */
-function NavigationExample({ scenario, locale = 'en' }: { scenario: Scenario; locale?: Locale }) {
+function NavigationExample({ scenario }: { scenario: Scenario }) {
+  const locale = getLocale();
   const router = useMemo(() => {
     const address: KnowledgeNavigationAddress =
       scenario === 'owned' ? { kind: 'owned' } : { kind: 'outline', notebookId, parentPlacementId: null };
@@ -122,8 +123,8 @@ function NavigationExample({ scenario, locale = 'en' }: { scenario: Scenario; lo
 const meta = {
   title: 'Content/Knowledge/Navigation',
   component: NavigationExample,
-  args: { scenario: 'owned', locale: 'en' },
-  argTypes: { scenario: { control: false }, locale: { control: 'select', options: locales } },
+  args: { scenario: 'owned' },
+  argTypes: { scenario: { control: false } },
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },
@@ -141,9 +142,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Owned: Story = {
   args: { scenario: 'owned' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     await expect(
       await canvas.findByRole('heading', { name: 'Character studies and narrative structure' }),
     ).toBeVisible();
@@ -157,8 +158,8 @@ export const Owned: Story = {
 export const FilterBySubject: Story = {
   tags: ['interaction'],
   args: { scenario: 'owned' },
-  play: async ({ canvas, canvasElement, args }) => {
-    const locale = args.locale ?? 'en';
+  play: async ({ canvas, canvasElement }) => {
+    const locale = getLocale();
     const name = m.rw_knowledge_filter({}, { locale });
     const subject = pickText(knowledgeCreateSubject.labels, locale).text;
     const picker = await canvas.findByRole('combobox', { name });
@@ -176,9 +177,9 @@ export const FilterBySubject: Story = {
 
 export const Outline: Story = {
   args: { scenario: 'outline' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     await expect(
       await canvas.findByRole('link', {
         name: (name) => name.startsWith(m.knowledge_navigation_open_document({}, options) + ': Inspiration'),
@@ -195,9 +196,9 @@ export const Outline: Story = {
 };
 export const Sparse: Story = {
   args: { scenario: 'sparse' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     await expect(await canvas.findByRole('status')).toHaveTextContent(m.knowledge_navigation_sparse({}, options));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_navigation_more({}, options) }));
     await expect(await canvas.findByRole('status')).toHaveTextContent(
@@ -207,18 +208,18 @@ export const Sparse: Story = {
 };
 export const ChangedReading: Story = {
   args: { scenario: 'changed' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_navigation_changed({}, options));
     await expect(canvas.getByRole('button', { name: m.knowledge_navigation_restart({}, options) })).toBeEnabled();
   },
 };
 export const Unavailable: Story = {
   args: { scenario: 'unavailable' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_navigation_unavailable({}, options));
     await expect(canvas.getByRole('button', { name: m.knowledge_navigation_retry({}, options) })).toBeEnabled();
   },
@@ -226,9 +227,9 @@ export const Unavailable: Story = {
 
 export const KeyboardCompletion: Story = {
   args: { scenario: 'outline' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     const children = (
       await canvas.findAllByRole('button', {
         name: (name) => name.startsWith(m.knowledge_navigation_children({}, options)),
@@ -246,9 +247,9 @@ export const KeyboardCompletion: Story = {
 
 export const KeyboardRetry: Story = {
   args: { scenario: 'keyboard-retry' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     const more = await canvas.findByRole('button', { name: m.knowledge_navigation_more({}, options) });
     more.focus();
     await userEvent.keyboard('{Enter}');

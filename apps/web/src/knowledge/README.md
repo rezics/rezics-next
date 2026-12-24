@@ -54,7 +54,10 @@ with the corresponding recovery action. A keyboard reread after a conflict focus
 the writer has stayed there. Each version leads with its title and body, followed by language, licence,
 subjects and the saved revision identity where applicable. Keeping the draft returns to the writing field and
 sets the reviewed revision as the base for the next save. It neither merges changes nor saves.
-Confirmed readback replaces the pending save message.
+An acknowledged save becomes the baseline for unsaved edits immediately. If verification fails, offer a
+reread and keep any later edits. Verification checks the accepted revision without saving again.
+The publication gate describes publishing rights. A separate preview refusal leaves any admitted withdrawal
+available. The editor shortcuts lead to saved revisions and publication, with a return action at the destination.
 
 The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
 review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
@@ -63,7 +66,8 @@ the original payload and key. This includes an unavailable response while the sa
 writer to keep the page open. Reloading can lose both the draft and the retry key. After creation, retrying
 a failed first read keeps the receipt and issues no new creation command.
 The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
-exercise these transitions.
+exercise these transitions. Knowledge stories use the Web toolbar locale for rendering, links and interactions.
+Fixture titles and document bodies stay in their authored language.
 
 The [November 11, 2026 workspace study](../../../../docs/research/knowledge-workspaces-product-astra.md) describes
 Notion's source permissions and Obsidian's explicit publication selection. Keep notebook membership separate from

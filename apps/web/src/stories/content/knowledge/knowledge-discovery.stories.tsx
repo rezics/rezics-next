@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { KnowledgeDiscoveryPanel } from '../../../knowledge/discovery-panel';
+import { KnowledgeDiscoveryPanel, type KnowledgeDiscoveryPanelProps } from '../../../knowledge/discovery-panel';
 import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from '../../../knowledge/discovery';
 import { m } from '../../../paraglide/messages.js';
-import type { Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import {
   knowledgeDocumentId,
   knowledgeLicence,
@@ -15,7 +15,7 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 
-const visitHref = `/en/subjects/${knowledgeSubjectId}/selected-public-knowledge`;
+const visitHref = () => `/${getLocale()}/subjects/${knowledgeSubjectId}/selected-public-knowledge`;
 const secondDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 const secondRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
 
@@ -37,18 +37,20 @@ function published(overrides: Partial<KnowledgeDiscoveryDocument> = {}): Knowled
 const illustrative =
   'Constructed illustrative Knowledge discovery states for phone and desktop; not native Search evidence.';
 
+function DiscoveryExample(props: Omit<KnowledgeDiscoveryPanelProps, 'locale' | 'returnTo'>) {
+  return <KnowledgeDiscoveryPanel {...props} locale={getLocale()} returnTo={visitHref()} />;
+}
+
 const meta = {
   title: 'Content/Knowledge/Discovery',
   id: 'pages-knowledge-discovery',
-  component: KnowledgeDiscoveryPanel,
+  component: DiscoveryExample,
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },
     docs: { description: { story: illustrative } },
   },
   args: {
-    locale: 'en' satisfies Locale,
-    returnTo: visitHref,
     onMore: () => undefined,
     onContinue: () => undefined,
     onRestart: () => undefined,
@@ -70,7 +72,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof KnowledgeDiscoveryPanel>;
+} satisfies Meta<typeof DiscoveryExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -88,9 +90,9 @@ export const Populated: Story = {
     await expect(first).toHaveAttribute(
       'href',
       knowledgeDiscoveryExactHref(
-        'en',
+        getLocale(),
         { documentId: knowledgeDocumentId, revisionId: knowledgeRevisionId },
-        visitHref,
+        visitHref(),
       ),
     );
     await expect(canvas.getByRole('link', { name: knowledgeTitle })).toBeVisible();

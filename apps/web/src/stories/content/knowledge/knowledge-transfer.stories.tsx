@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { KnowledgeTransferEntry } from '../../../knowledge/transfer-panel';
 import type { KnowledgeTransferOperations } from '../../../knowledge/transfer-visit';
 import { m } from '../../../paraglide/messages.js';
-import { locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { knowledgeReadyDocument, knowledgeViewports } from './knowledge-document-fixtures';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -23,10 +23,8 @@ const receipt = {
   structureRevisionId: id(14),
 };
 type Scenario = 'PublicExport' | 'OwnExport' | 'CopyReview' | 'Copied' | 'StructureChanged' | 'Unavailable';
-function TransferExample({ scenario, locale }: { scenario: Scenario; locale: Locale }) {
-  useEffect(() => {
-    setLocale(locale, { reload: false });
-  }, [locale]);
+function TransferExample({ scenario }: { scenario: Scenario }) {
+  const locale = getLocale();
   const operations = useMemo<KnowledgeTransferOperations>(
     () => ({
       current: () => true,
@@ -109,8 +107,8 @@ function TransferExample({ scenario, locale }: { scenario: Scenario; locale: Loc
 const meta = {
   title: 'Content/Knowledge/Transfer',
   component: TransferExample,
-  args: { scenario: 'PublicExport', locale: 'en' },
-  argTypes: { scenario: { control: false }, locale: { options: locales, control: 'select' } },
+  args: { scenario: 'PublicExport' },
+  argTypes: { scenario: { control: false } },
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },

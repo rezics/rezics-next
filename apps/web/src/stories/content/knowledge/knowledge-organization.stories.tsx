@@ -11,7 +11,7 @@ import {
 import { KnowledgeNavigationEntry, organizationCopy, type OrganizationOperations } from '../../../knowledge/route';
 import { m } from '../../../paraglide/messages.js';
 import { knowledgeViewports } from './knowledge-document-fixtures';
-import { locales, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const notebookId = id(1),
@@ -33,7 +33,8 @@ const destination = {
 type Scenario = 'review' | 'moved' | 'conflict' | 'historical' | 'unavailable';
 
 /** Illustrative owner responses. Native and visual acceptance run independently after integration. */
-function OrganizationExample({ scenario, locale = 'en' }: { scenario: Scenario; locale?: Locale }) {
+function OrganizationExample({ scenario }: { scenario: Scenario }) {
+  const locale = getLocale();
   const router = useMemo(() => {
     const operations: OrganizationOperations = {
       read: async (request) => {
@@ -133,8 +134,8 @@ function OrganizationExample({ scenario, locale = 'en' }: { scenario: Scenario; 
 const meta = {
   title: 'Content/Knowledge/Organization',
   component: OrganizationExample,
-  args: { scenario: 'review', locale: 'en' },
-  argTypes: { scenario: { control: false }, locale: { control: 'select', options: locales } },
+  args: { scenario: 'review' },
+  argTypes: { scenario: { control: false } },
   parameters: {
     layout: 'fullscreen',
     visitor: 'Signed In',
@@ -149,10 +150,10 @@ const meta = {
 } satisfies Meta<typeof OrganizationExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const review: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
+const review: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement),
-    copy = organizationCopy(args.locale!);
-  await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: args.locale! })));
+    copy = organizationCopy(getLocale());
+  await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: getLocale() })));
   await userEvent.click(await canvas.findByRole('button', { name: `${copy.choose}: ${source.title}` }));
   await userEvent.click(canvas.getByRole('button', { name: `${copy.before}: ${destination.title}` }));
   await expect(await canvas.findByRole('button', { name: copy.confirm })).toBeEnabled();
@@ -163,7 +164,7 @@ export const Moved: Story = {
   play: async (context) => {
     await review(context);
     const canvas = within(context.canvasElement),
-      copy = organizationCopy(context.args.locale!);
+      copy = organizationCopy(getLocale());
     await userEvent.click(canvas.getByRole('button', { name: copy.confirm }));
     await expect(await canvas.findByRole('heading', { name: copy.moved })).toBeVisible();
     await expect(canvas.getByRole('button', { name: copy.parent })).toBeEnabled();
@@ -174,7 +175,7 @@ export const StructureChanged: Story = {
   play: async (context) => {
     await review(context);
     const canvas = within(context.canvasElement),
-      copy = organizationCopy(context.args.locale!);
+      copy = organizationCopy(getLocale());
     await userEvent.click(canvas.getByRole('button', { name: copy.confirm }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.changed);
     await expect(canvas.getByRole('button', { name: copy.reselect })).toBeEnabled();
@@ -182,10 +183,10 @@ export const StructureChanged: Story = {
 };
 export const HistoricalOutline: Story = {
   args: { scenario: 'historical' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
-      copy = organizationCopy(args.locale!);
-    await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: args.locale! })));
+      copy = organizationCopy(getLocale());
+    await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: getLocale() })));
     await userEvent.click(await canvas.findByRole('button', { name: copy.history }));
     await expect(await canvas.findByText(copy.history_unavailable)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: `${copy.historical}: 4` }));
@@ -195,9 +196,9 @@ export const HistoricalOutline: Story = {
 };
 export const Unavailable: Story = {
   args: { scenario: 'unavailable' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: args.locale! })));
+    await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: getLocale() })));
     await expect(await canvas.findByRole('alert')).toBeVisible();
   },
 };
