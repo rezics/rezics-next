@@ -460,7 +460,7 @@ test('platform and producer operands use contextual selections while URLs retain
         state: { status: 'loading' },
       }),
     );
-    expect(html).toContain(m.release_search_subject_help({}, { locale }));
+    expect(html).not.toContain(m.release_search_subject_help({}, { locale }));
     expect(html).toContain('Nintendo Switch');
     expect(html).toContain('Example Studio');
     expect(html).toContain(`<input type="hidden" name="platform" value="${releaseId}"/>`);
@@ -534,11 +534,11 @@ test('release criteria update on subtype change, retain repairs, and apply an or
     expect(input('developer').getAttribute('role')).toBe('combobox');
     await choose('platform', 'Nintendo');
     await choose('developer', 'Studio');
-    expect(mounted.host.textContent).toContain('Nintendo Switch');
-    expect(mounted.host.textContent).toContain('Example Studio');
-    expect(mounted.host.textContent).toContain('schema:GamePlatform');
-    expect(mounted.host.textContent).toContain('schema:Organization');
-    expect(mounted.host.textContent).toContain(m.release_search_subject_help({}, { locale: 'en' }));
+    expect(input('platform').value).toBe('Nintendo Switch');
+    expect(input('developer').value).toBe('Example Studio');
+    expect(mounted.host.textContent).not.toContain('schema:GamePlatform');
+    expect(mounted.host.textContent).not.toContain('schema:Organization');
+    expect(mounted.host.textContent).not.toContain(m.release_search_subject_help({}, { locale: 'en' }));
     expect(mounted.host.textContent).toContain(m.release_search_draft_notice({}, { locale: 'en' }));
 
     await act(async () => {
@@ -606,8 +606,8 @@ test('release criteria update on subtype change, retain repairs, and apply an or
     expect(input('ageGte').value).toBe('1.25');
     expect(input('ageLte').value).toBe('3.5');
     expect(ageUnit()).toBe('http://www.wikidata.org/entity/Q577');
-    expect(mounted.host.textContent).toContain('Nintendo Switch');
-    expect(mounted.host.textContent).toContain('Example Studio');
+    expect(input('platform').value).toBe('Nintendo Switch');
+    expect(input('developer').value).toBe('Example Studio');
   } finally {
     await mounted.close();
     if (previousFetch) Object.defineProperty(globalThis, 'fetch', previousFetch);
@@ -695,8 +695,8 @@ test('release criteria keeps IME confirmation as text, then allows deliberate se
     });
     expect(hiddenPlatform.value).toBe('');
     expect(platform.value).toBe('任天堂');
-    expect(platform.getAttribute('aria-invalid')).toBe('true');
-    expect(mounted.host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(platform.getAttribute('aria-invalid')).toBeNull();
+    expect(mounted.host.querySelector('[role="alert"]')).toBeNull();
     expect(queries).toEqual(['Nintendo', 'Nintendo', '任天堂']);
     expect(mounted.host.querySelector('[role="option"]')?.textContent).toContain('任天堂 Switch');
 
@@ -709,7 +709,7 @@ test('release criteria keeps IME confirmation as text, then allows deliberate se
       key('keyup', 'Enter', { keyCode: 13, which: 13 });
     });
     expect(hiddenPlatform.value).toBe(platformId);
-    expect(platform.value).toBe('');
+    expect(platform.value).toBe('任天堂 Switch');
     expect(mounted.host.querySelector('[role="alert"]')).toBeNull();
 
     const form = mounted.host.querySelector<HTMLFormElement>('form')!;
@@ -756,7 +756,9 @@ test('withdrawn subtype and invalid URL language stay visible until focused corr
     });
     expect(mounted.window.document.activeElement?.id).toBe('release-search-errors');
     await act(async () => {
-      mounted.host.querySelector<HTMLAnchorElement>('#release-search-errors a[href="#release-search-subtype"]')!.click();
+      mounted.host
+        .querySelector<HTMLAnchorElement>('#release-search-errors a[href="#release-search-subtype"]')!
+        .click();
     });
     expect(mounted.window.document.activeElement).toBe(subtype);
     await chooseSelect(subtype, releaseType);

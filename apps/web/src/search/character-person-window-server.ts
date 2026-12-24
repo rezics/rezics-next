@@ -45,7 +45,7 @@ const searchSchema = v.pipe(
 
 /** One native read at the requested address. Native restart remains a deliberate first-window action. */
 export const readCharacterPerson = createServerFn({ method: 'GET' })
-  .validator(v.object({ locale: v.string(), search: searchSchema }))
+  .validator(v.parser(v.object({ locale: v.string(), search: searchSchema })))
   .handler(async ({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const signal = getRequest().signal;
@@ -57,11 +57,13 @@ export const readCharacterPerson = createServerFn({ method: 'GET' })
 /** Continue the bounded kind directory under the same credited query and reader request. */
 export const readCharacterPersonKinds = createServerFn({ method: 'GET' })
   .validator(
-    v.object({
-      locale: v.string(),
-      search: searchSchema,
-      cursor: v.pipe(v.string(), v.minLength(1), v.maxLength(4864)),
-    }),
+    v.parser(
+      v.object({
+        locale: v.string(),
+        search: searchSchema,
+        cursor: v.pipe(v.string(), v.minLength(1), v.maxLength(4864)),
+      }),
+    ),
   )
   .handler(async ({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
@@ -74,7 +76,7 @@ export const readCharacterPersonKinds = createServerFn({ method: 'GET' })
 
 /** Prepare an ordinary, current-reader share document for the exact credited query. */
 export const prepareCharacterPersonShare = createServerFn({ method: 'GET' })
-  .validator(v.object({ locale: v.string(), search: searchSchema }))
+  .validator(v.parser(v.object({ locale: v.string(), search: searchSchema })))
   .handler(async ({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const signal = getRequest().signal;
