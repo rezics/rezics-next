@@ -96,7 +96,7 @@ profile. Completing a later desktop feature never implies release approval or li
 | --- | --- | --- |
 | 1. Start locally | Choose offline or the development mock, import games, organize collections, restart and play. | [Library](library.md) and [native checks](native-checks.md) |
 | 2. Change the workbench | Install an extension, inspect permissions and requirements, change a surface and disable its provider. | [SDK](extension-sdk.md), [trust](extension-trust.md) and [dependency plans](extension-dependencies.md) |
-| 3. Use game providers | Open Visual novels to import an edition or Minecraft to create an instance. Move either out and keep playing. | [Compiled contributions](../launcher.md#bundled-plugins) and [game providers](plugin-architecture.md) |
+| 3. Use game providers | Open Visual novels to import an edition or Minecraft to create an instance. Move either out and keep playing. | [Compiled contributions](../launcher.md#bundled-plugins) and [game providers](plugin-architecture.md#choose-game-support) |
 | 4. Add independent game support | Let one extension recognize a game and another manage its mods. Inspect the proposed file change before applying it. | [Loader operations](mod-providers.md) and [mod-owned resources](minecraft-models.md) |
 | 5. Author and share | Generate a project, test on fixtures, debug, package, and review it in a second offline profile. | [Agent SDK](agent-sdk.md), [commands](commands.md) and [live debugging](debugging.md) |
 | 6. Find and distribute | Search installed packages, GitHub or REZICS. Review a signed release or exchange a file. | [Marketplace](marketplace.md) and [GitHub Releases](github-releases.md). |
