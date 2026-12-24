@@ -76,7 +76,7 @@ export const FirstSave: Story = {
     const href = subjectHref({ id: book.id, label: title }, locale).href;
     const work = await waitFor(() => {
       const link = context.canvasElement.querySelector<HTMLAnchorElement>(`main a[href="${href}"]`);
-      if (!link) throw new Error('The catalogue did not expose the selected book');
+      if (!link) throw new globalThis.Error('The catalogue did not expose the selected book');
       return link;
     });
     await expect(work).toHaveAttribute('target', '_blank');

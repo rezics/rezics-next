@@ -167,11 +167,12 @@ export function displayTypeFrame(
 /** Names each subject's type in the reader's language, in place; a type with no name keeps none and is not shown. */
 export async function nameSubjectTypes(
   subjects: Iterable<{ type: string; typeLabel?: string } | null | undefined>,
+  locale = requestLocale() ?? 'en',
 ): Promise<void> {
   const present = [...subjects].filter((subject) => subject != null);
   const names = await typeNames(
     present.map((subject) => subject.type),
-    requestLocale() ?? 'en',
+    locale,
   );
   for (const subject of present) {
     const name = names.get(subject.type);

@@ -19,6 +19,16 @@ import { TypeListMap, type TypeListMapRow, type ZoneTypeListClusterScope } from 
 import { useGeoAdmission, type GeoAdmission } from '../geography/admission';
 import { relationTargetHref } from './edition-work';
 
+/** Preserve the native fallback only when it matches a title on this row. */
+function typeListLabel(hit: NativeTypeListPage['subjects'][number], locale: string) {
+  const summary = hit.summary?.label;
+  const fallback =
+    summary && typeof summary !== 'string' && hit.labels[summary.language] === summary.value
+      ? summary.language
+      : undefined;
+  return pageText(hit.labels, locale, fallback);
+}
+
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
   full?: string;
@@ -53,7 +63,7 @@ export function TypeList({
   const fallbackRegionName = isFull && !title.text ? m.configured_list_recovery_pending({}, options) : undefined;
   const page = section?.ok ? nativeTypeListPage(section.read, section.body, props) : undefined;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
-    const label = pageText(hit.labels, value.locale);
+    const label = typeListLabel(hit, value.locale);
     const workId =
       hit.catalogue.context.target && !memberHref && !value.memberHref && (homeLibraryEnabled || value.viewer)
         ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary })
@@ -247,7 +257,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
   const page = section?.ok ? nativeTypeListPage(section.read, section.body, props) : undefined;
   const full = destinations.list === id;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
-    const label = pageText(hit.labels, value.locale);
+    const label = typeListLabel(hit, value.locale);
     const workId = homeLibraryEnabled ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary }) : undefined;
     const href = zoneSubjectHref(destinations.locale, destinations.zoneId, hit.id);
     return {
