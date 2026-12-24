@@ -1,12 +1,18 @@
 import { pickText } from '@rezics/composition';
 import { chooseSelectOptionByName, expectSelectValue } from '../../support/select-option';
-import { anime } from '../../../kernel/fixtures/anime-showcase';
+import {
+  anime,
+  animeEpisodes,
+  animeSeasons,
+  animeSpecial,
+  animeSummary,
+} from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
 import { unitSymbols } from '../../../subject/quantity-presentation';
 import { subjectHref } from '../../../subject/subject-href';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
 import { ScreenProfile } from '../../../features/catalogue/screen-profile-view';
 import { screenName } from '../../../features/catalogue/screen-profile';
@@ -222,29 +228,35 @@ export const Route: Story = {
     await expect(duration.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+1440');
   },
 };
-export const CurrentRoute: Story = {
-  globals: { locale: 'en' },
-  render: () => (
+function currentScreen(id: string) {
+  const locale = getLocale();
+  const { label } = animeSummary(id, locale);
+  return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={`${subjectHref(anime, getLocale()).href}/screen`}
+      path={`${subjectHref({ id, label: label.value }, locale).href}/screen`}
       prepareFixture={() => {
         selectAnimeShowcase('rich');
         return () => selectAnimeShowcase();
       }}
     />
-  ),
+  );
+}
+export const CurrentRoute: Story = {
+  tags: ['!dev'],
+  globals: { locale: 'en' },
+  render: () => currentScreen(anime.id),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const heading = await canvas.findByRole('heading', { name: anime.label, level: 2 });
+    const heading = await canvas.findByRole('heading', { name: anime.label, level: 1 });
     await expect(within(heading).getByRole('link')).toHaveAttribute('href', subjectHref(anime, getLocale()).href);
     const task = await within(heading.closest('article')!).findByText(m.screen_credits_parts(), {
       selector: 'summary',
     });
     task.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(task.closest('details')).toHaveAttribute('open');
+    await waitFor(() => expect(task.closest('details')).toHaveAttribute('open'));
     await userEvent.keyboard('{Enter}');
     await expect(task).toHaveFocus();
   },
@@ -348,10 +360,10 @@ export const ReaderUnavailable: Story = {
   },
 };
 export const Concealed: Story = { args: { correction: true, scenario: 'concealed' } };
-export const Film: Story = { args: { correction: true } };
-export const Series: Story = { args: { correction: true, type: 'schema:TVSeries' } };
-export const Season: Story = { args: { correction: true, type: 'schema:TVSeason' } };
-export const Episode: Story = { args: { correction: true, type: 'schema:Episode' } };
+export const Film: Story = { render: () => currentScreen(animeSpecial.id) };
+export const Series: Story = { render: () => currentScreen(anime.id) };
+export const Season: Story = { render: () => currentScreen(animeSeasons[0]!.id) };
+export const Episode: Story = { render: () => currentScreen(animeEpisodes[0]!.id) };
 export const Stale: Story = {
   args: { correction: true, scenario: 'stale' },
   play: async (context) => {

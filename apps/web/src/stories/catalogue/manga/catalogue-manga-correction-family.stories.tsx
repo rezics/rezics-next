@@ -161,7 +161,7 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(count).toBeVisible();
   const batch = within(count.parentElement!);
   await expect(batch.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
-  await expect(batch.getByRole('button', { name: m.correction_reload({}, options()) })).toBeEnabled();
+  await expect(canvas.getByRole('button', { name: m.correction_reload({}, options()) })).toBeEnabled();
   for (const control of count.parentElement!.querySelectorAll('button')) {
     await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
       canvasElement.ownerDocument.defaultView!.matchMedia('(min-width: 768px) and (pointer: fine)').matches ? 32 : 44,
@@ -189,14 +189,13 @@ async function editPages(canvasElement: HTMLElement) {
   const amount = pages.getByRole('textbox', { name: m.correction_amount({}, options()) });
   await expect(amount).toHaveValue('+192');
   await expectSelectValue(pages.getByRole('combobox', { name: m.correction_unit({}, options()) }), '1');
-  await expect(pages.getByRole('textbox', { name: m.correction_value({}, options()) })).toHaveValue(
-    mangaVolumeCitation,
-  );
+  await expect(pages.getByRole('textbox', { name: m.correction_url({}, options()) })).toHaveValue(mangaVolumeCitation);
   await expect(canvas.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
   await userEvent.clear(amount);
   await userEvent.type(amount, '+196');
   await expect(amount).toHaveFocus();
   for (const title of [m.manga_membership({}, options()), m.manga_publication({}, options())]) {
+    await userEvent.click(canvas.getByText(m.thread_inspect_sections({}, options())));
     canvas.getByRole('button', { name: title }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('heading', { level: 2, name: title })).toHaveFocus();

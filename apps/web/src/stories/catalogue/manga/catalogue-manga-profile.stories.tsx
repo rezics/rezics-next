@@ -277,16 +277,16 @@ export const CorrectVolume: Story = {
     const amount = await enabled(await pages.findByRole('textbox', { name: m.correction_amount() }));
     await expect(amount).toHaveValue('+192');
     await expectSelectValue(pages.getByRole('combobox', { name: m.correction_unit() }), '1');
-    await expect(pages.getByRole('textbox', { name: m.correction_value() })).toHaveValue(mangaVolumeCitation);
+    await expect(pages.getByRole('textbox', { name: m.correction_url() })).toHaveValue(mangaVolumeCitation);
     await userEvent.clear(amount);
     await userEvent.type(amount, '+196');
     await expect(amount).toHaveValue('+196');
     await expectSelectValue(pages.getByRole('combobox', { name: m.correction_unit() }), '1');
-    await expect(pages.getByRole('textbox', { name: m.correction_value() })).toHaveValue(mangaVolumeCitation);
+    await expect(pages.getByRole('textbox', { name: m.correction_url() })).toHaveValue(mangaVolumeCitation);
     await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.facts_submit() })));
     await expect(await pages.findByText(m.correction_proposed())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
+    await expect(within(canvas.getByRole('heading', { level: 1 })).getByRole('link')).toHaveAttribute(
       'href',
       expect.stringContaining(mangaVolumeId),
     );
@@ -346,7 +346,7 @@ export const StaleCorrection: Story = {
     const amount = await enabled(await pages.findByRole('textbox', { name: m.correction_amount() }));
     await expect(amount).toHaveValue('+192');
     await expectSelectValue(pages.getByRole('combobox', { name: m.correction_unit() }), '1');
-    await expect(pages.getByRole('textbox', { name: m.correction_value() })).toHaveValue(mangaVolumeCitation);
+    await expect(pages.getByRole('textbox', { name: m.correction_url() })).toHaveValue(mangaVolumeCitation);
     await userEvent.clear(amount);
     await userEvent.type(amount, '+196');
     await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
