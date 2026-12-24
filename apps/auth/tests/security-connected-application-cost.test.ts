@@ -118,7 +118,7 @@ async function mount() {
     return Response.json({ error: 'unexpected' }, { status: 503 });
   }) as typeof fetch;
   await flush(() => root.render(createElement(SecurityPage, { initial, identitySource, inventorySource: source })));
-  await waitFor(() => button(host, m.auth_inventory_remove_named({ name: 'Paper reader' })));
+  await waitFor(() => button(host, m.auth_inventory_review_named({ name: 'Paper reader' })));
 }
 
 test('bounded page reads and a retained-scope reduction use one exact review and one command', async () => {
@@ -154,6 +154,7 @@ test('bounded page reads and a retained-scope reduction use one exact review and
 
 test('remove-all uses one bounded inventory preflight and one empty-scope command without a detail read', async () => {
   await mount();
+  await flush(() => button(host, m.auth_inventory_review_named({ name: 'Paper reader' }))!.click());
   await flush(() => button(host, m.auth_inventory_remove_named({ name: 'Paper reader' }))!.click());
   await flush(() => button(host, m.auth_inventory_remove())!.click());
   await waitFor(() => nativeCalls.some(({ path, method }) => path === '/consent' && method === 'POST'));

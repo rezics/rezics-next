@@ -147,12 +147,13 @@ async function mount(options: { holdPreflight?: boolean; holdRead?: boolean; hol
       />,
     ),
   );
-  await waitFor(() => button(host, m.auth_inventory_remove_named({ name: 'Reading companion' })));
+  await waitFor(() => button(host, m.auth_inventory_review_named({ name: 'Reading companion' })));
   return { source };
 }
 
 test('a retired fresh inventory read stays unsent and the next viewer sees generic history only', async () => {
   await mount({ holdPreflight: true });
+  await flush(() => findButton(m.auth_inventory_review_named({ name: 'Reading companion' })).click());
   await flush(() => findButton(m.auth_inventory_remove_named({ name: 'Reading companion' })).click());
   await flush(() => findButton(m.auth_inventory_remove()).click());
   expect(inventoryCalls.filter(({ view }) => view === 'consents')).toHaveLength(2);
@@ -211,6 +212,7 @@ test('a retired exact native read cannot cross the final consent send boundary',
 
 test('an unknown write remains separate from the replacement viewer inventory and read retry', async () => {
   await mount({ holdWrite: true });
+  await flush(() => findButton(m.auth_inventory_review_named({ name: 'Reading companion' })).click());
   await flush(() => findButton(m.auth_inventory_remove_named({ name: 'Reading companion' })).click());
   await flush(() => findButton(m.auth_inventory_remove()).click());
   await waitFor(() => fetchCalls.some(({ path, method }) => path === '/consent' && method === 'POST'));
@@ -240,6 +242,7 @@ test('an unknown write remains separate from the replacement viewer inventory an
 
 test('an old late acknowledgement cannot release the replacement lease or erase first unknown', async () => {
   await mount({ holdWrite: true });
+  await flush(() => findButton(m.auth_inventory_review_named({ name: 'Reading companion' })).click());
   await flush(() => findButton(m.auth_inventory_remove_named({ name: 'Reading companion' })).click());
   await flush(() => findButton(m.auth_inventory_remove()).click());
   const oldReply = releaseWrite!;
@@ -249,6 +252,7 @@ test('an old late acknowledgement cannot release the replacement lease or erase 
   await flush(() => dispatch('pageshow'));
   await waitFor(() => host.textContent?.includes('Different application'));
   releaseWrite = Promise.withResolvers<Response>();
+  await flush(() => findButton(m.auth_inventory_review_named({ name: 'Different application' })).click());
   await flush(() => findButton(m.auth_inventory_remove_named({ name: 'Different application' })).click());
   await flush(() => findButton(m.auth_inventory_remove()).click());
   await waitFor(() => fetchCalls.filter((c) => c.path === '/consent' && c.method === 'POST').length === 2);

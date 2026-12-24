@@ -44,7 +44,7 @@ export const CurrentReview = {
       button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })),
     );
     review.click();
-    await waitFor(() => button(canvasElement, m.auth_inventory_review_removal()));
+    await waitFor(() => canvasElement.querySelector('[data-review-scope]'));
   },
 };
 
@@ -56,11 +56,15 @@ export const UnknownReturn = {
     </AuthStory>
   ),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    const remove = await waitFor(() =>
-      button(canvasElement, m.auth_inventory_remove_named({ name: 'Reading companion' })),
+    const review = await waitFor(() =>
+      button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })),
     );
-    remove.click();
+    review.click();
+    (await waitFor(() => button(canvasElement, m.auth_inventory_remove_named({ name: 'Reading companion' })))).click();
     (await waitFor(() => button(canvasElement, m.auth_inventory_remove())))!.click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_unknown()));
+    const recover = await waitFor(() => button(canvasElement, m.auth_connected_review_current()));
+    if (recover.ownerDocument.activeElement !== recover)
+      throw new Error('Recovery must keep focus after an unknown response');
   },
 };

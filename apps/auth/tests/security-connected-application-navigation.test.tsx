@@ -199,18 +199,12 @@ test('unnamed applications keep their own permission, review target and focus th
   }));
   await mount(sourceFor(() => ready(apps)));
   const section = consentSection()!;
-  expect([...section.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual([
-    expect.stringContaining('sync-client'),
-    expect.stringContaining('catalogue-client'),
-  ]);
   const controls = [...section.querySelectorAll<HTMLButtonElement>('[data-review-client]')];
   expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual([
     expect.stringContaining('sync-client'),
-    expect.stringContaining('sync-client'),
-    expect.stringContaining('catalogue-client'),
     expect.stringContaining('catalogue-client'),
   ]);
-  await flush(() => controls[2]!.click());
+  await flush(() => controls[1]!.click());
   const draft = section.querySelector('fieldset')!;
   expect(draft.querySelector('legend')?.textContent).toContain('catalogue-client');
   await flush(() => draft.querySelector<HTMLButtonElement>('button[data-review-scope="gate:any"]')!.click());
@@ -224,7 +218,7 @@ test('unnamed applications keep their own permission, review target and focus th
   ]);
   expect(draft.textContent?.split(m.auth_connected_unrecognized_detail())).toHaveLength(2);
   await flush(() => click(m.auth_inventory_cancel()));
-  expect(document.activeElement?.getAttribute('aria-label')).toBe(controls[2]!.getAttribute('aria-label'));
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(controls[1]!.getAttribute('aria-label'));
   expect(readCalls).toHaveLength(1);
   expect(fetchCalls).toEqual([]);
 });
@@ -238,11 +232,14 @@ test('removing sign-in-only access keeps the session and rechecks just the curre
   await mount(
     sourceFor((cursor) => (cursor === undefined ? ready([ordinary], nextCursor) : ready(removed ? [] : [connected]))),
   );
+  await flush(() => click(m.auth_inventory_review_named({ name: 'Ordinary app' })));
   await flush(() => click(m.auth_inventory_remove_named({ name: 'Ordinary app' })));
   expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_confirm());
   await flush(() => click(m.auth_inventory_cancel()));
   await flush(() => click(m.auth_inventory_next()));
   await waitText(name);
+  expect(consentSection()?.textContent).toContain(m.auth_connected_sign_in_only());
+  await flush(() => click(m.auth_inventory_review_named({ name })));
   expect(consentSection()?.querySelector('a[href="/sharing"]')?.textContent).toBe(sharingMessages().heading);
   expect(consentSection()?.textContent).toContain(sharingMessages().connection);
   await flush(() => click(m.auth_connected_disconnect_named({ name })));
@@ -254,6 +251,7 @@ test('removing sign-in-only access keeps the session and rechecks just the curre
   };
   await flush(() => click(m.auth_connected_disconnect()));
   await waitReady(0);
+  expect(document.activeElement?.id).toBe('inventory-consents-heading');
   expect(fetchCalls).toEqual([{ method: 'POST', path: '/consent', body: { client_id: clientId, scope: [] } }]);
   expect(readCalls.map(({ cursor }) => cursor)).toEqual([undefined, nextCursor, nextCursor, nextCursor]);
   expect(host.textContent).toContain(m.auth_connected_operation_acknowledged());
@@ -423,9 +421,9 @@ test('a selection after backward navigation rechecks and submits the accepted ro
   await mount(sourceFor((cursor) => (cursor === nextCursor ? ready([later]) : ready([accepted], nextCursor))));
 
   await flush(() => click(m.auth_inventory_next()));
-  await waitText('profile:write');
+  await waitText(m.auth_permission_description_unknown());
   await flush(() => click(m.auth_inventory_previous()));
-  await waitText('offline_access');
+  await waitText(m.auth_permission_description_subject_read());
   await flush(() => click(m.auth_inventory_review_named({ name: 'Reading companion' })));
   const removeOfflineAccess = [...(consentSection()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
     (candidate) => {
@@ -434,7 +432,7 @@ test('a selection after backward navigation rechecks and submits the accepted ro
     },
   )!;
   await flush(() => removeOfflineAccess.click());
-  expect([...consentSection()!.querySelectorAll('code')].map((token) => token.textContent)).toEqual([
+  expect([...consentSection()!.querySelectorAll('ul code')].map((token) => token.textContent)).toEqual([
     'subject:read',
     'offline_access',
   ]);

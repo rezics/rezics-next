@@ -309,6 +309,9 @@ function SecurityPageView({
   useLayoutEffect(() => {
     if (!focusConsentHistory.current) return;
     focusConsentHistory.current = false;
+    // A live review can already have restored the client or its recovery action.
+    // Retired pages have no such target and still need the history notice.
+    if (document.activeElement?.closest('#connections')) return;
     consentHistoryRef.current?.focus();
   }, [consentHistory, loadState]);
 
