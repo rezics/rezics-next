@@ -160,7 +160,10 @@ uses an index keyed by Collection, applied Subject and member order, reads at mo
 may examine only its admitted range. A keyset cursor binds the Collection, applied Subject and current Collection
 revision and order epoch. Writer and retaining lifecycle work is bounded by the affected occurrence count times the member cap.
 
-The applied Subject stays selected while the owner drafts a new search. Each result identifies its own occurrence.
+Place the applied Subject picker before the member window. Its independent cursor searches associations with an
+exact Subject. Keep this separate from jumping to a visible occurrence or searching the owner's Collection titles.
+After selection, focus the matches and let the owner reopen the picker to change the Subject. The applied Subject
+stays selected while the owner drafts a new search. Each result identifies its own occurrence.
 An empty page with a continuation still offers the next page. Retry repeats the same request. On the current
 Collection page, locating a match focuses only that visible occurrence and offers a return to the originating
 result. The selection, cursor history and focus targets stay local to the view. Subject links carry none of them.

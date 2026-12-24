@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import recorded from '../../../kernel/recorded/library-collection.json';
 import page from '../../../kernel/recorded/library-collection-members.json';
 import { CollectionApplicationFilter } from '../../../library/collection-applications';
+import { copyCollectionMemberReference } from '../../../library/collection-member-details';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import { subjectOf } from '../../../library/reads';
 import { m } from '../../../paraglide/messages.js';
@@ -12,7 +13,12 @@ import { subjectHref } from '../../../subject/subject-href';
 
 const book = page.members[0]!;
 const title = book.subject.label.value;
-const first = { id: book.id, subjectId: book.subjectId, note: book.note, addedAt: book.addedAt };
+const first = {
+  id: book.id,
+  subjectId: book.subjectId,
+  note: 'Start with the reflection in the train window.',
+  addedAt: book.addedAt,
+};
 const second = {
   ...first,
   id: '01a17a3b-6ea0-7370-82d5-f4ccb3199f5d',
@@ -36,14 +42,13 @@ function AppliedMembers({ layout }: { layout: 'list' | 'grid' }) {
   return (
     <article className="mx-auto min-w-0 max-w-4xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">{recorded.collection.title}</h1>
-      <section data-collection-member-canvas>
-        <CollectionReadMembers members={members} layout={layout} onCopy={() => undefined} />
-      </section>
       <CollectionApplicationFilter
         collectionId={recorded.collection.id}
         positions={new Map(members.map((member, index) => [member.id, index + 1]))}
         titles={titles}
-        search={async () => [applied, other]}
+        search={async (text) =>
+          [applied, other].filter((item) => item.title.toLowerCase().includes(text.trim().toLowerCase()))
+        }
         readPage={async ({ collectionId, appliedSubjectId, cursor }) => {
           if (collectionId !== recorded.collection.id) return null;
           if (appliedSubjectId === other.id && !cursor) return { members: [], next: null };
@@ -61,6 +66,9 @@ function AppliedMembers({ layout }: { layout: 'list' | 'grid' }) {
           return { members: [second, outside], next: null };
         }}
       />
+      <section data-collection-member-canvas>
+        <CollectionReadMembers members={members} layout={layout} onCopy={copyCollectionMemberReference} />
+      </section>
     </article>
   );
 }
@@ -83,18 +91,33 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function chooseWinter(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const popup = within(canvasElement.ownerDocument.body);
+  await userEvent.click(canvas.getByText(m.collection_application_filter(), { selector: 'summary' }));
+  const picker = canvas.getByRole('combobox', { name: m.library_collection_find_subject() });
+  await userEvent.type(picker, 'Win');
+  await userEvent.click(await popup.findByRole('option', { name: /Winter.*2017/ }));
+  const name = m.rwappdetails_matches({ title: applied.title });
+  const heading = await canvas.findByRole('heading', { name });
+  const results = within(canvas.getByRole('region', { name }));
+  await expect(await results.findByText(first.note)).toBeVisible();
+  return { canvas, popup, picker, heading, results };
+}
+
 export const ContinuedMatches = {
+  name: 'Find a matching entry',
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const popup = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByText(m.collection_application_filter(), { selector: 'summary' }));
-    const picker = canvas.getByRole('combobox', { name: m.library_collection_find_subject() });
-    await userEvent.type(picker, 'Win');
-    await userEvent.click(await popup.findByRole('option', { name: /Winter.*2017/ }));
-    const name = m.rwappdetails_matches({ title: applied.title });
-    const heading = await canvas.findByRole('heading', { name });
-    const results = within(canvas.getByRole('region', { name }));
-    await expect(await results.findByText(m.rwappdetails_occurrence({ id: first.id }))).toBeVisible();
+    await chooseWinter(canvasElement);
+  },
+} satisfies Story;
+
+export const RecoverLaterMatch = {
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const { canvas, popup, picker, heading, results } = await chooseWinter(canvasElement);
+    await userEvent.click(results.getByRole('button', { name: m.library_selection_show_ids() }));
+    await expect(results.getByText(m.rwappdetails_occurrence({ id: first.id }))).toBeVisible();
     await userEvent.click(results.getByRole('button', { name: m.library_next_page() }));
     await expect(heading).toHaveFocus();
     await expect(await results.findByText(m.rwappdetails_sparse())).toBeVisible();
@@ -143,11 +166,7 @@ export const ContinuedMatches = {
 export const Grid: Story = {
   args: { layout: 'grid' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByText(m.collection_application_filter(), { selector: 'summary' }));
-    await userEvent.type(canvas.getByRole('combobox', { name: m.library_collection_find_subject() }), 'Win');
-    const popup = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await popup.findByRole('option', { name: /Winter.*2017/ }));
+    const { canvas } = await chooseWinter(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.rwappdetails_find() }));
     const row = canvasElement.querySelector<HTMLElement>(`[data-collection-member-id="${first.id}"]`)!;
     await expect(row).toHaveFocus();

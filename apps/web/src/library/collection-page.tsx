@@ -1975,6 +1975,21 @@ function CollectionPageLifetime({
           unavailable={page.memberState === 'unavailable'}
           emptyLabel={m.library_collection_empty()}
         />
+        {ownerCurrent && !editing ? (
+          <CollectionApplicationFilter
+            collectionId={page.id}
+            positions={new Map(page.members.map((member, index) => [member.id, index + 1]))}
+            titles={
+              new Map(
+                page.members.flatMap((member) =>
+                  member.subject && member.subjectId
+                    ? [[member.subjectId, pageText(libraryTitleValue(member.subject.label), getLocale()).text] as const]
+                    : [],
+                ),
+              )
+            }
+          />
+        ) : null}
         <CollectionAuthoringWorkspace
           editing={editing && ownerCurrent}
           title={draftPage.title}
@@ -2633,21 +2648,6 @@ function CollectionPageLifetime({
               </Button>
             ) : null}
           </nav>
-        ) : null}
-        {ownerCurrent && !editing ? (
-          <CollectionApplicationFilter
-            collectionId={page.id}
-            positions={new Map(page.members.map((member, index) => [member.id, index + 1]))}
-            titles={
-              new Map(
-                page.members.flatMap((member) =>
-                  member.subject && member.subjectId
-                    ? [[member.subjectId, pageText(libraryTitleValue(member.subject.label), getLocale()).text] as const]
-                    : [],
-                ),
-              )
-            }
-          />
         ) : null}
         {viewerId ? (
           <CollectionPrivateCopy

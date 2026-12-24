@@ -1,8 +1,9 @@
+import { useSelectionIdentity } from './selection-identity';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -98,7 +99,13 @@ export function SubjectApplicationsEditor({
     <section className="grid w-full min-w-0 gap-3" aria-label={m.collection_applications()}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{m.collection_applications()}</h3>
-        <Button className="ui-control" type="button" variant="ghost" disabled={busy || attempt !== null} onClick={onClose}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="ghost"
+          disabled={busy || attempt !== null}
+          onClick={onClose}
+        >
           {m.library_destination_close()}
         </Button>
       </div>
@@ -198,9 +205,28 @@ function ApplicationFilter({
   const [value, setValue] = useState<EntityPickerSubject[]>([]);
   const [visit, setVisit] = useState<MemberVisit>();
   const selected = value[0];
+  const [picking, setPicking] = useState(true);
+  const focusAfterChange = useRef<'query' | 'matches' | undefined>(undefined);
   function focusFilter() {
-    filter.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus();
+    if (picking) {
+      filter.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus();
+      return;
+    }
+    focusAfterChange.current = 'query';
+    setPicking(true);
   }
+  useLayoutEffect(() => {
+    const target = focusAfterChange.current;
+    focusAfterChange.current = undefined;
+    if (!target || !filter.current?.open) return;
+    if (target === 'matches') {
+      filter.current.querySelector<HTMLElement>('[data-application-matches]')?.focus();
+      return;
+    }
+    const query = filter.current.querySelector<HTMLInputElement>('input[role="combobox"]');
+    query?.focus();
+    query?.select();
+  }, [picking]);
   return (
     <details
       ref={filter}
@@ -210,17 +236,24 @@ function ApplicationFilter({
       }}
     >
       <LibraryDisclosureSummary>{m.collection_application_filter()}</LibraryDisclosureSummary>
-      <EntityPicker
-        label={m.library_collection_find_subject()}
-        search={search}
-        preserveSelectionOnSearch
-        value={value}
-        onValueChange={(next) => {
-          setVisit(undefined);
-          setValue(next);
-        }}
-        src={coverSrc}
-      />
+      <div hidden={!picking}>
+        <EntityPicker
+          label={m.library_collection_find_subject()}
+          placeholder={m.library_collection_find_subject()}
+          search={search}
+          preserveSelectionOnSearch
+          value={value}
+          onValueChange={(next) => {
+            setVisit(undefined);
+            setValue(next);
+            if (next.length) {
+              focusAfterChange.current = 'matches';
+              setPicking(false);
+            }
+          }}
+          src={coverSrc}
+        />
+      </div>
       {selected ? (
         <CollectionApplicationResults
           key={selected.id}
@@ -314,13 +347,17 @@ function CollectionApplicationResults({
 
   function locate(id: string, opener: HTMLButtonElement) {
     // A title can be known from a sibling occurrence even when this exact row is off the page.
-    const members = opener.closest('article')?.querySelectorAll<HTMLElement>(
-      '[data-collection-member-canvas] [data-collection-member-id]',
-    );
+    const members = opener
+      .closest('article')
+      ?.querySelectorAll<HTMLElement>('[data-collection-member-canvas] [data-collection-member-id]');
     const row = Array.from(members ?? []).find((item) => item.dataset.collectionMemberId === id);
     // Keep the return action beside Inspect, inside the measured card in grid layout.
     const controls = row?.querySelector('[data-collection-detail-opener]')?.parentElement;
-    if (!controls || row?.dataset.collectionOccurrenceAvailability !== 'available' || row.closest('[hidden], [inert]')) {
+    if (
+      !controls ||
+      row?.dataset.collectionOccurrenceAvailability !== 'available' ||
+      row.closest('[hidden], [inert]')
+    ) {
       onVisit(undefined);
       setMissing(id);
       return;
@@ -332,17 +369,26 @@ function CollectionApplicationResults({
   }
 
   const next = result?.next;
+  const subject = { subjectId: selected.id, title: selected.title };
+  const rows = (pending ? [] : (result?.members ?? [])).map((member) => ({
+    ...member,
+    title: titles.get(member.subjectId) ?? '',
+  }));
+  const identity = useSelectionIdentity([subject, ...rows]);
   return (
-    <section aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
+    <section id={identity.id} aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-auto">
-          <h3 id={labelId} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
+          <h3 data-application-matches id={labelId} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
             {m.rwappdetails_matches({ title: selected.title })}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {[selected.typeLabel, selected.year, selected.id].filter((part) => part != null && part !== '').join(' · ')}
+            {[selected.typeLabel, selected.year, identity.showId(subject) ? selected.id : null]
+              .filter((part) => part != null && part !== '')
+              .join(' · ')}
           </p>
         </div>
+        {identity.toggle}
         <Button type="button" className={actionClass} variant="outline" onClick={clear}>
           {m.collection_workbench_clear_selection()}
         </Button>
@@ -358,10 +404,11 @@ function CollectionApplicationResults({
       {result && !result.members.length && !pending ? (
         <p role="status">{next || path.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
       ) : null}
-      {!pending && result?.members.length ? (
+      {rows.length ? (
         <ul aria-busy={pending} className="grid min-w-0 divide-y divide-border border-y border-border">
-          {result.members.map(({ id, subjectId, note }, index) => {
-            const title = titles.get(subjectId) || subjectId;
+          {rows.map((row, index) => {
+            const { id, subjectId, note } = row;
+            const title = row.title || subjectId;
             const position = positions.get(id);
             const evidenceId = `${labelId}-match-${index}`;
             return (
@@ -381,7 +428,10 @@ function CollectionApplicationResults({
                     </span>
                   ) : null}
                   {note ? <p className="mt-2 border-s-2 ps-2 text-sm whitespace-pre-wrap">{note}</p> : null}
-                  <p id={evidenceId} className="mt-1 text-xs leading-5 text-muted-foreground">
+                  <p
+                    id={evidenceId}
+                    className={identity.showId(row) ? 'mt-1 text-xs leading-5 text-muted-foreground' : 'sr-only'}
+                  >
                     {m.rwappdetails_occurrence({ id })}
                   </p>
                 </div>
