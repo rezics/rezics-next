@@ -8,7 +8,7 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { useEffect, useState } from 'react';
 import { FolderPlus, Globe2, MoreHorizontal, Pencil, Sparkles, Pin, PinOff, Star, Volume2, X } from 'lucide-react';
 import { Dialog, field } from './common';
-import { errorText, type Run } from './library';
+import { errorText, siteLabel, type Run } from './library';
 
 type Group = chrome.tabGroups.TabGroup;
 type Tab = chrome.tabs.Tab & { id: number };
@@ -183,6 +183,9 @@ export function Tabs({
             <ul className="rows">
               {members.map((tab) => {
                 const url = tabSite(tab);
+                const name = tab.title || 'Tab ' + (tab.index + 1);
+                const path = url && siteLabel(url);
+                const destination = path ? name + ' · ' + path : name;
                 const pin = tab.pinned ? 'Unpin tab' : 'Pin tab';
                 const entries: MenuEntry[] = [];
                 if (readableTab(tab))
@@ -223,8 +226,8 @@ export function Tabs({
                     >
                       {tab.audible ? <Volume2 /> : <Globe2 />}
                       <span className="row-label">
-                        <bdi>{tab.title || 'Tab'}</bdi>
-                        {url && <small>{new URL(url).host}</small>}
+                        <bdi>{name}</bdi>
+                        {url && <small className="destination">{path}</small>}
                       </span>
                     </Button>
                     {url && (
@@ -233,14 +236,14 @@ export function Tabs({
                         variant="ghost"
                         className="ui-touch-target"
                         title="Save site"
-                        aria-label="Save site"
+                        aria-label={'Save site ' + destination}
                         onClick={() => addSite(url, tab.title || '')}
                       >
                         <Star />
                       </Button>
                     )}
                     <Menu
-                      title={tab.title || 'Tab'}
+                      title={path ? path.replaceAll('/', '/\u200b') : name}
                       entries={entries}
                       trigger={
                         <Button
@@ -248,7 +251,7 @@ export function Tabs({
                           size="icon-sm"
                           className="ui-touch-target"
                           title="More"
-                          aria-label={'More actions for ' + (tab.title || 'Tab')}
+                          aria-label={'More actions for ' + destination}
                         >
                           <MoreHorizontal />
                         </Button>

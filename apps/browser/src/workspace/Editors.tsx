@@ -9,6 +9,7 @@ import {
   saveItem,
   saveSpace,
   siteUrl,
+  siteLabel,
   type Item,
   type Local,
   type Server,
@@ -21,7 +22,7 @@ export type Editor =
   | { kind: 'site'; item?: Site; url?: string; name?: string }
   | { kind: 'server'; item?: Server }
   | { kind: 'local'; item: Local }
-  | { kind: 'remove'; item: Item };
+  | { kind: 'remove'; item: Item; trigger: HTMLButtonElement };
 
 function ServerEditor({ item, space, close }: { item?: Server; space: Workspace; close: () => void }) {
   const { fields, read, protocol, available, ready } = useConnectionForm('save', item);
@@ -62,10 +63,18 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
   if (editor.kind === 'workspace') {
     if (editor.mode === 'remove')
       return (
-        <Dialog title="Remove workspace?" close={close} danger label="Remove" save={() => removeSpace(space.id)}>
+        <Dialog
+          title="Remove workspace?"
+          close={close}
+          danger
+          label="Remove workspace"
+          save={() => removeSpace(space.id)}
+        >
           <p>
-            Remove “<bdi>{space.name}</bdi>” and its saved links from this profile? Open tabs and files on disk stay
-            intact.
+            Remove “<bdi>{space.name}</bdi>” from this profile? This removes {space.items.length} saved{' '}
+            {space.items.length === 1 ? 'link' : 'links'}
+            {space.workflows?.length ? ' and saved workflows' : ''}
+            {space.following?.length ? ' and followed lists' : ''}. Open tabs and files on disk stay intact.
           </p>
         </Dialog>
       );
@@ -88,15 +97,27 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
   if (editor.kind === 'remove')
     return (
       <Dialog
-        title="Remove from workspace?"
+        title="Remove saved link?"
         close={close}
         danger
-        label="Remove"
+        label="Remove link"
         save={() => removeItem(space.id, editor.item)}
       >
-        <p>
-          Remove “<bdi>{editor.item.name}</bdi>” from <bdi>{space.name}</bdi>? This only removes the saved link.
-        </p>
+        {editor.item.kind === 'site' && (
+          <div>
+            <bdi>{editor.item.name}</bdi>
+            <p dir="ltr">{siteLabel(editor.item.url)}</p>
+          </div>
+        )}
+        {editor.item.kind === 'site' ? (
+          <p>
+            Remove this link from <bdi>{space.name}</bdi>? Open tabs stay open.
+          </p>
+        ) : (
+          <p>
+            Remove “<bdi>{editor.item.name}</bdi>” from <bdi>{space.name}</bdi>? This only removes the saved link.
+          </p>
+        )}
       </Dialog>
     );
   if (editor.kind === 'local')

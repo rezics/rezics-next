@@ -5,7 +5,7 @@ import { PlatformBar, platformSearchClass, phoneTabClass, shellNavigationLinkCla
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Bot,
@@ -43,6 +43,7 @@ import {
   openItem,
   openVault,
   selectSpace,
+  siteLabel,
   type Item,
   type Run,
   type Site,
@@ -67,7 +68,7 @@ const resourceIcon = (item: Item) => (isServer(item) ? protocols[item.kind].icon
 function detail(item: Item) {
   if (isLocal(item)) return item.kind === 'file' ? 'Local file' : 'Local folder';
   if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
-  return new URL(item.url).host;
+  return siteLabel(item.url);
 }
 
 function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor) => void; run: Run }) {
@@ -75,15 +76,17 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
     <ul className="rows">
       {items.map((item) => {
         const Icon = resourceIcon(item);
+        const description = detail(item);
+        const label = item.kind === 'site' ? item.name + ' · ' + description : item.name;
         return (
           <ListRow key={item.id}>
             <Button variant="ghost" className="row-main" onClick={() => run(() => openItem(item))}>
-              <span className="tile">
+              <span className={item.kind === 'site' ? 'tile max-sm:hidden' : 'tile'}>
                 <Icon />
               </span>
               <span className="row-label">
                 <bdi className={isLocal(item) ? 'local-name' : undefined}>{item.name}</bdi>
-                <small>{detail(item)}</small>
+                <small className={item.kind === 'site' ? 'destination' : undefined}>{description}</small>
               </span>
             </Button>
             <Button
@@ -91,7 +94,7 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
               variant="ghost"
               className="ui-touch-target"
               title="Edit link"
-              aria-label={'Edit ' + item.name}
+              aria-label={'Edit ' + label}
               onClick={() =>
                 edit(
                   isLocal(item)
@@ -109,8 +112,8 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
               variant="ghost"
               className="ui-touch-target"
               title="Remove link"
-              aria-label={'Remove ' + item.name}
-              onClick={() => edit({ kind: 'remove', item })}
+              aria-label={'Remove ' + label}
+              onClick={(event) => edit({ kind: 'remove', item, trigger: event.currentTarget })}
             >
               <Trash2 />
             </Button>
@@ -213,6 +216,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   );
   const section = typeof view === 'string' ? view : 'Agents';
   const [editor, edit] = useState<Editor>();
+  const switcher = useRef<HTMLButtonElement>(null);
   const [picker, setPicker] = useState(false);
   const [updates, setUpdates] = useState(false);
   const [transfer, setTransfer] = useState<Direction>();
@@ -266,17 +270,24 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
     { title: 'Check for updates', icon: ArrowUpRight, action: () => setUpdates(true) },
     ...vault,
     ...sections.map(({ title, icon }) => ({ title, icon, action: () => setSection(title) })),
+    ...tabs.tabs.map((tab) => {
+      const url = tabSite(tab);
+      return {
+        title: tab.title || 'Tab ' + (tab.index + 1),
+        effect: 'Switch to tab',
+        icon: PanelsTopLeft,
+        detail: url ? siteLabel(url) : 'Browser',
+        address: url,
+        action: () => run(() => chrome.tabs.update(tab.id, { active: true })),
+      };
+    }),
     ...space.items.map((item) => ({
       title: item.name,
+      effect: item.kind === 'site' ? 'Open new tab' : undefined,
       icon: resourceIcon(item),
       detail: detail(item),
+      address: item.kind === 'site' ? item.url.split(/[?#]/, 1)[0] : undefined,
       action: () => run(() => openItem(item)),
-    })),
-    ...tabs.tabs.map((tab) => ({
-      title: tab.title || 'Tab',
-      icon: PanelsTopLeft,
-      detail: 'Open tab · ' + (tabSite(tab) || 'Browser'),
-      action: () => run(() => chrome.tabs.update(tab.id, { active: true })),
     })),
   ];
 
@@ -321,6 +332,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
                 className="ui-touch-target min-w-0 shrink max-sm:gap-1 max-sm:px-0 md:max-w-56"
                 onClick={() => setPicker(true)}
                 aria-haspopup="dialog"
+                ref={switcher}
                 title="Manage workspaces"
               >
                 <span className="shrink-0 sm:hidden max-[360px]:[&_svg]:size-5">
@@ -586,7 +598,18 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
         </Dialog>
       )}
       {transfer && <WorkspaceTransfer space={space} direction={transfer} close={() => setTransfer(undefined)} />}
-      {editor && <Editors key={editor.kind} editor={editor} space={space} close={() => edit(undefined)} />}
+      {editor && (
+        <Editors
+          key={editor.kind}
+          editor={editor}
+          space={space}
+          close={() => {
+            edit(undefined);
+            if (editor.kind === 'workspace') switcher.current?.focus();
+            if (editor.kind === 'remove' && editor.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </div>
   );
 }
