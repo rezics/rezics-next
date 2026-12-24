@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "Descarga el archivo de aceptación y devuélvelo al remitente para que envíe la transferencia.",
   "auth_transfer_account_changed": "Esta cuenta no coincide con la transferencia guardada, o no se puede leer la transferencia guardada. Esta página no puede enviarla.",
   "auth_transfer_acknowledged": "Se reconoció la transferencia de origen. Esto no confirma la relación actual del operador.",
-  "auth_transfer_acting_as": "Cuenta que inicia la operación: {account}",
   "auth_transfer_confirm_destination": "Confirmo esta cuenta exacta, el operador al solicitar la transferencia, la versión de la relación y el destino, y acepto la responsabilidad como administrador de destino.",
   "auth_transfer_confirm_source": "Confirmo esta cuenta exacta, el operador al solicitar la transferencia, la versión de la relación y el destino, y quiero enviar la transferencia con la aceptación del destino.",
   "auth_transfer_conflict": "La relación de origen, la versión o el destino no coincide con esta transferencia. No se cambió nada de lo guardado aquí. Pide una nueva solicitud al administrador de origen.",

@@ -160,6 +160,7 @@ export function DeleteAccountContent({
     returnHistory ? (
       <AccountDeletionReturnView
         history={returnHistory}
+        deleted={deleted}
         focusRef={returnSummary}
         onDismiss={() => {
           const dismissed = returnController.dismiss();
@@ -616,7 +617,12 @@ export function DeleteAccountContent({
 
   if (loadState === 'signed-out')
     return page(
-      <AuthPage returnToSecurity returnRef={safeExit} heading={m.auth_account_delete_heading()}>
+      <AuthPage
+        returnToSecurity
+        showLeaveNotice={shouldWarn()}
+        returnRef={safeExit}
+        heading={m.auth_account_delete_heading()}
+      >
         <div className="auth-login-form">
           {historyPanel()}
           {recoveryPanel()}
@@ -628,7 +634,12 @@ export function DeleteAccountContent({
 
   if (loadState === 'failure')
     return page(
-      <AuthPage returnToSecurity returnRef={safeExit} heading={m.auth_account_delete_heading()}>
+      <AuthPage
+        returnToSecurity
+        showLeaveNotice={shouldWarn()}
+        returnRef={safeExit}
+        heading={m.auth_account_delete_heading()}
+      >
         <div className="auth-login-form">
           {historyPanel()}
           {recoveryPanel()}
@@ -645,7 +656,12 @@ export function DeleteAccountContent({
 
   if (loadState === 'loading')
     return page(
-      <AuthPage returnToSecurity returnRef={safeExit} heading={m.auth_account_delete_heading()}>
+      <AuthPage
+        returnToSecurity
+        showLeaveNotice={shouldWarn()}
+        returnRef={safeExit}
+        heading={m.auth_account_delete_heading()}
+      >
         {historyPanel()}
         {recoveryPanel()}
         <p role="status">{m.auth_inventory_loading()}</p>
@@ -655,13 +671,20 @@ export function DeleteAccountContent({
 
   if (deleted)
     return page(
-      <AuthPage returnToSecurity returnRef={safeExit} heading={m.auth_account_delete_heading()}>
+      <AuthPage
+        returnToSecurity
+        showLeaveNotice={shouldWarn()}
+        returnRef={safeExit}
+        heading={m.auth_account_delete_heading()}
+      >
         {historyPanel()}
-        <Alert role="status" className="mt-8">
-          <AlertDescription>
-            <p>{m.auth_account_delete_success()}</p>
-          </AlertDescription>
-        </Alert>
+        {(!returnHistory || returnHistory.dismissed) && (
+          <Alert role="status" className="mt-8">
+            <AlertDescription>
+              <p>{m.auth_account_delete_success()}</p>
+            </AlertDescription>
+          </Alert>
+        )}
       </AuthPage>,
     );
 
@@ -669,6 +692,7 @@ export function DeleteAccountContent({
     <AuthPage
       returnToSecurity
       returnRef={safeExit}
+      showLeaveNotice={pending}
       heading={m.auth_account_delete_heading()}
       identity={
         advice?.kind === 'review' ? (

@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "Lade die Annahmedatei herunter und sende sie zur Einreichung an die anfragende Person zurück.",
   "auth_transfer_account_changed": "Dieses Konto stimmt nicht mit der gespeicherten Übertragung überein, oder die gespeicherte Übertragung kann nicht gelesen werden. Diese Seite kann sie nicht absenden.",
   "auth_transfer_acknowledged": "Die Übertragung der Quellseite wurde entgegengenommen. Das bestätigt die aktuelle Betreiberbeziehung nicht.",
-  "auth_transfer_acting_as": "Auslösendes Konto: {account}",
   "auth_transfer_confirm_destination": "Ich bestätige genau dieses Konto, den Betreiber zum Zeitpunkt der Anfrage, die Version der Beziehung und das Ziel, und ich übernehme die Verantwortung als Verwalter der Zielseite.",
   "auth_transfer_confirm_source": "Ich bestätige genau dieses Konto, den Betreiber zum Zeitpunkt der Anfrage, die Version der Beziehung und das Ziel, und ich möchte die Übertragung mit der Annahme durch die Zielseite absenden.",
   "auth_transfer_conflict": "Die Quellbeziehung, die Version oder das Ziel stimmt nicht mit dieser Übertragung überein. Nichts Gespeichertes wurde hier geändert. Bitte den Verwalter der Quellseite um eine neue Anfrage.",

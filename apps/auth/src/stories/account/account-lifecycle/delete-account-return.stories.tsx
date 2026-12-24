@@ -1,31 +1,42 @@
-import { AccountDeletionRecovery } from '../../../account-deletion-recovery';
-import { AccountDeletionReturnView } from '../../../account-deletion-return-view';
-import { createAccountDeletionAttempt } from '../../../account-deletion-attempt';
-import type { AccountDeletionReturnKind } from '../../../account-deletion-return';
-import { m } from '../../../paraglide/messages.js';
+import { waitFor } from '../../support/auth-story';
+import { page, submit } from './delete-account.fixture';
 
 export default {
   title: 'Account/Account Lifecycle/Delete Account Return',
   id: 'pages-account-delete-account-return',
 };
 
-function example(kind: AccountDeletionReturnKind) {
-  const attempt =
-    kind === 'unknown' ? createAccountDeletionAttempt('private-story-account', '0'.repeat(32), true) : null;
-  return (
-    <main className="auth-login-form mx-auto w-full max-w-2xl p-6">
-      <h1 className="text-2xl font-semibold">{m.auth_account_delete_heading()}</h1>
-      <AccountDeletionReturnView history={{ kind, dismissed: false }} onDismiss={() => {}} />
-      {attempt ? <AccountDeletionRecovery attempt={attempt} visible refreshing={false} onRefresh={() => {}} /> : null}
-      <p className="mt-6">
-        <a href="/security" className="underline underline-offset-4">
-          {m.auth_account_operation_return()}
-        </a>
-      </p>
-    </main>
-  );
+type Canvas = { canvasElement: HTMLElement };
+
+async function restore(canvas: HTMLElement, kind: string) {
+  const host = canvas.ownerDocument.defaultView!;
+  host.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+  host.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  await waitFor(() => canvas.querySelector(`[data-account-deletion-return="${kind}"]`));
 }
 
-export const Unsent = { render: () => example('unsent') };
-export const Unknown = { render: () => example('unknown') };
-export const Acknowledged = { render: () => example('acknowledged') };
+export const Unsent = {
+  render: () => page(),
+  play: async ({ canvasElement }: Canvas) => {
+    await waitFor(() => canvasElement.querySelector('#account-delete-input'));
+    await restore(canvasElement, 'unsent');
+  },
+};
+
+export const Unknown = {
+  render: () => page('unknown'),
+  play: async ({ canvasElement }: Canvas) => {
+    await submit(canvasElement);
+    await waitFor(() => canvasElement.querySelector('[data-account-deletion-recovery="unknown"]'));
+    await restore(canvasElement, 'unknown');
+  },
+};
+
+export const Acknowledged = {
+  render: () => page(),
+  play: async ({ canvasElement }: Canvas) => {
+    await submit(canvasElement);
+    await waitFor(() => canvasElement.querySelector('[data-account-deletion-return="acknowledged"]'));
+    await restore(canvasElement, 'acknowledged');
+  },
+};

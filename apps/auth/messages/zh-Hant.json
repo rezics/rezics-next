@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "下載接受檔案並回傳給請求者，由對方送出轉移。",
   "auth_transfer_account_changed": "此帳戶與已儲存的轉移不符，或無法讀取已儲存的轉移。此頁面無法送出。",
   "auth_transfer_acknowledged": "移出方的轉移已受理。這並未確認目前的營運關係。",
-  "auth_transfer_acting_as": "發起帳戶：{account}",
   "auth_transfer_confirm_destination": "我確認這個確切的帳戶、提出請求時的營運者、關係版本與目標，並以接收方管理員的身分承擔責任。",
   "auth_transfer_confirm_source": "我確認這個確切的帳戶、提出請求時的營運者、關係版本與目標，並要使用接收方的接受紀錄送出轉移。",
   "auth_transfer_conflict": "來源關係、版本或目標與此轉移不符。這裡已儲存的內容都沒有變更。請向移出方管理員索取新的請求。",

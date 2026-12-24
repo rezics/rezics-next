@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "Download the acceptance file and return it to the sender for submission.",
   "auth_transfer_account_changed": "This account does not match the saved transfer, or the saved transfer cannot be read. This page cannot submit it.",
   "auth_transfer_acknowledged": "The source transfer was acknowledged. This does not confirm the current operator relationship.",
-  "auth_transfer_acting_as": "Initiating account: {account}",
   "auth_transfer_confirm_destination": "I confirm this exact account, operator at the time of the request, relationship version, and destination, and I accept responsibility as destination manager.",
   "auth_transfer_confirm_source": "I confirm this exact account, operator at the time of the request, relationship version, and destination, and I want to submit the transfer using the destination acceptance.",
   "auth_transfer_conflict": "The source relationship, version, or destination does not match this transfer. Nothing saved here was changed. Ask the source manager for a new request.",

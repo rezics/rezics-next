@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "수락 파일을 내려받아 이전을 제출할 요청자에게 돌려보내세요.",
   "auth_transfer_account_changed": "이 계정이 저장된 이전과 일치하지 않거나 저장된 이전을 읽을 수 없습니다. 이 페이지에서는 제출할 수 없습니다.",
   "auth_transfer_acknowledged": "이전하는 측의 이전이 접수되었습니다. 현재 운영 관계가 확인된 것은 아닙니다.",
-  "auth_transfer_acting_as": "작업을 시작한 계정: {account}",
   "auth_transfer_confirm_destination": "이 계정, 요청 당시 운영자, 관계 버전, 이전 대상을 정확히 확인하며 이전받는 측 관리자로서 책임을 수락합니다.",
   "auth_transfer_confirm_source": "이 계정, 요청 당시 운영자, 관계 버전, 이전 대상을 정확히 확인하며 이전받는 측의 수락을 사용해 이전을 제출하겠습니다.",
   "auth_transfer_conflict": "이전하는 측의 관계, 버전 또는 이전 대상이 이 이전과 일치하지 않습니다. 여기에 저장된 내용은 변경되지 않았습니다. 이전하는 측 관리자에게 새 요청을 받으세요.",
