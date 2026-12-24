@@ -134,27 +134,22 @@ function EntryRoute() {
   };
   return (
     <section aria-labelledby="entry-title" className="mx-auto w-full min-w-0 max-w-2xl space-y-6 pb-12">
-      {fromShelf ? (
-        <PersonalToolReturn locale={locale} />
-      ) : (
-        <ShellPathLink {...workLink} className={`${personalToolLink} text-muted-foreground hover:text-foreground`}>
-          <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
-          {m.library_entry_management_back()}
-        </ShellPathLink>
-      )}
+      {fromShelf ? <PersonalToolReturn locale={locale} /> : null}
       <header className="flex min-w-0 items-center gap-4 sm:gap-6">
         <SubjectCover subject={subject} ratio={rowRatio([subject])} priority />
-        <div className="min-w-0 space-y-2">
-          <PageHeading id="entry-title">{libraryEntryTitle(subject.type, locale)}</PageHeading>
-          <p className="text-lg font-medium wrap-anywhere">
-            {fromShelf ? (
-              <ShellPathLink {...workLink} className="underline underline-offset-4">
-                <LibraryTitle label={subject.label} locale={locale} />
-              </ShellPathLink>
-            ) : (
-              <LibraryTitle label={subject.label} locale={locale} />
+        <div className="min-w-0 space-y-1">
+          <ShellPathLink {...workLink} className={`${personalToolLink} max-w-full text-base`}>
+            {!fromShelf && (
+              <>
+                <ArrowLeftIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                <span className="sr-only">{m.library_entry_management_back()} </span>
+              </>
             )}
-          </p>
+            <span className="min-w-0 wrap-anywhere">
+              <LibraryTitle label={subject.label} locale={locale} />
+            </span>
+          </ShellPathLink>
+          <PageHeading id="entry-title">{libraryEntryTitle(subject.type, locale)}</PageHeading>
         </div>
       </header>
       <SubjectLibrarySlot key={subjectId} presentation="manage" subject={work} locale={locale} data={data} />

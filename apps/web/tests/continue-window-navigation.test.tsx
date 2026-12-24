@@ -192,9 +192,7 @@ test('the actual Router browses three native windows across remount, Back, Forwa
   });
   try {
     expect(ui.host.textContent).toContain('Book A');
-    expect(ui.host.querySelector<HTMLAnchorElement>('[data-slot="cover-card-title"]')?.getAttribute('href')).toBe(
-      '/en/library/progress/session-book-a',
-    );
+    expect(link(ui.host, 'Book A').getAttribute('href')).toBe('/en/library/progress/session-book-a');
     expect(link(ui.host, m.library_next_page()).getAttribute('href')).toBe(href(second));
     expect(ui.host.querySelector(`a[aria-disabled="true"]`)).toBeNull();
 

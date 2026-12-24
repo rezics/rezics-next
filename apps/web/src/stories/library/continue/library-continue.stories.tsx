@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { chapterReaderId, prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
@@ -43,6 +43,10 @@ export const Unavailable: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: m.library_continue() })).toBeVisible();
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_continue_unavailable());
     await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.library_follow_retry() })).toBeEnabled();
+    const retry = { name: m.library_follow_retry() };
+    canvas.getByRole('button', retry).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('button', retry)).toHaveFocus();
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_continue_unavailable());
   },
 };
