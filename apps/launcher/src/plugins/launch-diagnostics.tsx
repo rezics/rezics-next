@@ -8,6 +8,7 @@ import {
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { CircleAlert, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
 import type { DesktopApi } from '../shared/desktop';
@@ -25,13 +26,21 @@ const recoveryPanels: Record<
   { panel: string; label: string; focus: string }
 > = {
   account: { panel: 'overview', label: 'Open Minecraft accounts', focus: 'minecraft-account' },
-  settings: { panel: 'settings', label: 'Open instance settings', focus: 'game-panel-settings' },
-  mods: { panel: 'mods', label: 'Open mods', focus: 'game-panel-mods' },
-  packs: { panel: 'packs', label: 'Open packs', focus: 'game-panel-packs' },
+  settings: { panel: 'settings', label: 'Open instance settings', focus: 'minecraft-settings-heading' },
+  mods: { panel: 'mods', label: 'Open mods', focus: 'minecraft-mods-target' },
+  packs: { panel: 'packs', label: 'Open packs', focus: 'minecraft-packs-heading' },
   repair: { panel: 'overview', label: 'Open installation', focus: 'minecraft-preparation-heading' },
   'open-source-repair': { panel: 'logs', label: 'Go to game repair', focus: 'open-source-repair' },
   saves: { panel: 'saves', label: 'Open save history', focus: 'saves-heading' },
 };
+
+function recoveryPanel(instance: Instance, action: LaunchIssue['action'] | undefined) {
+  if (!action || action === 'none') return;
+  if (action === 'open-source-repair') return instance.openSource ? recoveryPanels[action] : undefined;
+  if (action === 'saves' || instance.kind === 'minecraft') return recoveryPanels[action];
+  if (instance.kind === 'visual-novel' && action === 'settings')
+    return { ...recoveryPanels.settings, focus: 'game-panel-settings' };
+}
 
 const issueLabel: Record<LaunchIssue['kind'], string> = {
   account: 'Account',
@@ -84,9 +93,94 @@ function LaunchComparison({ latest, previous }: { latest: LaunchSummary; previou
   );
 }
 
+function useLaunchReportChanges(
+  api: Pick<DesktopApi, 'onLaunchReportChanged'>,
+  instanceId: string,
+  reload: () => void,
+) {
+  useEffect(
+    () =>
+      api.onLaunchReportChanged((id) => {
+        if (id === instanceId) reload();
+      }),
+    [api, instanceId, reload],
+  );
+}
+
+export function LastLaunchFailure({
+  api,
+  instance,
+  selectPanel,
+}: {
+  api: Pick<DesktopApi, 'readLastLaunchFailure' | 'onLaunchReportChanged'>;
+  instance: Instance;
+  selectPanel: (panel: string, focusId: string) => void;
+}) {
+  const { id } = instance;
+  const load = useCallback(() => api.readLastLaunchFailure(id), [api, id]);
+  const { data, pending, error, reload } = useRemote(load);
+  useLaunchReportChanges(api, id, reload);
+  const key = 'rezics.launcher.dismissed-failure.' + id;
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+  if (pending || error || !data || dismissed === String(data.finishedAt)) return null;
+  const recovery = recoveryPanel(instance, data.action);
+  const finished = new Date(data.finishedAt);
+  function dismiss(time: number) {
+    setDismissed(String(time));
+    try {
+      window.localStorage.setItem(key, String(time));
+    } catch {
+      /* Keep this dismissal for the current view. */
+    }
+  }
+  return (
+    <section
+      aria-label="Last launch failure"
+      className="relative flex flex-wrap items-center gap-2 border-s-2 border-destructive ps-3 pe-10"
+    >
+      <div role="status" className="min-w-0 flex-[1_1_15rem]">
+        <p className="flex items-center gap-2 font-medium text-sm">
+          <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />
+          Last launch failed{data.issue && ' · ' + issueLabel[data.issue]}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {data.exitCode !== null && 'Exit code ' + data.exitCode + ' · '}
+          <time dateTime={finished.toISOString()}>{launchTime.format(finished)}</time>
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {recovery && (
+          <Button size="sm" variant="outline" onClick={() => selectPanel(recovery.panel, recovery.focus)}>
+            {recovery.label}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => selectPanel('logs', 'launch-log-heading')}>
+          View launch log
+        </Button>
+      </div>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        className="absolute end-0 top-0"
+        aria-label="Dismiss launch failure"
+        title="Dismiss launch failure"
+        onClick={() => dismiss(data.finishedAt)}
+      >
+        <X />
+      </Button>
+    </section>
+  );
+}
+
 function LaunchDiagnostics({
   api,
-  instance: { id: instanceId, kind, openSource },
+  instance,
   running,
   selectPanel,
 }: {
@@ -95,29 +189,15 @@ function LaunchDiagnostics({
   running: boolean;
   selectPanel: (panel: string, focusId: string) => void;
 }) {
+  const instanceId = instance.id;
   const load = useCallback(() => api.readLaunchReport(instanceId), [api, instanceId, running]);
   const { data, error, pending, reload } = useRemote(load);
-  useEffect(
-    () =>
-      api.onLaunchReportChanged((id) => {
-        if (id === instanceId) reload();
-      }),
-    [api, instanceId, reload],
-  );
+  useLaunchReportChanges(api, instanceId, reload);
   const copy = useAction();
   const [copied, setCopied] = useState(false);
   const issue = data?.issue;
   const [latest, previous] = data?.terminalSummaries ?? [];
-  const next = issue?.action;
-  const recovery =
-    next &&
-    next !== 'none' &&
-    (kind === 'minecraft' ||
-      next === 'saves' ||
-      (kind === 'visual-novel' && next === 'settings') ||
-      (openSource && next === 'open-source-repair'))
-      ? recoveryPanels[next]
-      : undefined;
+  const recovery = recoveryPanel(instance, issue?.action);
 
   return (
     <section className="grid min-w-0 gap-3" aria-labelledby="launch-log-heading">

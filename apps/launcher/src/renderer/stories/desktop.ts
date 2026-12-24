@@ -113,6 +113,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readSnapshotHistory: async () => ({ snapshots: [], issues: [] }),
     automaticBackupStatus: async () => ({ state: 'idle' }),
     footprintStatus: async () => ({ enabled: false, error: null }),
+    readLastLaunchFailure: async () => null,
     readLaunchReport: async () => null,
     workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
     listExtensionActivity: async () => [],

@@ -675,7 +675,9 @@ function GameWorkspace({
   const [resolvedLaunchRevision, setResolvedLaunchRevision] = useState(0);
   const launchError = resolvedLaunchRevision < launchRevision ? action.error : undefined;
   const activeSession = session?.instanceId === instance.id ? session : null;
-  const canLaunch = bundledInstancePresentation(instance)?.canLaunch(instance) ?? true;
+  const presentation = bundledInstancePresentation(instance);
+  const LaunchRecovery = presentation?.LaunchRecovery;
+  const canLaunch = presentation?.canLaunch(instance) ?? true;
   const panels = bundledGamePanels(instance);
   const overview = panels.find(({ placement }) => placement === 'overview');
   const extensions = useContributions(api, instance.id);
@@ -974,6 +976,9 @@ function GameWorkspace({
             Open save history
           </Button>
         </div>
+      )}
+      {LaunchRecovery && !action.pending && !action.error && !activeSession && selectedPanel !== 'logs' && (
+        <LaunchRecovery key={instance.id} api={api} instance={instance} selectPanel={selectPanel} />
       )}
       <Failure error={launchError} />
       {launchError && navigation?.panel !== 'logs' && (

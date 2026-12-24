@@ -1,3 +1,5 @@
+import { bundledSurfaces, type LaunchReport, type WorkbenchSurface } from '@rezics/launcher-contract';
+import type { DesktopApi } from '../../shared/desktop';
 import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LauncherApp } from '../../renderer/main';
@@ -53,60 +55,151 @@ export const KeepInstalledMods: Story = {
   },
 };
 
+function localFiles(): Partial<DesktopApi> {
+  let enabled = false;
+  let revision = 1;
+  return {
+    listInstalled: async () => [],
+    readMinecraftModFolder: async () => ({
+      exists: true,
+      duplicates: [],
+      files: [
+        {
+          name: 'atlas.jar',
+          title: 'Trail atlas',
+          ids: ['atlas'],
+          owner: 'pack',
+          state: 'active',
+          status: 'identified',
+          version: '1.3',
+          fabric: {
+            requires: [
+              {
+                id: 'map_core',
+                match: { name: 'bridge.jar' + (enabled ? '' : '.disabled'), version: '2.1', enabled },
+                versions: ['>=2.0', '1.9.3'],
+              },
+              { id: 'waypoints', versions: ['*'] },
+            ],
+            provides: [],
+          },
+        },
+        {
+          name: 'bridge.jar' + (enabled ? '' : '.disabled'),
+          title: 'Map bridge',
+          ids: ['map_bridge'],
+          owner: 'manual',
+          state: enabled ? 'active' : 'disabled',
+          status: 'identified',
+          version: '2.1',
+          revision: String(revision),
+          fabric: { requires: [], provides: ['map_core'], requiredBy: ['atlas.jar'] },
+        },
+      ],
+    }),
+    async setMinecraftManualModEnabled(_id, _name, next, reviewed) {
+      if (String(revision) !== reviewed) throw new Error('Rescan before changing this file.');
+      revision++;
+      enabled = next;
+      return { name: 'bridge.jar' + (enabled ? '' : '.disabled'), enabled };
+    },
+  };
+}
+
 export const LocalRequirements: Story = {
-  beforeEach: withDesktop('returning', () => {
-    let enabled = false;
-    let revision = 1;
-    return {
-      listInstalled: async () => [],
-      readMinecraftModFolder: async () => ({
-        exists: true,
-        duplicates: [],
-        files: [
-          {
-            name: 'atlas.jar',
-            title: 'Trail atlas',
-            ids: ['atlas'],
-            owner: 'pack',
-            state: 'active',
-            status: 'identified',
-            version: '1.3',
-            fabric: {
-              requires: [
-                {
-                  id: 'map_core',
-                  match: { name: 'bridge.jar' + (enabled ? '' : '.disabled'), version: '2.1', enabled },
-                  versions: ['>=2.0', '1.9.3'],
-                },
-                { id: 'waypoints', versions: ['*'] },
-              ],
-              provides: [],
-            },
-          },
-          {
-            name: 'bridge.jar' + (enabled ? '' : '.disabled'),
-            title: 'Map bridge',
-            ids: ['map_bridge'],
-            owner: 'manual',
-            state: enabled ? 'active' : 'disabled',
-            status: 'identified',
-            version: '2.1',
-            revision: String(revision),
-            fabric: { requires: [], provides: ['map_core'], requiredBy: ['atlas.jar'] },
-          },
-        ],
-      }),
-      async setMinecraftManualModEnabled(_id, _name, next, reviewed) {
-        if (String(revision) !== reviewed) throw new Error('Rescan before changing this file.');
-        revision++;
-        enabled = next;
-        return { name: 'bridge.jar' + (enabled ? '' : '.disabled'), enabled };
-      },
-    };
-  }),
+  beforeEach: withDesktop('returning', localFiles),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
+    await expect(await canvas.findByText('Trail atlas')).toBeVisible();
+  },
+};
+
+const shortcuts: WorkbenchSurface = {
+  id: 'example.pack/shortcuts',
+  extension: 'example.pack',
+  game: 'rezics.minecraft',
+  slot: 'mods',
+  mode: 'replace',
+  title: 'Pack shortcuts',
+  blocks: [{ kind: 'open', slot: 'packs' }],
+};
+
+const afterFailure = withDesktop('returning', () => {
+  const last = { finishedAt: Date.UTC(2026, 2, 7, 12, 24), state: 'failed', exitCode: 1, issue: 'mods' } as const;
+  let report: LaunchReport = {
+    state: 'failed',
+    exitCode: 1,
+    signal: null,
+    output: 'Incompatible mods found!',
+    truncated: false,
+    issue: { kind: 'mods', action: 'mods', summary: 'Minecraft reported incompatible mods.' },
+    terminalSummaries: [last, { finishedAt: last.finishedAt - 100000, state: 'exited', exitCode: 0 }],
+  };
+  const listeners = new Set<(id: string) => void>();
+  return {
+    ...localFiles(),
+    workbenchContext: async (id) => ({
+      libraries: [],
+      commands: [],
+      views: [],
+      games: [],
+      loaders: [],
+      surfaces: id === 'game-river' ? [...bundledSurfaces, shortcuts] : bundledSurfaces,
+    }),
+    readLastLaunchFailure: async (id) =>
+      id === 'game-river' && report.state === 'failed' ? { ...last, action: 'mods' } : null,
+    readLaunchReport: async (id) => (id === 'game-river' ? report : null),
+    onLaunchReportChanged(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async launch(id) {
+      const startedAt = Date.now();
+      if (id === 'game-river') {
+        report = {
+          state: 'exited',
+          exitCode: 0,
+          signal: null,
+          output: '',
+          truncated: false,
+          terminalSummaries: [
+            { state: 'exited', exitCode: 0, finishedAt: startedAt },
+            ...(report.terminalSummaries ?? []).slice(0, 1),
+          ],
+        };
+        for (const notify of listeners) notify(id);
+      }
+      return {
+        sessionId: 'simulation',
+        instanceId: id,
+        title: 'Simulated retry',
+        startedAt,
+        pid: 1203,
+        destinations: [],
+      };
+    },
+  };
+});
+
+export const FailedLaunch: Story = {
+  beforeEach: afterFailure,
+  play: async ({ canvas, userEvent }) => {
+    window.localStorage.setItem('rezics.launcher.surface.' + JSON.stringify(['game-river', 'mods']), shortcuts.id);
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+    await expect(await canvas.findByRole('button', { name: 'Open mods' })).toBeVisible();
+  },
+};
+
+export const RepairWithCustomView: Story = {
+  beforeEach: afterFailure,
+  play: async (context) => {
+    await FailedLaunch.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Open mods' }));
+    await expect(await canvas.findByRole('heading', { name: /Mods for River valley/ })).toHaveFocus();
     await expect(await canvas.findByText('Trail atlas')).toBeVisible();
   },
 };

@@ -23,6 +23,7 @@ import {
   type MinecraftCatalogueApi,
   type MinecraftSelectionDraft,
 } from './versions';
+import { LastLaunchFailure } from '../launch-diagnostics';
 import { MinecraftMods } from './mods';
 import { MinecraftAccountsPage, MinecraftModTargets, MinecraftModResources } from './collection';
 import type { DesktopApi } from '../../shared/desktop';
@@ -289,6 +290,7 @@ export const minecraftFrontend = {
     settings: { label: 'Settings', Component: MinecraftSettingsPanel },
   },
   instance: {
+    LaunchRecovery: LastLaunchFailure,
     Icon: Blocks,
     canLaunch: (instance: Instance) => instance.minecraft?.prepared === true,
     metadata(instance: Instance) {
