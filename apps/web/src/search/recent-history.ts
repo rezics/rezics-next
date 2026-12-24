@@ -31,6 +31,7 @@ export type RecentSyncAdapter = { sync(entries: readonly RecentEntry[], signal: 
 export type RecentHistoryOwner = () => boolean;
 export type RecentHistory = {
   owner?: RecentHistoryOwner;
+  account?: boolean;
   entries: readonly RecentEntry[];
   persistence: 'local' | 'memory' | 'unavailable';
   sync: 'local-only' | 'pending' | 'synced';
@@ -41,7 +42,7 @@ export type RecentHistory = {
   remove(id: string): void;
 };
 export const recentHistoryKey = (bucket: string) => `rezics.search-history.v1:${encodeURIComponent(bucket)}`;
-const kinds = new Set(['Library', 'Collection', 'Realm', 'Zone', 'Agent']);
+const kinds = new Set(['Library', 'Collection', 'Realm']);
 function cleanLanguages(value: unknown): string[] | undefined {
   if (
     !Array.isArray(value) ||

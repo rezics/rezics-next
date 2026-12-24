@@ -103,17 +103,11 @@ test('the default header history keeps removal focus useful and current', async 
     await remove('id-6');
     expect(window.document.activeElement).toBe(action('id-7'));
 
-    const toggle = host.querySelector<HTMLButtonElement>('[data-search-discovery] section button[aria-expanded]')!;
-    await act(async () => toggle.click());
-    expect(actions()).toHaveLength(32);
-    await remove('id-34');
-    expect(window.document.activeElement).toBe(action('id-35'));
-
     await act(async () => updateEntries([entry('only', 'Only')]));
     await remove('only');
     expect(window.document.activeElement).toBe(region());
-    expect(region().getAttribute('aria-label')).toBe(m.header_search_history());
-    expect(region().querySelector('a[href="/en/search/history"]')?.textContent).toBe(m.search_history_manage());
+    expect(region().getAttribute('aria-label')).toBe(m.header_search_recent());
+    expect(region().querySelector('a[href="/en/search/history"]')?.textContent).toBe(m.header_search_recent());
     expect(announcement()).toBe(m.search_history_management_removed({ name: 'Only' }));
 
     await act(async () => {

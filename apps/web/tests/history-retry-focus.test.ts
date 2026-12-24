@@ -87,9 +87,7 @@ test('history and Header reload recover only onto a surviving current action or 
     await show(surface, history({ sync: 'pending' }));
     expect(reload()).toBeUndefined();
     expect(host.textContent).toContain('Kokoro');
-    expect(host.textContent).toContain(
-      surface === 'history' ? m.header_search_loading() : m.header_search_history_pending(),
-    );
+    expect(host.textContent).toContain(m.search_history_syncing());
     await show(surface, history());
     expect(document.activeElement).toBe(region(surface));
 

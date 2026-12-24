@@ -407,9 +407,10 @@ send a Global rating request or rerank a loaded preview. The existing native ret
 available for installed membership reads. The recorded Search stories demonstrate page wiring and response states;
 they are not native execution evidence.
 
-The expanded header history links to the full History page. Show scope, ordered languages and operator mode
-beside a query there so similar entries can be distinguished before replay. Offer discovery from an empty
-history only after a successful read. The header and History page share the per-reader document in
+Link the Recent heading above five entries directly to History. Keep private list queries and unsupported
+scopes out of Recent. Confirm clear for the current browser or account, dropping confirmation on owner change.
+Show scope, ordered languages and operator mode in both views to distinguish similar entries before replay.
+Offer discovery from an empty history only after a successful read. The header and History page share the per-reader document in
 `recent-history.ts`. Account sync discards local
 visits and pending commands at 90 days. The account document keeps scope references only. Current labels and
 actions come from the reader's admitted response. Local Recent keeps exact query text within global Search's

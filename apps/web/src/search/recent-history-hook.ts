@@ -204,6 +204,7 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
   };
   return {
     owner,
+    account: bucket?.startsWith('account:') ?? false,
     entries: snapshot.owner === owner ? snapshot.entries : [],
     persistence: !bucket ? 'unavailable' : persistent ? 'local' : 'memory',
     sync: adapter && outcome.owner === owner ? outcome.sync : 'local-only',

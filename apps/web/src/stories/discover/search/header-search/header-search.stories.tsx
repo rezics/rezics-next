@@ -190,7 +190,7 @@ async function populated(canvasElement: HTMLElement) {
   await expect(input).toHaveFocus();
   const details = composer.querySelector('[data-search-details]')!;
   await expect(getComputedStyle(details).boxShadow).toBe('none');
-  const history = canvas.getByRole('button', { name: m.header_search_history() });
+  const history = canvas.getByRole('link', { name: m.header_search_recent() });
   history.focus();
   await expect(history).toHaveFocus();
   await expect(getComputedStyle(details).boxShadow).toBe('none');

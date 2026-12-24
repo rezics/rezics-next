@@ -32,7 +32,21 @@ function Example({
 }) {
   const [entries, setEntries] = useState(() =>
     rememberRecent(
-      [],
+      history && !unavailable
+        ? rememberRecent(
+            rememberRecent(
+              rememberRecent([], 'Kokoro', undefined, Date.now() - 3000, ['ja', 'en'], 'advanced'),
+              'The Tale of Genji: A Reader’s Guide to the English Translations and Their Reception in Japan',
+              undefined,
+              Date.now() - 2000,
+              ['en'],
+            ),
+            'Kokoro',
+            { kind: 'Library', name: 'Library', id: 'library', searchAction: '/en/library' },
+            Date.now() - 1000,
+            ['en', 'ja'],
+          )
+        : [],
       unavailable ? '' : 'Kokoro',
       unavailable ? { kind: 'Collection', id: '019f0000-0000-7000-8000-734100000002', name: '' } : undefined,
     ),
@@ -66,6 +80,8 @@ export const History: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.search_history_clear() }));
+    const group = within(canvas.getByRole('group', { name: m.search_history_confirm_account() }));
+    await userEvent.click(group.getByRole('button', { name: m.search_history_clear() }));
     await expect(canvas.getByText(m.search_history_empty())).toBeVisible();
   },
 };

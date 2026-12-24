@@ -276,42 +276,11 @@ export const SearchRecent: Story = {
     await expect(canvas.getByRole('heading', { name: m.header_search_recent() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: recording.query })).toBeVisible();
     await expect(canvas.getByRole('button', { name: realmRecording.realm.title })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.header_search_history() })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+    await expect(canvas.getByRole('link', { name: m.header_search_recent() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/search/history`,
     );
     await expect(input).toHaveFocus();
-  },
-};
-export const SearchHistory: Story = {
-  name: 'Search history in site navigation',
-  render: () => <Example state="recent" />,
-  play: async (context) => {
-    await SearchRecent.play!(context);
-    const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.header_search_history() }));
-    await expect(canvas.getByRole('heading', { name: m.header_search_history() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: recording.query })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: realmRecording.realm.title })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.header_search_recent() })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-  },
-};
-export const SearchHistoryTransition: Story = {
-  tags: ['!dev'],
-  render: () => <Example state="recent" />,
-  play: async (context) => {
-    await SearchHistory.play!(context);
-    const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.header_search_recent() }));
-    await expect(canvas.getByRole('heading', { name: m.header_search_recent() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: recording.query })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.header_search_history() })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
   },
 };
 export const SearchTrending: Story = {

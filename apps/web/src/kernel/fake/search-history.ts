@@ -1,15 +1,15 @@
 import { recentHistoryKey } from '../../search/recent-history';
 import type { RecentNativeItem } from '../../search/recent-contract';
 import type { FakeRoute } from '../fake-modules';
-import { storySubjects } from '../story-subjects';
+import bookSearch from '../recorded/search.json';
 
-export const searchHistoryAccount = 'story-search-history';
-export const historyQuery = storySubjects[2].labels.en;
-export const otherHistoryQuery = storySubjects[1].labels.en;
+export const searchHistoryAccount = '019f0000-0000-7000-8000-734100000010';
+export const historyQuery = bookSearch.query;
+export const otherHistoryQuery = 'Mira';
 const historyId = '019f0000-0000-7000-8000-734100000011';
 const otherId = '019f0000-0000-7000-8000-734100000012';
 
-type Change = { id: string; revision: number; lastUsed: string };
+type Change = { id: string | null; revision: number; lastUsed: string };
 type HistoryFixture = { rows: RecentNativeItem[]; revision: number; reads: number; receipts: Map<string, Change> };
 let active: HistoryFixture | undefined;
 
@@ -70,6 +70,35 @@ export const routes: FakeRoute[] = [
       if (!fixture) return;
       fixture.reads++;
       return { status: 200, recentSearches: fixture.rows, next: null, revision: fixture.revision };
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/recentSearches(:clear)?$/,
+    story: async ({ request, match }) => {
+      const fixture = historyFor(request);
+      if (!fixture) return;
+      const key = request.headers.get('idempotency-key');
+      if (!key) return { status: 400, code: 'invalid_request' };
+      const body = (await request.json()) as { expectedRevision?: number; entry?: RecentNativeItem['entry'] };
+      const clear = Boolean(match?.[1]);
+      const row = clear
+        ? undefined
+        : fixture.rows.find((item) => JSON.stringify(item.entry) === JSON.stringify(body.entry));
+      if (!clear && !row) return;
+      const id = row?.id ?? null;
+      const receipt = fixture.receipts.get(key);
+      if (receipt) return receipt.id === id ? { status: 200, ...receipt } : { status: 409, code: 'conflict' };
+      if (body.expectedRevision !== fixture.revision) return { status: 409, code: 'conflict' };
+      const result = { id, revision: ++fixture.revision, lastUsed: new Date().toISOString() };
+      fixture.rows = row
+        ? [
+            { ...row, revision: result.revision, lastUsed: result.lastUsed },
+            ...fixture.rows.filter((item) => item !== row),
+          ]
+        : [];
+      fixture.receipts.set(key, result);
+      return { status: 200, ...result };
     },
   },
   {

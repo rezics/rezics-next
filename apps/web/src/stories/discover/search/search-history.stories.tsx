@@ -10,6 +10,8 @@ import {
 } from '../../../search/recent';
 import { HeaderSearchView } from '../../../search/header-search/header-search';
 import { initialHeaderSearchState, reduceHeaderSearchState } from '../../../search/header-search/state';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { languageDisplayName } from '../../../search/language-display-name';
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {
@@ -63,7 +65,9 @@ export const LocalQueries: Story = {
     const search = within(await canvas.findByRole('search', { name: m.search_label() }));
     await expect(await search.findByRole('combobox', { name: m.search_label(), expanded: true })).toBeVisible();
     const recent = within(await search.findByRole('region', { name: m.search_recent() }));
-    const remove = await recent.findByRole('button', { name: m.search_history_remove({ name: 'Kokoro' }) });
+    const remove = await recent.findByRole('button', {
+      name: m.search_history_remove({ name: `Kokoro · ${languageDisplayName('en', getLocale())}` }),
+    });
     await expect(recent.getByText('Kokoro', { exact: true })).toBeVisible();
     await expect(remove).toBeVisible();
     await expect(remove).toBeEnabled();
@@ -90,24 +94,11 @@ export const RemoveLocalQuery: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.search_history_remove({ name: 'Kokoro' }) }));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: m.search_history_remove({ name: `Kokoro · ${languageDisplayName('en', getLocale())}` }),
+      }),
+    );
     await expect(await canvas.findByText(m.search_history_empty())).toBeVisible();
   },
 };
-export const ClearHistory: Story = {
-  tags: ['!dev'],
-  render: () => <Example history />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.search_history_clear() }));
-    await expect(await canvas.findByText(m.search_history_empty())).toBeVisible();
-  },
-};
-const unavailable = localChange(
-  emptyRecent(),
-  { kind: 'use', entry: { kind: 'scope', scope: { kind: 'realm', id: '019f0000-0000-7000-8000-734100000001' } } },
-  false,
-);
-export const UnavailableScope: Story = { render: () => <Example initial={unavailable} /> };
-export const Offline: Story = { render: () => <Example status="unavailable" /> };
-export const Conflict: Story = { render: () => <Example status="conflict" history /> };
