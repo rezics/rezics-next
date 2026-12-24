@@ -597,6 +597,14 @@ function visibleStateLabel(entry: PersonalLibraryEntry) {
   );
 }
 
+function TileProgress({ progress }: { progress: ReturnType<typeof entryProgress> }) {
+  return progress ? (
+    <div className="mt-1 text-xs text-foreground [&_[data-slot=progress-row]]:justify-center">
+      <ProgressRow {...progress} />
+    </div>
+  ) : null;
+}
+
 function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
   const { rows, locale } = controls;
   return (
@@ -633,11 +641,7 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
                     className="absolute top-12 right-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm [&_[data-slot=checkbox]]:after:-inset-[14px]"
                   />
                   <ShelfEntryIdentity entry={entry} controls={controls} includeType />
-                  {progress ? (
-                    <div className="mt-1 text-xs text-foreground [&_[data-slot=progress-row]]:justify-center">
-                      <ProgressRow {...progress} />
-                    </div>
-                  ) : null}
+                  <TileProgress progress={progress} />
                   {notes}
                 </>
               }
@@ -1286,82 +1290,76 @@ function LabelShelfTiles({
   const selection = useConsolidationSelection();
   const removeAdmitted = useOperation('library_label.unassign');
   const display: ShelfDisplay = { layout, size, ...(columns ? { columns } : {}) };
+  const assignmentMenu = (entry: LabelShelfEntry, title: string) =>
+    removeAdmitted ? (
+      <ItemMenu
+        title={m.library_entry_actions({ title })}
+        backLabel={m.library_menu_back()}
+        trigger={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="ui-touch-target shrink-0"
+            aria-label={m.library_entry_actions({ title })}
+          >
+            <EllipsisIcon aria-hidden="true" />
+          </Button>
+        }
+        content={
+          <LabelAssignmentRemoveForm
+            display={display}
+            {...(isCurrent ? { isCurrent } : {})}
+            entry={entry}
+            labelName={label.name}
+            locale={locale}
+            csrfToken={csrfToken}
+          />
+        }
+      />
+    ) : null;
+  const actions = (entry: LabelShelfEntry, title: string) => {
+    const details = readingTrigger(entry);
+    const menu = assignmentMenu(entry, title);
+    if (!details && !menu) return null;
+    return (
+      <span className="flex min-w-0 max-w-full flex-wrap items-center justify-center">
+        {details}
+        {menu}
+      </span>
+    );
+  };
   if (layout === 'grid')
     return (
       <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
         {entries.map((entry) => {
           const title = titleOf(entry, locale);
+          const selectionForEntry = selection?.(entry);
           if (!entry.subject)
             return (
-              <div key={entry.id} className="min-w-0">
-                <Tombstone shape="card" />
-                {readingTrigger(entry)}
-                {removeAdmitted ? (
-                  <div className="flex min-w-0 justify-end">
-                    <ItemMenu
-                      title={m.library_entry_actions({ title: title.text })}
-                      backLabel={m.library_menu_back()}
-                      trigger={
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="ui-touch-target shrink-0"
-                          aria-label={m.library_entry_actions({ title: title.text })}
-                        >
-                          <EllipsisIcon aria-hidden="true" />
-                        </Button>
-                      }
-                      content={
-                        <LabelAssignmentRemoveForm
-                          display={display}
-                          {...(isCurrent ? { isCurrent } : {})}
-                          entry={entry}
-                          labelName={label.name}
-                          locale={locale}
-                          csrfToken={csrfToken}
-                        />
-                      }
-                    />
-                  </div>
-                ) : null}
+              <div key={entry.id} className="flex min-w-0 flex-col pb-2">
+                <Tombstone shape="card" className="flex-1" labels={{ unavailable: title.text }} />
+                <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
+                {actions(entry, title.text)}
               </div>
             );
-          const progress = entryProgress(entry, locale);
-          const selectionForEntry = selection?.(entry);
           return (
-            <div key={entry.id} className="min-w-0 space-y-2">
-              <CoverCard
-                href={hrefOf(entry, locale)}
-                title={title.text}
-                {...(title.lang ? { titleLang: title.lang } : {})}
-                cover={shelfCover(entry.subject)}
-                secondary={
-                  <>
-                    <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
-                    <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-                  </>
-                }
-                {...(progress ? { progress } : {})}
-                {...(entry.state ? { status: { label: entry.stateLabel ?? m.library_other() } } : {})}
-                {...(removeAdmitted
-                  ? {
-                      menu: (
-                        <LabelAssignmentRemoveForm
-                          display={display}
-                          {...(isCurrent ? { isCurrent } : {})}
-                          entry={entry}
-                          labelName={label.name}
-                          locale={locale}
-                          csrfToken={csrfToken}
-                        />
-                      ),
-                      menuLabel: m.library_entry_actions({ title: title.text }),
-                    }
-                  : {})}
-              />
-              {readingTrigger(entry)}
-            </div>
+            <CoverCard
+              key={entry.id}
+              href={hrefOf(entry, locale)}
+              title={title.text}
+              {...(title.lang ? { titleLang: title.lang } : {})}
+              cover={shelfCover(entry.subject)}
+              secondary={
+                <>
+                  <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
+                  <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                  {entry.state ? <div className="mt-1 text-xs">{entry.stateLabel ?? m.library_other()}</div> : null}
+                  <TileProgress progress={entryProgress(entry, locale)} />
+                </>
+              }
+              menuTrigger={actions(entry, title.text)}
+            />
           );
         })}
       </CoverGrid>
@@ -1371,23 +1369,16 @@ function LabelShelfTiles({
       <ShelfList>
         {entries.map((entry) => {
           const title = titleOf(entry, locale);
+          const selectionForEntry = selection?.(entry);
           if (!entry.subject)
             return (
-              <li key={entry.id} className="space-y-2 border-b py-3">
-                <Tombstone shape="row" />
-                {readingTrigger(entry)}
-                <LabelAssignmentRemoveForm
-                  display={display}
-                  {...(isCurrent ? { isCurrent } : {})}
-                  entry={entry}
-                  labelName={label.name}
-                  locale={locale}
-                  csrfToken={csrfToken}
-                />
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
+                <Tombstone shape="row" labels={{ unavailable: title.text }} />
+                <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
+                {actions(entry, title.text)}
               </li>
             );
           const progress = entryProgress(entry, locale);
-          const selectionForEntry = selection?.(entry);
           return (
             <ShelfListRow
               key={entry.id}
@@ -1399,27 +1390,17 @@ function LabelShelfTiles({
                 <>
                   <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
                   <span>{entry.subject.typeLabel}</span>
-                  {readingTrigger(entry)}
                   <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
                 </>
               }
               {...(entry.state ? { status: entry.stateLabel ?? m.library_other() } : {})}
               {...(progress ? { progress } : {})}
-              labels={{ select: title.text, menu: m.library_menu_open(), status: m.library_entry_status() }}
-              {...(removeAdmitted
-                ? {
-                    menu: (
-                      <LabelAssignmentRemoveForm
-                        display={display}
-                        {...(isCurrent ? { isCurrent } : {})}
-                        entry={entry}
-                        labelName={label.name}
-                        locale={locale}
-                        csrfToken={csrfToken}
-                      />
-                    ),
-                  }
-                : {})}
+              date={actions(entry, title.text)}
+              labels={{
+                select: title.text,
+                menu: m.library_entry_actions({ title: title.text }),
+                status: m.library_entry_status(),
+              }}
             />
           );
         })}
@@ -1479,33 +1460,7 @@ function LabelShelfTiles({
               {progress ? <ProgressRow {...progress} /> : null}
             </div>
           ) : null}
-          {removeAdmitted ? (
-            <ItemMenu
-              title={m.library_entry_actions({ title: entryTitle.text })}
-              backLabel={m.library_menu_back()}
-              trigger={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="ui-touch-target shrink-0"
-                  aria-label={m.library_entry_actions({ title: entryTitle.text })}
-                >
-                  <EllipsisIcon aria-hidden="true" />
-                </Button>
-              }
-              content={
-                <LabelAssignmentRemoveForm
-                  display={display}
-                  {...(isCurrent ? { isCurrent } : {})}
-                  entry={entry}
-                  labelName={label.name}
-                  locale={locale}
-                  csrfToken={csrfToken}
-                />
-              }
-            />
-          ) : null}
+          {assignmentMenu(entry, entryTitle.text)}
         </div>
       ),
     };

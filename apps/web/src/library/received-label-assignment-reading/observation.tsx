@@ -28,11 +28,9 @@ export function ReceivedAssignmentObservation({
 }) {
   const { row, position } = observation;
   const titleId = useId();
-  const membershipId = useId();
   const entryId = useId();
   const progressId = useId();
   const contextId = useId();
-  const destinationId = useId();
   const title = row.subject ? displayLibraryTitle(row.subject.label, locale) : null;
   const context = currentShelfWorkContext(row, locale);
   // This is the same canonical destination used by the originating Label shelf row.
@@ -52,6 +50,58 @@ export function ReceivedAssignmentObservation({
           {title?.text ?? m.library_subject_unavailable()}
         </h3>
         {row.subject?.typeLabel ? <p className="text-sm text-muted-foreground">{row.subject.typeLabel}</p> : null}
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          {m.library_received_reading_membership()} · <bdi>{label.name}</bdi>
+        </p>
+      </header>
+      <div className="min-w-0 space-y-3 py-3">
+        <div className="grid grid-cols-2 gap-3">
+          <section aria-labelledby={entryId} className="min-w-0 space-y-1">
+            <h4 id={entryId} className="text-sm text-muted-foreground">
+              {m.library_received_reading_entry_state()}
+            </h4>
+            <p className="font-medium wrap-anywhere">
+              {row.state ? (row.stateLabel ?? m.library_other()) : m.library_received_reading_state_unavailable()}
+            </p>
+            {!row.entryIdentity && (
+              <p className="text-sm text-muted-foreground">{m.library_received_reading_entry_unavailable()}</p>
+            )}
+          </section>
+          <section aria-labelledby={progressId} className="min-w-0 space-y-1">
+            <h4 id={progressId} className="text-sm text-muted-foreground">
+              {m.library_received_reading_progress()}
+            </h4>
+            <ReceivedProgress progress={row.activeProgressSession ?? null} locale={locale} />
+          </section>
+        </div>
+        {workHref ? (
+          <a
+            href={workHref}
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'ui-control',
+            })}
+            aria-describedby={titleId}
+            data-received-work-destination=""
+            onClick={(event) => {
+              if (!isCurrent()) event.preventDefault();
+            }}
+          >
+            {m.library_received_reading_open_work()}
+          </a>
+        ) : (
+          <p className="text-sm text-muted-foreground">{m.library_received_reading_work_unavailable()}</p>
+        )}
+        <details className="min-w-0 space-y-2 border-b pb-3" data-received-work-context>
+          <LibraryDisclosureSummary id={contextId}>
+            {m.library_received_reading_work_context()}
+          </LibraryDisclosureSummary>
+          {context?.facts.length ? (
+            <ShelfWorkContextView entry={row} locale={locale} isCurrent={isCurrent} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.library_received_reading_context_unavailable()}</p>
+          )}
+        </details>
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
           <Button
             type="button"
@@ -81,72 +131,6 @@ export function ReceivedAssignmentObservation({
             {m.library_received_reading_remove()}
           </Button>
         </div>
-      </header>
-      <div className="min-w-0 divide-y">
-        <section aria-labelledby={membershipId} className="min-w-0 space-y-2 py-4">
-          <h4 id={membershipId} className="font-medium">
-            {m.library_received_reading_membership()}
-          </h4>
-          <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">
-            {label.name}
-          </p>
-          <p className="text-sm text-muted-foreground">{m.library_labels_member_scope()}</p>
-        </section>
-        <section aria-labelledby={entryId} className="min-w-0 space-y-2 py-4">
-          <h4 id={entryId} className="font-medium">
-            {m.library_received_reading_entry_state()}
-          </h4>
-          <p className="h-auto [overflow-wrap:anywhere]" dir="auto">
-            {row.state ? (row.stateLabel ?? m.library_other()) : m.library_received_reading_state_unavailable()}
-          </p>
-          {!row.entryIdentity ? (
-            <p className="text-sm text-muted-foreground">{m.library_received_reading_entry_unavailable()}</p>
-          ) : (
-            <p className="text-sm text-muted-foreground">{m.library_received_reading_entry_meaning()}</p>
-          )}
-        </section>
-        <section aria-labelledby={progressId} className="min-w-0 space-y-3 py-4">
-          <h4 id={progressId} className="font-medium">
-            {m.library_received_reading_progress()}
-          </h4>
-          <ReceivedProgress progress={row.activeProgressSession ?? null} locale={locale} />
-        </section>
-        <details className="min-w-0 space-y-2 py-4" data-received-work-context>
-          <LibraryDisclosureSummary id={contextId}>
-            {m.library_received_reading_work_context()}
-          </LibraryDisclosureSummary>
-          {context?.facts.length ? (
-            <ShelfWorkContextView entry={row} locale={locale} isCurrent={isCurrent} />
-          ) : (
-            <p className="text-sm text-muted-foreground">{m.library_received_reading_context_unavailable()}</p>
-          )}
-        </details>
-        <section aria-labelledby={destinationId} className="min-w-0 space-y-3 pt-4">
-          <h4 id={destinationId} className="font-medium">
-            {m.library_received_reading_destinations()}
-          </h4>
-          {workHref ? (
-            <a
-              href={workHref}
-              className={buttonVariants({
-                variant: 'outline',
-                className: 'ui-control',
-              })}
-              aria-describedby={titleId}
-              data-received-work-destination=""
-              onClick={(event) => {
-                if (!isCurrent()) event.preventDefault();
-              }}
-            >
-              {m.library_received_reading_open_work()}
-            </a>
-          ) : (
-            <p className="text-sm text-muted-foreground">{m.library_received_reading_work_unavailable()}</p>
-          )}
-          <p className="text-sm text-muted-foreground">
-            {m.library_received_reading_progress_destination_unavailable()}
-          </p>
-        </section>
       </div>
     </article>
   );

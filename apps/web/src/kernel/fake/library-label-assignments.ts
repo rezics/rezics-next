@@ -1,8 +1,10 @@
+import prince from '../recorded/subject.json';
 import { activeLabelStoryLabels, isLabelCatalogueStory } from './library-labels';
 import { labelReadStoryFailure } from './library-labels';
 import { normalizeLibraryLabelName } from '../../library/subject-label-name';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
+import { classicBook, classicSummary, classicFixtureId } from '../fixtures/classic-books';
 import { recordedBookState } from './library-entry-states.ts';
 
 const labelIds = Array.from(
@@ -12,7 +14,7 @@ const labelIds = Array.from(
 const storyNames = ['Reading list', 'Favorites', 'Read later'];
 let subjectCount = 3;
 let shelfCount = 3;
-type ShelfStoryMode = 'default' | 'reading' | 'sparse';
+type ShelfStoryMode = 'classic' | 'default' | 'reading' | 'sparse';
 let shelfStoryMode: ShelfStoryMode = 'default';
 let nextShelfStoryMode: ShelfStoryMode = 'default';
 let nextUnassignFailure = false;
@@ -105,36 +107,40 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
   const sparse = mode === 'sparse';
   const pageSize = sparse ? (offset === 0 ? 1 : 2) : Math.min(Math.max(0, size - offset), 100);
   const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') ?? 100)));
+  const works = mode === 'classic' ? [classicSummary(classicBook('dream-of-the-red-chamber').id), prince.summary] : [];
   const rows = Array.from({ length: Math.min(pageSize, limit) }, (_, pageIndex) => {
     const index = offset + pageIndex;
-    const rowSubjectId = `0192f3a0-6c1e-7b2a-9d4e-${String(1100 + index).padStart(12, '0')}`;
+    const classic = works[index];
+    const rowSubjectId = classic?.id ?? `0192f3a0-6c1e-7b2a-9d4e-${String(1100 + index).padStart(12, '0')}`;
     const tombstone = index === 2;
     return {
       id: `0192f3a0-6c1e-7b2a-9d4e-${String(1200 + index).padStart(12, '0')}`,
       labelId: labelIdValue,
       subjectId: rowSubjectId,
       revision: 1,
-      subject: tombstone
-        ? null
-        : {
-            id: rowSubjectId,
-            type: 'schema:Book',
-            types: ['schema:Book', 'schema:CreativeWork'],
-            label: {
-              value:
-                mode !== 'default'
-                  ? readingTitles[index % readingTitles.length] || 'Stories of Your Life and Others'
-                  : `Label shelf work ${index + 1}`,
-              language: 'en',
-            },
-            cover: null,
-          },
+      subject:
+        classic ??
+        (tombstone
+          ? null
+          : {
+              id: rowSubjectId,
+              type: 'schema:Book',
+              types: ['schema:Book', 'schema:CreativeWork'],
+              label: {
+                value:
+                  mode !== 'default'
+                    ? readingTitles[index % readingTitles.length] || 'Stories of Your Life and Others'
+                    : `Label shelf work ${index + 1}`,
+                language: 'en',
+              },
+              cover: null,
+            }),
       libraryEntry:
         index === 0
           ? {
               subjectId: rowSubjectId,
-              revision: 3,
-              incarnationId: '0192f3a0-6c1e-7b2a-9d4e-000000001700',
+              revision: classic ? 1 : 3,
+              incarnationId: classic ? classicFixtureId(classic.id, 970) : '0192f3a0-6c1e-7b2a-9d4e-000000001700',
               state: recordedBookState(1),
               activeProgressSession: {
                 mode: 'scalar_amount',
