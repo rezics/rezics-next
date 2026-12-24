@@ -17537,6 +17537,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             accountId: string;
                         };
                         query: {
+                            order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
                             kind?: "discussion" | "review";
@@ -17546,6 +17547,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                         response: {
                             200: {
                                 actionSelection?: {
+                                    order?: "oldest";
                                     proof: string;
                                     references: ({
                                         type: "content.thread";
@@ -17652,6 +17654,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             accountId: string;
                         };
                         query: {
+                            order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
                             limit?: string;
@@ -17660,6 +17663,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                         response: {
                             200: {
                                 actionSelection?: {
+                                    order?: "oldest";
                                     proof: string;
                                     references: ({
                                         type: "content.thread";
@@ -17762,6 +17766,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                 "contribution-actions": {
                     post: {
                         body: {
+                            order?: "oldest";
                             proof: string;
                             references: ({
                                 type: "content.thread";
@@ -17960,6 +17965,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             q?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
+                            sort?: "newest" | "oldest";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -17967,6 +17973,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                         headers: unknown;
                         response: {
                             200: {
+                                sort?: "newest" | "oldest";
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -18098,6 +18105,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             id: string;
                         };
                         query: {
+                            sort?: "newest" | "oldest";
                             kind?: "all" | "discussion" | "question" | "quotation" | "review";
                             cursor?: string;
                             limit?: string;

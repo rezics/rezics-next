@@ -8648,6 +8648,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     view?: "BASIC" | "FULL";
                     limit?: number;
                     cursor?: string;
+                    titlePrefix?: string;
                     direction?: "asc" | "desc";
                     type?: string;
                     state?: string;

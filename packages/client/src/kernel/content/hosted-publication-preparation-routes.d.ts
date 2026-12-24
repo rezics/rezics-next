@@ -17538,6 +17538,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             accountId: string;
                         };
                         query: {
+                            order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
                             kind?: "discussion" | "review";
@@ -17547,6 +17548,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         response: {
                             200: {
                                 actionSelection?: {
+                                    order?: "oldest";
                                     proof: string;
                                     references: ({
                                         type: "content.thread";
@@ -17653,6 +17655,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             accountId: string;
                         };
                         query: {
+                            order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
                             limit?: string;
@@ -17661,6 +17664,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         response: {
                             200: {
                                 actionSelection?: {
+                                    order?: "oldest";
                                     proof: string;
                                     references: ({
                                         type: "content.thread";
@@ -17763,6 +17767,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                 "contribution-actions": {
                     post: {
                         body: {
+                            order?: "oldest";
                             proof: string;
                             references: ({
                                 type: "content.thread";
@@ -17961,6 +17966,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             q?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
+                            sort?: "newest" | "oldest";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -17968,6 +17974,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         headers: unknown;
                         response: {
                             200: {
+                                sort?: "newest" | "oldest";
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -18099,6 +18106,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             id: string;
                         };
                         query: {
+                            sort?: "newest" | "oldest";
                             kind?: "all" | "discussion" | "question" | "quotation" | "review";
                             cursor?: string;
                             limit?: string;
@@ -41439,6 +41447,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             accountId: string;
                         };
                         query: {
+                            order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
                             kind?: "discussion" | "review";
@@ -41448,6 +41457,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         response: {
                             200: {
                                 actionSelection?: {
+                                    order?: "oldest";
                                     proof: string;
                                     references: ({
                                         type: "content.thread";
@@ -41554,6 +41564,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             accountId: string;
                         };
                         query: {
+                            order?: "newest" | "oldest";
                             realmId?: string;
                             cursor?: string;
                             limit?: string;
@@ -41562,6 +41573,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         response: {
                             200: {
                                 actionSelection?: {
+                                    order?: "oldest";
                                     proof: string;
                                     references: ({
                                         type: "content.thread";
@@ -41664,6 +41676,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                 "contribution-actions": {
                     post: {
                         body: {
+                            order?: "oldest";
                             proof: string;
                             references: ({
                                 type: "content.thread";
@@ -41862,6 +41875,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             q?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
+                            sort?: "newest" | "oldest";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -41869,6 +41883,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         headers: unknown;
                         response: {
                             200: {
+                                sort?: "newest" | "oldest";
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -42000,6 +42015,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             id: string;
                         };
                         query: {
+                            sort?: "newest" | "oldest";
                             kind?: "all" | "discussion" | "question" | "quotation" | "review";
                             cursor?: string;
                             limit?: string;

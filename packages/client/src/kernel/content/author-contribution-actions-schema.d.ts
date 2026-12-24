@@ -1,5 +1,6 @@
 import type { Static } from 'typebox';
 export declare const AuthorContributionSelectionSchema: import("typebox").TObject<{
+    order: import("typebox").TOptional<import("typebox").TLiteral<"oldest">>;
     proof: import("typebox").TString;
     references: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
         type: import("typebox").TLiteral<"content.thread">;
@@ -16,6 +17,7 @@ export declare const AuthorContributionSelectionSchema: import("typebox").TObjec
     }>]>>;
 }>;
 export declare const AuthorContributionActionsInputSchema: import("typebox").TObject<{
+    order: import("typebox").TOptional<import("typebox").TLiteral<"oldest">>;
     proof: import("typebox").TString;
     references: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
         type: import("typebox").TLiteral<"content.thread">;
