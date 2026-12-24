@@ -5,6 +5,23 @@ Assign one [complete journey](delivery.md#parallel-ownership) at a time. Start w
 [product scope](../scope.md), owner document and current source. Follow a problem across the host,
 shared controls, data contract and examples as far as its cause. Preserve current access boundaries.
 
+## Goal of continuous review
+
+Make REZICS easy to use across its products. A person arriving on a page should recognize the subject,
+understand the next action and its consequences, see the result and be able to continue or return without
+losing their place. Use the draw to discover overlooked problems, then follow each problem beyond the sample.
+
+- Open the actual populated interface at phone and desktop widths. Read it before studying the component
+  names. Notice what competes for attention, what looks actionable, what is missing and what happens to
+  ordinary content when names repeat or lists grow.
+- Walk the user's task. Put options such as audience at the moment they change an action. Keep a visible
+  route to anything a shortcut can do. Supply missing capabilities where the task calls for them.
+- Group findings by shared cause and assign [independent journeys](delivery.md#parallel-ownership)
+  in parallel. Keep one owner responsible for the combined result across screens and components.
+- Revisit the improved task in context, including a case that could overturn the design. Check the result
+  in a second affected use when changing a shared behavior. Retain representative stories people can use.
+  Carry unresolved problems forward and prioritize them alongside unsampled areas and maintainer feedback.
+
 ## Find the next journey
 
 ### Draw a batch from deployed Storybook
