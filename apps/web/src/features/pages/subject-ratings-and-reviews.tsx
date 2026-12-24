@@ -121,24 +121,22 @@ export function SubjectRatingsAndReviews({
   const page = useContext(OverviewContext);
   const realm = page?.realm;
   return (
-    <div data-slot="subject-ratings-and-reviews" className="min-w-0 space-y-9 empty:hidden sm:space-y-11">
+    <div data-slot="subject-ratings-and-reviews" className="min-w-0 space-y-6 empty:hidden sm:space-y-8">
       <RatingInvitation locale={locale} author={author} invitation={invitation} />
       {domain && domain !== 'book' && (
-        <NativeDisclosure label={m.work_rating_explore({}, { locale: locale as never })}>
-          <WorkRatingSourcesProvider subjectId={subjectId} locale={locale} domain={domain} realm={realm}>
-            <RatingControlContext value={null}>
-              <WorkRatings
-                anchor="work-rating-sources"
-                key={JSON.stringify([subjectId, realm, locale])}
-                subjectId={subjectId}
-                domain={domain}
-                locale={locale}
-                realm={realm}
-                reviewsHref={page?.reviewsHref}
-              />
-            </RatingControlContext>
-          </WorkRatingSourcesProvider>
-        </NativeDisclosure>
+        <WorkRatingSourcesProvider subjectId={subjectId} locale={locale} domain={domain} realm={realm}>
+          <RatingControlContext value={null}>
+            <WorkRatings
+              anchor="work-rating-sources"
+              key={JSON.stringify([subjectId, realm, locale])}
+              subjectId={subjectId}
+              domain={domain}
+              locale={locale}
+              realm={realm}
+              reviewsHref={page?.reviewsHref}
+            />
+          </RatingControlContext>
+        </WorkRatingSourcesProvider>
       )}
       {domain === 'book' && <BookFriendsFollowing subjectId={subjectId} />}
       {children}

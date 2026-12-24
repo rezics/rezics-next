@@ -257,7 +257,7 @@ export const CreditsAndReviewActions: Story = {
     );
     const buckets = within(distribution).getAllByRole('listitem');
     await expect(buckets).toHaveLength(5);
-    for (const [index, count] of [380, 346, 131, 47, 18].entries())
+    for (const [index, count] of [18, 47, 131, 346, 380].entries())
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
   },
 };

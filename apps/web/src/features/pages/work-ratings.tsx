@@ -136,7 +136,7 @@ export function WorkRatings({
       headingId="work-ratings-title"
       title={m.subject_ratings({}, options)}
       headingClassName="leading-tight sm:text-3xl"
-      className="@container/ratings flex scroll-mt-24 flex-col gap-5 space-y-0 border-t border-border pt-7 sm:gap-6 sm:pt-9"
+      className="@container/ratings flex scroll-mt-24 flex-col gap-3 space-y-0 border-t border-border pt-5"
       action={
         reviewsHref && (
           <a
@@ -186,10 +186,10 @@ export function WorkRatings({
           data-source={active.key}
           className="flex min-w-0 flex-col gap-3"
         >
-          <div className="flex w-full max-w-3xl min-w-0 flex-col gap-5">
+          <div className="flex w-full max-w-3xl min-w-0 flex-wrap items-center gap-x-8 gap-y-2">
             <div
               key={active.key}
-              className="flex min-w-0 flex-col items-start gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+              className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @xl/ratings:max-w-60 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
             >
               {chosen && chosen.id === press?.id && (
                 <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
@@ -206,7 +206,7 @@ export function WorkRatings({
                 <h3 className="text-sm font-semibold">{caption}</h3>
               )}
               {(mean !== undefined || count !== undefined) && (
-                <div className="flex max-w-full flex-wrap items-baseline gap-x-4 gap-y-1">
+                <div className="flex max-w-full flex-col gap-1">
                   {mean !== undefined && (
                     <div
                       data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}
@@ -220,7 +220,7 @@ export function WorkRatings({
                         aria-hidden="true"
                         className="size-7 shrink-0 self-center fill-current text-brand sm:size-8"
                       />
-                      <strong className="text-5xl leading-none font-semibold tracking-tight tabular-nums sm:text-6xl">
+                      <strong className="text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-5xl">
                         {number.format(mean)}
                       </strong>
                       <span className="text-lg text-muted-foreground">/ {number.format(maximum)}</span>
