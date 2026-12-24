@@ -6,6 +6,7 @@ import {
   type CompositionDocument,
   type PageContinuation,
   type SubjectThreadSort,
+  type SubjectReviewQuery,
 } from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
 import type { SubjectPageData } from '../../features/pages/subject';
@@ -320,7 +321,7 @@ function communityPageThread(kind: CommunityKind, later: boolean) {
 /** The shared page renderer receives the same existing story DTOs through composition leaves. */
 const composedPage: FakeRoute['story'] = async ({ request }) => {
   const input = (await request.clone().json()) as {
-    target?: { subject?: string; realm?: string; sort?: SubjectThreadSort };
+    target?: { subject?: string; realm?: string; sort?: SubjectThreadSort; reviewQuery?: SubjectReviewQuery };
     continuation?: PageContinuation;
   };
   if (!isCommunityPageTarget(input.target) || subjectSourcesPage(input)) return;
@@ -331,6 +332,7 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   const plan = planReads(platformRegistry, page.document as CompositionDocument, {
     subject: communitySubject.id,
     ...(input.target?.sort ? { sort: input.target.sort } : {}),
+    ...(input.target?.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
     ...(input.continuation ? { continuation: input.continuation } : {}),
   });
   const selected = input.continuation ? plan.nodes[input.continuation.node] : undefined;
@@ -342,18 +344,29 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
     ) {
       page.reads[key] = { status: 204, body: {} };
     } else if (read.kind === 'subjectThreads') {
+      const { matchingBookReviews } = await import('./book-review-fixtures');
+      const rows = matchingBookReviews(
+        [communityPageThread(read.threadKind, false), communityPageThread(read.threadKind, true)],
+        read.reviewQuery,
+        read.sort,
+      );
+      const continuation =
+        communityContinuation(read.sort) +
+        (read.reviewQuery ? ':' + encodeURIComponent(JSON.stringify(read.reviewQuery)) : '');
+      const offset = read.cursor ? 1 : 0;
       page.reads[key] =
-        read.cursor && read.cursor !== communityContinuation(read.sort)
+        read.cursor && read.cursor !== continuation
           ? { status: 400, body: { code: 'invalid_cursor' } }
           : {
               status: 200,
               body: {
                 ...(read.sort ? { sort: read.sort } : {}),
+                ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
                 ...communityThreadPage(
                   read.threadKind,
                   communitySubject,
-                  [communityPageThread(read.threadKind, read.sort === 'newest' ? !read.cursor : !!read.cursor)],
-                  read.cursor ? null : communityContinuation(read.sort),
+                  rows.slice(offset, offset + 1),
+                  rows.length > offset + 1 ? continuation : null,
                   read.place,
                   communityCurrentEntry(
                     read.threadKind,

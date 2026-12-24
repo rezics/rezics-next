@@ -548,7 +548,7 @@ export function SubjectViewPage({
     !credits && visibleStreams.length === 1 && !bookContents && !gameContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
-    <div className="flex w-full min-w-0 flex-col gap-8">
+    <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' ? 'gap-4' : 'gap-8')}>
       {frame}
       {!catalogueDetail && !credits && (
         <SubjectStreamDirectory

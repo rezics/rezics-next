@@ -267,7 +267,7 @@ export function SubjectReviewRow({
           now={now}
           showTime={false}
           locale={locale}
-          className="flex-[1_1_9rem] @min-[38rem]/review:w-full @min-[38rem]/review:flex-auto @min-[38rem]/review:flex-col @min-[38rem]/review:items-start [&_[data-slot=avatar]]:size-11"
+          className="flex-[1_1_12rem] @min-[38rem]/review:w-full @min-[38rem]/review:flex-auto @min-[38rem]/review:flex-col @min-[38rem]/review:items-start [&_[data-slot=avatar]]:size-11"
         >
           {stats.length > 0 && (
             <span data-slot="subject-review-profile-stats" className="block break-words text-xs">

@@ -252,7 +252,6 @@ function useReviewRatingSources() {
 
 type ReviewRatingsProps = {
   locale: string;
-  reviewTotal: number | undefined;
   starFilter: BookReviewStarFilter;
 };
 
@@ -264,15 +263,7 @@ type ReviewRatingSourcesProps = ReviewRatingsProps & {
   overviewHref?: string | undefined;
 };
 
-function ReviewRatings({
-  subjectId,
-  locale,
-  reviewTotal,
-  starFilter,
-  sources,
-  retryPage,
-  overviewHref,
-}: ReviewRatingSourcesProps) {
+function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, overviewHref }: ReviewRatingSourcesProps) {
   const domain = useContext(ReadingDomainContext);
   const retryOverview = useContext(RatingsRecoveryContext);
   if (overviewHref && domain && domain !== 'book') return null;
@@ -342,11 +333,6 @@ function ReviewRatings({
         <BookRatingAverage single mean={headline.mean} locale={locale} />
         <p className="text-xs wrap-anywhere text-muted-foreground tabular-nums sm:text-sm">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}
-          {reviewTotal !== undefined && (
-            <span className="block">
-              {m.subject_review_profile_reviews({ count: number.format(reviewTotal) }, options)}
-            </span>
-          )}
         </p>
       </div>
       {question && status('global', distribution)}
@@ -473,7 +459,7 @@ type ReviewSearchProps = {
   question?: Pick<RatingQuestion, 'id' | 'label'> | undefined;
   locale: string;
   paged: boolean;
-  reviewTotal: number | undefined;
+  orderControl: ReactNode;
   sources: ReviewRatingSourcesProps['sources'];
   retryPage?: (source: ReviewRatingSource) => void;
 };
@@ -492,7 +478,7 @@ function ReviewControls(props: ReviewSearchProps) {
   return <ReviewSearch {...props} />;
 }
 
-function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sources, retryPage }: ReviewSearchProps) {
+function ReviewSearch({ href, request, question, locale, paged, orderControl, sources, retryPage }: ReviewSearchProps) {
   const router = useRouter({ warn: false });
   const base = new URL(href, 'https://rezics.invalid');
   const params = new URLSearchParams();
@@ -538,7 +524,6 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
   };
   const ratingProps: ReviewRatingsProps = {
     locale,
-    reviewTotal: active ? undefined : reviewTotal,
     starFilter: {
       selected: active?.stars,
       href: (stars) => (stars === active?.stars ? queryHref(clearStars) : starHref(stars)),
@@ -580,7 +565,7 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
   return (
     <>
       {ratings}
-      <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
+      <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-x-3 gap-y-1">
         {!inHeader && (
           <form
             role="search"
@@ -622,6 +607,7 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
             )}
           </form>
         )}
+        {orderControl}
         {request && (
           <details className="min-w-0 max-w-full" onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
             <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'ui-control cursor-pointer')}>
@@ -860,7 +846,6 @@ export function SubjectCommunityRegion({
     subjectReviews && region.state === 'ready' && !region.request?.cursor
       ? communityWindowCount(threads.length, next, region.reviewTotal)
       : undefined;
-  const knownReviewTotal = total?.relation === 'exact' ? total.value : undefined;
   const count = threads.length > 0 ? total : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
@@ -907,6 +892,20 @@ export function SubjectCommunityRegion({
   };
   // Global Discussion opens the separate all-place feed.
   const sortable = region.request && (review || board || href.includes('realm='));
+  const orderBesideFilters = subjectReviews && paged && region.state === 'ready';
+  const orderControl = sortable && (
+    <SortSelector label={`${title} · ${m.library_sort_by({}, options)}`} current={labels[order]}>
+      {(['active', 'newest', 'oldest'] as const).map((sort) => (
+        <SortOption
+          key={sort}
+          selected={order === sort}
+          link={<a href={links.ordered(sort)} onClick={(event) => followReviewLink(router, !paged, event)} />}
+        >
+          {labels[sort]}
+        </SortOption>
+      ))}
+    </SortSelector>
+  );
   const retryHref = links.retry;
   const nextHref = links.next;
   const occurrences = new Map<string, number>();
@@ -925,7 +924,11 @@ export function SubjectCommunityRegion({
       data-state={state}
       aria-labelledby={`${id}-title`}
       aria-busy={(updatingReading && subjectReviews) || retainPublicRows || undefined}
-      className={cn('min-w-0', subjectReviews && 'scroll-mt-44', review ? 'space-y-5' : 'space-y-4')}
+      className={cn(
+        'min-w-0',
+        subjectReviews && 'scroll-mt-44',
+        review && paged ? 'space-y-2 sm:space-y-3' : review ? 'space-y-5' : 'space-y-4',
+      )}
       onClickCapture={(event) => {
         // A queued private command cannot outlive its observation; public body links remain usable.
         const target = event.target;
@@ -958,19 +961,7 @@ export function SubjectCommunityRegion({
               link={CommunityDirectoryLink}
             />
           </StreamHeading>
-          {sortable && (
-            <SortSelector label={`${title} · ${m.library_sort_by({}, options)}`} current={labels[order]}>
-              {(['active', 'newest', 'oldest'] as const).map((sort) => (
-                <SortOption
-                  key={sort}
-                  selected={order === sort}
-                  link={<a href={links.ordered(sort)} onClick={(event) => followReviewLink(router, !paged, event)} />}
-                >
-                  {labels[sort]}
-                </SortOption>
-              ))}
-            </SortSelector>
-          )}
+          {!orderBesideFilters && orderControl}
         </div>
         {paged && invitation}
         {!paged && !review && questionsHref && region.state === 'ready' && (
@@ -995,7 +986,7 @@ export function SubjectCommunityRegion({
           question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
           locale={locale}
           paged={paged}
-          reviewTotal={knownReviewTotal}
+          orderControl={orderBesideFilters ? orderControl : null}
           sources={ratingSources}
         />
       )}
