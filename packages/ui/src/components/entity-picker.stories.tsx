@@ -1,10 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { act, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { act, useRef, useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { coverSrc, coverSummary } from '../stories/media-fixtures.ts';
 import { settled, withSurface } from '../stories/support.tsx';
 import { focusForTyping } from '../test/focus.ts';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from './entity-picker.tsx';
+import {
+  EntityPicker,
+  type EntityPickerProps,
+  type EntityPickerSearch,
+  type EntityPickerSubject,
+} from './entity-picker.tsx';
 
 const subject = (id: string, title: string, typeLabel: string, year: number | undefined, cover = true) =>
   ({
@@ -185,6 +191,7 @@ const choose = async (name: RegExp | string) => {
 };
 
 export const SearchAsYouType: Story = {
+  name: 'Subject search as you type',
   args: { search: fakeSearch({ spy: typed }), debounce: 600 },
   async play({ canvasElement }) {
     typed.mockClear();
@@ -244,7 +251,55 @@ export const StaleSearchIsCancelled: Story = {
   },
 };
 
+function KeyboardSelection(args: EntityPickerProps) {
+  const [selection, setSelection] = useState<EntityPickerSubject[]>([]);
+  const container = useRef<HTMLDivElement>(null);
+  const current = selection[0];
+  function change(next: EntityPickerSubject[]) {
+    setSelection(next);
+    args.onValueChange?.(next);
+  }
+  return (
+    <div ref={container} className="grid gap-4">
+      <div className="flex items-center justify-between gap-3 border-b pb-4">
+        <output className="grid gap-1 text-sm">
+          <span className="text-muted-foreground">Selected subject</span>
+          {current ? (
+            <>
+              <strong>{current.title}</strong>
+              <span>
+                {current.typeLabel} · {current.year}
+              </span>
+            </>
+          ) : (
+            'None'
+          )}
+        </output>
+        {current && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={args.disabled}
+            onClick={() => {
+              change([]);
+              container.current?.querySelector('input')?.focus();
+            }}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Search for “three” to compare titles. Use ↑ and ↓ to move, Enter to select or Esc to close the list.
+      </p>
+      <EntityPicker {...args} multiple={false} preserveSelectionOnSearch value={selection} onValueChange={change} />
+    </div>
+  );
+}
+
 export const SelectWithKeyboard: Story = {
+  name: 'Select subject by keyboard',
+  render: (args) => <KeyboardSelection {...args} />,
   args: { onValueChange: fn() },
   async play({ canvasElement, args }) {
     const input = within(canvasElement).getByRole('combobox', { name: 'Subject' });
@@ -295,7 +350,8 @@ export const NothingMatches: Story = {
 
 const offline = { value: true };
 export const SearchFailed: Story = {
-  args: { search: fakeSearch({ offline }), multiple: true, defaultValue: odd.slice(0, 1) },
+  name: 'Retry a failed subject search',
+  args: { search: fakeSearch({ offline }) },
   async play({ canvasElement }) {
     offline.value = true;
     const input = within(canvasElement).getByRole('combobox', { name: 'Subject' });
@@ -309,7 +365,19 @@ export const SearchFailed: Story = {
     await userEvent.tab({ shift: true });
     await expect(input).toHaveFocus();
     await userEvent.tab();
+    await expect(retry).toHaveFocus();
     offline.value = false;
+  },
+};
+
+export const KeyboardRetry: Story = {
+  ...SearchFailed,
+  args: { ...SearchFailed.args, multiple: true, defaultValue: odd.slice(0, 1) },
+  name: 'Keyboard retry restores focus',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  async play(context) {
+    await SearchFailed.play!(context);
+    const input = within(context.canvasElement).getByRole('combobox', { name: 'Subject' });
     await userEvent.keyboard('{Enter}');
     await enabled(/The Three-Body Problem/);
     await expect(input).toHaveFocus();
@@ -318,6 +386,7 @@ export const SearchFailed: Story = {
 };
 
 export const NeverShowsAnId: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   args: { multiple: true },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);

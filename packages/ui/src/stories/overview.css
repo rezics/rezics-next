@@ -1,0 +1,26 @@
+.ui-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 24px;
+  margin-block: 24px;
+}
+
+.ui-examples section {
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding-top: 12px;
+}
+
+.ui-examples section h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.ui-examples section a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  color: color-mix(in srgb, #0074ce 80%, currentColor);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

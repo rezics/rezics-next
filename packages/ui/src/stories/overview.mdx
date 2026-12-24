@@ -1,34 +1,65 @@
+import './overview.css';
 import { Meta } from '@storybook/addon-docs/blocks';
 
 <Meta title="Overview" />
 
 # UI Library
 
-Find shared controls under Actions, Forms, Navigation and Overlays. Data Display, Feedback, Media and Layout
-cover shared presentation. Editor contains the writing, reading and preferences examples.
+Compare sizes and colors in <a href="./?path=/story/design-foundations-overview--foundations" target="_blank" rel="noopener">Design Foundations</a> or try a task below.
+Examples open in a new tab. Close it to return here.
 
-The links below open the standalone UI Library in a new tab so you can keep your place in the composed catalogue.
+<nav className="ui-examples" aria-label="UI Library examples">
+  <section>
+    <h3>Forms</h3>
+    <a href="./?path=/story/forms-entity-picker--search-as-you-type" target="_blank" rel="noopener">Search for a subject</a>
+    <a href="./?path=/story/forms-entity-picker--select-with-keyboard" target="_blank" rel="noopener">Select by keyboard</a>
+    <a href="./?path=/story/forms-entity-picker--long-titles-and-missing-data" target="_blank" rel="noopener">Long titles and missing covers</a>
+  </section>
+  <section>
+    <h3>Data Display</h3>
+    <a href="./?path=/docs/data-display-list-presentation--docs" target="_blank" rel="noopener">Choose a list layout</a>
+    <a href="./?path=/story/data-display-shelves-table-columns--reorder-and-show" target="_blank" rel="noopener">Reorder shelf columns</a>
+  </section>
+  <section>
+    <h3>Actions</h3>
+    <a href="./?path=/story/actions-button--variants" target="_blank" rel="noopener">Compare button variants</a>
+    <a href="./?path=/docs/actions-button--docs" target="_blank" rel="noopener">Read Button Docs</a>
+    <a href="./?path=/story/actions-reactions--failed-change-rolls-back" target="_blank" rel="noopener">See a failed reaction roll back</a>
+  </section>
+  <section>
+    <h3>Navigation</h3>
+    <a href="./?path=/story/navigation-tabs--keyboard" target="_blank" rel="noopener">Switch tabs by keyboard</a>
+  </section>
+  <section>
+    <h3>Overlays</h3>
+    <a href="./?path=/story/overlays-sheet--long-form-scroll" target="_blank" rel="noopener">Scroll a long form in a sheet</a>
+  </section>
+  <section>
+    <h3>Feedback</h3>
+    <a href="./?path=/story/feedback-undo-toast--replacement-and-undo" target="_blank" rel="noopener">Undo a deletion</a>
+  </section>
+  <section>
+    <h3>Media</h3>
+    <a href="./?path=/story/media-cover--image-fails" target="_blank" rel="noopener">See a cover fallback</a>
+  </section>
+  <section>
+    <h3>Layout</h3>
+    <a href="./?path=/story/layout-inline-disclosure--reading-preview" target="_blank" rel="noopener">Expand a reading preview</a>
+  </section>
+  <section>
+    <h3>Editor</h3>
+    <a href="./?path=/story/editor-overview--catalogue" target="_blank" rel="noopener">Browse the Editor catalogue</a>
+  </section>
+</nav>
 
-- Start with <a href="./?path=/story/design-foundations-overview--foundations" target="_blank" rel="noopener">Design Foundations</a>.
-  Compare live control sizes, try the Inbox filters and switch **Theme** to see how Neutral colors pair.
-- Open <a href="./?path=/docs/actions-button--docs" target="_blank" rel="noopener">Button Docs</a> for the shared button API
-  and use **Show code** beside an example to see its source. Open
-  <a href="./?path=/story/actions-button--variants" target="_blank" rel="noopener">Button Variants</a> for a side-by-side
-  comparison.
-- Read <a href="./?path=/docs/data-display-list-presentation--docs" target="_blank" rel="noopener">List Presentation</a>
-  to choose a list row, result row or shelf layout.
-- Browse the <a href="./?path=/story/editor-overview--catalogue" target="_blank" rel="noopener">Editor catalogue</a> for
-  writing, reading and preferences examples.
+## Find and share an example
 
-```tsx
-import { Button } from '@rezics/ui/shadcn/button';
-
-<Button variant="outline">Add to shelf</Button>;
-```
+In **Find components**, try “subject” or “shelf”. On a phone, open the bottom left menu first.
+Open **Docs** under a component and choose **Show code** beside an example to see its source.
 
 Use **Controls** for editable args and **Actions** for events reported by the selected story. Use **Interactions**
 to inspect the steps in a story with a play function and **Accessibility** to inspect automated findings.
-Search by feature or story name. Open **Tag filters** to focus on an existing tag such as `interaction`.
+Open **Tag filters** to narrow the results.
 
 Choose **Phone 390** or **Desktop 1280**, then set **Locale** and **Theme**. Share the manager URL so the
 recipient opens the same example with the same toolbar globals. Include steps for any edits made inside the story.
