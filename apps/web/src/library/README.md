@@ -300,8 +300,10 @@ On the unfiltered first page show compact saved chapter and active session rows 
 Place the two independent sources beside each other on wide screens and stack them on phones. A failure
 keeps its own message and retry beside the affected source while the shelf remains usable. Keep summary counts
 with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered
-and later pages lead with their requested shelf and keep active works below it. Layout and column changes
-retain the installed page, cursor and selection. Shared shelf primitives keep their existing interfaces.
+and later pages lead with their requested shelf and keep active works below it. The Library route declares
+only layout, size and columns as display choices for reading continuity. Switching these keeps the installed
+page, cursor and selection mounted while navigation settles. Reader, admission and population checks remain
+with their current owners. Shared shelf primitives keep their existing interfaces.
 A shelf row omits absent progress, unknown type and missing personal scores. Keep a real zero on the same
 numeric scale as the Book page. A supplied progress session without a unit label keeps its exact amount,
 identifies unavailable unit meaning and omits the visual share.
