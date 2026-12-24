@@ -9,6 +9,7 @@ import {
 } from './recipe-current-visit';
 import { locales } from '../../paraglide/runtime.js';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { RecipeVisitNotice } from './recipe-current-visit-view';
@@ -58,6 +59,7 @@ import { CreateAuthorityStatus } from './identity-intake-view';
 import {
   recipeDraft,
   recipeEvidence,
+  recipeEvidenceGroup,
   recipePropertyCompatible,
   recipeTarget,
   type RecipeCommand,
@@ -340,7 +342,8 @@ function RecipeEditorLive({
   const pendingUncertain = useRef(false);
   const running = useRef(false);
   const readFocus = useRef<{ epoch: number; active: () => boolean } | undefined>(undefined);
-  const readingHeading = useRef<HTMLHeadingElement>(null);
+  const readingHeader = useRef<HTMLDivElement>(null);
+  const readingTarget = () => readingHeader.current?.querySelector<HTMLElement>('h1 a, h1[tabindex]');
   const emptyReading = useRef<HTMLParagraphElement>(null);
   const unavailableReading = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -356,7 +359,7 @@ function RecipeEditorLive({
       : read
         ? read.fields.length === 0
           ? emptyReading.current
-          : readingHeading.current
+          : readingTarget()
         : null;
     if (!target?.isConnected) return;
     readFocus.current = undefined;
@@ -365,7 +368,7 @@ function RecipeEditorLive({
   const occurrenceFocus = useRef({ pending: !!visit?.occurrence, cancelled: false });
   useLayoutEffect(() => {
     if (!occurrenceFocus.current.pending) return;
-    const document = readingHeading.current?.ownerDocument;
+    const document = readingHeader.current?.ownerDocument;
     if (!document) return;
     const cancel = () => {
       occurrenceFocus.current.cancelled = true;
@@ -395,7 +398,7 @@ function RecipeEditorLive({
       ? workspace.current?.querySelector<HTMLElement>(
           `[data-recipe-current-statement="${selectedOccurrence!.statement}"]`,
         )
-      : readingHeading.current;
+      : readingTarget();
     target?.focus();
   }, [read, occurrenceAvailable, selectedOccurrence, lifetime]);
   const locked = busy || !!pending.current || failure?.refreshDefinitions === true;
@@ -834,40 +837,45 @@ function RecipeEditorLive({
           locale,
         )
       : undefined;
+  const contextLabel =
+    context === candidateContext ? m.recipe_visit_context_global({}, o) : m.recipe_visit_context_selected({}, o);
   const Workspace = id ? 'div' : 'form';
   return (
     <article className="mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-8 [overflow-wrap:anywhere] sm:px-6">
-      <header className="min-w-0 space-y-4 border-b border-border pb-5">
-        <div className="max-w-prose space-y-2">
-          <PageHeading ref={readingHeading} tabIndex={-1}>
-            {id ? (
-              <>
-                <span className="block text-lg font-semibold tracking-normal">{m.recipe_edit({}, o)}</span>
-                {read?.public && (
-                  <span
-                    className="mt-1 block font-serif leading-tight"
-                    lang={pickText(read.public.subject.labels, locale).lang ?? undefined}
-                  >
-                    {pickText(read.public.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
-                  </span>
-                )}
-              </>
-            ) : (
-              m.recipe_title({}, o)
+      <div ref={readingHeader} className="min-w-0 space-y-2 border-b border-border pb-3">
+        {id && read && releasedRecipe && currentHref ? (
+          <WorkIdentity
+            heading="h1"
+            subject={releasedRecipe.subject}
+            release={read.release}
+            locale={locale}
+            href={currentHref}
+            name={m.recipe_edit({}, o)}
+            actions={<span>{contextLabel}</span>}
+            help={<p>{m.recipe_review_intro({}, o)}</p>}
+          >
+            {currentFields.length > 0 && (
+              <WorkSections
+                compact
+                title={m.recipe_edit({}, o)}
+                locale={locale}
+                sections={[
+                  { id: termsId + '-current', label: m.recipe_review_current({}, o) },
+                  { id: termsId + '-proposed', label: m.recipe_review_statement({}, o) },
+                ]}
+              />
             )}
-          </PageHeading>
-          {id && (
-            <p>
-              {context === candidateContext
-                ? m.recipe_visit_context_global({}, o)
-                : m.recipe_visit_context_selected({}, o)}
-            </p>
-          )}
-        </div>
-        {id && currentHref && (
-          <a className={`${recipeActionClassName} inline-flex items-center underline`} href={currentHref}>
-            {draftRead ? m.candidate_view_public({}, o) : m.recipe_visit_return({}, o)}
-          </a>
+          </WorkIdentity>
+        ) : (
+          <>
+            <PageHeading tabIndex={-1}>{id ? m.recipe_edit({}, o) : m.recipe_title({}, o)}</PageHeading>
+            {id && <p>{contextLabel}</p>}
+            {id && currentHref && (
+              <a className={`${recipeActionClassName} inline-flex items-center underline`} href={currentHref}>
+                {draftRead ? m.candidate_view_public({}, o) : m.recipe_visit_return({}, o)}
+              </a>
+            )}
+          </>
         )}
         {returnedRow && (
           <div className="space-y-2" data-recipe-current-return="">
@@ -879,18 +887,11 @@ function RecipeEditorLive({
                 {m.recipe_visit_return({}, o)}
               </a>
             ) : (
-              <>
-                <p role="status">{m.recipe_return_unsupported({}, o)}</p>
-                {currentHref && (
-                  <a className={`${recipeActionClassName} inline-flex items-center underline`} href={currentHref}>
-                    {m.candidate_view_public({}, o)}
-                  </a>
-                )}
-              </>
+              <p role="status">{m.recipe_return_unsupported({}, o)}</p>
             )}
           </div>
         )}
-      </header>
+      </div>
       {!id && (
         <a
           className={buttonVariants({ variant: 'outline', className: recipeActionClassName })}
@@ -1127,14 +1128,6 @@ function RecipeEditorLive({
             )}
             {id && read && releasedRecipe && currentFields.length > 0 && (
               <section className="min-w-0 space-y-3" aria-label={m.recipe_review_current({}, o)}>
-                <WorkSections
-                  title={m.recipe_edit({}, o)}
-                  locale={locale}
-                  sections={[
-                    { id: termsId + '-current', label: m.recipe_review_current({}, o) },
-                    { id: termsId + '-proposed', label: m.recipe_review_statement({}, o) },
-                  ]}
-                />
                 <ContentItemHeading
                   id={termsId + '-current'}
                   tabIndex={-1}
@@ -1673,6 +1666,7 @@ function RecipeFieldLive({
   const [busy, setBusy] = useState(false);
   const result = row.result;
   const [reviewing, setReviewing] = useState(false);
+  const [focusReference, setFocusReference] = useState<{ index: number; nonce: number }>();
   const [statementReview, setStatementReview] = useState<string>();
   const statementReviewFingerprint = JSON.stringify([row.statement, row.original === true, readEpoch]);
   const statementReviewCurrent = statementReview === statementReviewFingerprint;
@@ -1863,6 +1857,7 @@ function RecipeFieldLive({
           <StatementFields
             creation={!row.source}
             localDraft
+            focusReference={focusReference}
             stablePartAddresses
             heading="h4"
             draft={row.statement}
@@ -2068,7 +2063,7 @@ function RecipeFieldLive({
             </Field>
           )}
         </fieldset>
-        {reviewRequired && (
+        {reviewRequired && !result?.ok && (
           <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3">
             {m.catalogue_create_invalid_field({}, o)}
           </p>
@@ -2148,9 +2143,21 @@ function RecipeFieldLive({
             }}
             locale={locale}
             stale={!statementReviewCurrent}
-            onJump={() => {
+            onJump={(_, reference) => {
               if (!lifetime.active()) return;
               setStatementReview(undefined);
+              if (reference !== undefined && editing.current.row === row && canEdit()) {
+                // The review omits empty scaffolds. Resolve against this row's live groups.
+                const groups = row.statement.references;
+                const group = groups.filter(recipeEvidenceGroup)[reference];
+                if (group) {
+                  setFocusReference((previous) => ({
+                    index: groups.indexOf(group),
+                    nonce: (previous?.nonce ?? 0) + 1,
+                  }));
+                  return;
+                }
+              }
               focusRecipeCorrection(section.current?.ownerDocument ?? document, `${fieldId}-heading`);
             }}
           />
@@ -2322,7 +2329,9 @@ function RecipeRouterDepartureGuard({ protect, pending }: { protect: boolean; pe
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="ui-control" ref={stayButton}>{m.thread_authoring_stay()}</AlertDialogCancel>
+          <AlertDialogCancel className="ui-control" ref={stayButton}>
+            {m.thread_authoring_stay()}
+          </AlertDialogCancel>
           <AlertDialogAction className="ui-control" variant="destructive" onClick={() => resolve(true)}>
             {m.thread_authoring_discard()}
           </AlertDialogAction>

@@ -604,7 +604,7 @@ const exerciseRecipeFamily: NonNullable<Story['play']> = async ({ canvasElement,
   const style = getComputedStyle(submit);
   await expect(style.outlineStyle !== 'none' || style.boxShadow !== 'none').toBe(true);
   await expect(fixture.calls).toHaveLength(calls); // Drafts, focus and association add zero reads.
-  const publicLink = correction.getByRole('link', { name: m.candidate_view_public() });
+  const publicLink = correction.getByRole('link', { name: 'Lentil soup' });
   await expect(publicLink).toHaveAttribute('href', `/${getLocale()}/subjects/${recipeId}/lentil-soup`);
   await target(publicLink, correctRegion);
   await expect(publicLink.querySelector('button, input, select, a')).toBeNull();

@@ -1,22 +1,31 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { getLocale } from '../../../paraglide/runtime';
 import { RecipeCurrentVisitReturn } from '../../../features/catalogue/recipe-current-visit-view';
-import type { RecipeCurrentReturnState } from '../../../features/catalogue/recipe-current-visit';
+import { recipeId } from '../../../kernel/fake/recipe-editor';
+import { candidateContext } from '../../../features/catalogue/candidate-context';
+import {
+  recipeCorrectionHref,
+  recipePublicSubjectHref,
+  type RecipeCurrentReturnState,
+} from '../../../features/catalogue/recipe-current-visit';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
 function RecipeReturnStory({ state }: { state: RecipeCurrentReturnState }) {
   const locale = getLocale();
+  const subject = { id: recipeId, label: 'Lentil soup' };
+  const context = candidateContext;
+  const address = recipePublicSubjectHref(subject, locale, { context })!;
   return (
-    <PatternStory path={`/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10/lentil-soup?recipeReturn=story`}>
+    <PatternStory path={address}>
       <AppShell>
         <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-          <h1 className="text-2xl font-semibold">Lentil soup</h1>
+          <h1 className="text-2xl font-semibold">{subject.label}</h1>
           <RecipeCurrentVisitReturn
             locale={locale}
-            address="/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10/lentil-soup?recipeReturn=story"
+            address={address}
             state={state}
-            restartHref="/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10/lentil-soup/recipe?context=0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10"
+            restartHref={recipeCorrectionHref(subject, locale, { context, returnHref: address })}
           />
         </main>
       </AppShell>
