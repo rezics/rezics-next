@@ -1,3 +1,4 @@
+import { publicPostText } from '../../../features/pages/document-excerpt';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
@@ -66,12 +67,30 @@ function directory(scenario: Scenario) {
         });
       }
       const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
-      const answered = searchParams.get('questionStatus') === 'answered';
-      const ordinary = blank ? [] : cursor ? second : rank ? hot : newest;
-      const threads = answered ? [otherAuthorsQuestionThread, questionThread] : ordinary;
+      const status = searchParams.get('questionStatus');
+      const query = searchParams.get('query')?.toLowerCase() ?? '';
+      const questionsOnly = searchParams.get('questionsOnly') === 'yes' || !!status;
+      const matches = (row: typeof questionThread) =>
+        ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
+      const ordinary = cursor ? second : rank ? hot : newest;
+      const rows =
+        status === 'answered'
+          ? [otherAuthorsQuestionThread, questionThread]
+          : status === 'no-public-replies'
+            ? [unansweredQuestionThread]
+            : status
+              ? []
+              : ordinary;
+      const threads = blank
+        ? []
+        : rows.filter(matches).flatMap((row) => {
+            if ([otherAuthorsQuestionThread, questionThread, unansweredQuestionThread].includes(row))
+              return [{ ...row, question: true }];
+            return questionsOnly ? [] : [row];
+          });
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: answered || blank || cursor ? [] : [conversationDiscussion],
+        pinnedThreads: questionsOnly || blank || cursor ? [] : [conversationDiscussion].filter(matches),
         threads,
         questions: threads.flatMap(({ id }) => {
           if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
@@ -79,7 +98,7 @@ function directory(scenario: Scenario) {
             return [{ threadId: id, status: 'answered' }];
           return [];
         }),
-        next: answered || scenario === 'empty' || cursor ? null : next,
+        next: status || scenario === 'empty' || cursor ? null : next,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
     }) as typeof fetch;

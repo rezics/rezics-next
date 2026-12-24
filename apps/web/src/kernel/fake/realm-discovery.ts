@@ -1,3 +1,4 @@
+import { publicPostText } from '../../features/pages/document-excerpt';
 import type { PublicationThreadsResponse, RealmThreadTagPage } from '@rezics/client';
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
@@ -139,12 +140,20 @@ export const routes: FakeRoute[] = [
       const hot = sort === 'hot';
       const cursor = params.get('cursor');
       if (cursor && !['sparse', 'older'].includes(cursor)) return expired;
-      const rows = hot
+      const ordered = hot
         ? interfaceRealmDiscussionThreads
         : sort === 'oldest'
           ? newestRealmDiscussions.toReversed()
           : newestRealmDiscussions;
+      const query = params.get('query')?.toLowerCase() ?? '';
+      const rows =
+        params.has('questionsOnly') || params.has('questionStatus')
+          ? []
+          : ordered.filter((row) =>
+              ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query),
+            );
       const page = {
+        ...(params.has('questionStatus') ? { questions: [] } : {}),
         placeId: interfaceRealmId,
         pinnedThreads: [],
         threads: cursor === 'sparse' ? [] : cursor === 'older' ? rows.slice(-1) : rows,

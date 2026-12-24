@@ -1133,6 +1133,7 @@
   "board_discussion_search_label": "Buscar en las publicaciones iniciales",
   "board_discussion_search_next": "Siguientes resultados",
   "board_discussion_search_restart_help": "Esta página ya no está disponible. Reinicia la misma búsqueda para ver los resultados actuales.",
+  "board_discussion_search_scope": "Tema",
   "board_discussion_search_sparse": "No hay coincidencias en esta página. Consulta la siguiente.",
   "board_feed_copy_close": "Cerrar",
   "board_feed_copy_failed": "No se pudo copiar el enlace. Selecciona y copia la dirección de la discusión que aparece abajo.",

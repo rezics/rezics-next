@@ -96,3 +96,25 @@ export const ExpiredHot: Story = {
     await expect(await canvas.findByRole('list', { name: m.rw_discover_all() })).toBeVisible();
   },
 };
+
+export const FindOpeningAndReturn: Story = {
+  tags: ['interaction'],
+  render: () => <PageStory visitor="Signed Out" path={path + '?sort=oldest'} onReady={capture} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const field = () => canvas.findByRole('searchbox', { name: m.board_discussion_search_label() });
+    const title = 'Reading The Little Prince again as an adult';
+    await userEvent.type(await field(), 'fox{Enter}');
+    await waitFor(() => expect(current!.router.state.location.search).toMatchObject({ query: 'fox', sort: 'oldest' }));
+    const match = await canvas.findByRole('link', { name: title });
+    await expect(canvas.queryByRole('link', { name: fourth.title })).toBeNull();
+    await userEvent.click(match);
+    await expect(await canvas.findByRole('heading', { level: 1, name: title })).toBeVisible();
+    current!.router.history.back();
+    await waitFor(() => expect(canvas.getByRole('link', { name: title })).toHaveFocus());
+    await expect(await field()).toHaveValue('fox');
+    await userEvent.click(canvas.getByRole('button', { name: m.header_search_clear() }));
+    await expect(await canvas.findByRole('link', { name: fourth.title })).toBeVisible();
+  },
+};

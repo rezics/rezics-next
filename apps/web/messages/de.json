@@ -1133,6 +1133,7 @@
   "board_discussion_search_label": "Eröffnungsbeiträge durchsuchen",
   "board_discussion_search_next": "Nächste Ergebnisse",
   "board_discussion_search_restart_help": "Diese Seite ist nicht mehr verfügbar. Starte dieselbe Suche erneut, um aktuelle Ergebnisse zu sehen.",
+  "board_discussion_search_scope": "Post",
   "board_discussion_search_sparse": "Auf dieser Seite gibt es keine Treffer. Sieh auf der nächsten Seite nach.",
   "board_feed_copy_close": "Schließen",
   "board_feed_copy_failed": "Der Link konnte nicht kopiert werden. Markiere und kopiere die Diskussionsadresse unten.",

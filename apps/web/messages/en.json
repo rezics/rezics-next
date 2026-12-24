@@ -1133,6 +1133,7 @@
   "board_discussion_search_label": "Search opening posts",
   "board_discussion_search_next": "Next results",
   "board_discussion_search_restart_help": "This page is no longer available. Restart the same search to see current results.",
+  "board_discussion_search_scope": "Posts",
   "board_discussion_search_sparse": "No matches on this page. Try the next page.",
   "board_feed_copy_close": "Close",
   "board_feed_copy_failed": "Could not copy the link. Select and copy the discussion URL below.",
