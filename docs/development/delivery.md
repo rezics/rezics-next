@@ -23,9 +23,9 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Parallel ownership
 
-Default to one owner per complete user outcome. Name the entry, the decision or action, the destination
-and what the user sees on return. Give that owner the affected callers, fixtures, stories, behavior checks
-and local guidance. Keep related work with that owner through integration. A narrow repair can stay small.
+Give one owner the user’s goal, the real constraints and a starting point. Distinguish requirements from
+design suggestions. Leave the owner room to discover a better approach as they follow the decision through
+its effect and return. They own affected callers, fixtures, stories and guidance through integration.
 
 - Split when another owner can finish a distinct outcome independently. Where several routes share a cause,
   assign the shared contract and its integration to one person. Agree on the interface before callers diverge.
