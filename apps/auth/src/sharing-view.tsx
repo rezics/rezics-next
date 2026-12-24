@@ -58,13 +58,17 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
           />
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">{t.about}</p>
-            <AuthNotice className="gap-2 p-4">
-              <p>{t.limits}</p>
-              <a href="/security#connections" className={authFocusClass + ' w-fit underline underline-offset-4'}>
+            <div className="grid gap-1 text-sm">
+              <p className="text-muted-foreground">{t.about}</p>{' '}
+              <a
+                href="/security#connections"
+                className={
+                  authFocusClass + ' inline-flex min-h-11 items-center w-fit underline sm:min-h-8 underline-offset-4'
+                }
+              >
                 {t.disconnect}
               </a>
-            </AuthNotice>
+            </div>
             {view.kind === 'loading' ? (
               <p role="status">{m.auth_inventory_loading()}</p>
             ) : view.kind === 'ready' ? (
@@ -105,6 +109,7 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
             ) : (
               <EmptyState role="alert" tone="attention" title={t[view.kind]} icon={<Share2 />} />
             )}
+            {!review ? <AuthNotice>{t.limits}</AuthNotice> : null}
           </>
         )}
       </AuthTask>
@@ -130,8 +135,10 @@ function Grant({
   const summary = useRef<HTMLHeadingElement>(null);
   const title = 'sharing-' + grant.client_id;
   useLayoutEffect(() => {
-    if (selected) summary.current?.focus();
-    else if (trigger.current) {
+    if (selected) {
+      summary.current?.focus();
+      summary.current?.scrollIntoView?.({ block: 'start' });
+    } else if (trigger.current) {
       trigger.current.focus();
       trigger.current = null;
     }
@@ -140,61 +147,64 @@ function Grant({
     <Item className="border-border p-4 sm:p-5" role="listitem" aria-labelledby={title}>
       <ItemContent className="min-w-0 gap-3">
         <div className="grid gap-1">
-          <h2 id={title}>
+          <h2 id={title} ref={summary} tabIndex={-1} className={authFocusClass + ' scroll-mt-8'}>
             <bdi dir="auto">{grant.name}</bdi>
           </h2>
-          <code dir="ltr" className="select-all text-xs text-muted-foreground">
-            {grant.client_id}
-          </code>
+          <div id={title + '-client'} className="text-sm text-muted-foreground">
+            {m.auth_owned_identifier()}{' '}
+            <code dir="ltr" className="block select-all text-xs text-foreground sm:inline">
+              {grant.client_id}
+            </code>
+          </div>
           <p className="text-sm">
             {t.until} <time dateTime={grant.expires_at}>{time.format(new Date(grant.expires_at))}</time>
           </p>
         </div>
-        <ul className="divide-y border-y">
-          {grant.claims.map((claim) => {
-            const Icon = claimIcons[claim];
-            return (
-              <li key={claim} className="grid items-center gap-2 py-3 sm:flex sm:justify-between sm:gap-4">
-                <span className="flex items-center gap-2 text-sm">
-                  <Icon aria-hidden="true" size={16} className="shrink-0" />
-                  {t[claim]}
-                </span>
-                {grant.claims.length > 1 ? (
-                  <AuthButton
-                    variant="outline"
-                    size="sm"
-                    aria-describedby={title}
-                    disabled={!!review}
-                    onClick={(event) => {
-                      trigger.current = event.currentTarget;
-                      select(grant, claim);
-                    }}
-                  >
-                    {stopLabels[claim]}
-                  </AuthButton>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-        <AuthButton
-          variant="outline"
-          aria-describedby={title}
-          className="sm:self-end"
-          disabled={!!review}
-          onClick={(event) => {
-            trigger.current = event.currentTarget;
-            select(grant);
-          }}
-        >
-          {t.stopAll}
-        </AuthButton>
+        <div hidden={selected}>
+          <ul className="divide-y border-y">
+            {grant.claims.map((claim) => {
+              const Icon = claimIcons[claim];
+              return (
+                <li key={claim} className="grid items-center gap-2 py-3 sm:flex sm:justify-between sm:gap-4">
+                  <span className="flex items-center gap-2 text-sm">
+                    <Icon aria-hidden="true" size={16} className="shrink-0" />
+                    {t[claim]}
+                  </span>
+                  {grant.claims.length > 1 ? (
+                    <AuthButton
+                      variant="outline"
+                      size="sm"
+                      aria-describedby={title + ' ' + title + '-client'}
+                      disabled={!!review}
+                      onClick={(event) => {
+                        trigger.current = event.currentTarget;
+                        select(grant, claim);
+                      }}
+                    >
+                      {stopLabels[claim]}
+                    </AuthButton>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <AuthButton
+            variant="outline"
+            aria-describedby={title + ' ' + title + '-client'}
+            className="mt-3 w-full sm:ms-auto sm:flex sm:w-fit"
+            disabled={!!review}
+            onClick={(event) => {
+              trigger.current = event.currentTarget;
+              select(grant);
+            }}
+          >
+            {t.stopAll}
+          </AuthButton>
+        </div>
         {selected && review ? (
           <AuthNotice className="gap-3">
-            <div>
-              <h3 ref={summary} tabIndex={-1} className="font-medium" aria-describedby={title}>
-                {m.auth_inventory_removed()}
-              </h3>
+            <div id={title + '-change'}>
+              <h3 className="font-semibold">{m.auth_inventory_removed()}</h3>
               {grant.claims
                 .filter((claim) => !review.retain.includes(claim))
                 .map((claim) => (
@@ -214,7 +224,7 @@ function Grant({
             </p>
             <p>{t.limits}</p>
             <AuthActions>
-              <AuthButton onClick={confirm} aria-describedby={title}>
+              <AuthButton onClick={confirm} aria-describedby={title + ' ' + title + '-client ' + title + '-change'}>
                 {t.confirm}
               </AuthButton>
               <AuthButton variant="outline" onClick={cancel}>

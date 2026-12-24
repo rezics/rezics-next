@@ -4,7 +4,7 @@ import type { SharingGrant, SharingTransport } from '../../../sharing-request';
 import { Sharing } from '../../../sharing-view';
 import { storyAccount } from '../../support/auth-story';
 
-type Scenario = 'grants' | 'empty' | 'stale';
+type Scenario = 'grants' | 'empty' | 'stale' | 'sameName';
 
 function exampleTransport(scenario: Scenario): SharingTransport {
   const expires_at = new Date(Date.now() + 300_000).toISOString();
@@ -28,6 +28,12 @@ function exampleTransport(scenario: Scenario): SharingTransport {
             revision: '77f07e02-9b7c-4795-9014-7ad39559de94',
           },
         ];
+  if (scenario === 'sameName') {
+    grants = grants.map((grant) => ({
+      ...grant,
+      name: 'IndependentBookshopAndLibraryMapForTheInternationalAssociationOfBookCollectors',
+    }));
+  }
   return async (request) => {
     if (request.action === 'list') return { ok: true, body: { account_id, grants, next: null } };
     const { client_id, revision, retain } = request;
@@ -62,3 +68,4 @@ export default {
 export const ManageSharing = { args: { scenario: 'grants' } };
 export const ExpiredAtConfirmation = { args: { scenario: 'stale' } };
 export const NoApprovals = { args: { scenario: 'empty' } };
+export const SameName = { args: { scenario: 'sameName' } };

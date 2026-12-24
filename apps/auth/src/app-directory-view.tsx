@@ -57,7 +57,7 @@ export function AppDirectory({ query = '', source = loadDirectory }: { query?: s
     );
   return (
     <AuthPage heading={t.heading}>
-      <div className="app-directory mt-2 grid gap-6">
+      <div className="app-directory mt-2 grid gap-4">
         <nav className="flex flex-wrap items-center gap-x-5 text-sm font-medium">
           <a href="/" className={navigationLink + ' me-auto'}>
             <ArrowLeft size={16} aria-hidden="true" />
@@ -72,9 +72,9 @@ export function AppDirectory({ query = '', source = loadDirectory }: { query?: s
             {m.auth_home_developers()}
           </a>
         </nav>
-        <div className="grid items-center gap-4 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
+        <div className="grid items-center gap-3 lg:grid-cols-[1.25fr_1fr] lg:gap-8">
           <p className="text-pretty leading-relaxed">{t.about}</p>
-          <AuthNotice className="flex items-start gap-3 p-4">
+          <AuthNotice className="flex items-start gap-2 p-3">
             <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
             <p>{t.visit}</p>
           </AuthNotice>
@@ -103,9 +103,9 @@ function DirectoryResults({
     return (
       <div role="status" className="grid gap-4">
         <p className="text-sm text-muted-foreground">{appId ? t.loadingApp : t.loading}</p>
-        <div className="app-directory-grid grid gap-4">
+        <div className="grid gap-4">
           {(appId ? [1] : [1, 2, 3]).map((key) => (
-            <Skeleton key={key} className="h-40 rounded-2xl" />
+            <Skeleton key={key} className="h-24 rounded-xl" />
           ))}
         </div>
       </div>
@@ -151,7 +151,7 @@ function DirectoryResults({
             </span>
           </h2>
           {current.apps.length ? (
-            <ItemGroup className="app-directory-grid grid" aria-label={t.heading}>
+            <ItemGroup className="gap-0 border-t" aria-label={t.heading}>
               {current.apps.map((app) => (
                 <AppListing key={app.app_id} app={app} locale={locale} />
               ))}
@@ -193,10 +193,13 @@ function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
   const t = appDirectoryMessages(locale);
   const host = new URL(app.homepage).host;
   return (
-    <Item role="listitem" className="items-stretch border-border bg-card p-5 pb-2">
-      <ItemContent className="min-w-0 gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex-[1_1_10rem] text-lg font-semibold leading-snug tracking-tight">
+    <Item
+      role="listitem"
+      className="grid grid-cols-1 gap-1 rounded-none border-0 border-b border-border px-0 py-3 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-5"
+    >
+      <ItemContent className="min-w-0 gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
+          <h3 className="min-w-0 text-lg font-semibold leading-snug tracking-tight">
             <a
               href={directoryAppTarget(app.app_id)}
               className={
@@ -213,32 +216,32 @@ function AppListing({ app, locale }: { app: DirectoryApp; locale: Locale }) {
           </h3>
           <AppPlatform app={app} locale={locale} />
         </div>
-        <AppPublisher organization={app.organization} locale={locale} />
-        <bdi dir="ltr" className="mb-3 select-all font-mono text-sm text-muted-foreground">
+        <bdi dir="ltr" className="select-all font-mono text-sm text-muted-foreground">
           {host}
         </bdi>
-        <div className="mt-auto flex flex-wrap gap-x-4 border-t pt-1">
-          {(['homepage', 'privacy', 'support'] as const).map((key) => (
-            <a
-              key={key}
-              href={app[key]}
-              rel="noreferrer noopener"
-              referrerPolicy="no-referrer"
-              className={
-                authFocusClass +
-                ' inline-flex min-h-11 min-w-0 items-center gap-1 rounded-sm font-medium underline-offset-4 hover:underline first:text-primary'
-              }
-            >
-              {t[key]}
-              <span className="sr-only">
-                {' '}
-                <bdi>{app.name}</bdi> (<bdi dir="ltr">{host}</bdi>)
-              </span>
-              <ArrowUpRight className="shrink-0" size={14} aria-hidden="true" />
-            </a>
-          ))}
-        </div>
+        <AppPublisher organization={app.organization} locale={locale} />
       </ItemContent>
+      <div className="flex flex-wrap gap-x-4 lg:justify-end">
+        {(['homepage', 'privacy', 'support'] as const).map((key) => (
+          <a
+            key={key}
+            href={app[key]}
+            rel="noreferrer noopener"
+            referrerPolicy="no-referrer"
+            className={
+              authFocusClass +
+              ' inline-flex min-h-11 min-w-0 items-center gap-1 rounded-sm font-medium underline-offset-4 hover:underline first:text-primary'
+            }
+          >
+            {t[key]}
+            <span className="sr-only">
+              {' '}
+              <bdi>{app.name}</bdi> (<bdi dir="ltr">{host}</bdi>)
+            </span>
+            <ArrowUpRight className="shrink-0" size={14} aria-hidden="true" />
+          </a>
+        ))}
+      </div>
     </Item>
   );
 }
