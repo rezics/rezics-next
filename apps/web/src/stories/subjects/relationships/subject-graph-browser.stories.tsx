@@ -289,8 +289,11 @@ export const ExactEdgeInspection: Story = {
     await userEvent.click(within(table).getByRole('button', { name: m.rwgraphfact_review() }));
     const evidence = canvas.getByRole('group', { name: m.graph_explore_statement_number({ number: '1' }) });
     await expect(evidence).toHaveFocus();
-    await expect(within(evidence).getByText('The author cited the keeper’s letters in the 1932 preface.')).toBeVisible();
-    await expect(within(evidence).getByRole('link')).toHaveAttribute(
+    await expect(
+      within(evidence).getByText('The author cited the keeper’s letters in the 1932 preface.'),
+    ).toBeVisible();
+    const citations = within(evidence).getByRole('region', { name: m.sources_citations() });
+    await expect(within(citations).getByRole('link')).toHaveAttribute(
       'href',
       'https://example.org/illustrative-correspondence',
     );

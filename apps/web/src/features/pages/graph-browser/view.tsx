@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react';
+import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ResourceDetails } from '../../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -496,6 +498,7 @@ function GraphMeaning({
   selection,
   locale,
   evidenceId,
+  returnTo,
   onReturn,
 }: {
   read: GraphSuccess;
@@ -503,6 +506,7 @@ function GraphMeaning({
   selection: GraphSelection | undefined;
   locale: string;
   evidenceId: string;
+  returnTo: string | undefined;
   onReturn: () => void;
 }) {
   const o = option(locale);
@@ -517,6 +521,18 @@ function GraphMeaning({
     projection.relationById.get(property)?.label.text ||
     detail.labels[property]?.text ||
     m.graph_explore_relation_unavailable({}, o);
+  function subjectLink(id: string, text: string) {
+    return (
+      <ContentItemTitleLink
+        stretch={false}
+        className={`${linkClass} gap-1`}
+        href={appendReturnTo(subjectHref({ id, label: text, locale }, locale).href, returnTo)}
+      >
+        <span className="min-w-0">{text || m.subject_value_unlabelled({}, o)}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+      </ContentItemTitleLink>
+    );
+  }
   function part(snak: NonNullable<typeof statement>['qualifiers'][number], index: number) {
     const item = snak.property.data_type === 'wikibase-item' && snak.value.type === 'value';
     const target = snak.value.type === 'value' ? snak.value.content : undefined;
@@ -537,20 +553,33 @@ function GraphMeaning({
   }
   return (
     <div className="min-w-0 space-y-4" data-graph-detail={selection ? selectedKey(selection) : undefined}>
-      <h3 className="font-sans text-lg font-semibold" lang={label.lang ?? undefined}>
-        {label.text || m.subject_value_unlabelled({}, o)}
-      </h3>
-      {description.text && (
-        <p lang={description.lang ?? undefined} className="text-sm">
-          {description.text}
-        </p>
+      {!(statement && row) && (
+        <>
+          <h3 className="font-sans text-lg font-semibold" lang={label.lang ?? undefined}>
+            {subjectLink(subject.id, label.text)}
+          </h3>
+          {description.text && (
+            <p lang={description.lang ?? undefined} className="text-sm">
+              {description.text}
+            </p>
+          )}
+        </>
       )}
       {statement && row && (
-        <div className="min-w-0">
-          <dl className="space-y-3">
+        <div
+          id={evidenceId}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={`${evidenceId}-label`}
+          className="min-w-0 scroll-mt-40 space-y-2 lg:scroll-mt-24 lg:space-y-4 border-t pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center md:pointer-fine:[&_a]:min-h-8"
+        >
+          <h3 id={`${evidenceId}-label`} className="font-sans text-lg font-semibold">
+            {m.graph_explore_statement_number({ number: String(row.position + 1) }, o)}
+          </h3>
+          <dl className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 [&>div]:contents">
             <div>
               <dt className="text-sm text-muted-foreground">{m.graph_explore_from({}, o)}</dt>
-              <dd>{nodeLabel(row.from, locale)}</dd>
+              <dd>{subjectLink(subject.id, label.text)}</dd>
             </div>
             <div>
               <dt className="text-sm text-muted-foreground">{m.graph_explore_relation({}, o)}</dt>
@@ -558,7 +587,7 @@ function GraphMeaning({
             </div>
             <div>
               <dt className="text-sm text-muted-foreground">{m.graph_explore_to({}, o)}</dt>
-              <dd>{nodeLabel(row.to, locale)}</dd>
+              <dd>{row.to ? subjectLink(row.to.id, nodeLabel(row.to, locale)) : nodeLabel(row.to, locale)}</dd>
             </div>
             {relation?.inverse?.text && (
               <div>
@@ -577,19 +606,6 @@ function GraphMeaning({
               </dd>
             </div>
           </dl>
-        </div>
-      )}
-      {statement && row && (
-        <div
-          id={evidenceId}
-          tabIndex={-1}
-          role="group"
-          aria-labelledby={`${evidenceId}-label`}
-          className="min-w-0 scroll-mt-24 space-y-4 border-t pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center md:pointer-fine:[&_a]:min-h-8"
-        >
-          <p id={`${evidenceId}-label`} className="text-sm font-medium text-muted-foreground">
-            {m.graph_explore_statement_number({ number: String(row.position + 1) }, o)}
-          </p>
           {statement.qualifiers.length ? (
             <section className="space-y-2" aria-label={m.value_qualifiers({}, o)}>
               <h4 className="font-medium">{m.value_qualifiers({}, o)}</h4>
@@ -737,15 +753,11 @@ function GraphBranches({
 
 function GraphLinks({
   detail,
-  projection,
-  selection,
   locale,
   returnTo,
   quotations,
 }: {
   detail: NonNullable<GraphSuccess['detail']>;
-  projection: GraphProjection;
-  selection: GraphSelection | undefined;
   locale: string;
   returnTo: string | undefined;
   quotations: ReturnType<typeof catalogueEntries.quotations> | null;
@@ -762,26 +774,6 @@ function GraphLinks({
   ];
   return (
     <nav aria-label={m.graph_explore_inspect({}, o)} className="flex min-w-0 flex-col items-start gap-2 border-t pt-3">
-      <a className={linkClass} href={appendReturnTo(subjectHref(address, locale).href, returnTo)}>
-        {m.graph_explore_open_subject({}, o)}
-      </a>
-      {selection?.kind === 'edge' && (
-        <a
-          className={linkClass}
-          href={appendReturnTo(
-            subjectHref(
-              {
-                id: selection.to,
-                label: nodeLabel(projection.nodeById.get(selection.to), locale),
-              },
-              locale,
-            ).href,
-            returnTo,
-          )}
-        >
-          {m.graph_explore_to({}, o)}: {nodeLabel(projection.nodeById.get(selection.to), locale)}
-        </a>
-      )}
       {quotations &&
         ('href' in quotations ? (
           <a className={linkClass} href={quotations.href}>
@@ -1367,7 +1359,7 @@ export function GraphBrowserPage({
   return (
     <article
       ref={pageRef}
-      className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-3 lg:space-y-6 [overflow-wrap:anywhere]"
       aria-busy={status === 'pending'}
     >
       <header className="space-y-1">
@@ -1417,11 +1409,11 @@ export function GraphBrowserPage({
         </div>
       )}
       {read && (
-        <div className="space-y-6">
+        <div className="space-y-3 lg:space-y-6">
           {read.relations.length > 0 && (
             <form
               key={active?.readRevision ?? 0}
-              className="grid min-w-0 grid-cols-2 items-end gap-3 border-y py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] max-lg:[&>*:first-child]:col-span-2 max-lg:[&>button]:col-span-2"
+              className="grid min-w-0 grid-cols-2 items-end gap-2 border-y py-2 lg:gap-3 lg:py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] max-lg:[&>*:first-child]:col-span-2 max-lg:[&>button]:col-span-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (applying) return;
@@ -1550,12 +1542,14 @@ export function GraphBrowserPage({
             </p>
           )}
           {read.graph.truncated.length > 0 && (
-            <p role="status">{m.graph_explore_incomplete({ limit: String(GRAPH_LIMIT) }, o)}</p>
+            <p className="text-sm text-muted-foreground" role="status">
+              {m.graph_explore_incomplete({ limit: String(GRAPH_LIMIT) }, o)}
+            </p>
           )}
           {!!(read.graph.nodes.length || read.graph.edges.length) && (
             <>
               <div
-                className="sticky top-0 z-10 flex min-w-0 flex-wrap items-center gap-1 border-b bg-background py-1"
+                className="max-lg:sticky max-lg:top-[var(--shell-rail-top,0px)] z-10 flex min-w-0 flex-wrap items-center gap-x-1 border-b bg-background py-1"
                 role="group"
                 aria-label={m.graph_explore_view({}, o)}
               >
@@ -1639,16 +1633,10 @@ export function GraphBrowserPage({
                         selection={selection}
                         locale={locale}
                         evidenceId={evidenceId}
+                        returnTo={returnTo}
                         onReturn={returnToSelection}
                       />
-                      <GraphLinks
-                        detail={read.detail}
-                        projection={projection!}
-                        selection={selection}
-                        locale={locale}
-                        returnTo={returnTo}
-                        quotations={quotations}
-                      />
+                      <GraphLinks detail={read.detail} locale={locale} returnTo={returnTo} quotations={quotations} />
                     </>
                   ) : (
                     <p className="text-sm text-muted-foreground">

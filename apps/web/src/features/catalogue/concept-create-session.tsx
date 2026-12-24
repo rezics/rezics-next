@@ -19,7 +19,8 @@ import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { m } from '../../paraglide/messages.js';
 import { editorRequest } from './editor-request';
-import { CreateSubjectForm } from './create-subject-form';
+import type { readIdentityIntake } from './identity-intake';
+import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import type { CreateResult, CreateType, InitialSubject } from './create-subject';
 import { relationTargetSearch } from './relation-editor-search';
@@ -75,10 +76,16 @@ function ConceptCreateSessionLive({
   locale,
   initial,
   token,
+  hostActions,
 }: {
   locale: string;
   initial: ConceptCreateRead;
   token?: string;
+  hostActions?: {
+    transport: CreateFormTransport;
+    intake: typeof readIdentityIntake;
+    returnToDraft: (href: string) => void;
+  };
 }) {
   const { state, csrfToken, subject } = useSession();
   const search = useCallback(
@@ -212,6 +219,12 @@ function ConceptCreateSessionLive({
     setHandoff(next);
   }
 
+  function navigateBack(current: ClassificationCreateHandoff) {
+    const href = classificationReturnHref(current.returnPath, current.token);
+    if (hostActions) hostActions.returnToDraft(href);
+    else window.location.assign(href);
+  }
+
   function returnDraft() {
     const current = currentHandoff;
     if (!current || !work.live() || !beginClassificationDraftReturn(current.token, current.sourceId, work.reader)) {
@@ -220,10 +233,10 @@ function ConceptCreateSessionLive({
       return;
     }
     returning.current = true;
-    window.location.assign(classificationReturnHref(current.returnPath, current.token));
+    navigateBack(current);
   }
 
-  const transport = useMemo(
+  const liveTransport = useMemo(
     () => ({
       eligibility: () => readCatalogueCreateEligibility(),
       submit: (command: { item: InitialSubject; key: string }) =>
@@ -244,6 +257,8 @@ function ConceptCreateSessionLive({
     }),
     [visitKey, work],
   );
+
+  const transport = hostActions?.transport ?? liveTransport;
 
   async function returnWithIdentity() {
     const current = currentHandoff;
@@ -279,7 +294,7 @@ function ConceptCreateSessionLive({
         setReturnReadFailure('stale');
         return;
       }
-      window.location.assign(classificationReturnHref(current.returnPath, current.token));
+      navigateBack(current);
       returned = true;
     } catch {
       if (currentVisit.current.key === expectedVisitKey && work.live()) setReturnReadFailure('unavailable');
@@ -326,8 +341,8 @@ function ConceptCreateSessionLive({
     () =>
       release
         ? {
-            title: m.concept_create_title({}, o),
-            intro: m.concept_create_intro({}, o),
+            title: currentHandoff ? m.classification_create_missing({}, o) : m.concept_create_title({}, o),
+            intro: currentHandoff ? m.classification_create_distinct({}, o) : m.concept_create_intro({}, o),
             href: `/${locale}/catalogue/concept`,
             scope: 'concept-create',
             metadata,
@@ -388,6 +403,7 @@ function ConceptCreateSessionLive({
           }
         : undefined,
     [
+      currentHandoff,
       activeTypeIds,
       factsByType,
       fields,
@@ -403,6 +419,7 @@ function ConceptCreateSessionLive({
   );
 
   const identityIntake = {
+    ...(hostActions ? { read: hostActions.intake } : {}),
     viewerKey: JSON.stringify([state, subject ?? '', csrfToken ?? '']),
     viewerState: state as Session,
   };
@@ -483,17 +500,24 @@ function ConceptCreateSessionLive({
         <p role="alert">{m.classification_create_handoff_invalid({}, o)}</p>
       )}
       {currentHandoff && (
-        <section aria-labelledby={titleId} className="mx-auto max-w-3xl space-y-3 rounded-xl bg-muted/30 p-4">
-          <h2 id={titleId} className="text-lg font-semibold">
+        <section
+          aria-labelledby={titleId}
+          className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 border-b pb-2 text-sm wrap-anywhere"
+        >
+          <h2 id={titleId} className="sr-only">
             {m.classification_create_source({}, o)}
           </h2>
-          <p>
+          <p className="min-w-0 flex-1 basis-64">
             {m.classification_create_context(
               { relation: currentHandoff.propertyLabel, source: currentHandoff.sourceLabel },
               o,
             )}
           </p>
-          <p className="text-sm text-muted-foreground">{m.classification_create_distinct({}, o)}</p>
+          {currentHandoff.phase === 'creating' && !currentHandoff.createdId && !restoredAcknowledgementId && (
+            <Button className="ui-control" type="button" variant="link" onClick={() => setConfirmLeave(true)}>
+              {m.classification_create_cancel({}, o)}
+            </Button>
+          )}
         </section>
       )}
       {reading.ok && activeTypes.length === 0 && (
@@ -549,7 +573,13 @@ function ConceptCreateSessionLive({
             currentHandoff.createdId === disclosedIdentity.id &&
             currentHandoff.identity?.id === disclosedIdentity.id)) && (
           <div className="mx-auto max-w-3xl px-4">
-            <Button className="ui-control" type="button" variant="outline" disabled={returnPending} onClick={() => void returnWithIdentity()}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={returnPending}
+              onClick={() => void returnWithIdentity()}
+            >
               {m.classification_create_return_to_draft({}, o)}
             </Button>
           </div>
@@ -559,16 +589,6 @@ function ConceptCreateSessionLive({
           {m.catalogue_create_loading({}, o)}
         </p>
       )}
-      {currentHandoff &&
-        currentHandoff.phase === 'creating' &&
-        !currentHandoff.createdId &&
-        !restoredAcknowledgementId && (
-          <div className="mx-auto max-w-3xl px-4">
-            <Button className="ui-control" type="button" variant="outline" onClick={() => setConfirmLeave(true)}>
-              {m.classification_create_cancel({}, o)}
-            </Button>
-          </div>
-        )}
       <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
         <AlertDialogContent>
           <AlertDialogHeader>
