@@ -50,6 +50,11 @@ import { editorWorkbenchLabels, type EditorWorkbenchLabels } from './editor-work
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
 import { EditorBlockSourceControl } from './editor-block-source-control.tsx';
 
+// Size labels against the space left after More tools. Long translations can wrap as whole controls.
+const utilityButton =
+  'size-9 px-0 @min-[40rem]/editor-actions:w-auto @min-[40rem]/editor-actions:gap-1 @min-[40rem]/editor-actions:px-1 @min-[44rem]/editor-actions:gap-1.5 @min-[44rem]/editor-actions:px-2';
+const utilityLabel = 'hidden @min-[40rem]/editor-actions:inline';
+
 export type EditorPreset = 'writing' | 'knowledge' | 'compact';
 export const editorPresetPreferences: Readonly<Record<EditorPreset, EditorPreferences>> = {
   writing: {
@@ -347,13 +352,13 @@ export function EditorWorkbench({
       >
         <div
           data-slot="editor-utility-actions"
-          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11"
+          className="@container/editor-actions flex min-w-0 flex-1 flex-wrap items-center gap-0.5 px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11"
         >
           {preset !== 'compact' ? (
             <Button
               type="button"
               variant="ghost"
-              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
+              className={utilityButton}
               aria-label={text.find}
               title={text.find}
               onClick={() => {
@@ -362,7 +367,7 @@ export function EditorWorkbench({
               aria-expanded={findIntent !== null}
             >
               <Search aria-hidden="true" />
-              <span className="hidden @min-[44rem]/utilities:inline">{text.find}</span>
+              <span className={utilityLabel}>{text.find}</span>
             </Button>
           ) : null}
           {!readOnly ? (
@@ -370,7 +375,7 @@ export function EditorWorkbench({
               type="button"
               variant="ghost"
               data-editor-commands
-              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
+              className={utilityButton}
               aria-label={text.commandPalette}
               title={text.commandPalette}
               onClick={() => {
@@ -378,11 +383,13 @@ export function EditorWorkbench({
               }}
             >
               <CommandIcon aria-hidden="true" />
-              <span className="hidden @min-[44rem]/utilities:inline">{text.commandPalette}</span>
+              <span className={utilityLabel}>{text.commandPalette}</span>
             </Button>
           ) : null}
           {!readOnly && !toolbarHidden ? (
             <EditorEmojiPickerButton
+              className={utilityButton}
+              labelClassName={utilityLabel}
               available={emoji.available}
               label={emoji.label}
               open={emoji.open}
@@ -393,7 +400,7 @@ export function EditorWorkbench({
             <Button
               type="button"
               variant="ghost"
-              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
+              className={utilityButton}
               aria-label={text.outline}
               title={text.outline}
               onClick={() => {
@@ -406,14 +413,14 @@ export function EditorWorkbench({
               aria-expanded={outlineOpen && !findIntent}
             >
               <ListTree aria-hidden="true" />
-              <span className="hidden @min-[44rem]/utilities:inline">{text.outline}</span>
+              <span className={utilityLabel}>{text.outline}</span>
             </Button>
           ) : null}
           {!readOnly ? (
             <Button
               type="button"
               variant="ghost"
-              className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
+              className={utilityButton}
               aria-label={text.editorSettings}
               title={text.editorSettings}
               onClick={() => {
@@ -421,7 +428,7 @@ export function EditorWorkbench({
               }}
             >
               <Settings2 aria-hidden="true" />
-              <span className="hidden @min-[44rem]/utilities:inline">{text.editorSettings}</span>
+              <span className={utilityLabel}>{text.editorSettings}</span>
             </Button>
           ) : null}
         </div>

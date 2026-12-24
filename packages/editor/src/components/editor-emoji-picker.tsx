@@ -123,11 +123,15 @@ export function useEditorEmojiPicker(
 }
 
 export function EditorEmojiPickerButton({
+  className,
+  labelClassName,
   available,
   label,
   open,
   isOpen,
 }: {
+  className: string;
+  labelClassName: string;
   available: boolean;
   label: string;
   open: () => boolean;
@@ -137,7 +141,7 @@ export function EditorEmojiPickerButton({
     <Button
       type="button"
       variant="ghost"
-      className="size-9 px-0 @min-[44rem]/utilities:w-auto @min-[44rem]/utilities:px-2"
+      className={className}
       aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
@@ -147,7 +151,7 @@ export function EditorEmojiPickerButton({
       onClick={open}
     >
       <Smile aria-hidden="true" />
-      <span className="hidden @min-[44rem]/utilities:inline">{label}</span>
+      <span className={labelClassName}>{label}</span>
     </Button>
   );
 }
