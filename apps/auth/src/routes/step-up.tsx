@@ -1,3 +1,4 @@
+import { SignInIdentity } from '../sign-in-identity';
 import { createFileRoute, useBlocker, useLocation, useRouter } from '@tanstack/react-router';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
 import { readingStepUpReturn } from '@rezics/auth-contract';
@@ -194,6 +195,7 @@ function StepUpForm({
   const origin = browserRequest?.origin ?? '';
   const organizationId = organizationAppsStepUp(query);
   const preview = readingStepUpReturn(query);
+  const showPasskey = passkeys && page?.methods.passkey && page.actions.authenticate;
   const returning = history !== null && !fresh;
   const returnReview = useStepUpReturnReview(
     query,
@@ -515,7 +517,11 @@ function StepUpForm({
           />
         ) : (
           <>
-            {history ? <StepUpHistoryNotice history={history} /> : null}
+            {history ? (
+              <div className="mt-4">
+                <StepUpHistoryNotice history={history} />
+              </div>
+            ) : null}
             {advice.state.kind === 'loading' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
             {advice.state.kind === 'unavailable' ? (
               <>
@@ -526,12 +532,31 @@ function StepUpForm({
               </>
             ) : null}
             {page?.viewer.kind === 'signed-in' ? (
-              <p>{m.auth_login_current_account({ account: page.viewer.email ?? page.viewer.account_id })}</p>
+              <div className="mt-6">
+                <SignInIdentity account={page.viewer.email ?? page.viewer.account_id} />
+              </div>
             ) : null}
             <form className="auth-login-form" method="post" action="/signin" noValidate onSubmit={submit}>
               {!organizationId && !preview ? <p>{m.auth_step_up_explanation()}</p> : null}
               {!preview && page?.continuation === 'authenticate-before-review' ? (
-                <p>{m.auth_step_up_review_required()}</p>
+                <p className="text-sm text-muted-foreground">{m.auth_step_up_review_required()}</p>
+              ) : null}
+              {message ? (
+                <ErrorAlert tabIndex={-1} ref={alert}>
+                  {message}
+                </ErrorAlert>
+              ) : null}
+              {showPasskey ? (
+                <Button
+                  type="button"
+                  variant="default"
+                  disabled={pending}
+                  aria-busy={passkeyPending}
+                  onClick={() => void submitPasskey()}
+                >
+                  <KeyRound aria-hidden="true" />
+                  {m.auth_step_up_passkey()}
+                </Button>
               ) : null}
               <PasswordSignInFields
                 email={{
@@ -561,30 +586,14 @@ function StepUpForm({
                 emailError={emailError}
                 passwordError={passwordError}
               />
-              {message ? (
-                <ErrorAlert tabIndex={-1} ref={alert}>
-                  {message}
-                </ErrorAlert>
-              ) : null}
               <Button
                 type="submit"
+                variant={showPasskey ? 'outline' : 'default'}
                 disabled={(pending && !passkeyPending) || !page?.actions.authenticate || !page.methods.password}
                 aria-busy={pending && !passkeyPending}
               >
                 {m.auth_step_up_heading()}
               </Button>
-              {passkeys && page?.methods.passkey && page.actions.authenticate ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pending}
-                  aria-busy={passkeyPending}
-                  onClick={() => void submitPasskey()}
-                >
-                  <KeyRound aria-hidden="true" />
-                  {m.auth_step_up_passkey()}
-                </Button>
-              ) : null}
             </form>
           </>
         )}

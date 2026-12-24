@@ -1,6 +1,6 @@
 import { canContinueAsCurrentAccount, type SignInPage, type SignInPageResult } from './signin-page';
 
-type Review = { uncertain: boolean; previousViewer: string | null };
+type Review = { uncertain: boolean; previousViewer?: string | null };
 export type LoginAccountChoice =
   | { kind: 'loading' | 'unavailable' | 'uncertain'; review: Review }
   | {
@@ -13,7 +13,7 @@ export type LoginAccountChoice =
 
 export const initialLoginChoice = (): LoginAccountChoice => ({
   kind: 'loading',
-  review: { uncertain: false, previousViewer: null },
+  review: { uncertain: false },
 });
 
 export function loginReview(choice: LoginAccountChoice): Review {
@@ -42,7 +42,7 @@ export function observedLoginChoice(
       ? 'initial'
       : !viewer
         ? 'signed-out'
-        : returned
+        : returned || review.previousViewer === undefined
           ? 'reviewed'
           : viewer !== review.previousViewer
             ? 'changed'

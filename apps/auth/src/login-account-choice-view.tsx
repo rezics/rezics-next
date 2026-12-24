@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AuthButton as Button } from './button';
+import { SignInIdentity } from './sign-in-identity';
 import { ErrorAlert } from './alert';
 import { AuthActions, AuthNotice, AuthTaskSection } from './auth-task-view';
 import { m } from './paraglide/messages.js';
@@ -27,9 +28,14 @@ export function LoginAccountChoiceView({
   onReview: () => void;
   allowContinue?: boolean;
 }) {
+  const failure = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const uncertain = choice.kind === 'ready' ? choice.uncertain : choice.review.uncertain;
   useLayoutEffect(() => {
+    if (choice.kind === 'unavailable') {
+      failure.current?.focus();
+      return;
+    }
     if (
       status.current?.textContent &&
       choice.kind !== 'loading' &&
@@ -51,11 +57,7 @@ export function LoginAccountChoiceView({
           <p>{m.auth_login_review_signed_out()}</p>
         ) : null}
         {choice.kind === 'ready' && choice.observation === 'reviewed' ? <p>{m.auth_login_reviewed()}</p> : null}
-        {viewer ? (
-          <p className="font-medium text-base">
-            {m.auth_login_current_account({ account: viewer.email ?? viewer.account_id })}
-          </p>
-        ) : null}
+        {viewer ? <SignInIdentity account={viewer.email ?? viewer.account_id} /> : null}
         {choice.kind === 'ready' && choice.mode === 'credentials' && choice.page.viewer.kind === 'signed-in' ? (
           <p>{m.auth_login_switching()}</p>
         ) : null}
@@ -72,7 +74,11 @@ export function LoginAccountChoiceView({
           </p>
         ) : null}
       </AuthNotice>
-      {choice.kind === 'unavailable' ? <ErrorAlert>{m.auth_login_page_unavailable()}</ErrorAlert> : null}
+      {choice.kind === 'unavailable' ? (
+        <ErrorAlert ref={failure} tabIndex={-1}>
+          {m.auth_login_page_unavailable()}
+        </ErrorAlert>
+      ) : null}
       {choice.kind === 'unavailable' ? (
         <AuthActions>
           <Button type="button" disabled={pending} onClick={onReview}>
