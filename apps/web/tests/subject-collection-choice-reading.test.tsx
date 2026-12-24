@@ -140,7 +140,13 @@ test('received destination: exact supplied facts, missing projections and delibe
   expect(props.onSelect).not.toHaveBeenCalled();
   await paint({ admitted: true, csrfToken: 'csrf-A' });
   await click(button(m.library_destination_choose(), details()));
-  expect(props.onSelect).toHaveBeenCalledWith({ id: 'two', title: 'Same name', visibility: 'unlisted' });
+  expect(props.onSelect).toHaveBeenCalledWith({
+    id: 'two',
+    title: 'Same name',
+    visibility: 'unlisted',
+    distinction: 'Same name · two',
+  });
+  expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain('Same name · two');
   expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_visibility_unlisted());
   expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_subject_add_occurrence());
   expect(props.onConfirm).not.toHaveBeenCalled();

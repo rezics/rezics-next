@@ -124,6 +124,12 @@ async function addSubjectFromSubjectPage(
     await pageReady(page);
     await page.getByRole('button', { name: 'Collections', exact: true }).click();
     await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
+    const prefix = page.getByRole('searchbox', { name: 'Search by title prefix' });
+    await browserExpect(page.locator('[data-collection-rows]').or(prefix).first()).toBeVisible();
+    if (await prefix.isVisible()) {
+      await prefix.fill(collectionTitle);
+      await prefix.press('Enter');
+    }
     await page
       .locator('[data-collection-rows]')
       .getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true })
@@ -133,7 +139,7 @@ async function addSubjectFromSubjectPage(
     await browserExpect(review).toContainText(collectionTitle);
     await Promise.all([
       page.getByText('Added to collection.', { exact: true }).waitFor({ state: 'visible' }),
-      review.getByRole('button', { name: 'Add to this collection', exact: true }).click(),
+      review.getByRole('button', { name: index ? 'Add another entry' : 'Add to this collection', exact: true }).click(),
     ]);
   }
   await fixture.stack.syncKernelRequests();

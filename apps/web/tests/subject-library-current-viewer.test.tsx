@@ -542,7 +542,9 @@ test('Quick status, prefix, collection and label results from A cannot replace B
   expect(host.textContent).not.toContain(m.library_conflict());
   expect(host.textContent).not.toContain('A choice');
   await openCollections();
-  expect(window.document.querySelector('a[href="/en/collections/' + id(50) + '"]')).not.toBeNull();
+  expect(
+    window.document.querySelector(`a[href="/en/collections/${id(50)}#find-subject-${subject.id}"]`),
+  ).not.toBeNull();
   expect(window.document.querySelector('a[href="/en/@public-curator"]')?.textContent).toContain('Public curator');
   await observe('A', editable());
   expect(host.querySelector('[data-subject-label-retry]')).toBeNull();
@@ -714,7 +716,7 @@ test('Subject labels, picker and collection actions retire old continuations whe
   await act(async () =>
     window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
   );
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_chooser_repeat());
   await openLabels();
   await act(async () => {
     prefixes

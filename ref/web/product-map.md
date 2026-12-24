@@ -1,0 +1,53 @@
+# Products inside the main site
+
+Start with the reason someone returns. Use the [route inventory](route-inventory.md) to find the
+entry points and [public scope](../../docs/scope.md) to check what is available to whom. The
+questions below guide design review. They describe the experience to aim for across those entries.
+A family can have several products, and several products can share an address.
+
+## Who needs to get back to what?
+
+| Product family | Work people return for | What must survive a handoff? |
+| --- | --- | --- |
+| Discovery and choice | Home, Following, category browsing, search, work and edition selection, ratings and reviews | A reader compares two translations, opens a review and returns to the same edition in the filtered results. |
+| Reading and personal Library | Reader, passage notebook, shelves, progress, diary, goals, physical copies, loans, imports, recovery and personal media | Opening an old passage leaves today's reading position intact. Two copies of the same edition can be on different loans. |
+| Saving and curation | Personal saves, Liked, ordered Collections and saved queries | A critic can save a review they disagree with. Removing one appearance in a public reading list leaves other appearances, private saves and preferences alone. |
+| Catalogue and evidence | Relationships, credits, sources, corrections, alternate editorial contexts and external contributions | Someone follows a credit to its evidence and corrects the right release in the right context. The return leads to that credit. |
+| Writing and publishing | Serial fiction, the document editor, Knowledge, branching conversations and reusable templates | An author checks a published revision as a visitor and resumes the next chapter without publishing a draft or private source material. |
+| People and communities | Profiles, follows, threads, replies, notifications, Realm management and Zone sites | Following a mention, checking a parent reply and visiting a profile preserves the draft and the exact reply being answered. |
+| Exploration, play and research | Atlases, branching fiction, benchmarks and analytics | Readers can revisit a place or a branch. Researchers can retrace a result to its input version, population and time window. |
+| Identity, trust and operations | Preferences, sign-in, recovery, organizations, operators, connected applications, history, moderation and appeals | A person acting for an organization can identify the actor, affected account and audience before a change and verify the result afterward. |
+| Distribution and other services | Share previews, search indexing, offers, orders, entitlements, Wallet, private messaging and geographic subscriptions | A link should still resolve under the recipient's own access. Previewing or sharing an address cannot transfer permission. Check each service's release scope independently. |
+
+## Where a dedicated experience earns its place
+
+A reader choosing a translation needs edition differences and availability. A collector lending the
+same book needs its physical copy, borrower and due date. Keep a shared title and identity. Give the
+collector a place to manage outstanding loans across books, reachable from both Library and a copy.
+
+Content types also change the unit of work. Readers follow volumes and chapters, comic readers
+track issues and side stories, viewers follow seasons and cuts, and listeners move between recordings,
+discs and tracks. A game can have add-ons, a visual novel can have routes and endings, and a character
+can have a different performer in each release. Software releases have platform requirements, files
+have formats and licenses, recipes have ingredients and steps, and a place can belong to a fictional
+map. Choose the preview, ordering and resume action for that unit. A mixed Collection still has one
+curator-defined order.
+
+Look inside existing pages for products that have no independent route. For example,
+[the asset library](../../docs/asset-library.md) uses a Library query parameter,
+[game saves](../../apps/web/src/settings/game-save-settings.tsx) live under Settings and
+[a software release](../../apps/web/src/open-source-market) has its own project view. Check the
+entry, the user's recurring task and recovery before deciding whether it needs separate navigation.
+
+## Where to start a review
+
+Follow a reader from search through two similar editions to a chapter. Save a passage and leave.
+Return from Library, quote the passage in a draft and inspect what another reader can see. Follow a
+discussion of that draft's published version to a character, the performer on that specific edition
+and the source of the credit. Return to the original reply with the draft intact.
+
+This walk exposes different kinds of position. A bookmark, a resume point, a reply target and a
+place in search results can all refer to the same work. Reusing one value for them would lose the
+reader's intent. Keep each with the product that can restore it and carry the precise destination
+across links. If the destination becomes unavailable, preserve a way back without disclosing its
+private details.

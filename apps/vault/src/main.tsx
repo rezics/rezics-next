@@ -8,7 +8,15 @@ import { Center } from './onboarding';
 import { Session } from './session';
 import { startBackups } from './backups';
 import { security, text } from './messages';
-import { browserClient, browserSync, hostedSync, readBrowserAccount, readHostedAccount, syncEntry } from './browser';
+import {
+  browserClient,
+  browserSync,
+  hostedSync,
+  readBrowserAccount,
+  readHostedAccount,
+  syncEntry,
+  updateVaultTitle,
+} from './browser';
 import { BrowserAccount } from './browser-account';
 import './styles.css';
 
@@ -54,8 +62,10 @@ function App() {
 // document. Cross this boundary with a real navigation so pagehide locks any
 // open client and the account screen never starts encrypted storage.
 if (browserClient) {
+  updateVaultTitle();
   window.addEventListener('hashchange', (event) => {
     if (new URL(event.oldURL).hash === '#account' || location.hash === '#account') location.reload();
+    else updateVaultTitle();
   });
 }
 

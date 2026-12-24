@@ -1,6 +1,6 @@
 import { captureCollectionRead, admitCollectionRead } from './collection-public-reading/failure';
 import { collectionComparisonDefinitions } from './collection-comparison/model';
-import { readCollectionTypeOptions } from './collection-presentation';
+import { readCollectionTypeOptions, collectionTypeLabel } from './collection-presentation';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
@@ -148,6 +148,7 @@ export async function loadCollectionRequest(
     },
     data.credentialMode,
   );
+  const presentationLabel = collectionTypeLabel(release, page.presentationKind, requestLocale() ?? 'en');
   await nameSubjectTypes(
     [...page.members, ...(!('preparing' in page) ? (page.filteredMembers ?? []) : [])].map((member) => member.subject),
   );
@@ -165,6 +166,7 @@ export async function loadCollectionRequest(
     : {};
   const result = {
     ...page,
+    ...(presentationLabel ? { presentationLabel } : {}),
     // Provenance binds caller operands. The admitted native filter is derived within this request.
     ...(page.provenance ? { provenance: { ...page.provenance, request: collectionRequestVariant(data) } } : {}),
     filterActive: data.filterActive,

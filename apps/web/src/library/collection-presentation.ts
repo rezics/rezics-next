@@ -86,11 +86,16 @@ export function collectionPresentationOf(collection: CollectionPresentationInput
   };
 }
 
+export function collectionTypeLabel(release: Release | null, kind: string | null | undefined, locale: string) {
+  const labels = kind && release?.types[kind]?.labels;
+  return labels ? pickText(labels, locale).text : undefined;
+}
+
 export function readCollectionTypeOptions(release: Release): CollectionTypeOption[] {
   return Object.entries(release.types)
-    .map(([id, type]) => ({
+    .map(([id]) => ({
       id,
-      label: (type.labels ? pickText(type.labels, getLocale()).text : '') || m.collection_choice_type_unavailable(),
+      label: collectionTypeLabel(release, id, getLocale()) || m.collection_choice_type_unavailable(),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }

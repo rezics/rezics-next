@@ -37,7 +37,7 @@ export function CollectionReadingToolbar({
     <div
       ref={toolbarRef}
       data-slot="collection-toolbar"
-      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-3 border-y border-border py-3"
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-3 border-y border-border py-3 max-[22rem]:gap-x-1 max-[22rem]:[&_[data-slot=select-trigger]]:px-2"
     >
       {children}
       {order ? (

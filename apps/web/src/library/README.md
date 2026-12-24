@@ -221,7 +221,10 @@ An ordinary same-tab activation uses the mounted Router and the exact anchor add
 window must still match the current recovery observation. Modified clicks and new tabs keep the native
 link. Do not preload a private chapter on hover. Navigation supplies no text, authorization, position
 or account data from the list. The Book loader reopens the chapter and the checkpoint owner reads the
-position for that visit. [Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
+position for that visit. The [reader](../books/reader/README.md) uses that release's chapter metadata to open
+Contents at the parent part. A first passage save can populate Saved chapters while tracked entries remain empty.
+Opening the Library or continuing a chapter never starts a Progress session.
+[Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
 
 A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
 or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot

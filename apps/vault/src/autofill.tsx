@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Entry, State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, writable } from './model';
 import { Prompt, useClient } from './ui';
@@ -67,7 +68,7 @@ function origin(value?: string) {
 }
 
 function logins(state: State, site: string) {
-  if (state.locked) return [];
+  if (state.locked || blocked(state, site)) return [];
   return state.vaults.flatMap((view) =>
     Array.from(group(view.heads).values()).flatMap((versions) => {
       const current = versions[0];
@@ -226,6 +227,10 @@ function Choose({
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const denied = blocked(state, site);
+  useEffect(() => {
+    if (denied) setChoice('');
+  }, [denied]);
   const matches = logins(state, site);
   const selected = matches.find((login) => login.id === choice);
   const canEdit = selected && editable(state, selected);
@@ -268,11 +273,12 @@ function Choose({
 
   return (
     <div ref={panel} className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-auto [overflow-wrap:anywhere]">
         <p className="font-medium">
-          Logins for <bdi>{site}</bdi>
+          {denied ? 'Logins blocked for' : 'Logins for'} <bdi>{site}</bdi>
         </p>
-        {!matches.length && (
+        {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
+        {!denied && !matches.length && (
           <p className="text-muted-foreground">
             No matching login.{' '}
             {create ? 'Add one or check for conflicting versions.' : 'Select a writable vault to add one.'}
@@ -298,10 +304,13 @@ function Choose({
           ))}
         </NativeSelect>
       )}
-      {create && (
+      {!denied && create && (
         <Button variant="outline" disabled={busy} onClick={create}>
           Add login for this site
         </Button>
+      )}
+      {!state.delegation && state.siteExceptions !== null && (
+        <SiteControl site={site} denied={denied} active={active} />
       )}
       <Button variant="ghost" disabled={busy} onClick={dismiss}>
         Dismiss
@@ -373,9 +382,11 @@ export function Autofill({ state, view }: { state: State; view?: View }) {
     try {
       const [entry] = await client.entries(selected.vaultId, [selected.revision]);
       const tab = await chrome.tabs.get(target.tabId);
+      const allowed = await client.siteAllowed(target.origin);
       if (request !== target) return;
       const current = logins(client.snapshot(), target.origin).find((login) => login.id === selected.id);
       if (
+        !allowed ||
         !current ||
         current.username !== selected.username ||
         !matchesLogin(entry, current, target.origin) ||
@@ -454,6 +465,7 @@ export function SiteLogins({
     const destination = state.vaults.find((candidate) => candidate.directory.id === draft.site?.vault);
     if (
       !destination ||
+      blocked(state, draft.site.origin) ||
       state.delegation ||
       !writable(destination, state.profileId, draft.item) ||
       destination.directory.epoch !== draft.site.epoch
@@ -501,7 +513,7 @@ export function SiteLogins({
   if (!site) return null;
   return (
     <>
-      {editor?.key === key && editor?.saved && <p role="status">{editor.saved}</p>}
+      {!blocked(state, site) && editor?.key === key && editor?.saved && <p role="status">{editor.saved}</p>}
       <Choose
         restore={editor?.key === key}
         active={active}

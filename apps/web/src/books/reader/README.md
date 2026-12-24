@@ -354,7 +354,8 @@ A chapter opens with a single reader bar, the publication and served language wh
 chapter title. Show an identical title once. Keep the article in the shared multilingual renderer with its
 measured prose, wide blocks, sections, references and authored anchors. The first passage should be visible
 at 360 px. **Back to work** retains the admitted public return, including its window and row. Otherwise the
-arrow leads back to the publication chooser when available or to Books on a direct visit.
+arrow leads back to the publication chooser when available. A saved chapter with only a Subject ID links
+to that work's overview, where the Subject route checks access. A visit without either origin returns to Books.
 
 **Outline** opens the chapter path, selection and expandable branches inside the reader. Keep the root and
 nearest parent accessible and fold intermediate ancestors on phones or deep paths. **All contents** opens the
@@ -366,10 +367,15 @@ expand actions. Keep the current selection focusable and preserve the precise op
 and available publication actions. An online guest can sign in from here and return to this reading address.
 Native hosts expose their download list here while reading online. The footer's Contents action and the Tools
 link return to the originating window and restore keyboard focus to the selected occurrence when present.
+For a chapter opened without a previous window, use the parent in the admitted publication revision's
+chapter metadata. Start on that part's first page. Preserve an explicit root continuation even if the
+selected chapter is nested.
 Embedded controls, text selection and input methods keep their arrow keys.
 
 The bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
-and appears in Contents, on wide screens and in **Saved position** with Clear. A failed checkpoint read has
+and appears in Contents, on wide screens and in **Saved position** with **Open Library** and Clear.
+A confirmed passage save marks that same details button so the bar stays clear of the paragraph.
+Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has
 one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting
 writes visible with the original request and last observation. Announce a confirmed save or clear once.
 Keep discussion, the source Post, share and report at the end of the text. Library progress appears there

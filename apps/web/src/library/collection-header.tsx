@@ -38,6 +38,7 @@ export function CollectionHeader({
   updatedAt,
   attribution,
   actions,
+  more,
   children,
 }: {
   collection: CollectionHeaderIdentity;
@@ -51,6 +52,7 @@ export function CollectionHeader({
   updatedAt?: string;
   attribution?: ReactNode;
   actions: ReactNode;
+  more?: ReactNode;
   children?: ReactNode;
 }) {
   const { id, title, presentationKind, cover, coverSource, typeRatios, listPresentations } = collection;
@@ -81,13 +83,16 @@ export function CollectionHeader({
         />
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <PageHeading
-          ref={headingRef}
-          tabIndex={headingRef ? -1 : undefined}
-          className="max-w-3xl text-2xl leading-tight sm:text-3xl lg:text-4xl"
-        >
-          {title}
-        </PageHeading>
+        <div className="flex min-w-0 items-start justify-between gap-1">
+          <PageHeading
+            ref={headingRef}
+            tabIndex={headingRef ? -1 : undefined}
+            className="min-w-0 max-w-3xl text-2xl leading-tight sm:text-3xl lg:text-4xl"
+          >
+            {title}
+          </PageHeading>
+          {more}
+        </div>
         {curator?.displayName?.trim() || curator?.handle?.trim() ? (
           <div className="flex min-w-0 text-sm text-muted-foreground" data-collection-owner>
             {curatorHref ? (
@@ -124,7 +129,7 @@ export function CollectionHeader({
       {actions ? (
         <div
           data-slot="collection-actions"
-          className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2"
+          className="col-span-full flex min-w-0 flex-wrap items-center gap-2 empty:hidden sm:col-start-2"
         >
           {actions}
         </div>

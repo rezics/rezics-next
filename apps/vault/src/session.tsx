@@ -27,7 +27,7 @@ import { Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
 import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
 import { useWorkspaceLinks } from './browser-workspace-links';
-import { browserClient } from './browser';
+import { browserClient, updateVaultTitle } from './browser';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { AuthenticatorPage } from './authenticator-page';
@@ -114,6 +114,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
       const url = new URL(location.href);
       url.hash = next === 'totp' ? 'authenticator' : next === 'settings' && initialPage === 'settings' ? 'sync' : '';
       window.history.pushState(null, '', url);
+      if (browserClient) updateVaultTitle();
     }
     navigate(next);
   }
@@ -429,7 +430,10 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           done={({ id, code }) => {
             setCreated({ id, code });
             setCreate(undefined);
-            switchVault(id);
+            if (active === 'totp') {
+              setVault(id);
+              setCodeFolder(undefined);
+            } else switchVault(id);
           }}
         />
       )}

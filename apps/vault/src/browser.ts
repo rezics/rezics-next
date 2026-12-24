@@ -1,3 +1,5 @@
+import { transferPage } from '@rezics/browser-contract/workspace';
+
 // Only the browser's built-in client owns the account route. The standalone
 // extension keeps its own server selection and device identity.
 export const browserClient = import.meta.env.MODE === 'extension' && import.meta.env.VITE_REZICS_BROWSER === 'true';
@@ -41,4 +43,19 @@ export async function readBrowserAccount(signal?: AbortSignal): Promise<string |
   const { account_id: account } = await response.json();
   if (typeof account !== 'string' || !account || account.length > 256) throw Error('Invalid account response.');
   return account;
+}
+
+// Titles are visible in tab lists and history, even while the vault is locked.
+const destinations = new Map([
+  ['#authenticator', 'Authenticator'],
+  ['#sync', 'Sync'],
+  [new URL(transferPage('save')).hash, 'Save workspace'],
+  [new URL(transferPage('update')).hash, 'Update workspace'],
+  [new URL(transferPage('import')).hash, 'Import workspace'],
+  [new URL(transferPage('follow')).hash, 'Follow workspace'],
+]);
+
+export function updateVaultTitle() {
+  const name = destinations.get(location.hash);
+  document.title = name ? name + ' · REZICS Vault' : 'REZICS Vault';
 }
