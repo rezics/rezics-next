@@ -50,6 +50,7 @@ function RatingInvitation({
   const options = { locale: locale as never };
   const rating = useContext(SubjectRatingContext);
   const literary = useContext(ReadingDomainContext) === 'book';
+  const subject = useContext(OverviewContext)?.subjectLabel;
   if (!rating && !invitation) return null;
   const avatar = author && author.state !== 'deleted' && 'avatar' in author ? author.avatar : null;
   const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 56) ?? avatar?.variants[0];
@@ -64,6 +65,11 @@ function RatingInvitation({
       className="scroll-mt-32"
     >
       <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+        {literary && subject && (
+          <p dir="auto" className="max-w-prose font-work-title text-lg font-semibold text-balance wrap-anywhere">
+            {subject}
+          </p>
+        )}
         <ReviewerPortrait src={portrait} literary={literary} />
         <h3 className="text-xl leading-snug font-semibold tracking-tight text-balance wrap-anywhere sm:text-2xl">
           {literary ? m.subject_book_review_prompt({}, options) : m.work_review_prompt({}, options)}

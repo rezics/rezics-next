@@ -28,7 +28,9 @@ function identifyWork(scenario: 'edition' | 'namesake'): NonNullable<Story['play
     await expect(
       await canvas.findByRole('heading', { level: 1, name: traversalSubjects[scenario].label }),
     ).toBeVisible();
-    const parent = await canvas.findByRole('link', { name: work.label });
+    const parent = await canvas.findByRole('link', {
+      name: scenario === 'namesake' ? new RegExp(work.label + '$') : work.label,
+    });
     await expect(parent).toHaveAttribute('href', expect.stringContaining('/subjects/' + work.id + '/'));
     await expect(parent).toHaveAttribute('href', expect.stringContaining('realm=' + traversalRealm));
   };

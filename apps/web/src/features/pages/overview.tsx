@@ -567,9 +567,19 @@ function LinkSection(
     !parent.gated &&
     !parent.qualified?.length
   ) {
+    const sameTitle = parent.label.text === value.subjectLabel;
+    const options = { locale: value.locale as never };
     return (
-      <section data-slot={slot} aria-labelledby={id + '-title'} className="flex min-w-0 items-baseline gap-3">
-        <h2 id={id + '-title'} className="text-sm font-medium text-muted-foreground" lang={text.lang}>
+      <section
+        data-slot={slot}
+        aria-labelledby={id + '-title'}
+        className="flex min-w-0 max-w-full items-baseline gap-3"
+      >
+        <h2
+          id={id + '-title'}
+          className={sameTitle ? 'sr-only' : 'text-sm font-medium text-muted-foreground'}
+          lang={text.lang}
+        >
           {text.text || title}
         </h2>
         <div data-statement={parent.statement} className="min-w-0 wrap-anywhere">
@@ -577,9 +587,19 @@ function LinkSection(
             className="ui-touch-target font-medium focus-visible:outline-2 focus-visible:outline-ring"
             href={relationTargetHref({ id: parent.id, label: parent.label.text }, value.locale, value.context)}
           >
-            <bdi className="underline underline-offset-4" lang={parent.label.lang}>
-              {parent.label.text}
-            </bdi>
+            {sameTitle ? (
+              <>
+                <span className="underline underline-offset-4">{m.library_entry_reading_open_work({}, options)}</span>
+                <bdi className="sr-only" lang={parent.label.lang}>
+                  {' '}
+                  {parent.label.text}
+                </bdi>
+              </>
+            ) : (
+              <bdi className="underline underline-offset-4" lang={parent.label.lang}>
+                {parent.label.text}
+              </bdi>
+            )}
             <ChevronRight aria-hidden="true" className="ms-1 inline size-4 text-muted-foreground rtl:rotate-180" />
           </value.link>
         </div>

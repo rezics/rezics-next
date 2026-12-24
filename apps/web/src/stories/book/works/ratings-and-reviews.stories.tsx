@@ -30,6 +30,8 @@ export const ReviewInvitation: Story = {
     const canvas = within(context.canvasElement);
     const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
     const invitation = within(section);
+    const title = canvas.getByRole('heading', { level: 1 }).textContent!;
+    await expect(invitation.getByText(title)).toBeVisible();
     await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
     await expect(invitation.queryByRole('group', { name: m.subject_book_rate_label() })).toBeNull();
     await userEvent.click(invitation.getByText(m.subject_rating_control_label()));

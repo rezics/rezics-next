@@ -1,3 +1,4 @@
+import { communityCurrentEntry, communityThreadPage } from './subject-community';
 import {
   PAGE_GLOBAL_CONTEXT,
   definedViews,
@@ -80,6 +81,8 @@ export function traversalPage(
   const edition = paired ? traversalSubjects.namesake : traversalSubjects.edition;
   const mapped = subject.type === 'bf:Instance' && scenario !== 'unavailable';
   const property = 'schema:exampleOfWork';
+  const credited = scenario === 'edition' || scenario === 'namesake';
+  const author = traversalSubjects.creator;
   const types = release.types as Record<string, { bases: string[] }>;
   const target = { type: subject.type, bases: types[subject.type]!.bases };
   const resolved = resolveView(profile, target, view)!;
@@ -105,16 +108,56 @@ export function traversalPage(
             labels: { en: subject.label },
             descriptions: {},
             aliases: {},
-            statements:
-              mapped && scenario !== 'hidden' ? { [property]: [statement(rowId(4000), property, work.id)] } : {},
+            statements: {
+              ...(mapped && scenario !== 'hidden' ? { [property]: [statement(rowId(4000), property, work.id)] } : {}),
+              ...(credited ? { 'schema:author': [statement(rowId(4001), 'schema:author', author.id)] } : {}),
+              ...(scenario === 'namesake'
+                ? {
+                    'schema:datePublished': [
+                      {
+                        id: rowId(4002),
+                        rank: 'normal',
+                        qualifiers: [],
+                        references: [],
+                        property: { id: 'schema:datePublished', data_type: 'time' },
+                        value: {
+                          type: 'value',
+                          content: {
+                            time: '+2018-03-06T00:00:00Z',
+                            precision: 11,
+                            calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+                          },
+                        },
+                      },
+                    ],
+                  }
+                : {}),
+            },
             relationCounts: mapped ? { [property]: 1 } : {},
           },
           summary: summary(subject.id, subject.label, subject.type),
           related:
             mapped && scenario !== 'hidden'
-              ? { [work.id]: { type: work.type, types: [work.type], labels: { en: work.label } } }
+              ? {
+                  [work.id]: { type: work.type, types: [work.type], labels: { en: work.label } },
+                  [author.id]: { type: author.type, labels: { en: author.label } },
+                }
               : {},
         },
+      };
+      continue;
+    }
+    if (read.kind === 'subjectThreads') {
+      reads[key] = {
+        status: 200,
+        body: communityThreadPage(
+          read.threadKind,
+          subject,
+          [],
+          null,
+          read.place,
+          communityCurrentEntry(read.threadKind, subject, read.place, 'sign-in'),
+        ),
       };
       continue;
     }
