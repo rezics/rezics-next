@@ -39,7 +39,7 @@ export function ListSearchField({
       className="ui-touch-target @container/list-search flex min-h-10 min-w-0 items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
-        if (current()) list.onSubmit(draft.trim());
+        if (!list.disabled && current()) list.onSubmit(draft.trim());
       }}
     >
       <InputGroup className="min-w-0 px-1 @max-[15rem]/list-search:px-0.5">
@@ -52,6 +52,7 @@ export function ListSearchField({
               variant="ghost"
               size="sm"
               className="max-w-[42%] gap-1 px-1.5 @max-[15rem]/list-search:max-w-[31%] @max-[15rem]/list-search:gap-0.5 @max-[15rem]/list-search:px-0.5"
+              disabled={list.disabled}
               title={list.label}
             >
               <span className="truncate">{list.scopeLabel ?? list.label}</span>
@@ -71,7 +72,7 @@ export function ListSearchField({
               label: global,
               icon: <Globe />,
               onSelect: () => {
-                if (current()) openGlobal();
+                if (!list.disabled && current()) openGlobal();
               },
             },
           ]}
@@ -80,6 +81,8 @@ export function ListSearchField({
           ref={input}
           type="search"
           autoComplete="off"
+          spellCheck={list.spellCheck}
+          disabled={list.disabled}
           aria-label={list.label}
           aria-keyshortcuts="Control+k Meta+k"
           placeholder={list.placeholder ?? m.search_submit()}
@@ -100,6 +103,7 @@ export function ListSearchField({
             type="button"
             variant="ghost"
             size="icon-sm"
+            disabled={list.disabled}
             aria-label={clear}
             title={clear}
             onClick={() => {
@@ -112,7 +116,14 @@ export function ListSearchField({
             <X />
           </Button>
         )}
-        <Button type="submit" variant="ghost" size="icon-sm" aria-label={list.label} title={list.label}>
+        <Button
+          type="submit"
+          disabled={list.disabled}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={list.label}
+          title={list.label}
+        >
           <Search />
         </Button>
       </InputGroup>

@@ -15,10 +15,16 @@ topic rows in the [December 12 directory review](../../../../ref/web/reference-s
 lead with the destination, keep the save time beside it and put private notes and actions underneath.
 Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
 
-Filter the current page by disclosed title or private note and by saved page, discussion, exact post or unavailable source. Match private
-notes even when the source is withheld. Keep the filters when paging and report matches against the current
-page only. An empty page or a page with no matches keeps its available paging controls. After removing the
-last entry on the final page, return to the previous known page or restart when its cursor is unknown.
+Use the header to filter this page by disclosed title or private note. Keep kind and order beside the list.
+Match private notes even when the source is withheld. Disable the scoped field and switch while editing a
+note or refreshing the list. Switching to global search opens an empty search and discards the draft.
+Back restores the committed filter for the same live reader and exact entry. A standalone list without
+a mounted header keeps its inline field.
+
+Filter by saved page, discussion, exact post or unavailable source. Keep filters through order changes
+and paging. Report matches against the current page only. An empty page or a page with no matches
+keeps its available paging controls. After removing the last entry on the final page, return to the
+previous known page or restart when its cursor is unknown.
 
 On same-tab Back from a source, restore the filters and up to 20 previous page addresses only for the same
 live reader and history entry. Focus the saved row after disclosure is rechecked, or the heading if the row

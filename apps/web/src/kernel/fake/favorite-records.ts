@@ -63,6 +63,37 @@ export function prepareSavedLinks() {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/contentFavorites',
+    story: ({ request }) => {
+      if (!visit) return;
+      if (!request.headers.has('authorization')) return { status: 401 };
+      const query = new URL(request.url).searchParams;
+      if (query.has('collectionId')) return;
+      const entries = visit
+        .filter(({ destination }) => destination?.kind === 'favorites')
+        .map(({ id, target, savedAt }) => ({
+          id,
+          target,
+          createdAt: savedAt,
+          updatedAt: savedAt,
+          note:
+            target === null
+              ? 'Compare the earlier translation.'
+              : target.resourceId === subject.id
+                ? 'Read the translation aloud.'
+                : null,
+        }));
+      if (query.get('sort') === 'oldest') entries.reverse();
+      const start = query.get('cursor') === 'later' ? 20 : 0;
+      return {
+        status: 200,
+        entries: entries.slice(start, start + 20),
+        nextCursor: entries.length > start + 20 ? 'later' : null,
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/contentFavorites/records',
     story: ({ request }) => {
       if (!visit) return;
