@@ -401,6 +401,7 @@ function MangaCreate({
       : undefined;
   const locked = busy || !!request.current || !!created || !read;
   const activeTypeActivation = typeActivation.current;
+  const typeName = read?.release.types[type] && definitionText(read.release.types[type].labels, locale);
   const groups = read ? mangaGroups(read.release, type, locale) : undefined;
   const labels = mangaGroupLabels(locale);
   const feedback = mangaCreateFeedback(failure?.errors ?? [], rows, terms, read, locale, termsId, type);
@@ -687,18 +688,26 @@ function MangaCreate({
           />
         )}
         <fieldset disabled={locked} className="min-w-0 space-y-4">
-          <legend className="mb-3 max-w-full">
-            <ContentItemHeading className="font-sans text-xl font-semibold">{m.manga_grain({}, o)}</ContentItemHeading>
-          </legend>
-          <ContentItemFrame as="div" className="min-w-0 space-y-4 py-3 sm:py-4">
+          <ContentItemFrame as="div" className="min-w-0 space-y-4">
             <Field className="min-w-0">
-              <FieldLabel htmlFor="manga-type">{m.manga_grain({}, o)}</FieldLabel>
+              <ContentItemHeading>
+                <FieldLabel className="font-sans text-xl font-semibold" htmlFor="manga-type">
+                  {m.manga_grain({}, o)}
+                </FieldLabel>
+              </ContentItemHeading>
               <Select
-                value={type}
-                onValueChange={(nextSelectValue) => {
-                  const nextType = (nextSelectValue ?? '') as MangaType;
+                value={typeName ? type : null}
+                disabled={locked}
+                onValueChange={(nextType) => {
+                  if (
+                    !nextType ||
+                    !isMangaType(nextType) ||
+                    !read?.release.types[nextType] ||
+                    nextType === currentType.current
+                  )
+                    return;
                   addFocusIntent.current = null;
-                  if (nextType !== currentType.current) typeActivation.current++;
+                  typeActivation.current++;
                   currentType.current = nextType;
                   setType(nextType);
                   setIdentityRevision((current) => current + 1);
@@ -707,8 +716,10 @@ function MangaCreate({
                   setFailure(undefined);
                 }}
               >
-                <SelectTrigger className="w-full min-w-0" id="manga-type">
-                  <SelectValue />
+                <SelectTrigger className="w-full min-w-0" id="manga-type" aria-describedby="manga-type-help">
+                  <SelectValue lang={typeName?.lang ?? undefined}>
+                    {typeName?.text || m.correction_choose({}, o)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -731,7 +742,9 @@ function MangaCreate({
                 </SelectContent>
               </Select>
             </Field>
-            <p className="text-sm text-muted-foreground">{m.manga_grain_help({}, o)}</p>
+            <p id="manga-type-help" className="text-sm text-muted-foreground">
+              {m.manga_grain_help({}, o)}
+            </p>
             {read?.release.types[type] && (
               <DefinitionGuideLink locale={locale} address={{ type, returnTo: `/${locale}/catalogue/manga` }} />
             )}
@@ -847,9 +860,7 @@ function MangaCreate({
             viewerKey={viewerKey}
             viewerState={identityIntake.viewerState}
             hasType={!!read?.release.types[type]}
-            {...(read?.release.types[type]
-              ? { typeLabel: definitionText(read.release.types[type]!.labels, locale).text }
-              : {})}
+            {...(typeName ? { typeLabel: typeName.text } : {})}
             typeCurrent={!!read?.release.types[type] && !!read.releaseDigest}
             disabled={locked}
             confirmed={identityConfirmed}
@@ -892,8 +903,10 @@ function MangaCreate({
               .map(([group, fields]) => (
                 <section key={group} className="min-w-0">
                   <ContentItemFrame as="div" className="min-w-0 space-y-4 py-3 sm:py-4">
-                    <ContentItemHeading className="font-sans text-xl font-semibold">
-                      {labels[group as keyof typeof labels]}
+                    <ContentItemHeading>
+                      <FieldLabel htmlFor={`${termsId}-add-${group}`} className="font-sans text-xl font-semibold">
+                        {labels[group as keyof typeof labels]}
+                      </FieldLabel>
                     </ContentItemHeading>
                     <div data-content-item-slot="preview" className="min-w-0 space-y-4">
                       {group === 'membership' && (
@@ -920,7 +933,7 @@ function MangaCreate({
                           />
                         ))}
                       <AddField
-                        label={labels[group as keyof typeof labels]}
+                        selectId={`${termsId}-add-${group}`}
                         disabled={locked}
                         fields={fields.filter(
                           (id) =>
@@ -1099,7 +1112,7 @@ function MangaCreateReviewView({
         {m.catalogue_create_review_title({}, o)}
       </ContentItemHeading>
       <div className="space-y-2">
-        <h3 className="font-semibold">{m.manga_grain({}, o)}</h3>
+        <h3 className="font-semibold">{m.catalogue_create_type({}, o)}</h3>
         <p lang={definitionText(read.release.types[review.item.type]!.labels, locale).lang ?? undefined}>
           {definitionText(read.release.types[review.item.type]!.labels, locale).text}
         </p>
@@ -1224,14 +1237,14 @@ function MangaNavigationLink({ href, children, className }: { href: string; chil
 }
 
 function AddField({
-  label,
+  selectId,
   fields,
   name,
   onAdd,
   disabled,
   locale,
 }: {
-  label: string;
+  selectId: string;
   fields: string[];
   name: (id: string) => ReturnType<typeof pickText>;
   onAdd: (id: string, event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -1239,21 +1252,18 @@ function AddField({
   locale: string;
 }) {
   const [property, setProperty] = useState('');
-  const selectId = useId();
+  const selected = fields.includes(property) ? name(property) : undefined;
   const o = { locale: locale as never };
   return (
     <div className="flex min-w-0 flex-wrap items-end gap-3">
       <Field className="min-w-0 basis-full sm:basis-48 sm:flex-1">
-        <FieldLabel htmlFor={selectId} className="whitespace-normal [overflow-wrap:anywhere]">
-          {label}
-        </FieldLabel>
         <Select
-          value={(fields.includes(property) ? property : '') === '' ? null : fields.includes(property) ? property : ''}
+          value={selected ? property : null}
           disabled={disabled}
           onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
         >
-          <SelectTrigger id={selectId} className="w-full min-w-0" aria-label={label}>
-            <SelectValue />
+          <SelectTrigger id={selectId} className="w-full min-w-0">
+            <SelectValue lang={selected?.lang ?? undefined}>{selected?.text || m.correction_choose({}, o)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
