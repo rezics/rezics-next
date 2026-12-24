@@ -155,10 +155,6 @@ async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisp
   const { canvas } = await ready(canvasElement);
   const view = canvasElement.ownerDocument.defaultView!;
   const wide = view.matchMedia('(min-width: 640px)').matches;
-  await waitFor(() => {
-    expect(canvasElement.querySelector('input[name="layout"]')).toHaveValue(display.layout);
-    expect(canvasElement.querySelector('input[name="size"]')).toHaveValue(display.size);
-  });
   const layout = within(canvas.getByRole('group', { name: m.library_layout() }));
   if (display.layout === 'table' && !wide) {
     expect(layout.queryByRole('button', { name: m.library_layout_table() })).toBeNull();

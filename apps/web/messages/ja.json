@@ -9338,6 +9338,7 @@
   "library_shelf_organize": "整理",
   "library_shelf_private": "自分だけの非公開ライブラリ",
   "library_shelf_restore_defaults": "保存した表示設定を使う",
+  "library_shelf_save_limit": "この絞り込みを保存できないのはなぜですか？",
   "library_shelf_view_details": "表示の詳細",
   "library_sign_in": "ライブラリを見るにはサインインしてください。",
   "library_size": "サイズ",

@@ -461,7 +461,8 @@ export function SortControls({
   return (
     <details className="min-w-0 max-w-full" data-shelf-sort>
       <LibraryDisclosureSummary className="text-sm">
-        {m.library_sort_by()} · {orderOptions.find(({ value }) => value === sort.orderBy)?.label}
+        <span className="max-md:sr-only">{m.library_sort_by()} · </span>
+        {orderOptions.find(({ value }) => value === sort.orderBy)?.label}
         {sort.direction === 'asc' ? ' ↑' : ' ↓'}
       </LibraryDisclosureSummary>
       {form}

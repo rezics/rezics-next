@@ -37,18 +37,19 @@ export function ReceivedEntryProgress({ progress, locale }: { progress: Progress
   return (
     <section
       aria-labelledby="received-entry-progress"
-      className="min-w-0 space-y-3 py-4"
+      className="min-w-0 space-y-3 border-t pt-3"
       data-entry-reading-progress=""
     >
       <h3 id="received-entry-progress" className="font-medium">
         {m.library_entry_reading_progress_heading({}, options)}
       </h3>
-      <p className="break-words font-medium" aria-describedby={descriptionId}>
-        {view?.text ?? m.library_entry_reading_value_unavailable({}, options)}
-      </p>
-      {view?.percent !== null && view?.percent !== undefined ? (
-        <ProgressRow value={view.percent / 100} label={view.text} />
-      ) : null}
+      <div className="text-lg font-semibold wrap-anywhere" aria-describedby={descriptionId}>
+        {view?.percent != null && (progress.dimension === 'percent' || progress.unitLabel) ? (
+          <ProgressRow value={view.percent / 100} label={view.text} />
+        ) : (
+          (view?.text ?? m.library_entry_reading_value_unavailable({}, options))
+        )}
+      </div>
       <p id={descriptionId} className="text-sm text-muted-foreground">
         {m.library_entry_reading_progress_snapshot({}, options)}
       </p>

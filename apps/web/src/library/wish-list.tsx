@@ -20,13 +20,13 @@ type Choice = {
   remove: (label: SubjectLabel, trigger: HTMLButtonElement) => void;
 };
 
-type WishListProps = { locale: string; viewer?: string | undefined; choice?: Choice };
+type WishListProps = { locale: string; compact?: boolean; viewer?: string | undefined; choice?: Choice };
 
 export function WishList(props: WishListProps) {
   return useContext(QueryClientContext) ? <AdmittedWishList {...props} /> : null;
 }
 
-function AdmittedWishList({ locale, viewer, choice }: WishListProps) {
+function AdmittedWishList({ locale, viewer, choice, compact = false }: WishListProps) {
   const session = useSession();
   const store = browserObservation(useQueryClient());
   const observed = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
@@ -52,6 +52,7 @@ function AdmittedWishList({ locale, viewer, choice }: WishListProps) {
       viewer={session.subject}
       csrf={session.csrfToken}
       choice={choice}
+      compact={compact}
       canCreate={canCreate}
       canAssign={canAssign}
       canRemove={canRemove}
@@ -68,6 +69,7 @@ function Current({
   csrf,
   locale,
   choice,
+  compact,
   canCreate,
   canAssign,
   canRemove,
@@ -77,6 +79,7 @@ function Current({
   csrf: string;
   locale: string;
   choice: Choice | undefined;
+  compact: boolean;
   canCreate: boolean;
   canAssign: boolean;
   canRemove: boolean;
@@ -181,9 +184,16 @@ function Current({
     );
   if (!open)
     return (
-      <Button type="button" size="sm" variant="outline" className="ui-control-sm" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="ui-control-sm"
+        title={m.library_wishlist()}
+        onClick={() => setOpen(true)}
+      >
         <Bookmark aria-hidden="true" />
-        {m.library_wishlist()}
+        <span className={compact ? 'max-md:sr-only' : undefined}>{m.library_wishlist()}</span>
       </Button>
     );
   return (

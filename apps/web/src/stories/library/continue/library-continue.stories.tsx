@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
+import { chapterReaderId, prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { PageStory, pageReady } from '../../page';
 
@@ -19,6 +19,7 @@ export const Reading: Story = {
   render: () => (
     <PageStory
       visitor="Signed In"
+      accountId={chapterReaderId}
       credentialMode="session"
       path="/library/continue"
       prepareFixture={() => {

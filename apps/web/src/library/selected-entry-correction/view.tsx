@@ -39,12 +39,14 @@ export function useSelectedEntryCorrectionAccess() {
 export function SelectedEntryCorrection({
   entries,
   selected,
+  selecting,
   isCurrent,
   lease,
   refreshEntries,
 }: {
   entries: readonly PersonalLibraryEntry[];
   selected: readonly string[];
+  selecting: boolean;
   isCurrent: () => boolean;
   lease: ShelfMutationLease;
   refreshEntries: () => Promise<void>;
@@ -55,7 +57,8 @@ export function SelectedEntryCorrection({
   const launcher = useRef<HTMLButtonElement>(null);
   const latest = useRef({ isCurrent, subject: session.subject });
   latest.current = { isCurrent, subject: session.subject };
-  if (!selected.length && !visit) return null;
+  // Keep covers under the pointer when the first check enables the correction action.
+  if (!selecting && !selected.length && !visit) return null;
   return (
     <div className="min-w-0 space-y-3">
       <Button

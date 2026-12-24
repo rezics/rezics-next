@@ -9338,6 +9338,7 @@
   "library_shelf_organize": "整理",
   "library_shelf_private": "你的私人书库",
   "library_shelf_restore_defaults": "使用已保存的视图默认值",
+  "library_shelf_save_limit": "为什么无法保存此筛选条件？",
   "library_shelf_view_details": "视图详情",
   "library_sign_in": "登录后查看你的书架。",
   "library_size": "大小",

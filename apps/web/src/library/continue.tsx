@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useOperation } from '../kernel/exposure';
-import { sharedRatio } from '@rezics/ui/cover';
+import { Cover, sharedRatio } from '@rezics/ui/cover';
+import { ContentItem } from '@rezics/ui/content-item';
+import { Menu } from '@rezics/ui/menu';
+import { ProgressRow } from '@rezics/ui/progress-row';
 import { CoverCard, CoverRow, type CoverDensity } from '@rezics/ui/cover-card';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, EllipsisIcon } from 'lucide-react';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject } from '../media/summary';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
-import { progressView } from './progress-label';
+import { progressView, shelfProgress } from './progress-label';
 import { pageText } from '../features/pages/shared';
 import { SectionHeading } from './section-heading';
 import { continueRetryDelay, type ContinueEntry, type ContinueResult, type ContinueView } from './continue-source';
@@ -25,21 +28,21 @@ export type ContinueWindowAction = {
 };
 
 /**
- * What the visitor is in the middle of. Each card is a cover card: one link to carry on, on its title and stretched
- * over the whole card, named for what it does to that title, and a menu that opens the subject's page. The card
- * holds the cover, the title and one progress row. It uses the same scrollable cover row and card size at every
- * viewport, so it stays aligned with the catalogue rows.
+ * Library uses a compact preview so the tracked shelf remains in reach. Both presentations
+ * link to the exact session or progress index and keep the Subject in an independent menu.
  */
 export function ContinueRow({
   entries,
   locale,
   density = 'medium',
   heading = true,
+  shelfPreview = false,
 }: {
   entries: ContinueEntry[];
   locale: string;
   density?: CoverDensity;
   heading?: boolean;
+  shelfPreview?: boolean;
 }) {
   const admitted = useOperation('progress_session.list');
   const rowHost = useRef<HTMLDivElement>(null);
@@ -52,22 +55,66 @@ export function ContinueRow({
   }));
   const ratio = sharedRatio(subjects.map(({ subject }) => subject));
   const cards = subjects.map(({ entry, subject }) => {
-    const progress = progressView(entry.progress, locale);
-    const progressLabel = progress?.text ?? entry.stateLabel;
     const localizedTitle = pageText(entry.language ? { [entry.language]: entry.label } : entry.label, locale);
     const title = localizedTitle.text || m.subject_value_unlabelled();
     const href = entry.progress
       ? `/${locale}/library/progress/${encodeURIComponent(entry.progress.sessionId)}`
       : `/${locale}/library/progress?subjectId=${encodeURIComponent(entry.subjectId)}`;
+    const cover = { subject, cover: coverOf(entry.summary), src: coverSrc };
+    const linkLabel = m.home_continue_label({ title }, options);
+    const menuLabel = m.home_continue_actions({ title }, options);
+    const menuEntries = [
+      {
+        type: 'link' as const,
+        label: m.home_continue_open_subject({}, options),
+        href: subjectHref({ id: entry.subjectId, label: title }, locale).href,
+      },
+    ];
+    if (shelfPreview) {
+      const meter = shelfProgress(entry.progress, locale);
+      return (
+        <ContentItem
+          key={entry.subjectId}
+          density="compact"
+          headingLevel={3}
+          className="min-w-0 flex-[1_0_min(85%,18rem)] snap-start items-center rounded-lg border px-3"
+          title={title}
+          {...(localizedTitle.lang ? { titleLang: localizedTitle.lang } : {})}
+          {...(admitted ? { href } : {})}
+          primaryLinkDataSlot="continue-title"
+          primaryLinkLabel={linkLabel}
+          visual={
+            <div className="w-10">
+              <Cover {...cover} decorative size="fill" />
+            </div>
+          }
+          metadata={meter ? <ProgressRow {...meter} /> : entry.stateLabel}
+          railPlacement="beside"
+          trailing={
+            <Menu
+              title={menuLabel}
+              entries={menuEntries}
+              trigger={
+                <Button type="button" variant="ghost" size="icon-sm" className="ui-touch-target" aria-label={menuLabel}>
+                  <EllipsisIcon aria-hidden />
+                </Button>
+              }
+            />
+          }
+        />
+      );
+    }
+    const progress = progressView(entry.progress, locale);
+    const progressLabel = progress?.text ?? entry.stateLabel;
     return (
       <CoverCard
         key={entry.subjectId}
         density={density}
         {...(admitted ? { href } : {})}
-        cover={{ subject, cover: coverOf(entry.summary), src: coverSrc }}
+        cover={cover}
         title={title}
         {...(localizedTitle.lang ? { titleLang: localizedTitle.lang } : {})}
-        linkLabel={m.home_continue_label({ title }, options)}
+        linkLabel={linkLabel}
         {...(progressLabel
           ? {
               progress: {
@@ -76,19 +123,14 @@ export function ContinueRow({
               },
             }
           : {})}
-        menuLabel={m.home_continue_actions({ title }, options)}
-        menuEntries={[
-          {
-            type: 'link',
-            label: m.home_continue_open_subject({}, options),
-            href: subjectHref({ id: entry.subjectId, label: title }, locale).href,
-          },
-        ]}
+        menuLabel={menuLabel}
+        menuEntries={menuEntries}
       />
     );
   });
+  const rowSelector = shelfPreview ? '[data-continue-rail]' : '[data-slot="cover-row"]';
   useEffect(() => {
-    const row = rowHost.current?.querySelector<HTMLElement>('[data-slot="cover-row"]');
+    const row = rowHost.current?.querySelector<HTMLElement>(rowSelector);
     if (!row) return;
     const update = () => {
       setCanScrollBack(row.scrollLeft > 1);
@@ -105,7 +147,11 @@ export function ContinueRow({
         (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
       )
         return;
-      const titles = Array.from(row.querySelectorAll<HTMLAnchorElement>('a[data-slot="cover-card-title"]'));
+      const titles = Array.from(
+        row.querySelectorAll<HTMLAnchorElement>(
+          'a[data-slot="cover-card-title"], a[data-content-item-link="continue-title"]',
+        ),
+      );
       const index = titles.findIndex((title) => title === event.target);
       if (index < 0) return;
       const forward = (event.key === 'ArrowRight') !== (getComputedStyle(row).direction === 'rtl');
@@ -124,7 +170,7 @@ export function ContinueRow({
       row.removeEventListener('keydown', moveTitle);
       observer.disconnect();
     };
-  }, [entries.length]);
+  }, [entries.length, rowSelector]);
   return (
     <>
       {heading ? <SectionHeading>{m.home_continue_heading()}</SectionHeading> : null}
@@ -138,10 +184,25 @@ export function ContinueRow({
           'max-md:[&_[data-slot=cover-card-actions]_button]:size-11 pointer-coarse:[&_[data-slot=cover-card-actions]_button]:size-11',
         )}
       >
-        <CoverRow ratio={ratio} label={m.home_continue_heading()} density={density}>
-          {cards}
-        </CoverRow>
-        <div className="flex flex-wrap justify-end gap-2 max-md:pointer-fine:gap-6 max-md:pointer-fine:p-3">
+        {shelfPreview ? (
+          <ul
+            data-continue-rail
+            aria-label={m.home_continue_heading()}
+            className="-mx-1 flex min-w-0 snap-x scroll-px-1 gap-3 overflow-x-auto overscroll-x-contain p-1"
+          >
+            {cards}
+          </ul>
+        ) : (
+          <CoverRow ratio={ratio} label={m.home_continue_heading()} density={density}>
+            {cards}
+          </CoverRow>
+        )}
+        <div
+          className={cn(
+            'flex flex-wrap justify-end gap-2 max-md:pointer-fine:gap-6 max-md:pointer-fine:p-3',
+            shelfPreview && !canScrollBack && !canScrollForward && 'hidden',
+          )}
+        >
           <Button
             type="button"
             variant="secondary"
@@ -151,9 +212,7 @@ export function ContinueRow({
             data-available={canScrollBack}
             tabIndex={canScrollBack ? 0 : -1}
             disabled={!canScrollBack}
-            onClick={() =>
-              rowHost.current?.querySelector('[data-slot="cover-row"]')?.scrollBy({ left: -240, behavior: 'smooth' })
-            }
+            onClick={() => rowHost.current?.querySelector(rowSelector)?.scrollBy({ left: -240, behavior: 'smooth' })}
             className="pointer-fine:flex pointer-coarse:hidden hidden data-[available=false]:hidden max-md:hitbox-[11px]"
           >
             <ChevronLeft aria-hidden />
@@ -167,9 +226,7 @@ export function ContinueRow({
             data-available={canScrollForward}
             tabIndex={canScrollForward ? 0 : -1}
             disabled={!canScrollForward}
-            onClick={() =>
-              rowHost.current?.querySelector('[data-slot="cover-row"]')?.scrollBy({ left: 240, behavior: 'smooth' })
-            }
+            onClick={() => rowHost.current?.querySelector(rowSelector)?.scrollBy({ left: 240, behavior: 'smooth' })}
             className="pointer-fine:flex pointer-coarse:hidden hidden data-[available=false]:hidden max-md:hitbox-[11px]"
           >
             <ChevronRight aria-hidden />
@@ -252,6 +309,7 @@ export function ContinueSection({
   onRetry,
   busy = false,
   destination = false,
+  shelfPreview = false,
   newestHref,
   windowActions,
   windowBusy = false,
@@ -266,6 +324,7 @@ export function ContinueSection({
   onRetry?: () => void;
   busy?: boolean;
   destination?: boolean;
+  shelfPreview?: boolean;
   newestHref?: string;
   windowActions?: ContinueWindowAction[];
   windowBusy?: boolean;
@@ -297,17 +356,33 @@ export function ContinueSection({
                   ? m.library_continue_denied({}, options)
                   : m.library_continue_unavailable({}, options);
   return (
-    <section aria-label={title} data-continue-state={result.state} className="min-w-0 max-w-full space-y-4">
+    <section
+      aria-label={title}
+      data-continue-state={result.state}
+      className={cn('min-w-0 max-w-full', shelfPreview ? 'space-y-1' : 'space-y-4')}
+    >
       {!destination ? (
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div
+          className={cn(
+            'flex flex-wrap justify-between gap-x-4 gap-y-2',
+            shelfPreview ? 'items-center' : 'items-start',
+          )}
+        >
           <div className="min-w-0 flex-1 basis-48 wrap-anywhere">
-            <SectionHeading>{title}</SectionHeading>
+            {shelfPreview ? (
+              <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+            ) : (
+              <SectionHeading>{title}</SectionHeading>
+            )}
           </div>
           <a
             href={`/${locale}/library/continue`}
             className={cn(
               buttonVariants({ variant: 'link', size: 'sm' }),
-              'h-auto min-h-6 min-w-6 max-w-full whitespace-normal px-0 wrap-anywhere max-md:m-3 max-md:hitbox-[11px] pointer-coarse:m-3 pointer-coarse:hitbox-[11px]',
+              'h-auto min-h-6 min-w-6 max-w-full whitespace-normal px-0 wrap-anywhere',
+              shelfPreview
+                ? 'ui-control-sm'
+                : 'max-md:m-3 max-md:hitbox-[11px] pointer-coarse:m-3 pointer-coarse:hitbox-[11px]',
             )}
           >
             {m.library_more({}, options)}
@@ -315,13 +390,26 @@ export function ContinueSection({
         </div>
       ) : null}
       {result.state === 'loaded' && result.entries.length > 0 ? (
-        <ContinueRow entries={result.entries} locale={locale} density={density} heading={false} />
+        <ContinueRow
+          entries={result.entries}
+          locale={locale}
+          density={density}
+          heading={false}
+          shelfPreview={shelfPreview}
+        />
       ) : result.state === 'loaded' ? (
         <p role="status" aria-busy={busy} className="text-sm text-muted-foreground">
           {message}
         </p>
       ) : (
-        <div className="min-w-0 py-4" aria-busy={busy || result.state === 'unknown'}>
+        <div
+          className={
+            shelfPreview
+              ? 'flex min-w-0 items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-1'
+              : 'min-w-0 py-4'
+          }
+          aria-busy={busy || result.state === 'unknown'}
+        >
           <p
             role={result.state === 'unavailable' ? 'alert' : 'status'}
             className="text-sm leading-relaxed wrap-anywhere text-muted-foreground"
@@ -346,9 +434,13 @@ export function ContinueSection({
           {!address && onRetry && (result.state === 'unavailable' || result.state === 'preparing') ? (
             <Button
               type="button"
-              variant="outline"
+              variant={shelfPreview ? 'link' : 'outline'}
               size="sm"
-              className="mt-4 h-auto min-h-6 max-w-full text-start whitespace-normal wrap-anywhere max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]"
+              className={
+                shelfPreview
+                  ? 'ui-control-sm max-w-[45%] whitespace-normal'
+                  : 'mt-4 h-auto min-h-6 max-w-full text-start whitespace-normal wrap-anywhere max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]'
+              }
               disabled={busy}
               onClick={onRetry}
             >

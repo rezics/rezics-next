@@ -92,3 +92,16 @@ export function progressView(progress: ProgressLabelInput | null, locale: string
     percent: share === null ? null : Math.min(100, Math.max(0, share)),
   };
 }
+
+/** A bare amount can identify a saved position but does not establish the unit's meaning. */
+export function shelfProgress(progress: ProgressLabelInput | null | undefined, locale: string) {
+  const view = progressView(progress ?? null, locale);
+  if (!view) return undefined;
+  const unlabeled = progress?.dimension !== 'percent' && !progress?.unitLabel;
+  return {
+    value: unlabeled || view.percent === null ? null : view.percent / 100,
+    label: unlabeled
+      ? `${view.text} · ${m.library_progress_unit_unspecified({}, { locale: locale as Locale })}`
+      : view.text,
+  };
+}

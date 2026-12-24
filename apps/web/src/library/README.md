@@ -243,8 +243,13 @@ current-title selector in the phone header. The rail shows Tracked entries, Cont
 Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress and History, Insights, goals,
 logs, private follow counts and the remaining supplied Collections. The phone selector promotes three pins
 and keeps the other supplied pins in a separate group from unpinned Collections in the same panel.
-Organize opens Labels, Copies, the asset shelf and admitted list imports. On an empty unfiltered shelf the
-import links appear beside Browse instead. Use the same registered preview operations for both placements.
+On the tracked shelf the phone selector sits beside the Library title and lock. Its accessible name includes
+the current destination and the selector's purpose. It includes the admitted Progress directory even when
+there is no active session. Wide headers also link directly to Progress. Browse and Wish list keep their
+accessible names when only their icons fit.
+Organize opens Labels, Copies, the asset shelf and admitted list imports. A populated tracked shelf adds
+record visibility destinations for the current state to that menu. On an empty unfiltered shelf the import
+links appear beside Browse instead. Use the same registered preview operations for both placements.
 A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
 The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
 
@@ -269,8 +274,11 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Sort details and grid size expand in place. Select entries reveals individual checks and the page selection
-action. Entering this mode alone selects nothing. Retained cross-page targets keep their checks and review
+Keep sort beside the tracked heading. Group display and selection beside the filters when they fit and
+let them wrap together on a phone. Sort details and grid size expand in place. An unsupported filter can
+explain its save limit on request without displacing the clear action. Select entries reveals individual
+checks and the page selection action. In the grid checks sit on covers so they stay reachable above the
+selection bar. Entering this mode alone selects nothing. Retained cross-page targets keep their checks and review
 actions available. Clearing the selection also ends selection mode.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
@@ -288,14 +296,22 @@ Subject page owns the cover credit. A label shelf names the selection in its hea
 only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
 the clear action beside the result.
 
-On the unfiltered first page put saved chapters and active works before the tracked shelf. Keep summary counts
-with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered and later pages lead with their requested
-shelf and keep active works below it. Layout and column changes retain the installed page, cursor and selection. Shared
+On the unfiltered first page show compact saved chapter and active session rows before the tracked shelf.
+Place the two independent sources beside each other on wide screens and stack them on phones. A failure
+keeps its own message and retry beside the affected source while the shelf remains usable. Keep summary counts
+with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered
+and later pages lead with their requested shelf and keep active works below it. Layout and column changes
+retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
 personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
 without a unit label keeps its exact amount, identifies unavailable unit meaning and omits the visual share.
+Apply the same rule to the compact session preview and entry details. Details show the received state,
+progress and available Work and Progress actions before work context and dates. A long title scrolls with
+the record, leaving Close in reach. Closing or pressing Escape returns focus to the current opener.
 Main review stories mount the actual `/library` route with a populated shelf, a saved chapter with no
-tracked entries, an independent active session, first use and separate recovery for each source.
+tracked entries, an independent active session, both sources together, first use and separate recovery
+for each source. Use a recorded account ID for authenticated checkpoint reads. Exercise unavailable
+checkpoints with a failed response and verify that retry leaves the shelf in selection mode.
 
 Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf

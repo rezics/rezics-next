@@ -160,7 +160,8 @@ nativeTest(
     // The FULL label shelf requires progress admission even when the label has no assignments.
     await openFeature('reading_progress');
     const alice = await accountPage('alice', library);
-    await alice.locator('[data-shelf-filters]').getByRole('link', { name: 'Labels', exact: true }).click();
+    await alice.getByRole('button', { name: 'Organize', exact: true }).click();
+    await alice.getByRole('link', { name: 'Labels', exact: true }).click();
     await browserExpect(alice).toHaveURL(new URL(`${library}/labels`, stack.web).href);
     const name = `Private label ${crypto.randomUUID()}`;
     const form = alice.getByRole('form', { name: 'Create label', exact: true });
