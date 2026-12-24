@@ -13,6 +13,7 @@ import { loadMineCollectionsForOwner, type MineCollection } from './mine-collect
 export type LibraryPinTarget = {
   id: string;
   title?: string | null;
+  description?: string | null;
   membershipKind?: 'curated' | 'dynamic';
   builtinKind?: string;
   builtinLabels?: Record<string, string>;

@@ -462,21 +462,39 @@ export function PinControlNotice({ notice }: { notice: string }) {
   ) : null;
 }
 
-export function PinControl({ collectionId, pins, mode, origin }: PinControlInput) {
+export function PinControl({
+  collectionId,
+  pins,
+  mode,
+  origin,
+  target,
+}: PinControlInput & { target?: string | undefined }) {
   const control = usePinControlActions({ collectionId, pins, mode, ...(origin ? { origin } : {}) });
-  return <PinControlView control={control} />;
+  return <PinControlView control={control} target={target} />;
 }
 
 /** The menu can outlive a public members refresh while its owning action hook retains exact intent. */
-export function PinControlView({ control }: { control: ReturnType<typeof usePinControlActions> }) {
+export function PinControlView({
+  control,
+  target,
+}: {
+  control: ReturnType<typeof usePinControlActions>;
+  target?: string | undefined;
+}) {
   if (!control.canUpdate && !control.notice) return null;
   return (
     <span className="inline-flex flex-col items-end gap-1">
       {control.canUpdate ? (
         <Menu
-          title={m.library_pin_actions()}
+          title={target ?? m.library_pin_actions()}
           trigger={
-            <Button className="ui-touch-target" aria-label={m.library_pin_actions()} disabled={control.pending} size="icon-sm" variant="ghost">
+            <Button
+              className="ui-touch-target"
+              aria-label={target ? m.library_pin_actions() + ' · ' + target : m.library_pin_actions()}
+              disabled={control.pending}
+              size="icon-sm"
+              variant="ghost"
+            >
               <EllipsisIcon aria-hidden="true" />
             </Button>
           }

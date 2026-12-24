@@ -3,6 +3,7 @@ import type { FakeRoute } from '../fake-modules.ts';
 import collectionsRecording from '../recorded/library-collections.json';
 import collectionRecording from '../recorded/library-collection.json';
 import membersRecording from '../recorded/library-collection-members.json';
+import { reviewBooks, reviewMember } from '../fixtures/collection-showcase';
 import type { CollectionPreview } from '../../library/collection-preview';
 
 export type LibraryNavigationStoryState = {
@@ -96,6 +97,35 @@ const themes = [
   'Letters home',
   'River crossings',
 ];
+// Same labels, dates and counts. One book belongs to both private reading groups.
+const readingGroups = [
+  { index: 1, description: 'Bedtime stories for my nephews.', books: [1, 0, 2, 4] },
+  { index: 3, description: 'Harbour book club discussions.', books: [3, 0, 5, 7] },
+].map(({ index, description, books }) => {
+  const source = collectionsRecording.collections[0]!;
+  const id = source.id.slice(0, -4) + String(index).padStart(4, '0');
+  const members = books.map((n, i) => reviewMember(reviewBooks[n]!, 9200 + index * 10 + i));
+  const updatedAt = new Date(Date.UTC(2026, 10, 7, 12 - index)).toISOString();
+  return {
+    members,
+    collection: {
+      ...source,
+      id,
+      description,
+      title: collectionRecording.collection.title,
+      curatorAccountId: 'story-viewer',
+      curator: { ...source.curator, id: 'story-viewer' },
+      membershipKind: 'curated',
+      memberCount: members.length,
+      coverSource: 'none',
+      createdAt: updatedAt,
+      updatedAt,
+    },
+  };
+});
+function readingGroup(id: string) {
+  return state.directoryPages ? readingGroups.find((row) => row.collection.id === id) : undefined;
+}
 const directoryTitles = [
   'To read this winter',
   'Books I come back to',
@@ -152,6 +182,17 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
         if (index === directoryTitles.length - 1) return recorded[1]!;
         const source = recorded[0]!;
         const id = index ? source.id.slice(0, -4) + String(index).padStart(4, '0') : source.id;
+        const group = readingGroup(id);
+        if (group)
+          return {
+            ...group.collection,
+            ...(preview && state.previews === 'recorded'
+              ? {
+                  previewStatus: 'ready',
+                  previewMembers: group.members.slice(0, 3).map(({ subjectId, subject }) => ({ subjectId, subject })),
+                }
+              : {}),
+          };
         return {
           ...source,
           id,
@@ -199,6 +240,8 @@ function openApi(): KernelRecording {
 
 function pinTarget(collectionId: string, index: number): unknown {
   if (state.unavailableTarget && index === 0) return null;
+  const group = readingGroup(collectionId);
+  if (group) return group.collection;
   const recorded = collectionsRecording.collections.find((collection) => collection.id === collectionId);
   const recordedIndex = collectionsRecording.collections.findIndex((collection) => collection.id === collectionId);
   return {
@@ -285,6 +328,8 @@ function builtinCollectionRecord(request: Request): KernelRecording | undefined 
   const match = /^\/v1\/collections\/([^/]+)$/.exec(new URL(request.url).pathname);
   if (request.method !== 'GET' || !match) return undefined;
   const id = decodeURIComponent(match[1]!);
+  const group = readingGroup(id);
+  if (group && request.headers.has('authorization')) return { status: 200, collection: group.collection };
   const aliasKind = id === 'dynamic-everything' ? 'everything' : id === 'dynamic-liked' ? 'liked' : undefined;
   const builtin = builtins().find((item) => item.id === id || item.builtinKind === aliasKind);
   if (builtin && aliasKind) builtin.id = id;
@@ -295,6 +340,8 @@ function builtinMembersRecord(request: Request): KernelRecording | undefined {
   const match = /^\/v1\/collections\/([^/]+)\/members$/.exec(new URL(request.url).pathname);
   if (request.method !== 'GET' || !match) return undefined;
   const id = decodeURIComponent(match[1]!);
+  const group = readingGroup(id);
+  if (group && request.headers.has('authorization')) return { status: 200, members: group.members, next: null };
   const aliasKind = id === 'dynamic-everything' ? 'everything' : id === 'dynamic-liked' ? 'liked' : undefined;
   if (id === 'story-builtin-liked' && state.likedVisit) {
     const members = membersRecording.members

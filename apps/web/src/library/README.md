@@ -690,11 +690,20 @@ even with one slot left. If one overflows, replay just its prefix through the la
 exact native cursor. After the first stored row, read only the remaining slots. Suppress the empty state
 for saved-only results. An exhausted later address keeps First page and the criterion.
 
-Row and preview links to curated collections carry the admitted My collections title, layout and cursor.
+For matching titles among disclosed choices, show enough of each supplied description to distinguish
+them. Use the shared identifier when descriptions still tie or are missing. Apply this to the current
+directory page, pin controls and Library destinations. A missing pin target stays unavailable. Preserve
+native order. Labels never identify a write.
+
+Row, preview heading and curated pin links carry the admitted My collections title, layout and cursor.
 Use this same-locale return for the directory link and after deletion. Preserve it through member
-navigation and view changes. Omit it from saved search criteria and clipboard links.
-On a same-tab return to the admitted viewer and address, focus the exact Collection link by ID, falling
-back to the heading if removed. User movement during the return cancels restoration.
+navigation and view changes. Omit it from saved search criteria, clipboard links and direct Subject
+previews. Preview reads supply Subject IDs and positions, without occurrence IDs.
+
+On same-tab return to the admitted viewer and address, focus the exact Collection link by ID. Reopen
+the pin manager for its own links. Browser Back from a direct preview restores its Subject at the same
+position within that Collection in the originating history entry. If a preview disappears, focus the
+Collection. If that disappears, focus the heading. User movement during return cancels restoration.
 
 Decision: My Collections keeps at most eight admitted predecessor cursor coordinates plus the current coordinate in
 route-local visit state; only matching current-reader admissions commit movement, failed targets retry exactly, and
