@@ -186,7 +186,8 @@ export const LongTextRtl: Story = {
   play: async ({ canvasElement }) => {
     const { checkboxes } = await controls(canvasElement);
     for (const control of checkboxes) {
-      const label = control.closest('label')!;
+      const label = control.ownerDocument.getElementById(control.getAttribute('aria-labelledby')!)!;
+      await userEvent.click(label);
       await expect(label.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       const help = canvasElement.ownerDocument.getElementById(control.getAttribute('aria-describedby')!)!;
       await expect(help).toHaveTextContent(m.thread_review_details_citation_help());

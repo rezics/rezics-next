@@ -176,14 +176,14 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
   };
   const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
 
-  const [{ createRoot }, router, { QueryClientProvider }, { setLocale }, actions, voteRead, { NewThreadComposition }] =
+  const [{ createRoot }, router, { QueryClientProvider }, { setLocale }, actions, personal, { NewThreadComposition }] =
     await Promise.all([
       import('react-dom/client'),
       import('@tanstack/react-router'),
       import('@tanstack/react-query'),
       import('../src/paraglide/runtime.js'),
       import('../src/threads/actions'),
-      import('../src/threads/review-vote-read'),
+      import('../src/features/pages/subject-personal-reader'),
       import('../src/threads/new-thread-composition'),
     ]);
   const { default: userEvent } = await import('@testing-library/user-event');
@@ -204,15 +204,36 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
     });
     return work.promise;
   });
-  const voteReads: {
-    subjectId: string;
-    work: ReturnType<typeof deferred<Awaited<ReturnType<typeof voteRead.readCurrentReviewVote>>>>;
-  }[] = [];
-  const readVote = spyOn(voteRead, 'readCurrentReviewVote').mockImplementation(({ data }) => {
-    const work = deferred<Awaited<ReturnType<typeof voteRead.readCurrentReviewVote>>>();
-    voteReads.push({ subjectId: data.subjectId, work });
-    return work.promise;
+  const { personalRead } = await import('../src/kernel/query');
+  const previousEnabled = personalRead.enabled;
+  Object.assign(personalRead, { enabled: true });
+  const exposure = await import('../src/kernel/exposure');
+  const admission = spyOn(exposure, 'useOperationAdmission').mockReturnValue('available');
+  const { standardRatingQuestion } = await import('../src/kernel/fake/ratings');
+  const { subjectRatingQuery } = await import('../src/features/pages/subject-queries');
+  const { failedRatingSources } = await import('../src/features/pages/subject-ratings');
+  queryClient.setQueryData(subjectRatingQuery(id(30), 'en', 'question').queryKey, {
+    ...failedRatingSources(),
+    question: { kind: 'ready', value: standardRatingQuestion },
   });
+  const voteReads: { subjectId: string; work: ReturnType<typeof deferred<typeof vote>> }[] = [];
+  const useReader = personal.useSubjectPersonalReader;
+  const readVote = spyOn(personal, 'useSubjectPersonalReader').mockImplementation((input) =>
+    useReader({
+      ...input,
+      transport: {
+        readReader: () => new Promise(() => {}),
+        async readOwnRating({ id, expectedReader }, signal) {
+          await Promise.resolve();
+          signal?.throwIfAborted();
+          const work = deferred<typeof vote>();
+          voteReads.push({ subjectId: id, work });
+          const { units, revision } = await work.promise;
+          return { kind: 'ready', reader: expectedReader, units, revision, audience: 'private' };
+        },
+      },
+    }),
+  );
   const navigation: string[] = [];
   const navigate = spyOn(window.location, 'assign').mockImplementation((href) => navigation.push(String(href)));
 
@@ -293,6 +314,8 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
     await act(async () => root.unmount());
     write.mockRestore();
     readVote.mockRestore();
+    admission.mockRestore();
+    Object.assign(personalRead, { enabled: previousEnabled });
     navigate.mockRestore();
     host.remove();
     await window.happyDOM.close();

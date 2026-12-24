@@ -151,6 +151,7 @@ export function RatingControlView({
   onSet,
   onClear,
   nativeFallback = true,
+  allowClear = true,
   hideValue = false,
   preserveDraft = false,
   hideQuestionLabel = false,
@@ -167,6 +168,7 @@ export function RatingControlView({
   onSet: (units: number, audience: RecordAudience) => void;
   onClear: () => void;
   nativeFallback?: boolean;
+  allowClear?: boolean;
   hideValue?: boolean;
   preserveDraft?: boolean;
   hideQuestionLabel?: boolean;
@@ -255,7 +257,7 @@ export function RatingControlView({
         )}
         {staged && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
-            {state.units !== null && (
+            {allowClear && state.units !== null && (
               <Button type="button" variant="ghost" disabled={pending} onClick={onClear} className="min-h-11">
                 {m.subject_rating_control_clear({}, options)}
               </Button>
@@ -708,6 +710,8 @@ type SubjectRatingControlProps = {
   hideQuestionLabel?: boolean;
   bookStars?: boolean;
   write?: RatingWrite;
+  /** Embedded in the review writer. Only revision-checked saves are offered here. */
+  reviewComposer?: { isEditable: () => boolean; onPendingChange: (pending: boolean) => void };
 } & (
   | { question: RatingQuestion; render?: never }
   // Keep the surrounding page mounted while a shared question is loading or retrying.
@@ -743,6 +747,7 @@ function MountedSubjectRatingControl({
   hideQuestionLabel = false,
   bookStars = false,
   write,
+  reviewComposer,
   render,
 }: SubjectRatingControlProps) {
   const queryClient = useQueryClient();
@@ -758,6 +763,11 @@ function MountedSubjectRatingControl({
     };
   }, []);
   const [pending, setPending] = useState(false);
+  const onPendingChange = reviewComposer?.onPendingChange;
+  useLayoutEffect(() => {
+    onPendingChange?.(pending);
+    return () => onPendingChange?.(false);
+  }, [pending, onPendingChange]);
   const [savedCount, setSavedCount] = useState(0);
   const [failure, setFailure] = useState<string | null>(formResultFailure(locale, initialResult, initialFailure));
   useEffect(() => {
@@ -790,6 +800,11 @@ function MountedSubjectRatingControl({
     const command = personalScoreWriteCommand(null, units);
     const expectedCredential = queryClient.getQueryData<BrowserSession>(sessionQueryKey)?.csrfToken ?? '';
     if (own?.kind !== 'ready') return;
+    if (
+      reviewComposer &&
+      (!reviewComposer.isEditable() || units === null || own.provisional || (own.units !== null && !own.revision))
+    )
+      return;
     const request = boundRatingCommand(
       subjectId,
       units,
@@ -823,7 +838,8 @@ function MountedSubjectRatingControl({
       !mounted.current ||
       !original.binding.isCurrent() ||
       activePending.current ||
-      pendingCommand.current !== original
+      pendingCommand.current !== original ||
+      (reviewComposer && !reviewComposer.isEditable())
     )
       return;
     const attempt = {};
@@ -847,6 +863,14 @@ function MountedSubjectRatingControl({
         onFailure: (result) => {
           if (!isCurrent()) return;
           const outcome = result.stale ? 'stale' : result.uncertain ? 'uncertain' : 'rejected';
+          if (reviewComposer && result.stale) {
+            void queryClient.invalidateQueries({
+              queryKey: subjectOwnRatingQuery(subjectId, locale, original.binding.scope).queryKey,
+            });
+            void queryClient.invalidateQueries({
+              queryKey: subjectRatingQuery(subjectId, locale, 'question').queryKey,
+            });
+          }
           const notice = personalScoreWriteNotice(outcome);
           setRetryable(notice === 'uncertain');
           if (notice !== 'uncertain') pendingCommand.current = null;
@@ -909,14 +933,16 @@ function MountedSubjectRatingControl({
       recovering={original !== null}
       failure={failure}
       fallback={
-        <NoScriptForm
-          question={question}
-          subjectId={subjectId}
-          returnTo={returnTo}
-          locale={locale}
-          value={state.kind === 'ready' ? state.units : null}
-          hideQuestionLabel={hideQuestionLabel}
-        />
+        reviewComposer ? null : (
+          <NoScriptForm
+            question={question}
+            subjectId={subjectId}
+            returnTo={returnTo}
+            locale={locale}
+            value={state.kind === 'ready' ? state.units : null}
+            hideQuestionLabel={hideQuestionLabel}
+          />
+        )
       }
     >
       <div className="min-w-0 space-y-3">
@@ -925,11 +951,17 @@ function MountedSubjectRatingControl({
           question={question}
           hideQuestionLabel={hideQuestionLabel}
           bookStars={bookStars}
+          nativeFallback={!reviewComposer}
+          allowClear={!reviewComposer}
           failure={original ? null : failure}
           locale={locale}
           onClear={() => change(null)}
           onSet={change}
-          pending={pending || reading.kind === 'loading'}
+          pending={
+            pending ||
+            reading.kind === 'loading' ||
+            (!!reviewComposer && !original && own?.kind === 'ready' && own.units !== null && !own.revision)
+          }
           preserveDraft={retryable}
           recovering={original !== null}
           returnTo={returnTo}

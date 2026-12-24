@@ -389,7 +389,7 @@ export const Create: Story = {
     const body = canvasElement.querySelector<HTMLElement>('[contenteditable="true"][role="textbox"]')!;
     await userEvent.click(body);
     await userEvent.keyboard(initialText);
-    await userEvent.click(await ui.findByRole('button', { name: m.review_rating_choose() }));
+    await userEvent.click(await ui.findByRole('button', { name: m.review_rating_cite_others() }));
     for (const question of questions) {
       await ui.findByRole('option', { name: question.realmLabel });
       await userEvent.selectOptions(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmId);

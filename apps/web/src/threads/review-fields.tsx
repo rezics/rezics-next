@@ -1,5 +1,5 @@
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { selectedReviewSubject } from './review-policy';
 import {
+  STANDARD_QUESTION_ID,
   CURRENT_REVIEW_VOTE_UNAVAILABLE,
   isCurrentReviewVoteUnavailable,
   selectedVoteCitation,
@@ -16,7 +17,13 @@ import {
 } from './review-vote';
 import { contentSubjectPreset, searchContentSubjects } from './content-subject-search';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
-import { ReviewRatingSelection } from './review-rating-selection';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '../session/query';
+import { useOperationAdmission } from '../kernel/exposure';
+import { useSubjectPersonalReader } from '../features/pages/subject-personal-reader';
+import { subjectRatingQuery } from '../features/pages/subject-queries';
+import { SubjectRatingControl } from '../features/pages/rating-control';
+import { bookStarUnits } from '../features/pages/book-rating-stars';
 import { readCurrentReviewVote } from './review-vote-read';
 
 export { STANDARD_QUESTION_ID } from './review-vote';
@@ -38,10 +45,7 @@ export function ReviewFields({
   initialSubjectId?: string;
   initialSubjectTitle?: string;
   disabled?: boolean;
-  fixedSubject?: boolean;
   searchScope?: string;
-  realmId?: string;
-  onVoteCitationsChange?: (citations: CurrentReviewVote[]) => void;
   onSubjectChange: (subjectId: string | null) => void;
   onVoteCitationChange?: (citation: CurrentReviewVote | undefined) => void;
 }) {
@@ -52,20 +56,14 @@ function ReviewFieldsVisit({
   initialSubjectId,
   initialSubjectTitle,
   disabled = false,
-  fixedSubject = false,
   searchScope,
   onSubjectChange,
   onVoteCitationChange,
-  realmId,
-  onVoteCitationsChange,
 }: {
   initialSubjectId?: string;
   initialSubjectTitle?: string;
   disabled?: boolean;
-  fixedSubject?: boolean;
   searchScope?: string;
-  realmId?: string;
-  onVoteCitationsChange?: (citations: CurrentReviewVote[]) => void;
   onSubjectChange: (subjectId: string | null) => void;
   onVoteCitationChange?: (citation: CurrentReviewVote | undefined) => void;
 }) {
@@ -74,7 +72,6 @@ function ReviewFieldsVisit({
     initialSubjectId ? contentSubjectPreset(initialSubjectId, initialSubjectTitle ?? m.thread_review_subject()) : null,
   );
   const [readVote, setReadVote] = useState<{ subjectId: string; result: CurrentReviewVoteReadResult } | null>(null);
-  const [extra, setExtra] = useState<CurrentReviewVote[]>([]);
   const [citingVote, setCitingVote] = useState(false);
   const [refreshingVote, setRefreshingVote] = useState(false);
   const visit = useThreadCreationVisit();
@@ -84,16 +81,13 @@ function ReviewFieldsVisit({
   const visitRef = useRef(visit);
   const disabledRef = useRef(disabled);
   const onVoteCitationChangeRef = useRef(onVoteCitationChange);
-  const onVoteCitationsChangeRef = useRef(onVoteCitationsChange);
   selectedSubject.current = subject?.id ?? null;
   visitRef.current = visit;
   disabledRef.current = disabled;
   onVoteCitationChangeRef.current = onVoteCitationChange;
-  onVoteCitationsChangeRef.current = onVoteCitationsChange;
   const result = readVote && readVote.subjectId === subject?.id ? readVote.result : undefined;
   const vote = result && !isCurrentReviewVoteUnavailable(result) ? result : null;
   const unavailable = result !== undefined && isCurrentReviewVoteUnavailable(result);
-  const locale = getLocale();
 
   const current = () => visitRef.current.isCurrent();
   const editable = () => !disabledRef.current && visitRef.current.isEditable();
@@ -105,10 +99,8 @@ function ReviewFieldsVisit({
     setRefreshingVote(false);
     setReadVote(null);
     setCitingVote(false);
-    setExtra([]);
     if (editable()) {
       onVoteCitationChangeRef.current?.(undefined);
-      onVoteCitationsChangeRef.current?.([]);
     }
     if (!subject) return () => void (active = false);
     // Keep the invocation behind a visit and subject check so queued effects cannot start an obsolete read.
@@ -150,18 +142,15 @@ function ReviewFieldsVisit({
     setRefreshingVote(false);
     setReadVote(null);
     setCitingVote(false);
-    setExtra([]);
     setSubject(next);
     onSubjectChange(selectedReviewSubject(items));
     onVoteCitationChange?.(undefined);
-    onVoteCitationsChange?.([]);
   }
 
   function toggleCitation(checked: boolean) {
     if (!editable() || !current() || refreshToken.current) return;
     setCitingVote(checked);
     onVoteCitationChange?.(selectedVoteCitation(vote, checked));
-    onVoteCitationsChange?.(checked && vote ? [vote, ...extra] : extra);
   }
 
   async function refreshCurrentVote() {
@@ -186,33 +175,30 @@ function ReviewFieldsVisit({
     }
   }
 
-  const noRating = result === null && !extra.length;
-  const showRefresh = unavailable || (onVoteCitationsChange && result !== undefined && !citingVote);
+  const noRating = result === null;
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-labelledby={`${detailsId}-heading`}>
       <h2 id={`${detailsId}-heading`} className="text-base font-medium [overflow-wrap:anywhere]">
         {m.thread_review_details_heading()}
       </h2>
-      {!fixedSubject && (
-        <EntityPicker
-          label={m.thread_review_subject()}
-          search={searchContentSubjects}
-          src={coverSrc}
-          value={subject ? [subject] : []}
-          disabled={disabled}
-          onValueChange={chooseSubject}
-        />
-      )}
-      {subject && !fixedSubject ? (
+      <EntityPicker
+        label={m.thread_review_subject()}
+        search={searchContentSubjects}
+        src={coverSrc}
+        value={subject ? [subject] : []}
+        disabled={disabled}
+        onValueChange={chooseSubject}
+      />
+      {subject ? (
         <p data-slot="review-selected-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
           {m.thread_review_details_selected_subject({ title: subject.title })}
         </p>
       ) : null}
-      {noRating || showRefresh ? (
+      {noRating || unavailable ? (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {noRating ? <p role="status">{m.thread_review_vote_none()}</p> : null}
           {unavailable ? <p role="alert">{m.thread_review_vote_read_failed()}</p> : null}
-          {showRefresh ? (
+          {unavailable ? (
             <Button
               type="button"
               variant="link"
@@ -222,59 +208,152 @@ function ReviewFieldsVisit({
               disabled={disabled || refreshingVote || !current() || !editable()}
               onClick={() => void refreshCurrentVote()}
             >
-              {unavailable ? m.thread_review_vote_retry() : m.thread_review_refresh_rating()}
+              {m.thread_review_vote_retry()}
             </Button>
           ) : null}
         </div>
       ) : null}
       {vote ? (
-        <Field data-disabled={disabled} className="min-w-0 gap-0 rounded-lg bg-muted/40 text-sm">
-          <div className="flex min-w-0 items-center gap-3 px-3">
-            <Checkbox
-              id={`${detailsId}-cite-vote`}
-              aria-labelledby={`${detailsId}-citation-label`}
-              aria-describedby={`${detailsId}-citation-help`}
-              className="mt-0.5"
-              checked={citingVote}
-              disabled={disabled || refreshingVote || (!citingVote && extra.length >= 5)}
-              onCheckedChange={(checked) => toggleCitation(checked === true)}
-            />
-            <FieldLabel
-              id={`${detailsId}-citation-label`}
-              htmlFor={`${detailsId}-cite-vote`}
-              className="min-w-0 w-full min-h-11 cursor-pointer items-start gap-3 text-start has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
-            >
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                {m.thread_review_cite_vote({
-                  score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(vote.units / 2),
-                })}
-              </span>
-            </FieldLabel>
-          </div>
-          <FieldDescription
-            id={`${detailsId}-citation-help`}
-            className="min-w-0 px-3 pb-3 text-start [overflow-wrap:anywhere]"
-          >
-            {m.thread_review_details_citation_help()}
-          </FieldDescription>
-        </Field>
-      ) : null}
-      {subject && onVoteCitationsChange ? (
-        <ReviewRatingSelection
-          key={subject.id}
-          subjectId={subject.id}
-          {...(realmId ? { realmId } : {})}
-          standardElsewhere
-          value={extra}
-          disabled={disabled}
-          limit={citingVote ? 4 : 5}
-          onChange={(next) => {
-            if (!editable() || !current()) return;
-            setExtra(next);
-            onVoteCitationsChange(citingVote && vote ? [vote, ...next] : next);
-          }}
-        />
+        <Citation vote={vote} citingVote={citingVote} disabled={disabled || refreshingVote} onChange={toggleCitation} />
       ) : null}
     </section>
+  );
+}
+
+function Citation({
+  vote,
+  citingVote,
+  disabled,
+  onChange,
+}: {
+  vote: CurrentReviewVote;
+  citingVote: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const locale = getLocale();
+  const detailsId = useId();
+  return (
+    <Field data-disabled={disabled} className="min-w-0 gap-0 rounded-lg bg-muted/40 text-sm">
+      <div className="flex min-w-0 items-center gap-3 px-3">
+        <Checkbox
+          id={`${detailsId}-cite-vote`}
+          aria-labelledby={`${detailsId}-citation-label`}
+          aria-describedby={`${detailsId}-citation-help`}
+          className="mt-0.5"
+          checked={citingVote}
+          disabled={disabled}
+          onCheckedChange={(checked) => onChange(checked === true)}
+        />
+        <FieldLabel
+          id={`${detailsId}-citation-label`}
+          htmlFor={`${detailsId}-cite-vote`}
+          className="min-w-0 w-full min-h-11 cursor-pointer items-center gap-3 text-start has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+        >
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            {m.thread_review_cite_vote({
+              score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(vote.units / 2),
+            })}
+          </span>
+        </FieldLabel>
+      </div>
+      <FieldDescription
+        id={`${detailsId}-citation-help`}
+        className={citingVote ? 'min-w-0 px-3 pb-3 text-start [overflow-wrap:anywhere]' : 'sr-only'}
+      >
+        {m.thread_review_details_citation_help()}
+      </FieldDescription>
+    </Field>
+  );
+}
+
+export function ReviewRating({
+  subjectId,
+  citation,
+  disabled,
+  full,
+  onChange,
+  onPendingChange,
+}: {
+  subjectId: string;
+  citation: CurrentReviewVote | undefined;
+  disabled: boolean;
+  full: boolean;
+  onChange: (vote: CurrentReviewVote | undefined) => void;
+  onPendingChange: (pending: boolean) => void;
+}) {
+  const session = useSession();
+  const locale = getLocale();
+  const visit = useThreadCreationVisit();
+  const admission = useOperationAdmission('rating.vote_get');
+  const enabled =
+    session.state === 'signed-in' &&
+    !!session.csrfToken &&
+    session.subject === visit.lifetime?.accountId &&
+    admission === 'available' &&
+    visit.isCurrent();
+  const query = useQuery({ ...subjectRatingQuery(subjectId, locale, 'question'), enabled });
+  const source = query.data?.question;
+  const question =
+    source?.kind === 'ready' && source.value.grain === 'work' && bookStarUnits(source.value) ? source.value : undefined;
+  const {
+    binding,
+    ownRating: own,
+    ownRatingRetry,
+  } = useSubjectPersonalReader({
+    session,
+    subjectId,
+    locale,
+    view: 'review',
+    enabled,
+    includeOwnRating: true,
+  });
+  // A receipt or an optimistic score has no authoritative revision to disclose.
+  const vote =
+    own?.kind === 'ready' && !own.provisional && own.units !== null && own.revision !== undefined
+      ? { questionId: STANDARD_QUESTION_ID, units: own.units, revision: own.revision }
+      : null;
+  const checked =
+    enabled && !!question && !!vote && citation?.revision === vote.revision && citation.units === vote.units;
+  useLayoutEffect(() => {
+    if (citation && !checked && !disabled) onChange(undefined);
+  }, [citation, checked, disabled, onChange]);
+  if (!enabled) return null;
+  if (!question)
+    return query.isFetching ? null : (
+      <Button type="button" variant="ghost" disabled={disabled} onClick={() => void query.refetch()}>
+        {m.thread_review_vote_retry()}
+      </Button>
+    );
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" inert={disabled}>
+      <div className="min-w-0 px-1">
+        <SubjectRatingControl
+          subjectId={subjectId}
+          locale={locale}
+          returnTo=""
+          session={session.state}
+          question={question}
+          own={own}
+          ownRatingRetry={ownRatingRetry}
+          {...(binding ? { binding } : {})}
+          bookStars
+          hideQuestionLabel
+          reviewComposer={{ isEditable: visit.isEditable, onPendingChange }}
+        />
+      </div>
+      {vote && (
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <Citation
+            vote={vote}
+            citingVote={checked}
+            disabled={disabled || full}
+            onChange={(next) => {
+              if (binding?.isCurrent() && visit.isEditable()) onChange(selectedVoteCitation(vote, next));
+            }}
+          />
+        </div>
+      )}
+    </div>
   );
 }
