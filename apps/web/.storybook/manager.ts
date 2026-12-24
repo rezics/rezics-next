@@ -3,6 +3,11 @@ import './composed-globals';
 
 // Keep all Web areas in reach before a reviewer chooses a branch.
 addons.setConfig({
+  // Start with the full canvas on desktop. Phones already have an addon drawer.
+  layout: {
+    showPanel: !window.matchMedia('(min-width: 600px)').matches,
+    ...(window.matchMedia('(min-width: 1280px)').matches && { navSize: 384 }),
+  },
   sidebar: {
     collapsedRoots: [
       'zones',
