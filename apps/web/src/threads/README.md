@@ -36,6 +36,13 @@ destination. The composer reads fresh publication advice before showing the work
 change from Global to a joined Realm or back before writing. A change uses guarded navigation, so drafts
 and optional rating citations remain scoped to their original place and work.
 
+The author can save a ten-point rating above the title without leaving the editor. The personal
+rating dialog uses the work question, reader lease, audience preference and revision-checked save.
+Publication waits for a pending save. A review needs no score. Only an explicit choice to show the
+confirmed rating includes its revision in the review, even when the personal rating is private.
+A changed vote needs fresh consent. Other selected questions keep their citations within the five-rating limit.
+Published citations keep their recorded scores.
+
 An existing review conflict offers a link to the original review. Keep the author's draft available until a
 confirmed publication. A successful review opens its Thread with the original reading return address.
 

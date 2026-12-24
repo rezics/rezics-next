@@ -19,7 +19,8 @@ import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
 import { NewPostTemplate } from '../templates/insert-launch';
 import { publicationWritingScope } from './publication-writing-scope';
-import { ReviewFields } from './review-fields';
+import { ReviewRatingSelection } from './review-rating-selection';
+import { ReviewRating } from './review-fields';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
@@ -165,7 +166,7 @@ function NewThreadEditor({
   const [initiallyAdmitted] = useState(() => bound);
   const review = origin.purpose === 'reviews';
   const question = origin.publication.kind === 'discussion' && origin.publication.question;
-  const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
+  const subjectId = origin.publication.kind === 'review' ? origin.publication.subjectId : origin.presetSubject;
   const [reviewTags, setReviewTags] = useState<ThemeChoice[]>([]);
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
   const draftOptionId = useId();
@@ -174,7 +175,10 @@ function NewThreadEditor({
   const accountDraft = mode === 'draft';
   const pollDraft = accountDraft ? null : mode;
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
-  const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
+  const [ratingPending, setRatingPending] = useState(false);
+  const [standard, setStandard] = useState<VoteCitation>();
+  const [extra, setExtra] = useState<VoteCitation[]>([]);
+  const voteCitations = standard ? [standard, ...extra] : extra;
   const lockedSubmissionContext = useRef({
     active: false,
     value: undefined as ThreadSubmissionContext | undefined,
@@ -190,21 +194,6 @@ function NewThreadEditor({
         ? { active: true, value: cloneSubmissionContext(renderedSubmissionContext.current) }
         : { active: false, value: undefined };
       lifetime.setIntentLocked(ticket, locked);
-    },
-    [lifetime, ticket],
-  );
-  const handleSubjectChange = useCallback(
-    (next: string | null) => {
-      if (!lifetime.isEditable(ticket)) return;
-      setSubjectId(next);
-      setVoteCitations([]);
-      setReviewTags([]);
-    },
-    [lifetime, ticket],
-  );
-  const handleVoteCitationChange = useCallback(
-    (next: VoteCitation[]) => {
-      if (lifetime.isEditable(ticket)) setVoteCitations(next);
     },
     [lifetime, ticket],
   );
@@ -305,17 +294,20 @@ function NewThreadEditor({
     <div className="min-w-0 space-y-4" inert={!editable}>
       {review ? (
         <>
-          <ReviewFields
-            key={searchScope}
-            {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
-            {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
-            onSubjectChange={handleSubjectChange}
-            onVoteCitationsChange={handleVoteCitationChange}
-            {...(board.realmId ? { realmId: board.realmId } : {})}
-            disabled={!editable}
-            fixedSubject
-            searchScope={searchScope}
-          />
+          {subjectId && (
+            <ReviewRatingSelection
+              key={searchScope}
+              subjectId={subjectId}
+              {...(board.realmId ? { realmId: board.realmId } : {})}
+              standardElsewhere
+              value={extra}
+              limit={standard ? 4 : 5}
+              disabled={!editable}
+              onChange={(next) => {
+                if (lifetime.isEditable(ticket)) setExtra(next);
+              }}
+            />
+          )}
           <ReviewThemePicker
             key={JSON.stringify([subjectId, searchScope])}
             value={reviewTags}
@@ -417,6 +409,17 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
+            {review && admitted && bound && subjectId && (
+              <ReviewRating
+                key={searchScope}
+                subjectId={subjectId}
+                disabled={!editable}
+                citation={standard}
+                onChange={setStandard}
+                full={extra.length >= 5}
+                onPendingChange={setRatingPending}
+              />
+            )}
             {!hasRules ? rules : null}
             {meeting && origin.returnTo && board.realmId === placeId && destination && editable ? (
               <ReadingMeetingPreview
@@ -478,7 +481,7 @@ function NewThreadEditor({
                     accountDraft,
                   }}
                   allowEmptyBody={!review && poll !== null}
-                  canSubmit={admitted && (pollDraft === null || poll !== null)}
+                  canSubmit={admitted && !ratingPending && (pollDraft === null || poll !== null)}
                   openingScope={publicationScope}
                   openingImages={!review}
                   slowModeScopeKey={JSON.stringify([

@@ -124,7 +124,7 @@ export function ReviewRatingSelection(props: Props) {
         </ul>
       ) : null}
       <Button
-        className="ui-control"
+        className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
         variant="outline"
         type="button"
         disabled={props.disabled}
@@ -134,7 +134,7 @@ export function ReviewRatingSelection(props: Props) {
           if (current()) setOpen(!open);
         }}
       >
-        {m.review_rating_choose()}
+        {props.standardElsewhere ? m.review_rating_cite_others() : m.review_rating_choose()}
       </Button>
       {open ? (
         <div id={id} className="space-y-3 border-s-2 ps-3">

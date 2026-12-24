@@ -1,6 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { communityRegionAnchor, subjectPublicationHref } from '../../../features/pages/subject-community-navigation';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
@@ -95,6 +96,54 @@ export const WriteAReview: Story = {
   ),
   play: async (context) => {
     await composerReady(context);
+  },
+};
+
+export const RateWhileWriting: Story = {
+  ...WriteAReview,
+  name: 'Interaction · change a private rating without disclosing it or losing the review',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    const back = await composerReady(context);
+    const writer = within(back.closest('article')!);
+    const title = writer.getByRole('textbox', { name: m.thread_title_label() });
+    await userEvent.type(title, 'The last chapter');
+    const body = await waitFor(() => {
+      const editor = writer.getByRole('textbox', { name: m.thread_review_body() });
+      expect(editor).toHaveClass('ProseMirror');
+      return editor;
+    });
+    body.focus();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'A quiet ending.');
+    body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+    await waitFor(() => expect(body).toHaveTextContent('A quiet ending.'));
+    const trigger = await writer.findByRole('button', { name: m.work_rating_rate() });
+    const page = within(context.canvasElement.ownerDocument.body);
+    const save = async (score: number) => {
+      trigger.focus();
+      await userEvent.keyboard('{Enter}');
+      const dialog = within(await page.findByRole('dialog', { name: m.subject_rating_control_label() }));
+      await expect(dialog.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
+        m.library_visibility_private(),
+      );
+      await userEvent.click(dialog.getByRole('button', { name: new Intl.NumberFormat(getLocale()).format(score) }));
+      await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
+      await waitFor(() => expect(trigger).toHaveFocus());
+      await expect(trigger).toHaveTextContent(bookRatingText(score, getLocale()));
+      const cite = await writer.findByRole('checkbox', {
+        name: m.thread_review_cite_vote({ score: new Intl.NumberFormat(getLocale()).format(score) }),
+      });
+      await expect(cite).not.toBeChecked();
+      return cite;
+    };
+    const first = await save(8.5);
+    await userEvent.click(first);
+    await expect(first).toBeChecked();
+    await save(0);
+    await expect(title).toHaveValue('The last chapter');
+    await expect(body).toHaveTextContent('A quiet ending.');
+    await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeEnabled();
   },
 };
 
