@@ -22,6 +22,7 @@ export type ConnectedApplicationSelection = {
   consent: GrantedConsent;
   retained: string[];
   confirming: boolean;
+  sharing?: { operation: ConsentReviewOperation | null };
   focusScope?: string;
 };
 export type ConnectedApplicationReviewOptions = {
@@ -46,6 +47,7 @@ export type ConnectedApplicationReviewViewProps = {
   onReloadCurrent: () => void;
   onRetryPage: () => void;
   onFirstPage: () => void;
+  onCheckSharing: () => void;
   onSelect: (consent: GrantedConsent) => void;
   onRemovePermission: (scope: string) => void;
   onRestorePermission: (scope: string) => void;
@@ -351,7 +353,7 @@ export function useConnectedApplicationReview({
     finishReview();
     if (result.kind === 'accepted') {
       if (isDeveloperClientId(target.clientId)) {
-        // Sign-in-only removal keeps the viewer's sessions. Keep acknowledgement separate from current access.
+        // Disconnecting developer sign-in keeps the viewer's sessions. Keep acknowledgement separate from current access.
         setFocusReturnClientId(target.clientId);
         await navigate(acceptedCursorRef.current, 'reload');
         return;
@@ -417,6 +419,15 @@ export function useConnectedApplicationReview({
     },
     onFirstPage: () => void navigate(undefined, 'first'),
     onSelect: select,
+    onCheckSharing: () => {
+      if (lifetime?.aborted || phase.current !== 'review') return;
+      const held = reviewOperation.current;
+      setSelection((draft) =>
+        draft && !draft.confirming && isDeveloperClientId(draft.consent.client_id)
+          ? { ...draft, sharing: { operation: held } }
+          : draft,
+      );
+    },
     onRemovePermission: removePermission,
     onRestorePermission: restorePermission,
     onConfirmReview: (removeAll) =>

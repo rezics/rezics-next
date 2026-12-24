@@ -2,14 +2,17 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { ArrowLeft, BookOpen, LockKeyhole, Mail, Share2, UserRound } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AuthActions, authFocusClass, AuthNotice, AuthTask } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
 import { AuthPage } from './frame';
 import { useInterfaceLocale } from './locale-observation';
 import { m } from './paraglide/messages.js';
 import { sharingMessages } from './sharing-messages';
+import { AppMark } from './connected-app-row';
+import { PermissionAccount, type PermissionActor } from './permission-identity';
 import type { SharingGrant, SharingTransport } from './sharing-request';
+import type { ConsentReviewOperation } from './security-inventory';
 import { useSharing } from './sharing-session';
 import './sharing-view.css';
 
@@ -117,12 +120,100 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
   );
 }
 
+export function SelectedAppSharing({
+  account,
+  clientId,
+  identity,
+  onBack,
+  onSessionEnded,
+  operation,
+}: {
+  operation: ConsentReviewOperation | null;
+  account: PermissionActor;
+  clientId: string;
+  identity: ReactNode;
+  onBack: () => void;
+  onSessionEnded: (() => void) | undefined;
+}) {
+  const locale = useInterfaceLocale();
+  const t = sharingMessages(locale);
+  const session = useSharing(undefined, { account_id: account.accountId, client_id: clientId }, operation);
+  const { view, heading, review, reload, cancel } = session;
+  const grant = view.kind === 'ready' ? view.grants[0] : null;
+  const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  useLayoutEffect(() => {
+    if (view.kind === 'signedOut') onSessionEnded?.();
+  }, [view.kind, onSessionEnded]);
+  useLayoutEffect(() => {
+    if (view.kind !== 'loading') return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.closest('#connections')?.scrollIntoView?.({ block: 'start' });
+  }, [heading, view.kind]);
+  return (
+    <div
+      className="grid min-w-0 gap-3 wrap-anywhere"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        if (review) cancel();
+        else if (view.kind !== 'loading') onBack();
+      }}
+    >
+      <button
+        type="button"
+        className={authFocusClass + ' inline-flex w-fit items-center gap-2 min-h-11 text-sm font-medium'}
+        disabled={view.kind === 'loading' || !!review}
+        onClick={onBack}
+      >
+        <ArrowLeft aria-hidden="true" size={16} />
+        {m.auth_security_connections()}
+      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 ref={heading} tabIndex={-1} className="font-semibold">
+          {t.heading}
+        </h3>
+        {!review && view.kind !== 'loading' ? (
+          <AuthButton variant="outline" size="sm" onClick={reload}>
+            {m.auth_connected_refresh_sharing()}
+          </AuthButton>
+        ) : null}
+      </div>
+      {!grant ? identity : null}
+      {view.kind === 'loading' ? (
+        <p role="status">{m.auth_inventory_loading()}</p>
+      ) : view.kind === 'ready' ? (
+        <>
+          {view.updated && !review ? <AuthNotice role="status">{t.updated}</AuthNotice> : null}
+          {grant ? (
+            <ItemGroup className="auth-inventory-rows" aria-label={t.heading}>
+              <Grant account={account} grant={grant} time={time} session={session} t={t} />
+            </ItemGroup>
+          ) : (
+            <p role="status">{t.empty}</p>
+          )}
+          {!review && grant ? <p className="text-sm text-muted-foreground">{t.limits}</p> : null}
+        </>
+      ) : (
+        <p role="alert">
+          {view.kind === 'signedOut'
+            ? m.auth_account_operation_sign_in_required()
+            : view.kind === 'denied'
+              ? m.auth_inventory_denied()
+              : t[view.kind]}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Grant({
+  account,
   grant,
   session,
   time,
   t,
 }: {
+  account?: PermissionActor;
   grant: SharingGrant;
   session: ReturnType<typeof useSharing>;
   time: Intl.DateTimeFormat;
@@ -134,6 +225,8 @@ function Grant({
   const trigger = useRef<HTMLElement | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const title = 'sharing-' + grant.client_id;
+  const Title = account ? 'h4' : 'h2';
+  const Subtitle = account ? 'h5' : 'h3';
   useLayoutEffect(() => {
     if (selected) {
       summary.current?.focus();
@@ -147,9 +240,15 @@ function Grant({
     <Item className="border-border p-4 sm:p-5" role="listitem" aria-labelledby={title}>
       <ItemContent className="min-w-0 gap-3">
         <div className="grid gap-1">
-          <h2 id={title} ref={summary} tabIndex={-1} className={authFocusClass + ' scroll-mt-8'}>
+          <Title
+            id={title}
+            ref={summary}
+            tabIndex={-1}
+            className={authFocusClass + ' flex items-center gap-3 scroll-mt-8 font-semibold text-lg'}
+          >
+            {account ? <AppMark id={grant.client_id} /> : null}
             <bdi dir="auto">{grant.name}</bdi>
-          </h2>
+          </Title>
           <div id={title + '-client'} className="text-sm text-muted-foreground">
             {m.auth_owned_identifier()}{' '}
             <code dir="ltr" className="block select-all text-xs text-foreground sm:inline">
@@ -204,7 +303,7 @@ function Grant({
         {selected && review ? (
           <AuthNotice className="gap-3">
             <div id={title + '-change'}>
-              <h3 className="font-semibold">{m.auth_inventory_removed()}</h3>
+              <Subtitle className="font-semibold">{m.auth_inventory_removed()}</Subtitle>
               {grant.claims
                 .filter((claim) => !review.retain.includes(claim))
                 .map((claim) => (
@@ -213,15 +312,19 @@ function Grant({
             </div>
             {review.retain.length ? (
               <div>
-                <h3 className="font-medium">{m.auth_inventory_retained()}</h3>
+                <Subtitle className="font-medium">{m.auth_inventory_retained()}</Subtitle>
                 {review.retain.map((claim) => (
                   <p key={claim}>{t[claim]}</p>
                 ))}
               </div>
             ) : null}
-            <p>
-              {m.auth_account_identity_heading()} <code dir="ltr">{review.account_id}</code>
-            </p>
+            {account ? (
+              <PermissionAccount account={account} />
+            ) : (
+              <p>
+                {m.auth_account_identity_heading()} <code dir="ltr">{review.account_id}</code>
+              </p>
+            )}
             <p>{t.limits}</p>
             <AuthActions>
               <AuthButton onClick={confirm} aria-describedby={title + ' ' + title + '-client ' + title + '-change'}>

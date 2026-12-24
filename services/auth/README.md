@@ -4153,6 +4153,9 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 - Interactive, same-origin JSON `POST /connect/sharing` takes `{action:"list",after?:client_id}` and returns
   up to 20 unexpired approvals in client ID order, with only their client IDs, labels, scope names,
   deadlines and revisions. Use `next` for another page. The consent index bounds the time range.
+  `{action:"check",account_id,client_id}` checks the selected account against the interactive viewer and
+  uses the same approval criteria with exact client equality, independent of page position. It returns
+  `{account_id,client_id,grant}` with one approval or an explicit null. Both reads recheck the session before reply.
   `{action:"revoke",account_id,client_id,revision,retain}` accepts only a strict subset of the displayed
   selection, including `[]`. Under the issuance and consent locks it rotates the sharing revision, preserves
   the original deadline for any remaining fields and leaves sign-in intact. Reload after confirmation,

@@ -295,9 +295,15 @@ export function createConnect(ports: Ports) {
   return {
     async sharing(viewer: Viewer, body: Record<string, unknown>) {
       const account = viewer.proof.account_id;
-      if (body.action === 'list') return listSharing(database, account, body.after);
+      if (body.action === 'list') return listSharing(database, account, { after: body.after });
       const client = body.client_id;
-      if (body.action !== 'revoke' || typeof client !== 'string' || !isDeveloperClientId(client)) refused();
+      if (typeof client !== 'string' || !isDeveloperClientId(client)) refused();
+      if (body.action === 'check') {
+        if (body.account_id !== account) refused(409);
+        const { grants } = await listSharing(database, account, { client });
+        return { account_id: account, client_id: client, grant: grants[0] ?? null };
+      }
+      if (body.action !== 'revoke') refused();
       if (body.account_id !== account) refused(409);
       return ports.withIssuance(client, () =>
         ports.withConsent(account, client, async (db) => {

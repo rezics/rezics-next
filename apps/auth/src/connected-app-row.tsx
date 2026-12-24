@@ -90,7 +90,7 @@ function AccessSummary({ row }: { row: GrantedConsent }) {
   return (
     <>
       {signIn ? (
-        m.auth_connected_sign_in_only()
+        m.auth_connected_sign_in()
       ) : known ? (
         <span>
           {capability ?? first}

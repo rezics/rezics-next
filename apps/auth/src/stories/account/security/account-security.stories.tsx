@@ -38,6 +38,9 @@ export const Owner = {
         initial={otherSessionsInitial}
         inventorySource={populatedInventory}
         securitySource={{
+          revokeAll: async () => Response.json({}),
+          revokeOthers: async () => ({ kind: 'accepted', revokedCount: 1 }),
+          readOtherSessions: async () => ({ kind: 'ready', page: initial.page! }),
           authenticator: authenticatorSetup,
           emailChange: async ({ action }) => (action === 'status' ? { kind: 'idle' } : { kind: 'unknown' }),
           read: async () => ({ kind: 'unavailable' }),

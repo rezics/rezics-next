@@ -16,6 +16,7 @@ type ReviewState = {
   copy: CopyFeedback;
   previous: boolean;
   accepted: boolean;
+  hasCursor: boolean;
 };
 export type OwnedApplicationReviewOptions = {
   source?: typeof loadInventory;
@@ -31,6 +32,7 @@ const emptyState = (): ReviewState => ({
   copy: 'idle',
   previous: false,
   accepted: false,
+  hasCursor: false,
 });
 const firstPage = (): Intent => ({ cursor: undefined, direction: 'restart' });
 const HISTORY_LIMIT = 32;
@@ -107,6 +109,7 @@ export function useOwnedApplicationReview({
       copy: 'idle',
       previous: history.current.length > 0,
       accepted: true,
+      hasCursor: intent.cursor !== undefined,
     });
   }
 
@@ -173,6 +176,7 @@ export function useOwnedApplicationReview({
 
   return {
     ...state,
+    canRestart: state.hasCursor || state.observation.kind === 'failed',
     heading,
     toggle,
     copyNow: copy,

@@ -128,6 +128,7 @@ test('failed Next leaves accepted Previous/Reload targets; expired cursor needs 
   expect(text()).not.toContain('second');
   expect(data.cursors()).toEqual([undefined, 'A', 'B', 'A', undefined]);
   await click(m.auth_owned_restart());
+  expect(text()).not.toContain(m.auth_owned_restart());
   expect(text()).not.toContain(m.auth_inventory_previous());
   await click(m.auth_owned_reload());
   expect(data.cursors()).toEqual([undefined, 'A', 'B', 'A', undefined, undefined, undefined]);

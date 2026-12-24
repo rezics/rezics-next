@@ -140,6 +140,7 @@ type DepartureBlocker =
   | { status: 'blocked'; proceed: () => void; reset: () => void };
 type SecurityPageSource = Omit<SecuritySource, 'load'> & {
   load?: (withPasskeys: boolean, signal?: AbortSignal) => Promise<SecurityLoadResult>;
+  revokeAll?: (target: OtherSessionsTarget, signal: AbortSignal) => Promise<Response>;
   revokeOthers?: (target: OtherSessionsTarget, signal: AbortSignal) => Promise<OtherSessionsResult>;
   readOtherSessions?: typeof loadSecurityPage;
   emailChange?: EmailChangeTransport;
@@ -1005,20 +1006,25 @@ function SecurityPageView({
     setSessionError('');
     if (attempt.all) {
       // This command clears the native cookie as well as retiring the account's sessions.
-      const response = await fetch('/sessions/revoke-all', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ current_session_id: attempt.target.sessionId }),
-        signal: AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(12000)]),
-      }).catch(() => null);
+      const signal = AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(12000)]);
+      const response = await (
+        securitySource?.revokeAll
+          ? securitySource.revokeAll(attempt.target, signal)
+          : fetch('/sessions/revoke-all', {
+              method: 'POST',
+              credentials: 'same-origin',
+              cache: 'no-store',
+              redirect: 'error',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ current_session_id: attempt.target.sessionId }),
+              signal,
+            })
+      ).catch(() => null);
       if (!sameOtherSessionsAuthority(attempt)) return;
       updateOperation(null);
       if (response?.status === 200) {
         clearPrivateData('signed-out');
-        window.location.assign('/');
+        if (!securitySource) window.location.assign('/');
       } else {
         clearPrivateData('failure', m.auth_security_action_unverified());
       }
@@ -1799,9 +1805,19 @@ function SecurityPageView({
                   )}
 
                   <section id="devices" tabIndex={-1} aria-labelledby="security-sessions-heading">
-                    <h2 id="security-sessions-heading" tabIndex={-1}>
-                      {m.auth_security_devices()}
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 id="security-sessions-heading" tabIndex={-1}>
+                        {m.auth_security_devices()}
+                      </h2>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={operationBlocked}
+                        onClick={() => retryLoad.current?.()}
+                      >
+                        {m.auth_inventory_reload()}
+                      </Button>
+                    </div>
                     {sessionNotice ? (
                       <div className="auth-login-alert" role="status" tabIndex={-1} ref={sessionStatus}>
                         {sessionNotice}
@@ -1863,52 +1879,6 @@ function SecurityPageView({
                     {page?.sessions.kind === 'ready' && page.sessions.truncated ? (
                       <p>{m.auth_security_inventory_truncated()}</p>
                     ) : null}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={operationBlocked}
-                        onClick={() => retryLoad.current?.()}
-                      >
-                        {m.auth_inventory_reload()}
-                      </Button>
-                      {page?.sessions.kind === 'ready' ? (
-                        <>
-                          {!initial && !securitySource && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={
-                                operationBlocked ||
-                                page.sessions.truncated ||
-                                !canAct(page.actions.revoke_other_sessions)
-                              }
-                              onClick={() => reviewOtherSessions(true)}
-                            >
-                              {m.auth_security_all_sessions()}
-                            </Button>
-                          )}
-                          {orderedSessions.some((session) => !session.current) && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              aria-describedby={
-                                page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
-                              }
-                              disabled={
-                                operationBlocked ||
-                                page.sessions.truncated ||
-                                !canAct(page.actions.revoke_other_sessions)
-                              }
-                              onClick={() => reviewOtherSessions()}
-                            >
-                              {m.auth_security_other_sessions_action()}
-                            </Button>
-                          )}
-                          <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
-                        </>
-                      ) : null}
-                    </div>
                     {page?.sessions.kind === 'ready' && !orderedSessions.length ? (
                       <p>{m.auth_security_sessions_empty()}</p>
                     ) : null}
@@ -2007,6 +1977,41 @@ function SecurityPageView({
                         );
                       })}
                     </ItemGroup>
+                    {page?.sessions.kind === 'ready' ? (
+                      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                        {orderedSessions.some((session) => !session.current) && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-describedby={
+                              page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
+                            }
+                            disabled={
+                              operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                            }
+                            onClick={() => reviewOtherSessions()}
+                          >
+                            {m.auth_security_other_sessions_action()}
+                          </Button>
+                        )}
+                        {((!initial && !securitySource) || securitySource?.revokeAll) && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-describedby={
+                              page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
+                            }
+                            disabled={
+                              operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                            }
+                            onClick={() => reviewOtherSessions(true)}
+                          >
+                            {m.auth_security_all_sessions()}
+                          </Button>
+                        )}
+                        <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
+                      </div>
+                    ) : null}
                   </section>
 
                   <SecurityInventory

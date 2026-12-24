@@ -22,10 +22,11 @@ export type SharingChange = {
   revision: string;
   retain: DeveloperClaim[];
 };
-export type SharingRequest = { action: 'list'; after?: string } | SharingChange;
+export type SharingTarget = { client_id: string; account_id: string };
+export type SharingRequest = { action: 'list'; after?: string } | ({ action: 'check' } & SharingTarget) | SharingChange;
 export type SharingTransport = (request: SharingRequest, signal: AbortSignal) => Promise<BoundedAuthPostResult>;
 export const postSharing: SharingTransport = (request, signal) =>
-  authPostBounded('/connect/sharing', request, request.action === 'list' ? 16 * 1024 : 1024, signal);
+  authPostBounded('/connect/sharing', request, request.action === 'revoke' ? 1024 : 16 * 1024, signal);
 
 const revisionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function record(value: unknown, size: number): value is Record<string, unknown> {
@@ -63,6 +64,21 @@ function parsePage(body: unknown, after?: string): SharingPage | null {
   }
   if (next !== null && (typeof next !== 'string' || rows.length !== 20 || next !== previous)) return null;
   return { account_id, grants: rows, next };
+}
+
+export async function checkSharing(transport: SharingTransport, signal: AbortSignal, target: SharingTarget) {
+  const response = await transport({ action: 'check', ...target }, signal);
+  if (!response.ok) {
+    if (response.status === 409) return 'stale' as const;
+    if (response.status === 401) return 'signedOut' as const;
+    if (response.status === 403) return 'denied' as const;
+    return 'unavailable' as const;
+  }
+  const { body } = response;
+  if (!record(body, 3) || body.account_id !== target.account_id || body.client_id !== target.client_id)
+    return 'unavailable' as const;
+  const page = parsePage({ account_id: body.account_id, grants: body.grant === null ? [] : [body.grant], next: null });
+  return page && page.grants.every((grant) => grant.client_id === target.client_id) ? page : ('unavailable' as const);
 }
 
 export async function listSharing(transport: SharingTransport, signal: AbortSignal, after?: string) {
