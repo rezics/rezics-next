@@ -223,11 +223,13 @@ function ReviewFieldsVisit({
 function Citation({
   vote,
   citingVote,
+  compact = false,
   disabled,
   onChange,
 }: {
   vote: CurrentReviewVote;
   citingVote: boolean;
+  compact?: boolean;
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -251,9 +253,11 @@ function Citation({
           className="min-w-0 w-full min-h-11 cursor-pointer items-center gap-3 text-start has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
         >
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            {m.thread_review_cite_vote({
-              score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(vote.units / 2),
-            })}
+            {compact
+              ? m.review_rating_include()
+              : m.thread_review_cite_vote({
+                  score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(vote.units / 2),
+                })}
           </span>
         </FieldLabel>
       </div>
@@ -313,6 +317,7 @@ export function ReviewRating({
     own?.kind === 'ready' && !own.provisional && own.units !== null && own.revision !== undefined
       ? { questionId: STANDARD_QUESTION_ID, units: own.units, revision: own.revision }
       : null;
+  const [lastIncluded, setLastIncluded] = useState<CurrentReviewVote>();
   const checked =
     enabled && !!question && !!vote && citation?.revision === vote.revision && citation.units === vote.units;
   useLayoutEffect(() => {
@@ -326,8 +331,8 @@ export function ReviewRating({
       </Button>
     );
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" inert={disabled}>
-      <div className="min-w-0 px-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" inert={disabled}>
+      <div className="min-w-0">
         <SubjectRatingControl
           subjectId={subjectId}
           locale={locale}
@@ -343,17 +348,29 @@ export function ReviewRating({
         />
       </div>
       {vote && (
-        <div className="min-w-0 flex-[1_1_18rem]">
+        <div className="min-w-0">
           <Citation
             vote={vote}
+            compact
             citingVote={checked}
             disabled={disabled || full}
             onChange={(next) => {
-              if (binding?.isCurrent() && visit.isEditable()) onChange(selectedVoteCitation(vote, next));
+              if (!binding?.isCurrent() || !visit.isEditable()) return;
+              const included = selectedVoteCitation(vote, next);
+              setLastIncluded(included);
+              onChange(included);
             }}
           />
         </div>
       )}
+      {!checked &&
+        vote &&
+        lastIncluded &&
+        (vote.revision !== lastIncluded.revision || vote.units !== lastIncluded.units) && (
+          <p className="basis-full text-sm text-muted-foreground" role="status">
+            {m.review_rating_changed()}
+          </p>
+        )}
     </div>
   );
 }

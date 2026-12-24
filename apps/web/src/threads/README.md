@@ -36,15 +36,23 @@ destination. The composer reads fresh publication advice before showing the work
 change from Global to a joined Realm or back before writing. A change uses guarded navigation, so drafts
 and optional rating citations remain scoped to their original place and work.
 
-The author can save a ten-point rating above the title without leaving the editor. The personal
-rating dialog uses the work question, reader lease, audience preference and revision-checked save.
-Publication waits for a pending save. A review needs no score. Only an explicit choice to show the
-confirmed rating includes its revision in the review, even when the personal rating is private.
-A changed vote needs fresh consent. Other selected questions keep their citations within the five-rating limit.
-Published citations keep their recorded scores.
+Group optional ratings above the title. The author can save a ten-point rating without leaving the
+editor. The personal rating dialog uses the work question, reader lease, audience preference and
+revision-checked save. Publication waits for a pending save. Only **Show in review** includes the
+confirmed answer and its revision. Readers can see that score even if the personal rating is private.
+A changed rating needs fresh consent.
 
-An existing review conflict offers a link to the original review. Keep the author's draft available until a
-confirmed publication. A successful review opens its Thread with the original reading return address.
+**Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
+publication destination unchanged. Show the chosen question, available Realm name and score once.
+Return focus to the selection on add and to the picker on removal. Preserve the combined five-answer
+limit and each custom question's scale. Author edits keep the published value separate from the draft.
+**Check current answer** compares that citation to a private read. A newer answer can replace the
+citation only by explicit choice and reaches readers only after the author saves the revision.
+
+An existing review conflict with an admitted ID replaces the publication buttons with the link to the
+existing review. Open it in another tab with the validated return address so the draft remains available.
+Closing the notice resumes writing. A successful publication opens its Thread with the original reading
+return address.
 
 ## Maintaining an editorial review summary
 
