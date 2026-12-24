@@ -1,5 +1,6 @@
 import { PageContent } from '../../shell/page-content';
-import { Link } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { Link, useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   ChevronDownIcon,
@@ -13,10 +14,10 @@ import {
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { executeOwnMediaErase, type OwnMediaEraseResult, type OwnMediaRead } from './actions';
-import { useOwnMediaCurrentOrigin } from './current-origin';
+import { useOwnMediaCurrentOrigin, type ReadWindow } from './current-origin';
 import {
   eraseIntentFor,
   indexOwnMediaPage,
@@ -27,6 +28,9 @@ import {
 import type { OwnMediaInventoryEntry, OwnMediaInventoryPage } from './wire';
 
 type EraseCall = (input: { data: OwnMediaEraseIntent }) => Promise<OwnMediaEraseResult>;
+export type OwnMediaTransport = { read: ReadWindow; erase: EraseCall };
+export const OwnMediaTransportContext = createContext<OwnMediaTransport | null>(null);
+
 type Props = {
   initial: OwnMediaRead | null;
   cursor: string | null;
@@ -34,15 +38,16 @@ type Props = {
 };
 
 export function CurrentViewerOwnMediaPage({ initial, cursor, invalidAddress = false }: Props) {
-  const origin = useOwnMediaCurrentOrigin(initial, cursor, invalidAddress);
-  return <OwnMediaVisit key={origin.visitKey} origin={origin} onErase={executeOwnMediaErase} />;
+  const transport = useContext(OwnMediaTransportContext);
+  const origin = useOwnMediaCurrentOrigin(initial, cursor, invalidAddress, transport?.read);
+  return <OwnMediaVisit key={origin.visitKey} origin={origin} onErase={transport?.erase ?? executeOwnMediaErase} />;
 }
 
 type Cursor = string | null;
 type Movement = { from: Cursor; target: Cursor; keyboard: boolean };
 
 /** Only coordinates survive a cursor change. The current address and response still own every row. */
-export function OwnMediaVisit({
+function OwnMediaVisit({
   origin,
   onErase,
 }: {
@@ -110,7 +115,6 @@ type Feedback = {
   purpose: OwnMediaInventoryEntry['purpose'];
   short: string;
 };
-const returnStateKey = '__ownMediaInventoryReturn';
 const emptyRows = new Map<string, OwnMediaInventoryEntry>();
 
 function mediaIdentity(entry: OwnMediaInventoryEntry): string {
@@ -247,29 +251,6 @@ function containerText(kind: NonNullable<OwnMediaInventoryEntry['container']>['k
   }
 }
 
-function rememberReturn(entry: OwnMediaInventoryEntry, subject: string, cursor: string | null, locale: string) {
-  if (typeof window === 'undefined') return;
-  const previous = window.history.state && typeof window.history.state === 'object' ? window.history.state : {};
-  window.history.replaceState(
-    {
-      ...previous,
-      [returnStateKey]: { id: entry.id, subject, cursor, locale, source: OWN_MEDIA_SOURCE },
-    },
-    '',
-  );
-}
-
-function forgetReturn() {
-  if (typeof window === 'undefined' || !window.history.state || typeof window.history.state !== 'object') return null;
-  const previous = window.history.state as Record<string, unknown>;
-  const focus = previous[returnStateKey];
-  if (!(returnStateKey in previous)) return null;
-  const next = { ...previous };
-  delete next[returnStateKey];
-  window.history.replaceState(next, '');
-  return focus;
-}
-
 export function OwnMediaInventoryWorkspace({
   state,
   page,
@@ -299,6 +280,8 @@ export function OwnMediaInventoryWorkspace({
   focusAfterMove?: boolean;
   onErase: EraseCall;
 }) {
+  const router = useRouter();
+  const owner = JSON.stringify([subject, cursor, locale, OWN_MEDIA_SOURCE]);
   const heading = useRef<HTMLHeadingElement>(null);
   const group = useId();
   const outcome = useRef<HTMLDivElement>(null);
@@ -362,28 +345,20 @@ export function OwnMediaInventoryWorkspace({
   }, [selection, selectedCurrent]);
 
   useEffect(() => {
-    if (state !== 'ready' || !page || !isCurrent()) return;
-    const focus = forgetReturn();
-    if (!focus || typeof focus !== 'object') return;
-    const candidate = focus as Record<string, unknown>;
-    const target =
-      candidate.subject === subject &&
-      candidate.cursor === cursor &&
-      candidate.locale === locale &&
-      candidate.source === OWN_MEDIA_SOURCE &&
-      typeof candidate.id === 'string' &&
-      rows.has(candidate.id)
-        ? candidate.id
-        : null;
-    if (!isCurrent()) return;
-    if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;
-    const row = target ? rowButtons.current.get(target) : null;
-    if (row && target) {
-      const entry = rows.get(target)!;
-      setSelection({ id: target, identity: mediaIdentity(entry), viewKey });
-      row.focus();
-    } else heading.current?.focus();
-  }, [state, page, subject, cursor, locale, viewKey, isCurrent, rows]);
+    if (state !== 'ready' || !subject || !page || !isCurrent() || !heading.current) return;
+    const listHeading = heading.current;
+    let returningId: string | undefined;
+    const arriving = restoreHistoryReturnFocus(router, 'uploaded-media', listHeading, owner, (key) => {
+      const entry = page.entries.find((item) => mediaIdentity(item) === key);
+      returningId = entry?.id;
+      return (entry && rowButtons.current.get(entry.id)) ?? listHeading;
+    });
+    if (!arriving || !returningId || rowButtons.current.get(returningId) !== document.activeElement) return;
+    const restored = rows.get(returningId);
+    if (restored && !selection && isCurrent()) {
+      setSelection({ id: restored.id, identity: mediaIdentity(restored), viewKey });
+    }
+  }, [router, owner, subject, state, page, rows, viewKey, isCurrent, selection]);
 
   const choose = (entry: OwnMediaInventoryEntry) => {
     if (!isCurrent()) return;
@@ -629,8 +604,10 @@ export function OwnMediaInventoryWorkspace({
                       event.preventDefault();
                       return;
                     }
-                    if (event.button === 0 && !event.metaKey && !event.shiftKey && !event.ctrlKey && !event.altKey)
-                      rememberReturn(entry, subject, cursor, locale);
+                    rememberHistoryReturnFocus(router, 'uploaded-media', event, owner, {
+                      link: event.currentTarget,
+                      key: mediaIdentity(entry),
+                    });
                   },
                 };
                 return (

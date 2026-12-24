@@ -16,6 +16,7 @@ type ReturnScope =
   | 'staff-accounts'
   | 'staff-tasks'
   | 'published-logs'
+  | 'uploaded-media'
   | 'library-copies'
   | 'settings-collections'
   | 'saved-chapters'
@@ -104,6 +105,7 @@ export function rememberHistoryReturnTarget(
         scope === 'platform-overview' ||
         scope === 'platform-copies' ||
         scope === 'public-collections' ||
+        scope === 'uploaded-media' ||
         scope === 'library-copies' ||
         scope === 'saved-chapters') && {
         viewportTop: link.getBoundingClientRect().top,

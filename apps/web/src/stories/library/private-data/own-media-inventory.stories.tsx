@@ -6,20 +6,21 @@ import {
   Outlet,
   RouterProvider,
   useLocation,
-  useRouter,
 } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PageStory, type PageStoryContext } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { useSession } from '../../../session/query';
-import { useOwnMediaCurrentOrigin } from '../../../media/own-inventory/current-origin';
+import threadRecording from '../../../kernel/recorded/thread.json';
+import realmRecording from '../../../kernel/recorded/realm.json';
 import { m } from '../../../paraglide/messages.js';
-import { OwnMediaInventoryWorkspace, OwnMediaVisit } from '../../../media/own-inventory/page';
+import {
+  OwnMediaInventoryWorkspace,
+  OwnMediaTransportContext,
+  type OwnMediaTransport,
+} from '../../../media/own-inventory/page';
 import { OWN_MEDIA_SOURCE } from '../../../media/own-inventory/inventory';
 import type { OwnMediaRead } from '../../../media/own-inventory/actions';
 import type { OwnMediaInventoryEntry, OwnMediaInventoryPage } from '../../../media/own-inventory/wire';
@@ -32,7 +33,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const viewer = '01a1a3b1-b7d4-7736-9cd2-2200583c3cf5';
-const thread = '01a1a3b1-b7d4-7737-8f31-22005e04f73c';
+const thread = threadRecording.thread.id;
 const mediaIds = [
   '01a1a3b1-b7d4-7738-9f8b-2200fe3e8395',
   '01a1a3b1-b7d4-7739-a334-220004d0d2e0',
@@ -160,7 +161,7 @@ function libraryFiles() {
         purpose === 'avatar'
           ? { id: viewer, kind: 'account' }
           : purpose === 'realm-banner'
-            ? { id: '01a1a3b1-b7d4-773c-9a26-2200b24b8480', kind: 'realm' }
+            ? { id: realmRecording.realm.realmId, kind: 'realm' }
             : purpose === 'post-image'
               ? file.container
               : null,
@@ -172,77 +173,78 @@ function libraryFiles() {
   });
 }
 
-function exampleInventory() {
+function exampleInventory(): OwnMediaTransport {
+  let files = libraryFiles();
+  let earlier = [entry('01a1a3b1-b7d4-773c-9a26-2200b24b8989', 'available')];
+  let failed = false;
+  let removal: string | null = null;
   return {
-    files: libraryFiles(),
-    earlier: [entry('01a1a3b1-b7d4-773c-9a26-2200b24b8989', 'available')],
-    failed: false,
-    removal: null as string | null,
+    read: async ({ data }) => {
+      const result = (state: OwnMediaRead['state'], current: OwnMediaInventoryPage | null) => ({
+        ...read(state, current),
+        cursor: data.cursor,
+      });
+      if (data.cursor === 'withheld') return result('ready', page([], 'earlier'));
+      if (data.cursor === 'earlier') {
+        if (!failed) {
+          failed = true;
+          return result('unavailable', null);
+        }
+        return result('ready', page(earlier, 'end'));
+      }
+      if (data.cursor === 'end') return result('ready', page([]));
+      return result('ready', page(files, 'withheld'));
+    },
+    erase: async ({ data }) => {
+      if (removal !== data.idempotencyKey) {
+        removal = data.idempotencyKey;
+        return 'uncertain';
+      }
+      earlier = earlier.filter((file) => file.id !== data.mediaId);
+      files = files.filter((file) => file.id !== data.mediaId);
+      return 'acknowledged';
+    },
   };
 }
 
-function Browsing({ cursor, example }: { cursor: string | null; example: ReturnType<typeof exampleInventory> }) {
-  const session = useSession();
-  const origin = useOwnMediaCurrentOrigin(null, cursor, false, async ({ data }) => {
-    const result = (state: OwnMediaRead['state'], current: OwnMediaInventoryPage | null) => ({
-      ...read(state, current),
-      cursor: data.cursor,
-      subject: session.state === 'signed-in' ? (session.subject ?? null) : null,
-    });
-    if (data.cursor === 'withheld') return result('ready', page([], 'earlier'));
-    if (data.cursor === 'earlier') {
-      if (!example.failed) {
-        example.failed = true;
-        return result('unavailable', null);
-      }
-      return result('ready', page(example.earlier, 'end'));
-    }
-    if (data.cursor === 'end') return result('ready', page([]));
-    return result('ready', page(example.files, 'withheld'));
-  });
-  return (
-    <OwnMediaVisit
-      key={origin.visitKey}
-      origin={origin}
-      onErase={async ({ data }) => {
-        if (example.removal !== data.idempotencyKey) {
-          example.removal = data.idempotencyKey;
-          return 'uncertain';
-        }
-        example.earlier = example.earlier.filter((file) => file.id !== data.mediaId);
-        example.files = example.files.filter((file) => file.id !== data.mediaId);
-        return 'acknowledged';
-      }}
-    />
-  );
+let visit: PageStoryContext | undefined;
+function captureVisit(context: PageStoryContext) {
+  visit = context;
+  return () => {
+    if (visit === context) visit = undefined;
+  };
 }
 
-function Visit() {
-  const [example] = useState(exampleInventory);
-  const location = useLocation();
-  const router = useRouter();
-  if (location.pathname !== '/library/media')
-    return (
-      <div className="grid justify-items-start gap-4 p-6">
-        <h1>
-          {location.pathname.startsWith('/realms/') ? m.own_media_container_realm() : m.own_media_container_thread()}
-        </h1>
-        <Button onClick={() => router.history.back()}>{m.library_menu_back()}</Button>
-      </div>
-    );
+function BrowseInventory() {
+  const [transport] = useState(exampleInventory);
   return (
-    <Browsing example={example} cursor={typeof location.search.cursor === 'string' ? location.search.cursor : null} />
+    <OwnMediaTransportContext.Provider value={transport}>
+      <PageStory path="/library/media" visitor="Signed In" accountId={viewer} onReady={captureVisit} />
+    </OwnMediaTransportContext.Provider>
   );
 }
 
 export const BrowseUploads: Story = {
-  render: () => (
-    <PatternStory path="/library/media" visitor="Signed In">
-      <AppShell>
-        <Visit />
-      </AppShell>
-    </PatternStory>
-  ),
+  render: () => <BrowseInventory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const short = shortenIdentifier(mediaIds[1]!);
+    const destination = await canvas.findByRole('link', { name: m.own_media_container_thread() + ' · ' + short });
+    destination.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: threadRecording.thread.title });
+    if (!visit) throw new Error('Media visit closed before returning from the thread');
+    visit.router.history.back();
+    const original = await canvas.findByRole('button', {
+      name: (name) => name.includes(short) && name.includes(m.own_media_kind_post_image()),
+    });
+    await waitFor(() => expect(original).toHaveFocus());
+    await expect(original).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('link', { name: m.own_media_open_original() })).toHaveAttribute(
+      'href',
+      '/media/' + mediaIds[1] + '/original',
+    );
+  },
 };
 
 export const Empty: Story = {
