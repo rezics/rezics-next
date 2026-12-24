@@ -7,6 +7,28 @@ relevant products and standards. Adopt behaviour and acceptance in the owner doc
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
 
+## Decide what the user needs to choose
+
+Start with a decision that changes the outcome. Carry the selected work, account, application or saved
+record into the next step. When several records look alike, show the difference that matters before the
+action and keep it through confirmation and return. A reader changing one saved link needs its destination.
+The work title alone can identify several copies.
+
+Infer reversible defaults from the current task. Keep the ordinary way to inspect or change them available
+alongside shortcuts. Opening a page can supply a search scope. Only a deliberate search belongs in history.
+Preserve an existing record's audience when editing it. Ask when a choice changes who can see something,
+which source is published or who can change it later.
+
+Keep decisions with the resource that owns them. A reader's language choice can apply wherever the same
+Post appears. A publication that promises particular words must preserve the chosen revision. Before adding
+a setting to each placement, check whether another placement needs the same behavior and whether the shared
+resource can supply it.
+
+For a shared control, describe what changes and what stays in place. Try a case where the groups diverge.
+A Realm member can rate a work and publish a review elsewhere. A reader who filters reviews by author should
+still know whose votes the score counts. Label each population and keep independently available sections
+usable when another is missing.
+
 ## Shared interface components
 
 Use the installed shared component for each standard control in routes and Storybook. Add missing behavior
