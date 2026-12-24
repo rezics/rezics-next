@@ -6,9 +6,13 @@ cursor, including its existing 4096 UTF-16-code-unit bound. The captured title r
 bound. Opening an inspection, copying a reference and preparing destinations add no requests.
 
 The list keeps the recognizable captured title, exact recorded price and currency, tax meaning, settlement and
-ordered time. Inspect sale focuses the reading heading. The selected reading exposes the full wrapping title,
+ordered time. Only a page with at least two received sales offers local filters and comparison. Filtering down to
+one sale on a longer page keeps those controls and any hidden selections. Inspect sale focuses the reading
+heading and reveals the inspector above phone navigation. The selected reading exposes the full wrapping title,
 exact amount, tax meaning, distinct settlement explanation and labeled sale, offer and work references.
-Open the price unit and time details for the raw integer, captured precision and exact timestamp.
+Use the recorded price, time and references disclosure for exact sale, offer and work identifiers, the
+raw integer, captured precision and exact timestamp. A failed copy opens the selectable preview of the
+same labeled reference.
 Unknown money units show the currency and stored integer in the primary reading instead of a decimal price.
 The charged unit price uses the precision recorded with the sale. Pending, failed and unknown payment
 observations cannot establish earnings.

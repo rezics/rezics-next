@@ -176,7 +176,8 @@ for (const size of [1, 10, 20])
       const currentOpener = await click('Inspect sale');
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
       await click('Copy sale reference');
-      expect(inspection()?.textContent).toContain('Select and copy');
+      const fallback = inspection()?.querySelector('details[open] pre');
+      expect(fallback?.textContent).toBe(copiedText);
       await act(async () =>
         inspection()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
       );
