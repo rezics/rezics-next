@@ -25,6 +25,15 @@ owners. A pending caption move keeps the same question’s last labels visible w
 New selections, denial and retirement cannot reuse that display. Check manager, read-only and denied visits,
 long captions, independent paging, conflicting revisions and uncertain retries at desktop and phone widths.
 
+The publication review isolates the new caption, fixed meaning, target and scale from the directory.
+Publication activates the question in this Realm. Existing answers belong to their question and survive
+caption changes. A cleared minimum is missing until explicitly filled, even when zero is allowed.
+
+An uncertain command keeps its review locked to the original request. A stale caption returns to editing.
+Keep the proposed text for the same admitted question, compare it with the latest caption and require a
+new review. If the conflict read fails, the visit can retain editor input through Retry. Never restore a
+draft across denial, visit replacement or missing action advice. No draft is written to browser storage.
+
 ## Visit and command contract
 
 Decision: creation acknowledgements compare scale operands by value; JSON property order cannot turn the committed original definition into an uncertain command. A different scale remains uncertain and cannot select a new question.

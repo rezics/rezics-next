@@ -67,7 +67,10 @@ export function QuestionManagementNotice({
   );
 }
 
+type QuestionDraft = { questionId: string; caption: string } | { definition: QuestionDefinitionInput };
+
 type QuestionVisitLease = {
+  draft?: QuestionDraft;
   active: boolean;
   mounted: boolean;
   initial: QuestionManagementVisit;
@@ -83,6 +86,7 @@ type QuestionVisitLease = {
 function retireQuestionVisit(visit: QuestionVisitLease | null) {
   if (!visit?.active) return;
   visit.active = false;
+  delete visit.draft;
   for (const controller of visit.controllers) controller.abort();
   visit.controllers.clear();
 }
@@ -149,6 +153,7 @@ export function QuestionManagementInspection({
           ) : null}
         </div>
       </dl>
+      <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_question_answers()}</p>
       <details className="text-sm">
         <NativeDisclosureSummary className="w-fit max-w-full cursor-pointer py-2 font-medium">
           {m.realm_question_management_definition_revision({ revision: String(question.revision) })}
@@ -183,12 +188,24 @@ function WindowReturn({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {previous ? (
-        <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={(event) => previous(event.detail === 0)}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={(event) => previous(event.detail === 0)}
+        >
           {m.realm_question_window_previous()}
         </Button>
       ) : null}
       {first ? (
-        <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={(event) => first(event.detail === 0)}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={(event) => first(event.detail === 0)}
+        >
           {m.realm_question_window_first()}
         </Button>
       ) : null}
@@ -222,6 +239,7 @@ export function QuestionManagementContent({
   onRestartHistory,
   requireFreshInspection = false,
   refreshingConflict = false,
+  recoveredDraft,
 }: {
   page: QuestionManagementPageData;
   address: PageAddress;
@@ -248,6 +266,7 @@ export function QuestionManagementContent({
   onRestartHistory?: () => void;
   requireFreshInspection?: boolean;
   refreshingConflict?: boolean;
+  recoveredDraft?: QuestionDraft;
 }) {
   const directoryHeading = useRef<HTMLHeadingElement | null>(null);
   const definitionHeading = useRef<HTMLHeadingElement | null>(null);
@@ -261,7 +280,16 @@ export function QuestionManagementContent({
   const focusCaptionTriggerOnReturn = useRef(false);
   const focusLifecycleTriggerOnReturn = useRef(false);
   const selectedId = page.selected?.question.id ?? null;
-  const [createOpen, setCreateOpen] = useState(false);
+  const restoredDefinition =
+    recoveredDraft && 'definition' in recoveredDraft && page.actions.create ? recoveredDraft.definition : null;
+  const restoredCaption =
+    recoveredDraft &&
+    'caption' in recoveredDraft &&
+    recoveredDraft.questionId === selectedId &&
+    page.selected?.actions.caption
+      ? recoveredDraft.caption
+      : null;
+  const [createOpen, setCreateOpen] = useState(restoredDefinition !== null);
   const [createReview, setCreateReview] = useState(false);
   const freshDefinition = (): QuestionDefinitionInput => ({
     meaning: '',
@@ -269,10 +297,10 @@ export function QuestionManagementContent({
     grain: 'release',
     scale: { min: 0, max: 20, displayStep: 1 },
   });
-  const [definition, setDefinition] = useState(freshDefinition);
-  const [captionOpen, setCaptionOpen] = useState(false);
+  const [definition, setDefinition] = useState(() => restoredDefinition ?? freshDefinition());
+  const [captionOpen, setCaptionOpen] = useState(restoredCaption !== null);
   const [captionReview, setCaptionReview] = useState(false);
-  const [caption, setCaption] = useState(page.selected?.question.label ?? '');
+  const [caption, setCaption] = useState(restoredCaption ?? page.selected?.question.label ?? '');
   const [lifecycleConfirm, setLifecycleConfirm] = useState<'retire' | 'restore' | null>(null);
   const createState = commandStates.create ?? 'idle';
   const captionState = commandStates.caption ?? 'idle';
@@ -295,10 +323,7 @@ export function QuestionManagementContent({
       definition.scale.max !== 20 ||
       definition.scale.displayStep !== 1);
   const captionDirty = captionOpen && caption !== (page.selected?.question.label ?? '');
-  const dirty =
-    (createState === 'idle' && createDirty) ||
-    (captionState === 'idle' && captionDirty) ||
-    (lifecycleConfirm !== null && lifecycleState === 'idle');
+  const dirty = createDirty || captionDirty || lifecycleConfirm !== null;
 
   useEffect(() => {
     if (createOpen) createHeading.current?.focus();
@@ -308,8 +333,10 @@ export function QuestionManagementContent({
     }
   }, [createOpen, createReview]);
   useEffect(() => {
-    if (captionOpen) captionHeading.current?.focus();
-    else if (focusCaptionTriggerOnReturn.current) {
+    if (captionOpen) {
+      captionHeading.current?.focus();
+      captionHeading.current?.scrollIntoView?.({ block: 'start' });
+    } else if (focusCaptionTriggerOnReturn.current) {
       focusCaptionTriggerOnReturn.current = false;
       captionButton.current?.focus();
     }
@@ -321,12 +348,32 @@ export function QuestionManagementContent({
       lifecycleButton.current?.focus();
     }
   }, [lifecycleConfirm]);
-  useEffect(() => {
-    setCaption(page.selected?.question.label ?? '');
+  const previousSelection = useRef(selectedId);
+  const captionAvailable = Boolean(page.selected?.actions.caption);
+  useLayoutEffect(() => {
+    if (previousSelection.current === selectedId) return;
+    previousSelection.current = selectedId;
     setCaptionOpen(false);
     setCaptionReview(false);
     setLifecycleConfirm(null);
-  }, [selectedId, page.selected?.question.labelRevision, page.selected?.question.lifecycle.revision]);
+  }, [selectedId]);
+  useLayoutEffect(() => {
+    if (!captionOpen) setCaption(page.selected?.question.label ?? '');
+    if (!captionAvailable) {
+      setCaptionReview(false);
+      setCaptionOpen(false);
+    }
+  }, [captionOpen, page.selected?.question.label, captionAvailable]);
+  useLayoutEffect(() => {
+    if (captionState === 'stale') setCaptionReview(false);
+  }, [captionState]);
+  useLayoutEffect(() => {
+    setLifecycleConfirm(null);
+    setCaptionReview(false);
+  }, [page.selected?.question.labelRevision, page.selected?.question.lifecycle.revision]);
+  useEffect(() => {
+    if (createState === 'stale') setCreateReview(false);
+  }, [createState]);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const cancelCreate = () => {
@@ -358,6 +405,12 @@ export function QuestionManagementContent({
             {m.realm_question_retry_original()}
           </Button>
         </div>
+      );
+    if (state === 'stale' && action === 'caption' && !refreshingConflict && !captionReview && captionDirty)
+      return (
+        <p role="status" className="text-sm">
+          {m.realm_question_draft()}
+        </p>
       );
     if (state === 'denied') return <p role="status">{m.home_questions_denied()}</p>;
     if (state === 'invalid') return <p role="status">{m.home_questions_invalid()}</p>;
@@ -397,7 +450,7 @@ export function QuestionManagementContent({
             {canManage ? m.realm_question_management_link() : m.rw_governance_ratings()}
           </PageHeading>
           <div className="flex min-w-0 flex-wrap gap-2">
-            {page.selected ? (
+            {page.selected && !createReview ? (
               <Button
                 type="button"
                 className="ui-control @3xl:hidden"
@@ -432,7 +485,7 @@ export function QuestionManagementContent({
         </p>
       ) : null}
       {page.actions.create && onCreate && createOpen ? (
-        <section className="max-w-3xl border-b pb-6" aria-labelledby="realm-question-create-heading">
+        <section className="max-w-3xl pb-6" aria-labelledby="realm-question-create-heading">
           <div className="min-w-0 space-y-4">
             <h2
               ref={createHeading}
@@ -442,30 +495,36 @@ export function QuestionManagementContent({
             >
               {createReview ? m.realm_question_review_definition() : m.realm_question_create()}
             </h2>
-            <p className="max-w-prose text-sm text-muted-foreground">{m.realm_question_immutable_notice()}</p>
             {createReview ? (
-              <dl className="grid min-w-0 gap-4 border-y py-4 sm:grid-cols-2">
-                <div className="space-y-1 sm:col-span-2">
-                  <dt className="text-sm font-medium text-muted-foreground">{m.realm_question_management_meaning()}</dt>
-                  <dd className="whitespace-pre-wrap">{definition.meaning}</dd>
+              <div className="space-y-4 border-y py-4">
+                <div className="space-y-1">
+                  <h3 className="text-xl font-semibold leading-snug sm:text-2xl">
+                    <bdi>{definition.label}</bdi>
+                  </h3>
+                  <p className="max-w-prose whitespace-pre-wrap leading-relaxed" dir="auto">
+                    {definition.meaning}
+                  </p>
                 </div>
-                <div>
-                  <dt className="text-sm font-medium text-muted-foreground">{m.home_question_label()}</dt>
-                  <dd>{definition.label}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm font-medium text-muted-foreground">{m.realm_question_grain()}</dt>
-                  <dd>{grainLabel(definition.grain)}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-sm font-medium text-muted-foreground">{m.realm_question_management_units()}</dt>
-                  <dd>
-                    {definition.scale.min}–{definition.scale.max};{' '}
-                    {m.realm_question_management_display_step({ step: String(definition.scale.displayStep) })}
-                  </dd>
-                </div>
-              </dl>
-            ) : (
+                <dl className="flex flex-wrap gap-x-10 gap-y-2">
+                  <div>
+                    <dt className="text-sm text-muted-foreground">{m.realm_question_grain()}</dt>
+                    <dd>{grainLabel(definition.grain)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-muted-foreground">{m.realm_question_management_units()}</dt>
+                    <dd className="tabular-nums">
+                      {definition.scale.min}–{definition.scale.max} ·{' '}
+                      {m.realm_question_management_display_step({ step: String(definition.scale.displayStep) })}
+                    </dd>
+                  </div>
+                </dl>
+                {definition.scale.min === 0 ? (
+                  <p className="text-sm text-muted-foreground">{m.realm_question_management_zero()}</p>
+                ) : null}
+              </div>
+            ) : null}
+            <p className="max-w-prose text-sm leading-6">{m.realm_question_immutable_notice()}</p>
+            {!createReview ? (
               <form
                 className="grid min-w-0 gap-4 sm:grid-cols-2"
                 onSubmit={(event) => {
@@ -502,7 +561,7 @@ export function QuestionManagementContent({
                     }}
                   />
                 </label>
-                <Field>
+                <Field className="gap-1">
                   <FieldLabel htmlFor="question-management-grain">{m.realm_question_grain()}</FieldLabel>
                   <SharedSelect.Select
                     value={definition.grain}
@@ -535,7 +594,7 @@ export function QuestionManagementContent({
                   </SharedSelect.Select>
                 </Field>
                 <fieldset
-                  className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-3"
+                  className="grid min-w-0 gap-3 sm:col-span-2 @min-[18rem]:grid-cols-3"
                   aria-describedby="question-scale-hint"
                 >
                   <legend className="mb-2 text-sm font-medium">{m.realm_question_management_units()}</legend>
@@ -546,7 +605,7 @@ export function QuestionManagementContent({
                       ['displayStep', m.rw_governance_step()],
                     ] as const
                   ).map(([key, label]) => (
-                    <label key={key} className="space-y-1">
+                    <label key={key} className="flex min-w-0 flex-col justify-end gap-1">
                       <span className="block text-sm">{label}</span>
                       <Input
                         type="number"
@@ -555,10 +614,10 @@ export function QuestionManagementContent({
                         step={1}
                         required
                         className="w-full"
-                        value={definition.scale[key]}
+                        value={Number.isNaN(definition.scale[key]) ? '' : definition.scale[key]}
                         disabled={createState === 'uncertain' || requireFreshInspection}
                         onChange={(event) => {
-                          const value = Number(event.currentTarget.value);
+                          const value = event.currentTarget.valueAsNumber;
                           setDefinition((current) => ({
                             ...current,
                             scale: { ...current.scale, [key]: value },
@@ -567,7 +626,7 @@ export function QuestionManagementContent({
                       />
                     </label>
                   ))}
-                  <p id="question-scale-hint" className="text-sm text-muted-foreground sm:col-span-3">
+                  <p id="question-scale-hint" className="text-sm text-muted-foreground @min-[18rem]:col-span-3">
                     {m.rw_governance_scale()}
                   </p>
                 </fieldset>
@@ -575,22 +634,32 @@ export function QuestionManagementContent({
                   <Button
                     className="ui-control"
                     type="submit"
-                    variant="outline"
                     disabled={actionBusy || requireFreshInspection || !createValid}
                   >
                     {m.realm_question_review_definition()}
                   </Button>
-                  <Button className="ui-control" type="button" variant="ghost" disabled={createState === 'uncertain'} onClick={cancelCreate}>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="ghost"
+                    disabled={createState === 'uncertain'}
+                    onClick={cancelCreate}
+                  >
                     {m.container_lifecycle_cancel()}
                   </Button>
                 </div>
               </form>
-            )}
+            ) : null}
             {notice('create', createState)}
             {createReview ? (
               <div className="flex flex-wrap items-center gap-2">
                 {createState === 'uncertain' ? null : (
-                  <Button className="ui-control" type="button" disabled={actionBusy || requireFreshInspection} onClick={create}>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    disabled={actionBusy || requireFreshInspection}
+                    onClick={create}
+                  >
                     {m.realm_question_confirm_create()}
                   </Button>
                 )}
@@ -618,6 +687,7 @@ export function QuestionManagementContent({
         </section>
       ) : null}
       <div
+        hidden={createReview}
         className={
           page.selected
             ? 'grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(16rem,34%)] @3xl:gap-8'
@@ -704,7 +774,12 @@ export function QuestionManagementContent({
                       <div className="flex flex-wrap items-center gap-2">
                         {captionReview ? (
                           captionState === 'uncertain' ? null : (
-                            <Button className="ui-control" type="button" disabled={actionBusy || requireFreshInspection} onClick={saveCaption}>
+                            <Button
+                              className="ui-control"
+                              type="button"
+                              disabled={actionBusy || requireFreshInspection}
+                              onClick={saveCaption}
+                            >
                               {m.realm_question_caption_save()}
                             </Button>
                           )
@@ -713,7 +788,7 @@ export function QuestionManagementContent({
                             className="ui-control"
                             type="button"
                             variant="outline"
-                            disabled={actionBusy || requireFreshInspection || !captionValid}
+                            disabled={actionBusy || requireFreshInspection || !captionValid || !captionDirty}
                             onClick={() => setCaptionReview(true)}
                           >
                             {m.rw_governance_review_caption()}
@@ -961,7 +1036,7 @@ export function QuestionManagementContent({
                     type="button"
                     aria-current={address.selectedQuestionId === question.id ? 'page' : undefined}
                     variant="ghost"
-                    className="w-full justify-between gap-3 rounded-none border-s-2 border-transparent px-3 py-3 text-start aria-[current=page]:border-primary aria-[current=page]:bg-muted"
+                    className="w-full justify-between whitespace-normal gap-3 rounded-none border-s-2 border-transparent px-3 py-3 text-start aria-[current=page]:border-primary aria-[current=page]:bg-muted"
                     onClick={() => onSelect(question.id)}
                   >
                     <span className="min-w-0 space-y-1">
@@ -1101,6 +1176,11 @@ export function QuestionManagementPage({
     visitRef.current = visit;
   }
   const owner = visit;
+  // A failed conflict read withdraws the inspection. Keep only the editor input
+  // until this same visit can mount the newly admitted question.
+  useLayoutEffect(() => {
+    if (!requiresFreshInspection || read?.state === 'denied') delete owner.draft;
+  }, [owner, read, requiresFreshInspection]);
   const isVisitCurrent = (candidate: QuestionVisitLease = owner) => {
     const current =
       candidate.active &&
@@ -1486,6 +1566,8 @@ export function QuestionManagementPage({
     }
     setActionState(action, result.kind);
     if (result.kind === 'stale') {
+      if (intent.action === 'caption') candidate.draft = { questionId: intent.questionId, caption: intent.body.label };
+      if (intent.action === 'create') candidate.draft = { definition: intent.body };
       setRequiresFreshInspection(true);
       windows.history = new QuestionWindow(null);
       setRetry((value) => value + 1);
@@ -1595,7 +1677,12 @@ export function QuestionManagementPage({
             {m.home_questions_restart_action()}
           </Button>
         ) : (
-          <Button className="ui-control" type="button" variant="outline" onClick={() => isVisitCurrent() && setRetry((value) => value + 1)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={() => isVisitCurrent() && setRetry((value) => value + 1)}
+          >
             {m.home_questions_retry()}
           </Button>
         )}
@@ -1608,6 +1695,7 @@ export function QuestionManagementPage({
     <>
       <QuestionManagementContent
         key={inspectionKey}
+        {...(owner.draft ? { recoveredDraft: owner.draft } : {})}
         page={page}
         address={address}
         onSelect={select}

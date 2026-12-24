@@ -271,11 +271,43 @@ export const UnavailableCaptionHistory: Story = {
   },
 };
 
+function CaptionConflict(props: ComponentProps<typeof QuestionManagementContent>) {
+  const [state, setState] = useState<'idle' | 'uncertain' | 'stale'>('idle');
+  const [updated, setUpdated] = useState(false);
+  const current = page.selected!;
+  const refreshed = {
+    ...current,
+    question: { ...current.question, label: 'Clarity of the translation', labelRevision: 3 },
+    actions: { ...current.actions, caption: { ...current.actions.caption!, expectedLabelRevision: 3 } },
+  };
+  return (
+    <QuestionManagementContent
+      {...props}
+      page={updated ? { ...page, selected: refreshed } : page}
+      commandStates={{ caption: state }}
+      onCaption={() => setState('uncertain')}
+      onRetryOriginal={() => {
+        setUpdated(true);
+        setState('stale');
+      }}
+    />
+  );
+}
+
 export const StaleConflict: Story = {
-  args: { commandStates: { caption: 'stale' }, requireFreshInspection: true, refreshingConflict: true },
+  name: 'Retry a caption after a lost response',
+  render: (args) => <CaptionConflict {...args} />,
   play: async ({ canvasElement }) => {
-    const statuses = await within(canvasElement).findAllByRole('status');
-    await expect(statuses.some((status) => status.textContent === m.realm_question_action_conflict())).toBe(true);
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_question_caption_edit() }));
+    const caption = canvas.getByLabelText(m.rw_governance_caption());
+    await userEvent.clear(caption);
+    await userEvent.type(caption, 'Clarity of translated dialogue');
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_governance_review_caption() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_question_caption_save() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_question_retry_original() }));
+    await expect(await canvas.findByLabelText(m.rw_governance_caption())).toHaveValue('Clarity of translated dialogue');
+    await expect(canvas.queryByRole('button', { name: m.realm_question_caption_save() })).toBeNull();
   },
 };
 

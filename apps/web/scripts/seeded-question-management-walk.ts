@@ -194,7 +194,7 @@ async function manage(page: Page, manager: Reader, realmId: string) {
     await form.getByLabel('Fixed meaning', { exact: true }).fill(meaning);
     await form.getByLabel('Rating question', { exact: true }).fill(label);
     await button(page, 'Review definition').click();
-    await button(page, 'Confirm creation').click();
+    await button(page, 'Publish question').click();
     await page.getByRole('heading', { name: label, exact: true }).waitFor();
     await shot(page, 'manager-01-created');
   });

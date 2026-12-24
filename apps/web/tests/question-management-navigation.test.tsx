@@ -335,12 +335,16 @@ test('direct later visit has First but no invented Previous; Stay preserves draf
     expect(ui.directory().textContent).not.toContain(m.realm_question_window_previous());
     expect(ui.directory().textContent).toContain(m.realm_question_window_first());
     await ui.click(ui.host, m.realm_question_caption_edit());
-    const input = ui.host.querySelector('input')!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, ' raw draft ');
-      input.dispatchEvent(new window.Event('input', { bubbles: true }));
-      input.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const editCaption = async (value: string) => {
+      const input = ui.host.querySelector('input')!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new window.Event('input', { bubbles: true }));
+        input.dispatchEvent(new window.Event('change', { bubbles: true }));
+      });
+      return input;
+    };
+    const input = await editCaption(' raw draft ');
     await ui.click(ui.directory(), m.home_questions_next(), true);
     expect(reads).toHaveLength(1);
     await ui.click(window.document, m.library_my_ratings_stay());
@@ -387,6 +391,7 @@ test('direct later visit has First but no invented Previous; Stay preserves draf
     expect(ui.directory().textContent).not.toContain(m.realm_question_window_previous());
     // Uncertain commands lock both pagers and retry the original operands and credentials.
     await ui.click(ui.host, m.realm_question_caption_edit());
+    await editCaption('Translation precision');
     await ui.click(ui.host, m.rw_governance_review_caption());
     await ui.click(ui.host, m.realm_question_caption_save());
     await until(() => sends.length === 1);
