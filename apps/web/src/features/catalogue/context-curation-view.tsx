@@ -1,7 +1,8 @@
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { useId } from 'react';
 import type { CandidateRead } from '../../subject/candidates';
-import { CandidateValue, pageText } from '../pages/data';
+import { ComparisonValue } from './comparison-value';
+import { pageText } from '../pages/data';
 import { contextHref } from '../pages/context-navigation';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
@@ -53,6 +54,9 @@ export function ContextComparisonView({
   const field = pageText(read.names[property], locale);
   const ready = property && (read.comparedProperty === undefined || read.comparedProperty === property);
   const state = ready ? contextOutcome(review, property, review.adoption?.mode) : undefined;
+  const datesOnly = [...review.inherited, ...review.selected].every(
+    (statement) => statement.property.data_type === 'time',
+  );
   const global = subjectHref(
     { id: read.public.subject.id, label: pageText(read.public.subject.labels, locale).text },
     locale,
@@ -62,7 +66,7 @@ export function ContextComparisonView({
       as="div"
       role="group"
       aria-labelledby={`${prefix}-context`}
-      className="min-w-0 space-y-3 border-y py-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 border-t pt-3 [overflow-wrap:anywhere]"
       data-context-comparison
     >
       <header className="grid min-w-0 items-start gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -123,7 +127,13 @@ export function ContextComparisonView({
               </p>
             )}
           </div>
-          <div className="grid min-w-0 grid-cols-1 divide-y border-t sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <div
+            className={
+              datesOnly
+                ? 'grid min-w-0 grid-cols-2 divide-x border-t'
+                : 'grid min-w-0 grid-cols-1 divide-y border-t sm:grid-cols-2 sm:divide-x sm:divide-y-0'
+            }
+          >
             {[
               {
                 id: `${prefix}-global`,
@@ -142,9 +152,17 @@ export function ContextComparisonView({
                 key={id}
                 aria-labelledby={id}
                 aria-describedby={`${prefix}-field`}
-                className="min-w-0 py-3 sm:odd:pe-4 sm:even:ps-4"
+                className={
+                  datesOnly
+                    ? 'row-span-2 grid min-w-0 grid-rows-subgrid pt-3 odd:pe-3 even:ps-3'
+                    : 'min-w-0 py-3 sm:odd:pe-3 sm:even:ps-3'
+                }
               >
-                <ContentItemFrame as="div" className="min-w-0 space-y-2" data-context-values>
+                <ContentItemFrame
+                  as="div"
+                  className={datesOnly ? 'row-span-2 grid min-w-0 grid-rows-subgrid gap-y-1' : 'min-w-0 space-y-2'}
+                  data-context-values
+                >
                   <ContentItemHeading id={id} level={4} className="text-sm font-semibold">
                     {title}
                   </ContentItemHeading>
@@ -152,7 +170,7 @@ export function ContextComparisonView({
                     <ul className="min-w-0 divide-y leading-relaxed">
                       {statements.map((statement) => (
                         <li key={statement.id} className="min-w-0 py-2 first:pt-0 last:pb-0">
-                          <CandidateValue snak={statement} related={related} locale={locale} />
+                          <ComparisonValue snak={statement} related={related} locale={locale} />
                         </li>
                       ))}
                     </ul>

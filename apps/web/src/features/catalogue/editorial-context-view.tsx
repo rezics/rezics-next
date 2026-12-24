@@ -566,6 +566,7 @@ function EditorialContextWorkspaceLive({
             </p>
           </div>
         )}
+        {active && !busy && children?.(active.id)}
         {active?.kind === 'global' && <p>{m.editorial_global({}, o)}</p>}
         {active && (
           <CapturedSettings
@@ -731,7 +732,6 @@ function EditorialContextWorkspaceLive({
           </div>
         )}
       </ContentItemFrame>
-      {active && !busy && children?.(active.id)}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useCandidateWork, type CandidateWork } from './candidate-lifetime';
+import { ComparisonValue } from '../features/catalogue/comparison-value';
 import { ContextComparisonView } from '../features/catalogue/context-curation-view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -150,6 +151,16 @@ function CandidateReviewLive({
   const comparison = useRef<HTMLDivElement>(null);
   const lastReviewButton = useRef<HTMLButtonElement>(null);
   const reviewRegion = useRef<HTMLElement>(null);
+  const followEntry = useRef(false);
+  useEffect(() => {
+    if (!followEntry.current || busy) return;
+    followEntry.current = false;
+    const region = reviewRegion.current;
+    if (!region || !work.live() || document.activeElement !== document.body) return;
+    const target = region.querySelector<HTMLElement>(opened ? 'h2' : '[data-review-entry]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'start' });
+  }, [opened, busy, work]);
   const reviewFocus = useRef<'comparison' | 'list' | null>(null);
   const confirmationRegion = useRef<HTMLElement>(null);
   const confirmationTrigger = useRef<HTMLButtonElement | null>(null);
@@ -654,8 +665,11 @@ function CandidateReviewLive({
     const destination = reviewFocus.current;
     reviewFocus.current = null;
     if (!work.live() || !destination) return;
-    if (destination === 'comparison') comparison.current?.querySelector('h3')?.focus();
-    else lastReviewButton.current?.focus();
+    if (destination === 'comparison') {
+      const heading = comparison.current?.querySelector('h3');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'start' });
+    } else lastReviewButton.current?.focus();
   }, [candidate, work]);
 
   const jump = suggestions.length > 1 && undecided && !requiresReload && (
@@ -778,7 +792,7 @@ function CandidateReviewLive({
       className="min-w-0 scroll-mt-24 space-y-4 [overflow-wrap:anywhere] [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
     >
       <div className="space-y-1">
-        <ContentItemHeading level={2} className="text-xl font-semibold">
+        <ContentItemHeading level={2} tabIndex={-1} className="w-fit scroll-mt-16 text-xl font-semibold md:scroll-mt-20">
           {m.candidate_title({}, options)}
         </ContentItemHeading>
         {!isContextReview && <p className="text-sm text-muted-foreground">{m.candidate_intro({}, options)}</p>}
@@ -816,7 +830,16 @@ function CandidateReviewLive({
         )}
       </div>
       {!opened ? (
-        <Button className="ui-control" ref={entryRef} variant="outline" onClick={() => void load()}>
+        <Button
+          className="ui-control scroll-mt-28"
+          ref={entryRef}
+          data-review-entry
+          variant="outline"
+          onClick={() => {
+            followEntry.current = true;
+            void load();
+          }}
+        >
           {m.candidate_entry({}, options)}
         </Button>
       ) : (
@@ -968,7 +991,7 @@ function CandidateReviewLive({
                                   <p className="text-xs font-medium text-muted-foreground">
                                     {positionLabel(index)}
                                   </p>
-                                  <CandidateValue
+                                  <ComparisonValue
                                     snak={item.statement}
                                     related={(current.contextReview?.reading ?? current.public).related}
                                     locale={locale}
@@ -1019,7 +1042,7 @@ function CandidateReviewLive({
                       <ContentItemHeading
                         level={3}
                         tabIndex={-1}
-                        className="scroll-mt-24 rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="scroll-mt-16 rounded-sm font-semibold md:scroll-mt-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {current.fields.find((field) => field.id === property)?.label}
                         {position >= 0 && (
@@ -1088,7 +1111,7 @@ function CandidateReviewLive({
                           ) : publicStatements.length ? (
                             publicStatements.map((statement) => (
                               <div key={statement.id} className="min-w-0 space-y-2 border-b pb-3 last:border-0">
-                                <CandidateValue
+                                <ComparisonValue
                                   snak={statement}
                                   related={publicRead.related}
                                   locale={locale}
@@ -1422,6 +1445,7 @@ function CandidateReviewLive({
             disabled={locked}
             onClick={() => {
               if (!work.live()) return;
+              followEntry.current = true;
               onClose?.();
               setOpened(false);
               setRead(undefined);
@@ -1619,7 +1643,7 @@ function SuggestionEvidence({
   const related = (read.contextReview?.reading ?? read.public).related;
   return (
     <>
-      <CandidateValue snak={item.statement} related={related} locale={locale} subject={subject} documents={documents} />
+      <ComparisonValue snak={item.statement} related={related} locale={locale} subject={subject} documents={documents} />
       {status}
       <StatementEvidence
         statement={item.statement}

@@ -7,6 +7,9 @@ import { editorialContextFixture, type EditorialScenario } from '../../kernel/fa
 import { CandidateReview } from '../../subject/candidate-review';
 import { subjectHref } from '../../subject/subject-href';
 import { getLocale } from '../../paraglide/runtime';
+import { SubjectFrame } from '../pages/subject-frame';
+import { viewTabLabels } from '../pages/route-support';
+import { m } from '../../paraglide/messages.js';
 import { AppShell } from '../../shell/shell';
 import { PatternStory } from '../../stories/page';
 
@@ -23,21 +26,45 @@ export function EditorialContextStory({
   const subject = fixture.review.id;
   const label = pickText(fixture.review.publicRead.subject.labels, locale).text;
   const { slug } = subjectHref({ id: subject, label }, locale).params;
-  const path = `/contexts/${create ? 'new' : fixture.id}?${new URLSearchParams({ subject, slug })}`;
+  const reviewing = embedded && !create && scenario !== 'global';
+  const links = editorialSubjectLinks(locale, subject, slug);
+  const path = reviewing
+    ? `/subjects/${subject}/${slug}/context-review?context=${fixture.id}`
+    : `/contexts/${create ? 'new' : fixture.id}?${new URLSearchParams({ subject, slug })}`;
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell>
         <article className="mx-auto w-full max-w-4xl space-y-3">
-          <ContextReturnLink locale={locale} subject={subject} slug={slug} />
+          {reviewing ? (
+            <>
+              <SubjectFrame
+                frame={{
+                  id: subject,
+                  type: fixture.review.publicRead.subject.type,
+                  title: { text: label },
+                  summary: null,
+                }}
+                locale={locale}
+                context={fixture.id}
+                tabs={[]}
+                tabLabels={viewTabLabels()}
+                view="overview"
+                unlabelled={m.subject_value_unlabelled()}
+              />
+              <h1 className="text-2xl font-semibold">{m.context_title()}</h1>
+            </>
+          ) : (
+            <ContextReturnLink locale={locale} subject={subject} slug={slug} />
+          )}
           <EditorialContextWorkspace
-            standalone
+            standalone={!reviewing}
             key={`${scenario}:${locale}`}
             locale={locale}
             transport={fixture.transport}
             {...(!create ? { id: fixture.id } : {})}
-            {...editorialSubjectLinks(locale, subject, slug)}
+            {...(reviewing ? (links.createHref ? { createHref: links.createHref } : {}) : links)}
           >
-            {embedded && !create && scenario !== 'global'
+            {reviewing
               ? (context) => (
                   <CandidateReview
                     id={fixture.review.id}
