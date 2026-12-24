@@ -15,6 +15,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { MessagingCompositions } from './composition';
 import { ChatHistory, MessagingComposer } from './conversation';
+import { ConversationName } from './identity';
 import { MessagingRequest } from './directory';
 import { MessagingGroup } from './groups';
 import { MessagingStatus } from './status';
@@ -50,7 +51,7 @@ export function ConversationPanel(props: {
       <section className="min-w-0 space-y-4">
         <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">
-            <bdi>{conversation.title}</bdi>
+            <ConversationName conversation={conversation} />
           </h1>
           <DirectDeparture conversation={conversation} change={change} />
         </header>
@@ -196,7 +197,7 @@ function ActiveConversation({
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-2">
         <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
-          <bdi>{conversation.title}</bdi>
+          <ConversationName conversation={conversation} />
         </h1>
         {conversation.kind === 'group' ? (
           <MessagingGroup
@@ -234,7 +235,7 @@ function ActiveConversation({
       />
       {conversation.canSend === false ? (
         <p role="status" className="border-t py-3 text-sm text-muted-foreground">
-          {m.messaging_page_conversation_closed()}
+          {m.messaging_page_read_only()}
         </p>
       ) : (
         <MessagingComposer
@@ -290,7 +291,7 @@ function DirectDeparture({
         <AlertDialogHeader>
           <AlertDialogTitle>{m.messaging_page_leave()}</AlertDialogTitle>
           <AlertDialogDescription className="wrap-anywhere">
-            <bdi>{conversation.title}</bdi> · {m.rw_messages_leave_detail()}
+            <ConversationName conversation={conversation} /> · {m.rw_messages_leave_detail()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {status === 'failed' ? (

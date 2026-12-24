@@ -19,10 +19,12 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { AccountName, accountLabel } from './identity';
 import { MessageBodyField } from './conversation';
-import { messagingBodyLimit, type Conversation, type Member, type Recipient } from './model';
+import { messagingBodyLimit, type Conversation, type DirectDestination, type Member, type Recipient } from './model';
 
-type Lookup = (handle: string, signal: AbortSignal) => Promise<Recipient | null>;
+type AccountMatch = Recipient & { destination?: DirectDestination };
+type Lookup = (handle: string, signal: AbortSignal) => Promise<AccountMatch | null>;
 type Invite = (conversationId: string, recipient: Recipient) => Promise<boolean>;
 
 export function messagingStartCopy() {
@@ -58,19 +60,6 @@ export function messagingStartCopy() {
 
 export type StartCopy = ReturnType<typeof messagingStartCopy>;
 
-function AccountName({ recipient }: { recipient: Recipient }) {
-  const handle = recipient.handle ? `@${recipient.handle}` : null;
-  const name = recipient.name === recipient.handle ? handle : recipient.name;
-  return (
-    <span className="min-w-0 wrap-anywhere">
-      <bdi className="font-medium">{name || handle || m.messaging_page_unavailable_account()}</bdi>
-      {name && handle && name !== handle ? (
-        <bdi className="ms-2 text-sm text-muted-foreground">{handle}</bdi>
-      ) : null}
-    </span>
-  );
-}
-
 function AccountLookup({
   copy,
   lookup,
@@ -84,15 +73,15 @@ function AccountLookup({
   lookup: Lookup;
   viewerAccountId: string;
   excluded: readonly Recipient[];
-  onChoose: (recipient: Recipient) => void;
-  action: string;
+  onChoose: (recipient: AccountMatch) => void;
+  action: string | ((account: AccountMatch) => string);
   disabled: boolean;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const [handle, setHandle] = useState('');
-  const [result, setResult] = useState<{ account: Recipient } | 'pending' | 'missing' | 'failed' | null>(null);
+  const [result, setResult] = useState<{ account: AccountMatch } | 'pending' | 'missing' | 'failed' | null>(null);
   const normalized = handle.trim().replace(/^@/, '').toLowerCase();
 
   useEffect(() => () => request.current?.abort(), []);
@@ -112,7 +101,7 @@ function AccountLookup({
     }
   }
 
-  function choose(account: Recipient) {
+  function choose(account: AccountMatch) {
     onChoose(account);
     setHandle('');
     setResult(null);
@@ -145,7 +134,12 @@ function AccountLookup({
                 setResult(null);
               }}
             />
-            <Button className="ui-control" type="submit" variant="outline" disabled={disabled || !normalized || result === 'pending'}>
+            <Button
+              className="ui-control"
+              type="submit"
+              variant="outline"
+              disabled={disabled || !normalized || result === 'pending'}
+            >
               {result === 'pending' ? copy.finding : copy.find}
             </Button>
           </div>
@@ -163,14 +157,20 @@ function AccountLookup({
       ) : null}
       {matched ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-          <strong className="min-w-0 text-sm" role="status">
+          <strong className="min-w-0 text-sm wrap-anywhere" role="status">
             <AccountName recipient={matched} />
           </strong>
           {own || duplicate ? (
             <span className="text-sm text-muted-foreground">{own ? copy.ownAccount : copy.alreadySelected}</span>
           ) : (
-            <Button className="ui-control" type="button" variant="secondary" disabled={disabled} onClick={() => choose(matched)}>
-              {action}
+            <Button
+              className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
+              type="button"
+              variant="secondary"
+              disabled={disabled}
+              onClick={() => choose(matched)}
+            >
+              {typeof action === 'string' ? action : action(matched)}
             </Button>
           )}
         </div>
@@ -179,20 +179,21 @@ function AccountLookup({
   );
 }
 
-type SubmissionState = 'ready' | 'working' | 'failed' | 'saved';
+type SubmissionState = 'ready' | 'working' | 'failed' | 'saved' | 'uncertain';
+type SubmissionResult = boolean | 'uncertain';
 
 function useSubmission() {
   const inFlight = useRef(false);
   const [state, setState] = useState<SubmissionState>('ready');
 
-  async function run(action: () => Promise<boolean>) {
+  async function run(action: () => Promise<SubmissionResult>) {
     if (inFlight.current) return false;
     inFlight.current = true;
     setState('working');
     try {
       const saved = await action();
-      setState(saved ? 'saved' : 'failed');
-      return saved;
+      setState(saved === 'uncertain' ? 'uncertain' : saved ? 'saved' : 'failed');
+      return saved === true;
     } catch {
       setState('failed');
       return false;
@@ -221,6 +222,7 @@ export function MessagingStart({
   groupRecipientLimit,
   groupTitleLimit,
   onDirectRecipient,
+  changeRecipient,
 }: {
   mode: 'direct' | 'group' | 'invite';
   recipient?: Recipient | undefined;
@@ -228,7 +230,7 @@ export function MessagingStart({
   copy?: StartCopy;
   lookup: Lookup;
   viewerAccountId: string;
-  createDirect: (recipient: Recipient, body: string) => Promise<boolean>;
+  createDirect: (recipient: Recipient, body: string) => Promise<SubmissionResult>;
   createGroup: (title: string, recipients: readonly Recipient[]) => Promise<boolean>;
   invite: Invite;
   loadMore?: (() => void) | undefined;
@@ -237,7 +239,8 @@ export function MessagingStart({
   existingDirect?: boolean;
   groupRecipientLimit: number;
   groupTitleLimit: number;
-  onDirectRecipient?: (account: Recipient) => void;
+  onDirectRecipient: (account: AccountMatch) => void;
+  changeRecipient: () => void;
 }) {
   const heading = useId();
   const groupField = useId();
@@ -245,12 +248,13 @@ export function MessagingStart({
   const [picked, setPicked] = useState<Recipient[]>([]);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [discard, setDiscard] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
   const isGroup = mode === 'group';
   const isInvite = mode === 'invite';
-  const preset = recipient?.accountId === viewerAccountId ? undefined : recipient;
-  const otherRecipient = preset ?? picked[0];
+  const otherRecipient = recipient?.accountId === viewerAccountId ? undefined : recipient;
   const working = submission.state === 'working';
+  const uncertain = submission.state === 'uncertain';
   const choices = groups
     .filter(
       (group) => group.kind === 'group' && group.membership === 'active' && group.ownerAccountId === viewerAccountId,
@@ -260,18 +264,25 @@ export function MessagingStart({
   const invited = isInvite && submission.state === 'saved';
   const takeMoreRecipients = isGroup && picked.length < groupRecipientLimit;
 
-  function choose(account: Recipient) {
+  function choose(account: AccountMatch) {
     submission.clear();
-    if (mode === 'direct' && onDirectRecipient) {
+    if (mode === 'direct') {
       onDirectRecipient(account);
       return;
     }
     setPicked((current) => [...current, account]);
   }
 
+  function directAction({ destination }: AccountMatch) {
+    if (!destination) return copy.chooseRecipient;
+    if (destination.membership === 'invited') return m.messaging_start_review_request();
+    if (destination.membership === 'requested') return m.messaging_start_open_sent();
+    return destination.canSend ? m.messaging_page_open_conversation() : m.messaging_start_open_closed();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (existingDirect || invited) return;
+    if (existingDirect || invited || uncertain || working) return;
     if (isGroup && title.trim()) {
       void submission.run(() => createGroup(title.trim(), picked));
     } else if (isInvite && validGroup && otherRecipient) {
@@ -282,10 +293,7 @@ export function MessagingStart({
   }
 
   return (
-    <section
-      aria-labelledby={heading}
-      className="min-w-0 space-y-5"
-    >
+    <section aria-labelledby={heading} className="min-w-0 space-y-5">
       <h1 id={heading} className="text-2xl font-semibold tracking-tight">
         {isGroup ? copy.group : isInvite ? copy.invite : copy.direct}
       </h1>
@@ -298,7 +306,7 @@ export function MessagingStart({
               viewerAccountId={viewerAccountId}
               excluded={picked}
               onChoose={choose}
-              action={isGroup ? copy.addRecipient : copy.chooseRecipient}
+              action={isGroup ? copy.addRecipient : directAction}
               disabled={working}
             />
           ) : (
@@ -313,7 +321,9 @@ export function MessagingStart({
                   key={account.accountId}
                   className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-1"
                 >
-                  <AccountName recipient={account} />
+                  <span className="min-w-0 font-medium wrap-anywhere">
+                    <AccountName recipient={account} />
+                  </span>
                   <ListRowControl>
                     <Button
                       className="ui-control-sm"
@@ -325,7 +335,7 @@ export function MessagingStart({
                         setPicked((current) => current.filter((item) => item.accountId !== account.accountId))
                       }
                     >
-                      {copy.removeRecipient(account.name)}
+                      {copy.removeRecipient(accountLabel(account))}
                     </Button>
                   </ListRowControl>
                 </ListRow>
@@ -335,21 +345,37 @@ export function MessagingStart({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <AccountName recipient={otherRecipient} />
-          {!preset ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="ghost"
-              disabled={working}
-              onClick={() => {
-                setPicked([]);
-                setBody('');
-                submission.clear();
-              }}
-            >
-              {copy.changeRecipient}
-            </Button>
+          <span className="min-w-0 font-medium wrap-anywhere">
+            <AccountName recipient={otherRecipient} />
+          </span>
+          {mode === 'direct' && !existingDirect && !uncertain ? (
+            <>
+              <Button
+                className="ui-control"
+                type="button"
+                variant="ghost"
+                disabled={working}
+                onClick={() => (body ? setDiscard(true) : changeRecipient())}
+              >
+                {copy.changeRecipient}
+              </Button>
+              <AlertDialog open={discard} onOpenChange={setDiscard}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{copy.changeRecipient}</AlertDialogTitle>
+                    <AlertDialogDescription className="wrap-anywhere">
+                      <AccountName recipient={otherRecipient} /> · {m.messaging_start_discard()}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{m.messaging_group_cancel()}</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" onClick={changeRecipient}>
+                      {copy.changeRecipient}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
           ) : null}
         </div>
       )}
@@ -399,14 +425,28 @@ export function MessagingStart({
               <EmptyState title={copy.noGroups} density="compact" />
             ) : null
           ) : (
-            <MessageBodyField
-              label={copy.firstMessage}
-              showLabel
-              value={body}
-              maxLength={messagingBodyLimit}
-              onChange={setBody}
-              disabled={working}
-            />
+            <div className="space-y-2">
+              <MessageBodyField
+                label={copy.firstMessage}
+                showLabel
+                value={body}
+                maxLength={messagingBodyLimit}
+                onChange={(value) => {
+                  if (submission.state === 'failed') submission.clear();
+                  setBody(value);
+                }}
+                readOnly={uncertain || existingDirect}
+                disabled={working}
+              />
+              {!existingDirect &&
+                (uncertain ? (
+                  <p role="alert" className="text-sm leading-6">
+                    {m.messaging_start_unconfirmed()}
+                  </p>
+                ) : (
+                  <p className="text-sm leading-6 text-muted-foreground">{m.messaging_start_request_hint()}</p>
+                ))}
+            </div>
           )}
           {isInvite && loadError ? (
             <p role="alert" className="text-sm text-destructive">
@@ -414,10 +454,19 @@ export function MessagingStart({
             </p>
           ) : null}
           <FormActions className="empty:hidden">
-            {!existingDirect && !invited && (!isInvite || choices.length > 0) ? (
+            {uncertain && !existingDirect && otherRecipient ? (
+              <Button
+                type="button"
+                className="ui-control"
+                onClick={() => void submission.run(() => createDirect(otherRecipient, body.trim()))}
+              >
+                {m.messaging_start_retry_request()}
+              </Button>
+            ) : !existingDirect && !invited && (!isInvite || choices.length > 0) ? (
               <Button
                 type="submit"
                 className="ui-control"
+                focusableWhenDisabled
                 disabled={working || (isGroup ? !title.trim() : isInvite ? !validGroup : !body.trim())}
               >
                 {working ? copy.working : isGroup ? copy.create : isInvite ? copy.inviteAction : copy.sendRequest}
@@ -519,9 +568,9 @@ export function MessagingGroup({
   const withdrawing = action?.kind === 'remove' && action.member.membership === 'invited';
   const actionTitle =
     action?.kind === 'remove'
-      ? (withdrawing ? copy.withdrawName : copy.removeName)(action.member.name)
+      ? (withdrawing ? copy.withdrawName : copy.removeName)(accountLabel(action.member))
       : action?.kind === 'transfer'
-        ? copy.transferName(action.member.name)
+        ? copy.transferName(accountLabel(action.member))
         : copy.leave;
   const actionDetail =
     action?.kind === 'remove'
@@ -576,7 +625,9 @@ export function MessagingGroup({
             {members.map((member) => (
               <ListRow key={member.accountId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <AccountName recipient={member} />
+                  <span className="min-w-0 font-medium wrap-anywhere">
+                    <AccountName recipient={member} />
+                  </span>
                   {member.accountId === conversation.ownerAccountId ? (
                     <span className="text-muted-foreground">{copy.owner}</span>
                   ) : null}
@@ -593,7 +644,7 @@ export function MessagingGroup({
                         variant="ghost"
                         size="sm"
                         disabled={acting || inviting}
-                        aria-label={copy.transferName(member.name)}
+                        aria-label={copy.transferName(accountLabel(member))}
                         onClick={(event) => ask({ kind: 'transfer', member }, event.currentTarget)}
                       >
                         {copy.transfer}
@@ -605,7 +656,9 @@ export function MessagingGroup({
                       variant="ghost"
                       size="sm"
                       disabled={acting || inviting}
-                      aria-label={(member.membership === 'invited' ? copy.withdrawName : copy.removeName)(member.name)}
+                      aria-label={(member.membership === 'invited' ? copy.withdrawName : copy.removeName)(
+                        accountLabel(member),
+                      )}
                       onClick={(event) => ask({ kind: 'remove', member }, event.currentTarget)}
                     >
                       {member.membership === 'invited' ? copy.withdraw : copy.remove}
@@ -621,8 +674,16 @@ export function MessagingGroup({
             <h2 className="font-semibold">{copy.invite}</h2>
             {recipient ? (
               <div className="flex flex-wrap items-center gap-2">
-                <AccountName recipient={recipient} />
-                <Button className="ui-control-sm" type="button" size="sm" disabled={inviting || acting} onClick={() => void sendInvitation()}>
+                <span className="min-w-0 font-medium wrap-anywhere">
+                  <AccountName recipient={recipient} />
+                </span>
+                <Button
+                  className="ui-control-sm"
+                  type="button"
+                  size="sm"
+                  disabled={inviting || acting}
+                  onClick={() => void sendInvitation()}
+                >
                   {inviting ? startCopy.working : startCopy.inviteAction}
                 </Button>
                 <Button

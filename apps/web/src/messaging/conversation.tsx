@@ -1,3 +1,4 @@
+import { accountLabel } from './identity';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, Send } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -138,7 +139,7 @@ function LoadedHistory({
   pending,
   viewerAccountId,
 }: TimelineProps) {
-  const names = useMemo(() => new Map(members?.map((member) => [member.accountId, member.name])), [members]);
+  const names = useMemo(() => new Map(members?.map((member) => [member.accountId, accountLabel(member)])), [members]);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
   const timeFormat = useMemo(() => new Intl.DateTimeFormat(locale, { timeStyle: 'short' }), [locale]);
   const [selected, select] = useState<HistoryMatch | null>(null);
@@ -260,7 +261,7 @@ function LoadedHistory({
                                 {message.body.slice(selected.end)}
                               </>
                             ) : (
-                              message.body ?? copy.deletedMessage
+                              (message.body ?? copy.deletedMessage)
                             )}
                           </BubbleContent>
                         </Bubble>
@@ -422,6 +423,7 @@ export function MessageBodyField({
   maxLength,
   onChange,
   placeholder,
+  readOnly,
   showLabel,
   value,
 }: {
@@ -432,6 +434,7 @@ export function MessageBodyField({
   maxLength: number;
   onChange: (body: string) => void;
   placeholder?: string | undefined;
+  readOnly?: boolean | undefined;
   showLabel?: boolean;
   value: string;
 }) {
@@ -454,6 +457,7 @@ export function MessageBodyField({
           onChange={(event) => onChange(event.currentTarget.value)}
           placeholder={placeholder}
           disabled={disabled}
+          readOnly={readOnly}
           rows={1}
           className="max-h-36 min-h-13 min-w-0 self-center px-3 py-3.5 text-base"
         />

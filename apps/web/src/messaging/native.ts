@@ -3,7 +3,15 @@ import { accountOf } from '../features/pages/account-profile-reading';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import { settingsCommandKeyHeader } from '../settings/command-headers';
-import type { CommandResult, Conversation, MessagingCommand, MessagingPort, Recipient, Result } from './model';
+import type {
+  CommandResult,
+  Conversation,
+  DirectDestination,
+  MessagingCommand,
+  MessagingPort,
+  Recipient,
+  Result,
+} from './model';
 
 type Routes = KernelClient['messaging']['conversations'];
 type Inbox = NonNullable<Awaited<ReturnType<Routes['get']>>['data']>;
@@ -29,18 +37,28 @@ function recipient(account: { accountId: string; displayName: string | null; han
   };
 }
 
-function conversation(data: Inbox['items'][number] | Detail): Conversation {
+function directDestination(data: Inbox['items'][number] | Detail): DirectDestination {
   return {
     id: data.id,
-    kind: data.kind,
-    title: data.title ?? (data.peer ? recipient(data.peer).name : ''),
     membership: data.state === 'pending' && data.membership === 'active' ? 'requested' : data.membership,
+    canSend: data.state === 'open' && data.membership === 'active',
+  };
+}
+
+function conversation(data: Inbox['items'][number] | Detail): Conversation {
+  return {
+    ...directDestination(data),
+    kind: data.kind,
+    title:
+      data.kind === 'direct'
+        ? data.peer?.displayName || (data.peer?.handle ? '@' + data.peer.handle : '')
+        : (data.title ?? ''),
+    ...(data.kind === 'direct' && data.peer?.handle ? { peerHandle: data.peer.handle } : {}),
     ownerAccountId: data.ownerAccountId,
     updatedAt: data.updatedAt,
     unreadCount: data.unreadCount,
     readThroughMessageId: data.readThroughMessageId,
     membershipId: data.membershipId,
-    canSend: data.state === 'open' && data.membership === 'active',
     canReadHistory:
       data.membership === 'active' &&
       (data.state === 'open' || (data.state === 'closed' && data.latestMessage !== null)),
@@ -79,7 +97,9 @@ export function nativeMessagingPort(client: KernelClient): MessagingPort {
     },
     async direct(accountId, signal) {
       const native = await conversations.direct.get({ query: { accountId }, fetch: { signal } });
-      return native.status === 404 ? { kind: 'ready', data: null } : result(native, conversation);
+      if (native.status === 404) return { kind: 'ready', data: null };
+      // Choosing an account needs the destination, never a request body or a member list.
+      return result(native, directDestination);
     },
     async history(conversationId, before, signal) {
       const native = await conversations({ conversationId }).messages.get({
@@ -103,7 +123,13 @@ export function nativeMessagingPort(client: KernelClient): MessagingPort {
         return result(native, () => {
           throw new Error('Unexpected account result');
         });
-      if (!profile || profile.kind !== 'actor' || ('accountId' in target && profile.id !== target.accountId)) {
+      if (
+        !profile ||
+        profile.kind !== 'actor' ||
+        ('accountId' in target
+          ? profile.id !== target.accountId
+          : profile.handle?.toLowerCase() !== target.handle.toLowerCase())
+      ) {
         return { kind: 'denied' };
       }
       return { kind: 'ready', data: recipient({ ...profile, accountId: profile.id }) };

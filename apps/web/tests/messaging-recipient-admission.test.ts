@@ -46,14 +46,19 @@ test('recipient lookup reads public identity after native Messaging admission', 
   expect(new URL(requests[1]!.url).searchParams.get('ids')).toBe(accountId);
 });
 
+test('recipient lookup does not substitute a different handle from an account result', async () => {
+  const { port } = recipientLookup(['messaging']);
+  expect(await port.recipient({ handle: 'other-reader' }, new AbortController().signal)).toEqual({ kind: 'denied' });
+});
+
 test('the directory exposes bounded open previews and omits request, invitation and closed text', async () => {
   const base = {
     kind: 'direct',
     state: 'open',
     membership: 'active',
     membershipId: 'membership',
-    peer: null,
-    title: 'A reader',
+    peer: { accountId, displayName: 'A reader', handle: 'reader' },
+    title: null,
     ownerAccountId: null,
     unreadCount: 1,
     readThroughMessageId: null,
@@ -62,10 +67,10 @@ test('the directory exposes bounded open previews and omits request, invitation 
   };
   const items = [
     { ...base, id: 'open', latestMessage: { body: '🌙'.repeat(125) } },
-    { ...base, id: 'erased', latestMessage: { body: null } },
+    { ...base, id: 'erased', peer: null, latestMessage: { body: null } },
     { ...base, id: 'request', state: 'pending' },
     { ...base, id: 'incoming', state: 'pending', membership: 'invited' },
-    { ...base, id: 'invited', kind: 'group', membership: 'invited' },
+    { ...base, id: 'invited', peer: null, kind: 'group', title: 'A group', membership: 'invited' },
     { ...base, id: 'closed', state: 'closed' },
   ];
   const client = createKernelClient('https://kernel.test', {
@@ -73,6 +78,14 @@ test('the directory exposes bounded open previews and omits request, invitation 
   });
   const result = await nativeMessagingPort(client).list(null, new AbortController().signal);
   if (result.kind !== 'ready') throw new Error('Directory unavailable');
+  expect(result.data.items.map((item) => item.peerHandle)).toEqual([
+    'reader',
+    undefined,
+    'reader',
+    'reader',
+    undefined,
+    'reader',
+  ]);
   expect(result.data.items.map((item) => item.preview)).toEqual([
     '🌙'.repeat(120),
     null,
@@ -82,4 +95,22 @@ test('the directory exposes bounded open previews and omits request, invitation 
     undefined,
   ]);
   expect(JSON.stringify(result)).not.toContain('private text');
+});
+
+test('checking a direct destination returns its action without preview text or identity data', async () => {
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async () =>
+      Response.json({
+        kind: 'direct',
+        id: 'received',
+        membership: 'invited',
+        state: 'pending',
+        members: [{ accountId, handle: 'reader', displayName: 'Reader' }],
+        latestMessage: { body: 'Private request' },
+      })) as typeof fetch,
+  });
+  expect(await nativeMessagingPort(client).direct(accountId, new AbortController().signal)).toEqual({
+    kind: 'ready',
+    data: { id: 'received', membership: 'invited', canSend: false },
+  });
 });
