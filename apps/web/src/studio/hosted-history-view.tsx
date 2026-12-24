@@ -81,6 +81,15 @@ function MountedHistory({ binding, inventory = false }: HistoryProps) {
   );
 }
 
+function versionLabel(entry: HostedHistoryEntry) {
+  const options = { locale: getLocale() };
+  if (entry.isCurrentDraft) return m.studio_book_history_current_draft({}, options);
+  if (entry.isCurrentRelease) return m.studio_book_history_current_release({}, options);
+  return entry.kind === 'structure'
+    ? m.studio_book_history_structure({}, options)
+    : m.studio_book_history_release({}, options);
+}
+
 function versionTitle(entry: HostedHistoryEntry) {
   const options = { locale: getLocale() };
   return entry.kind === 'structure'
@@ -136,6 +145,8 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
     pending.current = null;
     const target = destination === 'outline' && state.kind === 'ready' ? inspector.current : pageHeading.current;
     focus.arrive(target);
+    if (target && target === inspector.current && target.ownerDocument.activeElement === target)
+      target.scrollIntoView?.({ block: 'start' });
   }, [focus, state]);
 
   function move(event: MouseEvent<HTMLButtonElement>, action: () => Promise<void>, destination: 'page' | 'outline') {
@@ -187,23 +198,17 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             <ol className="studio-history-list" aria-label={m.studio_book_history_list({}, options)}>
               {state.page.items.map((entry) => (
                 <li key={entry.revisionId} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                  <div className="studio-action-row">
-                    <strong className="min-w-0 [overflow-wrap:anywhere]">
-                      {entry.kind === 'structure'
-                        ? m.studio_book_history_structure({}, options)
-                        : m.studio_book_history_release({}, options)}
-                    </strong>
-                    {entry.isCurrentDraft ? <span>{m.studio_book_history_current_draft({}, options)}</span> : null}
-                    {entry.isCurrentRelease ? <span>{m.studio_book_history_current_release({}, options)}</span> : null}
+                  <div className="me-auto min-w-0">
+                    <strong className="block [overflow-wrap:anywhere]">{versionLabel(entry)}</strong>
+                    <time dateTime={entry.createdAt} title={entry.createdAt} className="studio-help">
+                      {fullDateTime(entry.createdAt, locale)}
+                    </time>
                   </div>
-                  <time dateTime={entry.createdAt} title={entry.createdAt} className="studio-help me-auto">
-                    {fullDateTime(entry.createdAt, locale)}
-                  </time>
                   <Button
                     size="sm"
                     type="button"
                     variant="outline"
-                    className="ui-control-sm text-start"
+                    className="ui-control-sm text-start aria-pressed:ring-2 aria-pressed:ring-ring"
                     aria-label={m.studio_book_history_inspect_title({ title: versionTitle(entry) }, options)}
                     aria-pressed={
                       state.selection.kind !== 'none' && state.selection.entry.revisionId === entry.revisionId
@@ -259,7 +264,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             <section
               ref={inspector}
               tabIndex={-1}
-              className="studio-stack"
+              className="studio-stack scroll-mt-20 outline-offset-4"
               aria-label={m.studio_book_history_inspector_title(
                 { title: versionTitle(state.selection.entry) },
                 options,
@@ -267,8 +272,11 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               aria-busy={state.selection.kind === 'loading'}
             >
               <div className="studio-section-heading">
-                <h4 className="min-w-0 [overflow-wrap:anywhere]">
-                  {m.studio_book_history_readonly_title({ title: versionTitle(state.selection.entry) }, options)}
+                <h4 className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+                  {m.studio_book_history_readonly_title({ title: versionLabel(state.selection.entry) }, options)}
+                  <time className="studio-help block font-normal" dateTime={state.selection.entry.createdAt}>
+                    {fullDateTime(state.selection.entry.createdAt, locale)}
+                  </time>
                 </h4>
                 <Button
                   type="button"
@@ -297,6 +305,8 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                 <dl className="studio-help studio-break">
                   <dt>{m.studio_book_catalogue({}, options)}</dt>
                   <dd>{state.selection.entry.catalogueId}</dd>
+                  <dt>{versionLabel(state.selection.entry)}</dt>
+                  <dd>{state.selection.entry.revisionId}</dd>
                   {state.selection.entry.sourceRevisionId ? (
                     <>
                       <dt>{m.studio_book_history_source({}, options)}</dt>
@@ -434,7 +444,7 @@ function HistorySelection({
 }
 
 /** Flat native preorder: a page can start inside an absent part, and never becomes an editable tree. */
-function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title: string }) {
+export function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title: string }) {
   const options = { locale: getLocale() };
   return (
     <ol className="studio-toc-branch" aria-label={m.studio_book_history_outline_title({ title }, options)}>

@@ -6,6 +6,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
 import {
+  hostedPublish,
   hostedRootAppend,
   sameHostedTarget,
   type HostedOutlineWindowPage,
@@ -53,7 +54,7 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
 });
 
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
-type Scenario = 'empty' | 'placed' | 'saved' | 'published' | 'changed-outline';
+type Scenario = 'empty' | 'placed' | 'saved' | 'release' | 'published' | 'changed-outline';
 
 /** One original book, one bounded page per list and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
@@ -89,12 +90,12 @@ async function manuscriptResponses(scenario: Scenario) {
       await save(
         documentId,
         { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
-        scenario === 'published' && documentId === catalogueId ? 'published' : 'draft',
+        (scenario === 'published' || scenario === 'release') && documentId === catalogueId ? 'published' : 'draft',
       );
     }
   }
 
-  if (scenario === 'placed') {
+  if (scenario === 'placed' || scenario === 'release') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -105,6 +106,22 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(73))![0]!),
     });
   }
+
+  const releases = new Map<string, HostedOutlineWindowPage>();
+  let publicationId: string | null = null;
+  function release(selected: string[]) {
+    publicationId = id(++sequence);
+    releases.set(publicationId, {
+      catalogueId,
+      revisionId: publicationId,
+      kind: 'publication',
+      sourceRevisionId: headRevisionId,
+      items: items.filter((item) => selected.includes(item.occurrenceId)),
+      nextCursor: null,
+    });
+    return Response.json({ catalogueId, revisionId: publicationId });
+  }
+  if (scenario === 'release') release([id(74)]);
 
   function page(views: ManuscriptView[]) {
     return Response.json({
@@ -124,7 +141,7 @@ async function manuscriptResponses(scenario: Scenario) {
       documentRevisionId: first.revisionId,
       visibility: first.visibility,
       headRevisionId,
-      publicationId: null,
+      publicationId,
       createdAt: date,
     };
     if (searchParams.has('cursor')) return missing();
@@ -137,9 +154,26 @@ async function manuscriptResponses(scenario: Scenario) {
       return Response.json({ ...binding, item: book });
     if (method === 'GET' && (pathname === catalogue || pathname === `${catalogue}/outline`)) {
       const selected = searchParams.get('revisionId');
+      if (searchParams.get('kind') === 'publication') {
+        const frozen = releases.get(selected ?? publicationId ?? '');
+        if (!frozen) return missing();
+        const { catalogueId, revisionId, kind, sourceRevisionId } = frozen;
+        return Response.json(pathname === catalogue ? { catalogueId, revisionId, kind, sourceRevisionId } : frozen);
+      }
       if (searchParams.get('kind') !== 'structure' || (selected && selected !== headRevisionId)) return missing();
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
+    }
+    if (scenario === 'release' && method === 'POST' && pathname === `${catalogue}:publish`) {
+      const body = v.parse(hostedPublish, await request.json());
+      if (
+        first.visibility !== 'published' ||
+        body.expectedRevisionId !== headRevisionId ||
+        body.expectedPublicationId !== publicationId ||
+        body.occurrenceIds.some((key) => key !== id(74))
+      )
+        return stale();
+      return release(body.occurrenceIds);
     }
     if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
       const body = v.parse(hostedRootAppend, await request.json());

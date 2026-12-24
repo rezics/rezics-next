@@ -47,6 +47,84 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
             }
             return Promise.resolve(Response.json(ownDraftStoryPage(scenario === 'empty' ? [] : [draft])));
           }
+          const published = books.items[1]!;
+          if (
+            scenario !== 'empty' &&
+            url.pathname === `/v1/accounts/${accountId}/hostedCatalogues/${published.catalogueId}`
+          ) {
+            return Promise.resolve(Response.json({ scope: books.scope, viewer: books.viewer, item: published }));
+          }
+          if (
+            scenario !== 'empty' &&
+            url.pathname === `/v1/hostedCatalogues/${published.catalogueId}` &&
+            url.searchParams.get('kind') === 'publication' &&
+            url.searchParams.get('revisionId') === published.publicationId
+          ) {
+            return Promise.resolve(
+              Response.json({
+                catalogueId: published.catalogueId,
+                revisionId: published.publicationId,
+                kind: 'publication',
+                sourceRevisionId: id(39),
+              }),
+            );
+          }
+          const outline = books.items.find(
+            (item) => url.pathname === `/v1/hostedCatalogues/${item.catalogueId}/outline`,
+          );
+          if (outline && scenario !== 'empty') {
+            const revisionId = url.searchParams.get('revisionId');
+            const release = revisionId === outline.publicationId;
+            const withdrawn = outline.publicationId !== null && revisionId === id(49);
+            const draft = revisionId === outline.headRevisionId;
+            if (
+              !revisionId ||
+              !(withdrawn || draft || release) ||
+              url.searchParams.get('kind') !== (draft ? 'structure' : 'publication')
+            )
+              return Promise.resolve(Response.json({}, { status: 404 }));
+            const chapter = {
+              kind: 'chapter',
+              availability: 'available',
+              occurrenceId: id(70),
+              parentId: null,
+              position: 0,
+              title: draft
+                ? 'The evening of a day of walking — the arrival of a stranger in Digne'
+                : 'The evening of a day of walking',
+              selectedLanguage: 'en',
+              target: {
+                catalogueId: outline.catalogueId,
+                documentId: id(80),
+                revisionId: id(draft ? 82 : 81),
+                sha256: (draft ? 'b' : 'a').repeat(64),
+              },
+            };
+            return Promise.resolve(
+              Response.json({
+                catalogueId: outline.catalogueId,
+                revisionId,
+                kind: draft ? 'structure' : 'publication',
+                sourceRevisionId: draft ? null : id(withdrawn ? 38 : 39),
+                items:
+                  withdrawn || !outline.publicationId
+                    ? []
+                    : release
+                      ? [chapter]
+                      : [
+                          chapter,
+                          {
+                            kind: 'chapter',
+                            availability: 'unavailable',
+                            occurrenceId: id(71),
+                            parentId: null,
+                            position: 1,
+                          },
+                        ],
+                nextCursor: null,
+              }),
+            );
+          }
           const book = books.items.find((item) => url.pathname === `/v1/hostedCatalogues/${item.catalogueId}/history`);
           if (book && scenario !== 'empty') {
             const structure = {
@@ -54,7 +132,7 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
               revisionId: book.headRevisionId,
               kind: 'structure',
               sourceRevisionId: null,
-              createdAt: '2026-10-28T07:00:00Z',
+              createdAt: '2026-10-29T07:00:00Z',
               isCurrentDraft: true,
               isCurrentRelease: false,
             };
@@ -62,7 +140,7 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
               catalogueId: book.catalogueId,
               revisionId: book.publicationId,
               kind: 'publication',
-              sourceRevisionId: book.headRevisionId,
+              sourceRevisionId: id(39),
               createdAt: '2026-10-28T09:00:00Z',
               isCurrentDraft: false,
               isCurrentRelease: true,
@@ -70,7 +148,19 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
             return Promise.resolve(
               Response.json({
                 catalogueId: book.catalogueId,
-                items: book.publicationId ? [publication, structure] : [structure],
+                items: book.publicationId
+                  ? [
+                      structure,
+                      publication,
+                      {
+                        ...publication,
+                        revisionId: id(49),
+                        sourceRevisionId: id(38),
+                        createdAt: '2026-10-27T09:00:00Z',
+                        isCurrentRelease: false,
+                      },
+                    ]
+                  : [structure],
                 nextCursor: null,
               }),
             );

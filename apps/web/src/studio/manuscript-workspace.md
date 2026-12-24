@@ -113,6 +113,17 @@ For a Book with a current release, select a draft chapter in publication review 
 a signed-out reader could open at the time of the check. The same chapter can appear twice with
 different versions. If Studio cannot confirm the public version, refresh the outlines before deciding.
 
+In the single-chapter review, check the Book, public placement and saved text. **Pinned version**
+shows the exact source and digest. A newer private draft does not replace these words. Choose
+**Edit review** to return to the selection. If the reply is lost, stay here and retry the same
+operation. Once Studio confirms a snapshot, a failed outline read can be retried separately.
+Use the confirmed reader links to check the release in another tab. The Book heading returns
+to Studio after publication.
+
+In **Publication history**, open the Book history and inspect the dated release or draft.
+Check reader access from the current release when an available chapter is present. Closing
+inspection returns to the selected row. An empty release records withdrawal.
+
 To take down just the current table of contents, choose the withdrawal review and confirm the
 displayed release. This keeps the opening visible. Existing links to earlier releases still require
 current access. You can review withdrawal even if an unavailable chapter prevents editing the whole outline.

@@ -1,5 +1,5 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
@@ -75,6 +75,19 @@ export function StudioPublication({
   const [confirmed, setConfirmed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const confirmationId = useId();
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const releaseTrigger = useRef<HTMLButtonElement>(null);
+  const withdrawalTrigger = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (review?.target.kind === 'book') {
+      reviewHeading.current?.focus({ preventScroll: true });
+      reviewHeading.current?.scrollIntoView?.({ block: 'start' });
+    } else if (!review && returnTo.current) {
+      returnTo.current.focus();
+      returnTo.current = null;
+    }
+  }, [review]);
   useEffect(() => {
     setConfirmed(false);
     setNow(Date.now());
@@ -114,7 +127,9 @@ export function StudioPublication({
   return (
     <section className="studio-stack" aria-label={m.studio_release_region({}, options)}>
       <div className="studio-section-heading">
-        <h2>{m.own_drafts_publish({}, options)}</h2>
+        <h2 ref={reviewHeading} tabIndex={book && review ? -1 : undefined} className="scroll-mt-20">
+          {book && review ? controller.input.title : m.own_drafts_publish({}, options)}
+        </h2>
         {book && review && !withdrawal ? (
           <span>
             {(plural.select(review.entries.length) === 'one'
@@ -123,7 +138,7 @@ export function StudioPublication({
           </span>
         ) : null}
       </div>
-      {!withdrawal ? (
+      {!withdrawal && !(book && review) ? (
         <p className="studio-help">
           {book ? m.studio_release_book_help({}, options) : m.studio_release_article_help({}, options)}
         </p>
@@ -146,7 +161,9 @@ export function StudioPublication({
           className="studio-release-review"
           aria-label={withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_label({}, options)}
         >
-          <h3>{withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}</h3>
+          <h3>
+            {withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}
+          </h3>
           {withdrawal ? (
             <WithdrawalDetails revision={withdrawal.revision} locale={locale} />
           ) : (
@@ -162,7 +179,8 @@ export function StudioPublication({
             </NativeDisclosure>
           ) : null}
           {review.bookOutline && !withdrawal ? (
-            <nav aria-label={m.studio_release_frozen_outline({}, options)}>
+            <section aria-label={m.studio_release_frozen_outline({}, options)}>
+              <h4 className="font-semibold">{m.studio_release_frozen_outline({}, options)}</h4>
               <ol className="studio-review-entries">
                 {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }) => {
                   const title = reviewTitles.get(placement.occurrenceId);
@@ -179,7 +197,7 @@ export function StudioPublication({
                   );
                 })}
               </ol>
-            </nav>
+            </section>
           ) : review.entries.length ? (
             <PublicationEntries entries={review.entries} />
           ) : null}
@@ -226,7 +244,16 @@ export function StudioPublication({
                   ? m.studio_release_publish_chapters({}, options)
                   : m.studio_release_publish_article({}, options)}
             </Button>
-            <Button className="ui-control" type="button" variant="outline" disabled={blocked} onClick={controller.cancelReview}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={blocked}
+              onClick={() => {
+                if (book) returnTo.current = withdrawal ? withdrawalTrigger.current : releaseTrigger.current;
+                controller.cancelReview();
+              }}
+            >
               {m.library_collection_move_cancel_review({}, options)}
             </Button>
           </div>
@@ -235,6 +262,7 @@ export function StudioPublication({
       {!withdrawal ? (
         <Button
           type="button"
+          ref={releaseTrigger}
           className="ui-control text-start"
           variant={review ? 'outline' : 'default'}
           disabled={blocked || privateOpening || !hasTarget || Boolean(unsaved) || !controller.input.canPublish}
@@ -243,8 +271,9 @@ export function StudioPublication({
           {review ? m.studio_release_refresh({}, options) : m.studio_release_review({}, options)}
         </Button>
       ) : null}
-      {controller.canWithdrawBook() ? (
+      {controller.canWithdrawBook() && (!review || withdrawal) ? (
         <Button
+          ref={withdrawalTrigger}
           className="ui-control"
           type="button"
           variant="outline"

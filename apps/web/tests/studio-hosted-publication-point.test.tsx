@@ -316,6 +316,7 @@ test('receipt survives failed metadata and one-window readback; reading retries 
   f.native.readOutlineWindow.mockImplementationOnce(async () => hostedFailure('unavailable', 'Page unavailable'));
   await f.visit.readback();
   expect(f.state().publication!.snapshot().kind).toBe('failed');
+  expect(f.state().readbackError?.kind).toBe('unavailable');
   expect(f.visit.readerLink.snapshot()).toBeNull();
   await f.visit.readback();
   expect(f.native.writePublicationPoint.mock.calls).toHaveLength(1);
@@ -497,8 +498,8 @@ test('review shows saved bytes and public title/placement, focuses feedback, the
     expect(host.textContent).toContain('The exact saved bytes.');
     expect(host.textContent).toContain('Retained public title');
     expect(host.textContent).toContain(target.sha256);
-    expect(host.textContent).toContain('2026-11-13T08:00:00Z');
-    expect(document.activeElement).toBe(getByRole(host, 'heading', { name: 'Review edit' }));
+    expect(host.querySelector('time')?.dateTime).toBe('2026-11-13T08:00:00Z');
+    expect(document.activeElement).toBe(getByRole(host, 'heading', { name: 'Review this release' }));
     expect(queryByRole(host, 'link', { name: /View published Book/ })).toBeNull();
     f.changeOwner(id(4), receipt.revisionId);
     await act(async () => f.visit.submit());
