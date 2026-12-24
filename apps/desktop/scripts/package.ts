@@ -1,7 +1,9 @@
 import { stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
+import { writeIcon } from '@rezics/brand-tools';
 import { archFromString, build, Platform } from 'electron-builder';
+import { desktopAppId, windowIcon } from '../src/identity';
 
 const development = process.argv.includes('--dev');
 const desktopRoot = resolve(import.meta.dirname, '..');
@@ -24,17 +26,37 @@ const useInstalledDist = await stat(electronDist).then(
   },
 );
 
+async function packageIcon(): Promise<string> {
+  const app = resolve(desktopRoot, '.temp/app');
+  if (process.platform === 'darwin') {
+    const icon = resolve(app, 'icon.icns');
+    await writeIcon('rezics', icon);
+    return icon;
+  }
+  if (process.platform === 'linux') {
+    // Include the window's 512px source and native sizes for the AppImage hicolor theme.
+    const icons = resolve(app, 'icons');
+    await Promise.all(
+      [16, 24, 32, 48, 64, 96, 128, 256].map((size) => writeIcon('rezics', resolve(icons, size + '.png'), size)),
+    );
+    return icons;
+  }
+  return resolve(app, windowIcon);
+}
+
 await build({
   projectDir: desktopRoot,
   publish: 'never',
   targets: Platform.current().createTarget(development ? 'dir' : platformTarget, archFromString(process.arch)),
   config: {
-    appId: 'com.rezics.desktop',
+    appId: desktopAppId,
+    icon: await packageIcon(),
     executableName: 'rezics-desktop',
     directories: { output: development ? '.temp/installers-dev' : '.temp/installers' },
     files: [
       'package.json',
       '.temp/app/main.mjs',
+      `.temp/app/${windowIcon}`,
       '.temp/app/preload.cjs',
       '.temp/app/offline-book-preload.cjs',
       '.temp/app/offline-reader/**/*',
@@ -51,8 +73,11 @@ await build({
       enableNodeCliInspectArguments: development,
       onlyLoadAppFromAsar: true,
     },
-    linux: { category: 'Network', executableArgs: [] },
-    nsis: { include: resolve(desktopRoot, 'scripts/windows-installer.nsh') },
+    linux: { category: 'Network', executableArgs: [], syncDesktopName: true },
+    nsis: {
+      include: resolve(desktopRoot, 'scripts/windows-installer.nsh'),
+      installerHeaderIcon: '.temp/app/icon.ico',
+    },
     npmRebuild: false,
     ...(useInstalledDist ? { electronDist } : {}),
   },

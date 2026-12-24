@@ -23,6 +23,12 @@ Use the exact origin that serves the existing Web app. For an Android emulator w
 use `http://127.0.0.1:PORT` at sync and forward the same port with `adb -s SERIAL reverse tcp:PORT tcp:PORT`.
 Production Website configuration and account credentials stay with their hosts.
 
+Both sync commands render [the REZICS mark](../../packages/ui/brand/rezics.svg) into the app's ignored
+`.temp/` directory. Gradle reads the adaptive launcher and splash layers from `.temp/android-res`.
+Android 13 and later can tint the foreground silhouette for themed icons. Capacitor copies a failure
+page with the original SVG embedded so the mark remains visible without a connection. Repeat sync
+after changing the mark or the failure page template.
+
 ## Reader links and Back
 
 The hosted WebView uses the [Book reader](../web/src/books/reader/README.md#presentation) without site

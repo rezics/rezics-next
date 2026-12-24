@@ -101,6 +101,11 @@ native hosts, it builds a Linux AppImage, macOS DMG, or Windows NSIS installer w
 The target desktop environment controls its installed protocol association. Desktop requires a
 working Chromium sandbox on each host.
 
+Both windows and the installers use [the REZICS mark](../../packages/ui/brand/rezics.svg).
+The build renders the window icon under `.temp/app`. Packaging adds Linux launcher sizes or the
+macOS app and disk image icon. Windows uses the same multi-size ICO for its executable, NSIS
+installer and window icons. The registered link handler points to the installed executable's icon.
+
 For a private Linux dev check, start the ordinary Web app in one terminal and build the package in
 another. Without a Kernel origin, Web supplies its existing fixture Subject reads.
 
