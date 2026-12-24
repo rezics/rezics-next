@@ -40,38 +40,36 @@ function FollowUp({ page }: { page: Observation }) {
   const { locale, realmId } = page.selection;
   const heading = useId();
   return (
-    <nav aria-labelledby={heading} className="mb-5 space-y-2 border-b pb-4">
-      <h2 id={heading} className="text-lg font-semibold">{m.rw_activity_active()}</h2>
-      <p className={subtle}>
-        {m.rw_activity_active_scope()} {page.questions !== undefined && m.rw_activity_active_status()}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {page.questions !== undefined && (
-          <>
-            <span className="text-sm font-medium">{m.board_question_heading()}</span>
-            {(['no-public-replies', 'unaccepted'] as const).map((questionStatus) => (
-              <a
-                key={questionStatus}
-                data-history-return-key={questionStatus}
-                className={outline}
-                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus, questionsOnly: 'yes' })}
-              >
-                {questionStatus === 'no-public-replies'
-                  ? m.board_question_no_public_replies()
-                  : m.board_question_unaccepted()}
-              </a>
-            ))}
-          </>
-        )}
+    <nav aria-labelledby={heading} className="mt-5 space-y-1 border-t pt-2">
+      <h2 id={heading} className="text-lg font-semibold">
         <a
-          className={page.questions === undefined ? outline : back}
+          className="inline-flex min-h-11 items-center gap-1 hover:underline"
           href={realmDiscussionsHref(locale, realmId, 'active')}
           data-history-return-key="active"
         >
-          {m.rw_discover_all()} <span className="sr-only">({m.board_sort_active()})</span>
-          <ChevronRightIcon aria-hidden />
+          {m.rw_activity_active()} <ChevronRightIcon aria-hidden className="size-4 rtl:rotate-180" />
         </a>
-      </div>
+      </h2>
+      <p className={subtle}>
+        {m.rw_activity_active_scope()} {page.questions !== undefined && m.rw_activity_active_status()}
+      </p>
+      {page.questions !== undefined && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium">{m.board_question_heading()}</span>
+          {(['no-public-replies', 'unaccepted'] as const).map((questionStatus) => (
+            <a
+              key={questionStatus}
+              data-history-return-key={questionStatus}
+              className={outline}
+              href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus, questionsOnly: 'yes' })}
+            >
+              {questionStatus === 'no-public-replies'
+                ? m.board_question_no_public_replies()
+                : m.board_question_unaccepted()}
+            </a>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }
@@ -343,7 +341,7 @@ export function ParticipationView({
           </a>
         </ShellContextNavigation>
       )}
-      <article aria-busy={busy} className="space-y-5">
+      <article aria-busy={busy} className="space-y-3">
         <header className="space-y-2">
           {page && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2">
@@ -355,7 +353,7 @@ export function ParticipationView({
             </div>
           )}
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
+            <PageHeading className="text-2xl sm:text-4xl" tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
               {m.rw_activity_title()}
             </PageHeading>
             {page && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={m.rw_activity_title()} />}
@@ -386,7 +384,6 @@ export function ParticipationView({
         )}
         {page && (
           <div onClick={navigation.visit} onAuxClick={navigation.guard} onContextMenu={navigation.guard}>
-            <FollowUp page={page} />
             <DiscussionList
               owner={owner}
               page={page}
@@ -397,6 +394,7 @@ export function ParticipationView({
               filters={applied}
               onFilter={onFilter}
             />
+            <FollowUp page={page} />
           </div>
         )}
         {result && result.kind !== 'ready' && (

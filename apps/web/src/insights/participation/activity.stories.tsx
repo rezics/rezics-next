@@ -83,6 +83,10 @@ function fixture(mode: Mode) {
         placeId: interfaceRealmId,
         pinnedThreads: cursor ? [] : items.slice(0, 1),
         threads: items,
+        publicReplies: items.map(({ id }) => ({
+          threadId: id,
+          status: id === first.id && !answered ? 'none' : 'present',
+        })),
         ...(mode === 'questions' ? { questions: last ? [] : questions } : {}),
         next: sparse ? 'more/+page=' : mode === 'questions' && cursor === 'more/+page=' ? lastCursor : null,
         rankRefreshedAt: null,
@@ -196,7 +200,7 @@ export const PeriodQuestions: Story = {
     const origin = source.href();
     const reads = source.reads();
     const results = () => within(page.getByRole('region', { name: m.rw_activity_new() }));
-    const filter = () => results().getByRole('combobox', { name: m.rwactivityq_filter() });
+    const filter = () => results().getByRole('combobox', { name: m.gapresponse_filter() });
     const opener = () => results().getByRole('link', { name: first.title });
     const periods = () => results().getByRole('group', { name: m.rw_activity_new() });
     const comparison = periods().textContent;
@@ -243,7 +247,7 @@ export const PeriodQuestions: Story = {
     const earlier = within(periods()).getByRole('button', { pressed: false });
     await userEvent.click(earlier);
     await waitFor(() => expect(earlier).toHaveAttribute('aria-pressed', 'true'));
-    await expect(results().queryByRole('combobox')).toBeNull();
+    await expect(filter()).toHaveValue('');
     await expect(results().getByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
   },
 };
@@ -391,7 +395,7 @@ export const PreviousWindow: Story = {
     const page = await activity(canvasElement);
     const source = loaded.source as Fixture;
     const prior = { name: m.rwrealmperiod_previous() };
-    const question = { name: m.rwactivityq_filter() };
+    const question = { name: m.gapresponse_filter() };
     const reads = source.reads();
     await expect(page.queryByRole('link', prior)).toBeNull();
     await userEvent.selectOptions(page.getByRole('combobox', question), 'answered');
