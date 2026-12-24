@@ -33,6 +33,10 @@ export const Book: Story = {
     },
   },
 };
+export const BookReadOnly: Story = {
+  args: { profile: 'book', scenario: 'read-only' },
+};
+
 export const Column: Story = {
   args: { profile: 'column', scenario: 'populated' },
   parameters: {

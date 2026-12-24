@@ -389,11 +389,11 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
               {saveStatus()}
             </p>
           </div>
-          {placement && saved ? (
+          {placement && saved && !previewing ? (
             <p className="studio-help" role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p>
           ) : null}
           {canReview ? (
-            <div className="studio-action-row">
+            <div hidden={previewing} className="studio-action-row">
               {reviewControl}
               {!opening ? (
                 <NativeDisclosure label={m.studio_book_placement_title({}, options)} className="open:w-full">

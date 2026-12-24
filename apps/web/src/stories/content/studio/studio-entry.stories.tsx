@@ -21,10 +21,10 @@ const books: HostedOwnerInventory = {
   items: titles.map((title, i): HostedOwnerInventory['items'][number] => ({
     title,
     catalogueId: id(10 + i),
-    threadId: id(20 + i),
-    postRevisionId: id(30 + i),
+    ...(i === 0
+      ? { threadId: null, documentRevisionId: id(30), visibility: 'draft' as const }
+      : { threadId: id(20 + i), postRevisionId: id(30 + i), postVisibility: 'published' as const }),
     headRevisionId: id(40 + i),
-    postVisibility: i === 0 ? 'draft' : 'published',
     publicationId: i === 0 ? null : id(50),
     createdAt: i === 0 ? '2026-10-27T10:00:00Z' : '2026-09-12T09:00:00Z',
   })),
