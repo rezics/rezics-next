@@ -3,7 +3,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
-import { ContentItemHeading } from '@rezics/ui/content-item';
+import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { pickText } from '@rezics/composition';
 import {
   createContext,
@@ -22,7 +22,7 @@ import { CatalogueFileProfileEntry } from '../catalogue-file-profile/entry';
 import { CatalogueFileSources } from '../catalogue-file-sources';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/index';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
-import { fileScalarFields } from '../catalogue-file-profile/model';
+import { fileScalarFields, quantityDisplay } from '../catalogue-file-profile/model';
 import {
   catalogueFileCorrectionReturnHref,
   type CatalogueFileCorrectionOrigin,
@@ -261,6 +261,16 @@ function FileValue({
         {label}
       </Link>
     );
+  }
+  if (part.property.data_type === 'quantity') {
+    const quantity = quantityDisplay(part, publicRead.related, locale);
+    if (quantity)
+      return (
+        <bdi>
+          {quantity.amount}
+          {quantity.unit && ` ${quantity.unit}`}
+        </bdi>
+      );
   }
   if (part.property.id === 'schema:inLanguage' && typeof content === 'string') {
     const name = languageName(content, locale);
@@ -661,7 +671,7 @@ function InspectionPanel({
       role="region"
       aria-labelledby="catalogue-file-inspection-heading"
       aria-live="polite"
-      className="min-w-0 space-y-4 rounded-lg bg-muted/30 p-4"
+      className="min-w-0 space-y-4 rounded-lg bg-muted/30 p-4 wrap-anywhere"
       data-slot="catalogue-file-inspection"
     >
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
@@ -756,7 +766,7 @@ function InspectionPanel({
         </div>
       )}
 
-      {currentRelease && (
+      {currentRelease && statement.rezics.release !== currentRelease && (
         <p className="text-sm text-muted-foreground">
           {m.catalogue_file_reader_current_release({ digest: currentRelease }, o)}
         </p>
@@ -1070,7 +1080,15 @@ export function CatalogueFileDetail({
           <header className="min-w-0 space-y-1" data-slot="catalogue-file-reader-identity">
             <p className="text-sm font-medium text-muted-foreground">{m.catalogue_file_title({}, o)}</p>
             <ContentItemHeading level={2} className="break-words text-2xl font-semibold [overflow-wrap:anywhere]">
-              <span lang={pickedTitle.lang ?? undefined}>{title}</span>
+              <ContentItemTitleLink
+                as={link}
+                stretch={false}
+                className="underline-offset-4 hover:underline"
+                href={subjectHref({ id: visit.public.subject.id, label: pickedTitle.text }, visit.locale).href}
+                lang={pickedTitle.lang ?? undefined}
+              >
+                {title}
+              </ContentItemTitleLink>
             </ContentItemHeading>
             <p
               className="min-w-0 break-words text-muted-foreground [overflow-wrap:anywhere]"
@@ -1080,13 +1098,15 @@ export function CatalogueFileDetail({
             </p>
           </header>
         )}
-        <details className="min-w-0 max-w-prose space-y-2 text-sm text-muted-foreground">
-          <NativeDisclosureSummary className="py-1 font-medium text-foreground">
-            {m.catalogue_file_title({}, o)}
-          </NativeDisclosureSummary>
-          <p>{m.catalogue_file_intro({}, o)}</p>
-          <p>{m.catalogue_file_owned_copy_boundary({}, o)}</p>
-        </details>
+        <div className="max-w-prose space-y-1 text-sm text-muted-foreground">
+          {visit.state === 'ready' && <p>{m.catalogue_file_disclaimer({}, o)}</p>}
+          <details className="space-y-1">
+            <NativeDisclosureSummary className="py-1 font-medium text-foreground">
+              {m.catalogue_file_intro({}, o)}
+            </NativeDisclosureSummary>
+            <p>{m.catalogue_file_owned_copy_boundary({}, o)}</p>
+          </details>
+        </div>
         {returnOutcome && (
           <p role="status" data-slot="catalogue-file-return-outcome">
             {returnOutcome === 'unavailable'
@@ -1150,7 +1170,6 @@ export function CatalogueFileDetail({
               </EvidenceGate>
             )}
             {fileSources}
-            <p className="max-w-prose text-sm text-muted-foreground">{m.catalogue_file_disclaimer({}, o)}</p>
             {(['identifiers', 'technical', 'language', 'facts', 'group', 'credits'] as const).map((group) =>
               visit.groups[group].length ? (
                 <section key={group} className="min-w-0 space-y-3" data-slot={`catalogue-file-reader-${group}`}>

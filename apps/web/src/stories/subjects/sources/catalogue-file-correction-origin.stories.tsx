@@ -134,6 +134,7 @@ function PublicCorrection({
                 allowCorrection: true,
               })}
               currentHref={href}
+              readerSpoiler={0}
             />
           ) : (
             <p role="status">{m.candidate_loading()}</p>

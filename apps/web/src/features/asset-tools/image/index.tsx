@@ -38,7 +38,12 @@ export default function ImageTool({ locale, file, settings }: Props) {
       if (current) releaseRaster(current);
     };
   }, [file]);
-  if (result === 'error') return <p role="alert">{m.asset_media_bad_image({}, o)}</p>;
+  if (result === 'error')
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {m.asset_media_bad_image({}, o)}
+      </p>
+    );
   if (!result)
     return (
       <div role="status">

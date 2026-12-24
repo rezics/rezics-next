@@ -223,7 +223,11 @@ test('A contributor reviews a file grain, repairs a nested citation, copies evid
     expect(host.textContent).toContain(m.catalogue_file_create_file_grain());
     expect(host.textContent).toContain('https://example.org/file-source');
     await act(async () =>
-      user.click(canvas.getAllByRole('button', { name: m.catalogue_file_create_review_open() })[0]!),
+      user.click(
+        canvas.getByRole('button', {
+          name: m.catalogue_file_create_review_open({ field: m.catalogue_file_create_review_type() }),
+        }),
+      ),
     );
     await act(async () => user.keyboard('{Tab}'));
     await act(async () => user.click(canvas.getByRole('button', { name: m.catalogue_create_submit() })));

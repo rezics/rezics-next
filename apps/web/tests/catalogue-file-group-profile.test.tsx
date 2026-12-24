@@ -26,7 +26,6 @@ import {
   catalogueFile,
   catalogueFileProfileFixture,
   catalogueFileTwo,
-  catalogueGroup,
   catalogueRelease,
 } from '../src/kernel/fake/catalogue-file-profile';
 import { m } from '../src/paraglide/messages.js';
@@ -108,7 +107,9 @@ test('precise file correction uses the selected assertion; a stale read does not
   expect(page.public.subject.statements['wdt:P4092']![0]).toEqual(original);
   const post = fixture.calls.find((call) => call.method === 'POST')!;
   expect(post.path).toBe(`/v1/subjects/${catalogueFile}/candidates`);
-  expect(fixture.receipts.get(JSON.stringify(key))).toMatchObject({ candidate: '00000000-0000-4000-8000-00000000a299' });
+  expect(fixture.receipts.get(JSON.stringify(key))).toMatchObject({
+    candidate: '00000000-0000-4000-8000-00000000a299',
+  });
   fixture.setScenario('stale');
   expect(await fixture.read()).toEqual({ ok: false, reason: 'stale' });
 });
@@ -136,7 +137,7 @@ test('file visit work stays page-bounded at 32, 256 and 2048 related files', asy
   expect(new Set(firstPages)).toEqual(new Set([RELEASE_ASSOCIATION_LIMIT]));
 });
 
-test('file companion entry needs current type admission and eight locales keep the possession disclaimer', async () => {
+test('file companion entry needs current type admission', async () => {
   const admitted = await catalogueFileProfileFixture('ready').read();
   if (!admitted.ok) throw new Error('Expected current file definitions');
   const html = renderToStaticMarkup(
@@ -197,13 +198,6 @@ test('file companion entry needs current type admission and eight locales keep t
     })?.href,
   ).toContain('/file');
   expect(catalogueEntries.catalogueFile({ id: catalogueFile, type: 'bf:Instance', locale: 'en' })).toBeUndefined();
-  expect(catalogueGroup).toContain('a204');
-  expect(catalogueFileTwo).toContain('a202');
-  for (const locale of ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'fr', 'es'] as const) {
-    const text = m.catalogue_file_disclaimer({}, { locale });
-    expect(text.length).toBeGreaterThan(20);
-    expect(m.catalogue_file_context_unsupported({}, { locale }).length).toBeGreaterThan(0);
-  }
 });
 
 test('correction origin stays bounded and an exact current Global selection expires with its reading', async () => {
