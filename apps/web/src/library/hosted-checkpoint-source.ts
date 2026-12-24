@@ -7,6 +7,7 @@ import { sameBookBody } from '../books/reader/source';
 import type { Locale } from '../paraglide/runtime.js';
 
 export const HOSTED_CHECKPOINT_LIMIT = 20;
+export const HOSTED_CHECKPOINT_PREVIEW = 3;
 export const HOSTED_CHECKPOINT_PREDECESSORS = 8;
 type HostedCheckpointGet = KernelClient['libraryHostedReading']['checkpoints']['get'];
 type HostedCheckpointQuery = NonNullable<NonNullable<Parameters<HostedCheckpointGet>[0]>['query']>;
@@ -57,12 +58,14 @@ export const hostedCheckpointViewerSchema = id;
 export const hostedCheckpointCursorSchema = cursor;
 
 export type HostedCheckpointItem =
-  | { availability: 'unavailable'; subjectId: string; revision: string }
+  | { availability: 'unavailable' }
   | (HostedProgressSource & {
       availability: 'available';
       subjectId: string;
       revision: string;
       title: string;
+      activityAt: string;
+      work?: { value: string; language: string };
     });
 export type HostedCheckpointResult =
   | { state: 'loaded'; items: HostedCheckpointItem[]; nextCursor: string | null }
@@ -70,7 +73,7 @@ export type HostedCheckpointResult =
   | { state: 'denied' }
   | { state: 'stale' }
   | { state: 'unavailable' };
-export type HostedCheckpointRequest = { viewer: string; locale: Locale; cursor?: string };
+export type HostedCheckpointRequest = { viewer: string; locale: Locale; cursor?: string; preview?: true };
 export type HostedCheckpointRead = (
   input: HostedCheckpointRequest,
   signal: AbortSignal,
@@ -98,7 +101,7 @@ export function presentHostedCheckpoints(data: unknown): HostedCheckpointResult 
     const { metadata, address } = row;
     if (metadata.occurrenceId !== address.occurrenceId) return { state: 'unavailable' };
     if (metadata.availability === 'unavailable') {
-      items.push({ availability: 'unavailable', subjectId: row.subjectId, revision: row.revision });
+      items.push({ availability: 'unavailable' });
     } else {
       if (
         (address.bodyLanguage !== undefined && metadata.bodyLanguage !== address.bodyLanguage) ||
@@ -112,6 +115,7 @@ export function presentHostedCheckpoints(data: unknown): HostedCheckpointResult 
         subjectId: row.subjectId,
         revision: row.revision,
         title: metadata.title,
+        activityAt: row.activityAt,
         ...source,
       });
     }
@@ -152,13 +156,14 @@ const nativeHostedCheckpointTransport: HostedCheckpointTransport = (client, opti
 export async function readHostedCheckpointPage(
   client: KernelClient,
   authorization: string,
-  input: { cursor?: string },
+  input: Pick<HostedCheckpointRequest, 'cursor' | 'preview'>,
   signal: AbortSignal,
   transport: HostedCheckpointTransport = nativeHostedCheckpointTransport,
 ): Promise<HostedCheckpointResult> {
   signal.throwIfAborted();
+  const limit = input.preview ? HOSTED_CHECKPOINT_PREVIEW : HOSTED_CHECKPOINT_LIMIT;
   const response = await transport(client, {
-    query: { limit: HOSTED_CHECKPOINT_LIMIT, ...(input.cursor === undefined ? {} : { cursor: input.cursor }) },
+    query: { limit, ...(input.cursor === undefined ? {} : { cursor: input.cursor }) },
     headers: { authorization },
     fetch: { signal, cache: 'no-store', redirect: 'manual' },
   });
@@ -167,5 +172,6 @@ export async function readHostedCheckpointPage(
   if (response.status === 403) return { state: 'denied' };
   if (response.status === 400 || response.status === 409) return { state: 'stale' };
   if (response.status !== 200 || response.error) return { state: 'unavailable' };
-  return presentHostedCheckpoints(response.data);
+  const page = presentHostedCheckpoints(response.data);
+  return page.state === 'loaded' && page.items.length > limit ? { state: 'unavailable' } : page;
 }

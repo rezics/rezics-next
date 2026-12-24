@@ -139,6 +139,7 @@ test('Continue uses the pinned localized link for a same-tab read and leaves mod
       items: [
         {
           title: 'Chapter 7',
+          activityAt: '2026-11-12T10:00:00Z',
           availability: 'available',
           subjectId: id(1),
           revision: '2',

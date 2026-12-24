@@ -1,19 +1,46 @@
-import { BookOpenIcon, ChevronRightIcon } from 'lucide-react';
-import { personalToolLink } from './personal-tool-return';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { ChevronRightIcon } from 'lucide-react';
+import { ContentSectionTitleLink } from '@rezics/ui/content-section';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type Ref,
+} from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { languageName } from '../subject/language';
 import { useLibraryApplication, useSession } from './application';
 import { SectionHeading } from './section-heading';
 import { readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointRead } from './hosted-checkpoint-source';
-import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
+import {
+  HostedCheckpointWindow,
+  type HostedCheckpointWindowSnapshot,
+  type CheckpointReturnPage,
+} from './hosted-checkpoint-window';
 
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
+const readPreview: HostedCheckpointRead = (data, signal) =>
+  readLibraryHostedCheckpoints({ data: { ...data, preview: true }, signal });
 type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean };
+
+/** One Back destination per router. The actual chapters and labels must be admitted again. */
+const returns = new WeakMap<
+  AnyRouter,
+  {
+    key: string;
+    page: CheckpointReturnPage;
+    current: (client: QueryClient, locale: Locale, subject: string | null) => boolean;
+  }
+>();
 
 /** Mounted alongside Entry progress, with no shared address or cursor state. */
 export function HostedCheckpointBooks(props: Props) {
@@ -42,9 +69,33 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const client = useQueryClient();
   const router = useRouter();
   const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
-  const controller = useMemo(() => new HostedCheckpointWindow(observer, props.locale, read), [observer, props.locale]);
+  const { locale, preview } = props;
+  const controller = useMemo(
+    () => new HostedCheckpointWindow(observer, locale, preview ? readPreview : read),
+    [observer, locale, preview],
+  );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
-  useLayoutEffect(() => controller.start(), [controller]);
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const previous = returns.get(router);
+    const matches =
+      previous &&
+      previous.key === router.history.location.state.__TSR_key &&
+      previous.current(client, locale, observer.read().subject);
+    return controller.start(matches ? previous.page : undefined);
+  }, [controller, router, client, locale, observer]);
+  useLayoutEffect(() => {
+    if (snapshot.busy) return;
+    const previous = returns.get(router);
+    if (!previous || previous.key !== router.history.location.state.__TSR_key) return;
+    returns.delete(router);
+    const rows = list.current;
+    const owner = observer.read().subject;
+    if (!rows || !owner || !previous.current(client, locale, owner) || snapshot !== controller.getSnapshot()) return;
+    restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (key) =>
+      Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) => link.getAttribute('href') === key),
+    );
+  }, [router, snapshot, observer, controller, client, locale]);
   const captureFocusScope = useCallback(() => {
     const identity = observer.read().identity;
     const location = router.history.location;
@@ -53,6 +104,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
   return (
     <HostedCheckpointBooksView
       {...props}
+      listRef={list}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
       openChapter={(event) => {
@@ -74,6 +126,28 @@ function CurrentHostedCheckpointBooks(props: Props) {
           return;
         const href = link.getAttribute('href');
         if (!href?.startsWith(`/${props.locale}/books/`) || link.origin !== link.ownerDocument.location.origin) return;
+        const owner = observer.read();
+        const page = controller.returnPage(snapshot);
+        const key = router.history.location.state.__TSR_key;
+        if (
+          key &&
+          page &&
+          owner.subject &&
+          rememberHistoryReturnFocus(router, 'saved-chapters', event, owner.subject, { link, key: href })
+        ) {
+          const { identity, subject } = owner;
+          const origin = router.history.location.href;
+          returns.set(router, {
+            key,
+            page,
+            current: (cache, language, viewer) =>
+              cache === client &&
+              locale === language &&
+              viewer === subject &&
+              router.history.location.href === origin &&
+              observer.read().identity === identity,
+          });
+        }
         // Keep the document. The reader loader still opens the pinned chapter under the current session.
         event.preventDefault();
         void router.navigate({ href });
@@ -108,11 +182,13 @@ export function HostedCheckpointBooksView({
   actions,
   captureFocusScope,
   openChapter,
+  listRef,
 }: Props & {
   snapshot: HostedCheckpointWindowSnapshot;
   actions?: Actions;
   captureFocusScope?: CaptureFocusScope;
   openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  listRef?: Ref<HTMLUListElement>;
 }) {
   const options = { locale };
   const { result } = snapshot;
@@ -198,19 +274,21 @@ export function HostedCheckpointBooksView({
       className={`min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : 'space-y-2'}`}
     >
       <div className={compactNotice ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-x-4'}>
-        {preview ? (
+        {preview && result.state === 'loaded' && (items.length > 1 || continuation) ? (
+          <ContentSectionTitleLink
+            id="library-hosted-books"
+            href={`/${locale}/library/continue`}
+            className="text-lg font-semibold tracking-tight"
+          >
+            {m.library_hosted_title({}, options)}
+          </ContentSectionTitleLink>
+        ) : preview ? (
           <h2 id="library-hosted-books" className="text-lg font-semibold tracking-tight">
             {m.library_hosted_title({}, options)}
           </h2>
         ) : (
           <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
         )}
-        {preview && result.state === 'loaded' && (items.length > 3 || continuation) ? (
-          <a href={`/${locale}/library/continue`} className={personalToolLink}>
-            {m.library_more({}, options)}
-            <ChevronRightIcon className="size-4" aria-hidden />
-          </a>
-        ) : null}
       </div>
       <div aria-live="polite" aria-atomic="true" className="min-w-0 flex-1 wrap-anywhere empty:hidden">
         {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
@@ -222,41 +300,54 @@ export function HostedCheckpointBooksView({
       </div>
       {items.length ? (
         <ul
-          className={
-            preview ? 'flex snap-x gap-3 overflow-x-auto py-1' : 'grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3'
-          }
+          ref={listRef}
+          className={preview ? 'grid min-w-0 gap-x-5 lg:grid-cols-3' : 'grid min-w-0 gap-x-8 lg:grid-cols-2'}
         >
           {items.map((item, index) => (
             <li
-              key={`${item.subjectId}:${item.revision}:${index}`}
-              className={preview ? 'min-w-0 flex-[1_0_min(85%,18rem)] snap-start' : 'min-w-0'}
+              key={
+                item.availability === 'available' ? `${item.subjectId}:${item.revision}:${index}` : `withheld:${index}`
+              }
+              className="min-w-0 border-b last:border-0 lg:last:border-b"
             >
               {item.availability === 'available' ? (
                 <a
                   href={hostedCheckpointHref(item, locale, bookHref)}
                   hrefLang={item.bodyLanguage}
                   onClick={openChapter}
-                  className="flex h-full min-w-0 items-center gap-3 rounded-lg border p-3 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="group flex h-full min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
-                  <BookOpenIcon aria-hidden className="size-5 shrink-0 text-primary" />
                   <span className="min-w-0 flex-1">
-                    <bdi className="block font-semibold" lang={item.bodyLanguage}>
-                      {item.title}
+                    <bdi
+                      className="block font-semibold leading-snug group-hover:underline"
+                      lang={item.work?.language ?? item.bodyLanguage}
+                    >
+                      {item.work?.value ?? item.title}
                     </bdi>
-                    <span className="text-sm text-muted-foreground">
-                      {m.book_reader_checkpoint_resume({}, options)}
+                    <span className="block text-sm text-muted-foreground">
+                      {item.work ? (
+                        <bdi lang={item.bodyLanguage}>{item.title}</bdi>
+                      ) : Number.isFinite(Date.parse(item.activityAt)) ? (
+                        <time dateTime={item.activityAt}>
+                          {m.settings_saved({}, options)} ·{' '}
+                          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                            Date.parse(item.activityAt),
+                          )}
+                        </time>
+                      ) : null}
                       {item.bodyLanguage ? (
                         <>
                           {' '}
-                          · <bdi>{item.bodyLanguage}</bdi>
+                          · <bdi>{languageName(item.bodyLanguage, locale) ?? item.bodyLanguage}</bdi>
                         </>
                       ) : null}
                     </span>
+                    <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
                   </span>
-                  <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
+                  <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-destination rtl:rotate-180" />
                 </a>
               ) : (
-                <p className="flex h-full items-center rounded-lg border p-3 text-sm wrap-anywhere text-muted-foreground">
+                <p className="flex h-full items-center px-1 py-2.5 text-sm wrap-anywhere text-muted-foreground">
                   {m.book_reader_checkpoint_withheld({}, options)}
                 </p>
               )}

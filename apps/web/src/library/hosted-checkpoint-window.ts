@@ -14,6 +14,7 @@ export type HostedCheckpointWindowSnapshot = {
   first: boolean;
 };
 type Movement = { cursor: string | null; direction: 'first' | 'next' | 'previous' | 'refresh' };
+export type CheckpointReturnPage = { cursor: string | null; path: readonly (string | null)[] };
 const withdrawn: HostedCheckpointWindowSnapshot = {
   result: { state: 'loading' },
   busy: true,
@@ -54,11 +55,11 @@ export class HostedCheckpointWindow {
     };
   };
 
-  start() {
+  start(page?: CheckpointReturnPage) {
     this.active = true;
     this.owner = this.observer.read();
     this.stopObserver = this.observer.subscribe(this.observe);
-    this.reset();
+    this.reset(page);
     return () => this.dispose();
   }
 
@@ -73,7 +74,7 @@ export class HostedCheckpointWindow {
     this.reset();
   };
 
-  private reset() {
+  private reset(page?: CheckpointReturnPage) {
     this.request?.abort();
     this.episode += 1;
     this.path = [];
@@ -83,6 +84,11 @@ export class HostedCheckpointWindow {
       this.snapshot = { result: { state: 'signed-out' }, busy: false, cursor: null, previous: false, first: false };
       this.emit();
       return;
+    }
+    if (page?.cursor) {
+      this.path = page.path.slice(-HOSTED_CHECKPOINT_PREDECESSORS);
+      this.accepted = page.cursor;
+      this.movement = { cursor: page.cursor, direction: 'refresh' };
     }
     void this.load(this.movement);
   }
@@ -151,6 +157,11 @@ export class HostedCheckpointWindow {
       !snapshot.busy &&
       this.owner.identity === this.observer.read().identity
     );
+  }
+  returnPage(snapshot: HostedCheckpointWindowSnapshot): CheckpointReturnPage | undefined {
+    return this.canUse(snapshot) && snapshot.result.state === 'loaded'
+      ? { cursor: this.accepted, path: [...this.path] }
+      : undefined;
   }
   next(snapshot: HostedCheckpointWindowSnapshot) {
     if (!this.canUse(snapshot) || snapshot.result.state !== 'loaded' || !snapshot.result.nextCursor) return;
