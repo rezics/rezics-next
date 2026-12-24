@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
 import { browserObservation, cachedBrowserSession } from '../../reader/lifetime';
+import { ActivityLinks } from './activity-links';
 import { ProgressionEarnedSummary } from './progression-earned-summary';
 import {
   contributionProgressGate,
@@ -14,9 +15,11 @@ import {
 export function ContributionProgressSettings({
   accountId,
   csrfToken,
+  requested = false,
 }: {
   accountId: string;
   csrfToken: string | null;
+  requested?: boolean;
 }) {
   const client = useQueryClient();
   const [refresh, setRefresh] = useState(0);
@@ -74,14 +77,48 @@ export function ContributionProgressSettings({
   });
 
   const data = summary.data;
+  const panel = useRef<HTMLDivElement>(null);
+  const focusRequested = useRef(false);
+  useLayoutEffect(() => {
+    if (!requested) return;
+    focusRequested.current = true;
+    const cancel = () => {
+      focusRequested.current = false;
+    };
+    const events = ['pointerdown', 'keydown', 'wheel'] as const;
+    for (const event of events) document.addEventListener(event, cancel, true);
+    return () => {
+      cancel();
+      for (const event of events) document.removeEventListener(event, cancel, true);
+    };
+  }, [requested]);
+  // The link can arrive before the private summary exists. Never override Tab or a restored row.
+  useLayoutEffect(() => {
+    if (!requested || !focusRequested.current || !panel.current || summary.isPending || summary.isFetching) return;
+    const frame = requestAnimationFrame(() => {
+      const parent = panel.current;
+      const focus = document.activeElement;
+      if (
+        !focusRequested.current ||
+        !parent ||
+        !current() ||
+        (focus && focus !== document.body && focus.id !== 'main-content')
+      )
+        return;
+      focusRequested.current = false;
+      (parent.querySelector('h2') ?? parent.querySelector('button'))?.focus({ preventScroll: true });
+      parent.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   if (!current() || data?.admission === 'closed') return null;
   const pending = summary.fetchStatus !== 'idle' || summary.isPending;
   const visible = !summary.isError && data?.admission === 'admitted' ? data : null;
   return (
-    <div className="space-y-3">
+    <div id="contribution-progress" ref={panel} className="scroll-mt-20 space-y-3 border-t pt-4">
       {pending ? (
         <p role="status" aria-busy="true" className="text-sm text-muted-foreground">
-          Checking contribution progress…
+          {m.contribution_track_pending()}
         </p>
       ) : visible ? (
         <ProgressionEarnedSummary data={visible} />
@@ -90,17 +127,26 @@ export function ContributionProgressSettings({
           {m.settings_unavailable_title()}
         </p>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="ui-control"
-        disabled={pending}
-        onClick={() => {
-          if (current()) setRefresh((value) => value + 1);
-        }}
-      >
-        {!visible && !pending ? m.settings_retry() : 'Refresh contribution progress'}
-      </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={pending}
+          onClick={() => {
+            if (current()) setRefresh((value) => value + 1);
+          }}
+        >
+          {!visible && !pending ? m.settings_retry() : m.contribution_track_refresh()}
+        </Button>
+        {visible && gate.data && (
+          <ActivityLinks
+            owner={JSON.stringify([accountId, observation?.id])}
+            from="settings"
+            admitted={gate.data.admitted}
+          />
+        )}
+      </div>
     </div>
   );
 }

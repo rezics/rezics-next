@@ -20,6 +20,8 @@ type ReturnScope =
   | 'uploaded-media'
   | 'library-copies'
   | 'settings-collections'
+  | 'account-activity'
+  | 'daily-activity'
   | 'saved-chapters'
   | 'work-audience'
   | 'profile-activity'
@@ -38,6 +40,7 @@ type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 const origins = new WeakMap<AnyRouter, Origin>();
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['daily-activity', new WeakMap()],
   ['home-explore', new WeakMap()],
   ['browse-by-type', new WeakMap()],
   ['encyclopedia', new WeakMap()],
@@ -109,6 +112,8 @@ export function rememberHistoryReturnTarget(
         scope === 'public-collections' ||
         scope === 'uploaded-media' ||
         scope === 'library-copies' ||
+        scope === 'account-activity' ||
+        scope === 'daily-activity' ||
         scope === 'saved-chapters') && {
         viewportTop: link.getBoundingClientRect().top,
       }),

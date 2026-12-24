@@ -136,7 +136,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     await until(() => !!button('Check in') && !!host.querySelector('select'));
     expect(host.textContent).not.toContain('XP');
     await act(async () => button('Check in')!.click());
-    await until(() => !!button('Checked in')?.disabled);
+    await until(() => host.textContent.includes('Checked in'));
     expect(writes).toEqual([{ scope: { kind: 'global' }, action: { kind: 'check-in' }, subject: account, token }]);
 
     await act(async () => {
@@ -246,7 +246,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     ]);
     expect(writes).toHaveLength(writeCount);
     await act(async () => button('Check in', panel(lateSpaceName))!.click());
-    await until(() => !!button('Checked in', panel(lateSpaceName))?.disabled);
+    await until(() => !!panel(lateSpaceName)?.textContent?.includes('Checked in'));
     expect(button('Check in', globalPanel)?.disabled).toBe(false);
     expect(writes.slice(writeCount)).toEqual([
       { scope: { kind: 'realm', realmId: lateSpace }, action: { kind: 'check-in' }, subject: linkedAccount, token },

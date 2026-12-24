@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -30,9 +31,17 @@ function proofDateFormat() {
 function EarnedTime({ value }: { value: string }) {
   const earnedAt = new Date(value);
   return (
-    <time dateTime={value} className="tabular-nums">
-      {proofDateFormat().format(earnedAt)} <bdi dir="ltr">{utcClock(earnedAt.toISOString())} UTC</bdi>
-    </time>
+    <details>
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-primary outline-offset-2">
+        {m.rwproofreturn_earned()}{' '}
+        <time dateTime={value} className="tabular-nums">
+          {proofDateFormat().format(earnedAt)} <bdi dir="ltr">{earnedAt.toISOString().slice(11, 16)} UTC</bdi>
+        </time>
+      </NativeDisclosureSummary>
+      <bdi className="ps-5 tabular-nums" dir="ltr">
+        {utcClock(earnedAt.toISOString())} UTC
+      </bdi>
+    </details>
   );
 }
 
@@ -47,6 +56,7 @@ export function AchievementEvidenceList({ evidence }: { evidence: readonly Achie
   };
   return (
     <div className="min-w-0 divide-y divide-border">
+      <p className="pt-1 pb-3 text-muted-foreground">{m.rwproofreturn_exact()}</p>
       {contributionDays(evidence).map(({ date, entries }, dayIndex) => {
         const dayId = `${id}-day-${dayIndex}`;
         return (
@@ -56,17 +66,33 @@ export function AchievementEvidenceList({ evidence }: { evidence: readonly Achie
             </p>
             <ul role="list" aria-labelledby={dayId} className="min-w-0 divide-y divide-border/60">
               {entries.map(({ contribution, clock }, index) => (
-                <li key={index} className="grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 py-3">
-                  <time dateTime={contribution.occurredAt} dir="ltr" className="text-muted-foreground tabular-nums">
-                    {clock}
-                  </time>
-                  <span className="font-medium wrap-anywhere">{sources[contribution.source]}</span>
-                  <bdi
-                    dir="ltr"
-                    className="col-span-full select-all font-mono text-xs text-muted-foreground wrap-anywhere sm:col-start-2"
-                  >
-                    {contribution.reference}
-                  </bdi>
+                <li key={index} className="min-w-0">
+                  <details>
+                    <NativeDisclosureSummary
+                      aria-label={m.rwproofreturn_detail({
+                        source: sources[contribution.source],
+                        time: clock.slice(0, 5),
+                        index: index + 1,
+                      })}
+                      className="ui-control min-w-0 cursor-pointer content-center py-2 text-primary outline-offset-2"
+                    >
+                      <span className="shrink-0 text-muted-foreground tabular-nums whitespace-nowrap" dir="ltr">
+                        {clock.slice(0, 5)}
+                      </span>
+                      <span className="font-medium wrap-anywhere">{sources[contribution.source]}</span>
+                    </NativeDisclosureSummary>
+                    <div className="grid gap-1 pb-3 ps-5 text-muted-foreground">
+                      <bdi dir="ltr">
+                        <time dateTime={contribution.occurredAt} className="tabular-nums">
+                          {clock}
+                        </time>{' '}
+                        UTC
+                      </bdi>
+                      <bdi dir="ltr" className="select-all font-mono text-xs wrap-anywhere">
+                        {contribution.reference}
+                      </bdi>
+                    </div>
+                  </details>
                 </li>
               ))}
             </ul>
@@ -112,12 +138,10 @@ export function AchievementNoticeProofPage({
             {proof.description && proof.description !== proof.title ? (
               <p className="max-w-prose leading-relaxed">{proof.description}</p>
             ) : null}
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span>
-                {m.rwproofreturn_earned()} <EarnedTime value={proof.earnedAt} />
-              </span>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <EarnedTime value={proof.earnedAt} />
               <span>{m.rwproofreturn_version({ version: String(proof.version) })}</span>
-            </p>
+            </div>
           </>
         )}
       </header>
@@ -129,9 +153,7 @@ export function AchievementNoticeProofPage({
           <AchievementEvidenceList evidence={proof.evidence} />
         </section>
       ) : (
-        <p role="status">
-          {result.state === 'loading' ? m.rwproofreturn_loading() : m.rwproofreturn_unavailable()}
-        </p>
+        <p role="status">{result.state === 'loading' ? m.rwproofreturn_loading() : m.rwproofreturn_unavailable()}</p>
       )}
       {result.state === 'unavailable' && retry && (
         <Button type="button" className="ui-control justify-self-start" variant="outline" onClick={retry}>

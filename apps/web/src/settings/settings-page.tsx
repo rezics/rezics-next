@@ -618,7 +618,11 @@ function SettingsSections({
             {selected === 'account' && (
               <>
                 <PaymentMethodsLink />
-                <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
+                <ContributionProgressSettings
+                  accountId={page.accountId}
+                  csrfToken={csrfToken}
+                  requested={hash === 'contribution-progress'}
+                />
                 {gameSavesAdmitted && owner.isCurrent() && <GameSaveSettings owner={owner} />}
               </>
             )}

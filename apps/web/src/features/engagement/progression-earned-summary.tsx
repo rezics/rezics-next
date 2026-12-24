@@ -1,8 +1,9 @@
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { cn } from '@rezics/ui/utils';
-import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 
 type RewardStatus = 'pending' | 'refused' | 'complete';
 
@@ -12,22 +13,21 @@ type AdmittedSummary = {
   explanation: {
     kind: 'approved_opening_post' | 'source_correction';
     deltaXp: number;
-    source?: { title: string; href: string };
   } | null;
   achievement?: { name: string; status: RewardStatus };
   testCredit?: { status: 'pending' | 'refused' } | { status: 'complete'; issued: string; available?: string };
 };
 
-/** The self read supplies source navigation and credit details only while the account can see them. */
+/** Contribution activity identifies a reason and amount. It cannot authorize a post link. */
 export type ProgressionEarnedSummaryData = { admission: 'closed' } | AdmittedSummary;
 
-export type ProgressionEarnedSummaryCopy = {
+type ProgressionEarnedSummaryCopy = {
   heading: string;
   visibility: string;
   level: (level: number) => string;
   totalXp: (xp: number) => string;
   progressLabel: string;
-  nextLevel: (remaining: number, level: number, threshold: number) => string;
+  nextLevel: (remaining: number, level: number) => string;
   maxLevel: string;
   approvedOpeningPost: string;
   sourceCorrection: string;
@@ -44,32 +44,32 @@ export type ProgressionEarnedSummaryCopy = {
   available: string;
 };
 
-const count = new Intl.NumberFormat('en');
-const change = new Intl.NumberFormat('en', { signDisplay: 'exceptZero' });
-const english: ProgressionEarnedSummaryCopy = {
-  heading: 'Contribution progress',
-  visibility: 'Only you can see this summary.',
-  level: (level) => `Level ${count.format(level)}`,
-  totalXp: (xp) => `${count.format(xp)} XP`,
-  progressLabel: 'Progress to next level',
-  nextLevel: (remaining, level, threshold) =>
-    `${count.format(remaining)} XP to level ${count.format(level)} at ${count.format(threshold)} XP`,
-  maxLevel: 'Maximum level reached',
-  approvedOpeningPost: 'Opening post approved',
-  sourceCorrection: 'Contribution corrected',
-  xpChange: (delta) => `${change.format(delta)} XP`,
-  rewards: 'Rewards',
-  testCredit: 'Test credit',
-  pending: 'Pending',
-  pendingReason:
-    'Your original post is recorded. Refresh contribution progress to check for a confirmed reward result.',
-  refused: 'Not awarded',
-  refusedReason: 'This request was ineligible under the rules for this reward.',
-  unlocked: 'Unlocked',
-  issued: 'Issued',
-  amount: 'Amount',
-  available: 'Available to spend',
-};
+function summaryCopy(): ProgressionEarnedSummaryCopy {
+  const count = new Intl.NumberFormat(getLocale());
+  const change = new Intl.NumberFormat(getLocale(), { signDisplay: 'exceptZero' });
+  return {
+    heading: m.contribution_track_title(),
+    visibility: m.contribution_track_visibility(),
+    level: (level) => m.contribution_track_level({ level: count.format(level) }),
+    totalXp: (xp) => `${count.format(xp)} XP`,
+    progressLabel: m.contribution_track_label(),
+    nextLevel: (remaining, level) => m.checkin_xp_to_level({ remaining, level }),
+    maxLevel: m.contribution_track_max(),
+    approvedOpeningPost: m.contribution_track_approved(),
+    sourceCorrection: m.contribution_track_correction(),
+    xpChange: (delta) => `${change.format(delta)} XP`,
+    rewards: m.contribution_track_rewards(),
+    testCredit: m.contribution_track_credit(),
+    pending: m.contribution_track_waiting(),
+    pendingReason: m.contribution_track_reason(),
+    refused: m.contribution_track_refused(),
+    refusedReason: m.contribution_track_refusal(),
+    unlocked: m.contribution_track_unlocked(),
+    issued: m.contribution_track_issued(),
+    amount: m.contribution_track_amount(),
+    available: m.contribution_track_available(),
+  };
+}
 
 function RewardState({
   state,
@@ -96,18 +96,13 @@ function RewardReason({ state, copy }: { state: RewardStatus; copy: ProgressionE
   return <p className="text-muted-foreground">{state === 'pending' ? copy.pendingReason : copy.refusedReason}</p>;
 }
 
-export function ProgressionEarnedSummary({
-  data,
-  copy = english,
-}: {
-  data: ProgressionEarnedSummaryData;
-  copy?: ProgressionEarnedSummaryCopy;
-}) {
+export function ProgressionEarnedSummary({ data }: { data: ProgressionEarnedSummaryData }) {
   const headingId = useId();
   const visibilityId = useId();
   const rewardsId = useId();
   if (data.admission !== 'admitted') return null;
 
+  const copy = summaryCopy();
   const { progress, explanation, achievement, testCredit } = data;
   const { level, totalXp, levelStartXp, nextLevelXp } = progress;
   const next =
@@ -115,12 +110,12 @@ export function ProgressionEarnedSummary({
       ? null
       : {
           threshold: nextLevelXp,
-          label: copy.nextLevel(nextLevelXp - totalXp, level + 1, nextLevelXp),
+          label: copy.nextLevel(nextLevelXp - totalXp, level + 1),
         };
 
   return (
     <section aria-labelledby={headingId} aria-describedby={visibilityId} className="min-w-0">
-      <h2 id={headingId} className="text-lg font-semibold">
+      <h2 tabIndex={-1} id={headingId} className="text-lg font-semibold">
         {copy.heading}
       </h2>
       <p id={visibilityId} className="mt-1 text-sm text-muted-foreground">
@@ -146,6 +141,7 @@ export function ProgressionEarnedSummary({
               <p className="text-sm text-muted-foreground tabular-nums">{next.label}</p>
             </div>
           )}
+          <p className="text-sm leading-relaxed">{m.contribution_track_help()}</p>
           {explanation && (
             <div className="space-y-1 border-t pt-3 text-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -154,15 +150,6 @@ export function ProgressionEarnedSummary({
                 </p>
                 <p className="tabular-nums">{copy.xpChange(explanation.deltaXp)}</p>
               </div>
-              {explanation.source && (
-                <a
-                  href={explanation.source.href}
-                  className="inline-flex min-h-7 w-fit max-w-full items-center gap-1.5 rounded-sm text-primary underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <span className="min-w-0 wrap-anywhere">{explanation.source.title}</span>
-                  <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 rtl:rotate-180" />
-                </a>
-              )}
             </div>
           )}
         </div>

@@ -5,6 +5,7 @@ import { interfaceCursors, interfaceInventory, interfaceRealmId } from './realm-
 
 type CheckInStory =
   | 'eligible'
+  | 'reconciled'
   | 'checked-in'
   | 'history'
   | 'site-and-realm'
@@ -42,11 +43,13 @@ export function prepareCheckInFixture(scenario: CheckInStory) {
         checkedIn: scenario === 'checked-in' || scenario === 'history' || scenario === 'paged-history',
         claimed: scenario === 'checked-in',
         rows:
-          scenario === 'history'
-            ? [...history]
-            : scenario === 'checked-in'
-              ? [{ day, kind: 'award', xpDelta: 25 }]
-              : [],
+          scenario === 'reconciled'
+            ? ['2026-12-01', '2026-11-30', '2026-11-29'].map((day) => ({ day, kind: 'award' as const, xpDelta: 25 }))
+            : scenario === 'history'
+              ? [...history]
+              : scenario === 'checked-in'
+                ? [{ day, kind: 'award', xpDelta: 25 }]
+                : [],
       },
       realm: { checkedIn: false, claimed: false, rows: [] },
       attendanceReadFailed: false,
@@ -76,7 +79,12 @@ function readXp(scope: ScopeState, isRealm: boolean) {
   const totalXp = scope.rows.reduce((total, row) => total + row.xpDelta, 0);
   return {
     status: 200,
-    progress: { version: 1, totalXp, level: 1, nextLevelXp: 100 },
+    progress: {
+      version: 1,
+      totalXp,
+      level: 1 + Math.floor(totalXp / 100),
+      nextLevelXp: (Math.floor(totalXp / 100) + 1) * 100,
+    },
     task: { id: isRealm ? 'realm_publication' : 'catalogue_adoption', completed: scope.claimed },
   };
 }
@@ -141,6 +149,7 @@ export const routes: FakeRoute[] = [
         if (!scope.claimed) {
           scope.claimed = true;
           scope.rows.unshift({ day, kind: 'award', xpDelta: 25 });
+          if (!isRealm && fixture.scenario === 'reconciled') return unavailable;
         }
         return readXp(scope, isRealm);
       }

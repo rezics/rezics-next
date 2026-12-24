@@ -493,6 +493,8 @@ export function InboxPreferencesLink({
 
 type NoticeSeenStoryTransport = (attempt: InboxNoticeSeenAttempt, csrfToken: string) => Promise<void>;
 
+type AdditionalNotices = ReactNode | ((rememberOrigin?: () => void) => ReactNode);
+
 export function InboxPageView({
   loadPage,
   acknowledgeNotice,
@@ -506,7 +508,7 @@ export function InboxPageView({
   historyKey?: string;
   initialAddress?: InboxPageQuery;
   content: InboxContentPort;
-  additionalNotices?: ReactNode;
+  additionalNotices?: AdditionalNotices;
 }) {
   const router = useRouter({ warn: false });
   const routedHistoryKey = useRouterState({
@@ -564,7 +566,7 @@ export function InboxPageView({
         </h1>
         <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
       </div>
-      {additionalNotices}
+      {typeof additionalNotices === 'function' ? additionalNotices() : additionalNotices}
     </>
   );
 }
@@ -589,7 +591,7 @@ export function ViewerInboxPage({
   loadPage?: InboxPageLoader | undefined;
   acknowledgeNotice?: NoticeSeenStoryTransport | undefined;
   content: InboxContentPort;
-  additionalNotices?: ReactNode;
+  additionalNotices?: AdditionalNotices;
 }) {
   const ambient = useInboxAmbient();
   const router = useRouter({ warn: false });
@@ -978,6 +980,8 @@ export function ViewerInboxPage({
     const completed = completeInboxReturn(router, receipt.id);
     if (!completed) return;
     resolvedReturnId.current = receipt.id;
+    // The additional projection restores its own link after reading the current award.
+    if (completed.receipt.source === 'achievements') return;
     if (completed.receipt.source === 'settings') {
       if (matchesAddress && completed.restoreFocus && episodeOwnerCurrent()) settingsLink.current?.focus();
       return;
@@ -1184,7 +1188,7 @@ export function ViewerInboxPage({
     if (href) navigateFromInbox(href, noticeId, destination);
   };
 
-  function navigateFromInbox(href: string, noticeId: string | null, destination?: InboxReturnReceipt['source']) {
+  function rememberOrigin(noticeId: string | null, destination?: InboxReturnReceipt['source']) {
     const read = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
     if (
       historyKey &&
@@ -1242,6 +1246,10 @@ export function ViewerInboxPage({
         },
       });
     }
+  }
+
+  function navigateFromInbox(href: string, noticeId: string | null, destination?: InboxReturnReceipt['source']) {
+    rememberOrigin(noticeId, destination);
     void router.navigate({ href });
   }
 
@@ -1991,7 +1999,10 @@ export function ViewerInboxPage({
   return (
     <>
       {inbox}
-      {appliedKind === undefined ? additionalNotices : null}
+      {appliedKind === undefined &&
+        (typeof additionalNotices === 'function'
+          ? additionalNotices(() => rememberOrigin(null, 'achievements'))
+          : additionalNotices)}
     </>
   );
 }
