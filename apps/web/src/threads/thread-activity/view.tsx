@@ -127,15 +127,13 @@ export function ThreadActivity({
           variant="ghost"
           size="icon-sm"
           className="ui-touch-target rounded-full"
-          title={canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}
+          title={m.thread_answer_refresh({}, options)}
           aria-busy={pending}
           disabled={!current || pending}
           onClick={() => void retry()}
         >
           <RefreshCwIcon aria-hidden="true" className="size-4" />
-          <span className="sr-only">
-            {canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}
-          </span>
+          <span className="sr-only">{m.thread_answer_refresh({}, options)}</span>
         </Button>
       ) : null}
     </div>

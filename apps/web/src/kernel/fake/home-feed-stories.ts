@@ -4,7 +4,7 @@ import { isEnabledContentVote } from '@rezics/client';
 import { storyAccountId } from './identities';
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
-import { interfaceDiscussionFeed } from './realm-home-interface';
+import { interfaceDiscussionFeed, newestRealmDiscussions } from './realm-home-interface';
 import { bookStoryEntry } from './book-showcase';
 import { book, bookLong, bookShort, bookSummary } from '../fixtures/book-showcase';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
@@ -36,6 +36,8 @@ export type HomeFeedStory =
   | 'cards'
   | 'long-cards'
   | 'realm-discussion'
+  | 'conversation-counts'
+  | 'conversation-withheld'
   | 'partial'
   | 'preparing'
   | 'unavailable'
@@ -368,13 +370,20 @@ export function homeFeedStoryPage(
   realmId?: string,
   ratingQuestionId?: string,
 ): FeedPage {
-  if (state === 'realm-discussion') {
-    const { item, reactionsAsOf } = interfaceDiscussionFeed();
+  if (state === 'realm-discussion' || state === 'conversation-counts' || state === 'conversation-withheld') {
+    const { item, reactionsAsOf } = interfaceDiscussionFeed(
+      undefined,
+      state === 'realm-discussion' ? undefined : state,
+    );
+    const more =
+      state === 'realm-discussion'
+        ? []
+        : newestRealmDiscussions.slice(1, 3).map((row) => interfaceDiscussionFeed(row).item);
     return {
-      feedItems: personal ? [item] : [],
+      feedItems: personal ? [item, ...more] : [],
       reactionsAsOf,
       next: null,
-      asOf: '2026-11-01T00:00:00.000Z',
+      asOf: '2026-11-01T18:00:00.000Z',
       sources: { discovery: 'ready', following: personal ? 'ready' : 'not_requested', continue: 'not_requested' },
     };
   }
