@@ -56,14 +56,14 @@ import {
 } from './data';
 
 const linkClass =
-  'inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-control min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const actionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  'ui-control min-h-11 max-w-full whitespace-normal text-start wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
 );
 const actionGroupClass = 'flex flex-wrap gap-2';
 const badgeClass = 'h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere text-start';
-const retryClass = 'ui-control text-start';
+const retryClass = 'ui-control min-h-11 text-start';
 function withCoordinates(path: string, cursors: ManagementSearch) {
   const query = new URLSearchParams(cursors).toString();
   return query ? `${path}?${query}` : path;
@@ -172,11 +172,17 @@ function ManagementIdentityRow({
   const title = identity ? name(identity) : m.managed_missing_title();
   const action = management && href && identity ? detailAction(identity) : null;
   const handle = identity?.handle;
+  const organizationId = action && identity?.kind === 'organization' && !handle ? identity.id : null;
 
   return (
     <ContentItem
       {...(href ? { href } : {})}
-      {...(action ? { primaryLinkLabel: `${title} · ${action}`, primaryLinkDataSlot: 'management' } : {})}
+      {...(action
+        ? {
+            primaryLinkLabel: [title, organizationId, action].filter(Boolean).join(' · '),
+            primaryLinkDataSlot: 'management',
+          }
+        : {})}
       onClick={action ? onOpen : undefined}
       data-directory-row={directoryRow}
       tabIndex={directoryRow && !action ? -1 : undefined}
@@ -185,6 +191,7 @@ function ManagementIdentityRow({
         directoryRow && 'focus-within:bg-muted/60 focus:outline-2 focus:outline-offset-2 focus:outline-ring',
       )}
       headingLevel={3}
+      railPlacement={management ? 'responsive' : 'beside'}
       visual={
         identity ? (
           <IdentityAvatar account={identity} />
@@ -195,7 +202,20 @@ function ManagementIdentityRow({
         )
       }
       title={title}
-      metadata={action ? <DetailAction label={action} /> : handle && identity?.displayName ? <p>@{handle}</p> : null}
+      metadata={
+        action ? (
+          <>
+            {organizationId && (
+              <code dir="ltr" className="text-xs">
+                {organizationId}
+              </code>
+            )}
+            <DetailAction label={action} />
+          </>
+        ) : handle && identity?.displayName ? (
+          <p>@{handle}</p>
+        ) : null
+      }
       preview={notice && <p className="max-w-prose text-muted-foreground">{notice}</p>}
       state={
         <Badge variant="secondary" className={badgeClass}>
@@ -296,7 +316,7 @@ function WindowControls({
     field === 'organizationsCursor'
       ? m.managed_organizations_title()
       : field === 'membersCursor'
-        ? m.managed_holders_title()
+        ? m.acctdirectory_members()
         : m.managed_operated_title();
   const control = (target: string | undefined, movement: 'next' | 'previous' | 'first', label: string) => {
     const search = { ...cursors };
@@ -345,12 +365,14 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
   const entries = [
     ...organizations.map((item, index) => ({
       row: `organization-${index}`,
+      organizationId: item.navigation?.state === 'admitted' && !item.account.handle ? item.account.id : null,
       section: m.managed_organizations_title(),
       role: item.role === 'owner' ? m.managed_owner() : m.managed_member(),
       account: item.navigation?.state === 'concealed' ? null : item.account,
     })),
     ...page.responsibilities.items.map((item, index) => ({
       row: `operator-${index}`,
+      organizationId: null,
       section: m.managed_operated_title(),
       role: item.state === 'current' ? m.managed_current() : m.managed_reconciling(),
       account: item.navigation?.state === 'concealed' ? null : item.account,
@@ -391,7 +413,10 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
       </label>
       <div className="flex min-w-0 items-center gap-1">
         <div className="relative min-w-0 flex-1">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             ref={input}
             id={`${status}-input`}
@@ -435,12 +460,20 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
           {match?.account ? (
             <>
               <p className="text-muted-foreground">
-                {m.reader_find_position({ position: find.index + 1, count: matches.length })} · {match.section} · {match.role}
+                {m.reader_find_position({ position: find.index + 1, count: matches.length })} · {match.section} ·{' '}
+                {match.role}
               </p>
               <bdi className="font-medium">{name(match.account)}</bdi>
+              {match.organizationId && (
+                <code dir="ltr" className="block text-xs">
+                  {match.organizationId}
+                </code>
+              )}
               {match.account.displayName && match.account.handle && <bdi> @{match.account.handle}</bdi>}
             </>
-          ) : query ? m.rw_access_no_matches() : null}
+          ) : query ? (
+            m.rw_access_no_matches()
+          ) : null}
         </div>
         {match && (
           <div className="flex max-w-full items-center gap-1">
@@ -591,7 +624,10 @@ export function ManagedAccountsPage({
           tabIndex={-1}
           className={cn(regionClass, 'grid min-w-0 gap-3 @4xl:gap-5')}
         >
-          <ContentItemHeading level={2} className="flex min-h-11 items-center text-lg font-semibold">
+          <ContentItemHeading
+            level={2}
+            className="sr-only @4xl:not-sr-only @4xl:flex @4xl:min-h-11 @4xl:items-center @4xl:text-lg @4xl:font-semibold"
+          >
             {m.managed_your_account()}
           </ContentItemHeading>
           <div className="flex min-w-0 items-start gap-3">
@@ -666,6 +702,9 @@ export function ManagedAccountsPage({
               )}
             </ContentSectionHeader>
             <ContentSectionBody className="space-y-4">
+              {page.value.organizations.items.some(({ navigation }) => navigation?.state !== 'admitted') && (
+                <p className="max-w-prose text-sm text-muted-foreground">{m.managed_membership_text()}</p>
+              )}
               {page.value.organizations.state === 'preparing' ? (
                 <p role="status">{m.managed_preparing_text()}</p>
               ) : page.value.organizations.items.length ? (
@@ -903,7 +942,7 @@ function OrganizationManagement({
               <AccountProfile account={account} className={quietLink} />
               {role && (
                 <p className="flex min-h-11 flex-wrap items-center gap-2">
-                  {m.managed_your_role()}
+                  {m.acctdirectory_role()}
                   <Badge variant="secondary" className={badgeClass}>
                     {role === 'owner' ? m.managed_owner() : m.managed_member()}
                   </Badge>
@@ -936,7 +975,7 @@ function OrganizationManagement({
       >
         <ContentSection
           role="region"
-          aria-label={m.managed_holders_title()}
+          aria-label={m.acctdirectory_members()}
           tabIndex={-1}
           data-management-feed="membersCursor"
           className={regionClass}
@@ -945,7 +984,7 @@ function OrganizationManagement({
             <ContentSectionTitle>
               <ContentItemHeading level={2} className="flex items-center gap-2 text-lg font-semibold">
                 <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                {m.managed_holders_title()}
+                {m.acctdirectory_members()}
               </ContentItemHeading>
             </ContentSectionTitle>
             {membership?.state === 'available' && (
@@ -955,19 +994,27 @@ function OrganizationManagement({
                   'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
                 )}
                 href={membership.href}
+                referrerPolicy="no-referrer"
               >
-                {m.managed_actions_members()}
+                {m.acctdirectory_manage_members()}
                 <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
               </a>
             )}
           </ContentSectionHeader>
           <ContentSectionBody className="space-y-3">
+            {membership?.state === 'available' && (
+              <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                {m.acctdirectory_organization_id()}
+                <code dir="ltr" className="select-all text-xs">
+                  {account.id}
+                </code>
+              </p>
+            )}
+            {members.state === 'denied' && <p>{m.managed_holders_denied()}</p>}
             {membership?.state === 'unavailable' && (
               <p className="text-sm text-muted-foreground">{m.rw_access_members_unavailable()}</p>
             )}
-            {members.state === 'denied' ? (
-              <p>{m.managed_holders_denied()}</p>
-            ) : (
+            {members.state !== 'denied' && (
               <>
                 <OrganizationRoster key={JSON.stringify([account.id, cursors.membersCursor])} items={members.items} />
                 <WindowControls navigation={navigation} cursor={members.next} field="membersCursor" cursors={cursors} />
@@ -984,11 +1031,14 @@ function OrganizationManagement({
 function OrganizationRoster({ items }: { items: Detail['members']['items'] }) {
   const [filter, setFilter] = useState('');
   if (!items.length) return <p className="text-muted-foreground">{m.managed_no_holders()}</p>;
-  const query = filter.trim().toLocaleLowerCase();
+  const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(getLocale());
+  const query = fold(filter.trim());
   const visible = items.filter(({ account, role }) => {
     const identity = account ? name(account) : m.managed_missing_title();
     const label = role === 'owner' ? m.managed_owner() : m.managed_member();
-    return `${identity} @${account?.handle ?? ''} ${label}`.toLocaleLowerCase().includes(query);
+    return [identity, account?.handle && `@${account.handle}`, label].some(
+      (field) => field && fold(field).includes(query),
+    );
   });
   return (
     <>

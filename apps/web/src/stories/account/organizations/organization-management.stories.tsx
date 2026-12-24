@@ -89,7 +89,7 @@ function owner() {
 }
 async function inspectOptions(canvasElement: HTMLElement, role: 'owner' | 'member') {
   const main = within(within(canvasElement).getByRole('main'));
-  const membership = main.getByText(m.managed_your_role());
+  const membership = main.getByText(m.acctdirectory_role());
   await expect(within(membership).getByText(role === 'owner' ? m.managed_owner() : m.managed_member())).toBeVisible();
   const summary = main.getByText(m.managed_changes_title(), { selector: 'summary' });
   const details = summary.closest('details')!;
@@ -109,7 +109,7 @@ export const Owner: Story = {
   render: owner,
   play: async (context) => {
     await ready(context);
-    await expect(within(context.canvasElement).getByRole('heading', { name: m.managed_holders_title() })).toBeVisible();
+    await expect(within(context.canvasElement).getByRole('heading', { name: m.acctdirectory_members() })).toBeVisible();
     await expect(within(context.canvasElement).getByRole('link', { name: m.managed_options() })).toHaveAttribute(
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
@@ -117,15 +117,21 @@ export const Owner: Story = {
     await inspectOptions(context.canvasElement, 'owner');
     const canvas = within(context.canvasElement);
     const apps = canvas.getByRole('link', { name: m.managed_actions_apps() });
-    await expect(apps).toHaveAttribute('href', `https://auth.example.test/developers?organization_id=${organization.id}`);
+    await expect(apps).toHaveAttribute(
+      'href',
+      `https://auth.example.test/developers?organization_id=${organization.id}`,
+    );
     await expect(apps).toHaveAttribute('referrerpolicy', 'no-referrer');
     const back = canvas.getByRole('link', { name: m.managed_back() });
     await expect(back).toHaveAttribute(
       'href',
       `/${getLocale()}/accounts?organizationsCursor=groups-2&operatorsCursor=operators-2`,
     );
-    const roster = within(canvas.getByRole('region', { name: m.managed_holders_title() }));
-    await expect(roster.getByRole('link', { name: m.managed_actions_members() })).toHaveAttribute(
+    const roster = within(canvas.getByRole('region', { name: m.acctdirectory_members() }));
+    const manage = roster.getByRole('link', { name: m.acctdirectory_manage_members() });
+    await expect(roster.getByText(organization.id)).toBeVisible();
+    await expect(manage).toHaveAttribute('referrerpolicy', 'no-referrer');
+    await expect(manage).toHaveAttribute(
       'href',
       `https://auth.example.test/organizations/members?organizationId=${organization.id}`,
     );
@@ -170,7 +176,7 @@ export const Member: Story = {
     await ready(context);
     const view = within(context.canvasElement);
     await expect(view.getByText(m.managed_holders_denied())).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.managed_actions_members() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.acctdirectory_manage_members() })).toBeNull();
     await expect(view.queryByRole('searchbox', { name: m.rw_access_filter_members() })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('heading', { name: m.managed_operated_title() })).toBeNull();
     await expect(
@@ -183,7 +189,10 @@ export const Member: Story = {
     );
     await expect(view.queryByRole('link', { name: m.managed_actions_apps() })).toBeNull();
     await inspectOptions(context.canvasElement, 'member');
-    await expect(view.getByRole('link', { name: m.managed_back() })).toHaveAttribute('href', `/${getLocale()}/accounts`);
+    await expect(view.getByRole('link', { name: m.managed_back() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts`,
+    );
   },
 };
 export const LongNames: Story = {
@@ -192,7 +201,7 @@ export const LongNames: Story = {
     await ready(context);
     const view = within(context.canvasElement);
     await expect(view.getByText(m.rw_access_members_unavailable())).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.managed_actions_members() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.acctdirectory_manage_members() })).toBeNull();
     const main = view.getByRole('main');
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   },

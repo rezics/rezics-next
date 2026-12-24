@@ -43,10 +43,6 @@ export const Current: Story = {
     await expect(await main.findByText(m.managed_current())).toBeVisible();
     await expect(main.queryByRole('searchbox', { name: m.rwacclocate_scope() })).toBeNull();
     await expect(await main.findByText(m.managed_reconciling())).toBeVisible();
-    await expect(main.getByRole('link', { name: directoryLinkName(organization) })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/organizations/'),
-    );
     await expect(main.getByRole('link', { name: m.managed_create_organization() })).toHaveAttribute(
       'href',
       'https://auth.example.test/organizations/new',
@@ -143,6 +139,7 @@ export const LocateLoadedAccount: Story = {
     await expect(input).toHaveFocus();
     await userEvent.type(input, '翻訳');
     await expect(finder.getByRole('status')).toHaveTextContent('Bibliothèque');
+    await expect(finder.getByRole('status')).toHaveTextContent('01a1a000-0000-7000-8000-000000000109');
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     await userEvent.keyboard('{Escape}');
     await userEvent.type(input, '@not-here');
@@ -297,7 +294,7 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
   };
   await inspect();
   await userEvent.click(main.getByRole('link', { name: directoryLinkName(organization) }));
-  await expect(await main.findByRole('heading', { level: 2, name: m.managed_holders_title() })).toBeVisible();
+  await expect(await main.findByRole('heading', { level: 2, name: m.acctdirectory_members() })).toBeVisible();
   await inspect();
   await expect(main.getByRole('link', { name: m.managed_options() })).toHaveAttribute(
     'href',
