@@ -75,16 +75,6 @@ async function selectedReview(context: { canvasElement: HTMLElement }, unavailab
 }
 
 export const SelectedReview: Story = {
-  globals: { locale: 'en' },
-  play: (context) => selectedReview(context),
-};
-
-export const TraditionalChineseSelectionReview: Story = {
-  globals: { locale: 'zh-Hant' },
-  play: (context) => selectedReview(context),
-};
-export const JapaneseSelectionReview: Story = {
-  globals: { locale: 'ja' },
   play: (context) => selectedReview(context),
 };
 

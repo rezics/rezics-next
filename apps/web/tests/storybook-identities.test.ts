@@ -154,7 +154,7 @@ test('semantic language, continuation and recovery outcomes retain separate cano
     ],
     ['pages-account-inbox-update-triage', ['mixed-with-previous', 'mixed']],
     ['pages-commerce-entitlements', ['long-titles', 'long-titles-continuation']],
-    ['pages-library-selection-review', ['traditional-chinese-selection-review', 'japanese-selection-review']],
+    ['pages-library-selection-review', ['selected-review', 'status-unavailable']],
   ] as const) {
     for (const variant of variants) {
       const id = `${prefix}--${variant}`;

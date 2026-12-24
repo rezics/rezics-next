@@ -125,7 +125,9 @@ to explore its standalone stories. Use Back to return from a composed story.
 For example, **Explore by task → Review corrections** opens a language selection across pages or a
 comparison of two sources for the same title. Leave the choice to the reviewer. Keep scripted acceptance
 in a separate regression. The [link resolver](story-link-redirect.js) sends earlier comparison links to
-Subject Candidate Review and restores the locale on earlier editorial reader links.
+Subject Candidate Review and restores the locale on earlier editorial reader and Library selection links.
+In Library → Entries → Selection Review, use the locale toolbar for the same five works. Status Unavailable
+keeps its own example because the reader cannot change the selection's status there.
 
 The global **Collapse all** command folds every root (including `Zones`), nested folder and composed Storybook
 reference without changing the open story. Reopening a reference shows its folded roots. **Expand all** opens

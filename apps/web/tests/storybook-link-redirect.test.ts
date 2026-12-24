@@ -63,6 +63,7 @@ test('manager and preview links restore the original outcome and language', () =
   const correction = 'pages-subjects-file-public-correction-origin';
   const cast = 'pages-catalogue-work-cast-visit';
   const watch = 'pages-community-thread-watch';
+  const selection = 'pages-library-selection-review';
   for (const [previous, id, locale] of [
     [`${conflict}--english-inspection`, `${conflict}--inspect-sections`, 'en'],
     [`${zone}--home-locales`, 'pages-zones-home-with-mounted-collections', 'zh-Hant'],
@@ -77,6 +78,8 @@ test('manager and preview links restore the original outcome and language', () =
     [`${correction}--german-return`, `${correction}--current-scalar-return`, 'de'],
     [`${correction}--spanish-unsupported`, `${correction}--unsupported-and-global`, 'es'],
     [`${cast}--french`, `${cast}--qualified-pair`, 'fr'],
+    [`${selection}--traditional-chinese-selection-review`, `${selection}--selected-review`, 'zh-Hant'],
+    [`${selection}--japanese-selection-review`, `${selection}--selected-review`, 'ja'],
     [`${watch}--korean`, `${watch}--watching`, 'ko'],
     [`${watch}--spanish`, `${watch}--not-watching`, 'es'],
   ] as const) {

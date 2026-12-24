@@ -50,6 +50,12 @@
     'overview-reactions-chinese': 'zh-Hans',
   });
 
+  const selection = 'pages-library-selection-review';
+  localeLinks(selection, `${selection}--selected-review`, {
+    'traditional-chinese-selection-review': 'zh-Hant',
+    'japanese-selection-review': 'ja',
+  });
+
   const conflict = 'pages-community-edit-conflict-inspection';
   localeLinks(conflict, `${conflict}--inspect-sections`, {
     'english-inspection': 'en',
