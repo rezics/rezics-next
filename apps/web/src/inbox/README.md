@@ -88,7 +88,9 @@ On All, including Mention, First unread and Next unread follow the displayed ord
 They reveal only the selected conversation, focus its notice and leave filters, acknowledgement and paging
 alone. The end message describes this page only. After keyboard acknowledgement, focus stays with the
 surviving row unless the reader moved elsewhere. An exact detail visit can reuse the private return receipt
-for Back and focus its originating detail link after a fresh read. Direct visits keep the address-based Back link.
+for Back and focus its originating detail link after a fresh read. Keep that receipt through one trip from Details to a
+source or preference and back to the same detail history entry. A different entry or further navigation
+retires the receipt. Direct visits keep the address-based Back link.
 
 On the Unread list, a focused Mark as read or row retry button keeps keyboard focus while pending. When the
 confirmed notice leaves the refreshed page, focus moves to the first surviving Mark as read button that was
@@ -229,7 +231,8 @@ The title opens only the admitted destination. Keep Details and Mark as read dir
 message and describe each with the row title. In Details, pair the summary with its current context. Name the
 destination from the admitted action, including report status when the underlying content is withheld.
 A grouped discussion exposes its title and loaded unread state on the disclosure itself. Delivery options
-explain the reason, link to the exact preference and offer discussion controls when admitted. Expanding the
+use the exact Settings switch label as the linked reason. Show the standalone explanation only when there
+is no preference link. Keep admitted discussion controls separate. Expanding the
 reason does not read mute state. Returning from Settings reopens the group and delivery options before focus.
 
 The [December 2 notification review](../../../../docs/research/inbox-notice-continuation-astra.md) distinguishes

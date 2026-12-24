@@ -131,7 +131,7 @@ test('Back restores the row coordinate independently of its unread action', () =
   }
 });
 
-test('input while Back waits for the current window cancels the automatic jump', () => {
+function returnNavigation() {
   type Location = { pathname: string; state: { key: string } };
   type Navigate = (value: { fromLocation: Location; toLocation: Location }) => void;
   let navigate: Navigate = () => { throw new Error('Missing navigation observer'); };
@@ -141,6 +141,31 @@ test('input while Back waits for the current window cancels the automatic jump',
       return () => {};
     },
   };
+  return { router, go: (fromLocation: Location, toLocation: Location) => navigate({ fromLocation, toLocation }) };
+}
+
+test('only the original detail history entry restores its notification after opening the source', () => {
+  const inbox = { pathname: '/en/inbox', state: { key: 'list' } };
+  const detail = { pathname: '/en/inbox/notice', state: { key: 'notice' } };
+  const source = { pathname: '/en/threads/item', state: { key: 'post' } };
+  for (const back of [detail, { ...detail, state: { key: 'other' } }]) {
+    const { router, go } = returnNavigation();
+    armInboxReturn(router, {
+      historyKey: 'list', selection: 'unread', cursor: 'older', noticeId: 'reply', source: 'detail',
+      owner: { admitDeparture: () => true, isCurrent: () => true },
+    });
+    go(inbox, detail);
+    go(detail, source);
+    go(source, back);
+    go(back, inbox);
+    const receipt = inboxReturnFor(router, 'list');
+    expect(receipt?.noticeId).toBe(back === detail ? 'reply' : undefined);
+    if (receipt) completeInboxReturn(router, receipt.id);
+  }
+});
+
+test('input while Back waits for the current window cancels the automatic jump', () => {
+  const { router, go } = returnNavigation();
   const here = { pathname: '/inbox', state: { key: 'first' } };
   const there = { pathname: '/threads/item', state: { key: 'second' } };
   for (const input of ['wheel', 'pointerdown', 'keydown', 'focusin', null]) {
@@ -148,9 +173,9 @@ test('input while Back waits for the current window cancels the automatic jump',
       historyKey: 'first', selection: 'all', cursor: undefined, noticeId: 'reply', rowTop: 166,
       owner: { admitDeparture: () => true, isCurrent: () => true },
     });
-    navigate({ fromLocation: here, toLocation: there });
+    go(here, there);
     document.dispatchEvent(new window.Event('wheel'));
-    navigate({ fromLocation: there, toLocation: here });
+    go(there, here);
     const receipt = inboxReturnFor(router, 'first')!;
     expect(receipt.rowTop).toBe(166);
     if (input) document.dispatchEvent(new window.Event(input));
@@ -1270,7 +1295,7 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     expect(reason.open).toBe(false);
     reason.open = true;
     expect(preferenceLink()?.getAttribute('href')).toBe(selected);
-    expect(view.host.textContent).toContain(m.inbox_notice_reason_mention());
+    expect(preferenceLink()?.textContent).toBe(m.settings_notification_mention());
     await act(async () => {
       preferenceLink()!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
     });

@@ -90,7 +90,7 @@ function Example({ state }: { state: 'inaccessible' | 'failed' }) {
     return readyInboxPage(withheldItems(), null, 'alice', query.selection);
   };
   return (
-    <PatternStory visitor="Signed In" path="/inbox?fixture=thread-watch">
+    <PatternStory visitor="Signed In" path={state === 'failed' ? '/inbox' : '/inbox?fixture=withheld-watch'}>
       <AppShell>
         <InboxPageView loadPage={loadPage} content={inboxContent} />
       </AppShell>

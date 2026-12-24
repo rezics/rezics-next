@@ -1,3 +1,4 @@
+import recordedThread from '../../../kernel/recorded/thread.json';
 import { triageJourney } from './triage.interaction';
 import { confirmedLoadedReconciliation } from './mark-loaded.interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -12,6 +13,7 @@ import { sessionQuery } from '../../../session/query';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
 import {
+  recordedReply,
   inboxReadRecoveryStory,
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
@@ -43,11 +45,9 @@ async function rowsReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await inboxNoticeList(canvasElement);
 }
 
-const recordedThreadId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f1';
-const recordedPostId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
-
 function recordedPostHref() {
-  return `/${getLocale()}/threads/${recordedThreadId}/current-discussion?post=${recordedPostId}#post-${recordedPostId}`;
+  const { id, title } = recordedThread.thread;
+  return inboxContent.threadHref(getLocale(), { id, title, postId: recordedReply.id });
 }
 
 function noticeLink(list: HTMLElement, label: string) {
@@ -88,7 +88,7 @@ export const Mixed: Story = {
     const disclosure = entry.getByText(m.rw_messages_delivery(), { selector: 'summary' });
     await userEvent.click(disclosure);
     await expect(reason.open).toBe(true);
-    await waitFor(() => expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible());
+    await expect(entry.queryByText(m.inbox_notice_reason_reply())).toBeNull();
     disclosure.focus();
     await userEvent.tab();
     await expect(
@@ -99,10 +99,11 @@ export const Mixed: Story = {
     await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
     await expect(entry.getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
     await expect(row).toHaveAttribute('data-unread', 'true');
-    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    await expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
     await userEvent.click(disclosure);
     await expect(reason.open).toBe(false);
-    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    const viewport = canvasElement.ownerDocument.documentElement;
+    await expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
   },
 };
 export const Empty: Story = { name: 'Empty', render: () => <InboxStory fixture="empty" />, play: emptyReady };
