@@ -174,6 +174,7 @@ await fixture(async (ctx) => {
   const cutoff = await peer.evaluate(() =>
     new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, -1),
   );
+  await click(peer, 'Filter commits');
   const time = field(peer, 'At or before local time');
   await time.fill(cutoff);
   const pending = await commits.inputValue();
