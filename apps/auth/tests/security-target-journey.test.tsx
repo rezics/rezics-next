@@ -191,7 +191,9 @@ test.each(['absent', 'unknown', 'unavailable', 'last-credential', 'signed-out', 
     await click(ui.host, m.auth_security_check_current());
     expect(ui.host.textContent).not.toContain(m.auth_security_action_accepted());
     if (outcome === 'absent') {
-      expect(ui.host.textContent).toContain(m.auth_security_passkey_absent());
+      expect(ui.host.querySelector('#passkeys [role="status"]')?.textContent).toContain(
+        m.auth_security_passkey_absent(),
+      );
       expect(button(ui.host, m.auth_security_sign_out())!.disabled).toBe(false);
     } else if (outcome === 'unknown') expect(ui.host.textContent).toContain(m.auth_security_target_incomplete());
     else if (outcome === 'unavailable') expect(ui.host.textContent).toContain(m.auth_security_readback_unavailable());
@@ -285,6 +287,7 @@ test('native last-credential refusal after an allowed review keeps the passkey a
   await confirm(ui.host);
   expect(ui.host.querySelector('[role="alert"]')!.textContent).toContain(m.auth_security_passkey_last_credential());
   expect(ui.host.textContent).toContain('Security key');
+  expect(button(ui.host, m.auth_security_passkey_remove())!.disabled).toBe(true);
   expect(button(ui.host, m.auth_security_sign_out())!.disabled).toBe(false);
 });
 

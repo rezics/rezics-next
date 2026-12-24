@@ -23,12 +23,29 @@ export function targetAdvice(selected: TargetRow | null) {
   return selected?.kind === 'session' ? selected.row.revoke : selected?.row.remove;
 }
 
+export function sessionIdentity(row: SecuritySession) {
+  const parsedDevice = securityDevice(row.user_agent);
+  const clientName =
+    row.client_display_name?.trim() ||
+    (row.client_id === 'login'
+      ? m.auth_security_rezics_account()
+      : row.client_id === 'rezics-website'
+        ? m.auth_security_rezics()
+        : row.client_id);
+  const device =
+    row.device?.name ?? (parsedDevice ? m.auth_security_device(parsedDevice) : m.auth_security_unknown_device());
+  const rawClientId = !row.client_display_name?.trim() && !['login', 'rezics-website'].includes(row.client_id);
+  return { device, clientName, rawClientId };
+}
+
 function TargetDescription({ selected, locale }: { selected: TargetRow; locale: string }) {
   if (selected.kind === 'passkey') {
     const { row } = selected;
     return (
       <div className="space-y-2 wrap-anywhere">
-        <p className="font-semibold">{row.name.trim() || m.auth_security_passkey_unnamed()}</p>
+        <p className="font-semibold">
+          <bdi>{row.name.trim() || m.auth_security_passkey_unnamed()}</bdi>
+        </p>
         <p>
           {m.auth_security_created_at()}{' '}
           <time dateTime={row.created_at}>{formatSecurityDate(row.created_at, locale)}</time>
@@ -47,21 +64,16 @@ function TargetDescription({ selected, locale }: { selected: TargetRow; locale: 
     );
   }
   const { row } = selected;
-  const device = securityDevice(row.user_agent);
-  const client =
-    row.client_display_name?.trim() ||
-    (row.client_id === 'login'
-      ? m.auth_security_rezics_account()
-      : row.client_id === 'rezics-website'
-        ? m.auth_security_rezics()
-        : row.client_id);
+  const { device, clientName, rawClientId } = sessionIdentity(row);
   return (
     <div className="space-y-2 wrap-anywhere">
       <p className="font-semibold">
-        <bdi>{row.device?.name ?? (device ? m.auth_security_device(device) : m.auth_security_unknown_device())}</bdi>{' '}
+        <bdi className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</bdi>{' '}
         {row.current ? <Badge variant="secondary">{m.auth_security_this_device()}</Badge> : null}
       </p>
-      <p>{client}</p>
+      <p>
+        <bdi>{device}</bdi>
+      </p>
       <p>
         {m.auth_security_created_at()}{' '}
         <time dateTime={row.created_at}>{formatSecurityDate(row.created_at, locale)}</time>

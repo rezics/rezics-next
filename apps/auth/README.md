@@ -821,7 +821,9 @@ and results from the previous page authority cannot restore them.
 Exact session and passkey reviews show only native row fields and current advice, with Cancel focused first,
 Escape to cancel and focus returned to the row or its section. Unsent review holds the same operation boundary.
 A current-device review explicitly warns of local sign-out; passkey removal explains all-session retirement and
-native last-credential refusal. Readback never repeats a removal. A complete current inventory proves only current
+native last-credential refusal. Keep a refused last credential visible and disable its removal until new advice
+arrives. Show the live check before generic history and return a completed check to its own inventory.
+Readback never repeats a removal. A complete current inventory proves only current
 absence; a truncated missing row cannot prove absence. Only a currently present target permits a newly reviewed
 exact-target command. Recovery descriptions come only from a fresh present row; retained list rows are marked as previously shown until current readback.
 

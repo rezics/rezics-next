@@ -1,3 +1,4 @@
+import en from '../messages/en.json';
 import { openPasskeyPage, passkeyDevSite } from './passkey-dev-page';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { readRegistrationPage } from '../../../services/auth/src/registration-page';
@@ -675,7 +676,7 @@ test(
         if (path === '/security') {
           const inventory = page.getByRole('region', { name: 'Passkeys', exact: true });
           await inventory.getByRole('heading', { name: 'Passkeys', exact: true }).waitFor();
-          await inventory.getByText('You have not added a passkey yet.', { exact: true }).waitFor();
+          await inventory.getByText(en.auth_security_passkeys_empty, { exact: true }).waitFor();
         }
         expect(await page.getByRole('button', { name: /passkey/i }).count(), path).toBe(0);
         if (path === '/login') {
