@@ -22,6 +22,24 @@ export const standardRatingQuestion: RatingQuestion = {
   grain: 'work',
   scale: { min: 0, max: 20, displayStep: 1 },
 };
+export const reviewQuestions = [
+  standardRatingQuestion,
+  {
+    ...standardRatingQuestion,
+    id: '0193b700-0000-7000-8000-000000000071',
+    label: 'How well did the pacing work for you?',
+  },
+  {
+    ...standardRatingQuestion,
+    id: '0193b700-0000-7000-8000-000000000072',
+    label: '挿絵は物語の世界をどのくらい豊かにしましたか？',
+  },
+  {
+    ...standardRatingQuestion,
+    id: '0193b700-0000-7000-8000-000000000073',
+    label: 'Dans quelle mesure la traduction restitue-t-elle le rythme et la voix de chaque personnage ?',
+  },
+] as const;
 const emptyPublicFigure: PublicFigure = {
   questionId: QUESTION,
   populationId: GLOBAL,
@@ -398,6 +416,14 @@ export const routes: FakeRoute[] = [
   ...ratingsRoutes(),
   {
     method: 'GET',
+    path: '/v1/rating-questions',
+    story: ({ request }) =>
+      selectedFixture(request) === ratingsFixtures['book-showcase-ratings']
+        ? { status: 200, ratingQuestions: [...reviewQuestions], next: null }
+        : undefined,
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/subjects\/[^/]+\/ratings\/populations$/,
     story: ({ request }) => populationPage(request),
     fixture: ({ request }) => populationPage(request),
@@ -411,7 +437,10 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/rating-questions\/[^/]+$/,
-    story: () => ({ status: 200, ...standardRatingQuestion }),
+    story: ({ request }) => ({
+      status: 200,
+      ...(reviewQuestions.find((q) => requestUrl(request).pathname.endsWith('/' + q.id)) ?? standardRatingQuestion),
+    }),
     fixture: () => ({ status: 200, ...standardRatingQuestion }),
   },
   {

@@ -450,8 +450,14 @@ More → Book language offers admitted synopsis languages and updates the displa
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. The compact public score and the link after the review window open the canonical Reviews view.
-Keep the distribution, review text search and filters on that view. Search starts a fresh window in the current place. When an admitted rating criterion is available, Filters uses its
-native query and retains the text query. The query matches titles and the current opening's unspoiled text.
+Keep the distribution, review text search and filters on that view. Search starts a fresh window in the current place.
+Filters offers published Global work questions in native directory order, one page on demand,
+alongside the admitted page criterion. These are possible filters, with no claim about prevalence or sentiment.
+Selecting a question matches the exact disclosed answer citation on the published opening, including secondary
+citations. Keep the search text and order, and drop incompatible standard stars for a custom question.
+Clearing the criterion alone retains compatible stars. Keep the filter removable if its current label is unavailable.
+Question lookup failure leaves the feed usable. Only Content supplies a matching population total.
+The query matches titles and the current opening's unspoiled text.
 The Book community rating distribution links each star band to the canonical Reviews view. Activating the
 selected bar again clears the star band and starts a new window with the current text and rating criterion.
 Selection and search share the same native cursor scope and preserve each other. During a same-Book Global

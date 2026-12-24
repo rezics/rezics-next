@@ -9,9 +9,15 @@ import { documentTextOutsideSpoilers } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, communityCurrentEntry, communityThreadPage, type communityThread } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
-import { GLOBAL, standardRatingQuestion } from './ratings';
+import { GLOBAL, reviewQuestions } from './ratings';
 
-type Example = { title: string; text: string; units: number | null; spoiler?: true };
+type Example = {
+  title: string;
+  text: string;
+  units: number | null;
+  aspect?: { questionId: string; units: number; revision: number };
+  spoiler?: true;
+};
 type Thread = ReturnType<typeof communityThread>;
 
 export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
@@ -28,9 +34,10 @@ export function matchingBookReviews<T extends Thread>(rows: T[], query?: Subject
   if (!query) return rows;
   const text = query.q;
   return rows.filter(({ title, firstPost, card }) => {
-    if (query.ratingQuestionId && firstPost.voteCitation?.questionId !== query.ratingQuestionId) return false;
+    const citations = firstPost.voteCitations ?? (firstPost.voteCitation ? [firstPost.voteCitation] : []);
+    if (query.ratingQuestionId && !citations.some((c) => c.questionId === query.ratingQuestionId)) return false;
     if (query.stars !== undefined) {
-      const rating = standardBookReviewRating(firstPost.voteCitation);
+      const rating = citations.map(standardBookReviewRating).find((value) => value !== undefined);
       if (rating === undefined || bookReviewStarBand(rating) !== query.stars) return false;
     }
     if (text === undefined || normalizeReviewTitle(title ?? '').includes(text)) return true;
@@ -92,27 +99,32 @@ export const atlasReviewExamples: readonly Example[] = [
     title: 'A city worth getting lost in',
     text: 'The quiet precision of the harbour scenes stayed with me long after the mystery resolved. Sora’s choices make the city feel lived in, and the illustrations reward returning to earlier chapters. The earliest drawing puts the fish market almost at the centre. As the story goes on, the same wedge of street appears at the side of other maps, half a block here and a narrow corner there. It took me a surprisingly long time to notice that I had been carrying the first map in my head.\n\nI particularly liked the scenes in which someone brings a lost object to the wrong doorstep. The people who answer usually know whose it is before Sora does, but they don’t all agree about what returning it would mean. A borrowed day might be a gift to one person and a difficult memory to another. The book allows them both the time to decide.\n\nThe middle lagged for me when several new narrators arrived one after the other. I read a few interludes separately on the second pass and caught more of what they were doing. On its own, the account of a window left open during a storm is a small domestic story. In sequence, you can see why the next narrator thinks the storm happened on a different day. That was worth slowing down for.\n\nI came back the evening after I finished to look at the last map again. There is a little route I had drawn in my head that is never on the page. I think that is what I liked most about the book: it makes room for what its readers remember incorrectly.',
     units: 14,
+    aspect: { questionId: reviewQuestions[1].id, units: 8, revision: 1 },
   },
   {
     title: 'The maps tell a second story',
     text: 'I kept a finger in the map pages throughout. The visual clues are subtle, never substitutes for the prose. At first I was looking for evidence that would tell me exactly where a character had gone. After a few chapters I began to ask what the illustrator had chosen to leave outside the frame instead. The same lane can look like part of a neighbourhood or like a road into town depending on how much of the shore we see.\n\nThe spaces without a drawing mattered too. Without a map of the post office, I had to listen to the woman at the counter explaining how she knew which delivery had gone astray. When the building finally appears again in the later foldout, I recognised it by the order of the doors. It is a lovely way of making the reader earn the view.\n\nI would have appreciated a slightly larger foldout in my edition. I read with a lamp beside me and still had to lean in a few times. That is a small complaint about a book whose images I expect to come back to.',
     units: 15,
+    aspect: { questionId: reviewQuestions[2].id, units: 9, revision: 1 },
   },
   {
     title: 'On reading the translation beside the original',
     text: 'Mara Chen keeps the deliberate repetitions without flattening the different voices. The afterword is especially useful after reading the last interlude. I read the English first and used the original to revisit three of the shorter pieces. The station keeper repeats a greeting that other narrators use as a farewell. I had read past that detail in both languages until I heard how the greeting sounded in the middle of a longer exchange.\n\nSome of the names arrive with a different rhythm in the English. They still sound as though a person could call them across a crowded landing, which I appreciated. The trickier choices were the small expressions everybody in the harbour seems to know. The translator gives them enough room to become familiar before they get used in an argument. I found that more helpful than being told what they meant at their first appearance.',
     units: 16,
+    aspect: { questionId: reviewQuestions[3].id, units: 10, revision: 1 },
   },
   {
     title: 'Patient, luminous, and occasionally difficult',
     text: 'I almost stopped in the first market chapter. Then I read the next interlude on its own, without trying to find where it belonged on the map. That was the first time the book’s rhythm made sense to me. We get just enough of a person’s morning to see what they were hoping to do before the tide brought them something else.\n\nThe slow opening felt earned by the time the map returned with another person’s handwriting. I would still have swapped the order of two of the early interludes. Reading them close together made the people who speak briefly sound more alike than they are. Later, when the same people have a reason to disagree, the voices become much easier to distinguish.\n\nI recommended it to a friend with the advice to stop occasionally between chapters. We ended up talking about a chapter in which almost nothing happens except that a lantern is returned to the wrong shelf.',
     units: 13,
+    aspect: { questionId: reviewQuestions[1].id, units: 11, revision: 1 },
   },
   { title: 'An atlas of ordinary kindness', text: 'The borrowed kettle was my favourite small detail.', units: 18 },
   {
     title: 'A reread after ten years',
     text: 'On my first reading I wanted the mystery solved. This time the scenes at the ferry landing mattered more. The old man knows everyone by their parcels, and that turns out to be a more useful kind of remembering. He has no explanation for the atlas and no interest in what the council says it is worth. He can tell whose cloth went around a parcel just by laying it flat on the bench.\n\nI wanted the book to spend a little more time with him. Then I realised he is often there when other people have a reason to talk. On rereading, his brief replies did as much to set the pace as any of the long monologues. The ordinary timetable was still running while the numbered days were being counted and exchanged.\n\nThis time I finished slowly over a weekend. It was good to be surprised by a book I thought I remembered almost whole.',
     units: 17,
+    aspect: { questionId: reviewQuestions[1].id, units: 13, revision: 1 },
   },
   {
     title: 'The interludes finally clicked for me',
@@ -139,13 +151,20 @@ export const atlasReviewExamples: readonly Example[] = [
     title: 'A good book for reading aloud',
     text: 'We read one interlude each night. The changes of voice were much easier to hear than to spot on the page, especially when two narrators described the same house.',
     units: 19,
+    aspect: { questionId: reviewQuestions[1].id, units: 18, revision: 1 },
   },
   {
     title: 'The map is useful after the last page',
     text: 'I saved the foldout until I finished. Following the canal backwards revealed a path I had missed.',
     units: 14,
+    aspect: { questionId: reviewQuestions[2].id, units: 19, revision: 1 },
   },
-  { title: 'A gentle book with firm edges', text: 'Some of the promises made me uneasy. I kept reading.', units: 18 },
+  {
+    title: 'A gentle book with firm edges',
+    text: 'Some of the promises made me uneasy. I kept reading.',
+    units: 18,
+    aspect: { questionId: reviewQuestions[1].id, units: 20, revision: 1 },
+  },
 ];
 
 const atlasScenes = [
@@ -277,6 +296,26 @@ export function bookThreadReadingPage(
   const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
   if (thread.kind === 'review') {
     const { id: postId, revisionId, voteCitation } = thread.firstPost;
+    const citations = (thread.firstPost.voteCitations ?? (voteCitation ? [voteCitation] : [])).map((value) => {
+      const question = reviewQuestions.find((q) => q.id === value.questionId);
+      return {
+        state: 'available' as const,
+        questionId: value.questionId,
+        units: value.units,
+        voteRevision: value.revision,
+        metadata: { state: 'unavailable' as const },
+        ...(question
+          ? {
+              currentQuestion: {
+                id: question.id,
+                label: question.label,
+                revision: question.revision,
+                scale: question.scale,
+              },
+            }
+          : {}),
+      };
+    });
     page.reviewContext = {
       source: { threadId: thread.id, postId, revisionId },
       target: { state: 'available', subject: { id: book.id, kind: book.type, label: book.label } },
@@ -286,16 +325,8 @@ export function bookThreadReadingPage(
           {
             postId,
             sourceRevisionId: revisionId,
-            citation: voteCitation
-              ? {
-                  state: 'available',
-                  questionId: voteCitation.questionId,
-                  units: voteCitation.units,
-                  voteRevision: voteCitation.revision,
-                  metadata: { state: 'unavailable' },
-                  currentQuestion: standardRatingQuestion,
-                }
-              : { state: 'absent' },
+            citation: citations[0] ?? { state: 'absent' },
+            ...(citations.length > 1 ? { citations } : {}),
           },
         ],
       },
