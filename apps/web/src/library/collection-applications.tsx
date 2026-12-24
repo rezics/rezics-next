@@ -1,9 +1,9 @@
 import { useSelectionIdentity } from './selection-identity';
-import { LibraryDisclosureSummary } from './disclosure-summary';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -175,85 +175,69 @@ export function SubjectApplicationsEditor({
 
 type AppliedPage = Awaited<ReturnType<typeof readCollectionAppliedMembers>>;
 type MemberVisit = { controls: HTMLElement; opener: HTMLButtonElement };
-type ReadMatches = (
-  data: { collectionId: string; appliedSubjectId: string; cursor?: string },
-  signal: AbortSignal,
-) => Promise<AppliedPage>;
-const readMatches: ReadMatches = (data, signal) => readCollectionAppliedMembers({ data, signal });
 const actionClass = 'ui-control';
 
 type FilterProps = {
   collectionId: string;
   titles: ReadonlyMap<string, string>;
   positions: ReadonlyMap<string, number>;
-  search?: EntityPickerSearch;
-  readPage?: ReadMatches;
 };
 
 export function CollectionApplicationFilter(props: FilterProps) {
   return <ApplicationFilter key={props.collectionId} {...props} />;
 }
 
-function ApplicationFilter({
-  collectionId,
-  titles,
-  positions,
-  search = searchContentSubjects,
-  readPage = readMatches,
-}: FilterProps) {
-  const filter = useRef<HTMLDetailsElement>(null);
+function ApplicationFilter({ collectionId, titles, positions }: FilterProps) {
+  const filter = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [value, setValue] = useState<EntityPickerSubject[]>([]);
   const [visit, setVisit] = useState<MemberVisit>();
   const selected = value[0];
-  const [picking, setPicking] = useState(true);
-  const focusAfterChange = useRef<'query' | 'matches' | undefined>(undefined);
+  const [picking, setPicking] = useState(false);
   function focusFilter() {
-    if (picking) {
-      filter.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus();
-      return;
-    }
-    focusAfterChange.current = 'query';
     setPicking(true);
   }
-  useLayoutEffect(() => {
-    const target = focusAfterChange.current;
-    focusAfterChange.current = undefined;
-    if (!target || !filter.current?.open) return;
-    if (target === 'matches') {
-      filter.current.querySelector<HTMLElement>('[data-application-matches]')?.focus();
-      return;
-    }
-    const query = filter.current.querySelector<HTMLInputElement>('input[role="combobox"]');
-    query?.focus();
-    query?.select();
-  }, [picking]);
   return (
-    <details
-      ref={filter}
-      className="grid min-w-0 space-y-3 border-t border-border pt-3"
-      onToggle={(event) => {
-        if (!event.currentTarget.open) setVisit(undefined);
-      }}
-    >
-      <LibraryDisclosureSummary>{m.collection_application_filter()}</LibraryDisclosureSummary>
-      <div hidden={!picking}>
+    <div ref={filter} className="grid min-w-0 gap-3">
+      {!selected ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control justify-self-start"
+          ref={trigger}
+          aria-haspopup="dialog"
+          aria-expanded={picking}
+          onClick={focusFilter}
+        >
+          {m.collection_application_filter()}
+        </Button>
+      ) : null}
+      <ResponsiveDialog
+        open={picking}
+        title={m.collection_application_filter()}
+        description={m.library_collection_find_subject()}
+        closeLabel={m.library_collection_cancel()}
+        onOpenChange={setPicking}
+        finalFocus={() =>
+          trigger.current ?? filter.current?.querySelector<HTMLElement>('[data-application-matches]') ?? false
+        }
+      >
         <EntityPicker
           label={m.library_collection_find_subject()}
           placeholder={m.library_collection_find_subject()}
-          search={search}
+          search={searchContentSubjects}
           preserveSelectionOnSearch
           value={value}
           onValueChange={(next) => {
             setVisit(undefined);
             setValue(next);
             if (next.length) {
-              focusAfterChange.current = 'matches';
               setPicking(false);
             }
           }}
           src={coverSrc}
         />
-      </div>
+      </ResponsiveDialog>
       {selected ? (
         <CollectionApplicationResults
           key={selected.id}
@@ -261,13 +245,12 @@ function ApplicationFilter({
           selected={selected}
           positions={positions}
           titles={titles}
-          readPage={readPage}
           onVisit={setVisit}
           focusFilter={focusFilter}
           clear={() => {
             setVisit(undefined);
             setValue([]);
-            focusFilter();
+            requestAnimationFrame(() => trigger.current?.focus());
           }}
         />
       ) : null}
@@ -290,7 +273,7 @@ function ApplicationFilter({
             visit.controls,
           )
         : null}
-    </details>
+    </div>
   );
 }
 
@@ -299,7 +282,6 @@ function CollectionApplicationResults({
   selected,
   positions,
   titles,
-  readPage,
   onVisit,
   focusFilter,
   clear,
@@ -308,7 +290,6 @@ function CollectionApplicationResults({
   selected: EntityPickerSubject;
   titles: ReadonlyMap<string, string>;
   positions: ReadonlyMap<string, number>;
-  readPage: ReadMatches;
   onVisit: (visit: MemberVisit | undefined) => void;
   focusFilter: () => void;
   clear: () => void;
@@ -329,12 +310,15 @@ function CollectionApplicationResults({
       setResult(page);
       setPending(false);
     };
-    void readPage({ collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) }, controller.signal).then(
+    void readCollectionAppliedMembers({
+      data: { collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) },
+      signal: controller.signal,
+    }).then(
       settle,
       () => settle(null),
     );
     return () => controller.abort();
-  }, [collectionId, appliedSubjectId, path, readPage]);
+  }, [collectionId, appliedSubjectId, path]);
 
   function move(nextPath: string[]) {
     onVisit(undefined);

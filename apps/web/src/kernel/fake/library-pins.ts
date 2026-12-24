@@ -115,7 +115,13 @@ const directoryTitles = [
   'Livres du quartier',
   '여름 독서회',
   ...cities.flatMap((_, i) => themes.map((theme, j) => theme + ' · ' + cities[(i + j) % cities.length])),
-  ...cities.flatMap((city) => ['Books about ' + city, 'Books from ' + city]),
+  // A single prefix must span the 100-row owner read, including a tie across the return journey.
+  ...cities.flatMap((city) =>
+    ['architecture', 'cinema', 'food', 'gardens', 'housing', 'music', 'railways', 'theatre', 'waterways'].map(
+      (topic) => `Books about ${city} · ${topic}`,
+    ),
+  ),
+  ...cities.map((city) => 'Books from ' + city),
   'Lighthouses of the Outer Hebrides',
   collectionRecording.collection.title,
 ];

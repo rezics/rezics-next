@@ -521,8 +521,8 @@ export const CollectionReadingWithContributors: Story = {
     const curator = canvas.getByRole('link', { name: /Mira Solen/ });
     await expect(curator).toHaveAttribute('href', `/${getLocale()}/@mira-solen`);
     await expect(canvas.getByText(/For our January reading group/)).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_find() });
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_jump() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_jump() });
     await userEvent.type(within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }), 'handwriting{Enter}');
     await waitFor(() =>
       expect(canvasElement.querySelector(`[data-collection-member-id="${occurrenceIds[1]}"]`)).toHaveFocus(),

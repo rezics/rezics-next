@@ -84,11 +84,16 @@ The reading header identifies the Collection, curator and known extent. It can i
 visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
-Jump within this page matches titles, original positions and disclosed curator notes on visible items. It jumps
-to the exact occurrence even when another item has the same title. Sorting and hiding completed books keep
-the original page numbers. Details leads with the full note before links and facts. Withheld items never
-contribute note text to the finder. Keep this navigation beside the list. It focuses a rendered row without
-submitting a query, changing the address or sending unsaved note text to header search.
+When a reading page shows several items, scope the header field to this page. Match titles, original positions
+and disclosed curator notes locally. Show numbered destinations and focus the chosen occurrence, including
+repeated titles. Escape returns to the field. Sorting and hiding completed books keep original page numbers.
+Withheld items never contribute note text. Keep the jump out of the route, requests and search history.
+Draft navigation stays with the editor. Details leads with the full note before links and facts.
+
+The owner's applied Subject filter opens a separate entity picker only on request. Keep the active results
+while searching for a replacement. Follow supplied continuation through sparse pages and retry the failed
+position. Locate only an exact available occurrence on this page and return focus to its matching action.
+A shared title or Subject ID cannot stand in for an off-page occurrence.
 
 Use the [shared item count](../shell/collection-item-count.ts) for a supplied total in the header, directory,
 bylines and destination choices. Count repeated items separately. Keep an unknown total absent.
