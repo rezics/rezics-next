@@ -147,3 +147,4 @@ export {
   SUBJECT_REVIEW_TITLE_LIMIT,
   type SubjectReviewQuery,
 } from './subject-review-query.ts';
+export type { SubjectThreadSort } from './registry.ts';

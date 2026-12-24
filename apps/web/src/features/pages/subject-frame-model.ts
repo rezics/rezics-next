@@ -4,6 +4,7 @@ import {
   platformRegistry,
   type CompositionDocument,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
   type View,
 } from '@rezics/composition';
 import { originalLanguage, originalTitle } from '../../subject/language';
@@ -88,6 +89,7 @@ export async function loadViewPages(
   options: {
     realm?: string | undefined;
     board?: string | undefined;
+    sort?: SubjectThreadSort | undefined;
     reviewQuery?: SubjectReviewQuery | undefined;
     node?: string | undefined;
     authorization?: string | undefined;
@@ -152,7 +154,7 @@ export async function loadViewPages(
   assertSubjectPageReadActive(options.signal);
   const overview = options.overview
     ? { kind: 'page' as const, page: options.overview }
-    : await loadSubjectPage(client, id, undefined, locale, { ...options, reviewQuery: undefined });
+    : await loadSubjectPage(client, id, undefined, locale, { ...options, sort: undefined, reviewQuery: undefined });
   assertSubjectPageReadActive(options.signal);
   if (overview.kind !== 'page') return overview;
   assertSamePageContext(result.page, overview.page);

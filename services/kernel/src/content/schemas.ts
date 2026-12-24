@@ -1395,6 +1395,7 @@ export const SubjectThreadsQuerySchema = t.Object(
     q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
     ratingQuestionId: t.Optional(ContentIdSchema),
     stars: t.Optional(t.Numeric({ minimum: 1, maximum: 5, multipleOf: 1 })),
+    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
     reviewTotal: t.Optional(t.Literal('1')),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
@@ -1664,6 +1665,7 @@ export function SubjectThreadsResponseSchema() {
   return memoizedValue(SubjectThreadsResponseSchema, () =>
     t.Object(
       {
+        sort: SubjectThreadsQuerySchema.properties.sort,
         reviewTotal: t.Optional(
           t.Union([
             t.Object({ state: t.Literal('exact'), value: t.Integer({ minimum: 0, maximum: 200 }) }, closed),

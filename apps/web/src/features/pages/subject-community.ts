@@ -56,6 +56,7 @@ export type CommunityDisplayContext = {
 };
 export type CommunityReactionFreshness = { epoch: number; position: string } | null;
 export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'authorId' | 'boardId' | 'createdAt'> & {
+  publishedAt?: string;
   /** Local occurrence identity preserves repeated native rows; it grants no authority. */
   rowKey?: string;
   position?: number;
@@ -403,6 +404,11 @@ function project(
     authorId: thread.authorId,
     boardId: thread.boardId,
     createdAt: thread.createdAt,
+    ...(typeof thread.publishedAt === 'string' &&
+    thread.publishedAt.length <= 40 &&
+    Number.isFinite(Date.parse(thread.publishedAt))
+      ? { publishedAt: thread.publishedAt }
+      : {}),
     summary,
     licence: post.licence,
     ...(nativeId(post.revisionId) ? { postRevisionId: post.revisionId } : {}),
@@ -577,6 +583,7 @@ function decodeCommunityRegion(
   try {
     const acknowledged = parseSubjectReviewQuery(read.body.reviewQuery);
     if (
+      read.body.sort !== expected.sort ||
       (read.body.reviewQuery !== undefined && !acknowledged) ||
       acknowledged?.q !== expected.reviewQuery?.q ||
       acknowledged?.ratingQuestionId !== expected.reviewQuery?.ratingQuestionId ||

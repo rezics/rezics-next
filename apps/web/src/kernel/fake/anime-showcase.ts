@@ -6,6 +6,7 @@ import {
   type PresentationProfile,
   type SelectedContext,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -39,7 +40,7 @@ import filmMedia from '../fixtures/anime-film-media.json';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
 import { communityFeedRecording, communityAuthor, communityThread } from './subject-community';
-import { bookFixtureReviewQuery, showcaseThreadPage } from './book-review-fixtures';
+import { bookFixtureReviewQuery, bookFixtureSort, showcaseThreadPage } from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyViewerId } from './identities';
@@ -251,6 +252,7 @@ export function animeShowcasePage(
     continuation?: PageContinuation;
     stream?: string;
     member?: boolean;
+    sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
 ): SubjectPageData {
@@ -268,6 +270,7 @@ export function animeShowcasePage(
       subject: id,
       context,
       ...(options.continuation ? { continuation: options.continuation } : {}),
+      ...(options.sort ? { sort: options.sort } : {}),
       ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
     },
     options.stream,
@@ -319,6 +322,7 @@ export function animeShowcasePage(
           cursor: read.cursor,
           prefix: `anime:${node}`,
           population: threads(read.threadKind, id, member),
+          sort: read.sort,
           reviewQuery: read.reviewQuery,
         }),
       };
@@ -342,7 +346,7 @@ export function animeShowcasePage(
 }
 
 type PageInput = {
-  target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
+  target: { subject?: string; view?: View; realm?: string; sort?: SubjectThreadSort; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
   stream?: string;
@@ -360,6 +364,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       locale: input.languages?.[0] ?? language(request),
       member: request.headers.has('authorization'),
       ...(input.target.realm ? { realm: input.target.realm } : {}),
+      ...(input.target.sort ? { sort: input.target.sort } : {}),
       ...(input.target.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
       ...(input.stream ? { stream: input.stream } : {}),
@@ -695,6 +700,7 @@ export const routes: FakeRoute[] = [
           cursor: query.get('cursor') ?? undefined,
           prefix: `anime:${kind}`,
           population: threads(kind, id, member),
+          sort: bookFixtureSort(query),
           reviewQuery: bookFixtureReviewQuery(kind, query),
           includeTotal: query.get('reviewTotal') === '1',
         }),

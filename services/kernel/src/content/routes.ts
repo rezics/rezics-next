@@ -1740,6 +1740,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               {
                 place: query.place,
                 kind: query.kind,
+                ...(query.sort ? { sort: query.sort } : {}),
                 reviewQuery: {
                   ...(query.q === undefined ? {} : { q: query.q }),
                   ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
@@ -1758,6 +1759,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               threads: [...page.entries],
               next: page.nextCursor,
               context: page.context,
+              ...(page.sort ? { sort: page.sort } : {}),
               ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
               ...(page.reviewTotal ? { reviewTotal: page.reviewTotal } : {}),
               reactionsAsOf: page.reactionsAsOf,

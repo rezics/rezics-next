@@ -6,6 +6,7 @@ import {
   type PageContinuation,
   type PresentationProfile,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -35,6 +36,7 @@ import {
 } from './subject-community';
 import {
   bookFixtureReviewQuery,
+  bookFixtureSort,
   bookThreadReadingPage,
   bookReviewReaderAuthor,
   atlasShowcaseReviewer,
@@ -175,9 +177,12 @@ const openingThreads = classicBooks.flatMap((book) => {
   return entries.map(({ kind, title, text, units, ids, author }) => {
     const row = withBookReviewAuthor(communityThread(kind, false, subject), author);
     const id = classicFixtureId(book.id, ids[0]!);
+    // Replies lift the featured review above later publications. Two openings tie at the page boundary.
+    const createdAt = new Date(Date.UTC(2026, 9, author === 0 ? 15 : 25 - (author === 7 ? 6 : author))).toISOString();
     const vote = units === null ? null : { questionId: QUESTION, units, revision: 1 };
     return {
       ...row,
+      createdAt,
       id,
       title,
       licence: 'CC0-1.0',
@@ -205,6 +210,7 @@ const openingThreads = classicBooks.flatMap((book) => {
         : {}),
       firstPost: {
         ...row.firstPost,
+        createdAt,
         id: classicFixtureId(book.id, ids[1]!),
         threadId: id,
         revisionId: classicFixtureId(book.id, ids[2]!),
@@ -414,6 +420,7 @@ function threadPage(
   cursor?: string,
   reviewQuery?: SubjectReviewQuery,
   member = false,
+  sort?: SubjectThreadSort,
 ) {
   const summary = classicSummary(id);
   const subject = { id, label: summary.label.value };
@@ -422,9 +429,10 @@ function threadPage(
       ? matchingBookReviews(
           openingThreads.filter((thread) => thread.kind === kind && thread.subjectIds.includes(id)),
           reviewQuery,
+          sort,
         )
       : [];
-  const prefix = `classic:${id}:threads:${kind}:${place}:${reviewQuery ? encodeURIComponent(JSON.stringify(reviewQuery)) + ':' : ''}`;
+  const prefix = `classic:${id}:threads:${kind}:${place}:${sort ?? ''}:${reviewQuery ? encodeURIComponent(JSON.stringify(reviewQuery)) + ':' : ''}`;
   const requested = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : NaN;
   const offset = cursor
     ? Number.isSafeInteger(requested) && requested > 0
@@ -447,6 +455,7 @@ function threadPage(
     ...(kind === 'review' && !cursor && place === PAGE_GLOBAL_CONTEXT
       ? { reviewTotal: { state: 'exact' as const, value: rows.length } }
       : {}),
+    ...(sort ? { sort } : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
   };
 }
@@ -465,7 +474,7 @@ function relations(id: string, property: string, inverse: boolean, locale: strin
 }
 
 type PageInput = {
-  target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
+  target: { subject?: string; view?: View; realm?: string; sort?: SubjectThreadSort; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
   stream?: string;
@@ -496,6 +505,7 @@ export async function classicBookPage(
       context,
       ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
       ...(continuation ? { continuation } : {}),
+      ...(target.sort ? { sort: target.sort } : {}),
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     },
     stream,
@@ -526,6 +536,7 @@ export async function classicBookPage(
           descriptor.cursor,
           descriptor.reviewQuery,
           member,
+          descriptor.sort,
         ),
       };
     } else if (descriptor.kind === 'collections') {
@@ -811,6 +822,7 @@ export const routes: FakeRoute[] = [
             query.get('cursor') ?? undefined,
             bookFixtureReviewQuery(query.get('kind') ?? 'discussion', query),
             request.headers.has('authorization'),
+            bookFixtureSort(query),
           ),
         };
       const limit = Math.max(1, Math.min(24, Number(query.get('limit')) || 12));

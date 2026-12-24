@@ -9911,6 +9911,13 @@ CREATE INDEX subject_thread_page_idx ON content.subject_thread USING btree (rout
 
 
 --
+-- Name: subject_thread_publication_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX subject_thread_publication_idx ON content.subject_thread USING btree (route, subject_id, place_id, kind, published_at DESC, thread_id DESC) WHERE (published_at IS NOT NULL);
+
+
+--
 -- Name: thread_one_live_review_idx; Type: INDEX; Schema: content; Owner: -
 --
 

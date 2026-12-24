@@ -5,6 +5,7 @@ import {
   parseSubjectReviewQuery,
   standardBookReviewRating,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
 } from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ProblemError } from '../http/problem-error.ts';
@@ -51,6 +52,7 @@ export type SubjectThreadKind = 'discussion' | 'review';
 export type SubjectThreadPageInput = {
   place: string;
   kind: SubjectThreadKind;
+  sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery | undefined;
   includeReviewTotal?: true;
   cursor?: string;
@@ -58,6 +60,7 @@ export type SubjectThreadPageInput = {
 };
 export type SubjectThreadPage = {
   context: SubjectThreadContext;
+  sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery;
   reviewTotal?: SubjectReviewTotal;
   entry: SubjectThreadEntry;
@@ -113,6 +116,7 @@ function binding(subjectId: string, input: SubjectThreadPageInput, actor: Actor)
       placeId: input.place,
       kind: input.kind,
       viewer: actor.kind === 'account' ? actor.accountId : null,
+      sort: input.sort ?? 'active',
       ...input.reviewQuery,
       ...(input.reviewQuery?.q === undefined ? {} : { reviewText: 1 }),
     },
@@ -135,19 +139,19 @@ function decodeKey(
 ): SubjectThreadKey {
   const decoded = decodeCursor(ring, scope, token, now);
   const after = decoded.ok ? decoded.after : [];
-  const [lastActivityAt, threadId, revision] = after;
+  const [sortAt, threadId, revision] = after;
   if (
     !decoded.ok ||
     decoded.epoch !== epoch ||
     after.length !== (questionRevision === undefined ? 2 : 3) ||
     revision !== questionRevision ||
-    !timestamp(lastActivityAt) ||
+    !timestamp(sortAt) ||
     typeof threadId !== 'string' ||
     !UUID.test(threadId) ||
     routeOf(threadId) === null
   )
     invalidCursor(filtered);
-  return { lastActivityAt, threadId };
+  return { sortAt, threadId };
 }
 
 async function pageCandidates(
@@ -197,6 +201,7 @@ async function pageCandidates(
   // Only a raw empty first range qualifies. Concealed keys cannot produce this witness.
   if (
     candidates.length === 0 &&
+    input.sort === undefined &&
     input.kind === 'discussion' &&
     input.place === GLOBAL_CONTEXT &&
     input.cursor === undefined &&
@@ -279,8 +284,7 @@ async function currentReviewTotal(
           candidates.length > REVIEW_TOTAL_LIMIT ||
           initial.candidates.some(
             (entry, index) =>
-              entry.threadId !== candidates[index]?.threadId ||
-              entry.lastActivityAt !== candidates[index]?.lastActivityAt,
+              entry.threadId !== candidates[index]?.threadId || entry.sortAt !== candidates[index]?.sortAt,
           )
         )
           return incomplete;
@@ -447,6 +451,7 @@ export async function listSubjectThreads(
   anchors.push(...composed.anchors);
   return {
     context: finalContext!,
+    ...(input.sort ? { sort: input.sort } : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
     ...(reviewTotal
       ? { reviewTotal: composed.entries.length === entries.length ? reviewTotal : { state: 'incomplete' } }
@@ -464,7 +469,7 @@ export async function listSubjectThreads(
             {
               epoch: candidates.anchor.epoch,
               after: [
-                lastScanned.lastActivityAt,
+                lastScanned.sortAt,
                 lastScanned.threadId,
                 ...(question === undefined ? [] : [question.question.revision]),
               ],

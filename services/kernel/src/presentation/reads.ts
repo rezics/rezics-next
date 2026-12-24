@@ -255,7 +255,7 @@ function validateReads(reads: unknown): PreparedRead<PageRead>[] {
       unknownFields(
         descriptor,
         descriptor.kind === 'subjectThreads'
-          ? ['kind', 'id', 'place', 'board', 'threadKind', 'limit', 'cursor', 'reviewQuery']
+          ? ['kind', 'id', 'place', 'board', 'threadKind', 'limit', 'cursor', 'sort', 'reviewQuery']
           : ['kind', 'id', 'threadKind', 'limit'],
         pointer,
         errors,
@@ -275,6 +275,9 @@ function validateReads(reads: unknown): PreparedRead<PageRead>[] {
           limit: descriptor.limit as number,
         };
         if (descriptor.kind === 'subjectThreads') {
+          const sort = descriptor.sort;
+          if (sort !== undefined && sort !== 'newest' && sort !== 'oldest')
+            addError(errors, `${pointer}/sort`, 'invalid_format');
           let reviewQuery: SubjectReviewQuery | undefined;
           if (descriptor.reviewQuery !== undefined) {
             try {
@@ -297,6 +300,7 @@ function validateReads(reads: unknown): PreparedRead<PageRead>[] {
                 kind: 'subjectThreads',
                 place: descriptor.place,
                 ...(board === undefined ? {} : { board }),
+                ...(sort === 'newest' || sort === 'oldest' ? { sort } : {}),
                 ...(reviewQuery ? { reviewQuery } : {}),
               };
           }
@@ -473,6 +477,7 @@ function requestFor(
     url.pathname = `/v1/${descriptor.kind === 'subjectThreads' ? 'subjects' : 'accounts'}/${descriptor.id}/threads`;
     if (descriptor.kind === 'subjectThreads') {
       url.searchParams.set('place', descriptor.place);
+      if (descriptor.sort) url.searchParams.set('sort', descriptor.sort);
       if (descriptor.reviewQuery?.q !== undefined) url.searchParams.set('q', descriptor.reviewQuery.q);
       if (descriptor.reviewQuery?.ratingQuestionId !== undefined)
         url.searchParams.set('ratingQuestionId', descriptor.reviewQuery.ratingQuestionId);

@@ -5,6 +5,7 @@ import type {
   ResolvedTemplate,
   SelectedContext,
   SubjectReviewQuery,
+  SubjectThreadSort,
   SubjectOverviewAddressRequest,
   View,
 } from '@rezics/composition';
@@ -22,7 +23,7 @@ export type PeopleProducerActionState = PageActionState;
 
 export type PageAccount = { id: string; handle: string; automated: boolean; operatorId: string | null };
 export type PageTarget = (
-  | { subject: string; realm?: string; board?: string; reviewQuery?: SubjectReviewQuery }
+  | { subject: string; realm?: string; board?: string; sort?: SubjectThreadSort; reviewQuery?: SubjectReviewQuery }
   | { route: string }
   | { account: string }
 ) & {

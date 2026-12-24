@@ -7,6 +7,7 @@ import {
   type CompositionDocument,
   type PageContinuation,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
   type SubjectOverviewAddress,
   type SubjectOverviewAddressRequest,
   type View,
@@ -37,6 +38,7 @@ export type SubjectPageLoad =
 type SubjectPageOptions = {
   realm?: string | undefined;
   board?: string | undefined;
+  sort?: SubjectThreadSort | undefined;
   reviewQuery?: SubjectReviewQuery | undefined;
   continuation?: PageContinuation | undefined;
   stream?: string | undefined;
@@ -79,6 +81,7 @@ export async function loadSubjectPage(
           ...(view ? { view } : {}),
           ...(options.realm ? { realm: options.realm } : {}),
           ...(options.board ? { board: options.board } : {}),
+          ...(options.sort ? { sort: options.sort } : {}),
           ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
         },
         ...(options.continuation ? { continuation: options.continuation } : {}),
@@ -195,6 +198,7 @@ export async function loadSubjectPage(
         ...(view ? { requestedView: view } : {}),
         ...(options.realm ? { requestedRealm: options.realm } : {}),
         ...(options.board ? { board: options.board, requestedBoard: options.board } : {}),
+        ...(options.sort ? { sort: options.sort } : {}),
         ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
         ...(termsAuthority ? { termsAuthority } : {}),
       },
