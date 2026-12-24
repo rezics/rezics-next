@@ -1,5 +1,4 @@
 import type { ReactNode, Ref } from 'react';
-import { cn } from '@rezics/ui/utils';
 import { PersonalToolReturn } from './personal-tool-return';
 
 /** Layout for the private Labels route; page and action behavior stay with its caller. */
@@ -9,6 +8,7 @@ export function LabelDirectoryWorkspace({
   prelude,
   description,
   privacy,
+  createAction,
   directoryTools,
   createForm,
   feedback,
@@ -22,6 +22,7 @@ export function LabelDirectoryWorkspace({
   prelude?: ReactNode;
   description?: ReactNode;
   privacy?: ReactNode;
+  createAction?: ReactNode;
   directoryTools?: ReactNode;
   createForm?: ReactNode;
   feedback?: ReactNode;
@@ -34,34 +35,28 @@ export function LabelDirectoryWorkspace({
     <article
       ref={articleRef}
       tabIndex={-1}
-      className="mx-auto min-w-0 max-w-5xl space-y-5 text-foreground wrap-anywhere"
+      className="mx-auto min-w-0 max-w-3xl space-y-5 text-foreground wrap-anywhere"
       aria-busy={busy}
     >
       {prelude}
       <header className="space-y-2">
-        <PersonalToolReturn locale={locale} />
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-          {heading}
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <PersonalToolReturn locale={locale} />
           {privacy}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {heading}
+          {createAction}
         </div>
         {description}
       </header>
       {state !== undefined ? (
         <div className="max-w-prose space-y-4">{state}</div>
       ) : (
-        <div
-          className={cn(
-            'grid min-w-0 items-start gap-x-4 gap-y-3',
-            createForm && 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.55fr)] lg:gap-x-8',
-          )}
-        >
+        <div className="min-w-0 space-y-3">
           {directoryTools}
-          {createForm ? (
-            <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-6">
-              {createForm}
-            </aside>
-          ) : null}
-          <section className="min-w-0 space-y-3 lg:col-start-1">
+          {createForm}
+          <section className="min-w-0 space-y-3">
             {feedback}
             {catalogue}
           </section>

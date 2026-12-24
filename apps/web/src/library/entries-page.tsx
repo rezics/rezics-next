@@ -691,6 +691,7 @@ export function PersonalLibraryPage({
 
 /** One label's complete current page, with the same presentation controls and shelf tile primitives. */
 export function LabelShelfPage({
+  management,
   page,
   locale,
   display,
@@ -701,6 +702,7 @@ export function LabelShelfPage({
   isCurrent,
   canUnassign,
 }: {
+  management?: ReactNode;
   page: LabelShelfPageData;
   locale: string;
   display: Display;
@@ -780,16 +782,27 @@ export function LabelShelfPage({
           {page.label.name}
         </PageHeading>
         <nav aria-label={m.library_shelf_filters()} className="flex min-w-0 flex-wrap items-center gap-2">
-          <Exposure operation="library_label.list">
-            <a href={`/${locale}/library/labels`} className={buttonVariants({ variant: 'ghost' })}>
-              {m.library_nav_labels()}
-            </a>
-          </Exposure>
+          {management === undefined && (
+            <Exposure operation="library_label.list">
+              <a href={`/${locale}/library/labels`} className={buttonVariants({ variant: 'ghost' })}>
+                {m.library_nav_labels()}
+              </a>
+            </Exposure>
+          )}
           <a href={shelfHref(locale, libraryView)} className={buttonVariants({ variant: 'outline' })}>
             {m.library_heading()}
           </a>
         </nav>
       </header>
+      {management !== undefined && (
+        <div className="flex flex-wrap items-center justify-between gap-3" data-label-detail-count>
+          <div className="space-y-1 text-sm">
+            <p className="font-medium">{m.library_labels_member_page_count({ count: page.entries.length })}</p>
+            <p className="text-muted-foreground">{m.library_labels_member_scope()}</p>
+          </div>
+          {management}
+        </div>
+      )}
       <SubjectLabelNotice {...(page.labelResult !== undefined ? { result: page.labelResult } : {})} />
       {assetSubjects.length > 0 && page.csrfToken && (
         <AssetOffers locale={locale} subjects={assetSubjects} credential={page.csrfToken} />

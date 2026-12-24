@@ -1,3 +1,4 @@
+import { parseLabelsAddress } from './labels-address';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -323,7 +324,15 @@ function LabelShelfRead({
 }) {
   const client = useQueryClient();
   const router = useRouter();
-  const currentHref = useLocation({ select: (location) => location.publicHref });
+  const location = useLocation();
+  const currentHref = location.publicHref;
+  const directory = location.state?.labelDirectory;
+  const back =
+    directory?.subject === subject && directory.label === source.labelId ? parseLabelsAddress(directory) : null;
+  const search = new URLSearchParams();
+  if (back?.valid && back.query !== null) search.set('q', back.query);
+  if (back?.valid && back.cursor !== null) search.set('cursor', back.cursor);
+  const directoryHref = `/${encodeURIComponent(locale)}/library/labels${search.size ? '?' + search : ''}${back?.valid ? '#label-row-' + source.labelId : ''}`;
   const current = originatingRead;
   const key = ['library', 'label-shelf', subject, sourceKey(source), locale, episode];
   const query = useQuery({
@@ -467,7 +476,10 @@ function LabelShelfRead({
       event.preventDefault();
       if (!isCurrent()) return;
       onStage(move, target, event, source.cursor);
-      void router.navigate({ href: internalLibraryHref(hrefAt(target), locale) });
+      void router.navigate({
+        href: internalLibraryHref(hrefAt(target), locale),
+        ...(back?.valid && directory ? { state: { labelDirectory: directory } } : {}),
+      });
     },
   });
   const prior = previousLabelShelfWindow(windows);
@@ -526,51 +538,52 @@ function LabelShelfRead({
       canUndo={() => isCurrent() && origin.capture(...readGroups, 'library_label.unassign')()}
       csrfToken={() => origin.read().csrfToken}
     >
-      <nav
-        aria-label={m.library_labels_heading()}
-        className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-3"
-        data-label-detail-navigation
-      >
-        <a
-          href={`/${encodeURIComponent(locale)}/library/labels`}
-          className={buttonVariants({
-            variant: 'ghost',
-            className: 'ui-control',
-          })}
-          onClick={(event) => {
-            if (!isCurrent()) event.preventDefault();
-          }}
-        >
-          <ArrowLeftIcon aria-hidden="true" className="shrink-0" />
-          {m.library_labels_heading()}
-        </a>
-        <span className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LockKeyholeIcon aria-hidden="true" className="size-4 shrink-0" />
-          {m.library_labels_private()}
-        </span>
-      </nav>
-      {shown.state === 'loaded' ? (
-        <div className="mb-5 space-y-1 border-b pb-4" data-label-detail-count>
-          <p className="text-sm font-medium">{m.library_labels_member_page_count({ count: shown.entries.length })}</p>
-          <p className="text-sm text-muted-foreground">{m.library_labels_member_scope()}</p>
-        </div>
-      ) : null}
-      {refreshState !== 'idle' ? (
-        <p role="status">
-          {refreshState === 'loading' ? m.library_consolidation_refreshing() : m.library_consolidation_refresh_failed()}
-        </p>
-      ) : null}
-      <LabelShelfPage
-        page={shown}
-        locale={locale}
-        display={display}
-        currentCursor={source.cursor}
-        retryHref={currentHref}
-        windowLinks={windowLinks}
-        {...(presentation ? { presentation } : {})}
-        isCurrent={isCurrent}
-        canUnassign={canUnassign}
-      />
+      {(move) => (
+        <>
+          <nav
+            aria-label={m.library_labels_heading()}
+            className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-3"
+            data-label-detail-navigation
+          >
+            <a
+              href={directoryHref}
+              className={buttonVariants({
+                variant: 'ghost',
+                className: 'ui-control',
+              })}
+              onClick={(event) => {
+                if (!isCurrent()) event.preventDefault();
+              }}
+            >
+              <ArrowLeftIcon aria-hidden="true" className="shrink-0" />
+              {m.library_labels_heading()}
+            </a>
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <LockKeyholeIcon aria-hidden="true" className="size-4 shrink-0" />
+              {m.library_labels_private()}
+            </span>
+          </nav>
+          {refreshState !== 'idle' ? (
+            <p role="status">
+              {refreshState === 'loading'
+                ? m.library_consolidation_refreshing()
+                : m.library_consolidation_refresh_failed()}
+            </p>
+          ) : null}
+          <LabelShelfPage
+            management={move}
+            page={shown}
+            locale={locale}
+            display={display}
+            currentCursor={source.cursor}
+            retryHref={currentHref}
+            windowLinks={windowLinks}
+            {...(presentation ? { presentation } : {})}
+            isCurrent={isCurrent}
+            canUnassign={canUnassign}
+          />
+        </>
+      )}
     </ConsolidationWorkspace>
   );
 }

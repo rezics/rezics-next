@@ -360,7 +360,7 @@ export const UnconfirmedChange: Story = {
     await expect(view.getByRole('textbox', { name: m.library_label_name() })).toHaveValue(
       '読み返したい本 · Books to revisit · '.repeat(3),
     );
-    await expect(view.getByRole('button', { name: m.library_label_create() })).toBeEnabled();
+    await expect(view.getByRole('button', { name: m.subject_view_retry() })).toBeEnabled();
     await view.findByText(m.library_labels_page_empty());
   },
 };
@@ -603,12 +603,13 @@ export const DirectoryToMembers: Story = {
     await expect(label).toHaveAttribute('href', `/${getLocale()}/library?label=01a17a3b-6ef3-71cc-80d0-f4ccb5814bbf`);
     await userEvent.click(label);
     await view.findByRole('heading', { level: 1, name: 'Winter reads' });
-    await expect(await view.findByText('The Left Hand of Darkness')).toBeVisible();
+    await expect(await view.findByRole('link', { name: 'The Left Hand of Darkness' })).toBeVisible();
     await expect(view.getByText(m.library_labels_member_page_count({ count: 3 }))).toBeVisible();
     const detail = context.canvasElement.querySelector('[data-label-detail-navigation]')!;
     await userEvent.click(within(detail as HTMLElement).getByRole('link', { name: m.library_labels_heading() }));
     await labelsReady(context);
     await expect(view.getByRole('link', { name: 'Family read-alouds' })).toBeVisible();
+    await waitFor(() => expect(view.getByRole('link', { name: 'Winter reads' })).toHaveFocus());
   },
 };
 
