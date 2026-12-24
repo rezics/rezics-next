@@ -16,7 +16,7 @@ export function viewHref(value: OverviewValue, view: string, property?: string):
   if (
     value.agentBase !== undefined &&
     property === undefined &&
-    (view === 'posts' || view === 'reviews' || view === 'collections')
+    (view === 'discussion' || view === 'posts' || view === 'reviews' || view === 'collections')
   )
     return `${value.agentBase}/${view}`;
   const href = value.subject

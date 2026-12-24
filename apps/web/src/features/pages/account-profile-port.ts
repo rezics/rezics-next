@@ -27,6 +27,7 @@ export type ContributionWindowOwner = {
   view: ContributionWindowView;
   locale: string;
   published: boolean;
+  oldest?: boolean;
 };
 export type ContributionWindowAction = 'next' | 'previous' | 'first' | 'retry';
 export type ContributionWindowOutcome = 'admitted' | 'failed' | 'pending';
@@ -112,6 +113,7 @@ export type AccountProfilePort = {
   useContributionRoute: () => boolean;
   retireContributionWindow: () => void;
   CollectionControls: ComponentType<CollectionControlsInput>;
+  ContributionOrder?: ComponentType<{ locale: string }>;
   ContributionControls: ComponentType<ContributionControlsInput>;
   ContributionList: ComponentType<ContributionListInput>;
   ContributionSearch?: ComponentType<ContributionSearchInput>;

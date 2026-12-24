@@ -12,7 +12,7 @@ import type { SubjectPageData } from '../../features/pages/page-model';
 import { CollectionWindowsContext, CollectionWindowControls, useCollectionWindows } from './collection-windows/host';
 import { ContributionActionsHost, useContributionActionsPageScope } from './contribution-actions/host';
 import { contributionActionsWire } from './contribution-actions/actions';
-import { ContributionWindowControls } from './contribution-windows/controls';
+import { ContributionWindowControls, ContributionOrder } from './contribution-windows/controls';
 import { useContributionWindowRoute } from './contribution-windows/route';
 import { retireContributionWindow } from './contribution-windows/state';
 import { ProfileActivitySearch } from './activity-search/view';
@@ -35,6 +35,7 @@ export function bindAccountProfilePage(
       if (typeof window !== 'undefined') retireContributionWindow(window);
     },
     CollectionControls: CollectionWindowControls,
+    ContributionOrder,
     ContributionControls: ContributionWindowControls,
     ContributionList: bindContributionList(actions),
     ContributionSearch: ProfileActivitySearch,

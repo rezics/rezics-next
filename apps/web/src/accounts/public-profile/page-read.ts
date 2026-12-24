@@ -16,15 +16,18 @@ import { plannedAccountProfileSource } from '../../features/pages/account-profil
 import { subjectTabs } from '../../features/pages/views';
 import { readPageAuthors } from '../../identity/read';
 import { keepSearch } from '../../subject/subject-href';
+import { profileActivityAddress } from './activity-search/model';
 import { readPublicRealms } from './read';
 import { OPERATOR_READ_MS, publicAccountRead } from './request';
 
 export type AccountView = View | 'realms';
 
 /** A different account view starts a different list; other query selections keep their original bytes. */
-function overviewFallback(locale: string, handle: string, search = ''): string {
+function overviewFallback(locale: string, handle: string, view: AccountView, search = ''): string {
   const href = agentPath(locale, handle);
-  if (!search) return href;
+  const removed = ['cursor', 'viewUnavailable'];
+  if (view === 'posts' || view === 'discussion') removed.push('activity', 'searchCursor', 'q');
+  if (view === 'posts' || view === 'discussion' || view === 'reviews') removed.push('order');
   const fragmentAt = search.indexOf('#');
   const query = fragmentAt < 0 ? search : search.slice(0, fragmentAt);
   const fragment = fragmentAt < 0 ? '' : search.slice(fragmentAt);
@@ -33,8 +36,9 @@ function overviewFallback(locale: string, handle: string, search = ''): string {
   for (const parameter of parameters) {
     // Decode names as URL query parameters, including escaped names and duplicate cursors.
     // Keep retained parameters verbatim so unrelated selections are not normalized.
-    if (!new URLSearchParams(parameter).has('cursor')) retained.push(parameter);
+    if (parameter && !removed.some((key) => new URLSearchParams(parameter).has(key))) retained.push(parameter);
   }
+  retained.push('viewUnavailable=1');
   return keepSearch(href, retained.join('&'), fragment);
 }
 
@@ -90,7 +94,7 @@ export async function loadPublicAccountJourney(
       if (view && overview?.kind === 'page')
         return {
           kind: 'redirect' as const,
-          redirectTo: overviewFallback(locale, overview.page.account.handle, search),
+          redirectTo: overviewFallback(locale, overview.page.account.handle, view, search),
         };
       return { kind: 'missing' as const };
     }
@@ -107,13 +111,13 @@ export async function loadPublicAccountJourney(
     )
       return {
         kind: 'redirect' as const,
-        redirectTo: overviewFallback(locale, shown.page.account.handle, search),
+        redirectTo: overviewFallback(locale, shown.page.account.handle, view, search),
       };
     // An absent/malformed public projection cannot opt into membership publication.
     if (view === 'realms' && !profile?.publicViews.realms)
       return {
         kind: 'redirect' as const,
-        redirectTo: overviewFallback(locale, shown.page.account.handle, search),
+        redirectTo: overviewFallback(locale, shown.page.account.handle, view, search),
       };
     const operatorId = profile?.operatorId;
     const identities = operatorId
@@ -137,9 +141,14 @@ export async function loadPublicAccountJourney(
       identity && identity.state !== 'deleted' && 'handle' in identity && (operatorHandle || displayName)
         ? { id: identity.id, handle: operatorHandle, displayName }
         : undefined;
+    const searching = (view === 'posts' || view === 'discussion') && profileActivityAddress(view, search ?? '').active;
+    const oldest =
+      !searching &&
+      (view === 'posts' || view === 'reviews' || view === 'discussion') &&
+      new URLSearchParams(search).get('order') === 'oldest';
     const page =
-      compositionView && cursor
-        ? await publicAccountRead(client, (client) => continueAgentList(client, result.page, cursor), signal)
+      compositionView && (cursor || oldest)
+        ? await publicAccountRead(client, (client) => continueAgentList(client, result.page, cursor, oldest), signal)
         : result.page;
     signal?.throwIfAborted();
     const publicOverview = hideUnavailableOperatorIds(shown.page, shown.page.account.id);

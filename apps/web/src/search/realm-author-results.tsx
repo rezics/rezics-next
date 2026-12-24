@@ -1,3 +1,4 @@
+import { AuthorOrder } from '../accounts/public-profile/contribution-windows/controls';
 import { ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -29,7 +30,12 @@ export function RealmAuthorResults({
         {result.state === 'restart' && (
           <a
             className="mt-2 inline-flex min-h-11 items-center text-primary underline"
-            href={realmAuthorHref(locale, { realm: fields.realm, author: fields.author, kind: fields.kind })}
+            href={realmAuthorHref(locale, {
+              realm: fields.realm,
+              author: fields.author,
+              kind: fields.kind,
+              ...(fields.order ? { order: fields.order } : {}),
+            })}
           >
             {m.discovery_restart_action({}, options)}
           </a>
@@ -42,6 +48,18 @@ export function RealmAuthorResults({
       <h2 className="break-words text-xl font-semibold">
         {m.search_realm_author_results({ handle: result.handle, realm: result.realmTitle }, options)}
       </h2>
+      <AuthorOrder
+        locale={locale}
+        oldest={fields.order === 'oldest'}
+        destination={(oldest) =>
+          realmAuthorHref(locale, {
+            realm: result.realmId,
+            author: result.handle,
+            kind: fields.kind,
+            ...(oldest ? { order: 'oldest' } : {}),
+          })
+        }
+      />
       <PublicResultWindow
         locale={locale}
         state={

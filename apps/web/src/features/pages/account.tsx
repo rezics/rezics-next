@@ -15,7 +15,7 @@ import { useSession } from '../../session/query';
 import type { OverviewValue } from './overview';
 import { useOverview } from './overview-section';
 import { PublicAccountState } from '../../accounts/public-profile/view';
-import { AccountList } from './account-page-application';
+import { AccountList, useContributionIdentity } from './account-page-application';
 import { linkClass, linkColor, webUrl } from './shared';
 import { ContributionReturnRecovery, ContributionRow } from '../../accounts/public-profile/contributions/row';
 import { subjectHref } from '../../subject/load-subject';
@@ -150,6 +150,7 @@ export function accountSchemaType(profile: { kind: string; automated?: boolean }
  */
 export function AccountIdentity(props: Record<string, unknown>) {
   const state = useOverview(props.id);
+  const compact = useContributionIdentity();
   const linksHeadingId = useId();
   if (!state?.section?.ok || state.section.read.kind !== 'account') return null;
   const { value } = state;
@@ -181,16 +182,28 @@ export function AccountIdentity(props: Record<string, unknown>) {
     <div data-slot="agent-profile-card" className="min-w-0">
       <div
         data-slot="agent-header"
-        className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-6"
+        className={
+          compact
+            ? 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1'
+            : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-6'
+        }
       >
-        <div className="sm:row-span-2">
-          <div className="sm:hidden">{avatar('sm')}</div>
-          <div className="hidden w-40 sm:block">{avatar('md')}</div>
-        </div>
+        {compact ? (
+          <div className="row-span-2">{avatar('sm')}</div>
+        ) : (
+          <div className="sm:row-span-2">
+            <div className="sm:hidden">{avatar('sm')}</div>
+            <div className="hidden w-40 sm:block">{avatar('md')}</div>
+          </div>
+        )}
         <header className="min-w-0 flex-1 space-y-2 in-data-[density=compact]:space-y-1.5">
-          <h1 className="min-w-0 font-sans text-3xl font-semibold tracking-tight wrap-anywhere text-balance sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl">
-            {name}
-          </h1>
+          {compact ? (
+            <p className="text-lg font-semibold wrap-anywhere">{name}</p>
+          ) : (
+            <h1 className="min-w-0 font-sans text-3xl font-semibold tracking-tight wrap-anywhere text-balance sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl">
+              {name}
+            </h1>
+          )}
           {((handle && name !== handle) || profile.kind === 'organization') && (
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm wrap-anywhere text-muted-foreground">
               {handle && name !== handle && <bdi data-slot="agent-handle">{handle}</bdi>}
@@ -200,8 +213,18 @@ export function AccountIdentity(props: Record<string, unknown>) {
             </p>
           )}
         </header>
-        <div data-slot="agent-description" className="col-span-full grid min-w-0 gap-3 wrap-anywhere sm:col-span-1 sm:col-start-2">
-          <div data-slot="agent-secondary" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden">
+        <div
+          data-slot="agent-description"
+          className={
+            compact
+              ? 'col-start-2 grid min-w-0 gap-1 wrap-anywhere'
+              : 'col-span-full grid min-w-0 gap-3 wrap-anywhere sm:col-span-1 sm:col-start-2'
+          }
+        >
+          <div
+            data-slot="agent-secondary"
+            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden"
+          >
             {profile.verified && profile.subject && (
               <p className="inline-flex min-w-0 items-center gap-1.5 font-medium" data-slot="agent-verified">
                 <BadgeCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
@@ -232,10 +255,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
               </p>
             )}
           </div>
-          <div
-            data-slot="agent-actions"
-            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
-          >
+          <div data-slot="agent-actions" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
             {value.subject && profile.handle ? (
               <AccountFollow
                 targetId={value.subject}
@@ -246,12 +266,12 @@ export function AccountIdentity(props: Record<string, unknown>) {
             {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
           </div>
           <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
-          {profile.bio && (
+          {!compact && profile.bio && (
             <p data-slot="agent-bio" className="max-w-prose leading-7 text-pretty whitespace-pre-line">
               {profile.bio}
             </p>
           )}
-          {links.length > 0 && (
+          {!compact && links.length > 0 && (
             <section data-slot="agent-links" aria-labelledby={linksHeadingId} className="min-w-0">
               <h2 id={linksHeadingId} className="sr-only">
                 {m.agent_links({}, options)}

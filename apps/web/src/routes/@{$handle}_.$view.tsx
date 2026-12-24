@@ -57,6 +57,7 @@ type AccountViewSearch = {
   cursor?: string;
   q?: string | string[];
   activity?: string | string[];
+  order?: 'oldest';
   searchCursor?: string | string[];
 };
 
@@ -73,13 +74,14 @@ function accountViewCursor(view: string, search: string, cursor: string | undefi
 }
 
 export const Route = createFileRoute('/@{$handle}_/$view')({
-  staticData: { publicCache: true, readingWindowSearch: /^(cursor|q|activity|searchCursor)$/ },
+  staticData: { publicCache: true, readingWindowSearch: /^(cursor|order|q|activity|searchCursor)$/ },
   gcTime: 0,
   // Collections retains its visit above cursor-keyed pages; Realms owns its separate remount host.
   remountDeps: ({ params, search }) =>
     params.view === 'collections' ? null : params.view === 'realms' ? search.cursor : undefined,
   shouldReload: ({ params }) => (params.view === 'realms' ? true : undefined),
   validateSearch: (search: Record<string, unknown>): AccountViewSearch => ({
+    ...(search.order === 'oldest' ? { order: 'oldest' as const } : {}),
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
     ...Object.fromEntries(
       (['q', 'activity', 'searchCursor'] as const).flatMap((name) => {
@@ -89,6 +91,7 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     ),
   }),
   loaderDeps: ({ search }): AccountViewSearch => ({
+    ...(search.order ? { order: search.order } : {}),
     ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
     ...(search.q === undefined ? {} : { q: search.q }),
     ...(search.activity === undefined ? {} : { activity: search.activity }),
@@ -131,7 +134,7 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
       const target = canonicalRedirect(agentPath(locale, canonicalHandle, view), search, hash, 308);
       if (typeof window !== 'undefined' && (view === 'posts' || view === 'reviews' || view === 'discussion'))
         forwardContributionWindow({
-          owner: { accountId: canonicalAccount.id, view, locale, published: true },
+          owner: { accountId: canonicalAccount.id, view, locale, published: true, oldest: deps.order === 'oldest' },
           cursor: cursor ?? null,
           fromHref: `${location.pathname}${location.searchStr}${location.hash}`,
           toHref: target.href,
@@ -196,9 +199,9 @@ function NamedAccountViewRoute({
       : {}),
   });
   const queryIdentity = JSON.stringify(query.queryKey);
-  const withdrawal = useProfileCollectionReturn(view === 'collections' ? queryIdentity : undefined);
+  const withdrawal = useProfileCollectionReturn(queryIdentity);
   useEffect(() => {
-    if (view !== 'collections') return;
+    if (!['collections', 'discussion', 'posts', 'reviews'].includes(view)) return;
     // Cursor coordinates survive; predecessor response bodies do not become a second page cache.
     return () => {
       queryClient.removeQueries({ queryKey: JSON.parse(queryIdentity), exact: true });

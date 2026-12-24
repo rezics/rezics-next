@@ -1,5 +1,11 @@
 export type RealmAuthorKind = 'discussion' | 'review' | 'reply';
-export type RealmAuthorFields = { realm: string; author: string; kind: RealmAuthorKind; cursor?: string };
+export type RealmAuthorFields = {
+  realm: string;
+  author: string;
+  kind: RealmAuthorKind;
+  order?: 'oldest';
+  cursor?: string;
+};
 export type RealmAuthorResult =
   | { state: 'missing-author' | 'missing-realm' | 'unavailable' | 'restart' }
   | {
@@ -19,12 +25,14 @@ export function parseRealmAuthor(raw: Record<string, unknown>) {
   const kind = raw.kind ?? 'discussion';
   const cursor = raw.cursor;
   const valid =
+    (raw.order === undefined || raw.order === 'oldest') &&
     (raw.realm === undefined || (typeof raw.realm === 'string' && (!realm || handle.test(realm)))) &&
     (raw.author === undefined || (typeof raw.author === 'string' && (!author || handle.test(author)))) &&
     (kind === 'discussion' || kind === 'review' || kind === 'reply') &&
     (cursor === undefined ||
       (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 4096 && !!realm && !!author));
   const fields: RealmAuthorFields = {
+    ...(raw.order === 'oldest' ? { order: 'oldest' } : {}),
     realm: realm.slice(0, 64),
     author: author.slice(0, 64),
     kind: kind === 'reply' || kind === 'review' ? kind : 'discussion',
@@ -38,6 +46,7 @@ export function realmAuthorHref(locale: string, fields: Partial<RealmAuthorField
   if (fields.realm) query.set('realm', fields.realm);
   if (fields.author) query.set('author', fields.author);
   if (fields.kind && fields.kind !== 'discussion') query.set('kind', fields.kind);
+  if (fields.order) query.set('order', fields.order);
   if (fields.cursor) query.set('cursor', fields.cursor);
   return `/${encodeURIComponent(locale)}/search/realm-author${query.size ? `?${query}` : ''}`;
 }

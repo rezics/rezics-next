@@ -14,6 +14,7 @@ export const readRealmAuthor = createServerFn({ method: 'GET' })
       realm: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
       author: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
       kind: v.picklist(['reply', 'review', 'discussion']),
+      order: v.exactOptional(v.literal('oldest')),
       cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     }),
   )

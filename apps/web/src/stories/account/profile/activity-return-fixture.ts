@@ -9,13 +9,14 @@ import recordedThread from '../../../kernel/recorded/thread.json';
 import type { ReadingPage } from '../../../threads/thread-page';
 import { contributionPage, profilePage } from './fixtures';
 
-const first = recordedProfile.reads.r11.body.posts[0]!;
-const later = recordedProfile.reads.r11.body.posts[1]!;
-const survivor = recordedProfile.reads.r11.body.posts[2]!;
+const recorded = recordedProfile.reads.r11.body.posts;
+const first = recorded[2]!;
+const later = recorded[1]!;
+const survivor = recorded[0]!;
 const account = recordedProfile.reads.r1.body.accounts[0]!;
 
 export const activityReturnProfile = { name: account.displayName, handle: account.handle };
-export const activityReturnFirstTitle = first.thread.title!;
+export const activityReturnFirstTitle = first.thread.title;
 export const activityReturnPost = {
   id: later.id,
   threadId: later.threadId,
@@ -50,7 +51,7 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' = '
     placeId: PAGE_GLOBAL_CONTEXT,
     visibility: 'published',
     availability: 'available',
-    createdAt: first.createdAt,
+    createdAt: survivor.createdAt,
     id: activityReturnPost.threadId,
     title: activityReturnPost.title,
     authorId: account.id,
@@ -59,7 +60,7 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' = '
       ...recordedThread.thread.firstPost,
       visibility: 'published',
       availability: 'available',
-      createdAt: first.createdAt,
+      createdAt: survivor.createdAt,
       revisedAt: null,
       body: fromPlainText('Where did you read this week’s chapters?', 'text'),
       threadId: activityReturnPost.threadId,
@@ -117,6 +118,13 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' = '
     }
     if (request.method === 'GET') {
       if (pathname === feedPath) {
+        if (searchParams.get('order') === 'oldest') {
+          const cursor = searchParams.get('cursor');
+          if (!cursor) return Response.json({ posts: [survivor], next: 'oldest/next' });
+          if (cursor === 'oldest/next')
+            return Response.json({ posts: withdrawn ? [first] : [later, first], next: null });
+          return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+        }
         if (searchParams.get('cursor') !== activityReturnCursor || searchParams.get('limit') !== '20')
           return Response.json({ code: 'invalid_cursor' }, { status: 400 });
         const hold = withheld;

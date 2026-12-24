@@ -31,7 +31,7 @@ import {
 } from './author-item-context.ts';
 
 export type AuthorThreadKind = 'discussion' | 'review';
-export type AuthorPageInput = { cursor?: string; limit?: number; realmId?: string };
+export type AuthorPageInput = { order?: 'oldest' | 'newest'; cursor?: string; limit?: number; realmId?: string };
 export type AuthorThreadPageInput = AuthorPageInput & { kind?: AuthorThreadKind };
 export type AuthorPostEntry = Extract<ItemView, { availability: 'available' }> & {
   thread: { id: string; title: string | null };
@@ -55,6 +55,7 @@ function binding(
   list: List,
   kind: AuthorThreadKind | null,
   actor: Actor,
+  order: string,
   realmId?: string,
 ): CursorBinding {
   return {
@@ -64,6 +65,7 @@ function binding(
       ...(realmId !== undefined ? { realmId } : {}),
       list,
       kind,
+      order,
       viewer: actor.kind === 'account' ? actor.accountId : null,
     },
   };
@@ -104,7 +106,15 @@ async function candidates(
       }
     }
     return {
-      candidates: await readAuthorItemCandidates(client, { route, accountId, list, kind, after, limit }),
+      candidates: await readAuthorItemCandidates(client, {
+        route,
+        accountId,
+        list,
+        kind,
+        after,
+        limit,
+        order: input.order ?? 'newest',
+      }),
       anchor: { partition, epoch: partition.epoch, position: partition.position },
     };
   });
@@ -128,7 +138,7 @@ async function listAuthorItems(
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_LIMIT) throw new RangeError('Page limit must be 1 to 20');
   const now = dependencies.cursorNow();
   if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
-  const scope = binding(accountId, list, kind, context.actor, input.realmId);
+  const scope = binding(accountId, list, kind, context.actor, input.order ?? 'newest', input.realmId);
   const realmCheck =
     input.realmId === undefined
       ? null
@@ -253,6 +263,7 @@ async function listAuthorItems(
             selected,
             final,
             now,
+            input.order,
           ),
         }
       : {}),
@@ -269,6 +280,7 @@ export async function listAuthorThreads(
   const pageContext: ReadContext = { actor: context.actor, deadline: context.deadline };
   const { cursor, limit, kind: requestedKind } = input;
   const pageInput: AuthorPageInput = {
+    ...(input.order ? { order: input.order } : {}),
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit }),
     ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
@@ -294,6 +306,7 @@ export async function listAuthorPosts(
   const pageContext: ReadContext = { actor: context.actor, deadline: context.deadline };
   const { cursor, limit } = input;
   const pageInput: AuthorPageInput = {
+    ...(input.order ? { order: input.order } : {}),
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit }),
     ...(input.realmId === undefined ? {} : { realmId: input.realmId }),

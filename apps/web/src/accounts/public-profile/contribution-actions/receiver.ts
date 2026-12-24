@@ -34,6 +34,7 @@ export function contributionActionsInput(
     !isView(view) ||
     !admittedCursor(cursor) ||
     !record(selection) ||
+    (selection.order !== undefined && selection.order !== 'oldest') ||
     typeof selection.proof !== 'string' ||
     !selection.proof.length ||
     selection.proof.length > 4096 ||
@@ -76,7 +77,14 @@ export function contributionActionsInput(
       );
     } else return;
   }
-  return Object.freeze({ accountId, view, cursor, proof: selection.proof, references: Object.freeze(references) });
+  return Object.freeze({
+    accountId,
+    view,
+    cursor,
+    ...(selection.order === 'oldest' ? { order: 'oldest' as const } : {}),
+    proof: selection.proof,
+    references: Object.freeze(references),
+  });
 }
 
 /** The server boundary receives the browser's whole selection request as untrusted data. */

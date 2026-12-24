@@ -298,6 +298,12 @@ reporter history requirements, independent IDs and opaque return operands.
 
 ## Public author contribution context
 
+Author posts and threads use creation time, independent of edits, publication and subsequent replies.
+The default `order=newest` reads creation time descending and item UUID ascending. `order=oldest` reverses
+both seeks and both comparison directions, including equal timestamps. The frontier stays at the last
+scanned candidate. Both the encrypted continuation and anonymous selection bind the order. An oldest-first
+selection carries `order=oldest` into the private advice request even on the first page.
+
 The author posts and threads reads accept an optional exact `realmId`. Both the opening read and final disclosure
 require admission to that Realm. Each candidate uses its native thread’s current board and parent Realm. The
 continuation binds the Realm alongside the author, reader and contribution kind. A bounded page can contain no
