@@ -1439,12 +1439,14 @@ function StatementEditorLive({
   review,
   lifecycle,
   onLifecycleClear,
+  sourceReturn,
 }: {
   initial: EditorRead;
   locale: string;
   transport: EditorTransport;
   review: (session: string | undefined) => CandidateTransport;
   lifecycle?: ContributionTransport;
+  sourceReturn?: ReactNode;
   onLifecycleClear?: () => void | Promise<void>;
 }) {
   const mount = useEditorLifetime();
@@ -1456,7 +1458,8 @@ function StatementEditorLive({
   const [failure, setFailure] = useState<Extract<ProposalResult, { ok: false }> | null>(null);
   const [result, setResult] = useState<Extract<ProposalResult, { ok: true }> | null>(null);
   const [busy, setBusy] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [receiptVisible, setReceiptVisible] = useState(false);
+  const [reviewTrigger, setReviewTrigger] = useState<HTMLButtonElement | null>(null);
   const [submitted, setSubmitted] = useState<{ address: ContributionAddress; href?: string }>();
   const [cleared, setCleared] = useState(false);
   const pending = useRef<ProposalCommand | null>(null);
@@ -1511,6 +1514,17 @@ function StatementEditorLive({
         ? presentStatementViolations(failure?.errors ?? [], draft, current.release, locale, feedbackId)
         : [],
   };
+  const proposalSummary = current && draft && !cleared && (
+    <div className="min-w-0 space-y-1 wrap-anywhere">
+      <p className="text-sm text-muted-foreground">
+        <bdi>{label || m.subject_value_unlabelled({}, o)}</bdi> ·{' '}
+        {pageText(definition?.labels, locale).text || draft.property.id}
+      </p>
+      <div className="font-semibold">
+        <PartValue part={draft} read={current} locale={locale} />
+      </div>
+    </div>
+  );
   const dirty = !result && statementDraftChanged(baseline, draft);
   const guideReturn =
     href && draft
@@ -1647,6 +1661,7 @@ function StatementEditorLive({
       {busy && <p role="status">{m.correction_saving({}, o)}</p>}
       {result ? (
         <section className={reviewControlsClassName}>
+          {(lifecycle ? receiptVisible : inspectionAvailability === 'allowed') && proposalSummary}
           {!cleared && <p role="status">{m.correction_proposed({}, o)}</p>}
           <div className="flex flex-wrap gap-3">
             {!cleared &&
@@ -1654,7 +1669,15 @@ function StatementEditorLive({
                 <Button
                   className={actionClassName}
                   type="button"
-                  onClick={() => lifetime.active() && setReviewing(true)}
+                  onClick={(event) => {
+                    if (!lifetime.active()) return;
+                    if (reviewTrigger) {
+                      event.currentTarget.closest('section')?.querySelector<HTMLElement>('#candidate-review')?.focus();
+                      return;
+                    }
+                    event.currentTarget.focus({ preventScroll: true });
+                    setReviewTrigger(event.currentTarget);
+                  }}
                 >
                   {m.correction_review({}, o)}
                 </Button>
@@ -1665,6 +1688,7 @@ function StatementEditorLive({
                     : m.candidate_actions_unavailable({}, o)}
                 </p>
               ))}
+            {sourceReturn}
             {submitted?.href && (
               <a className={buttonVariants({ variant: 'outline', className: actionClassName })} href={submitted.href}>
                 {m.candidate_view_public({}, o)}
@@ -1677,10 +1701,11 @@ function StatementEditorLive({
               address={submitted.address}
               locale={locale}
               transport={lifecycle}
+              onVisibilityChange={setReceiptVisible}
               onClear={async () => {
                 if (!lifetime.active()) return;
                 setCleared(true);
-                setReviewing(false);
+                setReviewTrigger(null);
                 setDraft(null);
                 setRead({ ok: false, reason: 'unavailable' });
                 setFailure(null);
@@ -1690,12 +1715,17 @@ function StatementEditorLive({
               }}
             />
           )}
-          {!cleared && reviewing && draft && subject && (
+          {!cleared && reviewTrigger && draft && subject && (
             <CandidateReview
               id={subject.id}
               locale={locale}
               initialProperty={draft.property.id}
               exactCandidate={result.candidate}
+              reviewTrigger={reviewTrigger}
+              onClose={() => {
+                setReviewTrigger(null);
+                reviewTrigger.focus();
+              }}
               transport={review(result.session)}
             />
           )}
@@ -1770,11 +1800,14 @@ function StatementEditorLive({
               </div>
             )}
             <div className="min-w-0 basis-full wrap-anywhere">
-              <p className="font-semibold">
-                <bdi>{label || m.subject_value_unlabelled({}, o)}</bdi> ·{' '}
-                {pageText(definition?.labels, locale).text || draft.property.id}
+              {proposalSummary}
+              <p className="text-sm text-muted-foreground">
+                {proposalAvailability === 'allowed'
+                  ? m.correction_intro({}, o)
+                  : proposalAvailability === 'denied'
+                    ? m.correction_denied({}, o)
+                    : m.correction_actions_unavailable({}, o)}
               </p>
-              <p className="text-sm text-muted-foreground">{m.correction_intro({}, o)}</p>
             </div>
             <Button
               className={actionClassName}
@@ -1794,11 +1827,15 @@ function StatementEditorLive({
                 {m.correction_reload({}, o)}
               </Button>
             )}
-            {href && (
-              <a className={buttonVariants({ variant: 'ghost', className: actionClassName })} href={`${href}/details`}>
-                {m.correction_back({}, o)}
-              </a>
-            )}
+            {sourceReturn ||
+              (href && (
+                <a
+                  className={buttonVariants({ variant: 'ghost', className: actionClassName })}
+                  href={`${href}/details`}
+                >
+                  {m.correction_back({}, o)}
+                </a>
+              ))}
           </FormActions>
         </form>
       ) : (
@@ -1813,11 +1850,12 @@ function StatementEditorLive({
           ) : (
             <p>{m.correction_empty({}, o)}</p>
           )}
-          {href && (
-            <a className={linkClassName} href={`${href}/details`}>
-              {m.correction_back({}, o)}
-            </a>
-          )}
+          {sourceReturn ||
+            (href && (
+              <a className={linkClassName} href={`${href}/details`}>
+                {m.correction_back({}, o)}
+              </a>
+            ))}
           <Button
             className={actionClassName}
             type="button"

@@ -312,14 +312,15 @@ function CorrectionRoute(): ReactElement {
         <p role="alert">{m.facts_public_invalid()}</p>
       </article>
     );
-  const sourceReturn = statement && returnTo === 'sources' ? (
-    <a
-      className="inline-flex ui-control items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-6"
-      href={`/${locale}/subjects/${id}/${encodeURIComponent(slug)}/sources#subject-sources-heading`}
-    >
-      {m.subject_sources()}
-    </a>
-  ) : null;
+  const sourceReturn =
+    statement && returnTo === 'sources' ? (
+      <a
+        className="inline-flex ui-control items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-6"
+        href={`/${locale}/subjects/${id}/${encodeURIComponent(slug)}/sources#subject-sources-heading`}
+      >
+        {m.subject_sources()}
+      </a>
+    ) : null;
   const title = reviewProperty ? m.candidate_review() : statement ? m.correction_title() : m.facts_title();
   if (state === 'signed-out' || state === 'unavailable') {
     const href = subjectHref({ id, label }, locale).href;
@@ -458,6 +459,18 @@ function CorrectionRoute(): ReactElement {
       {correctionReturnLink}
       {sourceReturn}
       <StatementEditor
+        sourceReturn={
+          sourceReturn && (
+            <Link
+              className="inline-flex ui-control items-center text-sm font-medium underline underline-offset-4"
+              to="/subjects/$id/$slug/sources"
+              params={{ id, slug }}
+              hash="subject-sources-heading"
+            >
+              {m.source_observation_back()}
+            </Link>
+          )
+        }
         key={visitKey}
         initial={query.data}
         locale={locale}

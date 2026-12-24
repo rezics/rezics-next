@@ -117,5 +117,5 @@ export function contributionFixture(
     change: (command: ContributionCommand) => changeContribution(client, 'Bearer fixture', command),
     read: (address) => readContributionAvailability(client, 'Bearer fixture', address),
   };
-  return { ...base, client, fetcher, calls, transport, address };
+  return { ...base, base, client, fetcher, calls, transport, address };
 }

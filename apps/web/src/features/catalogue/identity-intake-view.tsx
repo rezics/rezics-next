@@ -300,11 +300,6 @@ export function IdentityIntakePanel({
               const referenceId = `${candidateId}-reference`;
               const openActionId = `${candidateId}-open-action`;
               const newTabId = `${candidateId}-new-tab`;
-              const grain = hit.summary
-                ? hit.summary.creativeWork
-                  ? m.identity_intake_grain_work({}, options)
-                  : m.identity_intake_grain_item({}, options)
-                : m.identity_intake_grain_unavailable({}, options);
               const href = subjectHref({ id: hit.id, label: linkLabel }, locale).href;
               return (
                 <li key={hit.id} className="min-w-0 py-3 sm:py-4">
@@ -317,7 +312,8 @@ export function IdentityIntakePanel({
                         {label.value}
                       </h4>
                       <p className="break-words text-sm text-muted-foreground">
-                        {m.catalogue_create_type({}, options)}: {typeLabel} · {grain}
+                        {m.catalogue_create_type({}, options)}: {typeLabel}
+                        {hit.summary?.creativeWork && <> · {m.identity_intake_grain_work({}, options)}</>}
                       </p>
                       <p id={referenceId} className="text-xs text-muted-foreground">
                         <span className="sr-only">{m.specialist_identity_subject_id({}, options)} </span>
@@ -382,7 +378,13 @@ export function IdentityIntakePanel({
       />
       <div className="flex min-w-0 flex-wrap gap-2">
         {!confirmed && continueWithResults && intentKey ? (
-          <Button className="ui-control" type="button" disabled={disabled} onClick={() => onContinue(intentKey, false)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant={page?.results.length ? 'outline' : 'default'}
+            disabled={disabled}
+            onClick={() => onContinue(intentKey, false)}
+          >
             {m.identity_intake_continue({}, options)}
           </Button>
         ) : null}

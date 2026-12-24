@@ -95,6 +95,8 @@ function CandidateReviewLive({
   lifecycle,
   onRepair,
   entryRef,
+  reviewTrigger,
+  onClose,
   initialProperty,
   exactCandidate,
   context,
@@ -113,6 +115,8 @@ function CandidateReviewLive({
   lifecycle?: CandidateLifecycle;
   onRepair?: CandidateRepair | undefined;
   entryRef?: Ref<HTMLButtonElement> | undefined;
+  reviewTrigger?: HTMLButtonElement;
+  onClose?: () => void;
   initialProperty?: string | undefined;
   exactCandidate?: string;
   context?: string;
@@ -145,6 +149,7 @@ function CandidateReviewLive({
   const overviewId = useId();
   const comparison = useRef<HTMLDivElement>(null);
   const lastReviewButton = useRef<HTMLButtonElement>(null);
+  const reviewRegion = useRef<HTMLElement>(null);
   const reviewFocus = useRef<'comparison' | 'list' | null>(null);
   const confirmationRegion = useRef<HTMLElement>(null);
   const confirmationTrigger = useRef<HTMLButtonElement | null>(null);
@@ -620,6 +625,23 @@ function CandidateReviewLive({
       ? m.rwreviewevidence_target({ number: String(position + 1) }, options)
       : null;
 
+  // Enter an explicitly opened receipt review immediately, then follow its exact
+  // comparison only while the reader has stayed at the loading region.
+  useEffect(() => {
+    if (!reviewTrigger || !work.live()) return;
+    const region = reviewRegion.current;
+    if (!region) return;
+    if (candidate) {
+      if (document.activeElement !== region) return;
+      const heading = comparison.current?.querySelector('h3');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'start' });
+    } else if (document.activeElement === reviewTrigger) {
+      region.focus({ preventScroll: true });
+      region.scrollIntoView?.({ block: 'start' });
+    }
+  }, [candidate, reviewTrigger, work]);
+
   function compare(item: Candidate) {
     if (!work.live() || locked || running.current || item.retracted !== null) return;
     reviewFocus.current = 'comparison';
@@ -750,8 +772,10 @@ function CandidateReviewLive({
   return (
     <section
       id="candidate-review"
+      ref={reviewRegion}
+      tabIndex={reviewTrigger ? -1 : undefined}
       aria-label={m.candidate_title({}, options)}
-      className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
+      className="min-w-0 scroll-mt-24 space-y-4 [overflow-wrap:anywhere] [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
     >
       <div className="space-y-1">
         <ContentItemHeading level={2} className="text-xl font-semibold">
@@ -1400,6 +1424,7 @@ function CandidateReviewLive({
             disabled={locked}
             onClick={() => {
               if (!work.live()) return;
+              onClose?.();
               setOpened(false);
               setRead(undefined);
               setComparisonId(null);
