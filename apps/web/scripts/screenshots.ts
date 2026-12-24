@@ -1,5 +1,6 @@
-import { stat } from 'node:fs/promises';
-import { mkdir } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { mkdir, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { privacyContactRoute, staticPrivacyContact } from '../.storybook/privacy-contact-preview.ts';
@@ -895,6 +896,7 @@ async function captureOne(
   out: string,
   signal?: AbortSignal,
   record?: (entry: CaptureEvidence) => void,
+  live = false,
 ): Promise<string> {
   const wait = <T>(operation: Promise<T>) => waitForRetirement(operation, signal);
   const clip = (value: string) => (value.length <= 1_000 ? value : `${value.slice(0, 1_000)}…`);
@@ -933,7 +935,8 @@ async function captureOne(
   try {
     await wait(navigateStory(page, job.id, url, undefined, signal));
     navigated = true;
-    const outcome = await wait(settle(page, job.id, errors()));
+    // The dev server still imports the route graph during Storybook's preparing phase.
+    const outcome = await wait(settle(page, job.id, errors(), live ? { timeout: 120_000 } : undefined));
     evidence.outcome = outcome;
     // Page route stories render their router asynchronously after Storybook finishes the story render.
     if (job.id.startsWith('pages-')) {
@@ -956,6 +959,7 @@ async function captureOne(
     ) {
       throw new Error(`Story ${job.id} render outcome changed before capture. ${latest?.errors.join(' | ') ?? ''}`);
     }
+    if (live && errors().length) throw new Error(`Story ${job.id} reported browser errors: ${errors().join(' | ')}`);
     const file = join(out, screenshotFilename(job));
     if (job.viewport || record) {
       const actual = await wait(page.evaluate(measureStoryViewport));
@@ -1074,6 +1078,7 @@ async function capture(
   out: string,
   progress: ProgressReporter,
   lifetime: CaptureLifetime,
+  live: boolean,
   record?: (entry: CaptureEvidence) => void,
 ): Promise<CaptureResult> {
   let completed = 0;
@@ -1087,7 +1092,7 @@ async function capture(
     let primary: unknown;
     try {
       const contexts = await Promise.all(
-        Array.from({ length: Math.min(captureLimit, widthJobs.length) }, (_, worker) =>
+        Array.from({ length: Math.min(live ? 1 : captureLimit, widthJobs.length) }, (_, worker) =>
           scope.acquire(
             `context ${worker + 1} at ${width}px`,
             () =>
@@ -1115,7 +1120,7 @@ async function capture(
         async (job, worker) => {
           const file = await scope.acquire(
             `capture job ${job.id} ${job.locale} ${job.theme} at ${width}px`,
-            () => captureOne(pages[worker]!, origin, job, out, lifetime.signal.signal, record),
+            () => captureOne(pages[worker]!, origin, job, out, lifetime.signal.signal, record, live),
             () => undefined,
           );
           completed += 1;
@@ -1308,6 +1313,7 @@ export async function runCaptureLifecycle(options: Options, runtime: ScreenshotR
         options.out,
         progress,
         lifetime,
+        Boolean(options.origin),
         options.receipt ? (entry) => evidence.push(entry) : undefined,
       );
     }
@@ -1371,7 +1377,31 @@ export async function runCaptureLifecycle(options: Options, runtime: ScreenshotR
 }
 
 async function captureScreenshots(options: Options): Promise<number> {
-  return runCaptureLifecycle(options, productionRuntime);
+  if (!options.origin) return runCaptureLifecycle(options, productionRuntime);
+
+  // Linux abstract sockets are shared across worktrees and released even on SIGKILL.
+  // Only admission is shared. Each command reads the live index and owns a fresh browser.
+  const address = `\0rezics-storybook-${new URL(options.origin).port}`;
+  const deadline = Date.now() + 480_000;
+  let waiting = false;
+  for (;;) {
+    const lock = createServer((socket) => socket.destroy());
+    try {
+      await once(lock.listen(address), 'listening');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+      if (Date.now() >= deadline) throw new Error(`Timed out waiting for capture at ${options.origin}.`);
+      if (!waiting) process.stderr.write(`Waiting for another capture at ${options.origin}.\n`);
+      waiting = true;
+      await Bun.sleep(500);
+      continue;
+    }
+    try {
+      return await runCaptureLifecycle(options, productionRuntime);
+    } finally {
+      lock.close();
+    }
+  }
 }
 
 /** Operator captures stay local; worker captures retain workspace output and placement rules. */
