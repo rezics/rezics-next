@@ -1,3 +1,4 @@
+import { QUESTION } from '../../../ratings/question-ids';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
   createMemoryHistory,
@@ -92,6 +93,9 @@ function entry(
 function fixture(mode: Mode): OwnVotesPage {
   const editableA = entry(targetA, questionA);
   if (mode === 'rich') {
+    const standard = entry(targetA, QUESTION);
+    standard.question = { ...standard.question, label: 'Overall rating', scale: { min: 0, max: 20, displayStep: 1 } };
+    standard.own = { ...standard.own, units: 17 };
     const translation = entry(targetA, questionB);
     translation.question = {
       ...translation.question,
@@ -117,7 +121,7 @@ function fixture(mode: Mode): OwnVotesPage {
     retired.own = { ...retired.own, units: 3 };
     return {
       viewer: { accountId: subjectId },
-      votes: [editableA, readOnly, translation, retired],
+      votes: [standard, readOnly, translation, retired],
       next: 'sealed-continuation',
     };
   }
@@ -332,16 +336,17 @@ export const KeyboardCorrection: StoryType = {
     await userEvent.keyboard('{Enter}');
     const field = canvas.getByRole('spinbutton');
     await expect(field).toHaveFocus();
-    await expect(field).toHaveAttribute('step', '2');
+    await expect(field).toHaveValue(8.5);
+    await expect(field).toHaveAttribute('step', '0.5');
     await userEvent.clear(field);
-    await userEvent.keyboard('3{Enter}');
+    await userEvent.keyboard('7.25{Enter}');
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(canvas.getByRole('button', { name: m.library_my_ratings_save() })).toBeDisabled();
     await userEvent.clear(field);
-    await userEvent.keyboard('2{Enter}');
+    await userEvent.keyboard('7.5{Enter}');
     await expect(await canvas.findByText(m.library_my_ratings_saved())).toBeVisible();
     const rows = canvasElement.querySelectorAll('[data-own-vote-pair]');
-    await expect(rows[0]).toHaveTextContent('2 / 20');
+    await expect(rows[0]).toHaveTextContent(new Intl.NumberFormat(getLocale()).format(7.5) + ' / 10');
     await expect(rows[2]).toHaveTextContent('4 / 4');
   },
 };

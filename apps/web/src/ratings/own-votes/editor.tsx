@@ -1,3 +1,4 @@
+import { voteDisplayScale } from '../question-contract';
 import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { RecordAudienceField, type RecordAudience } from '../../library/record-audience';
@@ -16,7 +17,7 @@ import {
 import type { OwnVoteEntry } from './types';
 import { m } from '../../paraglide/messages.js';
 import { ownVoteReviewComparison, ownVoteScale, ownVoteSubjectLabel, ownVoteValue } from './presentation';
-import { isAdmittedVoteAction } from './intent';
+import { isAdmittedVoteAction, validOwnVoteUnits } from './intent';
 
 export type OwnVoteFeedback =
   | { kind: 'saving' | 'clearing' | 'reviewing' }
@@ -94,12 +95,8 @@ export function OwnVoteEditor({
     (!feedback || feedback.kind === 'saved' || feedback.kind === 'review-current' || feedback.kind === 'review-pending')
       ? ownVoteReviewComparison(entry, locale)
       : null;
-  const parsedDraft = draft === '' ? Number.NaN : Number(draft);
-  const validDraft =
-    Number.isSafeInteger(parsedDraft) &&
-    parsedDraft >= entry.question.scale.min &&
-    parsedDraft <= entry.question.scale.max &&
-    (parsedDraft - entry.question.scale.min) % entry.question.scale.displayStep === 0;
+  const scale = voteDisplayScale(entry.question);
+  const validDraft = draft !== '' && validOwnVoteUnits(scale.units(Number(draft)), entry.question.scale);
 
   return (
     <section
@@ -143,10 +140,10 @@ export function OwnVoteEditor({
               ref={field}
               className="w-32 max-w-full text-lg tabular-nums"
               type="number"
-              inputMode="numeric"
-              min={entry.question.scale.min}
-              max={entry.question.scale.max}
-              step={entry.question.scale.displayStep}
+              inputMode={Number.isInteger(scale.displayStep) ? 'numeric' : 'decimal'}
+              min={scale.min}
+              max={scale.max}
+              step={scale.displayStep}
               value={draft}
               disabled={locked || busy}
               aria-invalid={!validDraft}
@@ -220,9 +217,8 @@ export function OwnVoteEditor({
         <p className="mt-1 break-all" data-slot="own-vote-original-pair">
           {entry.targetId} · {entry.questionId}
         </p>
+        {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
       </ResourceDetails>
-
-      {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
 
       <AlertDialog open={confirmingClear && canClear} onOpenChange={setConfirmingClear}>
         <AlertDialogContent>

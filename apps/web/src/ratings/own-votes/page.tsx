@@ -1,3 +1,4 @@
+import { voteDisplayScale } from '../question-contract';
 import type { RecordAudience } from '../../library/record-audience';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
@@ -342,10 +343,10 @@ export function OwnVotesWorkspace({
     feedback?.kind === 'review-pending' ||
     feedback?.kind === 'review-failed' ||
     (awaitingCommand && feedback?.kind === 'review-missing');
+  const draftUnits =
+    activeEntry && draft !== '' ? voteDisplayScale(activeEntry.question).units(Number(draft)) : Number.NaN;
   const dirty =
-    !!activeEntry &&
-    editing &&
-    (draft === '' || Number(draft) !== activeEntry.own.units || draftAudience !== activeEntry.own.audience);
+    !!activeEntry && editing && (draftUnits !== activeEntry.own.units || draftAudience !== activeEntry.own.audience);
   const locked = busy || unresolved;
   const presentationCurrent = () => !retired && isCurrent();
   const selectedCurrent = () =>
@@ -479,7 +480,9 @@ export function OwnVotesWorkspace({
             removeAfterAcknowledgement(
               active,
               beforeRemoval,
-              matchesChange ? { kind: 'saved' } : { kind: 'review-current', value: readback.units },
+              matchesChange
+                ? { kind: 'saved' }
+                : { kind: 'review-current', value: voteDisplayScale(activeEntry.question).value(readback.units) },
             );
             return;
           }
@@ -489,7 +492,10 @@ export function OwnVotesWorkspace({
             setEditing(false);
             setDraft('');
           } else {
-            setFeedback({ kind: 'review-current', value: readback.units });
+            setFeedback({
+              kind: 'review-current',
+              value: voteDisplayScale(activeEntry.question).value(readback.units),
+            });
           }
           clearIntent();
           return;
@@ -559,15 +565,18 @@ export function OwnVotesWorkspace({
         // Retain the unresolved intent until its replay settles, even if the current row moved to another tab.
         if (audience && result.audience !== audience) {
           if (!wasUncertain) {
-            removeAfterAcknowledgement(active, beforeRemoval, { kind: 'review-current', value: result.units });
+            removeAfterAcknowledgement(active, beforeRemoval, {
+              kind: 'review-current',
+              value: voteDisplayScale(activeEntry.question).value(result.units),
+            });
             return;
           }
         } else replaceFromReadback(result, active);
         if (!wasUncertain) {
-          setFeedback({ kind: 'review-current', value: result.units });
+          setFeedback({ kind: 'review-current', value: voteDisplayScale(activeEntry.question).value(result.units) });
           clearIntent();
         } else {
-          setFeedback({ kind: 'review-pending', value: result.units });
+          setFeedback({ kind: 'review-pending', value: voteDisplayScale(activeEntry.question).value(result.units) });
         }
         return;
       }
@@ -588,7 +597,7 @@ export function OwnVotesWorkspace({
     !selectedPair && feedback?.kind === 'saved'
       ? m.library_my_ratings_saved()
       : !selectedPair && feedback?.kind === 'review-current'
-        ? m.library_my_ratings_review_current({ value: String(feedback.value) })
+        ? m.library_my_ratings_review_current({ value: new Intl.NumberFormat(locale).format(feedback.value) })
         : feedback?.kind === 'cleared'
           ? m.library_my_ratings_cleared()
           : feedback?.kind === 'review-missing' && !awaitingCommand
@@ -722,13 +731,13 @@ export function OwnVotesWorkspace({
                       isAdmittedVoteAction(activeEntry, activeEntry.actions, intent.method)
                     }
                     onEdit={() => {
-                      setDraft(String(activeEntry.own.units));
+                      setDraft(String(voteDisplayScale(activeEntry.question).value(activeEntry.own.units)));
                       setDraftAudience(activeEntry.own.audience);
                       setEditing(true);
                       setFeedback(null);
                     }}
                     onDraft={setDraft}
-                    onSave={() => startIntent('PUT', Number(draft))}
+                    onSave={() => startIntent('PUT', draftUnits)}
                     onCancel={() => {
                       setEditing(false);
                       setDraft('');

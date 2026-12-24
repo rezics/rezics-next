@@ -16,14 +16,25 @@ export function displayRating(units: number, scale: RatingQuestion['scale']): nu
   );
 }
 
-/** Subject pages present the Global standard scale; custom question controls retain native units. */
-export function voteDisplayNumber(locale: string, { id, scale }: Pick<RatingQuestion, 'id' | 'scale'>) {
-  const number = new Intl.NumberFormat(locale);
-  const display = (units: number) => (id === QUESTION ? displayRating(units, scale) : units);
+/** Only the standard question changes units. Custom scales, including 0–20, are literal. */
+export function voteDisplayScale({ id, scale }: Pick<RatingQuestion, 'id' | 'scale'>) {
+  if (id !== QUESTION) return { ...scale, value: (units: number) => units, units: (value: number) => value };
+  const unitsPerPoint = (scale.max - scale.min) / PUBLIC_RATING_SCALE.max;
   return {
-    value: (units: number) => number.format(display(units)),
-    min: number.format(display(scale.min)),
-    max: number.format(display(scale.max)),
-    step: number.format(display(scale.min + scale.displayStep) - display(scale.min)),
+    ...PUBLIC_RATING_SCALE,
+    displayStep: scale.displayStep / unitsPerPoint,
+    value: (units: number) => displayRating(units, scale),
+    units: (value: number) => scale.min + value * unitsPerPoint,
+  };
+}
+
+export function voteDisplayNumber(locale: string, question: Pick<RatingQuestion, 'id' | 'scale'>) {
+  const number = new Intl.NumberFormat(locale);
+  const display = voteDisplayScale(question);
+  return {
+    value: (units: number) => number.format(display.value(units)),
+    min: number.format(display.min),
+    max: number.format(display.max),
+    step: number.format(display.displayStep),
   };
 }

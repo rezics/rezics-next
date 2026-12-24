@@ -101,8 +101,8 @@ original audience and key. Reviews continue to cite only an explicitly selected 
 Decision: the human question leads distinct public, imported-source, population and own-answer regions. Public
 figures retain their published scale and suppression; each imported score keeps its source scale, count, date and
 expandable evidence. Imported failures and retries remain visible independently of publication explanations.
-The standard Subject headline and personal control map the public 0–10 score to five stars and show
-the equivalent value out of five. A numeric presentation without stars includes the scale. Their accessible names specify stars. Custom questions keep
+The standard Subject headline, personal control and Library answers display scores out of ten.
+A standard score is selectable in half-point steps. Custom questions keep
 their own units and bounds. Both preserve exact command units, including zero. Readback after an uncertain
 command reports current state without confirming that intent. Exact replay remains deliberate. Population disclosure stays client-only under the current
 reader lease, with no private payload added to SSR. Library facts supply no public count or authority. Review
@@ -112,7 +112,7 @@ Decision: the shared personal rating control explains preparation, signed-out si
 answers with distinct localized text beside the personal heading. Unavailability establishes neither permission
 nor an absent vote; only an admitted answer displays zero or unrated. Both ordinary rating consumers retain
 independent public figures and question context. Keep sign-in visible on guest actions. Show saving feedback
-while a star change is provisional, then the confirmed personal value or recovery controls.
+while a score change is provisional, then the confirmed personal value or recovery controls.
 
 The [personal reader](subject-personal-reader.tsx) owns the private answer and its retry. Only an admitted
 unavailable answer from the current reader offers a retry on the work. Retry refetches that observation once,

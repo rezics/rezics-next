@@ -1,21 +1,16 @@
+import { voteDisplayNumber } from '../question-contract';
 import type { OwnVoteEntry } from './types';
 import { citationScore } from '../../threads/review-rating-display';
 import { m } from '../../paraglide/messages.js';
 
 export function ownVoteValue(entry: OwnVoteEntry, locale: string): string {
-  return `${new Intl.NumberFormat(locale).format(entry.own.units)} / ${new Intl.NumberFormat(locale).format(entry.question.scale.max)}`;
+  const display = voteDisplayNumber(locale, entry.question);
+  return `${display.value(entry.own.units)} / ${display.max}`;
 }
 
 export function ownVoteScale(entry: OwnVoteEntry, locale: string): string {
-  const number = new Intl.NumberFormat(locale);
-  return m.rating_native_scale(
-    {
-      min: number.format(entry.question.scale.min),
-      max: number.format(entry.question.scale.max),
-      step: number.format(entry.question.scale.displayStep),
-    },
-    { locale: locale as never },
-  );
+  const { min, max, step } = voteDisplayNumber(locale, entry.question);
+  return m.rating_native_scale({ min, max, step }, { locale: locale as never });
 }
 
 export function ownVoteChangedAt(entry: OwnVoteEntry, locale: string): string | null {
