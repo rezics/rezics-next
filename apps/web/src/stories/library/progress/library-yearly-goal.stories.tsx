@@ -295,10 +295,8 @@ export const AcknowledgedWithReadbackFailure: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_save() }));
     await expect(await canvas.findByText(m.library_yearly_goal_saved())).toBeInTheDocument();
     await expect(canvas.queryByText(m.library_yearly_goal_uncertain())).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_yearly_goal_refresh() }));
-    const revision1 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
-    await expect(revision1.getByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    await expect(await canvas.findByText(m.library_yearly_goal_refresh_failed())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_yearly_goal_refresh() })).toHaveFocus();
   },
 };
 

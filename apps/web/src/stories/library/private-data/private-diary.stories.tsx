@@ -99,7 +99,8 @@ export const ReadingTimeline: Story = {
     const choices = within(chooser).getAllByRole('button');
     await expect(choices).toHaveLength(2);
     await expect(choices[0]).toHaveTextContent('文庫版 · 2024');
-    await expect(choices[1]).toHaveTextContent('The listening room');
+    await expect(choices[1]).toHaveTextContent('夜の図書館');
+    await expect(choices[1]).toHaveTextContent(m.library_progress_state_active());
     await userEvent.tab();
     await expect(choices[0]).toHaveFocus();
     await userEvent.keyboard('{Enter}');
@@ -120,7 +121,10 @@ export const ReadingTimeline: Story = {
     const opening = canvasElement.querySelector<HTMLElement>('#diary-occurrence-' + diarySessionId)!;
     await waitFor(() => expect(opening).toHaveFocus());
     await userEvent.tab();
-    const toDay = within(opening.closest('li')!).getByRole('button', { name: back });
+    const row = within(opening.closest('li')!);
+    await expect(row.getByRole('button', { name: m.library_diary_review_details() })).toHaveFocus();
+    await userEvent.tab();
+    const toDay = row.getByRole('button', { name: back });
     await expect(toDay).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const sameDay = returned.closest('details')!;
@@ -137,7 +141,9 @@ export const NovemberJournal: Story = {
   name: 'History · November finish and private journal',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const occurrence = await canvas.findByRole('link', { name: m.library_diary_open_occurrence() });
+    const occurrence = await canvas.findByRole('link', {
+      name: (name) => name.includes(m.library_diary_open_occurrence()),
+    });
     const compare = canvas.getByText(m.rw_progress_compare_months(), { selector: 'summary' });
     const comparison = compare.closest('details')!;
     await expect(comparison).not.toHaveAttribute('open');
@@ -170,7 +176,9 @@ export const NovemberJournal: Story = {
     const back = canvas.getByRole('link', { name: m.library_diary_heading() });
     await expect(back).toHaveAttribute('href', expect.stringContaining('month=11'));
     await userEvent.click(back);
-    const returned = await canvas.findByRole('link', { name: m.library_diary_open_occurrence() });
+    const returned = await canvas.findByRole('link', {
+      name: (name) => name.includes(m.library_diary_open_occurrence()),
+    });
     await expect(returned).toHaveAttribute('id', 'diary-occurrence-' + diarySessionId);
     await expect(returned).toHaveFocus();
   },

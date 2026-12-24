@@ -23,7 +23,7 @@ export type PrivateDiaryReadingLoadResult =
     })
   | Exclude<PrivateDiaryLoadResult, PrivateDiaryLoad>;
 
-import { diarySearch, sameDiaryAddress, safeReturnTo, type DiaryAddress } from './address';
+import { diaryRouteSearch, diarySearch, sameDiaryAddress, safeReturnTo, type DiaryAddress } from './address';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -148,7 +148,9 @@ export function PrivateDiaryPage({
     if (visiblePage?.occurrences.some((row) => row.id === address.focus)) {
       const target = document.getElementById('diary-occurrence-' + address.focus);
       if (target) {
-        target.focus();
+        target.focus({ preventScroll: true });
+        // A link inside the viewport can still sit behind the fixed phone navigation.
+        target.scrollIntoView?.({ block: 'center' });
         focusRequest.done = true;
       }
     }
@@ -224,7 +226,7 @@ export function PrivateDiaryPage({
     void router.navigate({
       to: '/library/history',
       replace: true,
-      search: { ...target, returnTo: currentReturn },
+      search: diaryRouteSearch({ ...target, returnTo: currentReturn }),
     });
   }
 
@@ -316,7 +318,12 @@ export function PrivateDiaryPage({
           <p role="status">{m.library_diary_cancel_unavailable()}</p>
         ) : null}
         {activeReplacementRetry ? (
-          <Button className="ui-control" type="button" variant="outline" onClick={() => void retryReplacementCancellation()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={() => void retryReplacementCancellation()}
+          >
             {m.library_bulk_recovery_cancel_retry()}
           </Button>
         ) : null}
@@ -339,7 +346,7 @@ export function PrivateDiaryPage({
             if (selection.year !== undefined)
               void router.navigate({
                 to: '/library/history',
-                search: { year: selection.year, returnTo: currentReturn },
+                search: { year: selection.year.toString(), returnTo: currentReturn },
               });
           }}
         >
@@ -440,8 +447,8 @@ export function PrivateDiaryPage({
                   })}
                   to="/library/history"
                   search={{
-                    year: address.year,
-                    month: address.month,
+                    year: address.year?.toString(),
+                    month: address.month?.toString(),
                     returnTo: currentReturn,
                   }}
                 >

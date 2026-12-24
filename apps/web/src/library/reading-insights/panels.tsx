@@ -15,7 +15,7 @@ export const insightLink = buttonVariants({
 const cell = 'border-b border-border py-3 pe-2 text-start align-top tabular-nums [overflow-wrap:anywhere]';
 export function Facts({ values }: { values: readonly (readonly [string, ReactNode])[] }) {
   return (
-    <dl className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-3">
+    <dl className="grid min-w-0 grid-cols-2 items-end gap-x-5 gap-y-3">
       {values.map(([name, value]) => (
         <div key={name} className="min-w-0">
           <dt className="text-sm text-muted-foreground">{name}</dt>
@@ -123,7 +123,7 @@ function completionFacts(value: CompletionCounts) {
 export function AllTimePanel({ value }: { value: PanelValue<'allTime'> }) {
   return (
     <>
-      <div className="[&_dd]:text-xl">
+      <div className="[&_dd]:text-xl @min-[36rem]/insights:[&_dl]:grid-cols-4">
         <Facts values={completionFacts(value)} />
       </div>
       <p className="text-sm text-muted-foreground">{m.library_insights_native_only()}</p>
@@ -223,7 +223,24 @@ function ProfilePin({ value }: { value: Profile }) {
 export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
   if (value.state === 'unavailable') return <Unavailable value={value} />;
   const rows = [
-    ...value.profiles.map((row) => ({ key: JSON.stringify(row.profile), label: row.profile.profileId, ...row })),
+    ...value.profiles.map((row) => {
+      const { profileId, releaseDigest } = row.profile;
+      const peers = value.profiles.filter((other) => other !== row && other.profile.profileId === profileId);
+      let label = profileId;
+      if (peers.length) {
+        const prefix = releaseDigest.replace(/^sha256:/, '').slice(0, 8);
+        const collision = peers.some((other) => other.profile.releaseDigest.replace(/^sha256:/, '').startsWith(prefix));
+        label += collision
+          ? ' · ' +
+            releaseDigest +
+            ' · ' +
+            (row.profile.acceptingType ?? m.library_insights_unknown()) +
+            ' · ' +
+            row.profile.provenance
+          : ' · ' + prefix + '…';
+      }
+      return { key: JSON.stringify(row.profile), label, ...row };
+    }),
     { key: 'unknown', label: m.library_insights_unknown_profile(), ...value.unknown, profile: null },
     {
       key: 'remainder',
@@ -243,13 +260,13 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
         ]}
       />
       <div className="min-w-0">
-        <table className="w-full table-fixed text-sm [&_th:first-child]:w-[44%]">
+        <table className="w-full table-fixed text-sm [&_th:first-child]:w-[45%] [&_th]:align-middle [&_td]:align-middle">
           <caption className="sr-only">{m.library_insights_profiles()}</caption>
           <thead>
             <tr>
               {[
                 m.library_insights_profile_id(),
-                m.library_insights_completed(),
+                m.library_progress_state_completed(),
                 m.library_insights_within_profile(),
               ].map((label) => (
                 <th key={label} scope="col" className={cell}>
@@ -262,10 +279,13 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
             <tbody key={row.key}>
               <tr>
                 <th scope="row" className={cell}>
-                  <div className="flex items-start justify-between gap-1">
-                    <span className="min-w-0">{row.label}</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <bdi className="min-w-0">{row.label}</bdi>
                     {row.profile ? (
-                      <ResourceDetails label={`${m.library_insights_exact_details()} · ${row.label}`} className="text-sm">
+                      <ResourceDetails
+                        label={`${m.library_insights_exact_details()} · ${row.label}`}
+                        className="text-sm"
+                      >
                         <ProfilePin value={row.profile} />
                       </ResourceDetails>
                     ) : null}
@@ -332,10 +352,23 @@ function ProgressScope({
                 ? m.library_insights_current_units()
                 : m.library_insights_current_amount();
           return (
-            <li key={JSON.stringify(meaning)} className="min-w-0 space-y-2 border-t pt-3">
+            <li
+              key={JSON.stringify(meaning)}
+              className="min-w-0 space-y-2 border-t pt-3 @max-[24rem]/insights:[&>dl]:grid-cols-1"
+            >
               <h4 className="font-medium">
-                {meaning.unit} · {m.library_insights_revision({ revision: meaning.meaningRevision })}
+                <bdi>{meaning.unit}</bdi>
+                {value.groups.some((other) => other !== group && other.meaning.unit === meaning.unit) ? (
+                  <>
+                    {' '}
+                    · <bdi>{meaning.unitId}</bdi>
+                  </>
+                ) : null}
               </h4>
+              <p className="text-sm text-muted-foreground">
+                <bdi>{meaning.profilePin.profileId}</bdi> ·{' '}
+                {m.library_insights_revision({ revision: meaning.meaningRevision })}
+              </p>
               <Facts
                 values={[
                   [currentLabel, exact(group.currentValue)],

@@ -105,7 +105,7 @@ function YearlyGoalScreen({
   const [invalidTarget, setInvalidTarget] = useState(false);
   const [pending, setPending] = useState<PendingIntent>();
   const [operation, setOperation] = useState<Operation>(null);
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [acknowledged, setAcknowledged] = useState<number | null>();
   const generation = useRef(0);
   const inFlight = useRef(false);
   const unresolved = useRef<PendingIntent | undefined>(undefined);
@@ -264,7 +264,7 @@ function YearlyGoalScreen({
       unresolved.current = undefined;
       setPending(undefined);
       setMode('view');
-      setAcknowledged(true);
+      setAcknowledged(intent.command.target);
       setLoaded({ state: 'loading' });
       setOperation('refreshing');
       if (year === undefined) return;
@@ -310,7 +310,7 @@ function YearlyGoalScreen({
     });
     const intent = { command, sender: api.write.bind(api) };
     unresolved.current = intent;
-    setAcknowledged(false);
+    setAcknowledged(undefined);
     requestFocus('result');
     void send(intent);
   }
@@ -335,6 +335,7 @@ function YearlyGoalScreen({
 
   function beginEdit() {
     if (!snapshot || !live() || inFlight.current || unresolved.current) return;
+    setAcknowledged(undefined);
     setDraft(snapshot.target.state === 'set' ? String(snapshot.target.target) : '');
     setOperation(null);
     setInvalidTarget(false);
@@ -350,6 +351,7 @@ function YearlyGoalScreen({
 
   function beginClear() {
     if (!live() || inFlight.current || unresolved.current) return;
+    setAcknowledged(undefined);
     requestFocus('clear-confirm');
     setMode('clear');
   }
@@ -447,8 +449,16 @@ function YearlyGoalScreen({
           >
             <section aria-labelledby="yearly-goal-target" className="min-w-0 space-y-4">
               <h2 id="yearly-goal-target" className="text-lg font-semibold">
-                {m.library_yearly_goal_target()}
+                {m.library_yearly_goal_target()} · {year}
               </h2>
+              {acknowledged !== undefined ? (
+                <div role="status" className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
+                  <span>{acknowledged === null ? m.library_yearly_goal_cleared() : m.library_yearly_goal_saved()}</span>
+                  {acknowledged !== null && loaded.state === 'unavailable' ? (
+                    <strong className="ms-2 tabular-nums">{acknowledged}</strong>
+                  ) : null}
+                </div>
+              ) : null}
               {sessionState === 'signed-in' && loaded.state === 'loading' ? (
                 <p role="status">{m.library_yearly_goal_loading()}</p>
               ) : null}
@@ -467,7 +477,9 @@ function YearlyGoalScreen({
               (operation === null || operation === 'unavailable') ? (
                 <>
                   <p ref={resultStatusRef} role="status" tabIndex={-1} className={focusIndicator}>
-                    {m.library_yearly_goal_unavailable()}
+                    {acknowledged !== undefined
+                      ? m.library_yearly_goal_refresh_failed()
+                      : m.library_yearly_goal_unavailable()}
                   </p>
                   {api && operation === null ? (
                     <Button
@@ -568,6 +580,7 @@ function YearlyGoalScreen({
                       </form>
                     ) : mode === 'clear' ? (
                       <div className="flex flex-wrap items-center gap-3">
+                        <p className="w-full">{m.library_yearly_goal_clear_review({ year })}</p>
                         {snapshot.target.state === 'set' && snapshot.viewer.actions.clearTarget.allowed ? (
                           <Button
                             variant="outline"
@@ -621,10 +634,7 @@ function YearlyGoalScreen({
                   ) : null}
                 </>
               ) : null}
-              {busy && loaded.state !== 'loading' ? (
-                <p role="status">{m.library_yearly_goal_loading()}</p>
-              ) : null}
-              {acknowledged ? <p role="status">{m.library_yearly_goal_saved()}</p> : null}
+              {busy && loaded.state !== 'loading' ? <p role="status">{m.library_yearly_goal_loading()}</p> : null}
               {operation === 'key-conflict' ? <p role="alert">{m.library_yearly_goal_key_conflict()}</p> : null}
               {operation === 'erased' ? <p role="status">{m.library_yearly_goal_receipt_erased()}</p> : null}
               {operation === 'invalid' ? <p role="alert">{m.library_yearly_goal_invalid_target()}</p> : null}

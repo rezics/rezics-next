@@ -41,8 +41,8 @@ import {
   type JournalPatch,
 } from './occurrence-server';
 
-import { historyReturn } from './address';
-import { PrivateJournalDraftNavigation, usePrivateJournalDraftNavigation } from './draft-navigation';
+import { diaryRouteSearch, historyReturn } from './address';
+import { hasJournalDraft, PrivateJournalDraftNavigation, usePrivateJournalDraftNavigation } from './draft-navigation';
 
 type JournalBody = JournalPatch;
 type JournalCommand = {
@@ -198,7 +198,8 @@ function OccurrenceControls({
 }) {
   const router = useRouter();
   const location = useLocation();
-  const returnSearch = historyReturn(location.search.history);
+  const address = historyReturn(location.search.history);
+  const returnSearch = address && diaryRouteSearch(address);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -891,7 +892,11 @@ function OccurrenceControls({
               ) : null}
             </div>
           ) : null}
-          {journalNotice === 'saved' ? <p role="status">{m.library_journal_saved()}</p> : null}
+          {journalNotice === 'saved' ? (
+            <p role="status">
+              {m.library_journal_saved()} {hasJournalDraft(draft) ? m.library_journal_saved_with_draft() : null}
+            </p>
+          ) : null}
           {journalNotice === 'conflict' ? (
             <div className="space-y-3 rounded-md border p-3">
               <p role="alert">{m.library_occurrence_conflict()}</p>
@@ -1209,7 +1214,13 @@ function JournalFieldEditor({
           {clearLabel}
         </Button>
         {selection.kind !== 'untouched' ? (
-          <Button className="ui-control" type="button" variant="ghost" disabled={disabled} onClick={() => onChange({ kind: 'untouched' })}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => onChange({ kind: 'untouched' })}
+          >
             {m.library_journal_preserve_field()}
           </Button>
         ) : null}
@@ -1272,9 +1283,7 @@ function JournalDraftReview({
         ))}
       </dl>
       {children ? (
-        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3">
-          {children}
-        </div>
+        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3">{children}</div>
       ) : null}
     </section>
   );

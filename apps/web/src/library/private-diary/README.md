@@ -12,7 +12,12 @@ retry. If the page also failed, the page retry refreshes both reads.
 
 Direct visits return to the localized Library by default. A supplied safe caller survives period and page changes.
 On wide screens the timeline leads beside the totals. On narrow screens the period precedes the timeline.
-Each occurrence opens its recording details directly. The separate session link still requires read permission.
+Each occurrence opens its recording details directly. Its title opens the session only with read permission.
+On days with several entries the recorded UTC start time and state distinguish repeated titles.
+
+Web serializes string search values. History, Insights and Goals keep year and month as URL strings through
+route validation, navigation and return. Convert to numbers for the selected period and native reads.
+A saved target and a failed refresh appear together. Refresh reads the year without resending the change.
 
 Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
 identifiers, revisions and the private assessment. The member’s reported dates never reorder entries.

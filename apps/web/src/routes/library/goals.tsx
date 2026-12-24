@@ -12,13 +12,13 @@ export const Route = createFileRoute('/library/goals')({
     preparePrivatePage();
     await requirePrivatePageAccess(context);
   },
-  validateSearch: yearlyGoalSearch,
+  validateSearch: (search: Record<string, unknown>) => ({ year: yearlyGoalSearch(search).year?.toString() }),
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
     pageHead({ title: m.library_yearly_goal_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: function YearlyGoalRoute() {
-    const search = Route.useSearch();
+    const search = yearlyGoalSearch(Route.useSearch());
     const year = search.year === 'invalid' ? undefined : (search.year ?? new Date().getUTCFullYear());
     return <CurrentYearlyGoal year={year} />;
   },
