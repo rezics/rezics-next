@@ -1,4 +1,5 @@
 import type { FakeRoute } from '../fake-modules.ts';
+import { settingsCollection } from './collection-page-stories';
 
 const stamp = '2026-10-01T00:00:00.000Z';
 const rows = [
@@ -31,15 +32,30 @@ function ownerRequest(request: Request) {
 
 function ownerPage({ request }: { request: Request }) {
   const params = new URL(request.url).searchParams;
-  if (!ownerRequest(request) || params.get('curatorAccountId') !== 'story-viewer') return;
+  const managed = settingsCollection();
+  const ownerAccountId = managed?.curatorAccountId ?? 'story-viewer';
+  if (!ownerRequest(request) || params.get('curatorAccountId') !== ownerAccountId) return;
   // Library owns FULL directory and navigation reads, including previews with the same 20-row limit.
   if (params.get('view') === 'FULL') return;
   if (params.get('limit') !== '20' || params.has('cursor')) return { status: 400, code: 'invalid_request' };
   return {
     status: 200,
     ownerManagement: 'owner',
-    ownerAccountId: 'story-viewer',
-    collections: rows.map(record),
+    ownerAccountId,
+    collections: managed
+      ? [
+          managed,
+          {
+            id: 'dynamic-settings-liked',
+            curatorAccountId: ownerAccountId,
+            membershipKind: 'dynamic',
+            builtinKind: 'liked',
+            builtin: { kind: 'liked' },
+            visibility: 'private',
+            allowedVisibilityActions: [],
+          },
+        ]
+      : rows.map(record),
     next: null,
   };
 }

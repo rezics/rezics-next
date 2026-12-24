@@ -81,7 +81,8 @@ test('A lost Collection visibility save retains the exact attempted revision/inp
     },
     settingsAmbient,
   );
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   const original = editor.snapshot().attempt!;
   expect(original).toEqual({
     collectionId: initial.id,
@@ -91,7 +92,7 @@ test('A lost Collection visibility save retains the exact attempted revision/inp
   });
   expect(Object.isFrozen(original)).toBe(true);
   expect(editor.snapshot()).toMatchObject({ current: initial, desired: 'public', phase: 'uncertain' });
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   await editor.reload();
   expect(editor.snapshot()).toMatchObject({
     current: { revision: 9, visibility: 'unlisted' },
@@ -106,7 +107,7 @@ test('A lost Collection visibility save retains the exact attempted revision/inp
   expect(commands[0]).toBe(original);
   expect(commands[1]).toBe(original);
   expect(editor.snapshot().phase).toBe('reloading');
-  await editor.edit('private');
+  editor.edit('private');
   readback.resolve({ ok: true, value: row('unlisted', 10) });
   await retry;
   expect(reads).toBe(2);
@@ -150,10 +151,11 @@ test('empty current update advice blocks a retained original replay and refreshe
     createBrowserSettingsAmbient({ now: () => now }),
   );
 
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   const original = editor.snapshot().attempt!;
   const retainedRetry = editor.retry.bind(editor);
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   await editor.reload();
   expect(editor.snapshot()).toMatchObject({
     current: { revision: 8, visibility: 'public', allowedVisibilityActions: [] },
@@ -202,10 +204,11 @@ test('an original command wait survives a shorter current-read refusal and retai
     },
     createBrowserSettingsAmbient({ now: () => now }),
   );
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   const original = editor.snapshot().attempt!;
   const retainedRetry = editor.retry.bind(editor);
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   await editor.reload();
   expect(editor.commandRetryDeadline()).toBe(61_000);
   expect(editor.currentReadRetryDeadline()).toBe(6_000);
@@ -271,7 +274,8 @@ test('retirement clears private waits and fences a late current-read refusal and
     },
     createBrowserSettingsAmbient({ now: () => now }),
   );
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   const retainedRetry = editor.retry.bind(editor);
   const reload = editor.reload();
   editor.dispose();
@@ -306,7 +310,8 @@ test('explicit local abandonment releases the row without claiming the original 
     },
     settingsAmbient,
   );
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   expect(editor.needsListRestartProtection()).toBe(true);
   editor.abandon();
   expect(editor.snapshot()).toMatchObject({
@@ -317,7 +322,8 @@ test('explicit local abandonment releases the row without claiming the original 
     outcomeUnknown: true,
   });
   expect(editor.needsListRestartProtection()).toBe(false);
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   expect(saves).toBe(1);
   expect(editor.snapshot().desired).toBe('private');
 });
@@ -334,7 +340,8 @@ test('definite conflict and refusal retain the choice until Use current discards
       },
       settingsAmbient,
     );
-    await editor.edit('public');
+    editor.edit('public');
+    await editor.submit();
     expect(editor.snapshot()).toMatchObject({
       current: initial,
       desired: 'public',
@@ -378,7 +385,8 @@ test('a denied current read keeps the draft and can reload only its exact row', 
     },
     settingsAmbient,
   );
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   await editor.reload();
   expect(editor.snapshot()).toMatchObject({ current: null, desired: 'public', phase: 'refused' });
   expect(editor.hasCurrentUpdateAdvice()).toBe(false);
@@ -404,10 +412,11 @@ test('replay readback keeps a later choice even when it matches the original or 
       },
       settingsAmbient,
     );
-    await editor.edit('public');
+    editor.edit('public');
+    await editor.submit();
     const original = editor.snapshot().attempt;
-    await editor.edit('unlisted');
-    await editor.edit(later);
+    editor.edit('unlisted');
+    editor.edit(later);
     await editor.retry();
     expect(commands).toEqual([original, original]);
     expect(editor.snapshot()).toMatchObject({ current, desired: later, intent: later, phase: 'review', attempt: null });
@@ -426,8 +435,9 @@ test('pending drafting and unavailable or stale recovery reads never claim saved
     },
     settingsAmbient,
   );
-  const first = pending.edit('public');
-  await pending.edit('unlisted');
+  pending.edit('public');
+  const first = pending.submit();
+  pending.edit('unlisted');
   saving.resolve({ ok: true, collection: receipt });
   await first;
   expect(pending.snapshot()).toMatchObject({ current: receipt, desired: 'unlisted', phase: 'review', attempt: null });
@@ -447,7 +457,8 @@ test('pending drafting and unavailable or stale recovery reads never claim saved
       },
       settingsAmbient,
     );
-    await editor.edit('public');
+    editor.edit('public');
+    await editor.submit();
     const attempt = editor.snapshot().attempt;
     await editor.retry();
     const deniedRead = !read.ok && (read.reason === 'closed' || read.reason === 'forbidden');
@@ -541,9 +552,10 @@ test('a replay refused before receipt lookup cannot discard an earlier unknown-o
       },
       settingsAmbient,
     );
-    await editor.edit('public');
+    editor.edit('public');
+    await editor.submit();
     const attempt = editor.snapshot().attempt;
-    await editor.edit('unlisted');
+    editor.edit('unlisted');
     await editor.retry();
     expect(editor.snapshot()).toMatchObject({ phase: 'uncertain', desired: 'unlisted', failure: reason });
     expect(editor.snapshot().attempt).toBe(attempt);
@@ -583,7 +595,8 @@ test('an exhausted list refresh replaces old pages, and a failed refresh retries
     settingsAmbient,
   );
   const unregister = pager.registerRow(guarded);
-  await guarded.edit('public');
+  guarded.edit('public');
+  await guarded.submit();
   await pager.load();
   expect(reads).toEqual([null, null]); // Retrying a failed replacement also protects new row decisions.
   expect(pager.retryReplacesRows()).toBe(true);
@@ -632,15 +645,16 @@ test('list restart cannot lose an unknown command or a later choice, and native 
   }, settingsAmbient);
   const unregister = pager.registerRow(editor);
   await pager.load();
-  const saving = editor.edit('public');
+  editor.edit('public');
+  const saving = editor.submit();
   await pager.restart();
   expect(pager.snapshot().restartBlocked).toBe(true);
   expect(reads).toEqual([null]);
   await saving;
   const attempt = editor.snapshot().attempt;
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   // Even choosing the last observed value cannot establish that the unknown command had no effect.
-  await editor.edit('private');
+  editor.edit('private');
   await pager.load();
   await pager.restart();
   expect(reads).toEqual([null]);
@@ -648,7 +662,7 @@ test('list restart cannot lose an unknown command or a later choice, and native 
   editor.receive({ ...receipt, title: 'Replacement must not adopt this draft' });
   expect(editor.snapshot()).toMatchObject({ current: initial, desired: 'private', phase: 'uncertain' });
   expect(editor.snapshot().attempt).toBe(attempt);
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   await editor.retry();
   expect(commands[1]).toBe(attempt);
   expect(editor.snapshot()).toMatchObject({ current: receipt, desired: 'unlisted', attempt: null, phase: 'review' });
@@ -715,7 +729,7 @@ test('separate privacy write custody permits current row reads without creating 
   );
   await editor.reload();
   const before = editor.snapshot();
-  await editor.edit('public');
+  editor.edit('public');
   await editor.submit();
   await editor.retry();
   expect(editor.snapshot()).toBe(before);
@@ -748,7 +762,8 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
       },
       settingsAmbient,
     );
-    const saving = editor.edit('public');
+    editor.edit('public');
+    const saving = editor.submit();
     await flushPromiseJobs();
     expect(delay()).toBe(managedReadTimeout);
     expire();

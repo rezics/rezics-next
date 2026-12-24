@@ -471,6 +471,20 @@ function CollectionPageLifetime({
         }
       : null,
   });
+  // The metadata command precedes single removals and note edits. Never widen the audience
+  // of still-visible items or notes in a partially completed save.
+  const widening =
+    (draftPage.visibility === 'private' && visibility !== 'private') ||
+    (draftPage.visibility === 'unlisted' && visibility === 'public');
+  const separateSharing = widening && (savePlan.operations.length > 0 || transfer !== null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const returnToSave = useRef(false);
+  useLayoutEffect(() => {
+    if (returnToSave.current && !separateSharing) {
+      returnToSave.current = false;
+      saveButton.current?.focus();
+    }
+  }, [separateSharing]);
   const captureSave = () => ({
     credential: admission.csrf('collection.update'),
     send: {
@@ -1234,6 +1248,7 @@ function CollectionPageLifetime({
     event?.preventDefault();
     if (!isCurrent('collection.update') || !hydrated || pending || conflict || !editing || !owner) return;
     if (event && saveIntent.current !== null) return;
+    if (separateSharing && saveIntent.current === null) return;
     if (transfer && !confirmedTransfer && saveIntent.current === null) return;
     if (saveIntent.current === null) {
       setTextSubmitted(true);
@@ -1608,7 +1623,15 @@ function CollectionPageLifetime({
         }
       : undefined;
   // This window already came from the anonymous membership read. Never substitute the editor's rows or count.
-  const hasPublicOrder = !!shareMembers && ownerCurrent && !editing && !pending && !adding && !!page.members.length;
+  const hasPublicOrder =
+    !!page.publicMemberWindow &&
+    (visibleVisibility === 'public' || visibleVisibility === 'unlisted') &&
+    ownerCurrent &&
+    readPageReady &&
+    !readingMembers &&
+    !editing &&
+    !pending &&
+    !adding;
   const showingPublicOrder = hasPublicOrder && publicOrder?.source === page;
   useLayoutEffect(() => {
     if (showingPublicOrder && !publicOrder?.memberId) {
@@ -1713,24 +1736,31 @@ function CollectionPageLifetime({
   const publicView = showingPublicOrder ? (
     <section ref={article} className="mx-auto w-full min-w-0 max-w-4xl space-y-3" data-collection-public-order>
       <header className="space-y-1">
+        <p className="text-sm text-muted-foreground">
+          {m.collection_reading_public_order()} · {visibleVisibility && visibilityLabel(visibleVisibility)}
+        </p>
         <h1 ref={publicHeading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold wrap-anywhere">
           {page.title}
         </h1>
       </header>
-      <CollectionReadMembers
-        members={page.members}
-        positionScope={readPositionScope}
-        presentationLabel={page.presentationLabel}
-        presentationKind={page.presentationKind}
-        typeRatios={page.typeRatios}
-        listPresentations={page.listPresentations}
-        comparisonDefinitions={page.comparisonDefinitions}
-        currentHref={collectionViewAddress(page.id, 'list', cursor)}
-        returnSource={page}
-        admitInitialReturn={false}
-        shareMembers={shareMembers}
-        onCopy={copyCollectionMemberReference}
-      />
+      {!page.members.length ? (
+        <p>{m.collection_visitor_empty()}</p>
+      ) : (
+        <CollectionReadMembers
+          members={page.members}
+          positionScope={readPositionScope}
+          presentationLabel={page.presentationLabel}
+          presentationKind={page.presentationKind}
+          typeRatios={page.typeRatios}
+          listPresentations={page.listPresentations}
+          comparisonDefinitions={page.comparisonDefinitions}
+          currentHref={collectionViewAddress(page.id, 'list', cursor)}
+          returnSource={page}
+          admitInitialReturn={false}
+          shareMembers={shareMembers}
+          onCopy={copyCollectionMemberReference}
+        />
+      )}
       <footer className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 items-center justify-between gap-2 border-t border-border bg-background py-2">
         <span className="text-sm text-muted-foreground">{m.collection_reading_public_page()}</span>
         <Button
@@ -2644,30 +2674,33 @@ function CollectionPageLifetime({
                       />
                     </div>
                   </details>
-                  <details className="min-w-0 border-t border-border pt-1" data-collection-advanced-settings>
-                    <LibraryDisclosureSummary>{m.collection_workbench_secondary()}</LibraryDisclosureSummary>
-                    <div className="space-y-4 pt-3">
-                      <VisibilityField
-                        onChange={(value) => {
-                          if (
-                            isCurrent('collection.update') &&
-                            !inFlight.current &&
-                            saveIntent.current === null &&
-                            transfer === null
-                          )
-                            setVisibility(value);
-                        }}
-                        value={visibility}
-                        disabled={pending || draftFrozen || transfer !== null || !isCurrent('collection.update')}
-                      />
-                      <p className="text-sm text-muted-foreground">{m.library_collection_independent_writes()}</p>
-                      <CollectionMetadataHistory
-                        collectionId={page.id}
-                        isCurrent={() => isCurrent('collection.update')}
-                      />
-                    </div>
-                  </details>
                 </CollectionMetadataEditor>
+                <details className="min-w-0 border-t border-border pt-1" data-collection-advanced-settings>
+                  <LibraryDisclosureSummary className="font-semibold">
+                    {m.collection_workbench_secondary()} · {visibilityLabel(visibility)}
+                  </LibraryDisclosureSummary>
+                  <div className="space-y-4 pt-3">
+                    <VisibilityField
+                      onChange={(value) => {
+                        if (
+                          isCurrent('collection.update') &&
+                          !inFlight.current &&
+                          saveIntent.current === null &&
+                          transfer === null
+                        )
+                          setVisibility(value);
+                      }}
+                      value={visibility}
+                      disabled={pending || draftFrozen || transfer !== null || !isCurrent('collection.update')}
+                    />
+                    {visibility !== 'private' && <p className="text-sm">{m.collection_sharing_notes()}</p>}
+                    <p className="text-sm text-muted-foreground">{m.library_collection_independent_writes()}</p>
+                    <CollectionMetadataHistory
+                      collectionId={page.id}
+                      isCurrent={() => isCurrent('collection.update')}
+                    />
+                  </div>
+                </details>
               </aside>
             ) : undefined
           }
@@ -2709,6 +2742,30 @@ function CollectionPageLifetime({
                 <h3 id="collection-save-heading" className="sr-only">
                   {m.library_collection_save()}
                 </h3>
+                {separateSharing && draftPage.visibility && !draftFrozen ? (
+                  <div className="flex w-full flex-wrap items-center gap-x-3 text-sm" role="status">
+                    <span className="min-w-0 flex-1 basis-52">{m.collection_share_separately()}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      disabled={pending || conflict || transfer !== null || !isCurrent('collection.update')}
+                      onClick={(event) => {
+                        if (
+                          inFlight.current ||
+                          saveIntent.current !== null ||
+                          !draftPage.visibility ||
+                          !isCurrent('collection.update')
+                        )
+                          return;
+                        returnToSave.current = event.detail === 0;
+                        setVisibility(draftPage.visibility);
+                      }}
+                    >
+                      {m.settings_privacy_use_current()}
+                    </Button>
+                  </div>
+                ) : null}
                 <span className="me-auto text-sm text-muted-foreground">
                   {draftPage.visibility && draftPage.visibility !== visibility && (
                     <>{visibilityLabel(draftPage.visibility)} → </>
@@ -2717,10 +2774,19 @@ function CollectionPageLifetime({
                 </span>
                 <Button
                   id="collection-primary-save"
+                  ref={saveButton}
                   className="ui-control min-w-0 flex-1 scroll-mt-4 sm:flex-none"
                   type="submit"
                   form="collection-edit-form"
-                  disabled={!draftChanged || !hydrated || pending || conflict || draftFrozen || transfer !== null}
+                  disabled={
+                    separateSharing ||
+                    !draftChanged ||
+                    !hydrated ||
+                    pending ||
+                    conflict ||
+                    draftFrozen ||
+                    transfer !== null
+                  }
                 >
                   {writing ? m.library_collection_save_pending() : m.library_collection_save()}
                 </Button>

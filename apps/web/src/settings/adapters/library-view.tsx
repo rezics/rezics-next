@@ -23,8 +23,8 @@ export function BoundShelfPreferencesCard(
 }
 
 /** The same private owner inventory feeds the real Collection privacy UI. */
-export function BoundCollectionPrivacySection() {
-  return <CollectionPrivacySection />;
+export function BoundCollectionPrivacySection(props: ComponentProps<typeof CollectionPrivacySection>) {
+  return <CollectionPrivacySection {...props} />;
 }
 
 export function BoundCollectionPrivacyView(props: ComponentProps<typeof CollectionPrivacyView>) {

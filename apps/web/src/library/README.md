@@ -820,9 +820,15 @@ The draft tracks the occurrence IDs the curator moved. The save plan places thos
 after their new predecessors. Moving one work to the end of a page sends one member move. Rebuilding a
 conflicted draft keeps only its remaining moves. The independent parent revision check still runs first.
 
-Only a public, unfiltered `publicMemberWindow` can supply Public view. Render the anonymous page as an
-ordered list with the shared reader. Keep viewer facts, private controls and draft data out of that list.
-Leave independent owner commands mounted while hidden so a pending outcome survives the round trip.
+Only an anonymous, unfiltered `publicMemberWindow` can supply Visitor view for Public or Unlisted collections.
+Render that page as an ordered list with the shared reader. Keep viewer facts, private controls, counts and
+draft data out of that list. Exact member links and public export retain their independent Public checks.
+Leave owner commands mounted while hidden so a pending outcome survives the round trip.
+
+The editor offers Visibility and history alongside Collection details. Metadata can commit before an item
+removal or note edit. When broadening access and editing members together, require the curator to save the
+member changes first with the existing audience. Allow a wider audience only in a separate save against
+the freshly read collection. A partial member save must never broaden access to an earlier note.
 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
@@ -833,7 +839,8 @@ Transfer tools are a labelled disclosure; the captured source/destination, revis
 occurrence stay visible in review. Cancel opens the tools before returning focus to the destination heading, even if
 the tools were collapsed during review. Recovery keeps independent source and destination observations and immutable
 retries. Members/Details links reach both workbench regions without paging through a long phone canvas. Metadata, optional presentation and visibility/history remain in the same local draft. Creating a Collection first
-requires title and visibility; its members are added through the existing owner journey. Saving never publishes.
+requires title and visibility. Its members are added through the existing owner journey. A saved query still
+requires its own explicit publication review.
 
 Jump within this page goes to a draft position, title or visible note without filtering or changing the order.
 Keep the current draft position in the accessible name of each note field, including after a move.

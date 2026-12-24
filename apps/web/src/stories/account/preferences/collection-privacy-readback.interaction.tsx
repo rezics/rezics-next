@@ -142,6 +142,7 @@ export const conflictReadRefusalRecovery: Story = {
     await expect(journal).toHaveAttribute('data-writes', '0');
 
     await selectSharedOption(select, m.settings_privacy_private());
+    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
     await view.findByText(m.settings_privacy_conflict_title());
     await view.findByText(m.settings_privacy_conflict_text());
     await expect(view.getByRole('link', { name: initial.title })).toBeInTheDocument();
@@ -172,7 +173,12 @@ export const conflictReadRefusalRecovery: Story = {
     await expect(view.queryByText(m.settings_saved())).toBeNull();
 
     const reload = view.getByRole('button', { name: m.settings_privacy_reload_row() });
-    await expect(reload).toHaveClass('min-h-11', 'min-w-11');
+    const minimum = reload.ownerDocument.defaultView!.matchMedia('(width < 48rem), (pointer: coarse)').matches
+      ? 44
+      : 36;
+    const bounds = reload.getBoundingClientRect();
+    await expect(bounds.height).toBeGreaterThanOrEqual(minimum);
+    await expect(bounds.width).toBeGreaterThanOrEqual(minimum);
     await userEvent.click(reload);
     await waitFor(() => expect(journal).toHaveAttribute('data-current-reads', '2'));
     await view.findByText(m.settings_privacy_read_failed_title());

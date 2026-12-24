@@ -154,6 +154,11 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
       await chooseSelect(selectTrigger(host), m.settings_privacy_unlisted());
       await act(async () => {
         [...host.querySelectorAll('button')]
+          .find((button) => button.textContent?.trim() === m.settings_privacy_save_choice())!
+          .click();
+      });
+      await act(async () => {
+        [...host.querySelectorAll('button')]
           .find((button) => button.textContent?.trim() === m.settings_privacy_reload_row())!
           .click();
         await new Promise((resolve) => setTimeout(resolve, 0));

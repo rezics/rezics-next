@@ -16,6 +16,7 @@ type ReturnScope =
   | 'staff-tasks'
   | 'published-logs'
   | 'library-copies'
+  | 'settings-collections'
   | 'saved-chapters'
   | 'work-audience'
   | 'profile-activity'

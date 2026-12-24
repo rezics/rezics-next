@@ -159,8 +159,16 @@ unacknowledged save and a known receipt.
 Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, Reading/Shelf/Collection privacy, managed-account inventory/detail/actions/rename, and HTTP handlers (those bind `createServerSettingsAmbient` / `serverSettingsTimer`). Remaining adapter sites: `settings/adapters/ambient.ts` (clock, UUID, timer) and `settings/adapters/ambient-view.tsx` (route-bound provider).
 
 **Decision:** Collection privacy uses the existing private owner inventory and native `collection:update` advice; logical built-ins remain inspectable and read-only without a command revision.
-Explain the audience with each visibility option before automatic saving. The closed row keeps the title and
-selection. During recovery, show the last confirmed value alongside the request and any newer draft.
+Selecting visibility starts a local choice. Show the confirmed audience, the proposed audience and who can
+see curator notes before the owner saves that row. Returning to the confirmed choice cancels an unsent draft.
+An uncertain request keeps its original input and key. During recovery, show the last confirmed value
+alongside the request and any newer draft. The title opens the collection, and Back can focus the same
+admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
+
+The Privacy section is available when record preferences or the collection inventory are admitted.
+Record defaults have a separate Save and departure decision. A default applies to a future action.
+For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
+does not update any future default. See [Public and private records](../../../../docs/library-and-collections.md#public-and-private-records).
 
 **Decision:** Settings consumes private Collection owner windows, privacy command/readback and Shelf type/default/column preferences through the typed Library port (`ports/library.ts`). Visibility, occurrence, frontier and preference vocabulary live in Library `settings-contract`; transport binds at `settings-adapter` and `adapters/library.ts`, presentation at `adapters/library-view.tsx`, composed from ordinary `/settings`. Exact failed cursors, independent command/read deadlines, drafts and acknowledged-original recovery stay on that port. Fewest tests: keep the existing Collection privacy and Shelf recovery suites and add one port-composition pin rather than a second suite.
 

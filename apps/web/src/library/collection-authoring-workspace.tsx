@@ -1,8 +1,12 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowLeftIcon, FilePenLineIcon, ListOrderedIcon, ListChecksIcon } from 'lucide-react';
+import { ArrowLeftIcon, FilePenLineIcon, ListOrderedIcon, ListChecksIcon, EyeIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
-import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
+import {
+  ShellContextNavigation,
+  useShellContextNavigationSelection,
+  useShellPhoneNavigation,
+} from '../shell/contextual-navigation';
 import { PageHeading } from '../shell/page-heading';
 
 const destinationClass = 'ui-control-lg rounded-md w-full min-w-0 justify-start text-start';
@@ -34,6 +38,7 @@ export function CollectionAuthoringWorkspace({
   const workspace = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const select = useShellContextNavigationSelection(workspace);
+  const hosted = useShellPhoneNavigation() !== undefined;
   useLayoutEffect(() => {
     if (editing) heading.current?.focus();
   }, [editing]);
@@ -58,9 +63,16 @@ export function CollectionAuthoringWorkspace({
       data-collection-authoring-workspace
       data-collection-workbench
     >
+      <header className="min-w-0 space-y-1" data-collection-authoring-heading>
+        {hosted ? (
+          <p className="text-sm font-medium text-muted-foreground md:hidden">{m.collection_workbench_heading()}</p>
+        ) : null}
+        <PageHeading ref={heading} tabIndex={-1} className="text-xl leading-tight sm:text-2xl">
+          {title}
+        </PageHeading>
+      </header>
       <ShellContextNavigation workspace label={m.collection_workbench_heading()}>
         <div className="min-w-0 space-y-1">
-          <p className="px-2 pb-2 text-sm font-semibold [overflow-wrap:anywhere]">{title}</p>
           <Button
             type="button"
             variant="ghost"
@@ -70,6 +82,16 @@ export function CollectionAuthoringWorkspace({
           >
             <FilePenLineIcon aria-hidden="true" />
             {m.library_collection_details()}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className={destinationClass}
+            onClick={() => goTo('[data-collection-advanced-settings] > summary')}
+          >
+            <EyeIcon aria-hidden="true" />
+            {m.library_collection_visibility()}
           </Button>
           <Button
             type="button"
@@ -111,12 +133,6 @@ export function CollectionAuthoringWorkspace({
           </div>
         </div>
       </ShellContextNavigation>
-      <header className="min-w-0 space-y-1" data-collection-authoring-heading>
-        <p className="text-sm font-medium text-muted-foreground">{m.collection_workbench_heading()}</p>
-        <PageHeading ref={heading} tabIndex={-1} className="text-xl leading-tight sm:text-2xl">
-          {title}
-        </PageHeading>
-      </header>
       {metadata ? (
         <div className="min-w-0 border-y border-border py-1" data-collection-metadata-slot>
           {metadata}

@@ -242,7 +242,8 @@ for (const [name, transition] of Object.entries(transitions)) {
         await notification.edit('reply', false, 4);
         await notification.restore(4);
         await notification.reload();
-        await row.edit('public');
+        row.edit('public');
+        await row.submit();
         await row.reload();
         await row.retry();
         await pager.load();
@@ -410,10 +411,11 @@ test('privacy original retry is exact; retirement prevents late row writes and r
   );
   const unregister = pager.registerRow(row);
   try {
-    await row.edit('public');
+    row.edit('public');
+    await row.submit();
     const attempt = row.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
-    await row.edit('unlisted');
+    row.edit('unlisted');
     const retry = row.retry();
     const before = row.snapshot();
     expect(calls[1]).toBe(calls[0]);
@@ -693,7 +695,8 @@ test('a late privacy row read cannot adopt values or resolve an immutable uncert
     h.owner.isCurrent,
   );
   try {
-    await row.edit('public');
+    row.edit('public');
+    await row.submit();
     const attempt = row.snapshot().attempt!;
     const reloading = row.reload();
     const before = row.snapshot();
@@ -927,7 +930,7 @@ test('Signed-in Settings readers work without CSRF while native writes and retir
     await notifications.restore(4);
     await notifications.submit(4);
     await notifications.retry();
-    await row.edit('public');
+    row.edit('public');
     await row.submit();
     await row.retry();
     await controller.submit({ subject: 'agent', statement: 'Evidence', links: [] });

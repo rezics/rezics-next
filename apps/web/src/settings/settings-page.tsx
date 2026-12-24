@@ -443,6 +443,7 @@ function SettingsSections({
   const sections = settingsSections({
     notifications: 'preferences' in page,
     collections: collectionsAdmitted,
+    recordDefaults: 'preferences' in page,
     verification: showVerification,
     readingState: 'preferences' in page ? undefined : page.state,
   });
