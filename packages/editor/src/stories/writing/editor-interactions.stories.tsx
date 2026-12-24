@@ -13,7 +13,7 @@ const meta = {
   id: 'editor-writing-editor-product',
   component: EditorStoryHost,
   args: { initialDocument: editorSampleChapter, label: 'Chapter draft' },
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   // Scripted selectors and command searches use English. Presets follow the toolbar.
   globals: { locale: 'en' },
   parameters: {

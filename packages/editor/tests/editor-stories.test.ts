@@ -9,6 +9,7 @@ const stories = [
   'src/components/document-mixed-script.stories.tsx',
   'src/components/prose.stories.tsx',
   'src/components/rich-text-editor.stories.tsx',
+  'src/components/editor-block-source.stories.tsx',
   'src/components/editor-domain.stories.tsx',
   'src/components/editor-image.stories.tsx',
   'src/components/editor-link.stories.tsx',

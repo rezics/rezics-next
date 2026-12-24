@@ -46,6 +46,11 @@ export const NewReply: Story = {
   args: { preset: 'compact', initialDocument: fromPlainText('', 'blocks') },
 };
 
+export const CustomShortcuts: Story = {
+  name: 'Custom bold shortcut',
+  args: { preset: 'writing', initialPreferences: { keyboardBindings: { bold: 'Mod-Shift-9', italic: '' } } },
+};
+
 export const ReadOnly: Story = {
   name: 'Read-only',
   args: { preset: 'writing', readOnly: true },

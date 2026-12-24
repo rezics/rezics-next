@@ -8,9 +8,9 @@ const examples = [
       { id: 'editor-writing-rich-text-editor--inline-spoiler', name: 'Edit a spoiler with a live preview' },
       { id: 'editor-presets-review--writing', name: 'Chapter draft' },
       { id: 'editor-presets-review--knowledge', name: 'Knowledge notes' },
+      { id: 'editor-writing-block-markdown--field-notes', name: 'Edit a block as Markdown' },
       { id: 'editor-presets-review--compact', name: 'Compact reply' },
       { id: 'editor-presets-review--read-only', name: 'Read-only chapter' },
-      { id: 'editor-writing-editor-product--save-shortcut', name: 'Save shortcut interaction' },
     ],
   },
   {

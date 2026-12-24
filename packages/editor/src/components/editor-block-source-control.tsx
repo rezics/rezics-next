@@ -34,13 +34,13 @@ function SourceForm({
   onClose,
   labels,
   apply,
-  cancel,
-}: Omit<Props, 'labels' | 'profile' | 'showTrigger'> & {
+}: Omit<Props, 'cancel' | 'labels' | 'profile' | 'showTrigger'> & {
   targets: SourceTargets;
   onClose: () => void;
   labels: EditorSourceLabels;
 }) {
   const field = useId();
+  const source = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const [scriptsEnabled, setScriptsEnabled] = useState(false);
   const [editedSource, setEditedSource] = useState<string>();
@@ -62,7 +62,10 @@ function SourceForm({
         if (!target || composing.current || editor.isDestroyed || editor.view.composing) return;
         const result = applyBlockMarkdown(editor, target, draft, isCurrent);
         if (result === 'applied' || result === 'unchanged') onClose();
-        else setFailure(result);
+        else {
+          setFailure(result);
+          source.current?.focus();
+        }
       }}
     >
       {targets.scripts ? (
@@ -85,7 +88,8 @@ function SourceForm({
           <Textarea
             id={field}
             dir="ltr"
-            className="min-w-0 font-mono"
+            ref={source}
+            className="max-h-[35dvh] min-w-0 font-mono text-foreground"
             rows={9}
             spellCheck={false}
             autoCapitalize="off"
@@ -106,14 +110,9 @@ function SourceForm({
           {failure === 'stale' ? labels.sourceStale : labels.sourceInvalid}
         </p>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          {cancel}
-        </Button>
-        <Button type="submit" disabled={!target}>
-          {apply}
-        </Button>
-      </div>
+      <Button type="submit" className="justify-self-end" disabled={!target}>
+        {apply}
+      </Button>
     </form>
   );
 }
@@ -172,7 +171,6 @@ export function EditorBlockSourceControl({
             onClose={close}
             labels={labels}
             apply={apply}
-            cancel={cancel}
           />
         ) : (
           <p>{labels.sourceUnavailable}</p>
