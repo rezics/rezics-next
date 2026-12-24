@@ -54,7 +54,7 @@ import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { LiteraryReaderEntry } from '../catalogue/literary-reader/entry';
 import { EditionCitationExport } from '../catalogue/literary-reader/edition-citation-export';
 import { literaryGrain, literaryReaderType } from '../catalogue/literary-reader/model';
-import { literaryAddress } from '../catalogue/literary-reader/navigation';
+import { isSeriesReturn, literaryAddress } from '../catalogue/literary-reader/navigation';
 import { recipePublicationReading } from './recipe-publication/model';
 import { releasePublicationReading } from './release-publication/model';
 import { agentPublicationReading } from './agent-publication/model';
@@ -1564,6 +1564,9 @@ export function SubjectPage({
   const literaryFocus = bookOverview && literarySubject && selected === 'overview' && (
     <LiteraryOverviewFocus
       restoreCredit={restoreBookCredit}
+      series={literarySubject.type === 'schema:BookSeries'}
+      preferencesPending={readerPreferencesPending}
+      reader={page.requestedReader ?? undefined}
       source={page}
       subject={literarySubject.id}
       label={subjectPageTitle(page, locale)}
@@ -2262,11 +2265,13 @@ export function SubjectPage({
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
               href={visitReturn}
             >
-              {visitReturn.endsWith('/library/import-vndb#vndb-current-library')
-                ? m.library_vndb_browse_back({}, { locale: locale as never })
-                : zoneVisitReturn(visitReturn, locale)
-                  ? m.zone_return({}, { locale: locale as never })
-                  : m.recording_reader_return({}, { locale: locale as never })}
+              {isSeriesReturn(visitReturn)
+                ? m.literary_series_return({}, { locale: locale as never })
+                : visitReturn.endsWith('/library/import-vndb#vndb-current-library')
+                  ? m.library_vndb_browse_back({}, { locale: locale as never })
+                  : zoneVisitReturn(visitReturn, locale)
+                    ? m.zone_return({}, { locale: locale as never })
+                    : m.recording_reader_return({}, { locale: locale as never })}
             </a>
           </p>
         ) : null}

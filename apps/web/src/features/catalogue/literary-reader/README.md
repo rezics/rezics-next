@@ -15,10 +15,18 @@ no shelf handoff; no work mapping replaces the selected Edition or Series identi
 Overview keeps the composition-owned cover, title, synopsis, available rating/review entry and essential facts.
 Overview, Contents, Categories and Relations switch in place. The secondary menu offers Reviews, Editions and the
 type-filtered shelf. Direct Contents and Relations visits keep a compact linked identity and omit the tab bar.
-Published volumes use the title to toggle chapters and the linked cover to open the book. Compact Contents
-keeps the supplied order label beside each volume. Preserve nonnumeric positions and never infer an order
-from the title or list index. Editions puts the work description under About, before the bibliography.
-The original grain-visit story ID
+The series overview leads to each disclosed work through a linked title beside its cover and exact supplied
+position. Short lists fit in place. A long list scrolls within the current inverse membership window. Its
+heading opens Contents. In Contents the title toggles chapters and the linked cover opens the book. Preserve
+nonnumeric positions and never infer order from the title or list index.
+
+A work opened from the overview carries the series address and a focus key made from the membership node,
+assertion and work identity. The work and its Editions page offer Back to the series. Reacquire the current
+list and wait for the personal preferences before focusing the link. A browser Back step takes its opener
+from that history entry, even if the address names an earlier volume. Preserve deliberate movement while the
+return loads. If the membership is gone, let the reader choose from the current list without guessing a row.
+
+Editions puts the work description under About, before the bibliography. The original grain-visit story ID
 mounts the ordinary routed Subject for its main Series, Work and Edition visits. Its narrower reader states use
 labelled synthetic windows; neither fixture family claims a provider recording or native acceptance.
 

@@ -59,6 +59,7 @@ import { SubjectPage } from './subject';
 import { DetailContext } from './subject-encyclopedia';
 import type { ViewNavigation } from './view-tabs';
 import { typeExtends } from './type-inheritance';
+import { isSeriesReturn } from '../catalogue/literary-reader/navigation';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
@@ -411,9 +412,11 @@ export function SubjectFrame({
           href={returnTo}
           className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
         >
-          {zoneVisitReturn(returnTo, locale)
-            ? m.zone_return({}, { locale: locale as never })
-            : m.recording_reader_return({}, { locale: locale as never })}
+          {isSeriesReturn(returnTo)
+            ? m.literary_series_return({}, { locale: locale as never })
+            : zoneVisitReturn(returnTo, locale)
+              ? m.zone_return({}, { locale: locale as never })
+              : m.recording_reader_return({}, { locale: locale as never })}
         </a>
       ) : null}
     </div>

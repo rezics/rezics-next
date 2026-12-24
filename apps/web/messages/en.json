@@ -9961,6 +9961,8 @@
   "literary_reader_stale": "This work view is no longer current. Read the Subject again.",
   "literary_reader_title": "Literary work",
   "literary_reader_titles": "Titles",
+  "literary_series_missing": "This volume is no longer listed here. Choose another from the series.",
+  "literary_series_return": "Back to the series",
   "literary_relations": "Creators, series and classifications",
   "literary_relations_help": "Use an existing item and the correct relation. Add book-series membership on each member work. A member count is not created automatically.",
   "literary_remove_fact": "Remove initial fact",

@@ -9961,6 +9961,8 @@
   "literary_reader_stale": "此作品檢視已不再是目前狀態。請重新讀取主題。",
   "literary_reader_title": "文學作品",
   "literary_reader_titles": "標題",
+  "literary_series_missing": "此卷已不在清單中，請選擇本系列的其他卷。",
+  "literary_series_return": "返回系列",
   "literary_relations": "創作者、系列與分類",
   "literary_relations_help": "請使用既有項目和正確的關係。叢書成員關係要加在每一部成員作品上。成員數量不會自動建立。",
   "literary_remove_fact": "移除初始事實",

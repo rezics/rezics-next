@@ -6,9 +6,9 @@ import { relationDefinitions } from '../../../subject/relations';
 import type { Related, Subject } from '../../../subject/types';
 import { OverviewContext, type OverviewValue } from '../../../features/pages/overview';
 import { PlainLink } from '../../../features/pages/shared';
+import { kindLabel } from '../../../features/pages/showcase-work/relation';
 import { WorkFranchiseOverview } from '../../../features/pages/showcase-work/overview';
 import type { ProfileRelationWindow } from '../../../features/pages/views';
-import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
@@ -91,7 +91,7 @@ function work(
   } as unknown as Subject;
 }
 
-function FamiliesJourney() {
+function FamiliesJourney({ entry = 'series' }: { entry?: 'series' | 'adaptation' | 'novel' }) {
   const locale = getLocale();
   const definitions = relationDefinitions(recorded.release, properties, locale);
   const related = {
@@ -116,7 +116,6 @@ function FamiliesJourney() {
     { und: ['文学少女'] },
     {
       'schema:publisher': [assertion('schema:publisher', publisherGirl, 20, 499)],
-      'wdt:P179': [assertion('wdt:P179', volumeGirl, 21, 499)],
     },
   );
   const karaWork = work(
@@ -126,7 +125,6 @@ function FamiliesJourney() {
     { und: ['空の境界'] },
     {
       'schema:publisher': [assertion('schema:publisher', publisherKara, 30, 2815)],
-      'wdt:P179': [assertion('wdt:P179', volumeKara, 31, 2815)],
     },
   );
   const animeWork = work(
@@ -186,10 +184,17 @@ function FamiliesJourney() {
       },
     ]),
   ];
+  const [subject, windows, title, slug] =
+    entry === 'novel'
+      ? ([bookGirlWork, bookGirlWindows, '文学少女', 'bungaku-shoujo'] as const)
+      : entry === 'adaptation'
+        ? ([animeWork, animeWindows, '空の境界', 'kara-no-kyoukai-anime'] as const)
+        : ([karaWork, karaWindows, '空の境界', 'kara-no-kyoukai'] as const);
   const value = {
     locale,
-    subject: bookGirl,
-    subjectLabel: '文学少女',
+    subject: subject.id,
+    subjectLabel: title,
+    subjectType: subject.type,
     link: PlainLink,
     reader: { spoilerLevel: 0, suitability: 'show' },
     labels: { cover: {}, spoilerHide: 'Hide' },
@@ -202,60 +207,39 @@ function FamiliesJourney() {
       return pickText(released[property]?.labels ?? {}, locale).text;
     },
   } as unknown as OverviewValue;
-  const route = `/${locale}/subjects/${bookGirl}/bungaku-shoujo`;
-  const overview = (subject: Subject, windows: ProfileRelationWindow[], label: string, returnTo: string) => (
-    <OverviewContext.Provider value={{ ...value, subject: subject.id, subjectLabel: label }}>
-      <WorkFranchiseOverview
-        subject={subject}
-        related={related}
-        definitions={definitions}
-        locale={locale}
-        returnTo={returnTo}
-        windows={windows}
-      />
-    </OverviewContext.Provider>
-  );
+  const route = `/${locale}/subjects/${subject.id}/${slug}`;
   return (
     <PatternStory path={route} visitor="Signed Out">
       <AppShell>
-        <div className="mx-auto max-w-5xl space-y-8 p-4 sm:p-8">
-          <section className="space-y-2">
-            <h1 className="text-3xl font-semibold" lang="und">
-              文学少女
-            </h1>
-            {overview(bookGirlWork, bookGirlWindows, '文学少女', route)}
-          </section>
-          <section className="space-y-2">
-            <h1 className="text-3xl font-semibold" lang="und">
-              空の境界
-            </h1>
-            {overview(karaWork, karaWindows, '空の境界', `/${locale}/subjects/${kara}/kara-no-kyoukai`)}
-          </section>
-          <section className="space-y-2">
-            <h1 className="text-3xl font-semibold" lang="und">
-              空の境界
-            </h1>
-            {overview(animeWork, animeWindows, '空の境界', `/${locale}/subjects/${anime}/kara-no-kyoukai-anime`)}
-          </section>
+        <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-8">
+          <h1 className="flex flex-wrap items-baseline gap-x-3 text-3xl font-semibold">
+            <span lang="und">{title}</span>
+            <span className="text-base font-medium text-muted-foreground">
+              {kindLabel(entry === 'adaptation' ? 'screen' : 'book-series', locale)}
+            </span>
+          </h1>
+          <OverviewContext.Provider value={value}>
+            <WorkFranchiseOverview
+              subject={subject}
+              related={related}
+              definitions={definitions}
+              locale={locale}
+              returnTo={route}
+              readerSpoiler={value.reader.spoilerLevel}
+              windows={windows}
+            />
+          </OverviewContext.Provider>
         </div>
       </AppShell>
     </PatternStory>
   );
 }
 
-async function expectFamilies(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findAllByText('文学少女');
-  await canvas.findAllByText('空の境界');
-  expect(canvas.getByText('“文学少女”と死にたがりの道化')).toBeTruthy();
-  expect(canvas.getByText('エンターブレイン')).toBeTruthy();
-  expect(canvas.getByText('講談社')).toBeTruthy();
-  expect(canvas.getByText('俯瞰風景')).toBeTruthy();
-  expect(canvas.getByText('前田愛')).toBeTruthy();
-  expect(canvas.getByText('あおきえい')).toBeTruthy();
-  const why = await canvas.findAllByText(m.value_why({}, { locale: getLocale() as never }));
-  await userEvent.click(why[0]!);
-  expect(canvasElement.textContent).toContain('https://bgm.tv/subject/');
+async function destination(canvas: HTMLElement, target: string, name: string) {
+  const region = canvas.querySelector<HTMLElement>(`[data-work-action="browse"]:has(a[href*="/subjects/${target}/"])`)!;
+  const link = within(region).getByRole('link', { name: (text) => text.startsWith(name + ' · ') });
+  await expect(link).toBeVisible();
+  return link;
 }
 
 const meta = {
@@ -268,7 +252,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Illustrative authored Work overviews for Book Girl, Kara no Kyoukai and anime 233. Anonymous phone and desktop reading of volume, publisher, counterpart, episode, cast and staff targets with exact und aliases and citations. Constructed responses and synthetic identities; not recorded native execution or visual review.',
+          'A book and its screen adaptation share a title. Use the type to choose between them and expand the evidence to see which work records the relationship. These examples use illustrative records and synthetic identities.',
       },
     },
   },
@@ -277,8 +261,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const WorkFamiliesReading: Story = {
-  name: 'Default',
+  name: 'Book and adaptation with the same title',
   play: async ({ canvasElement }) => {
-    await expectFamilies(canvasElement);
+    const volume = await destination(canvasElement, volumeKara, '空の境界');
+    await expect(volume).toHaveAccessibleName(`空の境界 · ${kindLabel('book', getLocale())}`);
+    const adaptation = await destination(canvasElement, anime, '空の境界');
+    await expect(adaptation).toHaveAccessibleName(`空の境界 · ${kindLabel('screen', getLocale())}`);
+    const row = adaptation.closest<HTMLElement>('[data-work-statement]')!;
+    const why = row.querySelector<HTMLElement>('[data-work-action="evidence"]')!;
+    await userEvent.click(why);
+    await expect(within(row).getByText('https://bgm.tv/subject/233')).toBeVisible();
+    await userEvent.click(why);
+    await destination(canvasElement, publisherKara, '講談社');
+  },
+};
+
+export const Adaptation: Story = {
+  args: { entry: 'adaptation' },
+  play: async ({ canvasElement }) => {
+    await destination(canvasElement, kara, '空の境界');
+    await destination(canvasElement, episode, '俯瞰風景');
+    await destination(canvasElement, voice, '前田愛');
+    await destination(canvasElement, director, 'あおきえい');
+  },
+};
+
+export const BookGirl: Story = {
+  args: { entry: 'novel' },
+  play: async ({ canvasElement }) => {
+    await destination(canvasElement, volumeGirl, '“文学少女”と死にたがりの道化');
+    await destination(canvasElement, publisherGirl, 'エンターブレイン');
   },
 };

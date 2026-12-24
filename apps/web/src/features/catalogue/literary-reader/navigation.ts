@@ -61,3 +61,9 @@ export function literaryDestination(
   );
   return withSubjectVisitReturn(href, returnTo, locale);
 }
+
+/** A validated same-locale Subject return can name a volume without carrying the series title or page data. */
+export function isSeriesReturn(href: string) {
+  const url = new URL(href, 'https://rezics.invalid');
+  return url.hash === '#literary-reader' && url.searchParams.get('focus')?.startsWith('series:');
+}

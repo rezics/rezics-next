@@ -14,7 +14,7 @@ import { ValueExplanationEntry } from '../../catalogue/value-explanation-entry';
 import type { WorkReturnFocus } from './return';
 import { withSubjectVisitReturn } from '../subject-visit-navigation';
 import type { PageLink } from '../shared';
-import type { DirectedWorkRelation } from './model';
+import { workTargetKind, type DirectedWorkRelation } from './model';
 
 export function kindLabel(kind: DirectedWorkRelation['kind'], locale: string) {
   const o = { locale: locale as never };
@@ -99,6 +99,12 @@ export function WorkRelation({
   };
   const target = related[relation.id];
   const targetLabel = pageText(target?.labels, value.locale);
+  const title = targetLabel.text ? targetLabel : item.label;
+  const kind = kindLabel(relation.kind, value.locale);
+  const currentKind = workTargetKind(value.subjectType);
+  const currentLabel = currentKind ? kindLabel(currentKind, value.locale) : undefined;
+  const holderKind = relation.direction === 'in' ? kind : currentLabel;
+  const linkedKind = relation.direction === 'in' ? currentLabel : kind;
   const propertyLabel = (property: string) => {
     const released = value.candidatePropertyLabel?.(property);
     return (
@@ -126,21 +132,16 @@ export function WorkRelation({
         <div ref={browse} data-work-action="browse" className="min-w-0 flex-1 basis-60">
           <ItemCard
             credit
+            creditLinkLabel={title.text ? `${title.text} · ${kind}` : undefined}
             item={{
               ...item,
-              label: targetLabel.text ? targetLabel : item.label,
+              label: title,
               ...(target?.redirect
                 ? {
-                    href: relationTargetHref(
-                      { id: target.redirect, label: targetLabel.text || item.label.text },
-                      value.locale,
-                      value.context,
-                    ),
+                    href: relationTargetHref({ id: target.redirect, label: title.text }, value.locale, value.context),
                   }
                 : {}),
-              notes: [!grouped && label, kindLabel(relation.kind, value.locale), ...item.notes].filter(
-                (note): note is string => !!note,
-              ),
+              notes: [!grouped && label, kind, ...item.notes].filter((note): note is string => !!note),
               qualified: [],
               gated: false,
             }}
@@ -173,30 +174,24 @@ export function WorkRelation({
         <h4 id={heading} className="font-semibold">
           {label} · {relation.direction === 'in' ? m.subject_connections_in({}, o) : m.subject_connections_out({}, o)}
         </h4>
-        <p>
-          <HolderLink href={holder.href} className={action}>
-            {holderLabel}
-          </HolderLink>
-        </p>
-        <CandidateValue
-          snak={relation.statement}
-          related={related}
-          locale={value.locale}
-          subject={relation.holder}
-          link={relation.direction === 'out' ? EndpointLink : Link}
-        />
-        {isRecord(metadata) && typeof metadata.release === 'string' && typeof metadata.revision === 'number' && (
-          <dl className="space-y-2 text-sm">
-            <div>
-              <dt>{m.value_proposal_revision({}, o)}</dt>
-              <dd>{metadata.revision}</dd>
-            </div>
-            <div>
-              <dt>{m.value_proposal_release({}, o)}</dt>
-              <dd>{metadata.release}</dd>
-            </div>
-          </dl>
-        )}
+        <div className="grid min-w-0 gap-2">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {holderKind && <span className="text-muted-foreground">{holderKind}</span>}
+            <HolderLink href={holder.href} className={action}>
+              <bdi>{holderLabel}</bdi>
+            </HolderLink>
+          </p>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {linkedKind && <span className="text-muted-foreground">{linkedKind}</span>}
+            <CandidateValue
+              snak={relation.statement}
+              related={related}
+              locale={value.locale}
+              subject={relation.holder}
+              link={relation.direction === 'out' ? EndpointLink : Link}
+            />
+          </div>
+        </div>
         <section className="space-y-2" aria-label={m.sources_citations({}, o)}>
           <h5 className="font-medium">{m.sources_citations({}, o)}</h5>
           {relation.statement.references.length ? (
@@ -217,6 +212,18 @@ export function WorkRelation({
           <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
         </section>
         <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={value.locale}>
+          {isRecord(metadata) && typeof metadata.release === 'string' && typeof metadata.revision === 'number' && (
+            <dl className="space-y-2 text-sm">
+              <div>
+                <dt>{m.value_proposal_revision({}, o)}</dt>
+                <dd>{metadata.revision}</dd>
+              </div>
+              <div>
+                <dt>{m.value_proposal_release({}, o)}</dt>
+                <dd>{metadata.release}</dd>
+              </div>
+            </dl>
+          )}
           <p>
             <code>{relation.property}</code> · <code>{relation.statement.id}</code>
           </p>

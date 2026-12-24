@@ -9961,6 +9961,8 @@
   "literary_reader_stale": "Diese Werkansicht ist nicht mehr aktuell. Lies das Thema erneut.",
   "literary_reader_title": "Literarisches Werk",
   "literary_reader_titles": "Titel",
+  "literary_series_missing": "Dieser Band ist hier nicht mehr aufgeführt. Wähle einen anderen Band der Reihe.",
+  "literary_series_return": "Zurück zur Reihe",
   "literary_relations": "Urheber, Reihen und Klassifikationen",
   "literary_relations_help": "Verwende einen vorhandenen Eintrag und die passende Beziehung. Die Zugehörigkeit zu einer Buchreihe fügst du bei jedem Mitgliedswerk hinzu. Eine Mitgliederzahl wird nicht automatisch erstellt.",
   "literary_remove_fact": "Anfängliche Angabe entfernen",

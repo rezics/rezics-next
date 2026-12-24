@@ -71,6 +71,7 @@ export function ItemCard({
   facts,
   credit = false,
   creditRole,
+  creditLinkLabel,
   openExactEdition = false,
   editionRow = false,
   catalogue,
@@ -90,6 +91,7 @@ export function ItemCard({
   facts?: Readonly<Record<string, readonly Fact[]>>;
   credit?: boolean;
   creditRole?: string | undefined;
+  creditLinkLabel?: string | undefined;
   openExactEdition?: boolean;
   editionRow?: boolean;
   catalogue?: CatalogueRowContext;
@@ -164,6 +166,7 @@ export function ItemCard({
           creditVisit?.stream.kind === 'links' || item.credit?.holder === item.id ? value.subjectLabel : item.label.text
         }
         creditRole={creditRole}
+        linkLabel={creditLinkLabel}
         value={creditValue}
         openInNewTab={exactEdition || (!!inspect && item.label.text.trim().length > 0)}
         inspection={

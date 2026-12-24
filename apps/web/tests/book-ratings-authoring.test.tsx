@@ -113,11 +113,7 @@ test('guests can sign in to rate or review the displayed Book', () => {
   const document = renderedDocument(html);
   const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
   expect(links).toHaveLength(2);
-  const ratings = links.filter(
-    (link) =>
-      link.getAttribute('aria-label') === 'Sign in to read or change your rating.' ||
-      link.textContent?.includes('Sign in to read or change your rating.'),
-  );
+  const ratings = links.filter((link) => link.textContent?.includes('Sign in to read or change your rating.'));
   expect(ratings).toHaveLength(1);
   for (const rating of ratings) {
     expect(rating.getAttribute('href')).toContain(encodeURIComponent(returnTo));

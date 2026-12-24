@@ -506,11 +506,13 @@ selection is not another authorization decision or a Subject reader.
 `onContinue` receives only this node's `{node,cursor: window.next}` while its existing return lease remains current.
 Web owns acquisition of the successor through `loadSubjectPage`, the acknowledged requested-reader binding and
 mounting its exact selection; no query field or independent Connections cursor substitutes for that native handoff.
-The component never fetches or prefetches. A source, release, selection or browser reader/credential observation
-replacement retires callbacks and disclosures; equal replacement consumes old focus intent and A/B/A cannot revive
-it. Missing selections show the current heading and restart. Independent drafts and unknown commands retain their
-owners. Web admits only the selected native relation and matching work-region fragment, then mounts that page and
-selection in the existing reader.
+The component never fetches or prefetches. The first resolved browser session binds to the prepared reading,
+even if it arrives after subscription. A reader-bound page still requires its matching reader. A public page
+keeps its original anonymous read. Later source, release, selection or browser reader changes retire callbacks
+and disclosures in the same stack, including a credential change for the same person. Equal replacement consumes
+old focus intent and A/B/A cannot revive it. Missing selections show the current heading and restart. Independent
+drafts and unknown commands retain their owners. Web admits only the selected native relation and matching
+work-region fragment, then mounts that page and selection in the existing reader.
 
 ### Group bounds and states
 
@@ -518,7 +520,10 @@ The overview retains twelve assertions total, at most three per stream, allocate
 renders at most its actual admitted `window.limit` (the native paged relation cap is twelve, possibly lower), without
 multiplying limits across groups. Failed, refused, concealed, absent/unrequested (204), complete-empty, unsupported,
 not-caught-up and truncated streams keep separate presentations. A failed stream never erases an admitted sibling.
-The original holder, property, direction, assertion, release and revision stay with evidence. Spoiler gates cover the
+In the overview, a ready group links its heading to the corresponding direction in Connections. Read the
+destination type alongside its title, including in the link name when a book and adaptation share a title.
+The evidence disclosure identifies each end and the direction, then shows citations. Keep the original
+property, assertion, release and revision together under Technical details. Spoiler gates cover the
 whole association and its evidence; selected continuation behind undisclosed associations has its own reveal gate.
 Reading grants neither editing nor inspection authority.
 
