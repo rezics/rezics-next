@@ -1,5 +1,5 @@
 import { ResourceDetails } from '../../resource-details';
-import { RelationSubject } from './relation-visit';
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { RelationDraftNavigation } from './relation-draft-navigation';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -8,15 +8,14 @@ import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react
 import { useQuery } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { ListRowLink } from '@rezics/ui/list-row';
+import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../pages/data';
 import { ViewHeading } from '../pages/view-heading';
 import { coverSrc } from '../../media/cover-src';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import type { RelationTransport, RelationDraft, RelationSlot } from '../../subject/relation-candidates';
 import { m } from '../../paraglide/messages.js';
 import { RelationEditor } from './relation-editor';
@@ -59,9 +58,9 @@ type Correction = {
 type OpeningFocus = { instance: number; active: () => boolean; cancel: () => void };
 
 type OpenDraft = Correction & { instance: number } & (
-  | { confirmClose: true; returnFocus: HTMLElement }
-  | { confirmClose: false; sourceStream: string }
-);
+    | { confirmClose: true; returnFocus: HTMLElement }
+    | { confirmClose: false; sourceStream: string }
+  );
 
 const actionClassName = 'ui-control';
 const linkClassName = 'block w-fit max-w-full font-sans font-semibold underline';
@@ -407,14 +406,26 @@ function WorkPartsPageLive({
       aria-busy={busy || query.isPending}
     >
       <header className="space-y-2">
-        {read && !concealed && (
-          <RelationSubject
-            title={title.text}
-            lang={title.lang ?? undefined}
-            href={subjectHref({ id, label: title.text }, locale).href}
-          />
+        {read && !concealed ? (
+          <>
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <h1 className="min-w-0 font-serif text-2xl font-semibold leading-tight sm:text-3xl">
+                <ContentItemTitleLink
+                  stretch={false}
+                  className="ui-touch-target inline-flex items-center hover:underline"
+                  lang={title.lang ?? undefined}
+                  href={subjectViewHref({ id, label: title.text }, locale, 'contents')}
+                >
+                  {title.text || m.subject_value_unlabelled({}, o)}
+                </ContentItemTitleLink>
+              </h1>
+              <CorrectionIdentityDetails subject={read.public.subject} locale={locale} />
+            </div>
+            <p className="font-semibold">{m.work_parts_title({}, o)}</p>
+          </>
+        ) : (
+          <ViewHeading label={m.work_parts_title({}, o)} />
         )}
-        <ViewHeading label={m.work_parts_title({}, o)} />
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.work_parts_intro({}, o)}</p>
       </header>
       {query.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
@@ -553,25 +564,26 @@ function WorkPartsPageLive({
                         className={highlighted ? 'rounded-xl ring-2 ring-ring' : undefined}
                       >
                         <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
-                          {row.summary && (
-                            <ListRowLink
-                              href={
-                                subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href
-                              }
-                              lang={row.summary.label?.language}
-                              aria-labelledby={`${streamId}-part-${index}`}
-                            >
-                              {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
-                            </ListRowLink>
-                          )}
                           <ContentItemHeading
                             id={`${streamId}-part-${index}`}
                             lang={row.summary?.label?.language}
                             className="font-sans text-[17px] leading-snug font-semibold whitespace-normal [overflow-wrap:anywhere] sm:text-lg md:text-xl"
                           >
-                            {row.summary
-                              ? row.summary.label?.value || m.subject_value_unlabelled({}, o)
-                              : m.work_parts_unresolved({}, o)}
+                            {row.summary ? (
+                              <ContentItemTitleLink
+                                className="ui-touch-target inline-flex max-w-full items-center hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                                href={
+                                  subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale)
+                                    .href
+                                }
+                                lang={row.summary.label?.language}
+                                aria-labelledby={`${streamId}-part-${index}`}
+                              >
+                                {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
+                              </ContentItemTitleLink>
+                            ) : (
+                              m.work_parts_unresolved({}, o)
+                            )}
                           </ContentItemHeading>
                           <div
                             data-content-item-slot="preview"
@@ -759,6 +771,7 @@ function WorkPartsPageLive({
                   </h2>
                   <EntityPicker
                     label={m.work_parts_pick({}, o)}
+                    placeholder={m.work_parts_pick({}, o)}
                     search={search}
                     src={coverSrc}
                     value={part}

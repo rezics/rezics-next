@@ -1,3 +1,4 @@
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -87,8 +88,10 @@ async function mounted(
 
 function queuedClick(element: Element) {
   const key = Object.keys(element).find((key) => key.startsWith('__reactProps$'))!;
-  const callback: (event: Pick<MouseEvent, 'currentTarget' | 'target' | 'detail'>) => unknown =
-    Reflect.get(element, key).onClick;
+  const callback: (event: Pick<MouseEvent, 'currentTarget' | 'target' | 'detail'>) => unknown = Reflect.get(
+    element,
+    key,
+  ).onClick;
   return () => callback({ currentTarget: element, target: element, detail: 0 });
 }
 
@@ -186,10 +189,10 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     const correction = host.ownerDocument.getElementById(draftId)!;
     expect(panels[0]!.contains(correction)).toBe(true);
     expect(correction.getAttribute('aria-label')).toBe(draftLabel);
-    expect(correction.querySelector(':scope > details > summary')).not.toBeNull();
+    expect(correction.querySelector(':scope > [data-slot="resource-details"] button')).not.toBeNull();
     await click(draftLabel, panels[0]);
     expect(host.ownerDocument.activeElement).toBe(correction);
-    expect(panels[1]!.querySelector(':scope > div > section > details > summary')).toBeNull();
+    expect(panels[1]!.querySelector(':scope > div > section > [data-slot="resource-details"] button')).toBeNull();
     expect(button(draftLabel, panels[1])).toBeUndefined();
     expect(left.calls).toHaveLength(4); // Opening a correction is local; opening the editor is deliberate.
     expect(right.calls).toHaveLength(0);
@@ -389,11 +392,12 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
       );
       expect(item.textContent).toContain('Édition originale — toutes les informations conservées');
       expect(item.querySelector('[lang="ar"]')!.textContent).toBe(supplied.labels['schema:name']!.text);
-      expect(item.querySelector('pre')!.textContent).toBe(JSON.stringify(row.statement, null, 2));
-      const references = item.querySelector('details dl')!.textContent!;
+      const details = await openResourceDetails(item, m.catalogue_technical_details({}, { locale: locale as never }));
+      expect(details.querySelector('pre')!.textContent).toBe(JSON.stringify(row.statement, null, 2));
+      const references = details.querySelector('dl')!.textContent!;
       for (const reference of [row.holder, supplied.stream!.property, row.statementId])
         expect(references).toContain(reference);
-      expect(item.querySelector('details')!.open).toBe(false);
+      await closeResourceDetails(details);
       expect(item.querySelectorAll('a')).toHaveLength(4); // Primary, value subject, two independent citations.
       const clone = partCorrection(row, supplied.stream!)!;
       expect(clone.statement.qualifiers).toEqual(row.statement.qualifiers);
@@ -626,7 +630,7 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
       await render(h('div', {}, ...nodes));
       expect(host.querySelectorAll('li')).toHaveLength(scale);
       expect(host.querySelectorAll('li h2')).toHaveLength(scale);
-      expect(host.querySelectorAll('li pre')).toHaveLength(scale);
+      expect(host.querySelectorAll('li [data-slot="resource-details"] button')).toHaveLength(scale);
       expect(fixture.calls).toHaveLength(0);
     }
   });

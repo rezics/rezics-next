@@ -195,26 +195,26 @@ export const WorkOrder: Story = {
     if (!view) throw new Error('Story Arc profile story requires a browser window.');
     const phoneOrCoarse =
       canvasElement.ownerDocument.documentElement.clientWidth < 768 || view.matchMedia('(pointer: coarse)').matches;
-    const publicProfile = canvas.getByRole('link', { name: m.candidate_view_public() });
-    const reload = within(article)
-      .getAllByRole('button', { name: m.correction_reload() })
-      .find((button) => button.parentElement === article);
-    if (!reload) throw new Error('Missing Story Arc reload action');
-    const identity = within(within(identityRegion).getByRole('navigation', { name: m.facts_other_editors() }));
+    const identity = within(identityRegion);
+    const publicProfile = within(identity.getByRole('heading', { level: 1 })).getByRole('link');
+    const reload = identity.getByRole('button', { name: m.correction_reload() });
     const terms = identity.getByRole('link', { name: m.catalogue_terms_title() });
     const context = identity.getByRole('link', { name: m.context_title() });
-    const relations = canvas.getByRole('link', { name: m.relation_title() });
+    const relations = within(
+      canvas.getByRole('heading', { level: 2, name: m.story_arc_relations() }).closest('section')!,
+    ).getByRole('link', { name: m.relation_title() });
     const work = within(workRegion).getByRole('link');
     const callerActions = [publicProfile, reload, terms, context, relations, work];
     for (const action of callerActions) await assertCallerTarget(action, article, view, phoneOrCoarse);
 
-    publicProfile.focus();
+    terms.focus();
     await userEvent.tab();
     await expect(reload).toHaveFocus();
     await expect(view.getComputedStyle(reload).outlineWidth).not.toBe('0px');
     await userEvent.tab();
-    await expect(terms).toHaveFocus();
-    await expect(view.getComputedStyle(terms).outlineWidth).not.toBe('0px');
+    await expect(context).toHaveFocus();
+    await expect(view.getComputedStyle(context).outlineWidth).not.toBe('0px');
+    await userEvent.click(identity.getByText(m.thread_inspect_sections()));
     within(identityRegion).getByRole('button', { name: m.story_arc_work() }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(within(workRegion).getByRole('heading', { name: m.story_arc_work(), level: 2 })).toHaveFocus();

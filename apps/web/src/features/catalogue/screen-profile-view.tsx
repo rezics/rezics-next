@@ -53,10 +53,9 @@ import {
   type EpisodeJourney,
   type MembershipDraft,
 } from './screen-episode-membership.ts';
-import { SubjectTermsEntry } from './subject-terms-entry';
+import { WorkIdentity, workLink } from './work-identity';
 import { ScreenProfileEntry } from './screen-profile-entry';
-import { AuthoredFieldEntry } from './authored-field-entry';
-import { PublicationEditorEntry } from './publication-editor-entry';
+import { catalogueEntries } from './catalogue-entry';
 import { SubjectFacts } from './subject-facts-view';
 import type { FactsTransport } from './subject-facts';
 import { RelationEditor } from './relation-editor';
@@ -803,8 +802,19 @@ function ScreenCorrection({
   const privateCurrent = retained.current;
   const subject = current?.public.subject;
   const label = pickText(subject?.labels ?? {}, locale);
-  const href =
-    returnHref ?? (subject ? contextHref(subjectHref({ id: subject.id, label: label.text }, locale).href, realm) : '');
+  const href = subject ? contextHref(subjectHref({ id: subject.id, label: label.text }, locale).href, realm) : '';
+  const authored = catalogueEntries.authored({ id, title: label.text, locale });
+  const publication = catalogueEntries.publication({ work: id, locale });
+  const reloadFields = (
+    <Button type="button" variant="ghost" size="sm" className="ui-control-sm" disabled={fetching} onClick={reload}>
+      {m.candidate_reload({}, o)}
+    </Button>
+  );
+  const returnLink = returnHref && returnHref !== href && (
+    <a className={workLink} href={returnHref}>
+      {m.screen_visit_return({}, o)}
+    </a>
+  );
   const visible = !!current && session === 'signed-in';
   const readingTitle = m.candidate_current({}, o);
   const groups = current ? readingGroups(current) : undefined;
@@ -854,73 +864,73 @@ function ScreenCorrection({
   return (
     <CatalogueCurrentReading visible={visible} ready={visible} revision={revision}>
       <article id="screen-correction-entry" tabIndex={-1} className={specialistPage}>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2" aria-busy={fetching}>
-          <ViewHeading label={m.screen_edit({}, o)} headingClassName={specialistHeading} />
-          {current && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="ui-control-sm"
-              disabled={fetching}
-              onClick={reload}
-            >
-              {m.candidate_reload({}, o)}
-            </Button>
-          )}
-          {!current && !pending && (
-            <>
-              <p role="alert">{m.screen_refresh_failed({}, o)}</p>
-              {failure === 'concealed' ? (
-                <p role="alert">{m.catalogue_create_concealed({}, o)}</p>
-              ) : (
-                <EditorFailure locale={locale} reason={failure} />
-              )}
-              {returnHref ? (
-                <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={returnHref}>
-                  {m.screen_visit_return({}, o)}
-                </a>
-              ) : null}
-            </>
-          )}
-          {(pending || fetching) && <p role="status">{m.candidate_loading({}, o)}</p>}
-          {!current && !pending && (
-            <Button type="button" className={screenActionClassName} disabled={fetching} onClick={reload}>
-              {m.candidate_reload({}, o)}
-            </Button>
-          )}
-        </div>
+        {(!current || pending || fetching) && (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2" aria-busy={fetching}>
+            {!current && <ViewHeading label={m.screen_edit({}, o)} headingClassName={specialistHeading} />}
+            {!current && !pending && (
+              <>
+                <p role="alert">{m.screen_refresh_failed({}, o)}</p>
+                {failure === 'concealed' ? (
+                  <p role="alert">{m.catalogue_create_concealed({}, o)}</p>
+                ) : (
+                  <EditorFailure locale={locale} reason={failure} />
+                )}
+                {returnHref ? (
+                  <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={returnHref}>
+                    {m.screen_visit_return({}, o)}
+                  </a>
+                ) : null}
+              </>
+            )}
+            {(pending || fetching) && <p role="status">{m.candidate_loading({}, o)}</p>}
+            {!current && !pending && (
+              <Button type="button" className={screenActionClassName} disabled={fetching} onClick={reload}>
+                {m.candidate_reload({}, o)}
+              </Button>
+            )}
+          </div>
+        )}
         {subject && current && read && (
           <>
             {readingChanged ? <p role="status">{m.screen_visit_reading_changed({}, o)}</p> : null}
             {inspectionRetired ? <p role="status">{m.screen_visit_occurrence_missing({}, o)}</p> : null}
-            <header className="min-w-0 space-y-3">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-                <h2 className={specialistTitle}>
+            {visible ? (
+              <WorkIdentity
+                subject={subject}
+                release={current.release}
+                locale={locale}
+                href={href}
+                heading="h1"
+                name={m.screen_edit({}, o)}
+                help={<p>{m.screen_intro({}, o)}</p>}
+                actions={reloadFields}
+              >
+                {returnLink}
+                {groups?.authored.length ? (
+                  <a className={workLink} href={authored.href}>
+                    {authored.label}
+                  </a>
+                ) : null}
+                <a className={workLink} href={publication.href}>
+                  {publication.label}
+                </a>
+              </WorkIdentity>
+            ) : (
+              <header className="min-w-0 space-y-2">
+                <h1 className={specialistTitle}>
                   <a href={href} lang={label.lang ?? undefined} className={specialistLink}>
                     {label.text || m.subject_value_unlabelled({}, o)}
                   </a>
-                </h2>
-                <p className="text-sm text-muted-foreground" lang={kind.lang ?? undefined}>
-                  {kind.text}
-                </p>
-              </div>
-              <nav
-                className="flex min-w-0 flex-wrap items-start gap-2 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:[overflow-wrap:anywhere]"
-                aria-label={m.facts_other_editors({}, o)}
-              >
-                <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={href}>
-                  {returnHref ? m.screen_visit_return({}, o) : m.candidate_view_public({}, o)}
-                </a>
-                {visible && (
-                  <>
-                    <SubjectTermsEntry id={id} label={label.text} locale={locale} />
-                    {groups?.authored.length ? <AuthoredFieldEntry id={id} title={label.text} locale={locale} /> : null}
-                    <PublicationEditorEntry work={id} locale={locale} />
-                  </>
-                )}
-              </nav>
-            </header>
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-4 text-sm">
+                  <span className="text-muted-foreground" lang={kind.lang ?? undefined}>
+                    {kind.text}
+                  </span>
+                  {reloadFields}
+                  {returnLink}
+                </div>
+              </header>
+            )}
           </>
         )}
         {session !== 'signed-in' ? (

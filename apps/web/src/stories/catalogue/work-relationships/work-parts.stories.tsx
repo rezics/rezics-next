@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { chooseSelectValue, expectSelectValue, readSelectValue } from '../../support/select-option';
 import { useMemo } from 'react';
@@ -176,7 +177,9 @@ export const Partial: Story = {
     await userEvent.tab();
     await expect(within(row).getByRole('button', { name: m.work_parts_correct() })).toHaveFocus();
     await userEvent.tab();
-    await expect(row.querySelector('summary')!).toHaveFocus();
+    await expect(within(row).getByRole('checkbox', { name: m.work_parts_order_select() })).toHaveFocus();
+    await userEvent.tab();
+    await expect(row.querySelector('[data-slot="resource-details"] button')!).toHaveFocus();
     const article = first.closest('article')!;
     const page = within(article);
     const document = canvasElement.ownerDocument;
@@ -222,19 +225,16 @@ export const Partial: Story = {
       target(page.getByRole('button', { name }));
     }
     target(first);
-    target(article.querySelector('a')!);
+    const contents = within(page.getByRole('heading', { level: 1 })).getByRole('link');
+    target(contents);
+    await expect(contents).toHaveAttribute('href', expect.stringMatching(/\/contents$/));
     target(page.getByRole('combobox', { name: m.work_parts_relation() }));
-    const summaries = [...article.querySelectorAll<HTMLElement>('summary')];
-    expect(summaries).toHaveLength(2);
-    summaries.forEach(target);
-    const summary = summaries[0]!;
-    summary.focus();
-    await expect(summary).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(summary.parentElement).toHaveAttribute('open');
+    const more = within(row).getByRole('button', { name: m.report_more() });
+    target(more);
+    await openResourceDetails(row, m.catalogue_technical_details());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
     readableResults();
-    await userEvent.keyboard(' ');
-    await expect(summary.parentElement).not.toHaveAttribute('open');
     await expect(first).toHaveAttribute('href', expect.stringContaining('/subjects/'));
     await expect(page.getByRole('link', { name: 'https://example.org/contents' })).toHaveAttribute(
       'href',
@@ -258,7 +258,9 @@ export const Partial: Story = {
     await expect(page.findByRole('link', { name: 'Volume Two' })).resolves.toBeVisible();
     readableResults();
     await userEvent.click(page.getByRole('button', { name: m.work_parts_correct() }));
-    const draftSummary = article.querySelector<HTMLElement>(':scope > div > section > details > summary');
+    const draftSummary = article.querySelector<HTMLElement>(
+      ':scope > div > section > [data-slot="resource-details"] button',
+    );
     await expect(draftSummary).not.toBeNull();
     target(draftSummary!);
     await expect(page.getByRole('button', { name: m.relation_open() })).toBeVisible();
@@ -302,11 +304,7 @@ export const Unresolved: Story = {
     await expect(row.queryByRole('link', { name: m.work_parts_unresolved() })).toBeNull();
     await expect(row.getByRole('link', { name: 'https://example.org/contents' })).toBeVisible();
     await expect(row.getByRole('button', { name: m.work_parts_correct() })).toBeVisible();
-    const summary = heading.closest('li')!.querySelector('summary')!;
-    await expect(summary.parentElement).not.toHaveAttribute('open');
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(summary.parentElement).toHaveAttribute('open');
+    await openResourceDetails(heading.closest('li')!, m.catalogue_technical_details());
   },
 };
 export const Empty: Story = { args: { scenario: 'empty' } };
@@ -323,8 +321,6 @@ export const Uncertain: Story = {
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
 
-// Canonical additions; the original fixtures, exports and plays above remain intact.
-// Authored UNRUN: browser plays own keyboard, focus and actual layout evidence.
 // Supplied rich data exercises presentation, not admission of additional native qualifiers.
 function suppliedComposition(fixture: ReturnType<typeof workPartsFixture>) {
   const initial = fixture.snapshot();
@@ -409,20 +405,20 @@ async function readableComposition(canvasElement: HTMLElement) {
     expect(rect.right).toBeLessThanOrEqual(width + 1);
     expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
   };
-  contained(article);
+  // The row hover background extends into the gutter. Check actual content and document bounds.
   contained(heading);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
   expect(view.getComputedStyle(heading).whiteSpace).toBe('normal');
   expect(view.getComputedStyle(heading).webkitLineClamp).toBe('none');
   const range = document.createRange();
-  for (const element of [heading, ...row.querySelectorAll<HTMLElement>('p,a:not([data-slot="list-row-link"])')]) {
+  for (const element of [heading, ...row.querySelectorAll<HTMLElement>('p,a')]) {
     range.selectNodeContents(element);
     for (const rect of range.getClientRects()) {
       expect(rect.left).toBeGreaterThanOrEqual(0);
       expect(rect.right).toBeLessThanOrEqual(width + 1);
     }
   }
-  const controls = [...row.querySelectorAll<HTMLElement>('a,button,summary')];
+  const controls = [...row.querySelectorAll<HTMLElement>('a,button,[role=checkbox]')];
   primary.focus();
   await expect(primary).toHaveFocus();
   for (const control of controls.slice(1)) {
@@ -430,31 +426,34 @@ async function readableComposition(canvasElement: HTMLElement) {
     await expect(control).toHaveFocus();
     contained(control);
     // Actual targets, not DOM-construction evidence.
-    if (touch && control.matches('button,summary')) {
+    if (touch && control.matches('button,[role=checkbox]')) {
       const rect = control.getBoundingClientRect();
       expect(rect.width).toBeGreaterThanOrEqual(44);
       expect(rect.height).toBeGreaterThanOrEqual(44);
     }
     expect(view.getComputedStyle(control).position).toBe('relative');
     expect(Number(view.getComputedStyle(control).zIndex)).toBeGreaterThan(0);
-    expect(view.getComputedStyle(control).outlineStyle).not.toBe('none');
+    const style = view.getComputedStyle(control);
+    expect(style.outlineStyle !== 'none' || style.boxShadow !== 'none').toBe(true);
   }
-  const summary = row.querySelector('summary')!;
-  await userEvent.keyboard('{Enter}');
-  await expect(summary.parentElement).toHaveAttribute('open');
-  expect(row.querySelector('pre')!.textContent).toBe(JSON.stringify(initial.rows[0]!.statement, null, 2));
+  const details = await openResourceDetails(row, m.catalogue_technical_details());
+  expect(details.getByText((_, node) => node?.tagName === 'PRE').textContent).toBe(
+    JSON.stringify(initial.rows[0]!.statement, null, 2),
+  );
   for (const reference of [initial.rows[0]!.holder, initial.stream!.property, initial.rows[0]!.statementId]) {
-    await expect(row.querySelector('dl')).toHaveTextContent(reference);
+    await expect(details.getByText(reference)).toBeVisible();
   }
-  await userEvent.keyboard(' ');
-  await expect(summary.parentElement).not.toHaveAttribute('open');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(controls.at(-1)).toHaveFocus());
   expect(fixture.calls).toHaveLength(before);
   await userEvent.click(within(row).getByRole('button', { name: m.work_parts_correct() }));
-  const correctionSummary = article.querySelector<HTMLElement>(':scope > div > section > details > summary')!;
+  const correctionSummary = article.querySelector<HTMLElement>(
+    ':scope > div > section > [data-slot="resource-details"] button',
+  )!;
   await expect(correctionSummary).not.toBeNull();
-  correctionSummary.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect(correctionSummary.parentElement).toHaveAttribute('open');
+  await openResourceDetails(correctionSummary.closest('section')!, m.catalogue_technical_details());
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(correctionSummary).toHaveFocus());
   await expect(within(article).getByRole('button', { name: m.relation_open() })).toBeVisible();
   expect(fixture.calls).toHaveLength(before);
 }
@@ -511,13 +510,16 @@ export const IndependentMounts: Story = {
     );
     const calls = fixtures[0]!.calls.length;
     const row = articles[0]!.querySelector('li')!;
-    const summary = row.querySelector('summary')!;
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(summary.parentElement).toHaveAttribute('open');
+    await openResourceDetails(row, m.catalogue_technical_details());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(row).getByRole('button', { name: m.report_more() })).toHaveFocus());
     await userEvent.click(within(row).getByRole('button', { name: m.work_parts_correct() }));
-    await expect(articles[0]!.querySelector(':scope > div > section > details > summary')).not.toBeNull();
-    await expect(articles[1]!.querySelector(':scope > div > section > details > summary')).toBeNull();
+    await expect(
+      articles[0]!.querySelector(':scope > div > section > [data-slot="resource-details"] button'),
+    ).not.toBeNull();
+    await expect(
+      articles[1]!.querySelector(':scope > div > section > [data-slot="resource-details"] button'),
+    ).toBeNull();
     expect(fixtures[0]!.calls).toHaveLength(calls);
     expect(fixtures[1]!.calls).toHaveLength(2);
   },

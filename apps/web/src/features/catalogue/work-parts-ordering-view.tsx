@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -88,13 +89,13 @@ export function WorkPartsOrderingSelect({
     <Field orientation="horizontal" className="min-w-0">
       <Checkbox
         id={controlId}
-        className="size-11 after:inset-0"
+        className="z-10 size-11 after:inset-0"
         checked={selected}
         disabled={busy || disabled}
         onCheckedChange={(value) => onToggle(value === true)}
       />
       <FieldLabel
-        className="min-h-11 min-w-0 items-center whitespace-normal [overflow-wrap:anywhere]"
+        className="relative z-10 min-h-11 min-w-0 items-center whitespace-normal [overflow-wrap:anywhere]"
         htmlFor={controlId}
       >
         {m.work_parts_order_select({}, o)}
@@ -197,9 +198,18 @@ export function WorkPartsOrderingBoard({
                       ? m.work_parts_order_forward({}, o)
                       : m.work_parts_order_inverse({}, o)}
                   </p>
-                  <p className="text-sm">
-                    {m.work_parts_holder({}, o)}: <code className="break-all text-xs">{draft.holder}</code>
-                  </p>
+                  <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
+                    <dl className="space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
+                      <div>
+                        <dt>{m.work_parts_holder({}, o)}</dt>
+                        <dd dir="ltr">{draft.holder}</dd>
+                      </div>
+                      <div>
+                        <dt>{m.catalogue_statement_id({}, o)}</dt>
+                        <dd dir="ltr">{draft.statementId}</dd>
+                      </div>
+                    </dl>
+                  </ResourceDetails>
                   <p className="text-sm">
                     {m.work_parts_order_current({}, o)}: {draft.currentPosition || m.work_parts_order_missing({}, o)}
                   </p>
@@ -241,7 +251,13 @@ export function WorkPartsOrderingBoard({
                   )}
                   <AssertionReadout draft={draft} labels={labels} locale={locale} />
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => onJump(draft.key)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="ui-control-sm"
+                      variant="outline"
+                      onClick={() => onJump(draft.key)}
+                    >
                       {m.work_parts_order_repair({}, o)}
                     </Button>
                   </div>
@@ -399,7 +415,13 @@ export function WorkPartsOrderingReview({
                 </p>
               </div>
               <AssertionReadout draft={item} labels={labels} locale={locale} />
-              <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => onJump(item.key)}>
+              <Button
+                type="button"
+                size="sm"
+                className="ui-control-sm"
+                variant="outline"
+                onClick={() => onJump(item.key)}
+              >
                 {m.work_parts_order_repair({}, o)}
               </Button>
             </ContentItemFrame>

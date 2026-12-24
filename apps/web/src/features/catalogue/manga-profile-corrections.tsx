@@ -1,4 +1,4 @@
-import { WorkIdentity, workLink } from './work-identity';
+import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
@@ -238,11 +238,28 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     }
   }
   if (!workspace.active()) return null;
+  const reloadFields = (
+    <Button
+      type="button"
+      className="ui-control-sm"
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={(event) => {
+        beginClassificationKeyboardRecovery(event);
+        if (active()) void reload();
+      }}
+    >
+      {m.correction_reload({}, o)}
+    </Button>
+  );
   return (
     <div ref={surface} className="space-y-6">
       {subject && current && groups && (
         <>
           <WorkIdentity
+            heading="h1"
+            actions={reloadFields}
             subject={subject}
             release={current.release}
             locale={locale}
@@ -255,12 +272,10 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               </>
             }
           >
-            <a className={workLink} href={href}>
-              {m.candidate_view_public({}, o)}
-            </a>
             <DefinitionGuideLink locale={locale} address={{ type: subject.type }} />
           </WorkIdentity>
           <WorkSections
+            compact
             title={m.manga_edit({}, o)}
             locale={locale}
             sections={[
@@ -275,7 +290,6 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               ...(ports && groups.writing.length ? [{ id: section + '-writing', label: labels.writing }] : []),
             ]}
           />
-          <p className="max-w-prose text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
           {!!excluded.length && <EditorFailure reason="stale" locale={locale} />}
           {excluded.map((draft) => (
             <ExcludedFact
@@ -371,6 +385,9 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
       )}
       {subject && current && groups && (
         <>
+          {!!drafts.length && (
+            <p className="max-w-prose text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+          )}
           <FactBatchReviewControls
             drafts={drafts}
             read={current}
@@ -380,20 +397,6 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             busy={busy}
             disabled={disabled || !ports || needsReconciliation}
             onSubmit={() => void submit()}
-            actions={
-              <Button
-                type="button"
-                className="ui-control"
-                variant="outline"
-                disabled={busy}
-                onClick={(event) => {
-                  beginClassificationKeyboardRecovery(event);
-                  if (active()) void reload();
-                }}
-              >
-                {m.correction_reload({}, o)}
-              </Button>
-            }
           />
           {reviewing && ports && inspection === 'allowed' && admitted.has(reviewing.property) && (
             <ExactReview id={subject.id} locale={locale} address={reviewing} review={ports.review} />

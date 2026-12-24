@@ -1,6 +1,8 @@
-import type { Release } from '@rezics/definitions';
+import { releaseDigest, type Release } from '@rezics/definitions';
 import { catalogueCreateFixture, type CreateScenario } from './catalogue-create';
 import { subjectFactsFixture } from './subject-facts';
+import { relationDescriptorReader } from './relation-descriptor';
+import { readRelationEditor, proposeRelation } from '../../subject/relation-candidates';
 import { relationFixture } from './catalogue-relations';
 import type { ScreenTransport } from '../../features/catalogue/screen-profile-view';
 import type { ScreenRead } from '../../features/catalogue/screen-profile';
@@ -24,8 +26,11 @@ export function screenProfileFixture(
     locale,
   );
   const relations = relationFixture('ready', locale);
+  const release = structuredClone(definitions.release) as Release;
+  const digest = releaseDigest(release);
   for (const fixture of [facts.date, facts.language, relations]) {
     Object.assign(fixture.publicRead.subject, {
+      release: digest,
       type,
       labels: { en: 'The observatory' },
       descriptions: {},
@@ -34,7 +39,10 @@ export function screenProfileFixture(
     });
     fixture.publicRead.summary = null;
   }
-  const release = structuredClone(definitions.release) as Release;
+  const descriptor = relationDescriptorReader(release);
+  relations.transport.read = (slot, cursor, session) =>
+    readRelationEditor(relations.client, 'Bearer fixture', descriptor, relations.id, locale, slot, cursor, session);
+  relations.transport.propose = (input) => proposeRelation(relations.client, 'Bearer fixture', descriptor, input);
   const load = async (): Promise<ScreenRead> => {
     if (scenario === 'loading') return new Promise(() => {});
     if (scenario === 'definitions-unavailable') return { ok: false, reason: 'unavailable' };

@@ -109,6 +109,11 @@ export function storyArcProfileFixture(scenario: StoryArcScenario = 'ready', loc
     [storyArcProfileId]: { type: storyArcType, labels: arc.subject.labels },
     [storyArcSiblingId]: { type: storyArcType, labels: { en: 'The next arc' } },
   };
+  const descriptor = relationDescriptorReader(release);
+  work.transport.read = (slot, cursor, session) =>
+    readRelationEditor(work.client, 'Bearer fixture', descriptor, work.id, locale, slot, cursor, session);
+  work.transport.propose = (input) => proposeRelation(work.client, 'Bearer fixture', descriptor, input);
+  work.candidate.release = digest;
   work.candidate.statement = { ...structuredClone(original), id: work.candidate.id };
   const candidates: Candidate[] = [];
   const calls: { method: string; path: string; body: unknown; key: string | null }[] = [];
