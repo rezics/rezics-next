@@ -23,6 +23,7 @@ Name=REZICS Browser{" (Preview)" if system else ""}
 GenericName=Web Browser
 Exec="{executable}" -- %U
 Icon={icon}
+StartupWMClass=Org.rezics.browser
 Terminal=false
 Categories=Network;WebBrowser;
 MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/rezics-browser;

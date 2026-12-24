@@ -5,12 +5,14 @@ import re
 import subprocess
 
 from artifacts import digest
+from branding import release
 from updates.check import version
 
 
 def verified(receipt, target, cpus, suffix):
     data = json.loads(receipt.read_text())
     version(data["chromium"]["tag"])
+    release(data["version"])
     if (data["target"] != target or data["cpu"] not in cpus or data["channel"] != "local-development"
             or data["modified"] is not False or not re.fullmatch(r"[\w.-]+" + re.escape(suffix), data["artifact"])
             or not all(re.fullmatch("[a-f0-9]{40}", sha) for sha in (data["source"], data["chromium"]["commit"]))):

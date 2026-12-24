@@ -16,6 +16,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 from artifacts import ANDROID_CPUS, MAC_BINARIES, MAC_RESOURCES, archive
 from components import components, hosts
+from branding import native_patches
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
@@ -38,7 +39,7 @@ def git(path, *args):
 
 
 def changes(patch):
-    data = patch.read_text()
+    data = patch.read_text(encoding="utf-8")
     paths = re.findall(r"^diff --git a/(\S+) b/(\S+)$", data, re.M)
     if not paths or len(paths) != len(re.findall(r"^diff --git ", data, re.M)):
         raise ValueError(f"Expected simple Chromium source paths in {patch}")
@@ -109,7 +110,8 @@ def bootstrap():
 
 
 def signature(src):
-    return hashlib.sha256(run("git", "diff", "--no-ext-diff", "--binary", "HEAD", cwd=src, capture=True).encode()).hexdigest()
+    diff = run("git", "diff", "--no-ext-diff", "--binary", "HEAD", cwd=src, capture=True, encoding="utf-8")
+    return hashlib.sha256(diff.encode("utf-8")).hexdigest()
 
 
 def revert(src):
@@ -144,13 +146,18 @@ def refresh_plan(previous, current):
 
 
 def install(src):
+    with native_patches(src, PATCHES) as patches:
+        install_series(src, patches)
+
+
+def install_series(src, patches):
     stage = src.parent / ".rezics-patches"
     if not stage.exists():
         revert(src)
         stage.mkdir()
     elif signature(src) != (stage / "signature").read_text():
         raise RuntimeError("Chromium edits differ from the installed series. Preserve and review them first.")
-    remove, add = refresh_plan(sorted(stage.glob("*.patch")), PATCHES)
+    remove, add = refresh_plan(sorted(stage.glob("*.patch")), patches)
     try:
         for prior in remove:
             apply(src, [prior], reverse=True)

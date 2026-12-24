@@ -8,10 +8,11 @@ from pathlib import Path
 import platform
 import plistlib
 import shutil
-import struct
 import sys
 import tempfile
 from zipfile import ZipFile
+
+from branding import product_version
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTICES = ("LICENSE", "CHROMIUM-LICENSE", "CHROMIUM-CREDITS.html")
@@ -49,16 +50,6 @@ def require(root, names):
             raise RuntimeError(f"Missing required browser file: {file}")
 
 
-def windows_launcher(dest):
-    shutil.copy2(ROOT / "tools/desktop.ps1", dest / "desktop.ps1")
-    # A single-entry ICO can contain the workspace's original RGBA PNG.
-    png = (ROOT.parent / "apps/browser/dist/mark.png").read_bytes()
-    if png[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">IIBB", png[16:26]) != (48, 48, 8, 6):
-        raise RuntimeError("Expected a 48px RGBA workspace icon")
-    directory = struct.pack("<HHHBBBBHHII", 0, 1, 1, 48, 48, 0, 0, 1, 32, len(png), 22)
-    (dest / "rezics-browser.ico").write_bytes(directory + png)
-
-
 def stage_runtime(src, out, dest, target):
     if target == "mac":
         # Preserve Chromium framework symlinks, helpers and application metadata.
@@ -69,6 +60,12 @@ def stage_runtime(src, out, dest, target):
         info = plistlib.loads((dest / MAC_APP / "Contents/Info.plist").read_bytes())
         if info.get("CFBundleIdentifier") != "org.rezics.browser" or info.get("CFBundleExecutable") != "REZICS Browser":
             raise RuntimeError("Incorrect macOS browser identity")
+        resources = dest / MAC_RESOURCES
+        if (info.get("CFBundleShortVersionString") != product_version() or
+                info.get("CFBundleIconFile") != "app.icns" or info.get("CFBundleIconName") or
+                (resources / "Assets.car").exists() or
+                digest(resources / "app.icns") != digest(src / "chrome/app/theme/chromium/mac/app.icns")):
+            raise RuntimeError("Unexpected macOS icon or release. Rebuild from a clean app bundle.")
         require(binaries, ["REZICS Browser"])
     else:
         # Use the upstream snapshot allowlist, never the whole developer output tree.
@@ -91,7 +88,8 @@ def stage_runtime(src, out, dest, target):
         binaries = dest
         required = ["icudtl.dat", "resources.pak", "chrome_100_percent.pak", "locales/en-US.pak"]
         if target == "win":
-            windows_launcher(dest)
+            shutil.copy2(ROOT / "tools/desktop.ps1", dest / "desktop.ps1")
+            shutil.copy2(src / "chrome/app/theme/chromium/win/chromium.ico", dest / "rezics-browser.ico")
             required.extend(["chrome.exe", "chrome.dll", "chrome_elf.dll", "libEGL.dll", "libGLESv2.dll",
                              "desktop.ps1", "rezics-browser.ico"])
         else:
@@ -99,7 +97,7 @@ def stage_runtime(src, out, dest, target):
             # The upstream developer wrapper can register a Chromium launcher on startup.
             # Registration of this archive is always an explicit per-user action.
             shutil.copy2(ROOT / "tools/desktop.py", dest / "desktop.py")
-            shutil.copy2(ROOT.parent / "apps/browser/dist/mark.svg", dest / "rezics-browser.svg")
+            shutil.copy2(ROOT.parent / "packages/ui/brand/browser.svg", dest / "rezics-browser.svg")
             required.extend(["desktop.py", "rezics-browser.svg"])
         require(dest, required)
         if not any((dest / name).is_file() for name in ("v8_context_snapshot.bin", "snapshot_blob.bin")):
@@ -133,7 +131,8 @@ def archive(work, src, out, android_cpu, version, revision, source_revision, mod
     target = "android" if android else {"darwin": "mac", "win32": "win", "linux": "linux"}[sys.platform]
     cpu = ANDROID_CPUS[android_cpu] if android else platform.machine().lower()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    name = f"rezics-browser-{target}-{cpu}-{version}-{source_revision[:12]}-{stamp}"
+    release = product_version()
+    name = f"rezics-browser-{target}-{cpu}-{release}-chromium-{version}-{source_revision[:12]}-{stamp}"
     parent = work / "artifacts"
     parent.mkdir(exist_ok=True)
     final = parent / name
@@ -158,6 +157,7 @@ def archive(work, src, out, android_cpu, version, revision, source_revision, mod
             artifact = Path(shutil.make_archive(str(result / name), kind, stage, runtime.name))
         receipt = {
             "channel": "local-development",
+            "version": release,
             "target": target,
             "cpu": cpu,
             "source": source_revision,

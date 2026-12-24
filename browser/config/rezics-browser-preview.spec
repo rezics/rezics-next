@@ -12,7 +12,7 @@
 Name:           rezics-browser-preview
 Version:        %{browser_version}
 Release:        %{browser_release}
-Summary:        REZICS Browser development preview
+Summary:        REZICS Browser %{product_version} development preview
 License:        AGPL-3.0-only AND BSD-3-Clause
 URL:            https://github.com/rezics/rezics-next/tree/dev/browser
 ExclusiveArch:  x86_64 aarch64
@@ -23,7 +23,7 @@ Suggests:       openssh-clients
 Suggests:       krdc
 
 %description
-Development build of REZICS Browser with Workspace, Account, Vault and
+REZICS Browser %{product_version} on Chromium %{browser_version}, with Workspace, Account, Vault and
 the native agent and remote connection hosts. For local qualification only.
 
 %install

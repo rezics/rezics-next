@@ -10,7 +10,8 @@ import {
 
 const require = createRequire(new URL("../../apps/vault/package.json", import.meta.url))
 const { chromium } = require("playwright")
-const [, , profile, previous, previousTag, current, currentTag, mode] = process.argv
+const [, , profile, previous, previousTag, current, currentTag, release] = process.argv
+const installed = release === "--installed"
 const label = "Upgrade journal"
 let stage = "baseline"
 
@@ -55,7 +56,18 @@ try {
   })
 
   async function inspect(page, check) {
-    if (mode === "--installed") {
+    if (check) {
+      // DevTools reports the engine. Check the native product separately, after
+      // the upgrade, so the baseline can use a different About layout.
+      stage = "version"
+      await page.goto("chrome://version/")
+      assert.equal(await page.locator("#product").innerText(), "REZICS Browser")
+      const product = await page.locator("#product-version").innerText()
+      if (installed) assert.match(product, /^\d+\.\d+\.\d+$/)
+      else assert.equal(product, release)
+      assert.ok((await page.locator("#copy-content").innerText()).includes(currentTag))
+    }
+    if (installed) {
       stage = "credits"
       await page.goto("chrome://credits/")
       const html = await page.content()
@@ -86,7 +98,7 @@ try {
   }
 
   await run(previous, previousTag, page => inspect(page, false))
-  if (mode === "--installed") {
+  if (installed) {
     // Let the package manager replace the browser only after both baseline
     // sessions have closed. Keep the synthetic Vault credentials in this process.
     stage = "installation"
