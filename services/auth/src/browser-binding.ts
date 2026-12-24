@@ -113,7 +113,7 @@ export function browserBinding(db: Pool, issuer: string) {
         const jwk = row.public_key ?? head.jwk;
         if (
           !jwk ||
-          jwk.d !== undefined ||
+          'd' in jwk ||
           jwk.kty !== 'EC' ||
           jwk.crv !== 'P-256' ||
           typeof jwk.x !== 'string' ||
