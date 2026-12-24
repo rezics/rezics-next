@@ -106,7 +106,8 @@ async function mount() {
     act(async () => {
       target.click();
     });
-  const select = (index: number) => click(buttons().filter((b) => b.hasAttribute('aria-expanded'))[index]!);
+  const select = (index: number) =>
+    click(host.querySelectorAll<HTMLButtonElement>('li h2 button[aria-expanded]')[index]!);
   const begin = async () => {
     await select(0);
     await click(button('Remove this media'));

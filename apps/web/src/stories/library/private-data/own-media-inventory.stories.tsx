@@ -5,12 +5,21 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useLocation,
+  useRouter,
 } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { useSession } from '../../../session/query';
+import { useOwnMediaCurrentOrigin } from '../../../media/own-inventory/current-origin';
 import { m } from '../../../paraglide/messages.js';
-import { OwnMediaInventoryWorkspace } from '../../../media/own-inventory/page';
+import { OwnMediaInventoryWorkspace, OwnMediaVisit } from '../../../media/own-inventory/page';
 import { OWN_MEDIA_SOURCE } from '../../../media/own-inventory/inventory';
 import type { OwnMediaRead } from '../../../media/own-inventory/actions';
 import type { OwnMediaInventoryEntry, OwnMediaInventoryPage } from '../../../media/own-inventory/wire';
@@ -82,25 +91,30 @@ function StoryRouter({
     data: import('../../../media/own-inventory/inventory').OwnMediaEraseIntent;
   }) => Promise<'acknowledged' | 'signed-out' | 'stale' | 'denied' | 'concealed' | 'uncertain'>;
 }) {
+  const [recovered, setRecovered] = useState(false);
   const router = useMemo(() => {
     const root = createRootRoute({ component: Outlet });
     const mediaRoute = createRoute({
       getParentRoute: () => root,
       path: '/library/media',
       validateSearch: (search: Record<string, unknown>) => search as { cursor?: string },
-      component: () => (
-        <OwnMediaInventoryWorkspace
-          state={inventory.state}
-          page={inventory.page}
-          cursor={inventory.cursor}
-          subject={inventory.subject}
-          locale={inventory.locale}
-          viewKey="storybook"
-          isCurrent={() => true}
-          onRefresh={async () => undefined}
-          onErase={onErase}
-        />
-      ),
+      component: () => {
+        const search = useLocation().search;
+        const cursor = typeof search.cursor === 'string' ? search.cursor : null;
+        return (
+          <OwnMediaInventoryWorkspace
+            state={recovered ? 'ready' : inventory.state}
+            page={cursor || recovered ? page([entry(mediaIds[2]!, 'available')]) : inventory.page}
+            cursor={cursor ?? null}
+            subject={inventory.subject}
+            locale={inventory.locale}
+            viewKey={cursor ?? 'storybook'}
+            isCurrent={() => true}
+            onRefresh={async () => setRecovered(true)}
+            onErase={onErase}
+          />
+        );
+      },
     });
     const threadRoute = createRoute({
       getParentRoute: () => root,
@@ -116,7 +130,7 @@ function StoryRouter({
       routeTree: root.addChildren([mediaRoute, threadRoute, realmRoute]),
       history: createMemoryHistory({ initialEntries: ['/library/media'] }),
     });
-  }, []);
+  }, [inventory.locale, recovered]);
   return <RouterProvider router={router} />;
 }
 
@@ -126,10 +140,110 @@ function read(state: OwnMediaRead['state'], current: OwnMediaInventoryPage | nul
     page: current,
     subject: viewer,
     cursor: null,
-    locale: 'en',
+    locale: getLocale(),
     source: state === 'ready' ? OWN_MEDIA_SOURCE : null,
   };
 }
+
+function libraryFiles() {
+  const kinds = ['post-image', 'post-image', 'avatar', 'realm-banner', 'cover', 'knowledge-image'] as const;
+  return Array.from({ length: 20 }, (_, i): OwnMediaInventoryEntry => {
+    const id = mediaIds[i] ?? '01a1a3b1-b7d4-773c-9a26-2200b24b' + (9000 + i);
+    const file = entry(id, i === 4 ? 'uploaded' : i === 6 ? 'rejected' : 'available', { withheld: i === 8 });
+    const purpose = kinds[i % kinds.length]!;
+    const size = i < 2 ? 14832 : (i + 4) * 38713;
+    const date = new Date(Date.UTC(2026, 10, 22, 10 - Math.floor(i / 2) * 14));
+    return {
+      ...file,
+      purpose,
+      container:
+        purpose === 'avatar'
+          ? { id: viewer, kind: 'account' }
+          : purpose === 'realm-banner'
+            ? { id: '01a1a3b1-b7d4-773c-9a26-2200b24b8480', kind: 'realm' }
+            : purpose === 'post-image'
+              ? file.container
+              : null,
+      declaredByteCount: size,
+      actualByteCount: file.actualByteCount !== null ? size : null,
+      createdAt: date.toISOString(),
+      claimedAt: file.claimedAt && file.container ? new Date(date.getTime() + 60000).toISOString() : null,
+    };
+  });
+}
+
+function exampleInventory() {
+  return {
+    files: libraryFiles(),
+    earlier: [entry('01a1a3b1-b7d4-773c-9a26-2200b24b8989', 'available')],
+    failed: false,
+    removal: null as string | null,
+  };
+}
+
+function Browsing({ cursor, example }: { cursor: string | null; example: ReturnType<typeof exampleInventory> }) {
+  const session = useSession();
+  const origin = useOwnMediaCurrentOrigin(null, cursor, false, async ({ data }) => {
+    const result = (state: OwnMediaRead['state'], current: OwnMediaInventoryPage | null) => ({
+      ...read(state, current),
+      cursor: data.cursor,
+      subject: session.state === 'signed-in' ? (session.subject ?? null) : null,
+    });
+    if (data.cursor === 'withheld') return result('ready', page([], 'earlier'));
+    if (data.cursor === 'earlier') {
+      if (!example.failed) {
+        example.failed = true;
+        return result('unavailable', null);
+      }
+      return result('ready', page(example.earlier, 'end'));
+    }
+    if (data.cursor === 'end') return result('ready', page([]));
+    return result('ready', page(example.files, 'withheld'));
+  });
+  return (
+    <OwnMediaVisit
+      key={origin.visitKey}
+      origin={origin}
+      onErase={async ({ data }) => {
+        if (example.removal !== data.idempotencyKey) {
+          example.removal = data.idempotencyKey;
+          return 'uncertain';
+        }
+        example.earlier = example.earlier.filter((file) => file.id !== data.mediaId);
+        example.files = example.files.filter((file) => file.id !== data.mediaId);
+        return 'acknowledged';
+      }}
+    />
+  );
+}
+
+function Visit() {
+  const [example] = useState(exampleInventory);
+  const location = useLocation();
+  const router = useRouter();
+  if (location.pathname !== '/library/media')
+    return (
+      <div className="grid justify-items-start gap-4 p-6">
+        <h1>
+          {location.pathname.startsWith('/realms/') ? m.own_media_container_realm() : m.own_media_container_thread()}
+        </h1>
+        <Button onClick={() => router.history.back()}>{m.library_menu_back()}</Button>
+      </div>
+    );
+  return (
+    <Browsing example={example} cursor={typeof location.search.cursor === 'string' ? location.search.cursor : null} />
+  );
+}
+
+export const BrowseUploads: Story = {
+  render: () => (
+    <PatternStory path="/library/media" visitor="Signed In">
+      <AppShell>
+        <Visit />
+      </AppShell>
+    </PatternStory>
+  ),
+};
 
 export const Empty: Story = {
   render: () => <StoryRouter inventory={read('ready', page([]))} />,
@@ -158,9 +272,8 @@ export const MixedLifecycle: Story = {
     const canvas = within(canvasElement);
     const rows = await canvas.findAllByRole('listitem');
     const processing = within(rows[1]!);
-    expect(processing.getByRole('button')).toHaveAccessibleName(
-      `${m.rw_copies_knowledge_image()} ${m.own_media_state_uploaded()}`,
-    );
+    expect(processing.getByRole('button')).toHaveTextContent(m.rw_copies_knowledge_image());
+    expect(processing.getByRole('button')).toHaveTextContent(m.own_media_state_uploaded());
     const ready = within(rows[2]!);
     const trigger = ready.getByRole('button');
     trigger.focus();
@@ -198,7 +311,7 @@ export const UnknownRemovalKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const ready = await canvas.findByRole('button', {
-      name: `${m.own_media_kind_post_image()} ${m.own_media_state_available()}`,
+      name: (name) => name.includes(shortenIdentifier(mediaIds[2]!)) && name.includes(m.own_media_state_available()),
     });
     await userEvent.tab();
     await expect(ready).toHaveFocus();
@@ -225,14 +338,18 @@ export const UnresolvedRemoval: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole('button', { name: `${m.own_media_kind_post_image()} ${m.own_media_state_available()}` }),
+      await canvas.findByRole('button', {
+        name: (name) => name.includes(shortenIdentifier(mediaIds[0]!)) && name.includes(m.own_media_state_available()),
+      }),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.own_media_remove() }));
     await userEvent.click(canvas.getByRole('button', { name: m.own_media_confirm_remove() }));
     await userEvent.click(
-      canvas.getByRole('button', { name: `${m.own_media_kind_post_image()} ${m.own_media_state_uploaded()}` }),
+      canvas.getByRole('button', {
+        name: (name) => name.includes(shortenIdentifier(mediaIds[1]!)) && name.includes(m.own_media_state_uploaded()),
+      }),
     );
-    await expect(canvas.getByRole('alert')).toHaveTextContent(mediaIds[0]!);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(shortenIdentifier(mediaIds[0]!));
     await expect(canvas.getByRole('button', { name: m.own_media_retry_removal() })).toBeEnabled();
   },
 };

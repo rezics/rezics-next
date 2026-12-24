@@ -15,10 +15,13 @@ export const Route = createFileRoute('/library/media')({
     };
   },
   loaderDeps: ({ search }) => ({ cursor: search.cursor, invalidCursor: search.invalidCursor === true }),
+  // Only the initial server render seeds the private query. Each browser address owns its read.
   loader: ({ deps }) =>
-    readOwnMediaInventoryForViewer({
-      data: { cursor: deps.invalidCursor ? null : (deps.cursor ?? null), invalid: deps.invalidCursor },
-    }),
+    typeof window === 'undefined'
+      ? readOwnMediaInventoryForViewer({
+          data: { cursor: deps.invalidCursor ? null : (deps.cursor ?? null), invalid: deps.invalidCursor },
+        })
+      : null,
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
