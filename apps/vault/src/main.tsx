@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isTauri } from '@tauri-apps/api/core';
+import { vaultTabTitles } from '@rezics/browser-contract/workspace';
 import { createClient, type Client } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ClientContext, Failure } from './ui';
@@ -71,7 +72,7 @@ if (browserClient) {
 
 const root = createRoot(document.getElementById('root')!);
 if (browserClient && location.hash === '#account') {
-  document.title = 'REZICS Account';
+  document.title = vaultTabTitles.account;
   root.render(
     <BrowserAccount
       next={() => {

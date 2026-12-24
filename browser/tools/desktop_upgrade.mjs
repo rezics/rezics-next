@@ -22,7 +22,8 @@ async function checkSettingsReturn(manager) {
   const settings = await context.newPage()
   const codes = await context.newPage()
   const destination = new URL("#authenticator", manager.url()).href
-  await codes.goto(destination)
+  await codes.goto("chrome://vault/")
+  await codes.evaluate(() => { location.hash = "authenticator" })
   await codes.waitForURL(destination)
   const opened = context.pages().length
   const documentStart = await manager.evaluate(() => performance.timeOrigin)

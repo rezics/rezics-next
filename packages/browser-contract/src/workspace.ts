@@ -3,6 +3,12 @@
 export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
 export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
 export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
+// Public labels only. A chrome:// alias can stay visible after an in-page change of task.
+export const vaultTabTitles = {
+  passwords: 'REZICS Vault',
+  authenticator: 'Authenticator · REZICS Vault',
+  account: 'REZICS Account',
+} as const;
 export const managerPages = [vaultPage, vaultPage + '#sync', vaultPage + '#authenticator'];
 export const workspacePage = 'chrome-extension://' + workspaceId + '/index.html';
 export const assistantPage = 'chrome-extension://' + workspaceId + '/assistant.html';

@@ -6,6 +6,7 @@ import {
   project,
   validateSnapshot,
   vaultPage,
+  vaultTabTitles,
   type Destination,
   type Snapshot,
 } from '@rezics/browser-contract/workspace';
@@ -226,7 +227,14 @@ export async function openItem(item: Item) {
   return chrome.tabs.create({ url });
 }
 
-export async function openVault(destination: 'passwords' | 'authenticator' | 'account') {
+const vaultAliases = new Set([
+  'chrome://vault/',
+  'chrome://password-manager/',
+  'chrome://rezics-account/',
+  'chrome://settings/rezicsAccount',
+]);
+
+export async function openVault(destination: keyof typeof vaultTabTitles) {
   const url = destination === 'passwords' ? vaultPage : vaultPage + '#' + destination;
   // Keep the manager's current draft and unlock state. Account and snapshot tabs have separate routes.
   const tabs = await chrome.tabs.query({ currentWindow: true });
@@ -234,7 +242,7 @@ export async function openVault(destination: 'passwords' | 'authenticator' | 'ac
     (tab) =>
       !tab.pendingUrl &&
       (tab.url === url ||
-        (destination === 'passwords' && (tab.url === 'chrome://vault/' || tab.url === 'chrome://password-manager/'))),
+        (tab.url && vaultAliases.has(tab.url) && tab.title === vaultTabTitles[destination])),
   );
   if (manager?.id != null) return chrome.tabs.update(manager.id, { active: true });
   return chrome.tabs.create({ url });

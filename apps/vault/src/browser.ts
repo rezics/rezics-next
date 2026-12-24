@@ -1,4 +1,4 @@
-import { transferPage } from '@rezics/browser-contract/workspace';
+import { transferPage, vaultTabTitles } from '@rezics/browser-contract/workspace';
 
 // Only the browser's built-in client owns the account route. The standalone
 // extension keeps its own server selection and device identity.
@@ -47,7 +47,6 @@ export async function readBrowserAccount(signal?: AbortSignal): Promise<string |
 
 // Titles are visible in tab lists and history, even while the vault is locked.
 const destinations = new Map([
-  ['#authenticator', 'Authenticator'],
   ['#sync', 'Sync'],
   [new URL(transferPage('save')).hash, 'Save workspace'],
   [new URL(transferPage('update')).hash, 'Update workspace'],
@@ -57,5 +56,10 @@ const destinations = new Map([
 
 export function updateVaultTitle() {
   const name = destinations.get(location.hash);
-  document.title = name ? name + ' · REZICS Vault' : 'REZICS Vault';
+  document.title =
+    location.hash === '#authenticator'
+      ? vaultTabTitles.authenticator
+      : name
+        ? name + ' · REZICS Vault'
+        : vaultTabTitles.passwords;
 }

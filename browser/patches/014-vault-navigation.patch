@@ -279,28 +279,40 @@ diff --git a/chrome/browser/ui/chrome_pages.cc b/chrome/browser/ui/chrome_pages.
 diff --git a/chrome/browser/ui/navigator/browser_navigator_params_utils.cc b/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
 --- a/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
 +++ b/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
-@@ -141,6 +141,10 @@
+@@ -19,6 +19,7 @@
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/browser_url_handler.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/url_constants.h"
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+@@ -141,6 +142,9 @@
    content::BrowserURLHandler::GetInstance()->RewriteURLIfNecessary(
        &rewritten_url, browser->GetProfile());
  
-+  // Vault uses fragments to separate passwords, account and authenticator.
 +  const bool vault = rewritten_url.SchemeIs("chrome-extension") &&
 +                     rewritten_url.host() == "kbgfahkodffaokdhlpbbdahnlpmdocog";
 +
    TemplateURLService* turl_service =
        TemplateURLServiceFactory::GetForProfile(browser->GetProfile());
  
-@@ -176,6 +180,13 @@
-     GURL rewritten_tab_url = tab_url;
-     content::BrowserURLHandler::GetInstance()->RewriteURLIfNecessary(
-         &rewritten_tab_url, browser->GetProfile());
-+
-+    if (vault) {
-+      if (rewritten_tab_url == rewritten_url) {
-+        return tab_index;
-+      }
+@@ -170,6 +174,18 @@
+     // to incorrect matching, so ensure that the target and the candidate are
+     // either both view-source:, or neither is.
+     if (tab_url.SchemeIs(content::kViewSourceScheme) != target_is_view_source) {
 +      continue;
 +    }
++
++    // The virtual URL can stay chrome://vault/ after an in-page switch
++    // to Authenticator. Only reuse the committed task, including its fragment.
++    if (vault) {
++      auto& controller = tab->GetController();
++      const auto* entry = controller.GetLastCommittedEntry();
++      if (entry && !controller.GetPendingEntry() &&
++          entry->GetURL() == rewritten_url) {
++        return tab_index;
++      }
+       continue;
+     }
  
-     GURL::Replacements replacements;
-     replacements.ClearRef();
