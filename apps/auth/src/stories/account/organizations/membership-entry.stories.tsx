@@ -28,7 +28,32 @@ const commandStorage = 'rezics.organization-membership.command';
 type Observation = { addresses: (string | undefined)[]; reviews: string[]; writes: number };
 const observations = new WeakMap<Element, Observation>();
 
-function installRoster(role: 'owner' | 'member', observation: Observation) {
+const archive = '00000000-0000-4000-8000-000000002106';
+const missing = '00000000-0000-4000-8000-000000002107';
+const unnamed = '00000000-0000-4000-8000-000000002108';
+function member(id: string, handle: string | null) {
+  return {
+    accountId: id,
+    account: handle ? { id, kind: 'actor', displayName: firstName, handle } : null,
+    role: 'member',
+    actions: { changeRole: 'allowed', remove: 'allowed' },
+  };
+}
+const similarMembers = [
+  {
+    accountId: viewerId,
+    account: { id: viewerId, kind: 'actor', displayName: 'Ari Owner', handle: 'owner' },
+    role: 'owner',
+    actions: { changeRole: 'last-owner', remove: 'last-owner' },
+  },
+  member(firstMember, 'morgan'),
+  member(archive, 'morgan-archive'),
+  member(missing, null),
+  { ...member(unnamed, null), actions: { changeRole: 'unavailable', remove: 'unavailable' } },
+  member(nextMember, 'morgan-international-editorial-board-and-community-coordination'),
+];
+
+function installRoster(role: 'owner' | 'member', observation: Observation, similar: boolean) {
   const profile = membershipProfile();
   if (!profile) throw new Error('The organization management client must be installed.');
   const origin = window.location.origin;
@@ -65,21 +90,28 @@ function installRoster(role: 'owner' | 'member', observation: Observation) {
         viewer: { accountId: viewerId, role, leave: role === 'owner' ? 'last-owner' : 'allowed' },
         members: {
           state: 'ready',
-          items: [
-            {
-              accountId: id,
-              account: { id, kind: 'actor', displayName: next ? nextName : firstName, handle: null },
-              role: 'member',
-              actions: { changeRole: action, remove: action },
-            },
-          ],
-          next: next ? null : nextCursor,
+          items: similar
+            ? similarMembers
+            : [
+                {
+                  accountId: id,
+                  account: { id, kind: 'actor', displayName: next ? nextName : firstName, handle: null },
+                  role: 'member',
+                  actions: { changeRole: action, remove: action },
+                },
+              ],
+          next: similar || next ? null : nextCursor,
         },
       });
     }
     if (url.pathname === '/account-management/organizations/member' && role === 'owner') {
-      const target = payload.memberAccountId;
-      if (target !== firstMember && target !== nextMember) return new Response(null, { status: 404 });
+      const target = payload.memberAccountId ?? '';
+      if (
+        similar
+          ? ![firstMember, archive, missing, nextMember].includes(target)
+          : target !== firstMember && target !== nextMember
+      )
+        return new Response(null, { status: 404 });
       observation.reviews.push(target);
       return Response.json({ organizationId, memberAccountId: target, membership: { role: 'member', reservationId } });
     }
@@ -95,7 +127,7 @@ function installRoster(role: 'owner' | 'member', observation: Observation) {
   };
 }
 
-function RosterEntry({ role }: { role: 'owner' | 'member' }) {
+function RosterEntry({ role, similar = false }: { similar?: boolean; role: 'owner' | 'member' }) {
   const frame = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [router] = useState(() => {
@@ -120,14 +152,14 @@ function RosterEntry({ role }: { role: 'owner' | 'member' }) {
   useLayoutEffect(() => {
     const element = frame.current!;
     const observation: Observation = { addresses: [], reviews: [], writes: 0 };
-    const release = installRoster(role, observation);
+    const release = installRoster(role, observation, similar);
     observations.set(element, observation);
     setMounted(true);
     return () => {
       release();
       observations.delete(element);
     };
-  }, [role]);
+  }, [role, similar]);
   return (
     <div ref={frame} data-organization-roster-fixture>
       {mounted ? <RouterProvider router={router} /> : null}
@@ -191,5 +223,12 @@ export const ReviewSelectedMember = {
       observation.writes !== 0
     )
       throw new Error('Review must bind the exact page and member before any write can be sent.');
+    const cancel = await waitFor(() => button(canvasElement, m.auth_inventory_cancel()));
+    cancel.click();
+    await waitFor(() => canvasElement.ownerDocument.activeElement === change);
+    if (observation.writes || observation.addresses.length !== 2 || confirmation.isConnected)
+      throw new Error('Cancel must restore the selected action on the same page without a write.');
   },
 };
+
+export const SimilarMembers = { render: () => <RosterEntry role="owner" similar /> };

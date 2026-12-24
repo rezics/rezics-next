@@ -73,13 +73,11 @@ test('shows disclosed identity and last-owner advice, while a member has no owne
   await render(ownerPage);
   expect(host.textContent).toContain('Rae Reader');
   expect(host.textContent).toContain(m.auth_members_identity_unavailable());
-  expect(host.querySelector('details code')?.textContent).toBe(ownerId);
+  const owner = host.querySelector('li')!;
+  expect(owner.querySelector('code')?.textContent).toBe(ownerId);
+  expect(owner.querySelector('details,button')).toBeNull();
+  expect(host.querySelector('details code')?.textContent).toBe(memberId);
   expect(host.textContent).toContain(m.auth_members_last_owner());
-  expect(
-    [...host.querySelectorAll('button')].some(
-      (button) => button.textContent === m.auth_members_remove() && button.disabled,
-    ),
-  ).toBe(true);
   await render(memberPage);
   expect(host.textContent).toContain(m.auth_members_leave_unavailable());
   expect(host.textContent).toContain(m.auth_members_inventory_unavailable());

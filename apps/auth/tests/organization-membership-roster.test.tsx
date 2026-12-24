@@ -50,7 +50,7 @@ const page = (cursor?: string, organizationId = org): membership.MembershipPage 
     holders: [
       {
         accountId: member,
-        account: null,
+        account: { id: member, kind: 'actor', handle: 'reader', displayName: null },
         role: 'member',
         actions: { changeRole: 'allowed', remove: 'allowed' },
       },

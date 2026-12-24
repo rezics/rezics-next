@@ -157,15 +157,9 @@ test('paging Stay retains exact reservation and confirmation; Leave discards uns
   await click(m.auth_members_stay());
   expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
   expect(membership.readMembershipCommand()).toEqual(saved);
-  expect(host.querySelector('#membership-confirmation')).not.toBeNull();
-  expect(host.textContent).toContain(
-    m.auth_members_confirmation({
-      organization: org,
-      member,
-      effect: m.auth_members_owner_effect(),
-    }),
-  );
-  expect(host.textContent).toContain(m.auth_members_initiator({ account }));
+  const review = host.querySelector('section[aria-labelledby="membership-confirmation"]')!;
+  expect(review.textContent).toContain(m.auth_members_owner_effect());
+  expect([...review.querySelectorAll('code')].map((node) => node.textContent)).toEqual([member, org, account]);
   expect(host.textContent).not.toContain(reservation);
   await click(m.auth_inventory_next());
   await click(m.auth_members_leave());

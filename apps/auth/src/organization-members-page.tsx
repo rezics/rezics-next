@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { flushSync } from 'react-dom';
 import { MembershipRosterNavigation, type RosterRequest, type RosterDirection } from './organization-membership-roster';
 import {
+  MemberName,
   OrganizationMembershipRoster,
   RosterPageControls,
   rosterDirectionLabel,
@@ -103,6 +104,7 @@ function MembershipNavigation({ choose }: { choose: () => Promise<boolean> }) {
 }
 function MembershipReview({ organizationId }: { organizationId: string }) {
   const router = useRouter({ warn: false });
+  const [showCurrentHeading, setShowCurrentHeading] = useState(false);
   const [history, setHistory] = useState<MembershipHistory>([]);
   const phase = useRef<MembershipHistoryKind | null>(null);
   function remember(kind: MembershipHistoryKind) {
@@ -135,6 +137,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
   const lock = useRef(false);
   const activity = useRef<() => boolean>(() => false);
   const feedback = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const recoveryHeading = useRef<HTMLHeadingElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -160,7 +163,10 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
     if (notice) feedback.current?.focus();
   }, [notice]);
   useLayoutEffect(() => {
-    if (command && reviewCurrent && !revoked) confirmation.current?.focus();
+    if (command && reviewCurrent && !revoked) {
+      confirmation.current?.focus();
+      confirmation.current?.scrollIntoView?.({ block: 'start' });
+    }
   }, [command?.operationKey, reviewCurrent, revoked]);
   const acknowledged = phase.current === 'acknowledged';
   const unresolved = isUnresolvedMembership(command, observed) && !acknowledged;
@@ -205,6 +211,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
             : phase.current;
     // Close every old continuation before synchronously removing private DOM.
     lifetime.current++;
+    trigger.current = null;
     pageRead.current.abort();
     if (!keepNavigation) roster.current.clear();
     activity.current = () => false;
@@ -766,6 +773,15 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
       }
     }
   }
+  const restoring = useRef(false);
+  useLayoutEffect(() => {
+    if (command || !restoring.current) return;
+    restoring.current = false;
+    const target = trigger.current;
+    trigger.current = null;
+    if (target?.isConnected && !target.disabled) target.focus();
+    else document.getElementById('membership-current-heading')?.focus();
+  }, [command]);
   function dismiss() {
     if (busy || !command || (command.unresolved && !observed)) return;
     if (!clearMembershipCommandIfMatches(command)) {
@@ -776,6 +792,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
       return;
     }
     if (!observed && phase.current === 'unsent') remember('unsent');
+    restoring.current = true;
     phase.current = null;
     setCommand(null);
     setNotice('');
@@ -784,6 +801,10 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
     setObserved(false);
     setReviewCurrent(false);
   }
+  const selected =
+    page?.kind === 'ready' && page.members.state === 'ready'
+      ? page.members.holders.find((holder) => holder.accountId === command?.operation.memberAccountId)
+      : undefined;
   const effect =
     command?.operation.role === null
       ? m.auth_members_remove_effect()
@@ -823,7 +844,12 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
         }}
       />
       <div aria-busy={busy} className="space-y-5">
-        <h2 id="membership-current-heading" tabIndex={-1}>
+        <h2
+          className={showCurrentHeading || history.length || page?.kind !== 'ready' ? '' : 'sr-only'}
+          onFocus={() => setShowCurrentHeading(true)}
+          id="membership-current-heading"
+          tabIndex={-1}
+        >
           {m.auth_members_current_heading()}
         </h2>
         {!recoveryVisible &&
@@ -889,7 +915,8 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
             focusHeading={roster.current.state.observation > 1}
             busy={busy}
             pending={!!command}
-            onSelect={(target, role) => {
+            onSelect={(target, role, button) => {
+              trigger.current = button;
               if (rosterActivity()) void select(target, role);
             }}
             onReload={(cursor) => {
@@ -936,43 +963,62 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
           </form>
         ) : null}
         {command && (reviewCurrent || observed) && !revoked && !recoveryVisible ? (
-          <section className="space-y-4" aria-labelledby="membership-confirmation">
-            <h2 id="membership-confirmation" ref={confirmation} tabIndex={-1}>
+          <section className="min-h-[calc(100svh-1rem)] space-y-4" aria-labelledby="membership-confirmation">
+            <h2
+              className="scroll-mt-4 text-lg font-semibold"
+              id="membership-confirmation"
+              ref={confirmation}
+              tabIndex={-1}
+            >
               {m.auth_members_confirm_heading()}
             </h2>
-            <p className="break-all">
-              {m.auth_members_confirmation({
-                organization: command.operation.organizationId,
-                member: command.operation.memberAccountId,
-                effect,
-              })}
-            </p>
-            <p className="break-all">{m.auth_members_initiator({ account: command.accountId })}</p>
-            <p>{m.auth_members_authority()}</p>
-            {!reauth ? (
-              <form onSubmit={(event) => void submit(event)} className="space-y-4">
-                <label className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    disabled={busy || observed || acknowledged}
-                    onChange={(event) => setConfirmed(event.target.checked)}
-                  />
-                  {m.auth_members_confirm_check()}
-                </label>
-                <Button type="submit" aria-busy={busy} disabled={busy || !confirmed || observed || acknowledged}>
-                  {command.unresolved ? m.auth_members_retry_exact() : m.auth_members_submit()}
-                </Button>
-              </form>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || (command.unresolved && !observed)}
-              onClick={dismiss}
-            >
-              {observed || acknowledged ? m.auth_members_close() : m.auth_inventory_cancel()}
-            </Button>
+            <div className="space-y-2 rounded-lg bg-muted p-3 sm:p-4">
+              <MemberName account={selected?.account} />
+              <code className="block break-all text-xs">{command.operation.memberAccountId}</code>
+              <p className="font-medium">{effect}</p>
+            </div>
+            <dl className="grid gap-2 text-sm">
+              <div>
+                <dt>{m.auth_members_organization_id()}</dt>
+                <dd>
+                  <code className="break-all text-xs">{command.operation.organizationId}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{m.auth_members_initiator()}</dt>
+                <dd>
+                  <code className="break-all text-xs">{command.accountId}</code>
+                </dd>
+              </div>
+            </dl>
+            <p className="text-sm text-muted-foreground">{m.auth_members_authority()}</p>
+            <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-center gap-3">
+              {!reauth ? (
+                <>
+                  <label className="flex w-full items-start gap-3">
+                    <input
+                      className="mt-1 size-4 shrink-0"
+                      type="checkbox"
+                      checked={confirmed}
+                      disabled={busy || observed || acknowledged}
+                      onChange={(event) => setConfirmed(event.target.checked)}
+                    />
+                    {m.auth_members_confirm_check()}
+                  </label>
+                  <Button type="submit" aria-busy={busy} disabled={busy || !confirmed || observed || acknowledged}>
+                    {command.unresolved ? m.auth_members_retry_exact() : m.auth_members_submit()}
+                  </Button>
+                </>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || (command.unresolved && !observed)}
+                onClick={dismiss}
+              >
+                {observed || acknowledged ? m.auth_members_close() : m.auth_inventory_cancel()}
+              </Button>
+            </form>
           </section>
         ) : null}
       </div>

@@ -720,6 +720,9 @@ roster through its dedicated native source. Roster admission and each role-chang
 advice are separate installed `organization:membership` checks. Read-only last-holder advice uses the existing holders predicate and explains the last-owner
 restriction; it never authorizes a write, and the membership command repeats its current native checks under lock.
 Missing public identity uses a presentation fallback, while an unavailable roster remains distinct from an empty one.
+Show the full account ID before selection when no handle is disclosed. Otherwise keep it available beside
+the handle. Review repeats the exact target ID and change consequences with any matching current public
+identity. Cancel returns to the initiating control when it is still available.
 Page cursors bind the current viewer and organization. The exact selected-member read remains the reservation/version
 source for a command; roster rows and advice never replace it. Owner leave retains command locking and
 pool-preflight restrictions. Unsupported leave remains unavailable.
