@@ -3,6 +3,7 @@
 !macro customInstall
   WriteRegStr SHELL_CONTEXT "${REZICS_DESKTOP_PROTOCOL_KEY}" "" "URL:REZICS Desktop Subject"
   WriteRegStr SHELL_CONTEXT "${REZICS_DESKTOP_PROTOCOL_KEY}" "URL Protocol" ""
+  WriteRegStr SHELL_CONTEXT "${REZICS_DESKTOP_PROTOCOL_KEY}\DefaultIcon" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
   WriteRegStr SHELL_CONTEXT "${REZICS_DESKTOP_PROTOCOL_KEY}\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
 !macroend

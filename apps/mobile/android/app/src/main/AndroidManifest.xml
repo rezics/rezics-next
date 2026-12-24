@@ -9,9 +9,9 @@
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/rezics_transfer_rules"
-        android:icon="@drawable/rezics_mark"
+        android:icon="@mipmap/rezics"
         android:label="@string/app_name"
-        android:roundIcon="@drawable/rezics_mark"
+        android:roundIcon="@mipmap/rezics"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
