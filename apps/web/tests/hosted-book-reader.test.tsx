@@ -2283,9 +2283,7 @@ test('checkpoint save and restore use the authored anchor in a code-only chapter
     expect(writes.mock.calls[1]![0].headers).toEqual({ 'X-CSRF-Token': 'csrf' });
     expect(host.textContent).toContain(m.book_reader_checkpoint_saved());
     expect(host.textContent).toContain(m.book_reader_checkpoint_withheld());
-    expect([...host.querySelectorAll('a')].some((link) => link.textContent === m.book_reader_checkpoint_resume())).toBe(
-      false,
-    );
+    expect(host.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
     await click(button(m.book_reader_checkpoint_details()));
     const { within } = await import('@testing-library/dom');
     const dialog = await within(document.body).findByRole('dialog', { name: m.book_reader_checkpoint_details() });
@@ -2500,7 +2498,7 @@ test('a fresh exact reading restores the private block after admission and leave
     );
     await settle();
     expect(scroll.mock.calls).toHaveLength(1);
-    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === m.book_reader_checkpoint_resume())!;
+    const link = host.querySelector<HTMLAnchorElement>('[data-slot="checkpoint-resume"]')!;
     const url = new URL(link.href);
     expect([...url.searchParams.keys()].sort()).toEqual([
       'bodyPost',

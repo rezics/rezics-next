@@ -455,7 +455,9 @@ export function CoverList({
   }
   return (
     <div data-layout="cover-grid" role="list" aria-label={label}>
-      <CoverGrid ratio={ratio}>{cards}</CoverGrid>
+      <CoverGrid ratio={ratio} fixedDensity={openExactEditions}>
+        {cards}
+      </CoverGrid>
     </div>
   );
 }

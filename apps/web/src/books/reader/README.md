@@ -362,7 +362,9 @@ Keep the first passage visible at 390 px. A single bar below the heading keeps *
 **Continue reading** within reach when available. Its pinned placement below the app header also applies to
 anonymous and offline chapters. The shared Outline and References then stay in the document flow. Unpinning
 lets the bar scroll away. **Saved position** opens the chapter title and Clear in one step. The same title
-describes **Continue reading** and appears alongside it on the contents page. A pending, uncertain or conflicting action shows the original
+describes **Continue reading** and appears beside it in contents and in the chapter. On phones, the trail
+keeps the root and immediate parent visible and folds intermediate parts into a disclosure.
+A pending, uncertain or conflicting action shows the original
 request and the last observed position together. A confirmed save or clear announces its result once.
 Progress extensions follow the body and fail independently.
 

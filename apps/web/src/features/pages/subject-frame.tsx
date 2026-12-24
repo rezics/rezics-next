@@ -522,7 +522,17 @@ export function SubjectViewPage({
     type !== undefined &&
     (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
   const catalogue = page.page.catalogue;
+  // Without a released vocabulary the ordinary list still owns its rows and heading.
+  const generalEditions =
+    page.view === 'editions' &&
+    !page.selectedNode &&
+    (catalogue?.state !== 'released' || catalogue.type !== type || !catalogue.definitions) &&
+    visibleStreams.length === 1 &&
+    profileRelationWindows(page.page, { includeAliases: true }).some(
+      (window) => window.node === visibleStreams[0]!.props.id && window.valid && window.rows.length > 0,
+    );
   const literaryEditions =
+    !generalEditions &&
     page.view === 'editions' &&
     type !== undefined &&
     (literaryReaderType(type, page.detailIdentity?.summary?.types) ||
