@@ -6,7 +6,8 @@ import { mergePages, type FeedDefinition, type FeedPage, type Frontier } from '.
 
 const operations = ['follow.list', 'collection_member.list', 'collection.get'] as const;
 
-export type FeedReturn = { key: string; scope: string; cursor: Frontier };
+export type ActivityOrder = 'new' | 'oldest' | 'title';
+export type FeedReturn = { order: ActivityOrder; key: string; scope: string; cursor: Frontier };
 
 export function useFeed(feed: FeedDefinition, preview = false, resume?: FeedReturn) {
   const locale = getLocale();

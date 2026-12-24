@@ -4,32 +4,39 @@ import { getLocale, type Locale } from '../../paraglide/runtime.js';
 
 export type PageOrder = 'best' | 'new' | 'oldest';
 
-export function PageSort<T extends PageOrder | 'title'>({
+export function PageSort<T extends PageOrder | 'title' | 'default'>({
   order,
   orders,
   onChange,
+  scope,
   locale = getLocale(),
 }: {
   order: T;
   orders: readonly T[];
   onChange: (order: T) => void;
+  scope?: string;
   locale?: Locale;
 }) {
   const options = { locale };
   const labels = {
+    default: m.sort_default({}, options),
     best: m.sort_best({}, options),
     title: m.rw_collections_title({}, options),
-    new: m.board_sort_new({}, options),
+    new: m.collection_discovery_order_recent({}, options),
     oldest: m.board_sort_oldest({}, options),
   };
+  const label = scope ?? m.sort_page({}, options);
   return (
-    <SortSelector label={m.sort_page({}, options)} current={labels[order]}>
-      {orders.map((value) => (
-        <SortOption key={value} selected={value === order} onSelect={() => onChange(value)}>
-          {labels[value]}
-        </SortOption>
-      ))}
-    </SortSelector>
+    <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+      <span aria-hidden>{label}</span>
+      <SortSelector label={label} current={labels[order]}>
+        {orders.map((value) => (
+          <SortOption key={value} selected={value === order} onSelect={() => onChange(value)}>
+            {labels[value]}
+          </SortOption>
+        ))}
+      </SortSelector>
+    </div>
   );
 }
 

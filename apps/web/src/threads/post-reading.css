@@ -378,7 +378,7 @@
     z-index: 2;
   }
 
-  .comment-tools:has(.reply-search[data-open='true']) :is([data-slot='sort-selector'], .reply-search > button) {
+  .comment-tools:has(.reply-search[data-open='true']) :is([data-slot='page-sort'], .reply-search > button) {
     display: none;
   }
 }
