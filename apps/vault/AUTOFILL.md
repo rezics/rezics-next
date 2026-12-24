@@ -49,7 +49,18 @@ current vault unchanged. Vault takes only the exact HTTPS origin for the address
 hostname as the title. Enter your username and password in Vault, or choose **Generate password**.
 Save only after reviewing the details. A generated password still needs to be set at the website.
 
-Saving creates a new login. It never overwrites a match or fills a website. Choose a login
+If the same username is already saved for this exact origin, choose **Review saved logins**.
+Vault checks current usable logins across your vaults, including read-only matches. Usernames
+are case-sensitive. A different port is a different origin. Vault does not compare passwords.
+
+- To update a writable match, check the vault, folder and readers. **Discard draft and edit**
+  opens the existing login while the site request is active. No fields transfer from the
+  draft. Enter the changes and save them in the original vault.
+- To keep both, return to the draft, select **Save as a separate login** and save. Give the
+  new entry a distinct title to make it easier to recognize. If the matches change, review
+  them again. Conflicting versions are excluded and can be reviewed in **Conflicts**.
+
+Saving a new login never overwrites a match or fills a website. Choose a login
 and confirm separately. If the page changes or the fill request expires while you edit, you can
 still save the draft for its original site. Invoke Vault again to request a new fill.
 Locking clears unsaved drafts. A change of vault access cancels the editor.
