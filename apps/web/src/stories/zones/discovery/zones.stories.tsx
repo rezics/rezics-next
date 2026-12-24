@@ -309,7 +309,7 @@ export const SettingsDirectoryJourney: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.zone_editor_save() }));
     await expect(await canvas.findByText(m.zone_editor_saved())).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('link', { name: m.zone_editor_open() }));
+    await userEvent.click(canvas.getByTitle(m.zone_editor_open()));
     await expect(await canvas.findByRole('heading', { name: 'Explore Zones', level: 1 })).toBeVisible();
     const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, getLocale()).text;
     await expect(await canvas.findByRole('article', { name: book })).toBeVisible();

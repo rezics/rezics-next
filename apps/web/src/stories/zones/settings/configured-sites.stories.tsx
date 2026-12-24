@@ -33,6 +33,15 @@ const tideglass = { id: configuredStaticZoneHomeFake.zone.id };
 const siltglass = { id: archiveZone.id, recordedPage: readSiltglassPage };
 
 export const TideglassAtlas = settingsStory(tideglass);
+export const ChangedBeforePreview = {
+  ...settingsStory({ ...tideglass, advanceBeforePreview: true }),
+  name: 'Review a page changed elsewhere before preview',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const area = within(await within(canvasElement).findByRole('region', { name: m.zone_editor_preview() }));
+    await userEvent.click(area.getByRole('button', { name: m.zone_editor_preview() }));
+    await area.findByText(m.rwzonehandoff_changed());
+  },
+};
 export const QuietCabinet = {
   ...settingsStory({ id: configuredStaticEmptyFake.zone.id }),
   parameters: {
@@ -162,7 +171,7 @@ export const UnsavedPathReturn = {
     const area = within(canvas.getByRole('region', { name: m.zone_editor_preview() }));
     expect(area.getByRole('heading', { name: m.zone_editor_preview() })).toHaveFocus();
     expect(area.getByText(m.rwzonehandoff_unsaved())).toBeVisible();
-    expect(area.queryByRole('link', { name: m.zone_editor_open() })).toBeNull();
+    expect(area.queryByRole('link')).toBeNull();
     expect(area.queryByRole('button', { name: m.zone_editor_copy() })).toBeNull();
     expect(area.getByRole('button', { name: m.zone_editor_preview() })).toBeDisabled();
     await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));

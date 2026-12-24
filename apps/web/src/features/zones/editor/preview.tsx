@@ -14,7 +14,7 @@ import { ZoneComposedPage, ZonePageSurface, ZoneShell, zonePageTitle } from '../
 import type { ZonePageResponse } from './model';
 import { previewSources } from './preview-sources';
 
-/** The reader's existing shell and COMMON renderer consume the actual persisted readPage response. */
+/** Static content uses the saved page appearance without registering a second reader masthead or search scope. */
 export default function SavedPreview({
   page,
   route,
@@ -35,6 +35,19 @@ export default function SavedPreview({
     received && bookPageContext(received, { zoneId: page.zone.id, locale, target: { kind: 'route', route } });
   const saved = page.document as CompositionDocument;
   const sources = previewSources(saved, page.reads);
+  const surface = (
+    <ZonePageSurface zone={page.zone} document={saved}>
+      {(document) => (
+        <RoutePage
+          page={{ ...page, route, document } as unknown as RoutePageData}
+          locale={locale}
+          heading={zonePageTitle(page.zone, route, locale)}
+          messages={subjectPageMessages(locale)}
+          renderJsonLd={false}
+        />
+      )}
+    </ZonePageSurface>
+  );
   const language = isLocale(locale) ? locale : 'en';
   const orders = bookOrderLabels(language);
   return (
@@ -108,20 +121,19 @@ export default function SavedPreview({
       <div className="min-w-0 overflow-hidden rounded-lg bg-muted/40">
         {books ? (
           <ZoneComposedPage page={books.page} visit={books.visit} />
-        ) : (
+        ) : sources.length || Object.keys(page.reads).length ? (
           <ZoneShell zone={page.zone} route={route} locale={locale}>
-            <ZonePageSurface zone={page.zone} document={saved}>
-              {(document) => (
-                <RoutePage
-                  page={{ ...page, route, document } as unknown as RoutePageData}
-                  locale={locale}
-                  heading={zonePageTitle(page.zone, route, locale)}
-                  messages={subjectPageMessages(locale)}
-                  renderJsonLd={false}
-                />
-              )}
-            </ZonePageSurface>
+            {surface}
           </ZoneShell>
+        ) : (
+          <>
+            {surface}
+            {saved.content.length === 0 && (
+              <p role="status" className="p-4">
+                {m.rw_zones_empty_page()}
+              </p>
+            )}
+          </>
         )}
       </div>
     </>
