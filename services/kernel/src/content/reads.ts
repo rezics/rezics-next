@@ -2495,10 +2495,14 @@ export function readCitationQuestions(post: PostEntry): CurrentCitationQuestion[
 
 const citationDisclosure = new WeakMap<object, 'absent' | 'visible' | 'withheld'>();
 
+function citationPost(value: PostEntry | ThreadView): PostEntry {
+  return 'firstPost' in value ? value.firstPost : value;
+}
+
 /** The public context projector may distinguish a missing citation from one
  * removed by native question disclosure without exposing a private question. */
 export function readCitationDisclosure(value: PostEntry | ThreadView): 'absent' | 'visible' | 'withheld' {
-  const post = 'firstPost' in value ? value.firstPost : value;
+  const post = citationPost(value);
   return citationDisclosure.get(post) ?? ('voteCitation' in post && post.voteCitation ? 'visible' : 'absent');
 }
 
@@ -2510,7 +2514,7 @@ async function readableCitation<T extends PostEntry | ThreadView>(
   context: ReadContext,
   value: T,
 ): Promise<T> {
-  const post = 'firstPost' in value ? value.firstPost : value;
+  const post = citationPost(value);
   const citations = 'voteCitation' in post ? revisionCitations(post) : [];
   if (!citations.length || post.availability !== 'available') {
     citationDisclosure.set(post, 'absent');
