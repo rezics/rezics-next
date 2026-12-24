@@ -25,6 +25,7 @@ import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRem
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { useOnlineCatalogue } from './launcher-mode';
 import { ConfirmAction } from './confirm-action';
+import { FabricRequirements } from '../plugins/minecraft/fabric-requirements';
 import { allMods, modInventory, ModDetails, ModFilters } from '../plugins/minecraft/mod-inventory';
 import { MinecraftJarImport } from '../plugins/minecraft/jar-review';
 import { ModUpdates } from '../plugins/minecraft/mod-updates';
@@ -117,7 +118,7 @@ function PackageList(props: PackagesProps) {
   const [filter, setFilter] = useState(allMods);
   const [notice, setNotice] = useState('');
   const browsing = browse && online.visible;
-  const inventory = modInventory(loaded, folder.data, filter);
+  const inventory = modInventory(loaded, folder.error || folder.pending ? undefined : folder.data, filter);
   const target = minecraft ? (props.target ?? `Minecraft ${minecraft.version} · ${minecraft.loader}`) : undefined;
   const locked = !!instanceId && (props.running === true || installed.pending || !!installed.error);
   const checks = inventory.managed.filter((item) => item.source !== 'rezics' || minecraft?.loader === 'fabric');
@@ -313,6 +314,7 @@ function PackageList(props: PackagesProps) {
         <ul className="rows">
           {(instanceId ? inventory.managed : loaded).map((item, index) => (
             <InstalledRow
+              requirements={<FabricRequirements info={inventory.fabricByName.get(item.modDetails?.fileName ?? '')} />}
               api={api}
               key={
                 instanceId
@@ -380,6 +382,7 @@ function PackageList(props: PackagesProps) {
 }
 
 function InstalledRow({
+  requirements,
   api,
   item,
   installed,
@@ -393,6 +396,7 @@ function InstalledRow({
   onChange,
 }: {
   api: PackagesApi;
+  requirements: ReactNode;
   item: ListedPackage;
   installed: ListedPackage[];
   target: string | undefined;
@@ -552,6 +556,7 @@ function InstalledRow({
           )}
         </div>
       </div>
+      {requirements}
       {instanceId && <ModDetails item={item} installed={installed} />}
       {instanceId && item.fileIssue && item.source !== 'local' && !editable && (
         <p className="muted">Connect and open the mod browser to repair the installed release.</p>

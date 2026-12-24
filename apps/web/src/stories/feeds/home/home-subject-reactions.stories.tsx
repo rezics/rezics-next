@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { ReadingHome } from './reading-home';
 import { PageStory, pagePaths, pageReady } from '../../page';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -43,14 +44,7 @@ export const SignedInSelected: Story = {
 
 export const SignedOut: Story = {
   name: 'Guest sign-in from a book vote',
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
-    />
-  ),
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
   play: async (context) => {
     await pageReady(context);
     const action = await within(context.canvasElement).findByRole('link', {

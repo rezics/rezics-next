@@ -1,6 +1,7 @@
-import type { MinecraftLoader } from './index.ts';
+import type { FabricModInfo, MinecraftLoader } from './index.ts';
 
 export type MinecraftJarPlan = {
+  fabric?: FabricModInfo;
   instanceId: string;
   instanceName: string;
   gameVersion: string;

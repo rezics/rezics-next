@@ -35,6 +35,26 @@ export function modInventory<T extends InstalledPackage>(
   folder: MinecraftModFolder | null | undefined,
   filter: ModFilter,
 ) {
+  const fabricByName = new Map(
+    folder?.files.flatMap((file) =>
+      file.status === 'identified' && file.state !== 'ignored' && file.fabric
+        ? [[file.name, file.fabric] as const]
+        : [],
+    ),
+  );
+  const check = new Set<string>();
+  for (const file of folder?.files ?? []) {
+    if (file.state !== 'active') continue;
+    for (const { match } of fabricByName.get(file.name)?.requires ?? []) {
+      if (match?.enabled) continue;
+      check.add(file.name);
+      if (match) check.add(match.name);
+    }
+  }
+  function terms(name: string) {
+    const info = fabricByName.get(name);
+    return info ? [...info.provides, ...info.requires.map(({ id }) => id), ...(info.requiredBy ?? [])] : [];
+  }
   const duplicates = new Set(folder?.duplicates.flatMap(({ files }) => files));
   const query = fold(filter.query.trim());
   let issues = 0;
@@ -49,25 +69,43 @@ export function modInventory<T extends InstalledPackage>(
     );
   }
   const managed = mods.filter(({ title, id, version, releaseId, enabled, source, fileIssue, modDetails }) =>
-    matches(source, enabled ? 'enabled' : 'disabled', !!fileIssue || duplicates.has(modDetails?.fileName ?? ''), [
-      title,
-      id,
-      version,
-      releaseId,
-      modDetails?.fileName,
-      ...(modDetails?.jarIds ?? []),
-    ]),
+    matches(
+      source,
+      enabled ? 'enabled' : 'disabled',
+      !!fileIssue || check.has(modDetails?.fileName ?? '') || duplicates.has(modDetails?.fileName ?? ''),
+      [
+        ...terms(modDetails?.fileName ?? ''),
+        title,
+        id,
+        version,
+        releaseId,
+        modDetails?.fileName,
+        ...(modDetails?.jarIds ?? []),
+      ],
+    ),
   );
   const other = folder?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
   const files = other.filter((file) =>
     matches(
       file.owner,
       file.state === 'active' ? 'enabled' : file.state,
-      file.status !== 'identified' || file.state === 'ignored' || duplicates.has(file.name),
-      [file.name, ...(file.status === 'identified' ? [file.title, file.version, ...file.ids] : [])],
+      file.status !== 'identified' || file.state === 'ignored' || check.has(file.name) || duplicates.has(file.name),
+      [
+        file.name,
+        ...terms(file.name),
+        ...(file.status === 'identified' ? [file.title, file.version, ...file.ids] : []),
+      ],
     ),
   );
-  return { managed, files, enabled, issues, count: managed.length + files.length, total: mods.length + other.length };
+  return {
+    fabricByName,
+    managed,
+    files,
+    enabled,
+    issues,
+    count: managed.length + files.length,
+    total: mods.length + other.length,
+  };
 }
 
 export function ModFilters({
@@ -242,7 +280,7 @@ function ModDetailBody({ item, installed }: { item: InstalledPackage; installed:
       </dl>
       {item.source === 'local' && (
         <p className="muted mt-2">
-          Imported JARs use local files. Check their dependencies separately. Keep the original for repair.
+          Imported JARs use local files. Confirm dependencies with the author. Keep the original for repair.
         </p>
       )}
     </>

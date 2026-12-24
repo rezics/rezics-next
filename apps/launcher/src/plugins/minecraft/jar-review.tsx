@@ -1,3 +1,4 @@
+import { FabricRequirements } from './fabric-requirements';
 import {
   minecraftLoaderNames,
   minecraftLoaderVersion,
@@ -51,6 +52,7 @@ function JarFacts({ review }: { review: MinecraftJarReview }) {
           </dd>
         </div>
       </dl>
+      <FabricRequirements info={review.fabric} />
       {replaced && (
         <section className="grid gap-1 rounded-md border p-3">
           <strong>Replace local mod</strong>

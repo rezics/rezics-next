@@ -5,6 +5,7 @@ import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { hashArtifactFile, maxArtifactSize } from '../artifact.ts';
+import { fabricIndex } from '../fabric-mods.ts';
 import { jarFile, replaceInstalled, verifyInstalled, type Installed, type InstalledStore } from '../installed.ts';
 import type { Instances } from '../instances.ts';
 import { existingModFolder, inspectModFolder } from '../minecraft-mod-folder.ts';
@@ -161,7 +162,8 @@ export class MinecraftJarReviews {
     const { version: gameVersion, loader } = instance.minecraft;
     const loaderVersion = minecraftLoaderVersion(instance.minecraft);
     if (!loaderVersion) throw new Error('Choose a loader build before importing a mod.');
-    const record = localModRecord(await readLocalMod(artifact, { version: gameVersion, loader }, signal));
+    const local = await readLocalMod(artifact, { version: gameVersion, loader }, signal);
+    const record = localModRecord(local);
     const previous = installed.find((entry) => entry.id === record.id);
     const fileName = jarFile(record);
     const oldName = previous && jarFile(previous);
@@ -196,7 +198,11 @@ export class MinecraftJarReviews {
       const duplicate = record.jarIds.filter((modId) => entry.ids.includes(modId));
       if (duplicate.length) conflicts.add(entry.name + ' already provides ' + duplicate.join(', ') + '.');
     }
+    const fabric =
+      local.mod.fabric &&
+      fabricIndex(files.filter((entry) => !oldName || !sameName(entry.name, oldName)))(local.mod.fabric, record.jarIds);
     const plan: MinecraftJarPlan = {
+      ...(fabric && { fabric }),
       instanceId: id,
       instanceName: instance.name,
       gameVersion,
