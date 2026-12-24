@@ -206,7 +206,7 @@ export function ResultRow({
   factDefinitions,
   listPresentationFor,
   subjectHrefFor,
-}: ResultPresentation & { hit: ResultHit; as?: 'li' | 'div'; details?: ReactNode }) {
+}: ResultPresentation & { hit: ResultHit; as?: 'li' | 'div'; details?: (identity: ReactNode) => ReactNode }) {
   const label = localizedLabel(hit.labels, locale);
   const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
   const subjectLink =
@@ -297,7 +297,26 @@ export function ResultRow({
                 dateLabel={dateLabel}
                 locale={locale}
               />
-              {details}
+              {details?.(
+                <div className="flex min-w-0 items-center gap-3 border-b pb-3">
+                  {cover && <div className="w-16 shrink-0">{artwork}</div>}
+                  <div className="min-w-0 space-y-1 wrap-anywhere">
+                    <h3 lang={label.lang} dir="auto" className="text-lg leading-snug font-semibold">
+                      {title}
+                    </h3>
+                    {typeName.text && (
+                      <p lang={typeName.lang} className="text-sm text-muted-foreground">
+                        {typeName.text}
+                      </p>
+                    )}
+                    {description.text && (
+                      <p lang={description.lang} dir="auto" className="line-clamp-2 text-sm">
+                        {description.text}
+                      </p>
+                    )}
+                  </div>
+                </div>,
+              )}
             </div>
             {facts.length > 0 ? (
               <p data-slot="member-list-row-facts">

@@ -59,7 +59,7 @@ export function SearchWindowControls({
         limit: m.search_window_limit({}, options),
         repeated: m.search_window_repeated({}, options),
       }}
-      className={cn('border-t border-border pt-4', compact && 'gap-x-3 pt-2 [&_a]:px-2 sm:[&_a]:px-3')}
+      className={cn('border-t border-border pt-4', compact && 'gap-x-3 pt-2 pb-1 [&_a]:px-2 sm:[&_a]:px-3')}
       data-search-windows
     />
   );

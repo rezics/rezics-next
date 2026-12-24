@@ -284,7 +284,7 @@ export function SearchResultsRegion({
         data-search-results
         className={
           standalone
-            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100'
+            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100'
             : undefined
         }
         onClick={onResultLink}

@@ -150,8 +150,10 @@ their native filter and disclosure boundaries.
 The UI library's `SearchResultRow` wraps the full title, including long unbroken names. The Web adapter supplies
 localized labels, covers, match evidence, facts and destinations. Keep the type, date and key facts ahead of
 aliases so readers can distinguish same-name works. Current work details sit beside the date and retain the
-links and qualifiers of the admitted statements. Account, Collection, review, Realm and template results use the shared `ContentItem`
-with their admitted summaries. The results region supplies reader actions to those rows. The
+links and qualifiers of the admitted statements. When those details cover the results, repeat the selected
+title with the row's available cover, type and brief description so same-name works remain identifiable.
+Account, Collection, review, Realm and template results use the shared `ContentItem` with their admitted
+summaries. The results region supplies reader actions to those rows. The
 [public result rules](discovery-public-results.md) cover which facts and actions are useful at a glance. Open the UI library's
 **Data Display → Search Result** for the primitive, or **Discover → Search → Result Components** in Web Storybook
 for each result kind rendered directly from synthetic data.

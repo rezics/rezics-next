@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
@@ -52,10 +53,12 @@ function workValue(value: WorkValue, locale: string, subjectHrefFor?: SubjectLin
 /** The summary already shows the key facts. Disclose their sources and qualifiers only on request. */
 export function WorkContextView({
   context,
+  identity,
   locale,
   subjectHrefFor,
 }: {
   context: WorkContext | undefined;
+  identity: ReactNode;
   locale: string;
   subjectHrefFor?: SubjectLink | undefined;
 }) {
@@ -109,6 +112,7 @@ export function WorkContextView({
         : m.discovery_work_context_kind_recording({}, options);
   return (
     <ResourceDetails label={`${m.subject_details({}, options)} · ${kind}`} locale={locale}>
+      {identity}
       <dl data-slot="discovery-work-context" data-state="current" data-kind={context.kind} className="divide-y text-sm">
         {statements}
       </dl>

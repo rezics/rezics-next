@@ -305,9 +305,16 @@ export function DiscoveryResults({
                 factDefinitions={factDefinitions}
                 subjectHrefFor={subjectHrefFor}
                 details={
-                  summary.creativeWork && hit.workContext?.state === 'current' ? (
-                    <WorkContextView context={hit.workContext} locale={locale} subjectHrefFor={subjectHrefFor} />
-                  ) : null
+                  summary.creativeWork && hit.workContext?.state === 'current'
+                    ? (identity) => (
+                        <WorkContextView
+                          context={hit.workContext}
+                          identity={identity}
+                          locale={locale}
+                          subjectHrefFor={subjectHrefFor}
+                        />
+                      )
+                    : undefined
                 }
               />
               {hit.creditMatch ? (

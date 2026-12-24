@@ -231,7 +231,9 @@ export const Homonyms: Story = {
       canvasElement,
       `${m.subject_details()} · ${m.discovery_work_context_kind_work()}`,
     );
-    await waitFor(() => expect(facts.getByText('M. Chen')).toBeVisible());
+    await waitFor(() => expect(facts.getByRole('heading', { name: /Echo|こだま/u })).toBeVisible());
+    await expect(facts.getByText(/A radio producer hears/)).toBeVisible();
+    await expect(facts.getByText('M. Chen')).toBeVisible();
     await expect(facts.getByRole('link', { name: /Mira Chen|ミラ・チェン/u })).toHaveAttribute(
       'href',
       expect.stringContaining(uuid(801)),
