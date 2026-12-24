@@ -534,7 +534,7 @@ function HistoryEntry({
       {...(targetHref ? { href: targetHref } : {})}
       aria-current={selected || undefined}
       data-selected={selected || undefined}
-      className="border-s-2 border-transparent ps-3 data-[selected=true]:border-primary"
+      className="border-s-2 border-s-transparent ps-3 data-[selected=true]:border-s-primary"
       context={
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge
@@ -568,7 +568,7 @@ function HistoryEntry({
           ) : null}
         </dl>
       }
-      preview={<HistoryReference entry={entry} />}
+      preview={selected || !targetHref || entry.revisionId ? <HistoryReference entry={entry} /> : undefined}
       actions={
         <div
           className="min-w-0 space-y-2"

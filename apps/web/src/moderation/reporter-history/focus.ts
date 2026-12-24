@@ -2,6 +2,11 @@ import type { ReporterHistoryQuery } from './model';
 
 const operandsKey = (query: ReporterHistoryQuery) => JSON.stringify([query.cursor ?? null, query.reportId ?? null]);
 
+// The shell temporarily focuses main while the replacement route loads.
+function routeFocus(document: Document, target: EventTarget | null) {
+  return target === document.body || (target !== null && target === document.getElementById('main-content'));
+}
+
 /** A single keyboard activation survives a replacing route; it retains no report payload or authority. */
 export function createReporterHistoryFocus() {
   let request:
@@ -24,7 +29,7 @@ export function createReporterHistoryFocus() {
       const document = source.ownerDocument;
       if (document.activeElement !== source || !current()) return;
       const focusMoved = (event: FocusEvent) => {
-        if (event.target === source || (event.target === document.body && !source.isConnected)) return;
+        if (event.target === source || (routeFocus(document, event.target) && !source.isConnected)) return;
         cancel();
       };
       const tabbed = (event: KeyboardEvent) => {
@@ -66,7 +71,8 @@ export function createReporterHistoryFocus() {
       if (activation.operands !== `status:${reportId}`) return;
       if (!activation.current() || !current()) return cancel();
       const document = root.ownerDocument;
-      if (document.activeElement !== activation.source && document.activeElement !== document.body) return cancel();
+      if (document.activeElement !== activation.source && !routeFocus(document, document.activeElement))
+        return cancel();
       cancel();
       root.querySelector<HTMLElement>('#reporter-status-heading')?.focus();
     },
@@ -79,7 +85,8 @@ export function createReporterHistoryFocus() {
       if (activation.operands !== `history:${operandsKey(query)}`) return;
       if (!activation.current() || !current()) return cancel();
       const document = root.ownerDocument;
-      if (document.activeElement !== activation.source && document.activeElement !== document.body) return cancel();
+      if (document.activeElement !== activation.source && !routeFocus(document, document.activeElement))
+        return cancel();
       // Exact native selection may accompany a bounded page. Focus only its admitted status link.
       const selected = query.reportId
         ? [...root.querySelectorAll<HTMLAnchorElement>('a[data-reporter-status]')].find(

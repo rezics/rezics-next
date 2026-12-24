@@ -54,7 +54,8 @@ export function ReporterStatusPage(
     | { report: ReporterStatus; isCurrent?: () => boolean; onRefresh?: Retry; withdrawal?: Withdrawal }
     | { onRetry: Retry; readback?: WithdrawalReadback }
     | { state: 'loading' | 'concealed' | 'closed' }
-  ) & StatusReturn,
+  ) &
+    StatusReturn,
 ) {
   return (
     <section
@@ -414,7 +415,7 @@ export function ReporterStatusView({
               explanation: m.reporter_status_withdrawn_explanation(),
               icon: CircleMinus,
             }
-          : { label: m.reporter_status_pending(), explanation: null, icon: Clock3 };
+          : { label: m.reporter_status_pending(), explanation: m.reporter_status_pending_explanation(), icon: Clock3 };
   const StatusIcon = status.icon;
   const targetKind = reportTargetKind(report.target.kind);
   return (
@@ -434,7 +435,7 @@ export function ReporterStatusView({
               {status.label}
             </Badge>
           </div>
-          {status.explanation ? <p className="max-w-prose text-base leading-7">{status.explanation}</p> : null}
+          <p className="max-w-prose text-base leading-7">{status.explanation}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {onRefresh ? (
@@ -470,13 +471,11 @@ export function ReporterStatusView({
                 : m.reporter_status_available()}
             </p>
           </section>
-          <section
-            aria-labelledby="reporter-status-submission"
-            className="space-y-3 border-t pt-4"
-          >
+          <section aria-labelledby="reporter-status-submission" className="space-y-3 border-t pt-4">
             <ContentItemHeading id="reporter-status-submission" level={2} className="text-xl font-semibold">
               {m.reporter_status_submission()}
             </ContentItemHeading>
+            <p className="text-sm leading-6 text-muted-foreground">{m.reporter_status_privacy()}</p>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
                 {m.moderation_reason_label()}
@@ -492,7 +491,9 @@ export function ReporterStatusView({
                   {report.evidence}
                 </p>
               </div>
-            ) : null}
+            ) : (
+              <p className="text-sm text-muted-foreground">{m.reporter_status_evidence_empty()}</p>
+            )}
           </section>
         </div>
         <section

@@ -58,7 +58,10 @@ const fullResolvedDecision = (outcome: 'reversed' | 'upheld') => {
     decision: {
       ...page.decision,
       statement: fullDecisionReason,
-      appeal: { ...page.decision.appeal!, statement: fullAppealReviewStatement },
+      appeal: {
+        ...page.decision.appeal!,
+        statement: outcome === 'reversed' ? fullAppealReviewStatement : page.decision.appeal!.statement,
+      },
     },
   } satisfies DecisionPage;
 };
@@ -120,7 +123,7 @@ export const Upheld: Story = {
     await expect(view.getByText(m.decision_appeal_upheld())).toBeVisible();
     await expect(
       canvasElement.querySelector('#decision-appeal')?.parentElement?.querySelector('blockquote')?.textContent,
-    ).toBe(fullAppealReviewStatement);
+    ).toBe(resolvedDecision('upheld').decision.appeal!.statement);
     await expect(canvasElement.querySelector('time[datetime="2026-10-30T10:15:00.000Z"]')).not.toBeNull();
     await expect(canvasElement.querySelector('form')).toBeNull();
   },
@@ -140,9 +143,10 @@ export const RefreshRecovery: Story = {
   tags: ['interaction'],
   args: {
     page: fullOpenDecision,
-    onRefresh: fn().mockRejectedValueOnce(new Error('Read unavailable')).mockResolvedValue(fullOpenDecision),
+    onRefresh: fn(async () => fullOpenDecision),
   },
   play: async ({ canvasElement, args }) => {
+    (args.onRefresh as Mock).mockRejectedValueOnce(new Error('Read unavailable'));
     const view = within(canvasElement);
     await userEvent.click(view.getByRole('button', { name: m.decision_refresh() }));
     await expect(await view.findByRole('alert')).toHaveTextContent(m.moderation_decision_read_unavailable());
@@ -177,12 +181,10 @@ export const KeyboardSubmit: Story = {
 };
 export const LostAcknowledgementRetry: Story = {
   tags: ['interaction'],
-  args: {
-    onAppeal: fn<DecisionAppealAction>()
-      .mockResolvedValueOnce({ state: 'failed' })
-      .mockResolvedValue({ state: 'acknowledged', readback: pendingReadback }),
-  },
+  args: { onAppeal: fn<DecisionAppealAction>(async () => ({ state: 'acknowledged', readback: pendingReadback })) },
   play: async ({ canvasElement, args }) => {
+    const send = args.onAppeal as Mock<DecisionAppealAction>;
+    send.mockResolvedValueOnce({ state: 'failed' });
     const view = within(canvasElement);
     await userEvent.type(view.getByRole('textbox'), appealDraft);
     view.getByRole('button', { name: m.decision_appeal_submit() }).focus();
@@ -190,10 +192,12 @@ export const LostAcknowledgementRetry: Story = {
     await expect(await view.findByText(m.decision_appeal_uncertain())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.decision_refresh() }));
     await expect(view.getByText(m.decision_appeal_uncertain())).toBeVisible();
-    view.getByRole('button', { name: m.decision_retry_same() }).focus();
+    const retry = view.getByRole('button', { name: m.decision_retry_same() });
+    await waitFor(() => expect(retry).toBeEnabled());
+    retry.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByText(m.decision_appeal_pending())).toHaveFocus();
-    const calls = (args.onAppeal as Mock<DecisionAppealAction>).mock.calls;
+    const calls = send.mock.calls;
     await expect(calls).toHaveLength(2);
     await expect(calls[1]![0]).toBe(calls[0]![0]);
   },

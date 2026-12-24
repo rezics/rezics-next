@@ -95,8 +95,6 @@ export const IllustrativeLongReferences: Story = {
       canvasElement.querySelector('section[aria-labelledby="decision-reasons"] blockquote')?.textContent,
     ).toBe(longDecisionReason);
     await expect(view.getByText(m.decision_appeal_pending())).toBeVisible();
-    const header = canvasElement.querySelector('article[aria-labelledby="decision-heading"] > header')!;
-    await expect(header.querySelector('time[datetime="2027-04-02T09:30:00.000Z"]')).toBeVisible();
     const reference = view.getByText(m.moderation_workbench_case_reference(), { exact: true });
     await userEvent.click(reference);
     await expect(view.getByText(longReferencePage.decision.id, { exact: true })).toBeVisible();

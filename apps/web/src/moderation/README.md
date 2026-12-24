@@ -78,8 +78,10 @@ Keep the reported revision ID with the submission references. Withheld content s
 When supplied with image presentations, reported and current documents keep separate sources below their
 respective bodies. The exact case uses the inspection response alone. It links disclosed revisions and current
 content to their independent readers for full media and source details. The recipient sees the decision outcome
-and appeal deadline first, followed by the reason, current target and their own appeal or advised action.
-Missing context never grants an appeal.
+with the disclosed current target and, before submission, the appeal deadline. Missing context never grants
+an appeal. Keep the full reason available alongside the appeal on desktop. On small screens offer a jump
+to a permitted form and show an existing review before long reasons. A new result stays where the form was.
+Explain reviewer visibility before submission. Keep confirmation independent of the latest status read.
 
 ### Catalogue review and queue return
 
