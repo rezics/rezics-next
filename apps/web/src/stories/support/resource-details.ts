@@ -1,4 +1,4 @@
-import { userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 /** Scope the menu to the resource before switching to the portalled menu and dialog. */
 export async function openResourceDetails(root: HTMLElement, label: string) {
@@ -10,5 +10,8 @@ export async function openResourceDetails(root: HTMLElement, label: string) {
   const page = within(root.ownerDocument.body);
   await userEvent.click(more);
   await userEvent.click(await page.findByText(label, { selector: '[data-slot="menu-entry-label"]' }));
-  return within(await page.findByRole('dialog', { name: label }));
+  // The portal can be discoverable while the dialog is still transparent.
+  const dialog = await page.findByRole('dialog', { name: label });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return within(dialog);
 }

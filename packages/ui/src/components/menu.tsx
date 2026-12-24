@@ -314,12 +314,17 @@ export function Menu({
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, [open, form, stack, closeOnNavigation]);
+  const closeAfterSelection = () => {
+    // An enabled entry can be activated while the sheet still guards against its opening tap.
+    openingRef.current = false;
+    close();
+  };
   const select = (entry: MenuEntry) => {
     if (entry.type === 'item' || entry.type === 'destructive') {
-      if (!entry.keepOpen) close();
+      if (!entry.keepOpen) closeAfterSelection();
       entry.onSelect();
     }
-    if (entry.type === 'link') close();
+    if (entry.type === 'link') closeAfterSelection();
   };
   const triggerNode = (
     <span
@@ -444,7 +449,7 @@ export function Menu({
               historyDepth.current += 1;
             }
           }}
-          close={() => close()}
+          close={closeAfterSelection}
           select={select}
         />
       )}
