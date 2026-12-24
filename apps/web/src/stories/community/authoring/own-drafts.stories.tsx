@@ -1,6 +1,8 @@
 import { fromMarkdown, fromPlainText, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { sessionQueryKey } from '../../../reader/lifetime/index';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   ownDraftStoryBody,
@@ -274,6 +276,11 @@ function browserReaderFor(scenario: StoryArgs['scenario']): OwnDraftLocalWriting
 }
 
 function OwnDraftStory(args: StoryArgs) {
+  const [client] = useState(() => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(sessionQueryKey, { state: 'signed-in', subject: accountId, csrfToken: 'draft-story' });
+    return client;
+  });
   const locale = getLocale();
   const identity: OwnDraftIdentity = {
     accountId,
@@ -291,19 +298,15 @@ function OwnDraftStory(args: StoryArgs) {
   const localWritingReader = useMemo(() => browserReaderFor(args.scenario), [args.scenario]);
   return (
     <main className="min-w-0 px-4 py-5 sm:px-6">
-      {args.scenario === 'structured-save' || args.scenario === 'structured-publish' ? (
-        <aside role="note" className="border-b border-border bg-muted p-4 text-sm">
-          Illustrative successful command and current read using installed contracts. This fixture does not establish
-          native save or publication evidence.
-        </aside>
-      ) : null}
-      <OwnDraftsPage
-        identity={identity}
-        active
-        reader={reader}
-        {...(commands ? { commands } : {})}
-        {...(localWritingReader ? { localWritingReader } : {})}
-      />
+      <QueryClientProvider client={client}>
+        <OwnDraftsPage
+          identity={identity}
+          active
+          reader={reader}
+          {...(commands ? { commands } : {})}
+          {...(localWritingReader ? { localWritingReader } : {})}
+        />
+      </QueryClientProvider>
     </main>
   );
 }
@@ -313,7 +316,15 @@ const meta = {
   id: 'threads-own-drafts',
   component: OwnDraftStory,
   args: { scenario: 'ready' },
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Private draft inspection with a synthetic signed-in account. Saves, publication and subsequent reads are simulated independently.',
+      },
+    },
+  },
 } satisfies Meta<typeof OwnDraftStory>;
 
 export default meta;
@@ -569,6 +580,14 @@ const readStructured: NonNullable<Story['play']> = async (context) => {
     'false',
   );
   await expect(view.getByText(m.own_drafts_submitted_context())).toBeVisible();
+  if (context.args.scenario === 'structured-publish') {
+    await expect(view.getByRole('link', { name: m.board_feed_open_thread() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/threads/${threadId}?post=${postId}#post-${postId}`,
+    );
+  } else {
+    await expect(view.queryByRole('link', { name: m.board_feed_open_thread() })).toBeNull();
+  }
 };
 
 export const StructuredSaveReadback: Story = {

@@ -111,7 +111,7 @@ test('mounted route carries the learned epoch into body reads and a late readbac
     });
 
     await fixture.click('Read current post');
-    await fixture.click('Retry this page');
+    await fixture.click('Return to drafts');
     await fixture.click('Inspect draft privately');
     await fixture.click('Use server-saved body in editor');
     await fixture.click('Save changes');

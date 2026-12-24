@@ -57,18 +57,23 @@ and deferred until executed; generated declarations and Web fixtures do not esta
 
 The [December 12 reference review](../../../../../ref/web/reference-structure.md#outside-references) found
 that Goodreads kept the Book beside its question entry and GitHub Discussions kept the chosen category visible.
-Here the signed-in composer names the kind, place and required Subject before the title. A matching Realm
-name links directly from that line. A distinct community keeps its own label. Both the Realm link and return
-link respect the same unsaved writing decision. Show available rules beside writing on desktop and in flow
+The composer names the kind, place and required Subject before the title. Name the return link after
+the originating Subject or Realm when it leads there. Preserve the original view and anchor. When the
+return goes to a listing, link the Subject separately. Keep a distinct community visible. Each route
+out of the composer respects the same unsaved writing decision. Show available rules beside writing on desktop and in flow
 on a phone. Omit the rules panel when there are no rules. Show a failed community or rules read inline.
-Optional Subjects, polls and review citations follow the body. The direct preview shows the supplied writing and destination first. Return restores the editor
+Optional Subjects, polls and review citations follow the body. The preview starts with the same delivery
+action as the form, the destination and the supplied writing. Return restores the editor
 selection when the same writing is still current.
 
 An author can save a new discussion or Subject question privately in the account. The opening needs a title
 and body. This choice and an attached poll are mutually exclusive, including an unfinished poll. A review
 does not offer this choice. Saving binds the draft visibility to the original request and retry. Only an
 acknowledged draft matching the author, place, writing and references leads to the private drafts list.
-Draft titles stay out of the shared thread slug cache. Publishing requires a separate author action.
+Draft titles stay out of thread addresses and the shared slug cache. Publishing requires a separate author
+action. On acknowledgement show the outcome before the submitted revision details. Offer an exact thread
+link only after a separate current read shows the published post. Let the thread reader resolve its title.
+Return to drafts requests the retained page again.
 Keep the language and licence with the selected draft. Show reference groups only for attached Subjects
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside
 the recovery action when a save or publish outcome is uncertain.
@@ -83,11 +88,13 @@ live editor intact. An unfinished poll and a pending or failed snapshot still re
 A pending or unknown submission locks the original options while preserving access to the exact retry. Only
 the native command can publish.
 
-On `/drafts` each row names the destination, kind, title and save time. The finder matches words against only
-the supplied titles and destination names on the current account page, preserving its order. It reads no bodies
-or browser copies and sends no query to storage, the address or the network. Page navigation stays available
-even when nothing matches. Enter focuses the first inspectable match and Escape clears the field. Inspection retains
-the query for the return to its opener. Replacing the page or retiring the visit drops it. When inspection
+On `/drafts` each title opens private inspection in place. Group the destination, kind and save time below.
+Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation time.
+Register the private list search in the header only for an admitted inventory with rows. Use the local finder
+when the shell has no mounted list search. Both match words against titles and destination names only on the
+current account page. Neither reads bodies or browser copies. Queries stay out of storage, the address
+and the network. Page navigation stays available even when nothing matches. Enter focuses the first inspectable match. Escape restores the committed header
+query or clears the local finder. Inspection retains the query for the return to its opener. Replacing the page or retiring the visit drops it. When inspection
 fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
 inventory heading. A replacement reader can restore focus only to that heading, and only if inspection held
 focus. A late response leaves focus outside inspection alone.
@@ -117,7 +124,7 @@ the original row. An acknowledgement retires old rows and offers a fresh read wi
 
 Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1366 pixels.
 Follow the Studio link by keyboard, check the selected title and body, then return to the metadata-only list.
-Start a thread from the Realm, stay on the named place link, then leave through the original return link.
+Start a thread from the Realm, choose Stay on its named return link, then use it again and leave.
 Exercise a Subject question through preview and return, a review without a poll, a partial poll through Stay,
 and an edited server draft through Stay and Leave. Check that a changed viewer loses the entire row and
 that the private preview never becomes a published read or a second submission.

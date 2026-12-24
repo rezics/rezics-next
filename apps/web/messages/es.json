@@ -12858,6 +12858,7 @@
   "rwdraftfind_clear": "Borrar búsqueda de borradores",
   "rwdraftfind_label": "Título o destino",
   "rwdraftfind_no_match": "Ningún borrador de esta página coincide. Prueba con otro título o destino.",
+  "rwdraftfind_order": "Primero los de creación más reciente",
   "rwdraftfind_scope": "La búsqueda se realiza en este navegador y solo en esta página.",
   "rwearned_all": "Todos",
   "rwearned_back": "Volver a la búsqueda",

@@ -366,7 +366,7 @@ describe('native document authoring', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'light' });
 
-    const send = page.getByRole('button', { name: 'Send', exact: true });
+    const send = page.getByRole('button', { name: 'Publish', exact: true });
     await expect(send).toBeEnabled();
     const nativeRequestStart = fixture.stack.kernelRequests().length;
     await send.click();

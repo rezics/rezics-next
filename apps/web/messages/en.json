@@ -12858,6 +12858,7 @@
   "rwdraftfind_clear": "Clear draft search",
   "rwdraftfind_label": "Title or destination",
   "rwdraftfind_no_match": "No drafts on this page match. Try another title or destination.",
+  "rwdraftfind_order": "Most recently created first",
   "rwdraftfind_scope": "Search stays in this browser and covers only this page.",
   "rwearned_all": "All",
   "rwearned_back": "Back to search",

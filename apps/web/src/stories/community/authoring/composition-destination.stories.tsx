@@ -1,7 +1,8 @@
 import type { Meta } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { littlePrinceRealm } from '../../../kernel/fake/little-prince-readers';
+import { interfaceRealmId, interfaceRealmTitle } from '../../../kernel/fake/realm-home-interface';
+import myRealms from '../../../kernel/recorded/my-realms.json';
 import { communitySubject } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -17,14 +18,13 @@ export default meta;
 
 export const Discussion = {
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path={`/discussions/new/${littlePrinceRealm.realmId}`} />
+    <PageStory visitor="Signed In" credentialMode="session" path={`/discussions/new/${interfaceRealmId}`} />
   ),
   play: async (context: { canvasElement: HTMLElement }) => {
     await newThreadReady(context);
     const writer = within(within(context.canvasElement).getByRole('article'));
-    const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
-    await expect(writer.getByRole('link', { name: m.realm_reading_return() })).toHaveAttribute('href', href);
-    await expect(writer.getByRole('link', { name: littlePrinceRealm.title })).toHaveAttribute('href', href);
+    const href = `/${getLocale()}/realms/${interfaceRealmId}`;
+    await expect(writer.getByRole('link', { name: interfaceRealmTitle })).toHaveAttribute('href', href);
     await expect(writer.getByText(m.composition_destination_heading())).toBeVisible();
     await expect(writer.queryByRole('button', { name: m.composition_destination_inspect_rules() })).toBeNull();
     await expect(writer.getByRole('textbox', { name: m.thread_title_label() })).toBeEnabled();
@@ -34,31 +34,29 @@ export const Discussion = {
 
 export const RealmRoundTrip = {
   tags: ['interaction'],
-  render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path={`/realms/${littlePrinceRealm.realmId}`} />
-  ),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={`/realms/${interfaceRealmId}`} />,
   play: async (context: { canvasElement: HTMLElement }) => {
     const view = within(context.canvasElement);
     const overlay = within(context.canvasElement.ownerDocument.body);
     const start = await view.findByText(m.board_start_thread(), { selector: 'a' });
-    await expect(start).toHaveAttribute('href', `/${getLocale()}/discussions/new/${littlePrinceRealm.realmId}`);
+    await expect(start).toHaveAttribute('href', `/${getLocale()}/discussions/new/${interfaceRealmId}`);
     await userEvent.click(start);
     await Discussion.play(context);
     const writer = within(view.getByRole('article'));
     const title = writer.getByRole('textbox', { name: m.thread_title_label() });
     const question = 'Why does the fox ask for a regular meeting time?';
     await userEvent.type(title, question);
-    const realm = writer.getByRole('link', { name: littlePrinceRealm.title });
+    const realm = writer.getByRole('link', { name: interfaceRealmTitle });
     realm.focus();
     await userEvent.keyboard('{Enter}');
     const prompt = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
     await userEvent.click(within(prompt).getByRole('button', { name: m.thread_authoring_stay() }));
     await waitFor(() => expect(realm).toHaveFocus());
     await expect(title).toHaveValue(question);
-    await userEvent.click(writer.getByRole('link', { name: m.realm_reading_return() }));
+    await userEvent.click(writer.getByRole('link', { name: interfaceRealmTitle }));
     const leave = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
     await userEvent.click(within(leave).getByRole('button', { name: m.thread_authoring_leave() }));
-    await expect(await view.findByRole('heading', { level: 1, name: littlePrinceRealm.title })).toBeVisible();
+    await expect(await view.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
     await expect(title).not.toBeInTheDocument();
   },
 };
@@ -74,9 +72,7 @@ export const Review = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: m.thread_review_write() });
-    await expect(
-      view.getByText(m.thread_review_details_selected_subject({ title: communitySubject.label })),
-    ).toBeVisible();
+    await expect(view.getByRole('link', { name: communitySubject.label })).toBeVisible();
     await expect(view.queryByRole('button', { name: m.thread_poll_add() })).not.toBeInTheDocument();
     const change = view.getByRole('button', { name: m.thread_review_change_place() });
     await userEvent.click(change);
@@ -84,6 +80,13 @@ export const Review = {
     await userEvent.keyboard('{Escape}');
     await expect(change).toHaveFocus();
     await expect(change).toHaveAttribute('aria-expanded', 'false');
+    const subject = view.getByRole('link', { name: communitySubject.label });
+    const origin = subject.getAttribute('href')!;
+    await userEvent.click(change);
+    const realm = myRealms.items[0]!;
+    await userEvent.click(await view.findByRole('button', { name: realm.name }));
+    await waitFor(() => expect(view.getByRole('definition')).toHaveTextContent(realm.name));
+    await expect(view.getByRole('link', { name: communitySubject.label })).toHaveAttribute('href', origin);
     await expect(view.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
   },
 };
@@ -110,7 +113,7 @@ export const QuestionPreview = {
     const editor = await view.findByRole('textbox', { name: m.thread_new_body_label() });
     await userEvent.click(editor);
     await userEvent.keyboard(detail);
-    const send = view.getByRole('button', { name: m.thread_write_send() });
+    const send = view.getByRole('button', { name: m.own_drafts_publish() });
     await waitFor(() => expect(send).toBeEnabled());
     await userEvent.click(view.getByRole('button', { name: m.thread_inspection_open() }));
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
@@ -125,6 +128,16 @@ export const QuestionPreview = {
     await waitFor(() => expect(view.getByRole('textbox', { name: m.thread_new_body_label() })).toHaveFocus());
     await expect(title).toHaveValue(question);
     await expect(send).toBeEnabled();
+    await userEvent.click(view.getByRole('checkbox', { name: m.thread_new_private_option() }));
+    await expect(view.getByRole('button', { name: m.thread_new_private_save() })).toBeEnabled();
+    await userEvent.click(view.getByRole('button', { name: m.thread_inspection_open() }));
+    const preview = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.thread_inspection_open(),
+    });
+    await expect(preview).toHaveTextContent(m.thread_new_private_save());
+    await expect(preview).toHaveTextContent(communitySubject.label);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(editor).toHaveFocus());
   },
 };
 
@@ -139,14 +152,14 @@ export const UnfinishedPoll = {
     const draft = view.getByRole('checkbox', { name: m.thread_new_private_option() });
     await userEvent.click(draft);
     await expect(view.getByRole('button', { name: m.thread_new_private_save() })).toBeDisabled();
-    await expect(view.queryByRole('button', { name: m.thread_write_send() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.own_drafts_publish() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.thread_poll_add() })).toBeNull();
     await userEvent.click(draft);
     await userEvent.click(view.getByRole('button', { name: m.thread_poll_add() }));
     await expect(view.queryByRole('checkbox', { name: m.thread_new_private_option() })).toBeNull();
     const question = view.getByLabelText(m.thread_poll_question());
     await userEvent.type(question, 'Which translation should we read together in January?');
-    await expect(view.getByRole('button', { name: m.thread_write_send() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
     const back = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="thread-create-return"]')!;
     back.focus();
     await userEvent.keyboard('{Enter}');
@@ -177,13 +190,13 @@ export const SubjectDiscussionStorageChange = {
     await newThreadReady({ canvasElement });
     const view = within(canvasElement);
     const title = view.getByRole('textbox', { name: m.thread_title_label() });
-    const subject = canvasElement.querySelector('[data-slot="discussion-root-subject"]');
+    const subject = view.getByRole('link', { name: communitySubject.label });
     await expect(subject).toHaveTextContent(communitySubject.label);
     await userEvent.type(title, 'What did you notice on your second reading?');
     const editor = await view.findByRole('textbox', { name: m.thread_new_body_label() });
     await userEvent.click(editor);
     await userEvent.keyboard('This time I paid more attention to the lamplighter.');
-    const send = view.getByRole('button', { name: m.thread_write_send() });
+    const send = view.getByRole('button', { name: m.own_drafts_publish() });
     await waitFor(() => expect(send).toBeEnabled());
     window.dispatchEvent(new StorageEvent('storage', { key: writingIndexKey }));
     const warning = await view.findByText(m.thread_draft_storage_error());

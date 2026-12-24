@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -11,7 +12,7 @@ import { ShellPathLink } from '../../shell/path-link';
 import { subjectHref } from '../../subject/subject-href';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-departure';
 import type { SavedWriting } from '../local-writing-draft';
-import { threadHref } from '../thread-href';
+import { threadLocation } from '../thread-href';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
 import { DraftFinder, matchingDrafts } from './finder';
@@ -77,6 +78,7 @@ type CommandFeedback = {
   intentId: number;
   action: 'save' | 'publish' | 'erase';
   postId: string;
+  threadId: string;
   submitted: Pick<OwnDraftEntry, 'title' | 'revisionId' | 'savedAt'> & {
     source: 'server' | 'browser';
     sourceRevision: string;
@@ -91,8 +93,7 @@ type FocusHandoff = {
   listener: (event: FocusEvent) => void;
 };
 
-const control =
-  'ui-control shrink text-start leading-snug';
+const control = 'ui-control shrink text-start leading-snug';
 const frame = 'mx-auto w-full min-w-0 max-w-4xl space-y-5 wrap-anywhere';
 const heading = 'scroll-mt-24 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl';
 
@@ -151,39 +152,38 @@ function DraftQueueRow({
 }) {
   const studio = entry.kind === 'discussion' && entry.documentKind === 'opening' && entry.id === entry.firstPostId;
   return (
-    <li className="grid min-w-0 grid-cols-1 items-center gap-2 py-4 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-5">
-      <div className="min-w-0 space-y-1.5">
-        <h2 id={`${openerId}-title`} className="min-w-0 text-lg leading-snug font-semibold tracking-tight">
-          <a
-            className="line-clamp-3 max-w-full wrap-anywhere whitespace-normal underline-offset-4 hover:underline focus-visible:line-clamp-none focus-visible:underline"
-            href={localizeHref(threadHref({ id: entry.threadId, title: entry.title }), { locale })}
-          >
-            {entry.title ?? m.own_drafts_no_title({}, { locale })}
-          </a>
+    <li className="min-w-0 space-y-1 py-3 wrap-anywhere">
+      <div className="group relative flex min-h-11 min-w-0 items-center pe-11">
+        <h2
+          id={`${openerId}-title`}
+          className="line-clamp-3 min-w-0 text-lg leading-snug font-semibold tracking-tight underline-offset-4 group-hover:underline group-focus-within:line-clamp-none group-focus-within:underline"
+          dir="auto"
+        >
+          {entry.title ?? m.own_drafts_no_title({}, { locale })}
         </h2>
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-          <DraftDestination entry={entry} locale={locale} />
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {m.own_drafts_saved_at({}, { locale })}{' '}
-            <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
-          </p>
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-col md:items-stretch">
         <Button
           type="button"
-          variant="outline"
-          className={control}
+          variant="link"
+          className="absolute inset-0 h-full w-full justify-end rounded-md px-2 text-muted-foreground"
+          title={m.own_drafts_inspect({}, { locale })}
           id={openerId}
           aria-describedby={`${openerId}-title`}
           disabled={!canInspect || pending}
           onClick={onInspect}
         >
-          {m.own_drafts_inspect({}, { locale })}
+          <span className="sr-only">{m.own_drafts_inspect({}, { locale })}</span>
+          <ChevronRightIcon aria-hidden="true" className="rtl:rotate-180" />
         </Button>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+        <DraftDestination entry={entry} locale={locale} />
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {m.own_drafts_saved_at({}, { locale })}{' '}
+          <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
+        </p>
         {studio && canInspect && !pending ? (
           <a
-            className={cn(buttonVariants({ variant: 'ghost' }), control)}
+            className={cn(buttonVariants({ variant: 'link' }), control, 'px-0 sm:ms-auto')}
             aria-describedby={`${openerId}-title`}
             href={localizeHref(
               `/studio?postId=${encodeURIComponent(entry.id)}${coordinate === null ? '' : `&draftCursor=${encodeURIComponent(coordinate)}`}`,
@@ -222,7 +222,20 @@ function OwnDraftCommandFeedback({
     <section id={id} tabIndex={-1} className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]">
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">{feedback.submitted.title ?? m.own_drafts_no_title({}, { locale })}</h2>
-        <p className="text-sm font-medium">{m.own_drafts_submitted_context({}, { locale })}</p>
+        <p role="status">{acknowledgement}</p>
+        {feedback.action === 'publish' && readback?.visibility === 'published' ? (
+          <a
+            className={cn(buttonVariants({ variant: 'outline' }), control)}
+            href={threadLocation(locale, { id: feedback.threadId }, undefined, feedback.postId)}
+          >
+            {m.board_feed_open_thread({}, { locale })}
+          </a>
+        ) : null}
+      </header>
+      <details className="min-w-0 text-sm">
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+          {m.own_drafts_submitted_context({}, { locale })}
+        </NativeDisclosureSummary>
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-muted-foreground">{m.own_drafts_source({}, { locale })}</dt>
           <dd>
@@ -245,8 +258,7 @@ function OwnDraftCommandFeedback({
             <time dateTime={feedback.submitted.savedAt}>{timestamp(feedback.submitted.savedAt, locale)}</time>
           </dd>
         </dl>
-      </header>
-      <p role="status">{acknowledgement}</p>
+      </details>
       {feedback.state === 'reading' ? <p role="status">{m.own_drafts_readback_reading({}, { locale })}</p> : null}
       {feedback.state === 'acknowledged' ? (
         <Button type="button" className={control} onClick={onReadback}>
@@ -826,6 +838,7 @@ function BoundOwnDraftsPage({
       intentId: ++commandFeedbackSequence.current,
       action,
       postId: entry.id,
+      threadId: entry.threadId,
       submitted: {
         title: submittedTitle ?? entry.title,
         revisionId: entry.revisionId,
@@ -952,6 +965,7 @@ function BoundOwnDraftsPage({
             intentId: ++commandFeedbackSequence.current,
             action: 'erase',
             postId: intent.postId,
+            threadId: intent.threadId,
             submitted: {
               title: intent.title,
               revisionId: intent.revisionId,
@@ -1146,7 +1160,10 @@ function BoundOwnDraftsPage({
               </div>
             ) : (
               <section className="min-w-0 space-y-4" aria-labelledby={`${controlId}-choose-body`}>
-                <h2 id={`${controlId}-choose-body`} className={comparing && canEdit ? 'text-lg font-semibold' : 'sr-only'}>
+                <h2
+                  id={`${controlId}-choose-body`}
+                  className={comparing && canEdit ? 'text-lg font-semibold' : 'sr-only'}
+                >
                   {canEdit ? m.own_drafts_choose_body({}, { locale }) : m.own_drafts_body_heading({}, { locale })}
                 </h2>
                 {comparing ? (
@@ -1401,18 +1418,23 @@ function BoundOwnDraftsPage({
           <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
             {m.own_drafts_title({}, { locale })}
           </h1>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.rw_drafts_queue_hint({}, { locale })}
-          </p>
+          {page?.state !== 'changed' ? (
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              {m.rw_drafts_queue_hint({}, { locale })}
+            </p>
+          ) : null}
         </div>
         {inventory && inventory.index.rows.length > 0 ? (
           <DraftFinder
             locale={locale}
             query={inventory.query}
+            current={current}
             onChange={(query) => {
               if (!current()) return;
               setPageState((previous) =>
-                previous && 'index' in previous && previous.index === inventory.index ? { ...previous, query } : previous,
+                previous && 'index' in previous && previous.index === inventory.index
+                  ? { ...previous, query }
+                  : previous,
               );
             }}
             onFirstMatch={() => {
@@ -1446,11 +1468,13 @@ function BoundOwnDraftsPage({
           {page.state === 'unavailable' ? <p role="alert">{m.own_drafts_unavailable({}, { locale })}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" className={control} {...movementHandlers(retryPage)}>
-              {m.own_drafts_retry({}, { locale })}
+              {page.state === 'changed' ? m.own_drafts_return({}, { locale }) : m.own_drafts_retry({}, { locale })}
             </Button>
-            <Button type="button" variant="ghost" className={control} {...movementHandlers(restart)}>
-              {m.own_drafts_restart({}, { locale })}
-            </Button>
+            {page.state === 'unavailable' || coordinates.length > 1 ? (
+              <Button type="button" variant="ghost" className={control} {...movementHandlers(restart)}>
+                {m.own_drafts_restart({}, { locale })}
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -1465,6 +1489,7 @@ function BoundOwnDraftsPage({
               {m.rwdraftfind_no_match({}, { locale })}
             </p>
           ) : null}
+          {rows.length > 1 ? <p className="text-sm font-medium">{m.rwdraftfind_order({}, { locale })}</p> : null}
           {rows.length ? (
             <ol
               role="list"

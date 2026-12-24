@@ -45,7 +45,7 @@ export function WritingInspectionToolbar({
   compact = false,
 }: {
   inspection: WritingInspection;
-  compact?: boolean;
+  compact?: boolean | 'narrow';
 }) {
   const state = useSyncExternalStore(inspection.subscribe, inspection.snapshot, inspection.snapshot);
   return (
@@ -54,7 +54,13 @@ export function WritingInspectionToolbar({
       variant={compact ? 'ghost' : 'outline'}
       size={compact ? 'icon' : 'default'}
       title={compact ? m.thread_inspection_open() : undefined}
-      className={compact ? 'ui-touch-target text-muted-foreground' : inspectionActionClass}
+      className={
+        compact === 'narrow'
+          ? 'ui-touch-target text-muted-foreground @lg:w-auto @lg:gap-2 @lg:px-3'
+          : compact
+            ? 'ui-touch-target text-muted-foreground'
+            : inspectionActionClass
+      }
       disabled={state.phase === 'retired'}
       aria-haspopup="dialog"
       aria-expanded={state.open}
@@ -62,7 +68,9 @@ export function WritingInspectionToolbar({
       onClick={inspection.open}
     >
       {compact ? <EyeIcon aria-hidden /> : null}
-      <span className={compact ? 'sr-only' : undefined}>{m.thread_inspection_open()}</span>
+      <span className={compact === 'narrow' ? 'sr-only @lg:not-sr-only' : compact ? 'sr-only' : undefined}>
+        {m.thread_inspection_open()}
+      </span>
     </Button>
   );
 }

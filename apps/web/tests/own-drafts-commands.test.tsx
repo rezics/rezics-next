@@ -78,7 +78,7 @@ test('erase review retries the same uncertain intent and readback does not claim
     expect(erasures).toHaveLength(2);
     expect(erasures[1]).toEqual(exactIntent);
     expect(fixture.window.document.activeElement?.textContent).toContain(m.own_drafts_ack_erase());
-    await fixture.click('Retry this page');
+    await fixture.click('Return to drafts');
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.click('Continue to older drafts');
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
@@ -193,7 +193,7 @@ test('server and browser footnotes survive explicit source submission and later 
     const reveal = fixture.host.querySelector<HTMLElement>('article .document-spoiler[role="button"]')!;
     await act(async () => reveal.click());
     expect(fixture.host.querySelector('article .document-spoiler-revealed')?.textContent).toBe('Current secret');
-    await fixture.click(m.own_drafts_restart());
+    await fixture.click('Return to drafts');
     await fixture.click('Inspect draft privately');
     expect(fixture.host.textContent).toContain('Footnote Browser-1');
     await fixture.click('Use browser-saved body in editor');
@@ -285,7 +285,7 @@ test('a changed native credential epoch retires private command readback', async
     expect(fixture.host.textContent).toContain('Private readback from the old credential');
 
     authnEpoch = 3;
-    await fixture.click('Retry this page');
+    await fixture.click('Return to drafts');
     expect(fixture.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_denied({}, { locale: 'en' }));
     expect(fixture.host.textContent).not.toContain('Private readback from the old credential');
   } finally {

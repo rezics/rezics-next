@@ -12858,6 +12858,7 @@
   "rwdraftfind_clear": "清除草稿搜索",
   "rwdraftfind_label": "标题或发布位置",
   "rwdraftfind_no_match": "本页没有匹配的草稿。请尝试其他标题或发布位置。",
+  "rwdraftfind_order": "按创建时间从新到旧",
   "rwdraftfind_scope": "搜索仅在此浏览器中进行，范围限于本页草稿。",
   "rwearned_all": "全部",
   "rwearned_back": "返回搜索",

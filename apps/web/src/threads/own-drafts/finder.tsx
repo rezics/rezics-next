@@ -1,7 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SearchIcon, XIcon } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { m } from '../../paraglide/messages.js';
 import type { OwnDraftEntry, OwnDraftLocale } from './model';
 
@@ -22,16 +23,54 @@ export function DraftFinder({
   query,
   onChange,
   onFirstMatch,
+  current: isCurrent,
 }: {
   locale: OwnDraftLocale;
   query: string;
   onChange: (query: string) => void;
   onFirstMatch: () => void;
+  current: () => boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const scopeId = useId();
   const label = m.rwdraftfind_label({}, { locale });
   const clearLabel = m.rwdraftfind_clear({}, { locale });
+  const callbacks = useRef({ isCurrent, onChange, onFirstMatch });
+  callbacks.current = { isCurrent, onChange, onFirstMatch };
+  const focusQuery = useRef<string | null>(null);
+  // Move only after the committed filter has mounted its matching rows.
+  useLayoutEffect(() => {
+    if (focusQuery.current === query) callbacks.current.onFirstMatch();
+    focusQuery.current = null;
+  }, [query]);
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(
+      () => ({
+        isCurrent: () => callbacks.current.isCurrent(),
+        list: {
+          label,
+          scopeLabel: m.nav_drafts({}, { locale }),
+          clearLabel,
+          query,
+          onSubmit(value: string) {
+            if (value === query) {
+              callbacks.current.onFirstMatch();
+              return;
+            }
+            focusQuery.current = value || null;
+            callbacks.current.onChange(value);
+          },
+        },
+      }),
+      [label, locale, clearLabel, query],
+    ),
+  );
+  if (inHeader)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {label} · {m.rwdraftfind_scope({}, { locale })}
+      </p>
+    );
   const clear = () => {
     onChange('');
     input.current?.focus();
