@@ -1,10 +1,36 @@
-import { cpSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { childCatalogues } from '../.storybook/catalogues.ts';
 import { checkStorybookMetadata, publishStorybookMetadata } from './storybook-metadata.ts';
 
-const catalogues = ['', ...childCatalogues.map(({ id }) => id)];
+export const catalogues = ['', ...childCatalogues.map(({ id }) => id)];
 const mib = 1024 * 1024;
+
+const previewScript = /<script type="module"[^>]* src="(\.\/assets\/iframe-[\w-]+\.js)"/;
+
+export function previewSource(html: string): string {
+  const source = html.match(previewScript)?.[1];
+  if (!source) throw new Error('Missing Storybook preview module.');
+  return source;
+}
+
+export function previewMarker(identity: string) {
+  return `<script data-rezics-preview="${identity}">`;
+}
+
+/** A static preview needs to be able to recover even when its first module never runs. */
+export function installPreviewRecovery(site: string, identity: string) {
+  const guard = readFileSync(join(import.meta.dir, '../.storybook/preview-recovery.js'), 'utf8');
+  for (const id of catalogues) {
+    const path = join(site, id, 'iframe.html');
+    const html = readFileSync(path, 'utf8');
+    if (!existsSync(join(site, id, previewSource(html)))) throw new Error(`Missing preview entry for ${path}.`);
+    writeFileSync(
+      path,
+      html.replace(previewScript, (tag) => `${previewMarker(identity)}${guard}</script>\n${tag}`),
+    );
+  }
+}
 
 /** Keep the standalone manifest debuggers in Storybook's original build and out of the published tree. */
 export function stageStorybookSite(source: string, destination: string) {
