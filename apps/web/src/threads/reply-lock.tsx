@@ -194,14 +194,15 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
   const result = selected?.result;
   const lock = result?.state === 'current' ? result.lock : undefined;
   const blocked = !!owner && (selected?.blocked ?? true);
-  if (!selected) return { blocked, refused, panel: null, locked: false };
+  if (!selected) return { blocked, refused, panel: null, recovery: null, locked: false };
   const { visit, changing, notice, refreshing } = selected;
-  const feedback = !changing && notice ? (
-    <p role="status">
-      {notice === 'changed' ? m.gaplock_changed() : notice === 'stale' ? m.gaplock_stale() : m.gaplock_failed()}
-    </p>
-  ) : null;
-  if (!result) return { blocked, refused, panel: feedback, locked: false };
+  const feedback =
+    !changing && notice ? (
+      <p role="status">
+        {notice === 'changed' ? m.gaplock_changed() : notice === 'stale' ? m.gaplock_stale() : m.gaplock_failed()}
+      </p>
+    ) : null;
+  if (!result) return { blocked, refused, panel: feedback, recovery: null, locked: false };
 
   async function send(command: ReplyLockCommand) {
     const { csrfToken } = visit.owner;
@@ -285,12 +286,25 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
   // An earlier reading page can still deny replies after a moderator reopened this version.
   const recheckPage = !!(lock && !lock.reason && lock.version && visit.owner.pageDenied);
   const showRefresh = !lock || !!lock.reason || !!notice || recheckPage;
+  const readerLock = !!lock?.reason && !manageable && !notice && !changing;
   const panel =
     !showRefresh && !manageable ? null : (
-      <div data-slot="discussion-reply-lock" className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
+      <div
+        data-slot="discussion-reply-lock"
+        className={
+          readerLock
+            ? 'flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]'
+            : 'min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]'
+        }
+      >
         {feedback}
         {lock?.reason && !changing ? (
-          <div role="status" className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2">
+          <div
+            role="status"
+            className={
+              readerLock ? 'flex min-w-0 items-start gap-2' : 'flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2'
+            }
+          >
             <LockKeyholeIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
             <p>
               <strong>{m.gaplock_locked()}</strong> {explain(lock.reason)}
@@ -347,13 +361,7 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
               />
             ) : null}
             {showRefresh ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className={actionClass}
-                onClick={() => void refresh()}
-              >
+              <Button type="button" size="sm" variant="outline" className={actionClass} onClick={() => void refresh()}>
                 {lock ? m.thread_answer_refresh() : m.gaplock_refresh()}
               </Button>
             ) : null}
@@ -361,5 +369,6 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
         )}
       </div>
     );
-  return { blocked, refused, panel, locked: !changing && !!lock?.reason };
+  if (!lock && !notice && !changing) return { blocked, refused, panel: null, recovery: panel, locked: false };
+  return { blocked, refused, panel, recovery: null, locked: !changing && !!lock?.reason };
 }

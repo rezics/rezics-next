@@ -509,10 +509,6 @@
   [data-conversation-part='reply'] [data-slot='feed-action-bar'] {
     column-gap: 0;
   }
-
-  [data-conversation-part='reply'] [data-slot='feed-reply-action'] svg {
-    display: none;
-  }
 }
 
 [data-conversation-part='reply'] .post-reading-header p {
@@ -532,11 +528,24 @@
 [data-conversation-part='reply'] [data-slot='post-conversation-actions'] {
   margin-block-start: 0.125rem;
   margin-inline-start: -0.5rem;
+  container: post-actions / inline-size;
 }
 
-@media (hover: hover) {
-  [data-conversation-part='reply']:not(:hover, :focus-within)
-    [data-slot='conversation-row-controls']:not(:has([data-slot='accepted-reply'], details[open])) {
-    opacity: 0;
+/* Keep reply, share and more together when likes fill the first line. */
+@container post-actions (width < 21rem) {
+  [data-slot='feed-reaction-cluster']:has([data-slot='popover-trigger']) {
+    flex-basis: 100%;
   }
+}
+
+/* A deep branch can leave less room than the four guest controls need. */
+@container post-actions (width < 15.5rem) {
+  [data-slot='feed-reaction-cluster'] {
+    flex-basis: 100%;
+  }
+}
+
+.post-reading-header time {
+  display: inline-block;
+  max-width: 100%;
 }

@@ -1389,25 +1389,26 @@ export function ThreadReadingPost({
           now={now}
           showAuthor={authors !== null && authorId !== undefined}
           className="min-h-8 min-w-0 flex-1 basis-40"
-        >
-          {signedIn &&
-          personalReady &&
-          !editing &&
-          viewerId &&
-          authorId &&
-          !ownsPost &&
-          author?.id === authorId &&
-          author.state !== 'deleted' &&
-          isMentionHandle(author.handle) ? (
-            <PostAuthorFollow
-              key={lifetime.id}
-              authorId={authorId}
-              handle={author.handle}
-              viewerId={viewerId}
-              isCurrent={() => commandReady()}
-            />
-          ) : null}
-        </Byline>
+          action={
+            signedIn &&
+            personalReady &&
+            !editing &&
+            viewerId &&
+            authorId &&
+            !ownsPost &&
+            author?.id === authorId &&
+            author.state !== 'deleted' &&
+            isMentionHandle(author.handle) ? (
+              <PostAuthorFollow
+                key={lifetime.id}
+                authorId={authorId}
+                handle={author.handle}
+                viewerId={viewerId}
+                isCurrent={() => commandReady()}
+              />
+            ) : null
+          }
+        />
       }
       actions={
         <PostInspection

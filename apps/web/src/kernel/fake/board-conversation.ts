@@ -9,6 +9,7 @@ import recordedSubject from '../recorded/subject.json';
 
 /** Authored examples for the mounted routes. Counts and advice describe these fixtures only. */
 const id = (value: number) => `0193c100-0000-7000-8000-${String(value).padStart(12, '0')}`;
+export const missingDiscussionId = id(92);
 export const conversationBoardId = id(1);
 export const largeConversationBoardId = id(2);
 export const questionBoardId = id(3);
@@ -372,6 +373,12 @@ const accepted = new Map<string, AvailablePost[]>();
 const commands = new Map<string, AvailablePost>();
 const failedCommands = new Set<string>();
 const watching = new Set<string>();
+let concluded = false;
+
+export function concludeDiscussion() {
+  concluded = true;
+  return resetConversationExamples;
+}
 
 /** Each PageStory mount starts with a stable review state; only explicit commands change it. */
 export function resetConversationExamples() {
@@ -379,6 +386,7 @@ export function resetConversationExamples() {
   commands.clear();
   failedCommands.clear();
   watching.clear();
+  concluded = false;
 }
 
 function suppliedQuestionReplies(value: Thread): AvailablePost[] {
@@ -477,7 +485,7 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
   page.actions = {
     state: 'current',
     retryable: false,
-    reply: { state: operationState },
+    reply: { state: concluded && value.id === conversationDiscussion.id ? 'denied' : operationState },
     references: [value.firstPost, ...page.replies.items].map((item, index) => ({
       type: index === 0 ? 'content.thread' : 'content.post',
       id: index === 0 ? value.id : item.id,
@@ -601,6 +609,19 @@ async function changeQuestionAnswer(request: Request, value: Thread): Promise<Ke
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: ({ match }) => {
+      const value = suppliedThread(match?.[1]);
+      if (value?.id !== conversationDiscussion.id) return;
+      const locked = concluded;
+      return {
+        status: 200,
+        __responseBody: { version: locked ? id(91) : null, reason: locked ? 'concluded' : null, canManage: false },
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
     story: ({ match }) => {
       const question = questionThreads.find(({ id }) => id === match?.[1]);
@@ -681,6 +702,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/reaction|\/watch)?$/,
     story: ({ request, match }) => {
       const value = suppliedThread(match?.[1]);
+      if (match?.[1] === missingDiscussionId) return { status: 404, code: 'not_found' };
       if (!value) return;
       if (match?.[2] === '/reading-page') {
         const page = readingPage(value, request);
@@ -713,6 +735,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }): Promise<KernelRecording | undefined> => {
       const value = suppliedThread(match?.[1]);
       if (!value) return;
+      if (concluded && value.id === conversationDiscussion.id) return { status: 409, code: 'thread_locked' };
       const viewerId = value.boardId === questionBoardId ? questionViewer(request) : storyViewerId;
       if (!viewerId) return { status: 401, code: 'authentication_required' };
       const key = `${value.id}:${request.headers.get('idempotency-key')}`;

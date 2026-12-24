@@ -468,7 +468,7 @@ export function ConversationBranches({
           </span>
         ) : null}
         {row.ancestors.length > 1 ? (
-          <ConversationTool label={m.conversation_reply_path()} icon={GitBranchIcon}>
+          <ConversationTool label={m.conversation_reply_path()} icon={GitBranchIcon} position={row.index + 1}>
             <nav aria-label={m.thread_branch_path()} className="min-w-0">
               <ol className="flex min-w-0 flex-wrap items-center gap-1">
                 {row.ancestors.map((index) => (

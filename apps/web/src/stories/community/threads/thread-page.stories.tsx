@@ -5,6 +5,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { mountedReplyEditor } from './reply-editor-interaction';
 import {
+  concludeDiscussion,
   conversationDiscussion,
   conversationDiscussionReplies,
   conversationFailure,
@@ -14,6 +15,7 @@ import {
   conversationThreadCursor,
   largeConversationThread,
   largeThreadReplyCount,
+  missingDiscussionId,
   questionReplies,
   questionThread,
   resetConversationExamples,
@@ -43,6 +45,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const PopulatedDiscussion: Story = {};
+export const MissingDiscussion: Story = {
+  args: {
+    visitor: 'Signed Out',
+    credentialMode: 'anonymous',
+    path: threadHref({ id: missingDiscussionId, title: null }),
+  },
+};
+export const LockedDiscussion: Story = {
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous' },
+  beforeEach: concludeDiscussion,
+};
 export const ReviewCitation: Story = { args: { path: threadHref(conversationReview) } };
 export const LongWriting: Story = { args: { path: threadHref(conversationLong) } };
 export const SparseContinuation: Story = {
