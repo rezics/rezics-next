@@ -33,7 +33,8 @@ current window. Enter a question or choose a prompt from **Templates** for the l
 question** for up to six questions in the same request. Select **Preview text**. The built-in reader and
 external agents use the [same page reader](../../apps/browser/src/agent/page.ts). Both require site access and
 a separate decision to share text. The reader divides its 24,000-character limit evenly
-across pages. It checks each document again before sending. Reloading even one source at
+across pages. **Cancel preview** discards the excerpts and keeps your questions and selected tabs.
+The reader checks each document again before sending. Reloading even one source at
 the same address changes the document and invalidates the preview. Neither client runs
 commands from an answer.
 

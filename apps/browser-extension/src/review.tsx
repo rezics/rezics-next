@@ -1,5 +1,5 @@
 import { GoogleDocs } from './google';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -10,7 +10,7 @@ import { Check, Choice, Pager, Warnings, toggle } from './controls';
 import { formats, safeName } from './bundle';
 import { useConversations } from './conversation-services';
 import { Compare, Context, KnowledgeCopy, speaker } from './research';
-import { plan, project, scopes, type Plan } from './projection';
+import { plan, project, selection, scopes, type Plan } from './projection';
 
 type Props = { initial: ConversationImport; back: () => void; save: (item: ConversationImport) => Promise<void> };
 
@@ -30,11 +30,13 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
     () => start?.preview && { initial: project(initial, options), ...start.preview },
   );
   const [error, fail] = useState('');
-  const { title, scope, anonymous, chosen, replacements, focus } = options;
+  const { title, scope, anonymous, replacements, focus } = options;
   function change(next: Partial<Plan>) {
     set({ ...options, ...next });
     fail('');
   }
+  const { messageIds, eligible } = selection(initial, options);
+  const included = new Set(messageIds);
   const parents = new Set(c.messages.map((m) => m.parentId));
   const messages = useMemo(
     () => c.messages.map((m, i) => ({ m, i, text: documentText(m.body), who: speaker(c, m) })),
@@ -75,23 +77,29 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
       <section className="stack">
         <Input
           type="search"
-          placeholder="Find messages"
-          aria-label="Find messages"
+          placeholder="Filter this conversation"
+          aria-label="Filter this conversation"
           value={filter}
           onChange={(e) => {
             find(e.target.value);
             move(0);
           }}
         />
+        <p role="status">
+          {included.size} of {messages.length} included
+          {filter && <> · {matches.length} matching. Filters only change the list.</>}
+        </p>
         <div className="transcript">
           {matches.slice(page, page + 25).map(({ m, i, who, text }) => (
             <article key={m.id}>
               <Check
-                checked={scope === 'chosen' && chosen.has(m.id)}
-                set={() => change({ scope: 'chosen', chosen: toggle(chosen, m.id) })}
+                disabled={!eligible(m)}
+                checked={included.has(m.id)}
+                set={() => change({ scope: 'chosen', chosen: toggle(included, m.id) })}
               >
                 <strong>
                   #{i + 1} · {who}
+                  {!eligible(m) && ' · Excluded by content settings'}
                 </strong>
               </Check>
               <small>
@@ -117,7 +125,6 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
           {!matches.length && <p>No matching messages.</p>}
         </div>
         <Pager start={page} set={move} count={matches.length} />
-        {scope === 'chosen' && <p>{chosen.size} selected across all pages. Search only filters the list.</p>}
       </section>
       {scope !== 'all' && <p>Check the title and source details. They can describe messages outside this selection.</p>}
       <label className="field">
@@ -136,7 +143,10 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
           for identifying details.
         </p>
       )}
-      <NativeDisclosure label="Content and redactions" open={!!start?.options?.replacements?.length}>
+      <NativeDisclosure
+        label="Content and redactions"
+        open={!!replacements.length || !options.prompts || !options.answers}
+      >
         <div className="stack">
           <Check checked={options.prompts} set={(prompts) => change({ prompts })}>
             Human and other non-AI messages
@@ -168,24 +178,25 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
           {replacements.map((rule, i) => (
             <div className="row" key={i}>
               {(['find', 'replace'] as const).map((key) => (
-                <Input
-                  key={key}
-                  className="flex-1 min-w-24"
-                  maxLength={256}
-                  aria-label={key + ' ' + (i + 1)}
-                  placeholder={key === 'find' ? 'Find' : 'Replace with'}
-                  value={rule[key]}
-                  onChange={(e) =>
-                    change({
-                      replacements: replacements.map((r, n) => (n === i ? { ...r, [key]: e.target.value } : r)),
-                    })
-                  }
-                />
+                <label className="field flex-1 min-w-24" key={key}>
+                  {key === 'find' ? 'Find' : 'Replace with'}
+                  <Input
+                    maxLength={256}
+                    aria-label={(key === 'find' ? 'Find ' : 'Replace with ') + (i + 1)}
+                    value={rule[key]}
+                    onChange={(e) =>
+                      change({
+                        replacements: replacements.map((r, n) => (n === i ? { ...r, [key]: e.target.value } : r)),
+                      })
+                    }
+                  />
+                </label>
               ))}
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Remove rule"
+                className="self-end"
+                aria-label={'Remove rule ' + (i + 1)}
                 onClick={() => change({ replacements: replacements.filter((_, n) => n !== i) })}
               >
                 <Trash2 />
@@ -213,7 +224,7 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
           }
         }}
       >
-        Preview {scope === 'chosen' ? chosen.size + ' messages' : 'copy'}
+        Preview {included.size} {included.size === 1 ? 'message' : 'messages'}
       </Button>
     </div>
   );
@@ -230,6 +241,7 @@ function Preview({ initial, back, save, panel, error: initialError }: Props & Pr
   const json = useMemo(() => JSON.stringify(c, null, 2), [c]);
   const markdown = useMemo(() => new TextDecoder().decode(writeConversation(c, 'md')), [c]);
   const [offset, move] = useState(0);
+  const studio = useRef<HTMLButtonElement>(null);
   const [confirm, ask] = useState(panel === 'studio');
   async function action(task: () => Promise<void>, message: string) {
     wait(true);
@@ -249,16 +261,18 @@ function Preview({ initial, back, save, panel, error: initialError }: Props & Pr
   if (compare) return <Compare review={review} items={[initial, initial]} back={() => show(false)} />;
   return (
     <div className="stack">
-      <Button className="self-start" variant="ghost" disabled={pending} onClick={back}>
+      <Button autoFocus={!confirm} className="self-start" variant="ghost" disabled={pending} onClick={back}>
         <ArrowLeft />
         Adjust selection
       </Button>
-      <h1>Review copy</h1>
-      <h2 dir="auto">{c.title}</h2>
-      <p>
-        {c.messages.length} messages · {c.participants.length} speakers {c.excerpt ? '· Excerpt' : ''}{' '}
-        {c.edited ? '· Edited' : ''}
-      </p>
+      <header>
+        <h1 dir="auto">{c.title}</h1>
+        <p>
+          {c.excerpt ? 'Excerpt' : 'Entire conversation'}
+          {c.edited && ' · Edited'} · {c.messages.length} {c.messages.length === 1 ? 'message' : 'messages'} ·{' '}
+          {c.participants.length} {c.participants.length === 1 ? 'speaker' : 'speakers'}
+        </p>
+      </header>
       {/[\w.+-]+@[\w.-]+\.[\w-]+|https?:\/\/|(?:\d[ -]?){10}/i.test(json) && (
         <p className="notice">Check this copy for links, contact details or long numbers before sharing.</p>
       )}
@@ -285,89 +299,119 @@ function Preview({ initial, back, save, panel, error: initialError }: Props & Pr
       <NativeDisclosure label="Inspect all fields sent to Studio">
         <pre className="raw">{json}</pre>
       </NativeDisclosure>
-      <Context record={c} current={initial.currentId} open={panel === 'context'} />
-      <fieldset className="stack min-w-0" disabled={pending}>
-        <Choice label="Export format" options={formats} value={format} set={choose} />
-        <div className="row">
-          <Button
-            onClick={() =>
-              void action(
-                async () =>
-                  download('REZICS-' + safeName(c.title) + '.' + format, new Blob([writeConversation(c, format)])),
-                'Download requested.',
-              )
-            }
-          >
-            <Download />
-            Export
-          </Button>
-          <Button variant="outline" onClick={() => print()}>
-            <Printer />
-            Print / PDF
-          </Button>
-          {c.messages.length > 1 && (
-            <Button variant="outline" onClick={() => show(true)}>
-              Compare answers
-            </Button>
-          )}
-        </div>
-        {!!initial.media?.length && (
-          <NativeDisclosure label={'Original media · ' + initial.media.length}>
-            {initial.media.map((m, i) => (
-              <p key={i}>
-                {m.messageId} · {m.name} · {m.file.size} bytes
-              </p>
-            ))}
+      <div hidden={confirm} className="stack">
+        <Context record={c} current={initial.currentId} open={panel === 'context'} />
+        <fieldset className="stack min-w-0" disabled={pending}>
+          <Choice label="Export format" options={formats} value={format} set={choose} />
+          <div className="row">
             <Button
-              variant="outline"
               onClick={() =>
                 void action(
                   async () =>
-                    download(
-                      'conversation.zip',
-                      await bundleFiles(
-                        { type: 'bundle', items: [initial], media: true, format },
-                        new AbortController().signal,
-                      ),
-                    ),
-                  'ZIP requested.',
+                    download('REZICS-' + safeName(c.title) + '.' + format, new Blob([writeConversation(c, format)])),
+                  'Download requested.',
                 )
               }
             >
-              Include originals in ZIP
+              <Download />
+              Export
             </Button>
-          </NativeDisclosure>
-        )}
-        {createDocument && <GoogleDocs record={c} create={createDocument} />}
-        <KnowledgeCopy text={markdown} />
-        <div className="row">
-          <Button variant="outline" onClick={() => void action(() => save(initial), 'This copy is saved locally.')}>
-            <HardDrive />
-            Keep copy locally
-          </Button>
-          <Button variant="outline" onClick={() => ask(!confirm)}>
-            <Send />
-            Open in Studio
-          </Button>
-        </div>
-        {confirm && (
-          <div className="box stack">
-            <p>
-              Send the reviewed JSON to {import.meta.env.REZICS_WEB_ORIGIN}. No media files are sent. Sign in first,
-              then choose Save privately in Studio. Publishing is separate.
-            </p>
+            <Button variant="outline" onClick={() => print()}>
+              <Printer />
+              Print / PDF
+            </Button>
+            {c.messages.length > 1 && (
+              <Button variant="outline" onClick={() => show(true)}>
+                Compare answers
+              </Button>
+            )}
+          </div>
+          {!!initial.media?.length && (
+            <NativeDisclosure label={'Original media · ' + initial.media.length}>
+              {initial.media.map((m, i) => (
+                <p key={i}>
+                  {m.messageId} · {m.name} · {m.file.size} bytes
+                </p>
+              ))}
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void action(
+                    async () =>
+                      download(
+                        'conversation.zip',
+                        await bundleFiles(
+                          { type: 'bundle', items: [initial], media: true, format },
+                          new AbortController().signal,
+                        ),
+                      ),
+                    'ZIP requested.',
+                  )
+                }
+              >
+                Include originals in ZIP
+              </Button>
+            </NativeDisclosure>
+          )}
+          {createDocument && <GoogleDocs record={c} create={createDocument} />}
+          <KnowledgeCopy text={markdown} />
+          <div className="row">
+            <Button variant="outline" onClick={() => void action(() => save(initial), 'This copy is saved locally.')}>
+              <HardDrive />
+              Keep copy locally
+            </Button>
+            <Button
+              ref={studio}
+              variant="outline"
+              onClick={() => {
+                say('');
+                fail('');
+                ask(true);
+              }}
+            >
+              <Send />
+              Open in Studio
+            </Button>
+          </div>
+        </fieldset>
+      </div>
+      {confirm && (
+        <fieldset className="box stack min-w-0" disabled={pending}>
+          <h2>Send to Studio?</h2>
+          <p>
+            Sign in to <strong>{import.meta.env.REZICS_WEB_ORIGIN}</strong> first. Studio receives this copy without
+            media files. Save or publish separately.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="row">
+            <Button
+              variant="outline"
+              autoFocus
+              onClick={() => {
+                fail('');
+                ask(false);
+                requestAnimationFrame(() => studio.current?.focus());
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               onClick={() =>
-                void action(() => sendToStudio(c), 'Sent to the Studio import form. Check the draft before saving.')
+                void action(async () => {
+                  await sendToStudio(c);
+                  ask(false);
+                }, 'Sent to the Studio import form. Check the draft before saving.')
               }
             >
+              {' '}
+              <Send />
               Send reviewed JSON
             </Button>
           </div>
-        )}
-      </fieldset>
+        </fieldset>
+      )}
       {pending && <p role="status">Working…</p>}
-      {error && <p role="alert">{error}</p>}
+      {!confirm && error && <p role="alert">{error}</p>}
       <p role="status">{status}</p>
       <div className="print-copy">
         <pre>{markdown}</pre>

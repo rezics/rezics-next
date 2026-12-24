@@ -24,7 +24,7 @@ export type Plan = {
 export function plan(item: ConversationImport): Plan {
   return {
     scope: 'all',
-    focus: item.currentId ?? item.conversation.messages.at(-1)!.id,
+    focus: item.conversation.messages.find((m) => m.id === item.currentId)?.id ?? item.conversation.messages.at(-1)!.id,
     chosen: new Set(),
     title: item.conversation.title,
     anonymous: false,
@@ -37,9 +37,9 @@ export function plan(item: ConversationImport): Plan {
   };
 }
 
-export function project(item: ConversationImport, options: Plan): ConversationImport {
+export function selection(item: ConversationImport, options: Plan) {
   const input = item.conversation;
-  const { scope, focus, chosen, anonymous, title, models, citations, attachments, answers, prompts } = options;
+  const { scope, focus, chosen, answers, prompts } = options;
   const target = input.messages.find((m) => m.id === focus);
   if (!target) throw new Error('Choose a message.');
   const ids =
@@ -55,14 +55,16 @@ export function project(item: ConversationImport, options: Plan): ConversationIm
                 : [focus],
           );
   const kind = new Map(input.participants.map((p) => [p.id, p.kind]));
-  const messageIds = input.messages
-    .filter(
-      (m) =>
-        (!ids || ids.has(m.id)) &&
-        (prompts || kind.get(m.participantId) === 'agent') &&
-        (answers || kind.get(m.participantId) !== 'agent'),
-    )
-    .map((m) => m.id);
+  const eligible = (m: Conversation['messages'][number]) =>
+    (prompts || kind.get(m.participantId) === 'agent') && (answers || kind.get(m.participantId) !== 'agent');
+  const messageIds = input.messages.filter((m) => (!ids || ids.has(m.id)) && eligible(m)).map((m) => m.id);
+  return { messageIds, eligible };
+}
+
+export function project(item: ConversationImport, options: Plan): ConversationImport {
+  const input = item.conversation;
+  const { anonymous, title, models, citations, attachments } = options;
+  const { messageIds } = selection(item, options);
   if (!messageIds.length) throw new Error('Include at least one message.');
   if (!title.trim()) throw new Error('Enter a title.');
   const replacements = options.replacements.filter((rule) => rule.find);
