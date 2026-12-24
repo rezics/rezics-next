@@ -73,13 +73,13 @@ export function SaveDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         finalFocus={triggerRef}
-        className="max-h-[90dvh] max-w-md gap-3 overflow-y-auto"
+        className="max-h-[90dvh] min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto"
         showCloseButton={false}
       >
         <DialogTitle>{m.favorites_save_to()}</DialogTitle>
         <DialogDescription className="flex gap-2">
           <span>
-            {resource === 'subject' ? m.favorites_subject_reference() : m.favorites_links_private()}{' '}
+            {m.favorites_links_private()} {resource === 'subject' && m.favorites_subject_reference()}{' '}
             {resource === 'collection' && m.favorites_collection_reference()}
           </span>
         </DialogDescription>
@@ -107,12 +107,15 @@ function PreviewPicker({
 }: Omit<Visit, 'save'> & { preview: Preview; resourceKey: string }) {
   const [destination, select] = useState('');
   const key = JSON.stringify([destination, resourceKey]);
+  const [audience, setAudience] = useState<RecordAudience>('private');
+  const saved = preview.has(key);
   return (
     <Choices
       page={{ destinations: preview.destinations, loading: false, failed: false, retry: () => {} }}
       destination={destination}
       select={select}
-      saved={preview.has(key)}
+      saved={saved}
+      audience={!saved && <RecordAudienceField value={audience} onChange={setAudience} />}
       busy={false}
       disabled={false}
       cancel={() => onOpenChange(false)}
@@ -263,20 +266,27 @@ function Choices({
 }) {
   const group = useId();
   const row = ({ id, title }: Destination) => {
+    const identify =
+      id &&
+      (title === m.library_archive_recovery_untitled() ||
+        page.destinations.some((other) => other.id !== id && other.title === title));
     const Icon = id ? Folder : Bookmark;
     return (
       <label
         key={id}
-        className="flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted has-checked:bg-accent has-focus-visible:ring-2"
+        className="flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted has-checked:bg-accent has-checked:font-semibold has-focus-visible:inset-ring-2"
       >
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 font-medium wrap-anywhere">{title}</span>
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <bdi>{title}</bdi>
+          {identify && <bdi className="block text-xs font-normal text-muted-foreground">{id}</bdi>}
+        </span>
         {saved && id === destination && (
           <span className="text-xs font-medium text-muted-foreground">{m.favorites_saved()}</span>
         )}
         <input
           className="size-4 shrink-0 accent-primary"
-          aria-label={title}
+          aria-label={identify ? title + ' ' + id : title}
           type="radio"
           name={group}
           value={id}
@@ -330,7 +340,12 @@ function Choices({
           </>
         )}
       </fieldset>
-      {audience}
+      {audience && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm font-medium">
+          {m.library_record_visibility()}
+          {audience}
+        </div>
+      )}
       {message && (
         <div role="status" className="text-sm text-muted-foreground">
           {message}
@@ -341,7 +356,7 @@ function Choices({
           )}
         </div>
       )}
-      <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
         <Button className="ui-control" type="button" variant="ghost" onClick={cancel} disabled={busy}>
           {m.action_cancel()}
         </Button>

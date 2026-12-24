@@ -83,6 +83,7 @@ export function FavoritesList({
   onNext: () => void;
   onCommand: (command: FavoriteCommand, onSuccess?: () => void) => void;
 }) {
+  const [attempt, setAttempt] = useState<string>();
   const [filters, setFilters] = useState(initialFilters ?? allEntries);
   // A refresh can replace every row. Keep only the local edit, never a former source projection.
   const [draft, setDraft] = useState<{ id: string; text: string | null; base: string | null } | null>(null);
@@ -111,6 +112,11 @@ export function FavoritesList({
     if (filters.kind !== 'all' && filters.kind !== kind) return false;
     return !needle || fold(target?.title ?? '').includes(needle) || fold(note ?? '').includes(needle);
   });
+  const error = failed ? (
+    <p role="alert" className="text-sm text-destructive">
+      {m.favorites_action_failed()}
+    </p>
+  ) : null;
   const [selected, setSelected] = useState<string[]>([]);
   const progress = moves?.progress;
   const movable = (entry: FavoriteEntry) =>
@@ -205,42 +211,25 @@ export function FavoritesList({
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <PageHeading ref={heading} tabIndex={-1}>
-            {m.favorites_heading()}
-          </PageHeading>
-          {!editing && (
-            <a
-              className="ui-control text-sm font-medium hover:underline"
-              href={recordHref(getLocale(), { kind: 'favorites', audience: 'all' })}
-            >
-              {m.saved_manage_audience()}
-            </a>
-          )}
-        </div>
-        {showControls && (
-          <div className="flex max-w-full flex-wrap items-center gap-2 text-sm">
-            <label htmlFor={sortId}>{m.favorites_sort()}</label>
-            <NativeSelect
-              id={sortId}
-              value={sort}
-              className="max-w-full"
-              disabled={editing || updating || loading}
-              onChange={(event) => onSort(parseFavoriteSort(event.currentTarget.value))}
-            >
-              <NativeSelectOption value="manual">{m.favorites_order_manual()}</NativeSelectOption>
-              <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
-              <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
-            </NativeSelect>
-          </div>
+        <PageHeading ref={heading} tabIndex={-1}>
+          {m.favorites_heading()}
+        </PageHeading>
+        {!editing && (
+          <a
+            className="ui-control inline-flex items-center text-sm font-medium underline underline-offset-4"
+            href={recordHref(getLocale(), { kind: 'favorites', audience: 'all' })}
+          >
+            {m.saved_manage_audience()}
+          </a>
         )}
       </div>
+      <p className="text-sm text-muted-foreground">{m.favorites_links_private()}</p>
       {detached}
       {showControls ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
           <legend className="font-medium">{m.favorites_filter_page()}</legend>
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1 basis-44">
+          <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_auto_auto]">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <label className="sr-only" htmlFor={textId}>
                 {m.favorites_filter_note()}
               </label>
@@ -255,13 +244,13 @@ export function FavoritesList({
                 onChange={(event) => setFilters({ ...filters, text: event.currentTarget.value })}
               />
             </div>
-            <div className="max-w-full space-y-1">
+            <div className="min-w-0">
               <label className="sr-only" htmlFor={kindId}>
                 {m.favorites_filter_kind()}
               </label>
               <NativeSelect
                 id={kindId}
-                className="max-w-full"
+                className="w-full"
                 value={filters.kind}
                 onChange={(event) => {
                   const kind = event.currentTarget.value;
@@ -281,6 +270,23 @@ export function FavoritesList({
                 <NativeSelectOption value="unavailable">{m.favorites_content_unavailable()}</NativeSelectOption>
               </NativeSelect>
             </div>
+            <div className="min-w-0">
+              <label className="sr-only" htmlFor={sortId}>
+                {m.favorites_sort()}
+              </label>
+              <NativeSelect
+                id={sortId}
+                value={sort}
+                className="w-full"
+                onChange={(event) => onSort(parseFavoriteSort(event.currentTarget.value))}
+              >
+                <NativeSelectOption value="manual">{m.favorites_order_manual()}</NativeSelectOption>
+                <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
+                <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
+              </NativeSelect>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
             {filtered && (
               <Button
                 type="button"
@@ -294,19 +300,15 @@ export function FavoritesList({
                 {m.favorites_filter_clear()}
               </Button>
             )}
+            {filtered && !loading && visible.length > 0 && (
+              <p role="status" className="text-muted-foreground">
+                {m.favorites_filter_count({ shown: visible.length, total: entries.length })}
+              </p>
+            )}
           </div>
-          {filtered && !loading && visible.length > 0 && (
-            <p role="status" className="text-muted-foreground">
-              {m.favorites_filter_count({ shown: visible.length, total: entries.length })}
-            </p>
-          )}
         </fieldset>
       ) : null}
-      {failed ? (
-        <p role="alert" className="text-sm text-destructive">
-          {m.favorites_action_failed()}
-        </p>
-      ) : null}
+      {!visible.some((entry) => entry.id === attempt) && error}
       <div aria-busy={loading || undefined}>
         {visible.length ? (
           <ul className="divide-y divide-border border-y border-border">
@@ -355,13 +357,15 @@ export function FavoritesList({
                 canUpdate={canUpdate}
                 canMove={movable(entry)}
                 canRemove={!editing && canRemove}
-                onCommand={(command, done) =>
+                error={entry.id === attempt ? error : null}
+                onCommand={(command, done) => {
+                  setAttempt(entry.id);
                   onCommand(command, () => {
                     if (command.kind === 'annotate') savedEntry.current = entry.id;
                     if (command.kind === 'remove' || command.kind === 'move') moving.current = true;
                     done?.();
-                  })
-                }
+                  });
+                }}
               />
             ))}
           </ul>
@@ -471,6 +475,7 @@ export function FavoritesList({
 }
 
 function FavoriteRow({
+  error,
   selection,
   rowRef,
   onVisit,
@@ -487,6 +492,7 @@ function FavoriteRow({
   canRemove,
   onCommand,
 }: {
+  error: ReactNode;
   selection: { checked: boolean; number: number; toggle: () => void } | undefined;
   rowRef: Ref<HTMLLIElement> | undefined;
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
@@ -543,6 +549,11 @@ function FavoriteRow({
   const Icon = !target ? Unlink : 'resourceKind' in target ? Bookmark : target.postId ? MessageCircle : MessagesSquare;
   const title =
     target?.title || (target && 'resourceKind' in target ? m.subject_value_unlabelled() : m.threads_untitled());
+  const label = !target
+    ? m.favorites_content_unavailable()
+    : 'postId' in target && target.postId
+      ? m.favorites_post_in({ title })
+      : title;
   return (
     <li ref={rowRef} tabIndex={-1} className="min-w-0 space-y-1.5 py-3">
       {day && (
@@ -558,20 +569,32 @@ function FavoriteRow({
             href={favoriteHref(getLocale(), target)}
             className="rounded-sm font-semibold leading-6 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
           >
-            {'postId' in target && target.postId ? m.favorites_post_in({ title }) : title}
+            {label}
           </a>
         ) : (
-          <p className="font-medium text-muted-foreground">{m.favorites_content_unavailable()}</p>
+          <p className="font-medium text-muted-foreground">{label}</p>
         )}
         <p className="col-start-2 text-sm text-muted-foreground tabular-nums sm:col-start-3 sm:pt-0.5">
           <time dateTime={entry.createdAt}>{dateFormat.format(new Date(entry.createdAt))}</time>
           {!manual && ' UTC'}
         </p>
+        {selection && (
+          <div className="col-start-3 row-start-1 row-span-2 inline-flex size-11 sm:col-start-4 sm:-my-2.5 items-center justify-center">
+            <Checkbox
+              className="border-muted-foreground/60 after:-inset-3.5"
+              aria-label={`${m.favorites_batch_select({ number: selection.number })} ${label}`}
+              checked={selection.checked}
+              disabled={busy}
+              onCheckedChange={selection.toggle}
+            />
+          </div>
+        )}
       </div>
       {entry.note === null || open ? null : (
         <p className="ms-7 border-s-2 ps-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{entry.note}</p>
       )}
-      {(selection || canUpdate || canRemove) && (
+      {!open && error}
+      {(canUpdate || canRemove) && (
         <Collapsible
           className="sm:ms-5"
           open={open}
@@ -581,18 +604,7 @@ function FavoriteRow({
             onEdit(next ? (entry.note ?? '') : null);
           }}
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-            {selection && (
-              <div className="inline-flex size-11 shrink-0 items-center justify-center">
-                <Checkbox
-                  className="after:-inset-3.5"
-                  aria-label={`${m.favorites_batch_select({ number: selection.number })} ${target ? title : m.favorites_content_unavailable()}`}
-                  checked={selection.checked}
-                  disabled={busy}
-                  onCheckedChange={selection.toggle}
-                />
-              </div>
-            )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 max-sm:[&>button]:px-2">
             {canUpdate ? (
               <CollapsibleTrigger
                 className={controlClass}
@@ -682,6 +694,7 @@ function FavoriteRow({
                   maxLength={favoriteNoteLimit}
                   onChange={(event) => onEdit(event.currentTarget.value)}
                 />
+                {error}
                 {reloadNote ? (
                   <>
                     <p role="alert" className="text-sm">

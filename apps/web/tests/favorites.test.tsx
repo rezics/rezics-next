@@ -36,7 +36,8 @@ test('a withheld favorite keeps the private note and no source destination, with
   const html = render([entry], { remove: true });
   expect(html).toContain(entry.note!);
   expect(html).toContain(m.favorites_content_unavailable());
-  expect(html).not.toContain('href=');
+  expect(html).toContain(m.saved_manage_audience());
+  expect(html.match(/<li\b[\s\S]*?<\/li>/)?.[0]).not.toContain('href=');
   expect(html).not.toContain(m.favorites_edit_note());
   expect(html).toContain(m.favorites_remove());
   expect(html).not.toContain(m.rw_personal_confirm());
