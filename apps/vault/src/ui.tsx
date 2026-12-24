@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import { text } from './messages';
 import type { Client } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 
@@ -76,7 +78,7 @@ export function useTask() {
         setPending(false);
       });
   }
-  return { pending, error, run };
+  return { pending, error, run, clearError: () => setError('') };
 }
 
 const DismissPrompt = createContext<(() => void) | undefined>(undefined);
@@ -121,12 +123,57 @@ export function Prompt({
   );
 }
 
-export function Field({ label, ...props }: ComponentProps<'input'> & { label: string }) {
+export function DeviceIdentity({ device, label }: { device: string; label?: string }) {
   return (
-    <Label className="grid min-w-0 gap-2 leading-snug">
-      {label}
-      <Input autoComplete="off" spellCheck={false} autoCapitalize="none" {...props} />
-    </Label>
+    <NativeDisclosure label={label || text.deviceId}>
+      <Value label={text.deviceId} value={device} />
+    </NativeDisclosure>
+  );
+}
+
+export function useFieldError() {
+  const [issue, setIssue] = useState<{ name: string; message: string }>();
+  function reject(form: HTMLFormElement, name: string, message: string) {
+    setIssue({ name, message });
+    const input = form.elements.namedItem(name);
+    if (input instanceof HTMLInputElement) {
+      input.focus();
+      input.select();
+    }
+  }
+  return {
+    reject,
+    clear: () => setIssue(undefined),
+    problem: (name: string) => (issue?.name === name ? issue.message : undefined),
+  };
+}
+
+export function Field({
+  label,
+  hint,
+  problem,
+  ...props
+}: ComponentProps<'input'> & { label: string; hint?: string; problem?: string }) {
+  const id = useId();
+  return (
+    <>
+      <Label className="grid min-w-0 gap-2 leading-snug">
+        {label}
+        <Input
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={hint || problem ? id : undefined}
+          {...props}
+        />
+      </Label>
+      {(problem || hint) && (
+        <div id={id} className="-mt-2">
+          {problem ? <Failure message={problem} /> : <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+      )}
+    </>
   );
 }
 

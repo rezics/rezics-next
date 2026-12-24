@@ -136,7 +136,7 @@ function AccountList({
           <li className="vault-account min-w-0" key={key}>
             <Button
               variant="ghost"
-              className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-1.5 py-2 text-left"
+              className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-1.5 py-2 text-left whitespace-normal"
               aria-label={codes.open + ' · ' + name}
               title={name}
               data-account={key}
@@ -146,8 +146,8 @@ function AccountList({
                 {initials(title)}
               </span>
               <span className="min-w-0 flex-1">
-                <bdi className="block truncate text-base font-bold tracking-tight">{title}</bdi>
-                <bdi className="block truncate text-sm text-muted-foreground">{username || url || kinds[kind]}</bdi>
+                <bdi className="block text-base font-bold tracking-tight">{title}</bdi>
+                <bdi className="block text-sm text-muted-foreground">{username || url || kinds[kind]}</bdi>
               </span>
               <ChevronRight className="size-4 text-muted-foreground" />
             </Button>
@@ -172,18 +172,18 @@ function AccountList({
                 <div className="h-7 w-2/3 rounded-md bg-muted motion-safe:animate-pulse" />
               </div>
             )}
-            <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium text-muted-foreground">
-              <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="shrink-0">{row.value.localOtp ? codes.local : codes.portable} ·</span>
-              <bdi className="truncate" title={path}>
-                {path}
-              </bdi>
-              {conflict && (
-                <span className="ml-auto flex shrink-0 items-center gap-1 text-foreground" title={codes.collision}>
-                  <GitMerge className="size-3.5" />
-                  {items.version(versions.indexOf(row) + 1)}
-                </span>
-              )}
+            <div className="grid gap-1 px-1.5 text-xs font-medium text-muted-foreground">
+              <bdi className="font-semibold text-foreground">{path}</bdi>
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                {row.value.localOtp ? codes.local : codes.portable}
+                {conflict && (
+                  <span className="ml-auto flex shrink-0 items-center gap-1 text-foreground" title={codes.collision}>
+                    <GitMerge className="size-3.5" />
+                    {items.version(versions.indexOf(row) + 1)}
+                  </span>
+                )}
+              </div>
             </div>
           </li>
         );

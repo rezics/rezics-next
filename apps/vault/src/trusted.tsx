@@ -3,9 +3,17 @@ import { comparisonCode, type DeviceRequest, type State } from '@rezics/vault';
 import { Refused } from '@rezics/vault/view';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
-import { date, Failure, Field, Prompt, useClient, useTask, Value } from './ui';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Label } from '@rezics/ui/shadcn/label';
+import { date, DeviceIdentity, Failure, Field, Prompt, useClient, useFieldError, useTask } from './ui';
 import { Center } from './onboarding';
 import { text, recovery as words } from './messages';
+
+function deviceLabel(state: State, device: string, fallback: string) {
+  const name = state.devices.find((d) => d.id === device)?.name;
+  if (state.device === device) return name ? name + ' · ' + text.thisDevice : text.thisDevice;
+  return name || fallback;
+}
 
 function Deadline({ expires }: { expires: string }) {
   return (
@@ -18,6 +26,7 @@ function Deadline({ expires }: { expires: string }) {
 export function WaitingForDevice({ request }: { request: NonNullable<State['assistance']> }) {
   const client = useClient();
   const { error, pending, run } = useTask();
+  const field = useFieldError();
   const [status, set] = useState<'waiting' | 'approved' | 'offline' | 'expired'>('waiting');
   useEffect(() => {
     let stopped = false;
@@ -86,8 +95,9 @@ export function WaitingForDevice({ request }: { request: NonNullable<State['assi
             )}
             <Deadline expires={request.expires} />
             <p dir="ltr" className="break-all text-xs text-muted-foreground">
-              {request.server} · {request.device}
+              {request.server}
             </p>
+            <DeviceIdentity device={request.device} label={text.thisDevice} />
             {status === 'offline' && <p role="status">{words.offline}</p>}
             {approved && device && (
               <>
@@ -114,13 +124,13 @@ export function WaitingForDevice({ request }: { request: NonNullable<State['assi
               <form
                 autoComplete="off"
                 className="grid gap-4"
+                onChange={field.clear}
                 onSubmit={(e) => {
                   e.preventDefault();
                   const data = new FormData(e.currentTarget);
-                  run(async () => {
-                    if (data.get('password') !== data.get('confirm')) throw Error(text.mismatch);
-                    await client.finishAssistance(String(data.get('password')));
-                  });
+                  if (data.get('password') !== data.get('confirm'))
+                    return field.reject(e.currentTarget, 'confirm', text.mismatch);
+                  run(() => client.finishAssistance(String(data.get('password'))));
                 }}
               >
                 <Field
@@ -129,11 +139,13 @@ export function WaitingForDevice({ request }: { request: NonNullable<State['assi
                   name="password"
                   autoComplete="new-password"
                   minLength={12}
+                  hint={text.passwordAdvice}
                   required
                 />
                 <Field
                   type="password"
                   label={text.confirmPassword}
+                  problem={field.problem('confirm')}
                   name="confirm"
                   autoComplete="new-password"
                   required
@@ -160,7 +172,8 @@ type Decision =
   | { kind: 'review'; request: DeviceRequest };
 function DecisionPrompt({ decision, close }: { decision: Decision; close: () => void }) {
   const client = useClient();
-  const { error, run, pending } = useTask();
+  const { error, run, pending, clearError } = useTask();
+  const field = useFieldError();
   const review = decision.kind === 'review';
   const enroll = decision.kind === 'enroll';
   const state = client.snapshot();
@@ -187,13 +200,20 @@ function DecisionPrompt({ decision, close }: { decision: Decision; close: () => 
       <form
         autoComplete="off"
         className="grid gap-4"
+        onChange={() => {
+          field.clear();
+          clearError();
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
+          const passphrase = String(data.get('passphrase') ?? '');
+          if (enroll && !byDevice) {
+            if (passphrase === data.get('master')) return field.reject(e.currentTarget, 'passphrase', words.different);
+            if (passphrase !== data.get('confirm')) return field.reject(e.currentTarget, 'confirm', words.mismatch);
+          }
           run(async () => {
-            const passphrase = String(data.get('passphrase') ?? '');
             if (decision.kind === 'enroll') {
-              if (!byDevice && passphrase !== data.get('confirm')) throw Error(text.mismatch);
               await client.enroll(
                 String(data.get('master') ?? ''),
                 passphrase,
@@ -211,18 +231,28 @@ function DecisionPrompt({ decision, close }: { decision: Decision; close: () => 
           });
         }}
       >
+        {enroll && (
+          <p className="font-semibold">
+            <bdi>{deviceLabel(state, state.device, text.thisDevice)}</bdi>
+          </p>
+        )}
         {review && (
           <>
-            <Value label={text.deviceName} value={decision.request.device} />
+            <DeviceIdentity
+              device={decision.request.device}
+              label={deviceLabel(state, decision.request.device, words.requester)}
+            />
             <Deadline expires={decision.request.expires} />
             <Field label={words.compare} name="code" required />
-            <label className="flex gap-2 items-start text-sm">
-              <input type="checkbox" name="promote" />
+            <Label className="ui-touch-target items-start leading-snug">
+              <Checkbox name="promote" />
               Allow this device to enroll as a Vault approver and manage recovery access
-            </label>
+            </Label>
           </>
         )}
-        {decision.kind === 'remove' && <Value label={text.deviceName} value={decision.device} />}
+        {decision.kind === 'remove' && (
+          <DeviceIdentity device={decision.device} label={deviceLabel(state, decision.device, text.unnamed)} />
+        )}
         {rescue && (
           <>
             <p>
@@ -234,9 +264,19 @@ function DecisionPrompt({ decision, close }: { decision: Decision; close: () => 
         )}
         {enroll && !byDevice && <Field type="password" name="master" label={text.password} required />}
         {(enroll || review) && !byDevice && (
-          <Field type="password" name="passphrase" label={words.passphrase} minLength={12} required />
+          <Field
+            type="password"
+            name="passphrase"
+            label={words.passphrase}
+            minLength={12}
+            hint={enroll ? words.passphraseHint : undefined}
+            problem={field.problem('passphrase')}
+            required
+          />
         )}
-        {enroll && !byDevice && <Field type="password" name="confirm" label={words.confirm} required />}
+        {enroll && !byDevice && (
+          <Field type="password" name="confirm" label={words.confirm} problem={field.problem('confirm')} required />
+        )}
         <Failure message={error} />
         <Button variant={decision.kind === 'remove' ? 'destructive' : 'default'} type="submit" disabled={pending}>
           {title}
@@ -312,7 +352,7 @@ export function ContinueApproval({ state }: { state: State }) {
             <p dir="ltr" className="font-mono text-xl tracking-widest">
               {code.value.match(/.{1,4}/g)?.join(' ')}
             </p>
-            <Value label={text.deviceName} value={request.device} />
+            <DeviceIdentity device={request.device} label={deviceLabel(state, request.device, words.requester)} />
             <Deadline expires={request.expires} />
             <Button
               disabled={pending}
@@ -373,7 +413,7 @@ export function TrustedDevices({ state }: { state: State }) {
           local.id === state.enrolled &&
           inbox?.requests.map((request) => (
             <div key={request.id} className="grid gap-3 rounded-xl border border-destructive/50 p-4">
-              <Value label={words.request} value={request.device} />
+              <DeviceIdentity device={request.device} label={deviceLabel(state, request.device, words.requester)} />
               <Deadline expires={request.expires} />
               <div className="flex flex-wrap gap-2">
                 <Button disabled={pending} onClick={() => show({ kind: 'review', request })}>
@@ -385,27 +425,14 @@ export function TrustedDevices({ state }: { state: State }) {
               </div>
             </div>
           ))}
-        {inbox?.trusted.map(({ id, device }) => {
-          const name = state.devices.find((d) => d.id === device)?.name;
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2" key={id}>
-              <div className="min-w-0">
-                <strong>
-                  {name ?? text.unnamed}
-                  {device === state.device ? ' · ' + text.thisDevice : ''}
-                </strong>
-                <p className="break-all text-xs text-muted-foreground">{device}</p>
-              </div>
-              <Button
-                variant="outline"
-                disabled={!inbox.canEnroll}
-                onClick={() => show({ kind: 'remove', id, device })}
-              >
-                {words.revoke}
-              </Button>
-            </div>
-          );
-        })}
+        {inbox?.trusted.map(({ id, device }) => (
+          <div className="flex flex-wrap items-center justify-between gap-2" key={id}>
+            <DeviceIdentity device={device} label={deviceLabel(state, device, text.unnamed)} />
+            <Button variant="outline" disabled={!inbox.canEnroll} onClick={() => show({ kind: 'remove', id, device })}>
+              {words.revoke}
+            </Button>
+          </div>
+        ))}
         <Failure message={error} />
         {!local && (
           <Button disabled={!inbox || !!state.passwordChange} onClick={() => show({ kind: 'enroll' })}>

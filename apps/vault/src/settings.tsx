@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { UpdateCheck } from '@rezics/updater/react';
 import { vaultUpdates } from './updates';
@@ -9,7 +9,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
+import { DeviceIdentity, Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { browserClient, browserSync, syncEntry } from './browser';
 import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
@@ -19,7 +19,7 @@ import { downloadBackup } from './download';
 import { automatic, security, syncLabel, text } from './messages';
 import type { BackupStatus } from './backups';
 
-export function Revoke({ label, action }: { label: string; action: () => Promise<void> }) {
+export function Revoke({ label, action }: { label: ReactNode; action: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const { pending, error, run } = useTask();
   return (
@@ -30,7 +30,7 @@ export function Revoke({ label, action }: { label: string; action: () => Promise
       {open && (
         <Prompt title={text.revoke} description={text.revokeHelp} close={() => setOpen(false)}>
           <div className="grid gap-4">
-            <p>{label}</p>
+            <div>{label}</div>
             <Failure message={error} />
             <Button
               variant="destructive"
@@ -61,7 +61,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
         <strong dir="auto" className="break-words">
           {device.name || text.unnamed}
         </strong>
-        <p className="font-mono text-xs break-all">{device.id}</p>
+        <DeviceIdentity device={device.id} />
         <p className="text-xs text-muted-foreground">
           {text.lastSeen} · {date(device.lastSeen)}
         </p>
@@ -76,7 +76,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
           </Button>
           {!current && canRevoke && (
             <Revoke
-              label={[device.name, device.id].filter(Boolean).join(' · ')}
+              label={<DeviceIdentity device={device.id} label={device.name || text.unnamed} />}
               action={() => client.revokeDevice(device.id)}
             />
           )}
@@ -96,7 +96,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
               });
             }}
           >
-            <p className="font-mono text-xs break-all">{device.id}</p>
+            <DeviceIdentity device={device.id} />
             <Field name="name" label={text.deviceName} defaultValue={device.name} required maxLength={100} />
             <Failure message={error} />
             <Button type="submit" disabled={pending}>
