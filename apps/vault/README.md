@@ -222,8 +222,11 @@ when your host does not report screen lock.
 
 1. Create a local profile. Save the **RV1-** recovery code away from this device and your backups.
    Confirm the last four characters from your saved copy. Use **Show code again** if you need to
-   correct the copy. After confirmation you cannot display the code again. Create a vault and store
-   its separate **DV1-** destruction code. It authorizes permanent erasure and cannot unlock Vault.
+   correct the copy. After confirmation you cannot display the code again. If account setup fails
+   after this check, retry or keep the local copy and reconnect from Settings. A mismatch must
+   be corrected before either option becomes available.
+   Create a vault. Check its name before storing the separate **DV1-** destruction code.
+   This code authorizes permanent erasure of that vault and cannot unlock it.
    Lock from the header when leaving. Vault also locks after five minutes without interaction.
 2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
    key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
@@ -300,7 +303,8 @@ recovery contact, the encrypted contents cannot be recovered.
    in the other Vault app, never on a website or in a message.
 3. On the enrolled device open **Review recovery request**. If locked, you can use **Unlock with
    this trusted device**, approve your original account again and enter its approval passphrase.
-   Check the requesting installation and expiry, then type the comparison code directly from that
+   Check the requesting installation and expiry. Expand the device name to compare exact device IDs
+   when the name is unknown or ambiguous. Type the comparison code directly from that
    screen and confirm locally. To let the recipient enroll as an approver, explicitly select that
    permission. Leave it off for a reader. Deny unfamiliar requests.
 4. Within ten minutes choose device unlock or open until Vault locks. The second choice retains

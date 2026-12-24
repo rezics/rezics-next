@@ -419,8 +419,8 @@ export function SignIn({
       )}
       {recovering && <p className="text-sm text-muted-foreground">{text.recoverAccount}</p>}
       <FormActions>
-        <Button variant="ghost" disabled={pending} onClick={done}>
-          {text.cancel}
+        <Button variant="ghost" className="ui-control whitespace-normal" disabled={pending} onClick={done}>
+          {headingLevel === 1 && mode === 'connect' && !request ? text.returnToSetup : text.cancel}
         </Button>
       </FormActions>
     </FormSection>

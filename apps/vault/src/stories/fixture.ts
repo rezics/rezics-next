@@ -26,6 +26,7 @@ export type Scenario =
   | 'reader'
   | 'locked'
   | 'approved'
+  | 'staged'
   | 'empty'
   | 'new';
 const id = (n: number) => n.toString(16).padStart(8, '0') + '-15ce-4000-8000-000000000000';
@@ -35,6 +36,7 @@ const profile = id(3);
 const reader = id(4);
 const vault = id(5);
 const server = 'https://vault.example.invalid';
+export const sampleRecovery = 'RV1-PREVIEW-ONLY-fictional-profile-example-X7mQ';
 const identity = (id: string) => ({ id, publicKey: 'preview-public-' + id, signingKey: 'preview-signing-' + id });
 const owner: Member = { ...identity(profile), item: null, write: true, history: true };
 const folder = id(10),
@@ -311,6 +313,8 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'staged')
+    return { ...initial('new'), setupAccount: 'mina@example.invalid', supportsDeviceLock: true };
   if (scenario === 'approved')
     return {
       ...initial('locked'),
@@ -363,7 +367,7 @@ function initial(scenario: Scenario): State {
     vaults:
       local || loading
         ? []
-        : ['codes', 'codeConflict', 'manyCodes', 'codeReader', 'noCodes'].includes(scenario)
+        : ['locked', 'codes', 'codeConflict', 'manyCodes', 'codeReader', 'noCodes'].includes(scenario)
           ? codeVaults(scenario)
           : [studio(scenario)],
     signedIn: !local && scenario !== 'revoked',
@@ -502,9 +506,14 @@ export function previewClient(scenario: Scenario): Client {
         listeners.delete(listener);
       };
     },
-    async create() {
-      publish(initial('empty'));
-      return 'RV1-PREVIEW-ONLY';
+    async create(password) {
+      publish({
+        ...initial('empty'),
+        supportsDeviceLock: state.supportsDeviceLock,
+        deviceLock: password === null,
+        passwordProtected: password !== null,
+      });
+      return sampleRecovery;
     },
     async createVault(name) {
       const key = crypto.randomUUID();
@@ -519,13 +528,14 @@ export function previewClient(scenario: Scenario): Client {
           },
         ],
       });
-      return { id: key, code: 'DV1-PREVIEW-ONLY' };
+      return { id: key, code: 'DV1-PREVIEW-ONLY-fictional-vault-example-c3Vx' };
     },
     async lock() {
       publish({ locked: true });
     },
     async unlockDevice() {
-      return unavailable();
+      if (!state.deviceLock) return unavailable();
+      publish({ locked: false });
     },
     async useDeviceLock() {
       return unavailable();
@@ -688,8 +698,14 @@ export function previewClient(scenario: Scenario): Client {
     finishLogin: unavailable,
     cancelLogin() {},
     finishSetup: unavailable,
-    cancelSetup() {},
-    recover: unavailable,
+    cancelSetup() {
+      publish({ setupAccount: undefined });
+    },
+    async recover(code, password) {
+      if (code !== sampleRecovery) throw Error('Check the fictional recovery code in the Vault preview guide.');
+      if (state.signedIn && !state.lastSync) publish(initial('codes'));
+      else publish({ locked: false, passwordProtected: password !== null, deviceLock: password === null });
+    },
     unlockSynced: unavailable,
     setPassword: unavailable,
     recoverUnsent: unavailable,

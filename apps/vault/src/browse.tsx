@@ -180,6 +180,9 @@ export function Browse({
     >
       <section className={cn('min-w-0 lg:overflow-y-auto', !index && 'lg:border-r', rows && 'hidden lg:block')}>
         <div className={cn('sticky top-0 z-10 grid gap-3 bg-background px-4 pt-5 pb-3', index && 'sm:px-8 sm:pt-8')}>
+          <p className="text-sm font-semibold text-muted-foreground">
+            <bdi>{view.name}</bdi>
+          </p>
           {folder && <FolderTrail path={folderPath(groups, folder)} open={openFolder} />}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h1

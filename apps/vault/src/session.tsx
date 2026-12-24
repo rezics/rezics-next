@@ -22,7 +22,7 @@ import type { Client, State } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useTask } from './ui';
+import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useFieldError, useTask } from './ui';
 import { Gate, SaveCode } from './onboarding';
 import { Autofill } from './autofill';
 import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
@@ -47,6 +47,7 @@ type Created = { id: string; code: string };
 function NewVault({ recover, close, done }: { recover: boolean; close: () => void; done: (created: Created) => void }) {
   const client = useClient();
   const { pending, error, run } = useTask();
+  const field = useFieldError();
   const title = recover ? text.recoverUnsent : text.newVault;
   return (
     <Prompt title={title} description={recover ? text.recoverUnsentHelp : text.nameDetail} close={close}>
@@ -56,10 +57,13 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
         onSubmit={(event) => {
           event.preventDefault();
           const name = String(new FormData(event.currentTarget).get('name')).trim();
+          if (!recover && !name) return field.reject(event.currentTarget, 'name', text.missingName);
           run(async () => done(await (recover ? client.recoverUnsent() : client.createVault(name))));
         }}
       >
-        {!recover && <Field label={text.name} name="name" required />}
+        {!recover && (
+          <Field label={text.name} name="name" problem={field.problem('name')} onChange={field.clear} required />
+        )}
         <Failure message={error} />
         <Button type="submit" disabled={pending}>
           {title}
@@ -113,7 +117,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
     }
     navigate(next);
   }
-  const [code, setCode] = useState('');
+  const [created, setCreated] = useState<Created>();
   const { pending, error, run } = useTask();
   const view = state.vaults.find((v) => v.directory.id === vault) ?? state.vaults[0];
   const profile = state.profileId!;
@@ -144,7 +148,15 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
     setVault(id);
     if (active !== 'workspace') setPage('all');
   }
-  if (code) return <SaveCode code={code} recovery={false} done={() => setCode('')} />;
+  if (created)
+    return (
+      <SaveCode
+        code={created.code}
+        recovery={false}
+        name={state.vaults.find((v) => v.directory.id === created.id)?.name}
+        done={() => setCreated(undefined)}
+      />
+    );
   return (
     <div className="vault-shell">
       {!browserClient && isTauri() && active !== 'settings' && <UpdatePrompt target={vaultUpdates} />}
@@ -232,43 +244,39 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
         <Autofill state={state} view={view} />
       </header>
-      <div className="grid min-h-0 min-w-0 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-        <aside className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-2 lg:block lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4">
-          {view && (
-            <>
-              <Button
-                variant={active === 'totp' ? 'secondary' : 'ghost'}
-                className="ui-control hidden min-w-0 w-full justify-start gap-3 rounded-lg text-left lg:flex"
-                aria-current={active === 'totp' ? 'page' : undefined}
-                onClick={() => setPage('totp')}
-              >
-                <Clock3 className="text-brand" />
-                {items.otp}
-              </Button>
-              <NativeSelect
-                className="min-w-0 flex-1 lg:hidden"
-                aria-label={text.section}
-                value={folder ? 'folders' : active}
-                onChange={(event) => setPage(event.target.value as Page)}
-              >
-                <option value="totp">{items.otp}</option>
-                {nav.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-                <option value="settings">{text.settings}</option>
-              </NativeSelect>
-            </>
-          )}
-          <div
-            className={
-              active === 'totp'
-                ? 'mt-3 hidden items-center gap-2 border-t pt-4 lg:flex'
-                : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
-            }
-          >
-            {view && (
+      <div className={cn('grid min-h-0 min-w-0', view && 'lg:grid-cols-[15.5rem_minmax(0,1fr)]')}>
+        {view && (
+          <aside className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-2 lg:block lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4">
+            <Button
+              variant={active === 'totp' ? 'secondary' : 'ghost'}
+              className="ui-control hidden min-w-0 w-full justify-start gap-3 rounded-lg text-left lg:flex"
+              aria-current={active === 'totp' ? 'page' : undefined}
+              onClick={() => setPage('totp')}
+            >
+              <Clock3 className="text-brand" />
+              {items.otp}
+            </Button>
+            <NativeSelect
+              className="min-w-0 flex-1 lg:hidden"
+              aria-label={text.section}
+              value={folder ? 'folders' : active}
+              onChange={(event) => setPage(event.target.value as Page)}
+            >
+              <option value="totp">{items.otp}</option>
+              {nav.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+              <option value="settings">{text.settings}</option>
+            </NativeSelect>
+            <div
+              className={
+                active === 'totp'
+                  ? 'mt-3 hidden items-center gap-2 border-t pt-4 lg:flex'
+                  : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
+              }
+            >
               <NativeSelect
                 aria-label={text.vault}
                 value={view.directory.id}
@@ -281,19 +289,17 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
                   </option>
                 ))}
               </NativeSelect>
-            )}
-            <Button
-              size="icon"
-              variant="outline"
-              className="ui-touch-target"
-              aria-label={text.newVault}
-              title={text.newVault}
-              onClick={() => setCreate('new')}
-            >
-              <Plus />
-            </Button>
-          </div>
-          {view && (
+              <Button
+                size="icon"
+                variant="outline"
+                className="ui-touch-target"
+                aria-label={text.newVault}
+                title={text.newVault}
+                onClick={() => setCreate('new')}
+              >
+                <Plus />
+              </Button>
+            </div>
             <nav aria-label={text.section}>
               <Button
                 size="icon"
@@ -339,8 +345,8 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
                 )}
               </div>
             </nav>
-          )}
-        </aside>
+          </aside>
+        )}
         <main key={active === 'totp' ? active : view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
           {active === 'settings' ? (
             <Settings state={state} openVault={switchVault} backupStatus={backup} />
@@ -363,6 +369,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           ) : !view ? (
             <EmptyState
               title={text.empty}
+              description={text.emptyDetail}
               headingLevel={1}
               icon={<KeyRound />}
               actions={
@@ -419,7 +426,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           recover={create === 'recover'}
           close={() => setCreate(undefined)}
           done={({ id, code }) => {
-            setCode(code);
+            setCreated({ id, code });
             setCreate(undefined);
             switchVault(id);
           }}
