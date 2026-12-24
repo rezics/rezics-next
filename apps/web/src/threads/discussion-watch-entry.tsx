@@ -4,7 +4,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { BellIcon } from 'lucide-react';
 import { useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { RealmDiscussionWatch } from '../community/realm-community/publication-controls';
 import { m } from '../paraglide/messages.js';
@@ -62,7 +61,6 @@ function WatchPopover({ placeId, ...props }: ComponentProps<typeof RealmDiscussi
           />
         }
       >
-        <BellIcon aria-hidden="true" />
         {m.realm_follow_discussion_notifications()}
       </PopoverTrigger>
       {/* The shared content wrapper unmounts on close. Keep one visit for an in-flight or uncertain command. */}

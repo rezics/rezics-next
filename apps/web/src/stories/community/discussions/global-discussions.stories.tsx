@@ -158,10 +158,14 @@ export const AnsweredQuestions: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: questionThread.title! })).toBeVisible();
+    const filter = await canvas.findByText(m.search_filters());
+    await expect(filter).toHaveTextContent(m.board_question_answered());
+    await userEvent.click(filter);
     const status = canvas.getByRole('combobox', { name: m.board_question_filter() });
-    await expect(status).toBeVisible();
+    await waitFor(() => expect(status).toBeVisible());
     await expect(status).toHaveValue('answered');
     await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
+    await userEvent.click(filter);
   },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };

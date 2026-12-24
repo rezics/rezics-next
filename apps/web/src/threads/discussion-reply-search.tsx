@@ -11,6 +11,7 @@ import { ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-
 
 type Discussion = { id: string; title: string | null; subjectReturn?: string | undefined };
 type Props = {
+  label?: string;
   threads: readonly Discussion[];
   viewerId: string | null;
   locale: string;
@@ -30,7 +31,11 @@ export function DiscussionReplySearch(props: Props) {
   }
   if (!available.size) return null;
   return (
-    <ConversationInspection label={m.discussion_reply_search_title()} className="py-2" onOpenChange={setOpen}>
+    <ConversationInspection
+      label={props.label ?? m.discussion_reply_search_title()}
+      className={props.label ? '[&>summary]:content-center' : 'py-2'}
+      onOpenChange={setOpen}
+    >
       {open && (
         <SearchWindow
           {...props}
