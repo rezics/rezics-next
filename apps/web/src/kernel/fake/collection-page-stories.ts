@@ -150,7 +150,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedMembers.splice(1, 0, {
       ...clone(members[0]!),
       id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9e1',
-      note: 'A second occurrence with its own note.',
+      note: editor ? 'Return to the train scene after reading Kokoro.' : 'A second occurrence with its own note.',
     });
     editedCollection.memberCount = 5;
   }
@@ -265,11 +265,20 @@ function listResponse(request: Request) {
 
 function sparseVisibleMembers(): typeof collectionStoryMembers {
   const source = clone(members[0]!);
-  const label = { ...source.subject.label, value: collectionLongNotesSparse.identity };
+  const label = {
+    ...source.subject.label,
+    value: editorNavigation ? '雪国 Snow Country — 川端康成 Yasunari Kawabata' : collectionLongNotesSparse.identity,
+  };
+  const notes = editorNavigation
+    ? [
+        'Start with the train ride. How does the reflection in the window change what you notice about the landscape?',
+        'After Kokoro, return to the last chapter. Compare the way each narrator describes the people he leaves behind.',
+      ]
+    : collectionLongNotesSparse.notes;
   return collectionLongNotesSparse.occurrenceIds.map((id, index) => ({
     ...source,
     id,
-    note: collectionLongNotesSparse.notes[index]!,
+    note: notes[index]!,
     subject: { ...source.subject, label },
   }));
 }
@@ -497,7 +506,11 @@ async function writeStory(request: Request) {
     });
   if (observedCollection !== editedCollection) return { status: 503, code: 'unavailable' };
   if (mode === 'failed-save') return { status: 503, code: 'unavailable' };
-  if (mode === 'conflict-save') return { status: 409, code: 'conflict' };
+  if (mode === 'conflict-save' && editedCollection.revision === baseCollection.revision) {
+    editedMembers[0]!.note = 'Read the opening aloud before our next meeting.';
+    editedCollection.revision += 1;
+    return { status: 409, code: 'conflict' };
+  }
   const key = request.headers.get('idempotency-key');
   if (!key) return { status: 400, code: 'invalid_request' };
   const replay = receipts.get(key);

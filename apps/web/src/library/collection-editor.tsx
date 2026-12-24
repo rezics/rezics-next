@@ -465,7 +465,7 @@ export function CollectionMemberList({
                   <Field className="min-w-0 gap-1">
                     <Textarea
                       id={noteId}
-                      aria-label={`${m.library_member_note()}: ${title}`}
+                      aria-label={actionLabel(m.library_member_note())}
                       className="min-h-16"
                       disabled={busy || !canEditNote}
                       {...collectionTextInputAttributes({
@@ -539,7 +539,7 @@ export function CollectionMemberList({
                 />
               ) : null}
               {editing ? (
-                <>
+                <div className="ms-auto flex items-center gap-2 sm:ms-0">
                   <Button
                     className="ui-touch-target"
                     type="button"
@@ -576,7 +576,7 @@ export function CollectionMemberList({
                   >
                     <Trash2Icon aria-hidden="true" />
                   </Button>
-                </>
+                </div>
               ) : null}
             </ListRowControl>
           </ListRow>

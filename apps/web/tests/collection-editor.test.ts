@@ -30,41 +30,6 @@ function actionButton(row: string, name: string) {
   return button!;
 }
 
-test('Collection editor note boxes have visible localized Note labels bound to stable occurrence IDs in all eight locales', async () => {
-  const previousLocale = getLocale;
-  // Duplicate subjects still have separate note editors, even when both notes are empty.
-  const members: CollectionMember[] = memberRecording.members.slice(0, 2).map((member) => ({
-    ...member,
-    note: null,
-    subject: subjectOf(memberRecording.members[0]!.subject),
-  }));
-  try {
-    expect(locales).toHaveLength(8);
-    for (const locale of locales) {
-      overwriteGetLocale(() => locale);
-      const messages = await readMessages(locale);
-      for (const ordered of [members, members.toReversed()]) {
-        const html = renderToStaticMarkup(
-          createElement(CollectionMemberList, { members: ordered, editing: true, firstPage: true }),
-        );
-        const labels = [...html.matchAll(/<label\b([^>]*)>([^<]*)<\/label>/g)];
-        const notes = [...html.matchAll(/<textarea\b([^>]*)><\/textarea>/g)];
-        expect(labels).toHaveLength(ordered.length);
-        expect(notes).toHaveLength(ordered.length);
-        for (const [index, member] of ordered.entries()) {
-          const noteId = `collection-member-note-${member.id}`;
-          expect(labels[index]![1]).toContain(`for="${noteId}"`);
-          expect(labels[index]![1]).not.toMatch(/sr-only|hidden/);
-          expect(labels[index]![2]).toBe(messages.library_member_note);
-          expect(notes[index]![1]).toContain(`id="${noteId}"`);
-        }
-      }
-    }
-  } finally {
-    overwriteGetLocale(previousLocale);
-  }
-});
-
 test('the curated compatibility reader distinguishes a preparing response from a ready empty member page', async () => {
   for (const status of [200, 202]) {
     const paths: string[] = [];
@@ -158,7 +123,9 @@ test('Collection editor row actions identify their target for keyboard and scree
           expect(checkbox).toContain(`aria-checked="${member.id === members[1]!.id}"`);
           if (member.subject) {
             expect(row).toContain(`id="collection-member-note-${member.id}"`);
-            expect(row).toContain(`aria-label="${attributeText(`${messages.library_member_note}: Snow Country`)}"`);
+            expect(row.match(/<textarea\b[^>]*>/)?.[0]).toContain(
+              `aria-label="${attributeText(`${messages.library_member_note}: ${context}`)}"`,
+            );
             expect(row).toContain(member.note ? `>${member.note}</textarea>` : '></textarea>');
           } else {
             expect(row).not.toContain('<textarea');

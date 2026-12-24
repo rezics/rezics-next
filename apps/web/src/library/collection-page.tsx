@@ -12,7 +12,7 @@ import {
   type CollectionBatchResult,
   type CollectionTransferResult,
 } from './collection-commands';
-import { CollectionBatchRemoveConfirmation } from './collection-batch-remove';
+import { CollectionBatchRemoveConfirmation, removalIdentity, RemovedItem } from './collection-batch-remove';
 import { useCollectionDraftNavigation } from './collection-draft-navigation';
 import { CollectionMoveChooser, type CollectionMoveChoice } from './collection-move-chooser';
 import { readCollectionDestination } from './collection-read';
@@ -196,7 +196,12 @@ type CollectionPageProps = {
   isCurrent?: () => boolean;
 };
 
-type CollectionRestoreOffer = CollectionMemberUndo & { key: string; purgeAfter?: string; uncertain?: boolean };
+type CollectionRestoreOffer = CollectionMemberUndo & {
+  item: ReturnType<typeof removalIdentity>;
+  key: string;
+  purgeAfter?: string;
+  uncertain?: boolean;
+};
 
 type CollectionSaveCommandResult = CollectionWriteResult | CollectionBatchResult | CollectionTransferResult;
 
@@ -294,6 +299,8 @@ function CollectionPageLifetime({
   const session = useSession();
   const progressAvailable = useLibraryProgressNavigation();
   const mounted = useRef(false);
+  const article = useRef<HTMLElement>(null);
+  const returnToMember = useRef<string | null>(null);
   const currentHref = useLocation({ select: (location) => location.publicHref });
   const viewerId = session.state === 'signed-in' ? (session.subject ?? null) : null;
   const viewerProjection = collectionViewerProjection(
@@ -527,7 +534,7 @@ function CollectionPageLifetime({
         key = crypto.randomUUID();
         nativeUndoKeys.current.set(receipt.deletionId, key);
       }
-      offers.push({ ...receipt, key });
+      offers.push({ ...receipt, key, item: removalIdentity(saveInitialMembers, receipt.memberId) });
     }
     if (offers.length) {
       setUndo((current) => {
@@ -972,11 +979,11 @@ function CollectionPageLifetime({
     reviewRemainingAgainstCurrent(rebaseIssue.operation.id);
   }
 
-  function restoreOffer(episode: CollectionMemberUndo) {
+  function restoreOffer(episode: CollectionMemberUndo, initial: readonly CollectionMember[]) {
     const existing = nativeUndoKeys.current.get(episode.deletionId);
     const key = existing ?? crypto.randomUUID();
     if (!existing) nativeUndoKeys.current.set(episode.deletionId, key);
-    return { ...episode, key };
+    return { ...episode, key, item: removalIdentity(initial, episode.memberId) };
   }
 
   function saveOperation(step: CollectionSavePlanStep): CollectionOperation {
@@ -1176,7 +1183,7 @@ function CollectionPageLifetime({
       setSavedNoteIds((current) => new Set([...current, memberId]));
     }
     if (undoEpisodes.length) {
-      const offers = undoEpisodes.map((episode) => restoreOffer(episode));
+      const offers = undoEpisodes.map((episode) => restoreOffer(episode, run.editorMembers ?? run.page.members));
       setUndo((current) => {
         const known = new Set(current.map((item) => item.deletionId));
         const added = offers.filter((item) => !known.has(item.deletionId));
@@ -1198,7 +1205,7 @@ function CollectionPageLifetime({
         return;
       }
     }
-    if (!confirmed && saveIntent.current === null && removalCount > 0) {
+    if (!confirmed && saveIntent.current === null && removalIds.length > 0) {
       setRemovalConfirmation(true);
       return;
     }
@@ -1433,8 +1440,10 @@ function CollectionPageLifetime({
             item.deletionId === episode.deletionId ? { ...item, uncertain: result.reason === 'unavailable' } : item,
           ),
         );
-      if (result.ok) await reloadCollection();
-      else setFailure(result.reason === 'expired' ? m.library_restore_expired() : writeMessage(result));
+      if (result.ok) {
+        const refreshed = await reloadCollection();
+        if (refreshed?.members.some((member) => member.id === memberId)) returnToMember.current = memberId;
+      } else setFailure(result.reason === 'expired' ? m.library_restore_expired() : writeMessage(result));
     } catch {
       if (isCurrent()) {
         setUndo((current) =>
@@ -1446,6 +1455,16 @@ function CollectionPageLifetime({
       finishRequest(request);
     }
   }
+
+  useLayoutEffect(() => {
+    if (pending || !returnToMember.current) return;
+    const row = Array.from(article.current?.querySelectorAll<HTMLElement>('[data-collection-member-id]') ?? []).find(
+      (item) => item.dataset.collectionMemberId === returnToMember.current,
+    );
+    returnToMember.current = null;
+    row?.focus();
+    row?.scrollIntoView?.({ block: 'center' });
+  }, [pending]);
 
   async function removeCollection() {
     if (
@@ -1507,7 +1526,9 @@ function CollectionPageLifetime({
     bulkOccurrenceRemoveRestoreAvailable(episode.purgeAfter, currentRestore, Date.now(), episode.uncertain),
   );
   const memberDraftChanged = editing && savePlan.operations.length > 0;
-  const removalCount = savePlan.operations.filter((entry) => entry.operation.kind === 'remove').length;
+  const removalIds = savePlan.operations
+    .filter((entry) => entry.operation.kind === 'remove')
+    .map((entry) => entry.operation.memberId);
   const transferHasIndependentDraft =
     memberDraftChanged ||
     title !== draftPage.title ||
@@ -1620,6 +1641,7 @@ function CollectionPageLifetime({
     <div className="w-full min-w-0 text-foreground">
       {draftNavigation}
       <article
+        ref={article}
         className={cn(
           'mx-auto w-full min-w-0 space-y-3 sm:space-y-4',
           layout === 'grid' && !editing ? 'max-w-6xl' : 'max-w-4xl',
@@ -1797,7 +1819,8 @@ function CollectionPageLifetime({
 
         <CollectionBatchRemoveConfirmation
           open={removalConfirmation && ownerCurrent}
-          count={removalCount}
+          members={saveInitialMembers}
+          ids={removalIds}
           onOpenChange={setRemovalConfirmation}
           onConfirm={() => void save(undefined, true)}
         />
@@ -1809,20 +1832,23 @@ function CollectionPageLifetime({
             data-collection-undo
           >
             <p className="basis-full text-sm">{m.library_collection_undo_note()}</p>
-            {visibleUndo.map((episode, index) => (
-              <Button
-                className="ui-control-sm"
-                size="sm"
-                key={episode.deletionId}
-                variant="outline"
-                type="button"
-                disabled={pending || editing}
-                onClick={() => void undoRemoval(episode)}
-              >
-                {episode.uncertain ? m.library_bulk_occurrence_remove_retry_restore() : m.editor_undo()}{' '}
-                {visibleUndo.length > 1 ? index + 1 : ''}
-              </Button>
-            ))}
+            <ul className="max-h-[40dvh] min-w-0 basis-full divide-y overflow-y-auto">
+              {visibleUndo.map((episode) => (
+                <li key={episode.deletionId} className="flex items-center justify-between gap-3 py-2">
+                  <RemovedItem item={episode.item} />
+                  <Button
+                    className="ui-control shrink-0"
+                    variant="outline"
+                    type="button"
+                    disabled={pending || editing}
+                    onClick={() => void undoRemoval(episode)}
+                  >
+                    {episode.uncertain ? m.library_bulk_occurrence_remove_retry_restore() : m.editor_undo()}
+                    <span className="sr-only">{episode.item.label}</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
         {notice && isCurrent() ? <p role="alert">{notice}</p> : null}
@@ -2050,9 +2076,7 @@ function CollectionPageLifetime({
                   {draftChanged ? <p role="status">{m.library_collection_move_save_first()}</p> : null}
                 </div>
               ) : null}
-              {editing &&
-              ownerCurrent &&
-              (selectedIds.size > 0 || batchRemovalIds.size > 0 || transfer !== null || !!bulkOccurrenceCapture) ? (
+              {editing && ownerCurrent && (selectedIds.size > 0 || transfer !== null || !!bulkOccurrenceCapture) ? (
                 <div
                   className="mb-3 flex min-w-0 flex-wrap items-end gap-2 border-y border-border py-3"
                   data-collection-selection

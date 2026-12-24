@@ -6,7 +6,7 @@ import { libraryTitleValue } from '../title';
 import type { CollectionMember } from '../reads';
 import type { CollectionTypeOption } from '../collection-presentation';
 import type { EditableCollectionPage } from '../collection-load';
-import { useState } from 'react';
+import { useState, useLayoutEffect, useRef } from 'react';
 import { remainingCollectionMemberOperations } from '../collection-member-edit-plan';
 import type {
   CollectionMetadataChange,
@@ -171,7 +171,10 @@ function MemberOperationText({
   desired: readonly CollectionMember[];
 }) {
   const operation = entry.operation;
-  const title = occurrence(operation.memberId, entry.beforePosition, initial);
+  const title =
+    operation.kind === 'note'
+      ? occurrence(operation.memberId, entry.beforePosition, initial)
+      : titleOf(initial.find((item) => item.id === operation.memberId));
   if (operation.kind === 'remove') {
     return (
       <div className="space-y-2" data-operation-kind="remove" data-member-id={operation.memberId}>
@@ -234,11 +237,14 @@ function PlanStep({
   if (step.kind === 'metadata') {
     return (
       <li data-review-step={step.id} data-review-kind="metadata" className="space-y-3 rounded-lg bg-muted/35 p-3">
-        <h3 className="font-medium">{m.collection_review_metadata()}</h3>
-        <MetadataChanges changes={step.changes} types={types} members={[...initial, ...desired]} />
-        {step.changes.length === 0 ? (
+        {step.changes.length ? (
+          <>
+            <h3 className="font-medium">{m.collection_review_metadata()}</h3>
+            <MetadataChanges changes={step.changes} types={types} members={[...initial, ...desired]} />
+          </>
+        ) : (
           <p className="text-sm text-muted-foreground">{m.collection_review_revision_step()}</p>
-        ) : null}
+        )}
       </li>
     );
   }
@@ -389,7 +395,9 @@ function OutcomeGroups({
                     className="min-w-0 space-y-2 py-3"
                     role={status === 'unknown' || status === 'conflict' || status === 'refused' ? 'alert' : undefined}
                   >
-                    <OutcomeText step={step} initial={initial} desired={desired} types={types} />
+                    {step.kind === 'metadata' && !step.changes.length && status === 'conflict' ? null : (
+                      <OutcomeText step={step} initial={initial} desired={desired} types={types} />
+                    )}
                     {outcome.revision !== undefined ? (
                       <p className="text-sm text-muted-foreground">
                         {m.collection_save_native_revision({ revision: outcome.revision })}
@@ -654,6 +662,17 @@ export function CollectionSaveReview({
   onReviewCurrent,
 }: CollectionSaveReviewProps) {
   const [open, setOpen] = useState(true);
+  const outcomeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const interrupted = outcomes.some(
+    (outcome) =>
+      ['unknown', 'conflict', 'refused'].includes(outcome.status) ||
+      (outcome.status === 'not-sent' && !!outcome.reason),
+  );
+  useLayoutEffect(() => {
+    if (!interrupted || complete) return;
+    outcomeHeadingRef.current?.focus();
+    outcomeHeadingRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [interrupted, complete]);
   if (complete) {
     const changedMembers = plan.operations.length > 0 || plan.steps.some((step) => step.kind === 'transfer');
     const message = !plan.steps.length
@@ -695,7 +714,9 @@ export function CollectionSaveReview({
           {m.collection_review_heading()}
         </LibraryDisclosureSummary>
         <div className="mt-3 space-y-4">
-          <ReviewPresentationSummary kind={plan.after.presentationKind} types={types} />
+          {plan.metadataChanges.length ? (
+            <ReviewPresentationSummary kind={plan.after.presentationKind} types={types} />
+          ) : null}
           {plan.steps.length === 0 ? (
             <p>{m.collection_save_no_changes()}</p>
           ) : (
@@ -709,7 +730,12 @@ export function CollectionSaveReview({
       </details>
       {started || blockedBeforeSend ? (
         <section className="space-y-3 border-t border-border pt-3" aria-labelledby="collection-save-outcomes-heading">
-          <h3 id="collection-save-outcomes-heading" className="font-semibold">
+          <h3
+            ref={outcomeHeadingRef}
+            tabIndex={-1}
+            id="collection-save-outcomes-heading"
+            className="scroll-mt-24 font-semibold"
+          >
             {m.collection_save_outcomes_heading()}
           </h3>
           <OutcomeGroups outcomes={outcomes} plan={plan} initial={initial} desired={desired} types={types} />

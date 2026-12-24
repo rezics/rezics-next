@@ -8575,6 +8575,7 @@
   "library_member_move_up": "上移",
   "library_member_note": "備註",
   "library_member_occurrence": "{title}（本頁第 {position} 項）",
+  "library_member_original_position": "{title}（原為本頁第 {position} 項）",
   "library_member_remove": "移除成員",
   "library_menu_back": "返回",
   "library_menu_open": "開啟條目頁面",

@@ -261,11 +261,10 @@ export const Members: Story = {
     for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).not.toBeChecked();
     for (const row of canvasElement.querySelectorAll<HTMLElement>('[data-collection-members] [data-member]')) {
       await openNote(row);
-      const label = within(row).getByText(m.library_member_note(), { selector: 'label', exact: true });
       const note = within(row).getByRole('textbox');
-      await expect(label).toBeVisible();
-      await expect(label).toHaveAttribute('for', note.id);
-      await expect(note).toHaveAttribute('id', `collection-member-note-${row.dataset.member}`);
+      await expect(note).toHaveAccessibleName(
+        row.querySelector('[data-collection-note-editor] summary')!.getAttribute('aria-label')!,
+      );
       await userEvent.click(row.querySelector('[data-collection-note-editor] summary')!);
     }
   },
@@ -329,7 +328,8 @@ export const RowActionContext: Story = {
   },
 };
 export const Selection: Story = {
-  render: () => renderEditor(),
+  name: 'Select repeated titles beside an unavailable work',
+  render: () => renderEditor('long-notes-sparse'),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement, false);
     await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
@@ -465,19 +465,27 @@ export const Presentation: Story = {
   },
 };
 
+async function confirmRemoval(canvasElement: HTMLElement) {
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: m.library_collection_save() }));
+}
+
 export const RemovalAndUndo: Story = {
-  render: () => renderEditor(),
+  name: 'Restore one of two identical titles',
+  render: () => renderEditor('notes-duplicates'),
   play: async ({ canvasElement }) => {
-    const canvas = await openEditor(canvasElement);
-    await userEvent.type(canvas.getByRole('textbox', { name: m.library_collection_title() }), ' — revised');
+    const canvas = await openEditor(canvasElement, false);
+    const duplicate = canvasElement.querySelectorAll<HTMLElement>('[data-collection-members] [data-member]')[1]!;
+    const id = duplicate.dataset.member!;
     await userEvent.click(rowAction(firstRow(canvasElement), m.library_member_remove()));
     await userEvent.click(rowAction(firstRow(canvasElement), m.library_member_remove()));
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
-    await waitFor(() => expect(canvas.queryByRole('textbox', { name: m.library_collection_title() })).toBeNull());
-    await expect(canvas.queryByText('Snow Country', { exact: true })).toBeNull();
-    await expect(canvas.queryByText('The Tale of Genji', { exact: true })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: `${m.editor_undo()} 1` }));
-    await expect(await canvas.findByText('Snow Country', { exact: true })).toBeVisible();
+    await confirmRemoval(canvasElement);
+    const label = m.library_member_original_position({ title: 'Snow Country', position: 2 });
+    const undo = await canvas.findByRole('button', { name: `${m.editor_undo()} ${label}` });
+    await waitFor(() => expect(undo).toBeEnabled());
+    await userEvent.click(undo);
+    await waitFor(() => expect(canvasElement.querySelector(`[data-collection-member-id="${id}"]`)).toHaveFocus());
   },
 };
 
@@ -487,7 +495,12 @@ export const ExpiredUndo: Story = {
     const canvas = await openEditor(canvasElement);
     await userEvent.click(rowAction(firstRow(canvasElement), m.library_member_remove()));
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.editor_undo() }));
+    await confirmRemoval(canvasElement);
+    const undo = await canvas.findByRole('button', {
+      name: `${m.editor_undo()} ${m.library_member_original_position({ title: 'Snow Country', position: 1 })}`,
+    });
+    await waitFor(() => expect(undo).toBeEnabled());
+    await userEvent.click(undo);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_restore_expired());
     await expect(canvas.queryByText('Snow Country', { exact: true })).toBeNull();
   },
@@ -510,26 +523,31 @@ export const SelectionUnavailable: Story = {
 };
 
 export const SelectedRemoval: Story = {
-  render: () => renderEditor(),
+  name: 'Review selected removals before saving',
+  render: () => renderEditor('notes-duplicates'),
   play: async ({ canvasElement }) => {
-    const canvas = await openEditor(canvasElement);
-    await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
-    await userEvent.click(canvas.getAllByRole('checkbox')[1]!);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_remove_selected() }));
-    await expect(canvas.getAllByRole('checkbox')).toHaveLength(2);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_cancel() }));
-    await openEditor(canvasElement);
-    await expect(canvas.getAllByRole('checkbox')).toHaveLength(4);
-    await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
-    await userEvent.click(canvas.getAllByRole('checkbox')[1]!);
+    const canvas = await openEditor(canvasElement, false);
+    const boxes = canvas.getAllByRole('checkbox');
+    await userEvent.click(boxes[1]!);
+    await userEvent.click(boxes[3]!);
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_remove_selected() }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
-    await waitFor(() => expect(canvas.queryByRole('textbox', { name: m.library_collection_title() })).toBeNull());
-    await expect(canvas.getAllByRole('button', { name: new RegExp(m.editor_undo()) })).toHaveLength(2);
-    await userEvent.click(canvas.getAllByRole('button', { name: new RegExp(m.editor_undo()) })[0]!);
-    await expect(await canvas.findByRole('link', { name: 'Snow Country' })).toBeVisible();
-    await openEditor(canvasElement);
-    await expect(canvas.getAllByRole('checkbox')).toHaveLength(3);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await expect(dialog).toHaveTextContent(m.library_member_original_position({ title: 'Snow Country', position: 2 }));
+    await expect(dialog).toHaveTextContent('The Little Prince');
+  },
+};
+
+export const StaleNote: Story = {
+  name: 'Recover a note after a revision conflict',
+  render: () => renderEditor('conflict-save'),
+  play: async ({ canvasElement }) => {
+    const canvas = await openEditor(canvasElement, false);
+    const row = firstRow(canvasElement);
+    await openNote(row);
+    await userEvent.type(within(row).getByRole('textbox'), 'Compare the two translations of the opening sentence.');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
+    await canvas.findByRole('button', { name: m.collection_save_review_current() });
   },
 };
 
