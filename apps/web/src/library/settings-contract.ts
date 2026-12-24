@@ -83,14 +83,18 @@ export type ShelfPreferenceSort = {
   direction: 'asc' | 'desc';
 };
 export type ShelfPreferences = {
-  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite', 'public' | 'private'>>;
+  recordAudiences?: Partial<
+    Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>
+  >;
   layouts?: Record<string, (typeof shelfPreferenceLayouts)[number]>;
   sorts?: Partial<Record<ShelfPreferenceTab, ShelfPreferenceSort>>;
   gridSize?: 'small' | 'medium' | 'large';
   tableColumns?: (typeof shelfPreferenceColumns)[number][];
 };
 export type ShelfPreferencePatch = {
-  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite', 'public' | 'private'>>;
+  recordAudiences?: Partial<
+    Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>
+  >;
   layouts?: Record<string, (typeof shelfPreferenceLayouts)[number] | null> | null;
   sorts?: Partial<
     Record<

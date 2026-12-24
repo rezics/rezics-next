@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useQuery } from '@tanstack/react-query';
-import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../library/record-audience';
+import { RecordAudienceField, useInitialRecordDefault, type RecordAudience } from '../library/record-audience';
 import { Bookmark, ExternalLink, Folder } from 'lucide-react';
 import {
   createContext,
@@ -131,7 +131,7 @@ function PreviewPicker({
 /** Read only the selected destination. Every change uses a fresh owner and source observation. */
 function NativePicker({ save, current, onOpenChange }: Visit) {
   const reader = useFavoritesReader();
-  const preferred = useRecordDefault('favorite');
+  const preferred = useInitialRecordDefault('favorite');
   const [selected, setSelected] = useState<RecordAudience>();
   const audience = selected ?? preferred;
   const canRead = useFavoriteAdmission('states') === 'available';
@@ -158,7 +158,7 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
     enabled &&
     (!destination || (!page.loading && !page.failed && page.destinations.some(({ id }) => id === destination)));
   const command = useMemo<Save>(
-    () => ({ ...save, ...(destination ? { collectionId: destination } : {}), audience }),
+    () => ({ ...save, ...(destination ? { collectionId: destination } : {}), ...(audience ? { audience } : {}) }),
     [save, destination, audience],
   );
   const query = useQuery({
@@ -179,8 +179,11 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
     staleTime: 0,
   });
   const saved = membership(!query.isError && query.data?.kind === 'states' ? query.data.states : undefined, command);
-  const visit = useMemo(() => ({ command, saved }), [command, saved]);
-  const allowed = valid && !query.isFetching && saved !== undefined && (saved ? canRemove : canSave);
+  // A late suggestion for new saves must not retire an in-flight removal of an existing link.
+  const draft = saved === null ? command : save;
+  const visit = useMemo(() => ({ draft, destination, saved }), [draft, destination, saved]);
+  const preparing = saved === null && !audience;
+  const allowed = valid && !query.isFetching && saved !== undefined && (saved ? canRemove : canSave && !preparing);
   const mutation = useFavoriteCommand(
     reader,
     (action) =>
@@ -193,13 +196,13 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
     if (!page.loading && !page.failed) message = m.favorites_choose_destination();
   } else if (mutation.failed) message = m.favorites_action_failed();
   else if (failed) message = m.favorites_state_failed();
-  else if (query.isFetching) message = m.favorites_checking_content();
+  else if (query.isFetching || preparing) message = m.favorites_checking_content();
   else if (!allowed) message = m.favorites_content_unavailable();
   return (
     <Choices
       page={page}
       audience={
-        saved === null ? (
+        saved === null && audience ? (
           <RecordAudienceField value={audience} onChange={setSelected} disabled={mutation.busy} />
         ) : undefined
       }

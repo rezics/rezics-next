@@ -67,11 +67,27 @@ export function RecordAudienceField({
 }
 
 /** A default is only a starting choice for a new record. An existing receipt always wins. */
-const Defaults = createContext<{ choices: AudienceDefaults; request: () => void }>({ choices: {}, request: () => {} });
+const Defaults = createContext<{
+  choices: AudienceDefaults;
+  request: () => void;
+  owner: number | undefined;
+  loading: boolean;
+}>({ choices: {}, request: () => {}, owner: undefined, loading: false });
 export function useRecordDefault(kind: RecordAction): RecordAudience {
   const { choices, request } = useContext(Defaults);
   useEffect(request, [request]);
   return choices[kind] === 'public' ? 'public' : 'private';
+}
+
+/** Resolve once per draft. A background refresh must never change the audience being reviewed. */
+export function useInitialRecordDefault(kind: 'collection' | 'favorite'): RecordAudience | undefined {
+  const { owner, loading } = useContext(Defaults);
+  const preferred = useRecordDefault(kind);
+  const [initial, setInitial] = useState<{ owner: number | undefined; value: RecordAudience }>();
+  if (initial && initial.owner === owner) return initial.value;
+  if (loading) return undefined;
+  setInitial({ owner, value: preferred });
+  return preferred;
 }
 
 export function RecordDefaultsProvider({ children }: { children: ReactNode }) {
@@ -99,5 +115,6 @@ export function RecordDefaultsProvider({ children }: { children: ReactNode }) {
     owner && defaults.isSuccess && !defaults.isFetching && defaults.data?.accountId === owner.subject
       ? defaults.data.choices
       : {};
-  return <Defaults value={{ choices, request }}>{children}</Defaults>;
+  const loading = session.state === 'signed-in' && (!owner || defaults.isPending || defaults.isFetching);
+  return <Defaults value={{ choices, request, owner: owner?.id, loading }}>{children}</Defaults>;
 }

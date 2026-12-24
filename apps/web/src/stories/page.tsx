@@ -164,6 +164,7 @@ export function PageStory({
   prepareFixture,
   prepareSessionOnEntry = false,
   previewNewTabs = false,
+  nativeFavorites = false,
   onReady,
 }: {
   visitor: 'Signed In' | 'Signed Out';
@@ -179,6 +180,8 @@ export function PageStory({
   /** Resolve the recorded session before mounting a route that observes its lifetime. */
   prepareSessionOnEntry?: boolean;
   previewNewTabs?: boolean;
+  /** Use the routed Favorites reader and command against a prepared Kernel fixture. */
+  nativeFavorites?: boolean;
   /** Let a routed story drive current admission and history through this page's actual owners. */
   onReady?: (context: PageStoryContext) => void | (() => void);
 }) {
@@ -292,7 +295,7 @@ export function PageStory({
   return (
     <RatingsPreviewContext.Provider value={ratings}>
       <QueryClientProvider client={visit.queryClient}>
-        <StorySavedResources signedIn={visitor === 'Signed In'}>
+        <StorySavedResources signedIn={visitor === 'Signed In' && !nativeFavorites}>
           <WorkAudienceProvider value={audienceFixture && workAudienceFixtures[audienceFixture]}>
             <RouterProvider router={visit.router} />
           </WorkAudienceProvider>

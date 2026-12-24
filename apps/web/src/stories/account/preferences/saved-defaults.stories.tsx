@@ -1,0 +1,138 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { collections } from '../../../kernel/recorded/library-collections.json';
+import { defaultAudienceQuery } from '../../../library/record-audience';
+import { selectSharedOption } from '../../support/shared-select-interaction';
+import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
+import { storyViewerId } from '../../../kernel/fake/identities';
+import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
+import { subject } from '../../../kernel/recorded/subject.json';
+import { PageStory, type PageStoryContext } from '../../page';
+
+const meta = {
+  title: 'Account/Preferences/Saved defaults',
+  id: 'pages-account-saved-defaults',
+  parameters: {
+    layout: 'fullscreen',
+    admitted: [
+      'content_favorite.states',
+      'content_favorite.save',
+      'content_favorite.remove',
+      'collections',
+      'personal_library',
+    ],
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+const book = '/subjects/' + subject.id + '/the-little-prince';
+let deliver: (() => void) | undefined;
+function prepare(publicDefaults: boolean, delay = false) {
+  const reset = prepareStoryServerRequests();
+  const preferences = readingFixture('default', {
+    shelf: { recordAudiences: publicDefaults ? { favorite: 'public', collection: 'public' } : {} },
+  });
+  if (delay)
+    deliver = preferences.holdNextRead({ signedIn: true, preferences: preferences.initial, securityHref: null });
+  const release = prepareRoutedReadingFixture(storyViewerId, preferences);
+  const clear = prepareFavoriteChoices();
+  return () => {
+    deliver?.();
+    deliver = undefined;
+    clear();
+    release();
+    reset();
+  };
+}
+const fromPrivate = () => prepare(false);
+const fromPublic = () => prepare(true);
+
+let current: PageStoryContext | undefined;
+function capture(context: PageStoryContext) {
+  current = context;
+  return () => {
+    if (current === context) current = undefined;
+  };
+}
+function render(path: string, fixture = fromPublic) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={storyViewerId}
+      path={path}
+      credentialMode="session"
+      prepareFixture={fixture}
+      nativeFavorites
+      previewNewTabs
+      onReady={capture}
+    />
+  );
+}
+
+export const Privacy: Story = { render: () => render('/settings#privacy', fromPrivate) };
+export const SaveLink: Story = { render: () => render(book) };
+export const NewCollection: Story = { render: () => render('/collections/new') };
+
+const delayed = () => prepare(true, true);
+export const LateDefault: Story = {
+  tags: ['interaction'],
+  render: () => render('/collections/new', delayed),
+  async play({ canvasElement }) {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const privateChoice = await main.findByRole('radio', { name: new RegExp(m.library_visibility_private()) });
+    await waitFor(() => expect(current?.queryClient.isFetching({ queryKey: defaultAudienceQuery })).toBe(1));
+    await userEvent.click(privateChoice);
+    deliver?.();
+    await waitFor(() =>
+      expect(current?.queryClient.getQueriesData({ queryKey: defaultAudienceQuery })[0]?.[1]).toMatchObject({
+        choices: { collection: 'public' },
+      }),
+    );
+    await expect(privateChoice).toBeChecked();
+    await expect(canvasElement.querySelector('[data-collection-create-review]')).toHaveTextContent(
+      m.library_visibility_private(),
+    );
+  },
+};
+
+export const OverrideOneLink: Story = {
+  ...Privacy,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const popups = within(canvasElement.ownerDocument.body);
+    await selectSharedOption(
+      await page.findByRole('combobox', { name: m.favorites_save() }),
+      m.library_visibility_public(),
+    );
+    await userEvent.click(page.getByRole('button', { name: m.settings_privacy_save_choice() }));
+    await page.findByText(m.settings_saved(), { exact: true });
+    await current!.router.navigate({ href: '/' + getLocale() + book });
+    await waitFor(() => expect(page.queryByRole('combobox', { name: m.favorites_save() })).toBeNull());
+    const main = within(await page.findByRole('main'));
+    const open = async () => {
+      await userEvent.click((await main.findAllByRole('button', { name: m.report_more() }))[0]!);
+      await userEvent.click(await popups.findByText(m.favorites_save(), { exact: true }));
+      const dialog = within(await popups.findByRole('dialog', { name: m.favorites_save_to() }));
+      await expect(await dialog.findByRole('combobox')).toHaveTextContent(m.library_visibility_public());
+      return dialog;
+    };
+    const picker = await open();
+    const winter = collections[0]!;
+    await userEvent.click(await picker.findByRole('radio', { name: winter.title }));
+    await selectSharedOption(await picker.findByRole('combobox'), m.library_visibility_private());
+    await userEvent.click(picker.getByRole('button', { name: m.favorites_save() }));
+    await waitFor(() => expect(savedAudience(winter.id)).toBe('private'));
+    await waitFor(() => expect(popups.queryByRole('dialog')).toBeNull());
+    const next = await open();
+    await userEvent.click(next.getByRole('button', { name: m.favorites_save() }));
+    await waitFor(() => expect(savedAudience()).toBe('public'));
+    await expect(savedAudience(winter.id)).toBe('private');
+    await current!.router.navigate({ href: '/' + getLocale() + '/collections/new' });
+    const privateChoice = await page.findByRole('radio', { name: new RegExp(m.library_visibility_private()) });
+    await waitFor(() => expect(privateChoice).toBeChecked());
+  },
+};

@@ -38,6 +38,11 @@ Use the same fragment, focus and draft rules as the rail. Keep public list choic
 defaults and per-Collection visibility. Offer one retry for an initial failed Collection read. Once a page
 has loaded, keep refreshing from the start available separately from retrying a continuation.
 
+Privacy offers one starting audience per action. **Save link** applies in Favorites and in every named
+Collection. **New collection** sets the starting visibility of an empty curated Collection. Keep both
+findable by action name. Save only edited choices and compare them with a fresh read before confirming.
+A conflicting read leaves the draft for review. Resetting Display must preserve these choices.
+
 Profile and Public activity share one editor, but either can open first. Confirm each save against its own
 fields. A draft in the other section retains its departure warning without changing the confirmed result.
 Only the active section mounts the signed-out preview. Back closes it when the section changes.
