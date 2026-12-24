@@ -2472,21 +2472,17 @@ function PrivateKnowledgeEditor({
             </div>
           </div>
           {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
-          {(requiresHeadReview || showRevisionFailure || canReplay) && (
+          {!reviewHead && (requiresHeadReview || showRevisionFailure) && (
             <section className="min-w-0 space-y-3 border-s-2 border-foreground ps-4">
-              {requiresHeadReview && reviewHead ? (
-                <p role="status" className="text-sm leading-relaxed">
-                  {m.knowledge_private_draft_retained({}, options)}
-                </p>
-              ) : showRevisionFailure ? (
+              {showRevisionFailure ? (
                 <p role="alert" className="break-words">
-                  {statusText(revisionState, locale)}
+                  {revisionIntent ? m.knowledge_private_save_unconfirmed({}, options) : statusText(revisionState, locale)}
                 </p>
-              ) : requiresHeadReview ? (
+              ) : (
                 <p role="status">{m.knowledge_private_review_before_save({}, options)}</p>
-              ) : null}
+              )}
               {conflictReadFailure ? <FailureNotice state={conflictReadFailure} locale={locale} /> : null}
-              {requiresHeadReview && !reviewHead ? (
+              {requiresHeadReview ? (
                 <Button
                   type="button"
                   className={controlClass}
@@ -2501,7 +2497,7 @@ function PrivateKnowledgeEditor({
               ) : null}
               {canReplay ? (
                 <Button type="button" className={controlClass} onClick={() => void replayRevision()}>
-                  {m.knowledge_private_retry_exact({}, options)}
+                  {m.knowledge_private_retry_save({}, options)}
                 </Button>
               ) : null}
             </section>
@@ -2588,9 +2584,12 @@ function PrivateKnowledgeEditor({
                   <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} comparison />
                 </div>
               </div>
+              <p id="knowledge-draft-choice" className="max-w-prose text-sm leading-relaxed">
+                {m.knowledge_private_draft_retained({}, options)}
+              </p>
               <Button
                 type="button"
-                variant="outline"
+                aria-describedby="knowledge-draft-choice"
                 className={controlClass}
                 disabled={readBusy || publicationBusy}
                 onClick={acceptReviewedHead}

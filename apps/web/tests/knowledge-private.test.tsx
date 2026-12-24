@@ -253,10 +253,10 @@ test('conflict keeps the draft, explicit reread supplies the next CAS head, and 
     view.expectText('My retained draft');
     await view.click(view.button(m.knowledge_private_use_reviewed_head()));
     await view.click(view.button(m.knowledge_private_save()));
-    await view.findText(m.knowledge_private_uncertain());
+    await view.findText(m.knowledge_private_save_unconfirmed());
     expect(title.disabled).toBe(true);
     expect(view.button(m.knowledge_private_save()).disabled).toBe(true);
-    await view.click(view.button(m.knowledge_private_retry_exact()));
+    await view.click(view.button(m.knowledge_private_retry_save()));
     await view.findText(m.knowledge_private_readback_confirmed());
 
     expect(revisions).toHaveLength(3);

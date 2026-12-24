@@ -544,9 +544,9 @@ test('exact comparison return retains the draft and publication selection; uncer
     const view = await mount.mount(address, ops);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Retained local words');
-    await view.click(view.button('Review saved version'));
+    await view.click(view.button(english.knowledge_publication_review));
     await view.click(view.button('Save revision'));
-    await view.findText(english.knowledge_private_uncertain);
+    await view.findText(english.knowledge_private_save_unconfirmed);
     await view.click(view.button('Open revision history'));
     await view.findText(`Saved ${revisionB}`);
     await chooseRevision('left', revisionB);
@@ -577,7 +577,7 @@ test('exact comparison return retains the draft and publication selection; uncer
     expect(title.value).toBe('Retained local words');
     expect(title.disabled).toBe(true);
     expect(view.button('Publish this exact version')).toBeDefined();
-    await view.click(view.button(english.knowledge_private_retry_exact));
+    await view.click(view.button(english.knowledge_private_retry_save));
     expect(saves).toHaveLength(2);
     expect(saves[0]).toBe(saves[1]);
     expect(readCalls).toBe(1);

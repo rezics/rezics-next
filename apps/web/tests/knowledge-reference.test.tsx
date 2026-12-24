@@ -143,8 +143,8 @@ test('author exact definition beside a copied theorem; conflict reread retains m
     await view.findText(m.knowledge_private_review_current_head());
     await view.click(view.button(m.knowledge_private_use_reviewed_head()));
     await view.click(view.button(m.knowledge_private_save()));
-    await view.findText(m.knowledge_private_uncertain());
-    await view.click(view.button(m.knowledge_private_retry_exact()));
+    await view.findText(m.knowledge_private_save_unconfirmed());
+    await view.click(view.button(m.knowledge_private_retry_save()));
     expect(commands).toHaveLength(3);
     expect(commands[1]).toBe(commands[2]);
     expect(Object.isFrozen(commands[1]!.references)).toBe(true);
@@ -210,7 +210,7 @@ test('reference repair blocks save until explicitly restoring the orphan; saved 
     await view.click(view.button('Save revision'));
     await view.findText(m.knowledge_private_readback_confirmed({}, { locale: 'en' }));
     expect(saved.references![0]!.target?.kind).toBe('revision');
-    await view.click(view.button('Review saved version'));
+    await view.click(view.button(m.knowledge_publication_review()));
     view.expectText('Exact revision');
     view.expectText('a'.repeat(64));
     await view.click(view.button('Publish this exact version'));

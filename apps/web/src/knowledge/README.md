@@ -52,14 +52,17 @@ The saved history remains independently available. Document actions group saved-
 lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves pair one message
 with the corresponding recovery action. A keyboard reread after a conflict focuses the comparison heading if
 the writer has stayed there. Each version leads with its title and body, followed by language, licence,
-subjects and the saved revision identity where applicable. Accepting the reviewed base returns to the writing
-field. Confirmed readback replaces the pending save message.
+subjects and the saved revision identity where applicable. Keeping the draft returns to the writing field and
+sets the reviewed revision as the base for the next save. It neither merges changes nor saves.
+Confirmed readback replaces the pending save message.
 
 The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
 review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
 before the writer chooses a new base. An unresolved save locks new edits and new saves while exact retry reuses
-the original payload and key. After creation, retrying a failed first read keeps the receipt and issues no new
-creation command. The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
+the original payload and key. This includes an unavailable response while the save is unresolved. Tell the
+writer to keep the page open. Reloading can lose both the draft and the retry key. After creation, retrying
+a failed first read keeps the receipt and issues no new creation command.
+The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
 exercise these transitions.
 
 The [November 11, 2026 workspace study](../../../../docs/research/knowledge-workspaces-product-astra.md) describes
@@ -70,8 +73,10 @@ with the editor outside it.
 
 ## Public reading and return
 
-Publication review leads with the saved public projection or withdrawal consequences. The writer can inspect
-associated Subjects and exact version details before confirming. The public reading links keep their published
+Checking for updates compares the latest private revision and publication selection with the displayed pair.
+The result belongs only to the pair that was checked. Previewing a publication shows the public projection of
+the saved revision. Withdrawal review explains what readers will lose. The writer can inspect associated
+Subjects and exact version details before confirming. The public reading links keep their published
 revision separate from the private saved version. Neither opening a review nor following a link publishes a draft.
 
 Publication reading links retain one ephemeral return coordinate in the current QueryClient lifetime. Ordinary

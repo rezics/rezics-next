@@ -438,9 +438,12 @@ test('a changed saved observation retires confirmation without altering the edit
     const view = await page.mount(address, source.operations);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Retain this unsaved draft');
+    await view.click(view.button(m.knowledge_publication_reread({}, en)));
+    await view.findText(m.knowledge_publication_unchanged({}, en));
     await view.click(view.button(m.knowledge_publication_review({}, en)));
     source.change({ publicationId: publicationA });
     await view.click(view.button(m.knowledge_publication_reread({}, en)));
+    await view.findText(m.knowledge_publication_changed({}, en));
     expect(document.body.textContent).not.toContain(m.knowledge_publication_confirm({}, en));
     expect(title.value).toBe('Retain this unsaved draft');
     expect(source.calls).toHaveLength(0);

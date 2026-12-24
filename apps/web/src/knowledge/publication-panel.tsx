@@ -116,7 +116,15 @@ export function KnowledgePublicationPanel({
   const intentRef = useRef(intent);
   intentRef.current = intent;
   const [state, setState] = useState('idle');
-  const [readState, setReadState] = useState('idle');
+  const [readResult, setReadState] = useState<
+    string | { revisionId: string; publicationId: string | null; state: 'changed' | 'unchanged' }
+  >('idle');
+  const readState =
+    typeof readResult === 'string'
+      ? readResult
+      : readResult.revisionId === head.revisionId && readResult.publicationId === head.publicationId
+        ? readResult.state
+        : 'idle';
   const [needsRead, setNeedsRead] = useState(false);
   const [reading, setReading] = useState(false);
   const [receipt, setReceipt] = useState<{
@@ -356,6 +364,7 @@ export function KnowledgePublicationPanel({
     const request = requestPresentation(event, 'review');
     opener.current = request ? { element: request.owner, source: request.source } : null;
     setState('idle');
+    if (typeof readResult !== 'string') setReadState('idle');
     resetPreview();
     if (action === 'withdraw') {
       setReview({
@@ -452,9 +461,16 @@ export function KnowledgePublicationPanel({
           credential: result.credential,
         });
         setNeedsRead(false);
-        setReadState(
-          acknowledged ? (result.head.publicationId === acknowledged.publicationId ? 'observed' : 'changed') : 'ready',
-        );
+        const { revisionId, publicationId } = result.head;
+        if (acknowledged) {
+          setReadState(publicationId === acknowledged.publicationId ? 'observed' : 'changed');
+        } else {
+          setReadState({
+            revisionId,
+            publicationId,
+            state: revisionId === head.revisionId && publicationId === head.publicationId ? 'unchanged' : 'changed',
+          });
+        }
         // A read never settles an uncertain command or supplies its acknowledgement.
         if (!intentRef.current) setState('idle');
       } else {
@@ -565,9 +581,11 @@ export function KnowledgePublicationPanel({
         ? m.knowledge_publication_observed({}, options)
         : readState === 'changed'
           ? m.knowledge_publication_changed({}, options)
-          : ['unavailable', 'not-found', 'denied'].includes(readState)
-            ? failureText(readState)
-            : null;
+          : readState === 'unchanged'
+            ? m.knowledge_publication_unchanged({}, options)
+            : ['unavailable', 'not-found', 'denied'].includes(readState)
+              ? failureText(readState)
+              : null;
   const readFailed = ['unavailable', 'not-found', 'denied'].includes(readState);
   return (
     <section

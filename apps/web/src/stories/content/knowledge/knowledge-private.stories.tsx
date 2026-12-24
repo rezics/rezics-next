@@ -106,7 +106,7 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
       if (scenario === 'uncertain') {
         if (uncertainAttempt++ === 0) {
           uncertainReplay = structuredClone(intent);
-          return { state: 'uncertain' };
+          return { state: 'unavailable', status: 503 };
         }
         uncertainReplayMatches = JSON.stringify(uncertainReplay) === JSON.stringify(intent);
         currentHead = { ...head, revisionId: nextRevisionId, title: intent.title };
@@ -308,7 +308,7 @@ export const ConflictRetainsDraft: Story = {
 };
 
 export const UncertainExactReplay: Story = {
-  name: 'Uncertain exact revision replay (illustrative)',
+  name: 'Retry an unconfirmed save after a 503 (illustrative)',
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -316,10 +316,10 @@ export const UncertainExactReplay: Story = {
     await userEvent.clear(title);
     await userEvent.type(title, 'Replay this exact draft');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_uncertain());
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_save_unconfirmed());
     await expect(title).toBeDisabled();
     await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry_exact() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry_save() }));
     await expect(await canvas.findByText(m.knowledge_private_readback_confirmed())).toBeVisible();
     await expect(canvas.queryByText(m.knowledge_private_saved_receipt())).not.toBeInTheDocument();
     await expect(title).toBeEnabled();
