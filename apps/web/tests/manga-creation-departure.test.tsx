@@ -206,15 +206,15 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
       }
       return result;
     });
-    await select(m.manga_grain(), fixture.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(m.manga_grain(), m.manga_reader_volume());
     const isbnTitle = fixture.release.properties['schema:isbn']!.labels.en!;
     const isbn = await add(m.manga_publication(), isbnTitle);
     await replace(m.correction_value(), '9781234567897', isbn);
-    await select(m.manga_grain(), fixture.release.types['schema:ComicSeries']!.labels.en!);
+    await select(m.manga_grain(), m.manga_reader_series());
     expect(blocked()).toBe(true);
     await leaveAttempt();
     await click(m.thread_authoring_stay(), dialog()!);
-    await select(m.manga_grain(), fixture.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(m.manga_grain(), m.manga_reader_volume());
     expect(
       (
         within(within(host).getByRole('region', { name: isbnTitle })).getByRole('textbox', {
@@ -222,7 +222,7 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
         }) as HTMLInputElement
       ).value,
     ).toBe('9781234567897');
-    await select(m.manga_grain(), fixture.release.types['schema:ComicSeries']!.labels.en!);
+    await select(m.manga_grain(), m.manga_reader_series());
     const authored = await add(
       m.authored_title(),
       fixture.release.properties['schema:abstract']!.labels.en!,
@@ -236,12 +236,12 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
       await user.tab();
       await user.click(within(authored).getByRole('checkbox', { name: m.authored_original() }));
     });
-    await select(m.manga_grain(), fixture.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(m.manga_grain(), m.manga_reader_volume());
     // The only authored work is now in the hidden holder; returning to the initial Type below must retain it.
     expect(blocked()).toBe(true);
     await leaveAttempt();
     await click(m.thread_authoring_stay(), dialog()!);
-    await select(m.manga_grain(), fixture.release.types['schema:ComicSeries']!.labels.en!);
+    await select(m.manga_grain(), m.manga_reader_series());
     const restored = within(host).getByRole('region', {
       name: fixture.release.properties['schema:abstract']!.labels.en!,
     });

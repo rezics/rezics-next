@@ -21,7 +21,6 @@ import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { m } from '../../paraglide/messages.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { ViewHeadingActions } from '../pages/view-heading';
-import { definitionText } from './definition-guide';
 import { DefinitionGuideLink } from './definition-guide-view';
 import type { CreateFailure, CreateResult, TermDraft } from './create-subject';
 import {
@@ -51,6 +50,13 @@ import {
   type MangaTransport,
   type MangaType,
 } from './manga-profile';
+
+function mangaTypeLabel(type: string, locale: string) {
+  const options = { locale: locale as never };
+  if (type === 'schema:ComicSeries') return m.manga_reader_series({}, options);
+  if (type === 'schema:PublicationVolume') return m.manga_reader_volume({}, options);
+  return m.correction_choose({}, options);
+}
 
 export type MangaReady = Extract<MangaRead, { ok: true }>;
 type MangaTermDraft = TermDraft & { id: number };
@@ -401,7 +407,7 @@ function MangaCreate({
       : undefined;
   const locked = busy || !!request.current || !!created || !read;
   const activeTypeActivation = typeActivation.current;
-  const typeName = read?.release.types[type] && definitionText(read.release.types[type].labels, locale);
+  const typeName = read?.release.types[type] && mangaTypeLabel(type, locale);
   const groups = read ? mangaGroups(read.release, type, locale) : undefined;
   const labels = mangaGroupLabels(locale);
   const feedback = mangaCreateFeedback(failure?.errors ?? [], rows, terms, read, locale, termsId, type);
@@ -717,9 +723,7 @@ function MangaCreate({
                 }}
               >
                 <SelectTrigger className="w-full min-w-0" id="manga-type" aria-describedby="manga-type-help">
-                  <SelectValue lang={typeName?.lang ?? undefined}>
-                    {typeName?.text || m.correction_choose({}, o)}
-                  </SelectValue>
+                  <SelectValue>{typeName || m.correction_choose({}, o)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -730,14 +734,11 @@ function MangaCreate({
                     )}
                     {mangaTypes
                       .filter((id) => read?.release.types[id])
-                      .map((id) => {
-                        const text = definitionText(read!.release.types[id]!.labels, locale);
-                        return (
-                          <SelectItem key={id} value={id} lang={text.lang ?? undefined}>
-                            {text.text}
-                          </SelectItem>
-                        );
-                      })}
+                      .map((id) => (
+                        <SelectItem key={id} value={id}>
+                          {mangaTypeLabel(id, locale)}
+                        </SelectItem>
+                      ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -860,7 +861,7 @@ function MangaCreate({
             viewerKey={viewerKey}
             viewerState={identityIntake.viewerState}
             hasType={!!read?.release.types[type]}
-            {...(typeName ? { typeLabel: typeName.text } : {})}
+            {...(typeName ? { typeLabel: typeName } : {})}
             typeCurrent={!!read?.release.types[type] && !!read.releaseDigest}
             disabled={locked}
             confirmed={identityConfirmed}
@@ -1113,9 +1114,7 @@ function MangaCreateReviewView({
       </ContentItemHeading>
       <div className="space-y-2">
         <h3 className="font-semibold">{m.catalogue_create_type({}, o)}</h3>
-        <p lang={definitionText(read.release.types[review.item.type]!.labels, locale).lang ?? undefined}>
-          {definitionText(read.release.types[review.item.type]!.labels, locale).text}
-        </p>
+        <p>{mangaTypeLabel(review.item.type, locale)}</p>
         {review.item.type === 'schema:PublicationVolume' && (
           <p>
             {m.manga_independent({}, o)}: {review.independent ? '✓' : '—'}

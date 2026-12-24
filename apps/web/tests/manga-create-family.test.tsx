@@ -298,23 +298,23 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       within(publicationPicker.closest('section')!).getByRole('button', { name: m.correction_add() }),
     );
     // Type switches retain only the native separate field drafts; terms remain shared.
-    await select(a, m.manga_grain(), series.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(a, m.manga_grain(), m.manga_reader_volume());
     expect(within(a).queryByRole('region', { name: title(series, 'schema:inLanguage') })).toBeNull();
-    await select(a, m.manga_grain(), series.release.types['schema:ComicSeries']!.labels.en!);
+    await select(a, m.manga_grain(), m.manga_reader_series());
     expect(input(row(a, title(series, 'schema:inLanguage')), m.correction_value()).value).toBe('ja');
     const retiredLanguage = await add(a, m.manga_publication(), title(series, 'schema:inLanguage'));
     const retiredEdit = inputChange(input(retiredLanguage, m.correction_value()));
     await click(retiredLanguage, m.recipe_remove_field());
-    await select(a, m.manga_grain(), series.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(a, m.manga_grain(), m.manga_reader_volume());
     const volumeLanguage = await add(a, m.manga_publication(), title(volume, 'schema:inLanguage'));
     await replace(input(volumeLanguage, m.correction_value()), 'fr');
     await act(async () => retiredEdit({ target: { value: 'retired' }, currentTarget: { value: 'retired' } }));
-    await select(a, m.manga_grain(), series.release.types['schema:ComicSeries']!.labels.en!);
+    await select(a, m.manga_grain(), m.manga_reader_series());
     expect(input(row(a, title(series, 'schema:inLanguage')), m.correction_value()).value).toBe('ja');
     expect(within(a).getAllByRole('region', { name: title(series, 'schema:inLanguage') })).toHaveLength(1);
-    await select(a, m.manga_grain(), series.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(a, m.manga_grain(), m.manga_reader_volume());
     expect(input(row(a, title(volume, 'schema:inLanguage')), m.correction_value()).value).toBe('fr');
-    await select(a, m.manga_grain(), series.release.types['schema:ComicSeries']!.labels.en!);
+    await select(a, m.manga_grain(), m.manga_reader_series());
     const authored = await add(a, m.authored_title(), title(series, 'schema:abstract'));
     expect(authored.textContent).toContain(m.authored_citation_hint());
     expect(authored.textContent).toContain(m.authored_original());
@@ -392,7 +392,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       mangaSeriesId,
     );
     // Volume membership only admits a current series, with exact qualifier, quantity and URL.
-    await select(b, m.manga_grain(), volume.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(b, m.manga_grain(), m.manga_reader_volume());
     await replace(input(b, m.catalogue_create_label()), 'The Paper Observatory, volume 2');
     const work = await add(b, m.manga_membership(), title(volume, 'wdt:P179'));
     const target = within(work).getByRole('combobox', { name: title(volume, 'wdt:P179') });
@@ -1013,8 +1013,8 @@ test('complete Manga creation keeps series and volume drafts, independent contro
         onClick: (event: { detail: number; currentTarget: HTMLButtonElement }) => void;
       }
     ).onClick;
-    await select(host, m.manga_grain(), focusFixture.release.types['schema:PublicationVolume']!.labels.en!);
-    await select(host, m.manga_grain(), focusFixture.release.types['schema:ComicSeries']!.labels.en!);
+    await select(host, m.manga_grain(), m.manga_reader_volume());
+    await select(host, m.manga_grain(), m.manga_reader_series());
     outside.focus();
     await act(async () => oldAdd({ detail: 0, currentTarget: oldAddButton as HTMLButtonElement }));
     expect(within(host).getAllByRole('region', { name: authorName })).toHaveLength(3);

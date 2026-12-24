@@ -76,6 +76,7 @@ export function MangaInitialField({
   );
   const qualifierOptions = supportedQualifiers.filter((id) => !qualifiers.some((part) => part.property.id === id));
   const qualifierAllowed = qualifierOptions.includes(qualifier);
+  const selection = qualifierAllowed ? pickText(read.release.properties[qualifier]?.labels ?? {}, locale) : null;
   useLayoutEffect(() => {
     if (qualifier && !qualifierAllowed) setQualifier('');
   }, [qualifier, qualifierAllowed]);
@@ -375,7 +376,7 @@ export function MangaInitialField({
               <Field className="min-w-0 basis-full sm:basis-48 sm:flex-1">
                 <FieldLabel htmlFor={qualifierId}>{m.correction_add_qualifier({}, o)}</FieldLabel>
                 <Select
-                  value={(qualifierAllowed ? qualifier : '') === '' ? null : qualifierAllowed ? qualifier : ''}
+                  value={qualifierAllowed ? qualifier : null}
                   onValueChange={(nextSelectValue) => {
                     if (editable()) setQualifier(nextSelectValue ?? '');
                   }}
@@ -385,7 +386,9 @@ export function MangaInitialField({
                     className="w-full min-w-0"
                     aria-label={m.correction_add_qualifier({}, o)}
                   >
-                    <SelectValue />
+                    <SelectValue lang={selection?.lang ?? undefined}>
+                      {selection?.text || m.correction_choose({}, o)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
