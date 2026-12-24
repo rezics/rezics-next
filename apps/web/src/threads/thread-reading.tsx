@@ -804,7 +804,12 @@ export function ThreadReading({
         queryKey={activityQueryKey}
         current={pageCurrent && observationMatches}
         isCurrent={isPageCallbackCurrent}
-        onRetry={refreshPage}
+        onRetry={() => {
+          // The new reading page replaces the activity control. Keep keyboard focus on its stable region.
+          const region = postsRegion.current;
+          if (region?.contains(region.ownerDocument.activeElement)) region.focus({ preventScroll: true });
+          return refreshPage();
+        }}
       />
       {canFocusReply ? (
         <Button

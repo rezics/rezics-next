@@ -274,7 +274,7 @@ test('native page activity stays independent of loaded replies across opening, c
   for (const activity of [{ state: 'withheld' }, { state: 'unavailable', retryable: true }] as const) {
     const html = await render(await readingPage(activity));
     expect(html).toContain(m.board_thread_activity_unavailable());
-    expect(html).toContain(m.thread_post_refresh());
+    expect(html).toContain(m.thread_answer_refresh());
     expect(html).not.toContain('Replies: 0');
     expect(html).toContain('data-slot="document-body"');
   }

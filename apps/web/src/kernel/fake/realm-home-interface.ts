@@ -1,5 +1,5 @@
 import { storyFollowPoint } from './follow-point';
-import { fromPlainText } from '@rezics/document';
+import { documentText, fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
 import type { NativeRealmHomePage, NativeRealmPublicationPage } from '../../community/realm-home-native';
 import type { FeedItem } from '../../features/pages/home-feed-read';
@@ -160,7 +160,19 @@ function voteSummary(threadId: string, signedIn: boolean) {
   return { reactions, viewerReaction };
 }
 
-export function interfaceDiscussionFeed() {
+let retryActivity = false;
+
+export function interruptDiscussionActivity() {
+  retryActivity = true;
+  return () => {
+    retryActivity = false;
+  };
+}
+
+export function interfaceDiscussionFeed(
+  thread = newestRealmDiscussions[0]!,
+  coverage?: 'conversation-counts' | 'conversation-withheld',
+) {
   const target = { targetKind: 'thread', targetId: thread.id } as const;
   const comments = discussionComments(thread.id);
   const item: FeedItem = {
@@ -174,16 +186,19 @@ export function interfaceDiscussionFeed() {
       title: thread.title,
       createdAt: thread.createdAt,
       author: { displayName: author.displayName, handle: author.handle, avatar: author.avatar },
-      excerpt: 'Which translation would you read again?',
+      excerpt: documentText(thread.firstPost.body),
       reactionTarget: target,
       ...voteSummary(thread.id, true),
       reactionAdvice: { state: 'current', target, allowed: ['upvote', 'downvote'] },
-      conversationActivity: {
-        state: 'current',
-        cohort: 'public',
-        count: comments.count,
-        lastActivityAt: comments.lastActivityAt,
-      },
+      conversationActivity:
+        coverage === 'conversation-withheld'
+          ? { state: 'withheld' }
+          : {
+              state: 'current',
+              cohort: 'public',
+              count: coverage === 'conversation-counts' ? { kind: 'lower-bound', value: 3 } : comments.count,
+              lastActivityAt: comments.lastActivityAt,
+            },
     },
     destination: { kind: 'thread', id: thread.id, title: thread.title },
   };
@@ -629,6 +644,14 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: ({ match }) => {
+      if (!interfaceRealmDiscussionThreads.some((item) => item.id === match?.[1])) return;
+      return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
     story: ({ match, request }) => {
       const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
@@ -649,6 +672,10 @@ export const routes: FakeRoute[] = [
         count: comments.count,
         lastActivityAt: comments.lastActivityAt,
       };
+      if (retryActivity && selected.id === thread.id) {
+        retryActivity = false;
+        page.conversationActivity = { state: 'unavailable', retryable: true };
+      }
       page.reactionsAsOf = voteSource();
       page.viewer = signedIn && voter ? { kind: 'account', id: voter } : { kind: 'anonymous' };
       const state = signedIn ? 'available' : 'sign_in_required';
