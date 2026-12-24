@@ -1,24 +1,65 @@
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { ArrowUpRight, X } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
+import { threadLocation } from './thread-href';
 
-export function ExistingReviewNotice({ reviewId }: { reviewId: string }) {
+function focusReviewLink(link: HTMLAnchorElement | null) {
+  if (link && link.ownerDocument.activeElement === link.ownerDocument.body) link.focus({ preventScroll: true });
+}
+
+export function ExistingReviewNotice({
+  reviewId,
+  returnTo,
+  onClose,
+}: {
+  reviewId: string;
+  returnTo?: string | undefined;
+  onClose?: () => void;
+}) {
   const locale = getLocale();
   return (
-    <p className="min-w-0 [overflow-wrap:anywhere]">
-      {m.thread_review_duplicate()}{' '}
-      <a
-        href={`/${locale}/threads/${reviewId}`}
-        className={cn(
-          buttonVariants({ variant: 'link', size: 'sm' }),
-          'ui-control-sm',
-        )}
-      >
-        {m.thread_review_existing()}
-      </a>
-    </p>
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-3 [overflow-wrap:anywhere]">
+        {m.thread_review_duplicate()}{' '}
+        <a
+          href={threadLocation(
+            locale,
+            { id: reviewId },
+            undefined,
+            undefined,
+            undefined,
+            returnTo,
+            undefined,
+            returnTo,
+          )}
+          target="_blank"
+          rel="noreferrer"
+          aria-description={m.guide_new_tab()}
+          ref={onClose ? focusReviewLink : undefined}
+          className={cn(
+            buttonVariants({ variant: 'link', size: 'sm' }),
+            'ui-control-sm h-auto min-h-10 max-w-full gap-1 px-0 whitespace-normal',
+          )}
+        >
+          {m.thread_review_existing()}
+          <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+        </a>
+      </p>
+      {onClose && (
+        <Button
+          type="button"
+          className="size-11 shrink-0"
+          aria-label={m.thread_portable_close()}
+          variant="ghost"
+          onClick={onClose}
+        >
+          <X aria-hidden className="size-4" />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -35,13 +76,7 @@ export function SignInPrompt({
   const text = label ?? m.account_sign_in();
   if (compact)
     return (
-      <a
-        href={href}
-        className={cn(
-          buttonVariants({ variant: 'outline', size: 'sm' }),
-          'ui-control-sm',
-        )}
-      >
+      <a href={href} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}>
         {text}
       </a>
     );

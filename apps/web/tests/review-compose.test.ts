@@ -137,7 +137,8 @@ test('a duplicate live review links to the existing review', () => {
   const markup = renderToStaticMarkup(createElement(ExistingReviewNotice, { reviewId: id(9) }));
 
   expect(markup).toContain(`href="/en/threads/${id(9)}"`);
-  expect(markup).toContain('You already have a published review for this subject in this publication place.');
+  expect(markup).toContain('target="_blank"');
+  expect(markup).toContain('rel="noreferrer"');
   expect(markup).toContain('Open your existing review');
 });
 

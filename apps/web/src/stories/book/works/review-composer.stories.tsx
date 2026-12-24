@@ -132,15 +132,18 @@ export const RateWhileWriting: Story = {
       await waitFor(() => expect(trigger).toHaveFocus());
       await expect(trigger).toHaveTextContent(bookRatingText(score, getLocale()));
       const cite = await writer.findByRole('checkbox', {
-        name: m.thread_review_cite_vote({ score: new Intl.NumberFormat(getLocale()).format(score) }),
+        name: m.review_rating_include(),
       });
       await expect(cite).not.toBeChecked();
+      const pageWidth = context.canvasElement.ownerDocument.documentElement;
+      await expect(pageWidth.scrollWidth).toBeLessThanOrEqual(pageWidth.clientWidth + 1);
       return cite;
     };
     const first = await save(8.5);
     await userEvent.click(first);
     await expect(first).toBeChecked();
     await save(0);
+    await expect(await writer.findByText(m.review_rating_changed())).toBeVisible();
     await expect(title).toHaveValue('The last chapter');
     await expect(body).toHaveTextContent('A quiet ending.');
     await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeEnabled();

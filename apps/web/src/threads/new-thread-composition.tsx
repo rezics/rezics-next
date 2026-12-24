@@ -293,30 +293,14 @@ function NewThreadEditor({
   const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>
       {review ? (
-        <>
-          {subjectId && (
-            <ReviewRatingSelection
-              key={searchScope}
-              subjectId={subjectId}
-              {...(board.realmId ? { realmId: board.realmId } : {})}
-              standardElsewhere
-              value={extra}
-              limit={standard ? 4 : 5}
-              disabled={!editable}
-              onChange={(next) => {
-                if (lifetime.isEditable(ticket)) setExtra(next);
-              }}
-            />
-          )}
-          <ReviewThemePicker
-            key={JSON.stringify([subjectId, searchScope])}
-            value={reviewTags}
-            disabled={!editable}
-            onChange={(items) => {
-              if (lifetime.isEditable(ticket)) setReviewTags(items);
-            }}
-          />
-        </>
+        <ReviewThemePicker
+          key={JSON.stringify([subjectId, searchScope])}
+          value={reviewTags}
+          disabled={!editable}
+          onChange={(items) => {
+            if (lifetime.isEditable(ticket)) setReviewTags(items);
+          }}
+        />
       ) : (
         <DiscussionSubjects
           key={searchScope}
@@ -410,14 +394,26 @@ function NewThreadEditor({
               ) : null}
             </dl>
             {review && admitted && bound && subjectId && (
-              <ReviewRating
+              <ReviewRatingSelection
                 key={searchScope}
                 subjectId={subjectId}
+                {...(board.realmId ? { realmId: board.realmId } : {})}
+                standard={
+                  <ReviewRating
+                    subjectId={subjectId}
+                    disabled={!editable}
+                    citation={standard}
+                    onChange={setStandard}
+                    full={extra.length >= 5}
+                    onPendingChange={setRatingPending}
+                  />
+                }
+                value={extra}
+                limit={standard ? 4 : 5}
                 disabled={!editable}
-                citation={standard}
-                onChange={setStandard}
-                full={extra.length >= 5}
-                onPendingChange={setRatingPending}
+                onChange={(next) => {
+                  if (lifetime.isEditable(ticket)) setExtra(next);
+                }}
               />
             )}
             {!hasRules ? rules : null}
@@ -455,6 +451,7 @@ function NewThreadEditor({
                   }
                   opening={{
                     review,
+                    reviewReturn: review ? origin.returnTo : undefined,
                     reviewScope:
                       !review && !question && editable && admitted && discussionTargets.length === 1
                         ? { subjectId: discussionTargets[0]!, placeId }

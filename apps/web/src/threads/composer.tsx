@@ -740,6 +740,7 @@ type PostComposerProps<T, Context> = {
   openingImages?: boolean;
   opening?: {
     review?: boolean;
+    reviewReturn?: string | undefined;
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
     draftChoice?: ReactNode;
@@ -853,6 +854,7 @@ function PostComposerContent<T, Context = undefined>({
   const request = useRef<WritingRequest<WriteResult<T>, T> | null>(null);
   const [acknowledged, setAcknowledged] = useState<{ complete: () => void } | null>(null);
   const [failure, setFailure] = useState<WriteFailure | null>(null);
+  const existingReview = opening?.review ? failure?.existingReviewId : undefined;
   const [uploadNotice, setUploadNotice] = useState<string | null>(() =>
     initialBody && imageSources(initialBody).length > replyImageLimit ? m.thread_image_limit() : null,
   );
@@ -1330,7 +1332,8 @@ function PostComposerContent<T, Context = undefined>({
   async function submit(event?: FormEvent, retryOriginal = false) {
     if (event && event.target !== event.currentTarget) return;
     event?.preventDefault();
-    if (!lifetime.current() || !canSubmit || submittingRef.current || request.current?.acknowledged) return;
+    if (!lifetime.current() || !canSubmit || existingReview || submittingRef.current || request.current?.acknowledged)
+      return;
     let delivery = request.current;
     if (retryOriginal) {
       // Replay never consults the working document, pending media, current parent or replacement props.
@@ -1658,11 +1661,27 @@ function PostComposerContent<T, Context = undefined>({
             data-slot="publication-actions"
             className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
           >
-            {opening.draftChoice}
-            {inspection ? (
-              <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
-            ) : null}
-            {send}
+            {existingReview ? (
+              <div role="alert" className="min-w-0 basis-full text-sm">
+                <ExistingReviewNotice
+                  reviewId={existingReview}
+                  returnTo={opening.reviewReturn}
+                  onClose={() => {
+                    if (!lifetime.current()) return;
+                    setFailure(null);
+                    requestComposerFocus(focusRequest);
+                  }}
+                />
+              </div>
+            ) : (
+              <>
+                {opening.draftChoice}
+                {inspection ? (
+                  <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
+                ) : null}
+                {send}
+              </>
+            )}
           </div>
         </>
       ) : null}
@@ -1675,7 +1694,7 @@ function PostComposerContent<T, Context = undefined>({
           {m.editor_uploading()}
         </p>
       ) : null}
-      {failure ? (
+      {failure && !existingReview ? (
         <div className="mt-5 min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
           {failure.existingReviewId ? (
             <ExistingReviewNotice reviewId={failure.existingReviewId} />

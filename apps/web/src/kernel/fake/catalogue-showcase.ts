@@ -1,5 +1,6 @@
 import type { SubjectRead } from '@rezics/client';
 import {
+  BOOK_REVIEW_QUESTION_ID,
   PAGE_GLOBAL_CONTEXT,
   profileDigest,
   resolveCatalogueSubjectView,
@@ -237,6 +238,7 @@ function catalogueRoutes(
             title: content.title,
             firstPost: {
               ...base.firstPost,
+              voteCitation: review ? { questionId: BOOK_REVIEW_QUESTION_ID, units: 14, revision: 2 } : null,
               id: id(review ? 310 : 311),
               revisionId: id(review ? 320 : 321),
               threadId,

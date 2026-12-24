@@ -598,7 +598,8 @@ only the writing invitation. Keep public results independent of private rating r
 
 `SubjectCommunityRegion` binds one `WriteReviewLink` to the same Subject, place and reading as the reviews.
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
-navigation and the composer checks current publishing rights. The composer identifies the destination before publication.
+navigation and the [review composer](../../threads/README.md#writing-a-work-review) checks current publishing rights.
+The composer identifies the posting destination separately from the source of an optional rating.
 Show author identity with actual reviews. Keep denial and retry guidance by the list.
 The full Reviews view places the link beside its heading. Both visits open the dedicated composer with
 `subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
