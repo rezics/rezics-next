@@ -17,7 +17,7 @@ import { WorkSections, workSectionTarget } from './work-sections';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import type { CandidateTransport } from '../../subject/candidate-review';
-import { relationFields, type RelationTransport } from '../../subject/relation-candidates';
+import type { RelationTransport } from '../../subject/relation-candidates';
 import { subjectHref } from '../../subject/subject-href';
 import { albumFields, albumType, type AlbumTransport } from './album-profile';
 import { AlbumProfileCreate } from './album-profile-create';
@@ -645,15 +645,7 @@ function AlbumCorrectionWorkspaceLive({
             locale={locale}
             search={search}
             transport={editors.relations}
-            initial={{
-              ok: true,
-              public: current.public,
-              fields: relationFields(current.release, albumType, locale),
-              names: Object.fromEntries(
-                Object.entries(current.release.properties).map(([id, property]) => [id, property.labels]),
-              ),
-              page: null,
-            }}
+            autoOpen={enabled && visible}
             onSelected={async () => {
               if (!lifetime.active()) return;
               await Promise.all([onReload(), editors.onSelected?.()]);

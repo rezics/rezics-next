@@ -15,6 +15,13 @@ AI model or benchmark Type in place. Each editor checks availability and permiss
 a work or ISBN. A related-work visit keeps its offered targets and return controls separate from the
 standalone directory.
 
+Show the name form once a Type is selected. In a related-work visit, keep the originating work, relation
+and return action visible before asking for a Type. Check for existing entries and review the new subject
+before submitting. A failed or refused permission check allows another read and a return to the original
+draft. Preserve its citations. Returning with a created item offers it for explicit selection. The contributor
+then reviews the source, relation, target, qualifiers and citations together before proposing the change.
+Creation and proposal are independent of acceptance and adoption.
+
 The [desktop reference review of 2026-12-12](../ref/web/reference-structure.md#outside-references) found
 named groups of links in LINUX DO and a visible selected category beside GitHub Discussions results.
 Use those two patterns to make the first choice easy to scan and to keep the current Type identifiable

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react';
 
 /** One mounted consent transition owns its keyboard orientation until the reader moves. */
-export function useConsentFocus() {
+export function useConsentFocus({ includePointer = false } = {}) {
   const pending = useRef<{
     source: HTMLButtonElement;
     current: () => boolean;
@@ -34,7 +34,7 @@ export function useConsentFocus() {
       ready = () => true,
     ) {
       cancel();
-      if (!event || event.detail !== 0) return;
+      if (!event || (!includePointer && event.detail !== 0)) return;
       const source = event.currentTarget;
       const document = source.ownerDocument;
       if (document.activeElement !== source || !current()) return;
@@ -47,7 +47,7 @@ export function useConsentFocus() {
         // intent after the DOM commit. Tab, pointer and window blur still cancel immediately.
         const intent = pending.current;
         queueMicrotask(() => {
-          if (pending.current === intent && source.isConnected && !source.disabled) cancel();
+          if (pending.current === intent && source.isConnected && !source.matches(':disabled')) cancel();
         });
       };
       const tabbed = (event: KeyboardEvent) => {

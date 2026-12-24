@@ -143,7 +143,7 @@ function RelationEditorLive({
   propertyIds,
   excludedProperties,
   autoOpen = false,
-  openCreditCreator,
+  openCreator,
   initialProperty,
   initialSlot,
   initialTarget,
@@ -172,7 +172,7 @@ function RelationEditorLive({
   propertyIds?: readonly string[] | undefined;
   excludedProperties?: readonly string[] | undefined;
   autoOpen?: boolean;
-  openCreditCreator?: (href: string) => void;
+  openCreator?: (href: string) => void;
   /** Preselects one admitted field after the current subject read arrives. */
   initialProperty?: string | undefined;
   initialSlot?: RelationSlot | undefined;
@@ -274,7 +274,7 @@ function RelationEditorLive({
   const [proposed, setProposed] = useState(false);
   const [proposedId, setProposedId] = useState<string>();
   const [ownConsent, setOwnConsent] = useState(false);
-  const consentFocus = useConsentFocus();
+  const consentFocus = useConsentFocus({ includePointer: true });
   const consentOpener = useRef<HTMLButtonElement>(null);
   const consentReview = useRef<HTMLParagraphElement>(null);
   const consentReceipt = useRef<HTMLParagraphElement>(null);
@@ -359,7 +359,7 @@ function RelationEditorLive({
       : undefined;
   const rolePart = role && draft.qualifiers.find((item) => item.property.id === role.id);
   const opened = useRef(false);
-  const transferringCredit = useRef(false);
+  const transferringDraft = useRef(false);
   useEffect(() => {
     if (!autoOpen || !visible || opened.current || initial || !mount.active()) return;
     opened.current = true;
@@ -484,6 +484,7 @@ function RelationEditorLive({
     if (choosable && identity) setCreatedRelatedWork(identity);
     else {
       if (identity || !admitted) setRelatedWorkBlocked(true);
+      else if (document.activeElement === document.body) creditSearch.current?.querySelector('input')?.focus();
       discardRelatedWorkHandoff(handoff.token);
       onRelatedWorkHandoffConsumed?.(handoff.token);
     }
@@ -505,7 +506,9 @@ function RelationEditorLive({
     if (createdRelatedWork && draft.value.type === 'somevalue') chooseRelatedWork.current?.focus();
   }, [createdRelatedWork, draft.value.type]);
   const listingQualifiers =
-    draft.property.id === 'rezics:distributedOn' ? new Set(draft.qualifiers.map((part) => part.property.id)) : undefined;
+    draft.property.id === 'rezics:distributedOn'
+      ? new Set(draft.qualifiers.map((part) => part.property.id))
+      : undefined;
   const invalidListing =
     !!listingQualifiers &&
     (listingQualifiers.size !== draft.qualifiers.length ||
@@ -627,7 +630,7 @@ function RelationEditorLive({
   // A newly created participant may be absent from the source's published connections.
   // Use its draft label only after the exact participants have passed disclosure.
   const comparison =
-    current && slot && current.authority?.disclosure === 'available' && (field?.group === 'credit' || consentField)
+    current && slot && current.authority?.disclosure === 'available'
       ? participantComparison(current.public, slot, picked.current, locale)
       : current?.public;
   const currentSlot =
@@ -973,10 +976,13 @@ function RelationEditorLive({
     }
     const query = new URLSearchParams({ work: id, creditHandoff: handoff.token });
     const href = `/${locale}/catalogue/people?${query.toString()}`;
-    if (openCreditCreator) openCreditCreator(href);
+    visitCreator(href);
+  }
+  function visitCreator(href: string) {
+    if (openCreator) openCreator(href);
     else {
-      // The credit has already been preserved in this tab. Other editors keep their own departure guards.
-      transferringCredit.current = true;
+      // The draft has already been preserved in this tab. Other editors keep their own departure guards.
+      transferringDraft.current = true;
       window.location.assign(href);
     }
   }
@@ -1047,8 +1053,11 @@ function RelationEditorLive({
       rank,
       qualifierIdentities: draft.qualifiers.map((snak) => qualifierIdentity(snak)),
     });
-    if (!handoff) return;
-    window.location.assign(catalogueEntries.relatedWorkCreate({ locale, token: handoff.token }).href);
+    if (!handoff) {
+      setTargetFailure('unavailable');
+      return;
+    }
+    visitCreator(catalogueEntries.relatedWorkCreate({ locale, token: handoff.token }).href);
   }
   function chooseCreatedRelatedWork() {
     const identity = createdRelatedWork;
@@ -1079,13 +1088,14 @@ function RelationEditorLive({
     };
     edit({ ...draft, value: { type: 'value', content: identity.id } });
     setCreatedRelatedWork(undefined);
+    creditSearch.current?.querySelector('input')?.focus();
     if (handoff) {
       discardRelatedWorkHandoff(handoff.token);
       onRelatedWorkHandoffConsumed?.(handoff.token);
     }
   }
   function applyEdit(next: RelationDraft) {
-    transferringCredit.current = false;
+    transferringDraft.current = false;
     targetCheck.current++;
     setTargetChecking(false);
     setTargetFailure(undefined);
@@ -1272,13 +1282,12 @@ function RelationEditorLive({
       return;
     }
     if (!editable() || !field || !address) return;
-    if (consentField)
-      consentFocus.begin(
-        event,
-        lifetime.active,
-        () => consentReview.current ?? candidateReadFailure.current,
-        () => !nativeFrozenNow.current || !!consentReview.current || !!candidateReadFailure.current,
-      );
+    consentFocus.begin(
+      event,
+      lifetime.active,
+      () => consentReview.current ?? candidateReadFailure.current,
+      () => !nativeFrozenNow.current || !!consentReview.current || !!candidateReadFailure.current,
+    );
     const generation = ++targetCheck.current;
     const revision = draftRevision.current;
     const admittedRelease = current?.descriptor?.releaseDigest;
@@ -1360,7 +1369,7 @@ function RelationEditorLive({
     const address = confirmation === 'propose' ? draftSlot() : slot;
     if (!address || (!request.current && !candidate && confirmation !== 'propose')) return;
     if (!request.current && !allows(confirmation)) return;
-    if (reviewingConsent) {
+    if (confirmation === 'propose') {
       const revision = draftRevision.current;
       consentFocus.begin(
         event,
@@ -1468,11 +1477,16 @@ function RelationEditorLive({
   const navigationState = {
     dirty,
     pending: !!request.current,
-    isCurrent: () => lifetime.active() && !transferringCredit.current,
+    isCurrent: () => lifetime.active() && !transferringDraft.current,
   };
   const departure = navigation?.(navigationState);
   // A confirmed proposal can be outside the first results page. Keep its own exact address,
   // never a different selected candidate or an unverified target from the draft.
+  const actionsUnavailable =
+    current &&
+    (!current.authority ||
+      current.authority.actions.state === 'unavailable' ||
+      current.authority.disclosure === 'unavailable');
   const consentEntry =
     proposedId &&
     consentField &&
@@ -1498,7 +1512,13 @@ function RelationEditorLive({
             {m.relation_title({}, options)}
           </h2>
           {onClose && (
-            <Button className="ui-control" ref={closeButton} variant="outline" disabled={closeLocked} onClick={requestCompositionClose}>
+            <Button
+              className="ui-control"
+              ref={closeButton}
+              variant="outline"
+              disabled={closeLocked}
+              onClick={requestCompositionClose}
+            >
               {m.work_parts_draft_close({}, options)}
             </Button>
           )}
@@ -1519,7 +1539,11 @@ function RelationEditorLive({
           <p>{m.work_parts_draft_discard_confirmation({}, options)}</p>
           {closeLocked && <p role="status">{m.work_parts_draft_discard_locked({}, options)}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" disabled={closeLocked} onClick={() => confirmCompositionClose(closeConfirmation)}>
+            <Button
+              className="ui-control"
+              disabled={closeLocked}
+              onClick={() => confirmCompositionClose(closeConfirmation)}
+            >
               {m.work_parts_draft_discard({}, options)}
             </Button>
             <Button className="ui-control" variant="outline" onClick={() => cancelCompositionClose(closeConfirmation)}>
@@ -1577,7 +1601,12 @@ function RelationEditorLive({
               >
                 {draftDecisionAction}
               </Button>
-              <Button className="ui-control" variant="outline" disabled={nativeFrozen} onClick={() => cancelDraftDecision(draftDecision)}>
+              <Button
+                className="ui-control"
+                variant="outline"
+                disabled={nativeFrozen}
+                onClick={() => cancelDraftDecision(draftDecision)}
+              >
                 {m.candidate_cancel({}, options)}
               </Button>
             </div>
@@ -1633,13 +1662,18 @@ function RelationEditorLive({
         current &&
         !concealed && (
           <>
-            {!current.authority ||
-            current.authority.actions.state === 'unavailable' ||
-            current.authority.disclosure === 'unavailable' ? (
-              <div role="status" className="space-y-2">
-                <p>{m.relation_actions_unavailable({}, options)}</p>
-              </div>
-            ) : current.authority.disclosure === 'unreadable' ? (
+            {actionsUnavailable ? (
+              !busy &&
+              !targetChecking &&
+              !failure && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role="status">{m.relation_actions_unavailable({}, options)}</p>
+                  <Button className="ui-control" variant="outline" onClick={reload}>
+                    {m.candidate_reload({}, options)}
+                  </Button>
+                </div>
+              )
+            ) : current.authority?.disclosure === 'unreadable' ? (
               <p role="status">{m.relation_participants_unreadable({}, options)}</p>
             ) : !hasOperation('propose') ? (
               <p role="status">{m.relation_actions_read_only({}, options)}</p>
@@ -1654,7 +1688,7 @@ function RelationEditorLive({
               </p>
             ) : (
               <>
-                <ContentItemFrame as="div" hidden={reviewingConsent} className="min-w-0 border-t pt-5">
+                <ContentItemFrame as="div" hidden={confirmation === 'propose'} className="min-w-0 border-t pt-5">
                   <fieldset
                     ref={draftBoundary}
                     tabIndex={-1}
@@ -1869,20 +1903,20 @@ function RelationEditorLive({
                             </div>
                           )}
                           {createdRelatedWork && draft.value.type === 'somevalue' && (
-                            <div className="space-y-2 rounded-lg bg-muted/30 p-3">
-                              <p>
-                                {createdRelatedWork.label} · {createdRelatedWork.type} ·{' '}
-                                <code className="break-all">{createdRelatedWork.id}</code>
-                              </p>
+                            <div className="flex min-w-0 flex-wrap items-center gap-2 border-s-2 ps-3">
                               <a
-                                className="inline-flex items-center underline"
-                                href={
-                                  subjectHref({ id: createdRelatedWork.id, label: createdRelatedWork.label }, locale)
-                                    .href
-                                }
+                                className="min-w-0 font-medium underline underline-offset-4 wrap-anywhere"
+                                href={subjectHref(createdRelatedWork, locale).href}
+                                target="_blank"
+                                rel="noopener noreferrer"
                               >
-                                {createdRelatedWork.label}
+                                <bdi>{createdRelatedWork.label}</bdi>
                               </a>
+                              <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
+                                <p className="break-all">
+                                  {createdRelatedWork.type} · <code>{createdRelatedWork.id}</code>
+                                </p>
+                              </ResourceDetails>
                               <Button
                                 className="ui-control"
                                 ref={chooseRelatedWork}
@@ -1969,9 +2003,12 @@ function RelationEditorLive({
                             />
                           </Field>
                         )}
-                        {draft.value.type === 'somevalue' && !artist && (
-                          <p className="text-sm">{m.relation_unresolved({}, options)}</p>
-                        )}
+                        {draft.value.type === 'somevalue' &&
+                          !artist &&
+                          !createdRelatedWork &&
+                          draft.qualifiers.some((item) => item.property.id === 'schema:sameAs') && (
+                            <p className="text-sm">{m.relation_unresolved({}, options)}</p>
+                          )}
                         <div className="space-y-3">
                           {roleFirst(draft.qualifiers).map((snak) => {
                             const identity = qualifierIdentity(snak);
@@ -2058,7 +2095,7 @@ function RelationEditorLive({
                               </div>
                             );
                           })}
-                          <details hidden={consentField && !field.qualifiers.length} open={!artist}>
+                          <details hidden={!field.qualifiers.length} open={!artist}>
                             <summary className={artist ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
                               {m.relation_credit_details({}, options)}
                             </summary>
@@ -2211,7 +2248,7 @@ function RelationEditorLive({
                     {composition && !field && <p role="status">{m.work_parts_not_admitted({}, options)}</p>}
                   </fieldset>
                 </ContentItemFrame>
-                {!reviewingConsent && slot && field && current.page && (
+                {confirmation !== 'propose' && slot && field && current.page && (
                   <section
                     ref={candidatePageBoundary}
                     tabIndex={-1}
@@ -2404,7 +2441,7 @@ function RelationEditorLive({
                                   ? m.relation_rejected({}, options)
                                   : m.relation_unreviewed({}, options)}
                         </p>
-                        {!selected && !confirmation && (
+                        {!selected && !confirmation && (allows('accept') || allows('reject') || allows('adopt')) && (
                           <>
                             {candidate.decision === 'accepted' && allows('adopt') && (
                               <Field>
@@ -2483,7 +2520,14 @@ function RelationEditorLive({
         )
       )}
       {proposed && !consentEntry && !concealed && !selected && !result && (
-        <p role="status">{m.relation_proposed({}, options)}</p>
+        <p
+          role="status"
+          tabIndex={-1}
+          ref={consentReceipt}
+          className="scroll-mt-24 font-medium focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.relation_proposed({}, options)}
+        </p>
       )}
       {proposedId && !consentEntry && !current?.page?.candidates.some((item) => item.id === proposedId) && (
         <p className="break-all text-sm">{m.work_parts_candidate({ candidate: proposedId }, options)}</p>
@@ -2498,7 +2542,7 @@ function RelationEditorLive({
           <ContentItemHeading level={2} className="font-semibold">
             {m.candidate_confirm_title({ action }, options)}
           </ContentItemHeading>
-          {reviewingConsent && current && (
+          {confirmation === 'propose' && current && field && (
             <p
               ref={consentReview}
               tabIndex={-1}
@@ -2522,7 +2566,7 @@ function RelationEditorLive({
                     : m.relation_confirm_propose({}, options)}
             </p>
           )}
-          {confirmation === 'propose' && artist && publicRead && !!currentSlot?.length && (
+          {confirmation === 'propose' && !reviewingConsent && publicRead && !!currentSlot?.length && (
             <div className="space-y-3">
               <h3 className="font-medium">{m.candidate_current({}, options)}</h3>
               {currentSlot.map((item) => (
@@ -2575,7 +2619,7 @@ function RelationEditorLive({
               disabled={busy || !!request.current}
               onClick={(event) => {
                 if (!lifetime.active() || running.current || request.current) return;
-                if (reviewingConsent) consentFocus.begin(event, lifetime.active, () => consentOpener.current);
+                if (confirmation === 'propose') consentFocus.begin(event, lifetime.active, () => consentOpener.current);
                 setConfirmation(undefined);
               }}
             >
@@ -2584,7 +2628,7 @@ function RelationEditorLive({
           </div>
         </ContentItemFrame>
       )}
-      {(current || reading.current) && !uncertain && (
+      {(current || reading.current) && !confirmation && !uncertain && (!actionsUnavailable || failure) && (
         <div className="flex flex-wrap gap-2">
           <Button className="ui-control" variant="outline" disabled={busy || targetChecking} onClick={reload}>
             {failure && reading.current ? m.statement_consent_retry_page({}, options) : m.candidate_reload({}, options)}
@@ -2658,8 +2702,7 @@ function QualifierInput({
           disabled={disabled}
           value={typeof amount === 'string' ? amount : null}
           onValueChange={(level) => {
-            if (level && levels.has(level))
-              onChange({ type: 'value', content: { amount: level, unit: '1' } });
+            if (level && levels.has(level)) onChange({ type: 'value', content: { amount: level, unit: '1' } });
           }}
         >
           <SelectTrigger id={controlId}>

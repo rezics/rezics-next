@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -22,6 +23,8 @@ import recording from '../recorded/subject.json';
 import type { FakeRoute } from '../fake-modules';
 
 export type WorkPartsScenario =
+  | 'read-only'
+  | 'actions-unavailable'
   | 'current'
   | 'partial'
   | 'empty'
@@ -45,6 +48,7 @@ const secondCandidateId = '00000000-0000-4000-8000-000000000807';
 /** Typed HTTP seam only: these fixtures exercise the same emitted definitions and native client as the page. */
 export function workPartsFixture(initialScenario: WorkPartsScenario = 'current', locale = 'en') {
   let scenario = initialScenario;
+  let actionsFailed = false;
   const noPosition = scenario === 'no-position';
   const property = noPosition ? 'schema:isPartOf' : 'wdt:P179';
   const release = bundledRelease;
@@ -212,6 +216,13 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       });
       if (scenario === 'denied') return json({ code: 'forbidden' }, 403);
       if (scenario === 'unavailable') return json({ code: 'semantic_not_ready' }, 503);
+      if (url.pathname === '/v1/viewerActions') {
+        if (scenario === 'actions-unavailable' && !actionsFailed) {
+          actionsFailed = true;
+          return json({ code: 'dependency_unavailable' }, 503);
+        }
+        return relationActions(request, body, [workPartsId, workPartId, workPartsSecondId], scenario !== 'read-only');
+      }
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${workPartsId}`) return json(anchor);
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${workPartId}`) return json(holder);
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${otherPart}`) return json(secondHolder);

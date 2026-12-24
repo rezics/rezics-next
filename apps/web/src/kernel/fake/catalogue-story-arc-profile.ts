@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import emitted from '../../../../../packages/definitions/release/rezics.json';
@@ -129,6 +130,9 @@ export function storyArcProfileFixture(scenario: StoryArcScenario = 'ready', loc
       const path = url.pathname;
       const body: unknown = request.method === 'POST' ? await request.json() : null;
       calls.push({ method: request.method, path, body, key: request.headers.get('idempotency-key') });
+      if (url.pathname === '/v1/viewerActions') {
+        return relationActions(request, body, [storyArcProfileId, storyArcSiblingId, storyArcCreatedId, work.id], scenario !== 'denied');
+      }
       if (path === '/v1/definitions/active') {
         if (scenario === 'loading') return new Promise<Response>(() => {});
         if (scenario === 'unavailable') return json({}, 503);

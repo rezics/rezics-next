@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -124,6 +125,9 @@ export function gameProfileFixture(
       const body: unknown = request.method === 'POST' ? await request.json() : null;
       const key = request.headers.get('idempotency-key');
       calls.push({ method: request.method, path, body, key, authorization: request.headers.get('authorization') });
+      if (url.pathname === '/v1/viewerActions') {
+        return relationActions(request, body, [gameId, gameCreatorId, gamePlatformId, gameWorkId], active !== 'denied');
+      }
       if (path === '/v1/definitions/active') {
         if (active === 'loading') return new Promise<Response>(() => {});
         if (active === 'unavailable') return json({ code: 'semantic_not_ready' }, 503);
