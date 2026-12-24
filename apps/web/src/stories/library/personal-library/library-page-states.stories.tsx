@@ -1,3 +1,8 @@
+import { recordedBookState } from '../../../kernel/fake/library-entry-states';
+import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
+import { subjectHref } from '../../../subject/subject-href';
+import { chooseSelectValue } from '../../support/select-option';
+import { prepareFirstLibrary } from './first-library';
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -28,6 +33,7 @@ function render(mode: Parameters<typeof setLibraryEntriesStoryMode>[0], continue
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return (
     <PageStory
+      {...(mode === 'empty' ? { previewNewTabs: true, prepareFixture: prepareFirstLibrary } : {})}
       visitor="Signed In"
       accountId={chapterReaderId}
       credentialMode="session"
@@ -48,8 +54,52 @@ export const Empty: Story = {
     await expect(main.queryByRole('heading', { name: m.home_continue_heading() })).toBeNull();
     await expect(main.getByRole('link', { name: m.library_browse() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/search`,
+      `/${getLocale()}/catalogue`,
     );
+  },
+};
+
+export const FirstSave: Story = {
+  name: 'Browse, save a work and return to Library',
+  render: () => render('empty', 0),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const main = () => within(canvas.getByRole('main'));
+    const browse = await main().findByRole('link', { name: m.library_browse() });
+    browse.focus();
+    await userEvent.keyboard('{Enter}');
+    const locale = getLocale();
+    const book = classicBooks.find((work) => work.key === 'war-and-peace')!;
+    const title = classicSummary(book.id, locale).label.value;
+    await canvas.findByRole('heading', { name: m.wikidesk_title() });
+    const href = subjectHref({ id: book.id, label: title }, locale).href;
+    const work = await waitFor(() => {
+      const link = context.canvasElement.querySelector<HTMLAnchorElement>(`main a[href="${href}"]`);
+      if (!link) throw new Error('The catalogue did not expose the selected book');
+      return link;
+    });
+    await expect(work).toHaveAttribute('target', '_blank');
+    work.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: title });
+    const trigger = await main().findByRole('combobox', { name: m.library_subject_entry() });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    await expect(trigger).toHaveTextContent(m.library_subject_add());
+    const planned = recordedBookState('planned')!;
+    await chooseSelectValue(trigger, planned);
+    const open = await main().findByRole('link', { name: m.library_history_open_library() });
+    await expect(open).toHaveAttribute('href', `/${locale}/library`);
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: m.library_heading(), level: 1 });
+    await waitFor(() => {
+      const shelf = canvas.getByRole('main');
+      expect(shelf.querySelector(`a[href="${href}"]`)).toHaveTextContent(title);
+      expect(shelf.querySelector(`a[href*="state=${planned}"]`)).toBeVisible();
+    });
+    await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
+    await expect(main().queryByRole('heading', { name: m.home_continue_heading() })).toBeNull();
   },
 };
 

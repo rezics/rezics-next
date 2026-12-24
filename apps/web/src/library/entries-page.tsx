@@ -4,7 +4,7 @@ import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHa
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Menu } from '@rezics/ui/menu';
 import { ManageRecordVisibility } from './record-links';
-import { ChevronDownIcon, CompassIcon, LockKeyholeIcon } from 'lucide-react';
+import { BookMarkedIcon, ChevronDownIcon, CompassIcon, LockKeyholeIcon } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
@@ -299,6 +299,22 @@ export function PersonalLibraryPage({
   const emptyPage = !page.readState && page.entries.length === 0;
   const windowEmpty = Boolean(effectiveCursor || page.next);
   const unfilteredStart = !prefix && !windowEmpty && !page.type && !page.state;
+  const single =
+    unfilteredStart &&
+    !page.readState &&
+    page.entries.length === 1 &&
+    summary?.page.state === 'loaded' &&
+    summary.page.summary.tabs.all.total === 1;
+  const shelfDisplay: Display =
+    single &&
+    display.layoutSource === 'application' &&
+    !display.layoutExplicit &&
+    !display.sizeExplicit &&
+    !display.columnsExplicit &&
+    presentation?.sources.size !== 'saved' &&
+    presentation?.sources.columns !== 'saved'
+      ? { ...display, layout: 'list' }
+      : display;
   const offerDiscovery = entriesAdmitted && emptyPage && unfilteredStart;
   const showFilterRecovery = emptyPage && !windowEmpty && !unfilteredStart;
   const heading = page.state
@@ -341,6 +357,18 @@ export function PersonalLibraryPage({
       ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
     </div>
+  );
+  const sortControls = (
+    <SortControls
+      compact
+      locale={locale}
+      {...(page.state ? { state: page.state } : {})}
+      display={shelfDisplay}
+      sort={sort}
+      {...(presentation ? { presentation } : {})}
+      {...(isCurrent ? { isCurrent } : {})}
+      {...typeSearch}
+    />
   );
   const filters = (
     <div
@@ -447,7 +475,7 @@ export function PersonalLibraryPage({
           {hydrated && <WishList locale={locale} compact />}
           {offerDiscovery ? null : (
             <a
-              href={`/${locale}/search`}
+              href={`/${locale}/catalogue`}
               title={m.library_browse()}
               className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
             >
@@ -488,7 +516,11 @@ export function PersonalLibraryPage({
       >
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
           <div className="flex min-w-0 flex-wrap items-baseline">
-            <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
+            <h2
+              tabIndex={-1}
+              id="tracked-entries-heading"
+              className={firstUse ? 'sr-only' : 'text-lg font-semibold tracking-tight'}
+            >
               {heading}
             </h2>
             {summary && !prefix && !page.state && !firstUse ? (
@@ -502,20 +534,11 @@ export function PersonalLibraryPage({
             >
               {m.library_column_title()} {sort.direction === 'asc' ? 'A–Z' : 'Z–A'}
             </a>
-          ) : !emptyPage ? (
-            <SortControls
-              compact
-              locale={locale}
-              {...(page.state ? { state: page.state } : {})}
-              display={display}
-              sort={sort}
-              {...(presentation ? { presentation } : {})}
-              {...(isCurrent ? { isCurrent } : {})}
-              {...typeSearch}
-            />
+          ) : !emptyPage && !single ? (
+            sortControls
           ) : null}
         </div>
-        {entriesAdmitted && (
+        {entriesAdmitted && !firstUse && (
           <ShelfTitleSearch view={firstPage} locale={locale} direction={sort.direction} isCurrent={isCurrent} />
         )}
         {page.readState ? filters : null}
@@ -560,7 +583,8 @@ export function PersonalLibraryPage({
           </div>
         ) : (
           <ShelfEntries
-            filters={filters}
+            filters={firstUse ? null : filters}
+            compactSort={single && sortControls}
             displayControls={
               page.entries.length > 0 ? (
                 <Exposure operation="library_entry.list">
@@ -569,7 +593,7 @@ export function PersonalLibraryPage({
                     {...typeSearch}
                     {...(page.state ? { state: page.state } : {})}
                     locale={locale}
-                    display={display}
+                    display={shelfDisplay}
                     {...(presentation ? { presentation } : {})}
                     {...(isCurrent ? { isCurrent } : {})}
                     tableAvailable
@@ -594,7 +618,7 @@ export function PersonalLibraryPage({
             entries={page.entries}
             {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
             locale={locale}
-            {...display}
+            {...shelfDisplay}
             empty={
               windowEmpty ? (
                 <ResultEmptyState
@@ -610,6 +634,7 @@ export function PersonalLibraryPage({
                 <EmptyState
                   headingLevel={3}
                   role="status"
+                  icon={firstUse ? <BookMarkedIcon /> : undefined}
                   title={
                     prefix
                       ? m.library_title_prefix_empty()

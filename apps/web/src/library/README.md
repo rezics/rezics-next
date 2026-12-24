@@ -19,7 +19,11 @@ always start private.
 
 On a book with hosted reading, open **Collections** to find the shelf state. Read and Continue
 use the current state and reading position without changing the shelf. Other books show the state
-selector directly. The last item in a Subject’s status menu and the matching action on a Library row open
+selector directly. Saving a status tracks the work independently of recording progress or owning a copy.
+After a confirmed quick save, keep the receipt for the current state and offer **Open Library** while the
+shelf is admitted. Returning to Library reads its own list and counts. Keep the selected audience intact.
+
+The last item in a Subject’s status menu and the matching action on a Library row open
 [`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
 page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
 A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to Library.
@@ -319,11 +323,18 @@ selection bar. Entering this mode alone selects nothing. Retained cross-page tar
 actions available. Clearing the selection also ends selection mode.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
-and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
-layout controls, and offers one Browse action plus imports admitted for their registered preview operations.
-Every successful empty page omits sorting and display controls. Without a confirmed zero, an exhausted,
-unfiltered first page describes only that page and offers Browse and admitted imports. Filtered views keep
-their clear actions. A later empty page keeps its return to the first page and any supplied continuation.
+and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
+**Browse** action alongside imports admitted for their registered preview operations. Browse opens the public
+Encyclopedia at `/{locale}/catalogue` with works to open immediately. Continue and saved chapters keep their
+independent destinations. Every successful empty page omits sorting and display controls. Without a confirmed
+zero, an exhausted, unfiltered first page describes only that page and keeps its shelf filters, Browse and
+admitted imports. Filtered views keep their clear actions. A later empty page keeps its return to the first
+page and any supplied continuation.
+
+When an unfiltered first page has exactly one work, no continuation and a matching total of one, collect
+sorting, filters, display and selection under **View options**. The application default here is a list row
+with the title, status and audience beside the cover. Keep any saved or explicit layout, size and column
+choices ahead of this default.
 Collection shortcuts have their own loading and failure feedback. Retry reads only Collections under the
 current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
 the shortcut read and summary are available.

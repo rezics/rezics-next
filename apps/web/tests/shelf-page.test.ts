@@ -417,7 +417,7 @@ test(
     const empty = await readPage('/en/library', cookie);
     expect(empty.status).toBe(200);
     expect(text(main(empty.html))).toContain(m.library_entries_page_empty());
-    expect(links(empty.html).find((link) => link.text === m.library_browse())?.href).toBe('/en/search');
+    expect(links(empty.html).find((link) => link.text === m.library_browse())?.href).toBe('/en/catalogue');
     expect(text(main(empty.html))).toContain('Tracked entries');
     expect(links(empty.html).some((link) => link.text === m.library_clear_state())).toBe(false);
     expect(main(empty.html)).not.toContain('name="orderBy"');

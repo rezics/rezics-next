@@ -843,14 +843,6 @@ function SubjectLibrarySlotView({
     if (document.activeElement === document.body)
       slotSection.current?.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')?.focus();
   }, [savedEntry, savedState]);
-  useEffect(() => {
-    if (!quick || !savedState || !savedEntry) return;
-    const timeout = window.setTimeout(() => {
-      setSavedEntry(undefined);
-      setActionResult((value) => (value === 'saved' ? undefined : value));
-    }, 3500);
-    return () => window.clearTimeout(timeout);
-  }, [quick, savedEntry, savedState]);
   const resultText =
     result === 'saved'
       ? m.library_subject_saved()
@@ -2135,10 +2127,23 @@ function SubjectLibrarySlotView({
   const feedback = (
     <>
       {savedState && (
-        <div data-slot="book-library-save-result">
+        <div
+          data-slot="book-library-save-result"
+          className="flex flex-wrap items-center justify-center gap-x-2 text-sm"
+        >
           <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
             {m.library_subject_state_saved({ state: savedState.label.text })}
           </p>
+          {quick && (
+            <Exposure operation="library_entry.list">
+              <a
+                className="ui-touch-target inline-flex items-center font-medium text-destination underline underline-offset-4"
+                href={`/${locale}/library`}
+              >
+                {m.library_history_open_library()}
+              </a>
+            </Exposure>
+          )}
         </div>
       )}
       {result === 'conflict' && (
