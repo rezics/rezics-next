@@ -6,17 +6,11 @@ import type { RenameHistory } from './rename-recovery';
 export function RenameRecoveryNotice({ history, observed = false }: { history: RenameHistory; observed?: boolean }) {
   if (history === 'none') return null;
   return (
-    <div className="min-w-0 space-y-3">
-      <Alert role="status" data-rename-history>
-        <AlertDescription>
-          {history === 'unknown' ? m.auth_rename_unknown() : m.auth_rename_acknowledged()}
-        </AlertDescription>
-      </Alert>
-      {history === 'unknown' && observed ? (
-        <Alert role="status">
-          <AlertDescription>{m.auth_rename_observation()}</AlertDescription>
-        </Alert>
-      ) : null}
-    </div>
+    <Alert role="status" tabIndex={-1} data-rename-history>
+      <AlertDescription>
+        {history === 'unknown' ? m.auth_rename_unknown() : m.auth_rename_acknowledged()}
+        {history === 'unknown' && observed ? <p>{m.auth_rename_observation()}</p> : null}
+      </AlertDescription>
+    </Alert>
   );
 }

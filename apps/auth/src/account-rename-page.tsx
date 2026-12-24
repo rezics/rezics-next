@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { Link, useBlocker, useRouter } from '@tanstack/react-router';
 import {
   useCallback,
   useEffect,
@@ -13,7 +13,7 @@ import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { AuthDepartureDialog } from './auth-departure-dialog';
-import { AuthButton as Button } from './button';
+import { authLinkClass, AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { ErrorAlert } from './alert';
 import { m } from './paraglide/messages.js';
@@ -145,6 +145,7 @@ function RenameReview({
   const retire = useRef<() => void>(() => {});
   const currentTarget = useRef<RenameTarget | null>(null);
   const reads = useRef<AbortController | null>(null);
+  const focusHistory = useRef(false);
   const reviewFocus = useRef<HTMLDivElement>(null);
   const focusAfterRead = useRef(false);
 
@@ -278,12 +279,15 @@ function RenameReview({
     void reload();
   }, [reload]);
   useLayoutEffect(() => {
-    if (inputError) input.current?.focus();
+    if (focusHistory.current && !pending) {
+      focusHistory.current = false;
+      (reviewFocus.current?.querySelector<HTMLElement>('[data-rename-history]') ?? reviewFocus.current)?.focus();
+    } else if (inputError) input.current?.focus();
     else if (message || current?.kind === 'unavailable' || current?.kind === 'refused')
       (alert.current ?? reviewFocus.current)?.focus();
     else if (current?.kind === 'signed-out' || current?.kind === 'management-auth-required')
       reviewFocus.current?.focus();
-  }, [inputError, message, current?.kind]);
+  }, [inputError, message, current?.kind, pending]);
   useLayoutEffect(() => {
     if (blocker?.status === 'blocked')
       departureDialog.current?.querySelector<HTMLButtonElement>('[data-stay]')?.focus();
@@ -371,7 +375,8 @@ function RenameReview({
       } else {
         if (result.current) receiveCurrent(result.current, selected);
         if (selected.submitted) remember(selected.acknowledged ? 'acknowledged' : 'unknown');
-        setMessage(result.kind === 'unknown' ? m.auth_rename_unknown() : m.auth_rename_unavailable());
+        if (result.kind === 'unknown' && selected.submitted) focusHistory.current = true;
+        else setMessage(result.kind === 'unknown' ? m.auth_rename_unknown() : m.auth_rename_unavailable());
       }
     } catch {
       if (isCurrent()) {
@@ -379,7 +384,8 @@ function RenameReview({
         if (!permitsCommand(selected)) return;
         setLocked(selected.submitted);
         if (selected.submitted) remember(selected.acknowledged ? 'acknowledged' : 'unknown');
-        setMessage(selected.submitted ? m.auth_rename_unknown() : m.auth_rename_unavailable());
+        if (selected.submitted) focusHistory.current = true;
+        else setMessage(m.auth_rename_unavailable());
       }
     } finally {
       if (isCurrent()) {
@@ -425,6 +431,8 @@ function RenameReview({
   }
 
   const candidate = normalizeSignupHandle(handle);
+  const unchanged = !locked && current?.kind === 'ready' && candidate !== null && candidate === current.target.handle;
+  const fieldError = unchanged ? m.auth_rename_unchanged() : inputError;
   const hasChangedInput =
     handle.trim().length > 0 &&
     (candidate === null || candidate !== (current?.kind === 'ready' ? current.target.handle : null));
@@ -455,7 +463,7 @@ function RenameReview({
 
   if (renamed)
     return (
-      <AuthPage returnToSecurity heading={m.auth_rename_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={false} heading={m.auth_rename_heading()}>
         <Alert role="status">
           <AlertDescription>{m.auth_rename_success({ handle: renamed })}</AlertDescription>
         </Alert>
@@ -463,11 +471,7 @@ function RenameReview({
     );
   return (
     <>
-      <AuthPage returnToSecurity heading={m.auth_rename_heading()}>
-        <div className="auth-account-operation-copy">
-          <p>{m.auth_rename_description()}</p>
-          <p>{m.auth_rename_forwarding()}</p>
-        </div>
+      <AuthPage returnToSecurity showLeaveNotice={false} heading={m.auth_rename_heading()}>
         <div className="mt-6 grid gap-4" ref={reviewFocus} tabIndex={-1} aria-label={m.auth_rename_heading()}>
           <RenameRecoveryNotice history={outcome} observed={current?.kind === 'ready'} />
           {pending ? <p role="status">{m.auth_inventory_loading()}</p> : null}
@@ -519,11 +523,18 @@ function RenameReview({
               noValidate
               onSubmit={submit}
             >
-              <div className="grid gap-1 rounded-xl bg-muted/50 p-4 text-sm">
-                <p>{m.auth_rename_current({ handle: current.target.handle ?? m.auth_rename_no_handle() })}</p>
-                <p>{m.auth_rename_actor({ accountId: current.target.accountId })}</p>
+              {!locked ? <p>{m.auth_rename_description()}</p> : null}
+              <div className="grid gap-1 wrap-anywhere">
+                <p className="font-semibold">
+                  {m.auth_rename_current({
+                    handle: current.target.handle ? `@${current.target.handle}` : m.auth_rename_no_handle(),
+                  })}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {m.auth_rename_actor({ accountId: current.target.accountId })}
+                </p>
               </div>
-              {managementReturned ? (
+              {managementReturned && !returned ? (
                 <Alert role="status">
                   <AlertDescription>{m.auth_rename_management_returned()}</AlertDescription>
                 </Alert>
@@ -533,11 +544,13 @@ function RenameReview({
                   <AlertDescription>{m.auth_rename_reconfirm()}</AlertDescription>
                 </Alert>
               ) : null}
-              <Field data-invalid={Boolean(inputError)}>
+              <Field data-invalid={Boolean(fieldError)}>
                 <FieldLabel htmlFor="rename-handle">{m.auth_rename_handle()}</FieldLabel>
-                <p id="rename-handle-help" className="text-sm text-muted-foreground">
-                  {m.auth_organization_handle_invalid()}
-                </p>
+                {!locked ? (
+                  <p id="rename-handle-help" className="text-sm text-muted-foreground">
+                    {m.auth_organization_handle_invalid()}
+                  </p>
+                ) : null}
                 <Input
                   ref={input}
                   id="rename-handle"
@@ -546,8 +559,10 @@ function RenameReview({
                   spellCheck={false}
                   value={handle}
                   disabled={pending || locked || outcome === 'unknown'}
-                  aria-invalid={Boolean(inputError)}
-                  aria-describedby={inputError ? 'rename-handle-help rename-handle-error' : 'rename-handle-help'}
+                  aria-invalid={Boolean(fieldError)}
+                  aria-describedby={
+                    locked ? undefined : fieldError ? 'rename-handle-help rename-handle-error' : 'rename-handle-help'
+                  }
                   onChange={(event) => {
                     if (!permitsCommand() || attempt.current?.submitted || outcome === 'unknown') return;
                     setHandle(event.target.value);
@@ -559,11 +574,15 @@ function RenameReview({
                     retainedCommand.current = null;
                   }}
                 />
-                {inputError ? <FieldError id="rename-handle-error">{inputError}</FieldError> : null}
+                {fieldError ? <FieldError id="rename-handle-error">{fieldError}</FieldError> : null}
               </Field>
-              {candidate ? (
+              {current.target.handle ? <p>{m.auth_rename_forwarding()}</p> : null}
+              {candidate && !unchanged ? (
                 <Field>
-                  <FieldLabel className="items-start gap-3" htmlFor="rename-confirm">
+                  <FieldLabel
+                    className="items-start gap-3 rounded-xl bg-muted/50 p-4 wrap-anywhere"
+                    htmlFor="rename-confirm"
+                  >
                     <input
                       id="rename-confirm"
                       type="checkbox"
@@ -571,7 +590,7 @@ function RenameReview({
                       disabled={pending}
                       onChange={(event) => setConfirmed(event.target.checked)}
                     />
-                    {m.auth_rename_confirm({ handle: candidate })}
+                    <span>{m.auth_rename_confirm({ handle: candidate })}</span>
                   </FieldLabel>
                 </Field>
               ) : null}
@@ -580,18 +599,29 @@ function RenameReview({
                   {message}
                 </ErrorAlert>
               ) : null}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={pending || !confirmed || !candidate}
-                aria-busy={pending}
-              >
-                {locked ? m.auth_rename_retry() : m.auth_rename_submit()}
-              </Button>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {departure ? (
+                  <Link to="/security" preload={false} className={authLinkClass()}>
+                    {m.auth_account_operation_return()}
+                  </Link>
+                ) : (
+                  <a href="/security" className={authLinkClass()}>
+                    {m.auth_account_operation_return()}
+                  </a>
+                )}
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={pending || !confirmed || !candidate}
+                  aria-busy={pending}
+                >
+                  {locked ? m.auth_rename_retry() : m.auth_rename_submit()}
+                </Button>
+              </div>
             </form>
           )}
           <Button
-            variant="outline"
+            variant={current?.kind === 'unavailable' ? 'default' : 'ghost'}
             type="button"
             disabled={pending}
             aria-busy={pending}
@@ -626,7 +656,7 @@ function RenameReview({
         finalFocus={() => {
           if (focusAfterStay.current) {
             focusAfterStay.current = false;
-            (input.current ?? reviewFocus.current)?.focus();
+            (input.current && !input.current.disabled ? input.current : reviewFocus.current)?.focus();
             return false;
           }
         }}

@@ -36,6 +36,11 @@ test('Security composes independent ownership/consent data and retires both at t
   expect(text()).toContain('exact-owner-id');
   expect(text()).toContain('Connected only');
   expect(text()).toContain(m.auth_inventory_preflight());
+  expect(text()).not.toContain(m.auth_owned_description());
+  expect(host.querySelector('a[href="/security#applications"]')?.textContent).toBe(
+    m.auth_account_delete_applications(),
+  );
+  expect(host.querySelector('a[href="/security#connections"]')?.textContent).toBe(m.auth_account_delete_connections());
   await click(m.auth_owned_close());
   expect(calls).toEqual(['clients', 'consents']);
   await tick(() => life.abort());
