@@ -43,6 +43,7 @@ export type ShelfQuery = {
   limit: number;
   cursor?: string;
   /** Internal native binding, resolved only after currentness admission. */
+  titlePrefix?: string;
   titleGeneration?: string;
 };
 
@@ -56,6 +57,7 @@ export function normalizeShelfQuery(
   query: Pick<ShelfQuery, 'orderBy'> & Partial<Omit<ShelfQuery, 'orderBy'>>,
 ): ShelfQuery {
   return {
+    ...(query.titlePrefix === undefined ? {} : { titlePrefix: query.titlePrefix }),
     state: query.state ?? null,
     typeId: query.typeId ?? null,
     orderBy: query.orderBy,

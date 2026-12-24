@@ -1331,6 +1331,12 @@ The consumption diary remains independent.
 
 ## Personal shelf ordering
 
+The private header searches tracked entries by the beginning of the prepared title in the current language.
+Keep state, Type, display and direction. Submit starts the first title-ordered window. During a lookup, the sort control
+reverses title order. Clearing resumes normal shelf defaults within those filters. Browser Back retains the private
+address. Keep terms out of global search, saved rules and sign-in or account-switch destinations. Label assignment
+and asset views have independent populations. See the [prefix contract](../services/kernel/src/library/shelf-contract.md#native-title-order).
+
 The personal shelf reads one native FULL page of twenty entries. Priority and localized title orders use the native
 sort and opaque continuation; Web preserves the returned row order and never derives title keys from displayed labels.
 Title reads and preparation use the same native Accept-Language selection. Preparing title order exposes one explicit

@@ -18,6 +18,7 @@ import { loadLibraryNavigation, type LibraryNavigationRead } from './pins-read';
 import { shelfAddressIssues, shelfSort, validateShelfSearch, type ShelfSearch, type ShelfSort } from './shelf-params';
 
 export type PersonalLibraryAddress = ShelfSort & {
+  titlePrefix?: string;
   type: string | null;
   state: string | null;
   cursor: string | null;
@@ -26,6 +27,7 @@ export type PersonalLibraryAddress = ShelfSort & {
 export function personalLibraryAddress(input: ShelfSearch, locale: string): PersonalLibraryAddress {
   const search = validateShelfSearch(input as Record<string, unknown>);
   return {
+    ...(search.titlePrefix ? { titlePrefix: search.titlePrefix } : {}),
     type: search.type ?? null,
     state: search.state ?? null,
     cursor: search.cursor ?? null,
@@ -35,6 +37,7 @@ export function personalLibraryAddress(input: ShelfSearch, locale: string): Pers
 }
 export function samePersonalLibraryAddress(a: PersonalLibraryAddress, b: PersonalLibraryAddress): boolean {
   return (
+    a.titlePrefix === b.titlePrefix &&
     a.type === b.type &&
     a.state === b.state &&
     a.cursor === b.cursor &&
@@ -205,7 +208,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
     )
       return null;
     const search = validateShelfSearch(input.search);
-    const addressFields = ['type', 'state', 'cursor', 'orderBy', 'direction'] as const;
+    const addressFields = ['titlePrefix', 'type', 'state', 'cursor', 'orderBy', 'direction'] as const;
     const allowedFields: readonly string[] = [...addressFields, 'layout', 'size', 'columns'];
     if (
       Object.keys(input.search).some((field) => !allowedFields.includes(field)) ||
@@ -233,6 +236,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
         PERSONAL_SHELF_PAGE_LIMIT,
         { orderBy, direction },
         type ?? undefined,
+        requested.titlePrefix,
       );
       const current = prepared(request);
       if (!current || current.subject !== origin.subject || current.credential !== origin.credential) return null;

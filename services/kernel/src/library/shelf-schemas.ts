@@ -25,6 +25,7 @@ export function shelfListQuerySchema() {
         ...viewQuery,
         ...shelfPageQuery,
         state: t.Optional(text),
+        titlePrefix: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
         orderBy: t.Enum(SHELF_ORDERS),
         direction: t.Optional(t.Enum(SHELF_DIRECTIONS)),
         type: t.Optional(text),

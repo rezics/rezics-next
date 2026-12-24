@@ -126,7 +126,13 @@ export function DisplayControls({
     ...(label ? { label } : {}),
   };
   const labelSearch = label ? { label } : {};
-  const restoreHref = shelfHref(locale, { ...(label ? labelSearch : typeSearch), ...(state ? { state } : {}) });
+  const restoreHref = shelfHref(locale, {
+    ...(stateSearch.titlePrefix
+      ? { titlePrefix: stateSearch.titlePrefix, orderBy: 'title', direction: stateSearch.direction ?? 'desc' }
+      : {}),
+    ...(label ? labelSearch : typeSearch),
+    ...(state ? { state } : {}),
+  });
   const choice = (patch: Partial<ShelfPresentationIntent>, clearCursor = false): ShelfPresentationIntent => {
     const next = presentation ? shelfIntentWith(presentation, patch, { clearCursor }) : { ...stateSearch, ...patch };
     if (clearCursor) delete next.cursor;

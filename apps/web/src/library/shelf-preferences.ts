@@ -208,6 +208,7 @@ export function replaceShelfAddress(
 ): Record<string, unknown> {
   const result = { ...previous };
   const addressKeys = [
+    'titlePrefix',
     'type',
     'state',
     'label',

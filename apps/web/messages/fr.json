@@ -9516,6 +9516,8 @@
   "library_team_terms": "Conditions d’utilisation",
   "library_team_title": "Ressources personnelles et de l’organisation",
   "library_title_order_preparing": "Le tri par titre est en préparation.",
+  "library_title_prefix": "Le titre commence par",
+  "library_title_prefix_empty": "Aucun titre correspondant",
   "library_title_prepare_next": "Continuer la préparation",
   "library_title_prepare_progress": "{prepared} entrées préparées.",
   "library_title_prepare_retry": "Réessayer cette étape",

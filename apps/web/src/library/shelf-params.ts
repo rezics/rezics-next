@@ -60,7 +60,13 @@ const defaultSize: ShelfSize = 'm';
 const routeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$(?![\s\S])/i;
 export const SHELF_CURSOR_MAX_LENGTH = 2048;
 
-export type ShelfAddressField = 'type' | 'state' | 'label' | 'cursor';
+export const shelfPrefixLimit = 128;
+
+function validPrefix(raw: unknown): raw is string {
+  return typeof raw === 'string' && raw.length <= shelfPrefixLimit && !!raw.trim() && !/[\p{Cc}\p{Cs}]/u.test(raw);
+}
+
+export type ShelfAddressField = 'titlePrefix' | 'type' | 'state' | 'label' | 'cursor';
 
 export function shelfCursor(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 && value.length <= SHELF_CURSOR_MAX_LENGTH ? value : undefined;
@@ -71,6 +77,12 @@ export function shelfAddressIssues(search: Record<string, unknown>): ShelfAddres
   const issues: ShelfAddressField[] = [];
   const supplied = (field: ShelfAddressField) =>
     search[field] !== undefined && search[field] !== null && search[field] !== '';
+  if (
+    search.titlePrefix !== undefined &&
+    search.titlePrefix !== '' &&
+    (!validPrefix(search.titlePrefix) || search.orderBy !== 'title' || supplied('label') || supplied('assets'))
+  )
+    issues.push('titlePrefix');
   if (supplied('type') && !libraryShelfType(search.type)) issues.push('type');
   if (supplied('state') && !libraryEntryStateWrite(typeof search.state === 'string' ? search.state : undefined))
     issues.push('state');
@@ -80,6 +92,7 @@ export function shelfAddressIssues(search: Record<string, unknown>): ShelfAddres
 }
 
 const shelfAddressKeys = [
+  'titlePrefix',
   'type',
   'state',
   'label',
@@ -99,7 +112,7 @@ export function shelfAddressCorrectionHref(
 ): string {
   const params = new URLSearchParams();
   for (const key of shelfAddressKeys) {
-    if (key === clear) continue;
+    if (key === clear || (clear === 'titlePrefix' && key === 'cursor')) continue;
     const value = search[key];
     if (typeof value === 'string') params.set(key, value);
   }
@@ -109,6 +122,7 @@ export function shelfAddressCorrectionHref(
 
 /** What the shelf's address says. A value that is not one of the documented ones is absent. */
 export type ShelfSearch = {
+  titlePrefix?: string;
   type?: string;
   state?: LibraryEntryStateWrite;
   orderBy?: ShelfSort['orderBy'];
@@ -144,6 +158,9 @@ export function validateShelfSearch(search: Record<string, unknown>): ShelfSearc
   return {
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
+    ...(!label && orderBy === 'title' && validPrefix(search.titlePrefix)
+      ? { titlePrefix: search.titlePrefix.trim() }
+      : {}),
     ...(!label && orderBy ? { orderBy } : {}),
     ...(!label && direction ? { direction } : {}),
     ...(layout ? { layout } : {}),
@@ -195,6 +212,7 @@ export function shelfHref(
   if (type) params.set('type', type);
   if (view.label) params.set('label', view.label);
   if (view.state) params.set('state', view.state);
+  if (!view.label && view.titlePrefix) params.set('titlePrefix', view.titlePrefix);
   if (!view.label && view.orderBy) params.set('orderBy', view.orderBy);
   if (!view.label && view.direction) params.set('direction', view.direction);
   if (view.layout && (view.layout !== defaultLayout || view.layoutExplicit)) params.set('layout', view.layout);

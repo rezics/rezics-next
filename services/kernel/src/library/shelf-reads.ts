@@ -1,3 +1,4 @@
+import { shelfTitlePrefix } from './shelf-title-key.ts';
 import { sameLibraryProfilePin } from './profile-pin.ts';
 import { presentProgressDiscovery, PROGRESS_DISCOVERY_BATCH } from './progress-discovery-presentation.ts';
 import { createHash } from 'node:crypto';
@@ -319,7 +320,19 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
   return {
     async listShelf(actor, raw, progressWindow = {}) {
       const account = owner(actor, true);
-      const value = input(raw, ['state', 'type', 'orderBy', 'direction', 'limit', 'cursor', 'languages']);
+      const value = input(raw, [
+        'state',
+        'type',
+        'orderBy',
+        'direction',
+        'limit',
+        'cursor',
+        'languages',
+        'titlePrefix',
+      ]);
+      const titlePrefix = shelfTitlePrefix(value.titlePrefix);
+      if (value.titlePrefix !== undefined && (!titlePrefix || value.orderBy !== 'title'))
+        throw new ProblemError('invalid_argument');
       if (
         !SHELF_ORDERS.includes(value.orderBy as ShelfOrder) ||
         (value.direction !== undefined && !SHELF_DIRECTIONS.includes(value.direction as 'asc' | 'desc')) ||
@@ -353,6 +366,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
             ...selected,
             state: (value.state as string | undefined) ?? null,
             typeId,
+            ...(titlePrefix ? { titlePrefix } : {}),
             orderBy: value.orderBy as ShelfOrder,
             direction: (value.direction as 'asc' | 'desc' | undefined) ?? 'desc',
           });
@@ -385,7 +399,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
               typeof keys[1] !== 'string' ||
               routeOf(keys[1]) === null ||
               !(query.orderBy === 'title'
-                ? validShelfTitleSeek(keys[0])
+                ? validShelfTitleSeek(keys[0]) && (!titlePrefix || keys[0] !== 'm:')
                 : query.orderBy === 'personalScore'
                   ? validShelfScoreKey(keys[0])
                   : query.orderBy === 'priority'

@@ -81,15 +81,18 @@ export function PersonalLibraryCurrent({
   browser.current = hydrated;
   const subject = hydrated ? value.subject : initial.sessionSubject;
   const admitted = !search.label;
-  const { type, state, orderBy, direction } = address;
+  const { titlePrefix, type, state, orderBy, direction } = address;
   const labelSelectionScope = value.labelSelectionScope;
   const labelSelection = useMemo(
     () =>
-      createShelfLabelSelection({ type, state, orderBy, direction, locale }, () => {
-        const actual = observation.read();
-        return actual.labelSelectionScope === labelSelectionScope && actual.subject === subject;
-      }),
-    [direction, labelSelectionScope, locale, observation, orderBy, state, subject, type],
+      createShelfLabelSelection(
+        { ...(titlePrefix ? { titlePrefix } : {}), type, state, orderBy, direction, locale },
+        () => {
+          const actual = observation.read();
+          return actual.labelSelectionScope === labelSelectionScope && actual.subject === subject;
+        },
+      ),
+    [titlePrefix, direction, labelSelectionScope, locale, observation, orderBy, state, subject, type],
   );
   const retainsLabelSelection =
     hydrated &&
@@ -165,6 +168,12 @@ export function PersonalLibraryCurrent({
   }, [mountedOrigin]);
   const [lease, setLease] = useState(() => ({ key, value: shelfMutationLease() }));
   if (lease.key !== key) setLease({ key, value: shelfMutationLease() });
+  if (subject && titlePrefix && initial.sessionSubject !== subject)
+    return (
+      <a className="ui-control underline" href={`/${locale}/library`}>
+        {m.library_heading()}
+      </a>
+    );
   if (!subject || !admitted || (hydrated && !observation.at(address)))
     return (
       <p role="status">
@@ -440,6 +449,7 @@ function PersonalLibraryRead({
       if (!currentRead()) return { state: 'unavailable' } as const;
       const result = await readPersonalLibraryContinue({
         data: {
+          ...(address.titlePrefix ? { titlePrefix: address.titlePrefix } : {}),
           type: address.type ?? undefined,
           state: address.state ?? undefined,
           cursor: address.cursor ?? undefined,

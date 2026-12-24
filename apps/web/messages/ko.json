@@ -9516,6 +9516,8 @@
   "library_team_terms": "이용 약관",
   "library_team_title": "개인 및 조직 에셋",
   "library_title_order_preparing": "제목순을 준비하는 중입니다.",
+  "library_title_prefix": "제목 시작 부분 검색",
+  "library_title_prefix_empty": "일치하는 제목이 없습니다",
   "library_title_prepare_next": "준비 계속",
   "library_title_prepare_progress": "{prepared}개 항목을 준비했습니다.",
   "library_title_prepare_retry": "이 단계 다시 시도",

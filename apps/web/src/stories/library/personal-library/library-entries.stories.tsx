@@ -610,7 +610,6 @@ export const MemberLargePaging: Story = {
     await MemberLarge.play!(context);
     const { canvasElement } = context;
     const canvas = within(canvasElement);
-    const heading = canvas.getByRole('heading', { name: m.library_tracked_entries() });
     const move = async (name: string) => {
       await waitFor(() => expect(canvas.getByRole('link', { name })).toHaveAttribute('aria-disabled', 'false'));
       canvas.getByRole('link', { name }).focus();
@@ -620,7 +619,7 @@ export const MemberLargePaging: Story = {
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(15) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
-    await waitFor(() => expect(heading).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_tracked_entries() })).toHaveFocus());
     await move(m.library_window_previous());
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
@@ -708,10 +707,23 @@ export const MemberLabel: Story = {
   ),
 };
 
+export const RestartTitleLookup: Story = {
+  name: 'Owner, resume a title search after a page expires',
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titlePrefix=the&cursor=expired&layout=list"
+    />
+  ),
+};
+
 export const MemberPreparing: Story = {
-  name: 'Owner, source-local title preparation',
+  name: 'Owner, prepare titles for a private prefix',
   beforeEach: () => memberShelf('preparing'),
-  render: () => <PageStory visitor="Signed In" path="/library?orderBy=title&direction=asc&layout=list" />,
+  render: () => (
+    <PageStory visitor="Signed In" path="/library?orderBy=title&direction=asc&layout=list&titlePrefix=The" />
+  ),
 };
 
 export const MemberUnavailable: Story = {

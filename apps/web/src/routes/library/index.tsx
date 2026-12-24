@@ -82,7 +82,7 @@ const readLabelShelf = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/library/')({
-  staticData: { readingWindowSearch: /^(layout|columns|size)$/ },
+  staticData: { readingWindowSearch: /^(cursor|layout|columns|size)$/ },
   server: {
     handlers: {
       POST: async ({ request }) => {
@@ -144,7 +144,7 @@ export const Route = createFileRoute('/library/')({
   // there; reading through the validator again keeps only the documented values.
   // Columns, layout and size are display state; native reads and keysets depend only on the source below.
   loaderDeps: ({ search }) => {
-    const { state, cursor, label, orderBy, direction, type } = validateShelfSearch(search);
+    const { state, cursor, label, titlePrefix, orderBy, direction, type } = validateShelfSearch(search);
     const undoRevision = labelUndoRevisionParam(search.undoRevision);
     const assets = search.assets === 1;
     const addressIssues = shelfAddressIssues(search);
@@ -156,6 +156,7 @@ export const Route = createFileRoute('/library/')({
     return {
       assets,
       addressIssues,
+      titlePrefix,
       state,
       type,
       cursor,
@@ -194,6 +195,7 @@ export const Route = createFileRoute('/library/')({
         return { ...page, shelfSnapshot };
       }
       const requested = {
+        ...(deps.titlePrefix ? { titlePrefix: deps.titlePrefix } : {}),
         ...(deps.state ? { state: deps.state } : {}),
         ...(deps.type ? { type: deps.type } : {}),
         ...(deps.cursor ? { cursor: deps.cursor } : {}),
@@ -204,6 +206,7 @@ export const Route = createFileRoute('/library/')({
       const resolved = resolveShelfPresentation(requested, shelfSnapshot.shelf ?? undefined);
       const page = await readPersonalLibraryCurrent({
         data: {
+          ...(resolved.search.titlePrefix ? { titlePrefix: resolved.search.titlePrefix } : {}),
           orderBy: resolved.search.orderBy,
           direction: resolved.search.direction,
           ...(resolved.search.state ? { state: resolved.search.state } : {}),

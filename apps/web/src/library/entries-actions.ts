@@ -73,13 +73,18 @@ async function nameRestoreResult(result: LibraryRestoreResult): Promise<LibraryR
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function validateRead(input: unknown): Pick<ShelfSearch, 'type' | 'state' | 'cursor' | 'orderBy' | 'direction'> {
+function validateRead(
+  input: unknown,
+): Pick<ShelfSearch, 'titlePrefix' | 'type' | 'state' | 'cursor' | 'orderBy' | 'direction'> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
-  const { type, state, cursor, orderBy, direction } = validateShelfSearch(input as Record<string, unknown>);
+  const { titlePrefix, type, state, cursor, orderBy, direction } = validateShelfSearch(
+    input as Record<string, unknown>,
+  );
   return {
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
     ...(cursor ? { cursor } : {}),
+    ...(titlePrefix ? { titlePrefix } : {}),
     ...(orderBy ? { orderBy } : {}),
     ...(direction ? { direction } : {}),
   };
