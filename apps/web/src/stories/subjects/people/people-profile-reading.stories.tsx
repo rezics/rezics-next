@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { toggleSubjectDisclosure } from '../open-view';
 import { m } from '../../../paraglide/messages.js';
 import { PeopleReadingPage } from './people-reading-page';
@@ -50,4 +50,33 @@ export const SparseFacts: Story = { name: 'Limited information', args: { state: 
 export const IndependentRelationFailure: Story = {
   name: 'Related works unavailable',
   args: { state: 'relation-failure' },
+};
+
+export const NameReturn: Story = {
+  name: 'Find a Japanese spelling and return from Sources',
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const title = await page.findByRole('heading', { name: m.person_reader_title() });
+    const profile = title.closest<HTMLElement>('[data-slot="person-reader"]')!;
+    const panel = profile.querySelector<HTMLElement>('#supplied-names')!;
+    await toggleSubjectDisclosure(panel.querySelector('summary')!, true);
+    const input = within(panel).getByRole('searchbox', { name: m.people_names_filter() });
+    await userEvent.type(input, '佐藤ミラ');
+    const spelling = await within(panel).findByText('佐藤ミラ', { selector: '[data-supplied-name]' });
+    const copy = spelling.closest('li')!.querySelector('button')!;
+    copy.focus();
+    await expect(copy).toHaveFocus();
+    const sources = within(panel).getByRole('link', { name: m.work_names_sources() });
+    sources.focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await page.findByRole('link', { name: m.subject_synopsis_return() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      const returned = canvasElement.querySelector<HTMLElement>('#supplied-names')!;
+      expect(returned.querySelector('input')).toHaveValue('佐藤ミラ');
+      expect(returned.querySelector('[data-name-language="ja"] li button')).toHaveFocus();
+      expect(canvasElement.querySelector('[data-slot="people-profile-details"]')).not.toHaveAttribute('open');
+    });
+  },
 };

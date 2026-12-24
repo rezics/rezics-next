@@ -45,18 +45,10 @@ const Context = createContext<Facts | null>(null);
 const unavailable: ValueRead = { kind: 'unavailable' };
 export const useFactVisit = () => useContext(Context);
 
-export function ProfileFactDetails({
-  children,
-  reveal,
-  locale,
-}: {
-  children: ReactNode;
-  reveal?: string | undefined;
-  locale: string;
-}) {
+export function ProfileFactDetails({ children, locale }: { children: ReactNode; locale: string }) {
   const visit = useFactVisit();
   return (
-    <ProfileDetails locale={locale} reveal={reveal} onOpenChange={visit?.setSources}>
+    <ProfileDetails locale={locale} onOpenChange={visit?.setSources}>
       {children}
     </ProfileDetails>
   );

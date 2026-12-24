@@ -97,15 +97,23 @@ test('current release ancestry is required; failed advice, refusal and retired c
         adviceLoader: loader,
       });
     await draw(visit(A));
+    expect(calls).toBe(0);
+    await act(async () => {
+      const details = host.querySelector('details')!;
+      details.open = true;
+      details.dispatchEvent(new window.Event('toggle'));
+    });
     expect(calls).toBe(1);
-    expect(host.textContent).toContain('advice is unavailable');
+    expect(host.textContent).toContain(m.people_names_advice_unavailable({}, { locale: 'en' }));
     expect(host.textContent).toContain('海の物語');
     fail = false;
     await act(async () =>
-      [...host.querySelectorAll('button')].find((n) => n.textContent === 'Retry Terms advice')!.click(),
+      [...host.querySelectorAll('button')]
+        .find((n) => n.textContent === m.people_names_retry({}, { locale: 'en' }))!
+        .click(),
     );
     expect(calls).toBe(2);
-    expect(host.textContent).toContain('does not allow');
+    expect(host.textContent).toContain(m.people_names_advice_denied({}, { locale: 'en' }));
     expect(host.textContent).toContain('海の物語');
     let finish!: () => void;
     Object.defineProperty(navigator, 'clipboard', {

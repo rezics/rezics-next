@@ -172,6 +172,31 @@ async function namesReturnTarget(
   return { target: anchor ?? host?.querySelector<HTMLElement>('summary'), changed: false };
 }
 
+/** Delayed sections above the names can move the restored row offscreen after it receives focus. */
+function keepReturnedNameVisible(target: HTMLElement, current: () => boolean) {
+  if (typeof IntersectionObserver === 'undefined' || target !== document.activeElement) return;
+  // Leave room for the sticky Subject tabs and phone navigation above and below the reading area.
+  const inset = Math.round(window.innerHeight * 0.15);
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!active || !current() || !target.isConnected || document.activeElement !== target) return cancel();
+      if (entry && entry.intersectionRatio < 1 && entry.boundingClientRect.height)
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    },
+    { rootMargin: `-${inset}px 0px`, threshold: 1 },
+  );
+  let active = true;
+  const events = ['keydown', 'pointerdown', 'wheel', 'touchstart', 'focusin'] as const;
+  function cancel() {
+    active = false;
+    observer.disconnect();
+    for (const event of events) document.removeEventListener(event, cancel, true);
+  }
+  for (const event of events) document.addEventListener(event, cancel, { capture: true, passive: true });
+  observer.observe(target);
+  return cancel;
+}
+
 export function NamesHandoff({
   binding,
   returnHref,
@@ -251,6 +276,7 @@ export function NamesHandoff({
   useLayoutEffect(() => {
     if (restored.status === 'none' || !current()) return;
     let active = true;
+    let release: (() => void) | undefined;
     const visitorFocused = () =>
       document.activeElement?.isConnected &&
       document.activeElement !== document.body &&
@@ -268,13 +294,16 @@ export function NamesHandoff({
       // Hashing may outlive this source, session, visit, target or the visitor's open disclosure.
       if (!canRestore()) return;
       if (changed) setRestored((value) => ({ ...value, focus: 'section', status: 'changed' }));
-      visibleNamesFocus(target)?.focus();
+      const control = visibleNamesFocus(target);
+      if (!control) return;
+      control.focus();
+      release = keepReturnedNameVisible(control, current);
     };
-    // A descendant observes this admission in layout and updates its enclosing disclosure.
-    // Let that reveal commit before orienting; passive effects can run before the update commits.
+    // Allow the restored disclosure to commit before orienting to a connected control.
     queueMicrotask(() => void restoreFocus());
     return () => {
       active = false;
+      release?.();
     };
   }, [restored, names]);
   return (
@@ -288,7 +317,10 @@ export function NamesHandoff({
           : event.target.closest('[data-names-terms]')
             ? 'terms'
             : undefined;
-        const name = nameTargets.current.get(event.target as HTMLElement);
+        // Manual clipboard recovery is another way to use the same exact spelling.
+        const field = event.target as HTMLElement;
+        const copy = field.matches('[data-manual-spelling]') ? field.closest('li')?.querySelector('button') : field;
+        const name = copy && nameTargets.current.get(copy);
         if (name) lastName.current = name;
         else if (!(event.target instanceof Element && event.target.closest('[data-names-terms], [data-names-sources]')))
           lastName.current = undefined;
@@ -373,11 +405,7 @@ export function NamesTermsReturn({ id, locale, via }: { id: string; locale: stri
   return (
     <div className="mx-auto w-full max-w-4xl px-6 pt-4">
       <NamesReturnAnchor
-        className={cn(
-          buttonVariants({ variant: 'link' }),
-          'ui-control justify-start text-start',
-          'underline',
-        )}
+        className={cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline')}
         href={safe}
         locale={locale}
       >
