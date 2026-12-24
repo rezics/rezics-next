@@ -38,11 +38,11 @@ export function reviewIndex(root: string) {
     const status = !notes
       ? 'Awaiting journal'
       : !finding
-        ? 'Awaiting review'
-        : finding.journal !== snapshot(journal)
-          ? 'Journal changed'
-          : finding.action === 'revisit'
-            ? 'Revisit'
+        ? 'Journal'
+        : finding.action === 'revisit'
+          ? 'Revisit'
+          : finding.journal !== snapshot(journal)
+            ? 'Journal changed'
             : 'Observed';
     const links = ['[' + name + '](' + name + '/' + (notes ? 'task.md' : 'dispatch.md') + ')'];
     if (localFile(join(directory, 'review.html'))) links.push('[Compare](' + name + '/review.html#blind)');
@@ -59,12 +59,12 @@ export function reviewIndex(root: string) {
   const header = [
     '# Interface reviews',
     '',
-    'Changed journals need another reading. Findings refer to the recorded revision. Observed describes only the interaction or evidence named in that row. Release qualification is separate.',
+    'Revisit identifies an open issue for its owner. Journal changes alone do not request another reading. Observations cover the named interaction and revision. Release qualification is separate.',
     '',
     '| Status | Journey | Source | Last observation | Next action or limit |',
     '| --- | --- | --- | --- | --- |',
   ];
-  const stages = ['Revisit', 'Journal changed', 'Awaiting review', 'Awaiting journal', 'Observed'];
+  const stages = ['Revisit', 'Awaiting journal', 'Journal', 'Journal changed', 'Observed'];
   rows.sort((a, b) => stages.indexOf(a[0]) - stages.indexOf(b[0]) || a[1].localeCompare(b[1]));
   writeFileSync(path, [...header, ...rows.map((row) => '| ' + row.join(' | ') + ' |'), ''].join('\n'));
   console.log(path);

@@ -1,4 +1,4 @@
-/** Compare screenshot receipts and record independent observations. The journey journal survives worktree cleanup. */
+/** Compare screenshot receipts and record journey observations. The journey journal survives worktree cleanup. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -58,7 +58,7 @@ size, effect on the user, alternatives considered, change chosen and what to che
 
 ## Handoff
 
-Walked interactions · independent findings · corrections and recheck · remaining gaps and owner
+Owner decision and revision · observed outcome and evidence · limits · unresolved cross-journey interaction, if any
 `,
     { flag: 'wx' },
   );

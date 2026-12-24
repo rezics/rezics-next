@@ -34,9 +34,11 @@ and local guidance. Keep related work with that owner through integration. A nar
 - For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
   placement. Review ordinary populated pages first, then narrow layouts, missing data, access changes and
   failure recovery. Delete obsolete behavior, strings, examples and tests together.
-- Before reporting completion, walk the combined source from entry to destination and back. Record the
-  revision, paths changed, important behavior deliberately retained, open gaps and checks actually run.
-  Return gaps to the same owner. Distinguish a local fix, a reviewed journey and a qualified release.
+- The journey owner decides acceptance. Hand off the revision, observed outcome, supporting evidence,
+  limits and any dependency on another change. Reuse the existing journal. A single handoff suffices.
+  Managers integrate accepted changes without replaying the owner's work. Review how the combined source
+  connects at changed boundaries. Return specific gaps to the same owner with the expected outcome.
+  [Interface acceptance](interface-review.md#ownership-and-independent-critique) · [Release qualification](release.md)
 
 For example, one owner follows a work from a Home card to its page, image viewer and return. A second can own
 collection selection, detail and cover editing. Both use the same image credit renderer. The manager reviews
@@ -131,8 +133,8 @@ independent work or record the blocked operation's next step. Reuse existing pro
 
 Use native subagents for independent implementation, review or verification. Give each a concrete deliverable and
 only the necessary files. Keep advice read-only and concurrent writes disjoint. Select the intended helper profile
-when required. The parent keeps advancing independent work, owns integration and acceptance, and records the useful
-result in the visible chat. Use managed capacity, allowance and check-host admission.
+when required. The parent keeps advancing independent work, owns integration and cross-journey acceptance,
+and records the useful result in the visible chat. Use managed capacity, allowance and check-host admission.
 [Direct ownership](ownership.md#from-brief-to-delivery)
 
 ## Brief preflight

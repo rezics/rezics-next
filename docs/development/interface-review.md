@@ -58,8 +58,8 @@ task design-review -- connected-apps
 ```
 
 Open `review.html` locally. Switch viewports and rounds, then open images at full size.
-Send a second reader the local `review.html#blind` link. The viewer hides round names and may reverse
-the pair. It keeps that order across widths. Reveal the names after recording the observation.
+For a disputed decision, a reader can use `review.html#blind` to hide round names and vary their order.
+The viewer keeps that order across widths. Reveal the names after recording the observation.
 
 The viewer starts with the visible screen when all selected rounds have it. Uncheck **Visible screen**
 to compare full pages. Earlier full-page captures can show unrelated rows below a fixed phone dialog.
@@ -83,19 +83,20 @@ rendering, review or integration is behind. Resolve shared issues once at their 
    context. Check overlay focus and return, consequential states and long or unavailable data where relevant.
 3. **Refine.** Reopen the revised screen and walk the decision. Keep a short history of findings, rejected
    attempts and the observation that resolved each one. Update the next action after every discovery.
-4. **Challenge.** The owner decides if the evidence supports the change. Use independent readers for a
-   disputed hierarchy, consequential choice or shared contract. Give them the task, starting state and
-   images before the rationale. Can they identify the target, predict the effect and recover? Send
-   discrepancies to the same owner. At integration, exercise the handoff or interaction between changes
-   that the individual owners could not observe.
-5. **Hand off.** Record the revision, story IDs, context, images, interactions actually performed, open limits
-   and next owner. Keep Storybook, mounted native evidence and [release qualification](release.md) distinct.
-   Put lasting decisions and representative states at their product owners. Leave temporary evidence local.
+4. **Decide acceptance.** The journey owner records the revision, what they observed on the mounted
+   interface, evidence links and remaining limits in one place. Include the state most likely to expose
+   a mistake. When the outcome is supported, hand it off directly. No routine second reader or duplicate
+   capture is needed. Keep Storybook, mounted native evidence and [release qualification](release.md) distinct.
+5. **Integrate.** Reuse the owner's decision. Observe only a new interaction between changes that no
+   owner could see, such as a shell intercepting focus after a dialog closes. If evidence conflicts with
+   a requirement or misses a material state, return that specific gap to the owner. Request an independent
+   reading only when a disputed choice would benefit from a fresh interpretation. Give the reader that
+   question and the relevant images before the rationale. Resolve the discrepancy once at its source.
 
 ## Resume across journeys
 
 Run `task design-review` without arguments to list the local dispatches and journals in
-`.temp/design/reviews.generated.md`. Each journey starts without a finding. A reviewer records a concrete
+`.temp/design/reviews.generated.md`. Each journey starts without a finding. The owner can index a concrete
 observation and the next action or limit against a real commit. Name any additional local edits in the journal.
 Use `revisit` for a specific unresolved problem. Use `observed` for the part you saw after correction.
 For example, in a checkout serving the named revision, run the appropriate command after each observation.
@@ -105,7 +106,6 @@ task design-review -- connected-apps revisit "$(git rev-parse HEAD)"   "Cancel m
 task design-review -- connected-apps observed "$(git rev-parse HEAD)"   "Escape returned to the second app at 390 and 1280." "Storybook only. Native account changes remain unverified."
 ```
 
-Each entry appends to the local journey's `findings.jsonl`. A changed journal returns to the top group
-on refresh. Add observations to the journal whenever replacing images or changing source. The index tracks
-journal content only. Open the evidence and check its source before recording a finding. A finding describes
-one observation. It grants no release status and does not cover adjacent journeys.
+Each entry appends to the local journey's `findings.jsonl`. The index puts explicit `revisit` findings
+first until replaced by an observation. Editing a journal alone never requests a review. The index is
+optional and an owner can hand off the journal directly. A finding covers only the named observation.
