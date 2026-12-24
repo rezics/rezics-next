@@ -8,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
 
 const meta = {
-  title: 'Discover/Search/Recent',
+  title: 'Discover/Search/Recent Search Actions',
   id: 'patterns-search-recent',
   parameters: { layout: 'padded' },
   decorators: [
@@ -52,6 +52,7 @@ function Example({
   return history ? <RecentHistoryView {...local} history /> : <RecentPanel history={local} />;
 }
 export const Recent: Story = {
+  name: 'Remove a recent search',
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -60,6 +61,7 @@ export const Recent: Story = {
   },
 };
 export const History: Story = {
+  name: 'Clear search history',
   render: () => <Example history />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

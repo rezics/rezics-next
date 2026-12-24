@@ -8,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AuthStory, storyAccount, button, waitFor } from '../../support/auth-story';
 
 export default {
-  title: 'Account/Connected Applications/Connected Application Navigation',
+  title: 'Account/Connected Applications/Browse Connected Apps',
   id: 'pages-account-connected-application-navigation',
 };
 
@@ -122,6 +122,7 @@ export const EmptyWithNext = {
 };
 
 export const FailedNext = {
+  name: 'Retry the next page of apps',
   render: () => <Review mode="failed-next" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     (await waitFor(() => button(canvasElement, m.auth_inventory_next())))!.click();

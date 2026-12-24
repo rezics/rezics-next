@@ -15,6 +15,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
+  name: 'Empty shelf with a browse action',
   render: () => (
     <Empty>
       <EmptyHeader>

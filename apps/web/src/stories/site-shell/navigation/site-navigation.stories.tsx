@@ -284,6 +284,7 @@ export const SearchRecent: Story = {
   },
 };
 export const SearchHistory: Story = {
+  name: 'Search history in site navigation',
   render: () => <Example state="recent" />,
   play: async (context) => {
     await SearchRecent.play!(context);

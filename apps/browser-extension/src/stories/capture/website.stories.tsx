@@ -20,7 +20,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const WikipediaPassage: Story = { name: 'Wikipedia passage' };
+export const WikipediaPassage: Story = { name: 'Clip a Wikipedia passage' };
 
 export const SiteTemplate: Story = {
   args: { visit: 'template' },

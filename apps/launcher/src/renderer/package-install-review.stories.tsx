@@ -125,6 +125,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ChangesReady: Story = {
+  name: 'Review package updates',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const changes = await canvas.findByRole('list', { name: 'Package changes' });
@@ -135,6 +136,7 @@ export const ChangesReady: Story = {
 };
 
 export const CatalogueUnavailable: Story = {
+  name: 'Retry the package catalogue',
   args: { outcome: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

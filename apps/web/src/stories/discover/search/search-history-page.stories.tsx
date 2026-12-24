@@ -12,7 +12,7 @@ import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 
 const meta = {
-  title: 'Discover/Search/Search History',
+  title: 'Discover/Search/Search History Page',
   id: 'pages-discover-search-history',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;

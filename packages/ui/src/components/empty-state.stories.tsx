@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = {};
+export const Empty: Story = { name: 'No results' };
 
 export const Loading: Story = {
   args: {
@@ -35,6 +35,7 @@ export const Loading: Story = {
 };
 
 export const Recovery: Story = {
+  name: 'Retry unavailable results',
   args: {
     title: 'Results are temporarily unavailable',
     description: 'Try again to refresh this list.',

@@ -67,7 +67,7 @@ function Examples() {
   );
 }
 
-export const UnavailableStates: Story = { render: () => <Examples /> };
+export const UnavailableStates: Story = { name: 'Deleted and withheld content', render: () => <Examples /> };
 
 export const Footprints: Story = {
   render: () => <Examples />,
