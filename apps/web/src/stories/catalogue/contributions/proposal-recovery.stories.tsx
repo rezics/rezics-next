@@ -93,6 +93,9 @@ async function confirmRestoration(canvasElement: HTMLElement, fixture: Fixture) 
     name: m.contribution_restore(),
   });
   await expect(fixture.restoreAttempts).toHaveLength(0);
+  await expect(dialog).toHaveTextContent(withdrawnProposal.subjectLabel);
+  await expect(dialog).toHaveTextContent(withdrawnProposal.property);
+  await expect(dialog).toHaveTextContent(withdrawnProposal.candidate);
   await userEvent.click(within(dialog).getByRole('button', { name: m.contribution_confirm() }));
   return recovery;
 }
@@ -197,6 +200,14 @@ export const Restore: Story = {
     await expect(await recovery.findByText(m.proposal_recovery_empty())).toBeVisible();
     await expect(fixture.listSessions).toHaveLength(2);
     await expect(fixture.listSessions[1]).toBeTruthy();
+  },
+};
+
+export const LostResponse: Story = {
+  name: 'Restoration awaiting confirmation',
+  loaders: [load(directory, 'lost-response')],
+  play: async ({ canvasElement, loaded }) => {
+    await confirmRestoration(canvasElement, loaded.fixture as Fixture);
   },
 };
 

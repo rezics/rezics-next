@@ -136,13 +136,14 @@ const select = async (canvasElement: HTMLElement, revision: number) => {
 };
 export const Revisions: Story = {};
 export const FilterLoadedHistory: Story = {
+  tags: ['!dev', 'interaction'],
   args: { timeline: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const region = await canvas.findByRole('region', { name: m.changes_revisions() });
     const history = within(region);
     const controls = within(history.getByRole('toolbar', { name: m.wikitimeline_filter() }));
-    const adoptions = controls.getByRole('checkbox', { name: m.changes_adoptions_only() });
+    const adoptions = controls.getByRole('button', { name: m.changes_adoptions_only() });
     const proposals = controls.getByRole('button', { name: m.wikitimeline_proposals() });
     const reviews = controls.getByRole('button', { name: m.wikitimeline_reviews() });
     const more = () => history.getByRole('button', { name: m.changes_more() });
@@ -171,7 +172,7 @@ export const FilterLoadedHistory: Story = {
     expect(more()).toBeEnabled();
 
     await userEvent.click(reviews);
-    expect(adoptions).not.toBeChecked();
+    expect(adoptions).toHaveAttribute('aria-pressed', 'false');
     expect(history.getByText(m.changes_acceptance())).toBeVisible();
     more().focus();
     await userEvent.keyboard('{Enter}');
@@ -191,6 +192,7 @@ export const FilterLoadedHistory: Story = {
   },
 };
 export const ContinueAndExplain: Story = {
+  tags: ['!dev', 'interaction'],
   parameters: {
     docs: {
       description: {
@@ -277,7 +279,7 @@ export const ContinueAndExplain: Story = {
     expect(revision.closest('li')).toContainElement(panel);
     expect(revision).toHaveAttribute('aria-controls', panel.id);
     targets();
-    const filter = revisions.getByRole('checkbox', { name: m.changes_adoptions_only() });
+    const filter = revisions.getByRole('button', { name: m.changes_adoptions_only() });
     await userEvent.click(filter);
     expect(revisions.getByText(m.changes_adoptions_empty_page())).toBeVisible();
     expect(revisions.queryByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeNull();
@@ -324,6 +326,7 @@ export const Proposal: Story = {
   },
 };
 export const ContextDecision: Story = {
+  name: 'Acceptance later reversed',
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement, 4);
     await expect(await canvas.findByText(m.changes_accepted_detail())).toBeVisible();
@@ -341,6 +344,13 @@ export const ContextDecision: Story = {
     sources.focus();
     await userEvent.tab();
     await expect(discussion).toHaveFocus();
+  },
+};
+export const SwitchRevision: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = await select(canvasElement, 4);
+    await canvas.findByText(m.rwdecisionpath_context());
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(m.changes_revision({ revision: '5' })) }));
     await expect(await canvas.findByText(m.changes_proposal_detail())).toBeVisible();
     await expect(canvas.queryByText(m.rwdecisionpath_context())).toBeNull();
@@ -367,7 +377,13 @@ export const UnavailableRetry: Story = {
     expect(await canvas.findByRole('heading', { name: m.changes_revisions() })).toBeTruthy();
   },
 };
+export const DetailUnavailable: Story = {
+  name: 'Retry a revision explanation',
+  args: { scenario: 'detail-retry' },
+  play: async ({ canvasElement }) => { await select(canvasElement, 5); },
+};
 export const DetailRetry: Story = {
+  tags: ['!dev', 'interaction'],
   args: { scenario: 'detail-retry' },
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement, 5);
@@ -565,6 +581,7 @@ function assertHistoryGeometry(page: HTMLElement) {
 }
 
 export const IndependentHistory: Story = {
+  tags: ['!dev', 'interaction'],
   parameters: {
     docs: {
       description: {
@@ -588,7 +605,7 @@ export const IndependentHistory: Story = {
       const current = own.getByRole('link', { name: m.changes_current() });
       current.focus();
       await userEvent.tab();
-      expect(own.getByRole('checkbox', { name: m.changes_adoptions_only() })).toHaveFocus();
+      expect(own.getByRole('button', { name: m.changes_adoptions_only() })).toHaveFocus();
       await userEvent.tab();
       const first = own.getByRole('button', { name: new RegExp(m.changes_revision({ revision: '5' })) });
       expect(first).toHaveFocus();

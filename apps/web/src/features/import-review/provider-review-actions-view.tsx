@@ -224,6 +224,7 @@ export function ProviderReviewActions({
     page: pageAddress,
     ids: [],
   });
+  const confirmationHeading = useRef<HTMLHeadingElement>(null);
   const selectionHeading = useRef<HTMLDivElement>(null);
   const resultsId = useId();
   const results = useRef<HTMLDivElement>(null);
@@ -466,41 +467,47 @@ export function ProviderReviewActions({
                 <ContentItemHeading level={2} className="me-auto text-sm" role="status">
                   {m.provider_selected_count({ count: selected.length }, o)}
                 </ContentItemHeading>
-                <Button
-                  className="ui-control"
-                  variant="outline"
-                  disabled={
-                    locked ||
-                    !selected.length ||
-                    visible.some((row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'accept'))
-                  }
-                  onClick={() => review('accept')}
-                >
-                  {m.candidate_accept({}, o)}
-                </Button>
-                <Button
-                  className="ui-control"
-                  variant="outline"
-                  disabled={
-                    locked ||
-                    !selected.length ||
-                    visible.some((row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'reject'))
-                  }
-                  onClick={() => review('reject')}
-                >
-                  {m.candidate_reject({}, o)}
-                </Button>
-                <Button
-                  className="ui-control"
-                  variant="ghost"
-                  disabled={locked || !selected.length}
-                  onClick={() => {
-                    if (visit.live()) setSelection({ scope, page: pageAddress, ids: [] });
-                  }}
-                >
-                  {m.provider_clear({}, o)}
-                </Button>
-                <p className="w-full text-sm text-muted-foreground">
+                {(selected.length > 0 || locked) && (
+                  <>
+                    <Button
+                      className="ui-control"
+                      variant="outline"
+                      disabled={
+                        locked ||
+                        !selected.length ||
+                        visible.some((row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'accept'))
+                      }
+                      onClick={() => review('accept')}
+                    >
+                      {m.candidate_accept({}, o)}
+                    </Button>
+                    <Button
+                      className="ui-control"
+                      variant="outline"
+                      disabled={
+                        locked ||
+                        !selected.length ||
+                        visible.some((row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'reject'))
+                      }
+                      onClick={() => review('reject')}
+                    >
+                      {m.candidate_reject({}, o)}
+                    </Button>
+                    <Button
+                      className="ui-control"
+                      variant="ghost"
+                      disabled={locked || !selected.length}
+                      onClick={() => {
+                        if (!visit.live()) return;
+                        selectionHeading.current?.focus();
+                        setSelection({ scope, page: pageAddress, ids: [] });
+                      }}
+                    >
+                      {m.provider_clear({}, o)}
+                    </Button>
+                  </>
+                )}
+                <p className="min-w-0 text-sm text-muted-foreground">
                   {m.provider_visible_only({ limit: providerSelectionLimit }, o)}
                 </p>
               </div>
@@ -537,31 +544,34 @@ export function ProviderReviewActions({
                       {renderDetails?.(row, locked || selected.length > 0)}
                     </>
                   }
+                  railPlacement="below"
                   actions={
-                    <Field className="w-auto shrink-0">
-                      <FieldLabel className="min-h-11 min-w-11 justify-center">
-                        <Checkbox
-                          checked={checked}
-                          disabled={
-                            locked ||
-                            !canSelect(row) ||
-                            (!checked && selected.length >= providerSelectionLimit)
-                          }
-                          onCheckedChange={(value) => {
-                            if (!visit.live() || !enabled.current || locked) return;
-                            setSelection((previous) => {
-                              const ids = providerSelectionInScope(previous, scope);
-                              if (value && !ids.includes(key) && ids.length >= providerSelectionLimit) return previous;
-                              return {
-                                scope,
-                                page: pageAddress,
-                                ids: value ? [...new Set([...ids, key])] : ids.filter((id) => id !== key),
-                              };
-                            });
-                          }}
-                        />
-                        <span className="sr-only">
-                          {m.provider_select_row({ number: index + 1, label: row.label }, o)} · {row.propertyLabel}
+                    <Field className="w-auto min-w-0">
+                      <FieldLabel className="min-w-0 cursor-pointer whitespace-normal wrap-anywhere">
+                        <span className="flex min-h-11 min-w-0 items-center gap-2">
+                          <Checkbox
+                            checked={checked}
+                            disabled={
+                              locked ||
+                              !canSelect(row) ||
+                              (!checked && selected.length >= providerSelectionLimit)
+                            }
+                            onCheckedChange={(value) => {
+                              if (!visit.live() || !enabled.current || locked) return;
+                              setSelection((previous) => {
+                                const ids = providerSelectionInScope(previous, scope);
+                                if (value && !ids.includes(key) && ids.length >= providerSelectionLimit) return previous;
+                                return {
+                                  scope,
+                                  page: pageAddress,
+                                  ids: value ? [...new Set([...ids, key])] : ids.filter((id) => id !== key),
+                                };
+                              });
+                            }}
+                          />
+                          <span className="min-w-0">
+                            {m.provider_select_row({ number: index + 1, label: row.label }, o)} · {row.propertyLabel}
+                          </span>
                         </span>
                       </FieldLabel>
                     </Field>
@@ -595,12 +605,12 @@ export function ProviderReviewActions({
         }}
       >
         <AlertDialogContent
-          initialFocus={() => (visit.live() ? true : false)}
+          initialFocus={() => (visit.live() ? confirmationHeading.current ?? true : false)}
           finalFocus={() => (visit.live() ? true : false)}
-          className="max-h-[85dvh] overflow-y-auto wrap-anywhere sm:max-w-2xl"
+          className="max-h-[92dvh] gap-4 overflow-y-auto wrap-anywhere data-[size=default]:max-w-[calc(100%-1.5rem)] data-[size=default]:sm:max-w-2xl"
         >
-          <AlertDialogHeader>
-            <AlertDialogTitle render={<ContentItemHeading level={2} />} className="text-lg font-medium">
+          <AlertDialogHeader className="justify-items-start text-start">
+            <AlertDialogTitle render={<h2 ref={confirmationHeading} tabIndex={-1} />} className="text-lg font-medium outline-none">
               {confirmation?.attempts[0]?.command.operation === 'reject'
                 ? m.provider_confirm_reject({}, o)
                 : m.provider_confirm_accept({}, o)}

@@ -26,7 +26,7 @@ export function ContextCurationStory({
   const frame = subjectFrame(page, locale);
   const slug = frame && subjectHref({ id: frame.id, label: frame.title.text }, locale).params.slug;
   return (
-    <article className="mx-auto w-full max-w-4xl space-y-8 p-4 sm:p-8">
+    <article className="mx-auto w-full max-w-4xl space-y-5">
       {frame && (
         <SubjectFrame
           frame={frame}

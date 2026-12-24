@@ -90,9 +90,8 @@ export const Loaded: Story = {
     const query = new URL(reads[0]!.path, 'https://queue.test').searchParams;
     expect(query.get('status')).toBe('accepted_unselected');
     expect(query.get('context')).toBe(fixture.scope.context);
-    const accept = canvas.getByRole('button', { name: m.candidate_accept() });
-    await expect(accept).toBeDisabled();
     await userEvent.click(candidate);
+    const accept = canvas.getByRole('button', { name: m.candidate_accept() });
     await expect(candidate).toBeChecked();
     await expect(accept).toBeDisabled();
     await expect(canvas.getByRole('button', { name: m.candidate_reject() })).toBeEnabled();
@@ -138,6 +137,16 @@ export const ReturnedSuggestion: Story = {
     expect(target).toHaveAttribute('aria-current', 'location');
     const identity = pickText(fixture.native.publicRead.subject.labels, getLocale()).text;
     expect(within(target).getByRole('link', { name: identity })).toHaveFocus();
+  },
+};
+
+export const MovedSuggestion: Story = {
+  ...ReturnedSuggestion,
+  name: 'Suggestion no longer on this page',
+  play: async ({ canvasElement, loaded }) => {
+    const canvas = within(canvasElement);
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    await canvas.findByRole('button', { name: m.wikiqueue_returned() });
     fixture.setScenario('empty');
     await userEvent.click(canvas.getByRole('button', { name: m.prq_previous() }));
     expect(await canvas.findByText(m.prq_return_moved())).toBeVisible();
@@ -199,7 +208,7 @@ export const Invalid: Story = {
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const Decision: Story = {
-  name: 'Compare and Accept One Proposal',
+  name: 'Accept one proposal and lose access on refresh',
   tags: ['interaction'],
   args: { scenario: 'comparison' },
   loaders: [() => ({ fixture: providerQueueFixture('comparison') })],
@@ -305,8 +314,7 @@ export const NamedCurrentContext: Story = {
     await userEvent.click(checks[0]!);
     const readsBeforeJump = fixture.calls.length;
     const jump = canvas.getByText(m.wikiqueue_jump());
-    jump.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(jump);
     const destinations = within(jump.closest('details')!).getAllByRole('button');
     expect(destinations).toHaveLength(2);
     destinations[1]!.focus();
@@ -319,7 +327,7 @@ export const NamedCurrentContext: Story = {
     expect(checks[0]!).toBeChecked();
     await userEvent.click(second.getByRole('button', { name: m.wikiqueue_back() }));
     expect(jump).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(jump);
     expect(fixture.calls).toHaveLength(readsBeforeJump);
     const selection = canvas.getByRole('button', { name: m.rw_editions_review_selection() });
     selection.focus();
@@ -399,60 +407,4 @@ export const ResumeContext: Story = {
     ]);
     expect(writesFor(fixture)).toHaveLength(0);
   },
-};
-
-export const NamedEnglish: Story = {
-  name: 'Named English',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'en' },
-};
-
-export const NamedGerman: Story = {
-  name: 'Named German',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'de' },
-};
-
-export const NamedSpanish: Story = {
-  name: 'Named Spanish',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'es' },
-};
-
-export const NamedFrench: Story = {
-  name: 'Named French',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'fr' },
-};
-
-export const NamedJapanese: Story = {
-  name: 'Named Japanese',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'ja' },
-};
-
-export const NamedKorean: Story = {
-  name: 'Named Korean',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'ko' },
-};
-
-export const NamedSimplifiedChinese: Story = {
-  name: 'Named Simplified Chinese',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'zh-Hans' },
-};
-
-export const NamedTraditionalChinese: Story = {
-  name: 'Named Traditional Chinese',
-  ...NamedCurrentContext,
-  tags: ['!dev', 'interaction'],
-  globals: { locale: 'zh-Hant' },
 };

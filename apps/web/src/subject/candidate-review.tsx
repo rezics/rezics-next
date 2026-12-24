@@ -781,12 +781,10 @@ function CandidateReviewLive({
         <ContentItemHeading level={2} className="text-xl font-semibold">
           {m.candidate_title({}, options)}
         </ContentItemHeading>
-        <p className="text-sm text-muted-foreground">
-          {isContextReview ? m.context_authority({}, options) : m.candidate_intro({}, options)}
-        </p>
+        {!isContextReview && <p className="text-sm text-muted-foreground">{m.candidate_intro({}, options)}</p>}
         {safeReturnHref && !busy && confirmation === null && !request.current && (
           <Link
-            className="inline-flex items-center text-sm font-medium text-primary underline underline-offset-4"
+            className="inline-flex ui-touch-target items-center text-sm font-medium text-primary underline underline-offset-4"
             to={safeReturnHref as never}
             onClick={(event) => {
               if (!work.live() || busy || confirmation !== null || request.current) event.preventDefault();
@@ -833,7 +831,9 @@ function CandidateReviewLive({
                     ? m.candidate_denied({}, options)
                     : failure.reason === 'invalid'
                       ? m.candidate_invalid({}, options)
-                      : m.candidate_unavailable({}, options)}
+                      : exactCandidate && !request.current
+                        ? m.provider_missing({}, options)
+                        : m.candidate_unavailable({}, options)}
               </p>
               <Button
                 className="ui-control"
@@ -879,7 +879,7 @@ function CandidateReviewLive({
               <div className="flex flex-wrap items-center gap-2">
                 {!isContextReview && result.kind === 'selected' && result.public && (
                   <a
-                    className="underline underline-offset-4"
+                    className="ui-touch-target underline underline-offset-4"
                     href={
                       subjectHref(
                         { id: result.public.subject.id, label: pageText(result.public.subject.labels, locale).text },
@@ -898,13 +898,6 @@ function CandidateReviewLive({
           )}
           {current && (
             <>
-              {isContextReview && (
-                <ContextComparisonView
-                  read={result?.contextReview ? { ...current, contextReview: result.contextReview } : current}
-                  property={property}
-                  locale={locale}
-                />
-              )}
               <Field>
                 <FieldLabel htmlFor="candidate-field">{m.candidate_field({}, options)}</FieldLabel>
                 <SharedSelect.Select
@@ -939,12 +932,17 @@ function CandidateReviewLive({
                   </SharedSelect.SelectContent>
                 </SharedSelect.Select>
               </Field>
+              {isContextReview && (
+                <ContextComparisonView
+                  read={result?.contextReview ? { ...current, contextReview: result.contextReview } : current}
+                  property={property}
+                  locale={locale}
+                />
+              )}
               {current.page && (!isContextReview || !result) && (
                 <>
                   <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">
-                      {isContextReview ? m.context_authority({}, options) : m.candidate_compare_hint({}, options)}
-                    </p>
+                    {!isContextReview && <p className="text-sm text-muted-foreground">{m.candidate_compare_hint({}, options)}</p>}
                     {!suggestions.length && (
                       <p>{exactCandidate ? m.correction_exact_missing({}, options) : m.candidate_empty({}, options)}</p>
                     )}
@@ -1705,7 +1703,7 @@ function CandidateProvenance({
         .map((record, index) => (
           <div key={index}>
             {record.url && webUrl(record.url) ? (
-              <a className="underline" href={record.url} rel="noreferrer">
+              <a className="ui-touch-target underline" href={record.url} rel="noreferrer">
                 {record.name}
               </a>
             ) : (
@@ -1716,7 +1714,7 @@ function CandidateProvenance({
               <p>
                 {m.candidate_licence({}, options)}:{' '}
                 {record.licence.url && webUrl(record.licence.url) ? (
-                  <a className="underline" href={record.licence.url} rel="noreferrer">
+                  <a className="ui-touch-target underline" href={record.licence.url} rel="noreferrer">
                     {record.licence.id}
                   </a>
                 ) : (

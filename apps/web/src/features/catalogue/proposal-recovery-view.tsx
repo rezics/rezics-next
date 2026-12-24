@@ -419,6 +419,8 @@ function Recovery({
                           address={address}
                           locale={locale}
                           restoreOnly
+                          subjectLabel={proposal.subjectLabel}
+                          recoveryLinks={live && returnActions(proposal, live)}
                           transport={point(address)}
                           onClear={() => {
                             if (!clearSelection(address)) return;
@@ -435,7 +437,6 @@ function Recovery({
                             });
                           }}
                         />
-                        {live && returnActions(proposal, live)}
                       </div>
                     ) : (
                       <Button

@@ -1,5 +1,5 @@
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -52,6 +52,8 @@ function ContributionLifecycleLive({
   onVisibilityChange,
   landmarkLabel,
   restoreOnly = false,
+  subjectLabel,
+  recoveryLinks,
   onClose,
 }: {
   address: ContributionAddress;
@@ -61,6 +63,8 @@ function ContributionLifecycleLive({
   onVisibilityChange?: (visible: boolean) => void;
   landmarkLabel?: string;
   restoreOnly?: boolean;
+  subjectLabel?: string | null;
+  recoveryLinks?: ReactNode;
   onClose?: () => void;
 }) {
   const lifetime = useEditorLifetime();
@@ -83,6 +87,8 @@ function ContributionLifecycleLive({
   const operation = pending.current?.operation ?? (current ? availableOperation(current) : null);
   // Only a current restore operation can offer the author a recovery handoff.
   const recoverable = state === 'deleted' && !busy && !failure && !pending.current && operation === 'restore';
+  const restoring = restoreOnly && pending.current?.operation === 'restore';
+  const withdrawalSummary = restoreOnly && state === 'deleted' && !current?.selected;
   // Captured controls must consult the latest observation, including a retired confirmation.
   const controls = useRef({ operation, confirmation });
   controls.current = { operation, confirmation };
@@ -241,9 +247,13 @@ function ContributionLifecycleLive({
     <section aria-label={landmarkLabel ?? m.contribution_title({}, o)} aria-busy={busy} className="min-w-0">
       <ContentItemFrame
         as="div"
-        className="flex min-w-0 flex-col gap-5 rounded-xl bg-card p-4 [overflow-wrap:anywhere] sm:p-6"
+        className={
+          restoreOnly
+            ? 'flex min-w-0 flex-col gap-3 border-t pt-3 wrap-anywhere'
+            : 'flex min-w-0 flex-col gap-5 rounded-xl bg-card p-4 [overflow-wrap:anywhere] sm:p-6'
+        }
       >
-        <header className="flex min-w-0 flex-col gap-2">
+        <header className={restoreOnly ? 'sr-only' : 'flex min-w-0 flex-col gap-2'}>
           <ContentItemHeading level={2} className="text-xl font-semibold leading-snug">
             {m.contribution_title({}, o)}
           </ContentItemHeading>
@@ -253,7 +263,7 @@ function ContributionLifecycleLive({
             {m.contribution_loading({}, o)}
           </p>
         )}
-        {state !== 'active' && (
+        {!restoring && state !== 'active' && (
           <p
             ref={failure ? undefined : resultFocus.boundaryRef}
             tabIndex={-1}
@@ -267,7 +277,7 @@ function ContributionLifecycleLive({
                 : m.contribution_restored({}, o)}
           </p>
         )}
-        {current && (
+        {current && !restoring && !withdrawalSummary && (
           <div data-content-item-slot="state" className="grid min-w-0 gap-4 sm:grid-cols-2">
             <ContentItemHeading level={3} className="min-w-0 text-sm font-medium leading-relaxed">
               {current.subject === 'available'
@@ -293,6 +303,7 @@ function ContributionLifecycleLive({
             )}
           </div>
         )}
+        {restoreOnly && !restoring && recoveryLinks}
         <div data-content-item-slot="actions" className="flex min-w-0 flex-col gap-3">
           {recoverable && (
             <p className="text-sm leading-relaxed text-muted-foreground">{m.contribution_window({}, o)}</p>
@@ -412,12 +423,23 @@ function ContributionLifecycleLive({
           onOpenChange={(open) => lifetime.active() && !open && clearConfirmation(confirmation ?? undefined)}
         >
           <AlertDialogContent
+            className="max-h-[92dvh] overflow-y-auto"
             initialFocus={() => lifetime.active()}
             finalFocus={() => lifetime.active() && !resultFocus.suppressCloseFocus.current}
           >
             <AlertDialogHeader className="min-w-0 justify-items-stretch text-start sm:text-start">
               <AlertDialogTitle className="min-w-0 [overflow-wrap:anywhere]">{action}</AlertDialogTitle>
               <AlertDialogDescription className="min-w-0 [overflow-wrap:anywhere]">
+                {restoreOnly && (
+                  <span className="mb-3 grid min-w-0 gap-1 text-foreground">
+                    <bdi className="font-medium">{subjectLabel || address.id}</bdi>
+                    <span>{m.candidate_field({}, o)} <bdi>{address.property}</bdi></span>
+                    <span className="text-xs text-muted-foreground">
+                      {m.rwproposalback_id({}, o)}
+                      <bdi className="block" dir="ltr">{address.candidate}</bdi>
+                    </span>
+                  </span>
+                )}
                 {confirmation?.operation === 'delete'
                   ? m.contribution_confirm_delete({}, o)
                   : m.contribution_confirm_restore({}, o)}
