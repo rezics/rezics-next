@@ -33,6 +33,7 @@ const reference = t.Union([
 ]);
 export const AuthorContributionSelectionSchema = t.Object(
   {
+    order: t.Optional(t.Literal('oldest')),
     proof: t.String({ minLength: 1, maxLength: 4096 }),
     references: t.Array(reference, { minItems: 1, maxItems: 20 }),
   },

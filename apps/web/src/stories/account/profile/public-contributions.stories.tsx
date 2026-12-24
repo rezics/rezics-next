@@ -225,10 +225,10 @@ type ActivityInteraction = Parameters<NonNullable<Story['play']>>[0];
 
 async function openLaterActivity(
   { canvasElement, userEvent }: ActivityInteraction,
-  initial: 'populated' | 'sparse' = 'populated',
+  initial: 'populated' | 'sparse' | 'oldest' = 'populated',
 ) {
   const canvas = within(canvasElement);
-  const heading = () => canvas.findByRole('heading', { name: activityReturnProfile.name, level: 1 });
+  const heading = () => canvas.findByRole('heading', { name: m.subject_posts(), level: 1 });
   const posts = async () => {
     await heading();
     return canvas.findByRole('region', { name: m.subject_posts() });
@@ -244,11 +244,25 @@ async function openLaterActivity(
     await expect(contributionRows(canvasElement, 'account-posts')).toHaveLength(0);
   } else {
     await expect(
-      await first.findByRole('link', { name: m.profile_contribution_open_post({ title: activityReturnFirstTitle }) }),
+      await first.findByRole('link', {
+        name: m.profile_contribution_open_post({ title: activityReturnFirstTitle || m.threads_untitled() }),
+      }),
     ).toBeVisible();
   }
-  const next = await first.findByRole('link', { name: m.threads_next_page() });
-  const laterHref = `/${getLocale()}/@${activityReturnProfile.handle}/posts?${activityQuery}&cursor=${encodeURIComponent(activityReturnCursor)}${activityFragment}`;
+  if (initial === 'oldest') {
+    const order = first.getByRole('link', { name: m.favorites_order_oldest() });
+    order.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(async () =>
+      expect(within(await posts()).getByRole('link', { name: m.favorites_order_oldest() })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+  }
+  const next = await within(await posts()).findByRole('link', { name: m.threads_next_page() });
+  const cursor = initial === 'oldest' ? 'oldest/next' : activityReturnCursor;
+  const laterHref = `/${getLocale()}/@${activityReturnProfile.handle}/posts?${activityQuery}${initial === 'oldest' ? '&order=oldest' : ''}&cursor=${encodeURIComponent(cursor)}${activityFragment}`;
   await expect(next).toHaveAttribute('href', laterHref);
   if (initial === 'sparse') {
     next.focus();
@@ -259,7 +273,7 @@ async function openLaterActivity(
   const { router } = activityReturnPage;
   const origin = router.history.location;
   expect(origin.href).toBe(laterHref);
-  expect(new URL(origin.href, 'https://rezics.invalid').searchParams.get('cursor')).toBe(activityReturnCursor);
+  expect(new URL(origin.href, 'https://rezics.invalid').searchParams.get('cursor')).toBe(cursor);
   await waitFor(() => expect(router.state.resolvedLocation?.state.__TSR_key).toBe(origin.state.__TSR_key));
 
   const document = canvasElement.ownerDocument;
@@ -279,6 +293,10 @@ async function openLaterActivity(
   };
   const currentPosts = await posts();
   currentPosts.focus();
+  await userEvent.tab();
+  await expect(within(currentPosts).getByRole('link', { name: m.favorites_order_newest() })).toHaveFocus();
+  await userEvent.tab();
+  await expect(within(currentPosts).getByRole('link', { name: m.favorites_order_oldest() })).toHaveFocus();
   await userEvent.tab();
   await expect(
     within(currentPosts).getByRole('link', { name: m.profile_contribution_actions_sign_in() }),
@@ -336,11 +354,11 @@ export const RoutedSparseReplies: Story = {
 };
 
 export const RoutedActivityBackAfterWithdrawal: Story = {
-  name: 'Return after the Post is withdrawn',
+  name: 'Find older replies and return after withdrawal',
   tags: ['interaction'],
   render: () => routedActivityReturn(),
   play: async (context) => {
-    const { back, checkOrigin, postName, posts } = await openLaterActivity(context);
+    const { back, checkOrigin, postName, posts } = await openLaterActivity(context, 'oldest');
     currentActivityReturnFixture().withdraw();
     back();
     const list = within(await posts());

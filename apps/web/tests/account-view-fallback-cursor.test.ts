@@ -26,9 +26,15 @@ test.each(['missing', 'private', 'unlisted', 'realms', 'former'])(
       }) as typeof fetch,
     });
     for (const [search, clean] of [
-      ['?cursor=old', ''],
-      ['?realm=r&q=a%20b&cursor=old&%63ursor=again&realm=s', '?realm=r&q=a%20b&realm=s'],
-      ['?q=a+b', '?q=a+b'],
+      [
+        '?cursor=old&order=oldest&activity=comments&searchCursor=old',
+        state === 'realms' ? '?order=oldest&activity=comments&searchCursor=old' : '',
+      ],
+      [
+        '?realm=r&q=a%20b&cursor=old&%63ursor=again&realm=s',
+        state === 'realms' ? '?realm=r&q=a%20b&realm=s' : '?realm=r&realm=s',
+      ],
+      ['?q=a+b', state === 'realms' ? '?q=a+b' : ''],
     ]) {
       const result = await loadPublicAccountJourney(client, {
         handle: 'old',
@@ -39,7 +45,7 @@ test.each(['missing', 'private', 'unlisted', 'realms', 'former'])(
       });
       expect(result).toEqual({
         kind: 'redirect',
-        redirectTo: `/ja/@reader${state === 'former' ? '/posts' + search : clean}`,
+        redirectTo: `/ja/@reader${state === 'former' ? '/posts' + search : clean + (clean ? '&' : '?') + 'viewUnavailable=1'}`,
       });
     }
     expect(calls).toEqual(

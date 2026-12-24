@@ -62,7 +62,7 @@ function linkAction(
 }
 
 export function ContributionWindowControls({
-  owner,
+  owner: source,
   cursor,
   next,
   outcome,
@@ -71,6 +71,7 @@ export function ContributionWindowControls({
   region,
 }: ContributionControlsInput) {
   const route = useContributionWindowRoute();
+  const owner = { ...source, oldest: new URLSearchParams(route?.search).get('order') === 'oldest' };
   const href = route ? keepSearch(route.pathname, route.search, route.hash) : '';
   const destination = (target: ContributionCoordinate) =>
     route ? contributionWindowHref({ ...route, cursor: target }) : '';
@@ -151,6 +152,53 @@ export function ContributionWindowControls({
           {m.public_account_retry({}, currentOptions)}
         </Button>
       )}
+    </nav>
+  );
+}
+
+export function ContributionOrder({ locale }: { locale: string }) {
+  const route = useContributionWindowRoute();
+  if (!route) return null;
+  const retained = rawQueryWithoutCursor(route.search).filter((part) => !new URLSearchParams(part).has('order'));
+  return (
+    <AuthorOrder
+      locale={locale}
+      oldest={new URLSearchParams(route.search).get('order') === 'oldest'}
+      destination={(oldest) =>
+        keepSearch(route.pathname, [...retained, ...(oldest ? ['order=oldest'] : [])].join('&'), route.hash)
+      }
+    />
+  );
+}
+
+export function AuthorOrder({
+  locale,
+  oldest,
+  destination,
+}: {
+  locale: string;
+  oldest: boolean;
+  destination: (oldest: boolean) => string;
+}) {
+  const options = { locale: isLocale(locale) ? locale : 'en' };
+  const label = m.profile_activity_created({}, options);
+  return (
+    <nav aria-label={label} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      {[false, true].map((value) => (
+        <ContributionLink
+          key={String(value)}
+          href={destination(value)}
+          aria-current={value === oldest ? 'page' : undefined}
+          className={buttonVariants({
+            variant: value === oldest ? 'secondary' : 'ghost',
+            size: 'sm',
+            className: 'ui-control-sm',
+          })}
+        >
+          {value ? m.favorites_order_oldest({}, options) : m.favorites_order_newest({}, options)}
+        </ContributionLink>
+      ))}
     </nav>
   );
 }

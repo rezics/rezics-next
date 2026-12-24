@@ -53,6 +53,7 @@ const liveVisits = new WeakMap<Window, Visit>();
 function sameOwner(left: ContributionWindowOwner, right: ContributionWindowOwner): boolean {
   return (
     left.accountId === right.accountId &&
+    !!left.oldest === !!right.oldest &&
     left.view === right.view &&
     left.locale === right.locale &&
     left.published === right.published

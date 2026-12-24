@@ -92,21 +92,29 @@ function AgentRoute() {
   if (data.kind === 'state')
     return <PublicAccountState page state={data.state} retry={() => void router.invalidate()} />;
   return (
-    <PublicProfilePage
-      profile={publicAccountProfileBinding}
-      page={data.page}
-      verification={data.verification}
-      locale={locale}
-      messages={subjectPageMessages()}
-      reading={reading}
-      relations={data.relations}
-      {...(data.operator ? { operator: data.operator } : {})}
-      link={SubjectLink}
-      tabs={data.tabs}
-      tabLabels={viewTabLabels()}
-      base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
-      publicRealms={data.publicRealms}
-      renderJsonLd={false}
-    />
+    <>
+      {' '}
+      {new URLSearchParams(searchStr).get('viewUnavailable') === '1' && (
+        <p role="status" className="px-4 pt-4 text-sm">
+          {m.public_account_view_unavailable()}
+        </p>
+      )}
+      <PublicProfilePage
+        profile={publicAccountProfileBinding}
+        page={data.page}
+        verification={data.verification}
+        locale={locale}
+        messages={subjectPageMessages()}
+        reading={reading}
+        relations={data.relations}
+        {...(data.operator ? { operator: data.operator } : {})}
+        link={SubjectLink}
+        tabs={data.tabs}
+        tabLabels={viewTabLabels()}
+        base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
+        publicRealms={data.publicRealms}
+        renderJsonLd={false}
+      />
+    </>
   );
 }

@@ -85,9 +85,9 @@ const canonical = (references: readonly SelectedReadingCardReference[]) =>
           sourceRevisionId: reference.sourceRevisionId,
         },
   );
-const scope = (references: readonly SelectedReadingCardReference[]) => ({
+const scope = (references: readonly SelectedReadingCardReference[], order = 'newest') => ({
   operation: 'author.contribution.selection',
-  parameters: { references: hash(canonical(references)) },
+  parameters: { order, references: hash(canonical(references)) },
 });
 
 /** Called only by the anonymous author reader after its final native disclosure/publication checks. */
@@ -99,15 +99,17 @@ export function issueAuthorContributionSelection(
   selected: readonly AuthorContextReference[],
   anchor: AnchoredPosition,
   now: number,
+  order: 'oldest' | 'newest' = 'newest',
 ): AuthorContributionSelection {
   if (selected.length === 0 || selected.length > 20) throw new RangeError('Select 1 to 20 author contributions');
   const references = referencesOf(selected);
   normalizeSelectedReadingCardReferences(references);
   return {
+    ...(order === 'oldest' ? { order } : {}),
     references,
     proof: encodeCursor(
       tokens,
-      scope(references),
+      scope(references, order),
       {
         epoch: anchor.epoch,
         after: [accountId, view, cursor ?? '', observation(selected)],
@@ -122,7 +124,7 @@ function admission(tokens: KeyRing, accountId: string, input: AuthorContribution
   const references = canonical(normalizeSelectedReadingCardReferences(input.references));
   if (references.length === 0 || references.length !== input.references.length)
     throw new ProblemError('invalid_request');
-  const decoded = decodeCursor(tokens, scope(references), input.proof, now);
+  const decoded = decodeCursor(tokens, scope(references, input.order), input.proof, now);
   if (!decoded.ok || decoded.after.length !== 4) throw new ProblemError('invalid_request');
   const [author, view, cursor, witness] = decoded.after;
   if (author !== accountId) throw new ProblemError('not_found');

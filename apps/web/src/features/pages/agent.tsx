@@ -127,26 +127,26 @@ export async function loadAgentPages(
 }
 
 /**
- * The page with its list replaced by the page after `cursor`, read through the list's standalone route. The page
- * read gives the first page of each list and its `next`; everything after that is the list's own route.
+ * Replace the planned list through its standalone route. The composition supplies the newest first page.
+ * Oldest starts on the standalone route without a cursor. Both orders continue with a native cursor.
  * Without a list address, zero or multiple distinct account lists make the continuation unavailable.
  */
 export async function continueAgentList(
   client: KernelClient,
   page: SubjectPageData & { account: NonNullable<SubjectPageData['account']> },
-  cursor: string,
+  cursor: string | undefined,
+  oldest = false,
 ): Promise<SubjectPageData> {
   const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
   const [key, read] = accountListEntry(plan.reads);
   const accountId = page.account.id;
-  const query = { cursor, limit: read.limit };
+  const query = { ...(cursor ? { cursor } : {}), limit: read.limit };
+  const authorQuery = { ...query, limit: String(query.limit), ...(oldest ? { order: 'oldest' as const } : {}) };
   const outcome =
     read.kind === 'accountPosts'
-      ? await client.accounts({ accountId }).posts.get({ query: { ...query, limit: String(query.limit) } })
+      ? await client.accounts({ accountId }).posts.get({ query: authorQuery })
       : read.kind === 'accountThreads'
-        ? await client
-            .accounts({ accountId })
-            .threads.get({ query: { ...query, limit: String(query.limit), kind: read.threadKind } })
+        ? await client.accounts({ accountId }).threads.get({ query: { ...authorQuery, kind: read.threadKind } })
         : await client.accounts({ accountId }).collections.get({ query: { ...query, view: 'BASIC' } });
   return {
     ...page,

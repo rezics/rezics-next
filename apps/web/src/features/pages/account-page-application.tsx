@@ -30,6 +30,10 @@ const noProfileRoute: AccountProfilePort = {
 };
 const AccountProfileContext = createContext<AccountProfilePort>(noProfileRoute);
 
+export function useContributionIdentity() {
+  return useContext(AccountProfileContext).useContributionRoute();
+}
+
 export function AccountPageApplication({ profile, children }: { profile: AccountProfilePort; children: ReactNode }) {
   return <AccountProfileContext.Provider value={profile}>{children}</AccountProfileContext.Provider>;
 }
@@ -126,6 +130,8 @@ function AccountListContent({
     windowRoute && actionView && actionProfile
       ? { accountId: actionProfile.id, view: actionView, locale: value.locale, published: true }
       : null;
+  const Order = profilePort.ContributionOrder;
+  const order = Order && windowOwner ? <Order locale={value.locale} /> : null;
   const windowCursor = actionPage && actionPage.view === actionView ? actionPage.cursor : null;
   const windowControls = (
     outcome: ContributionWindowOutcome,
@@ -177,6 +183,7 @@ function AccountListContent({
         <h2 id={`${id}-title`} className="text-2xl font-semibold">
           {title}
         </h2>
+        {failure !== 'denied' && order}
         {spec.failure(failure)}
         {windowRoute && actionView ? (
           windowControls('failed', null, failure)
@@ -262,6 +269,7 @@ function AccountListContent({
           <h2 id={`${id}-title`} className="sr-only" tabIndex={-1}>
             {title}
           </h2>
+          {order}
           {actionView ? spec.recovery?.(items, value.locale) : null}
           <Empty className="p-6">
             <EmptyHeader>
@@ -284,6 +292,7 @@ function AccountListContent({
         <h2 id={`${id}-title`} className="sr-only" tabIndex={-1}>
           {title}
         </h2>
+        {order}
         {actionView ? spec.recovery?.(items, value.locale) : null}
         {actionList}
         {windowRoute && actionView && windowOwner ? (
@@ -314,10 +323,15 @@ function AccountListContent({
       id={id}
       title={title}
       count={next === null ? { value: rows.length, relation: 'exact' } : undefined}
-      more={next !== null || rows.length > items.length}
+      more={!!actionView || next !== null || rows.length > items.length}
       href={canOpenView ? view : null}
       locale={value.locale}
     >
+      {actionView && (
+        <p className="text-sm text-muted-foreground">
+          {m.profile_activity_created({}, options)} · {m.favorites_order_newest({}, options)}
+        </p>
+      )}
       {list}
     </Preview>
   );

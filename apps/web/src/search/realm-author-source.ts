@@ -41,7 +41,12 @@ export async function loadRealmAuthor(
   const account = selectExactAccount(lookup.data.accounts, fields.author);
   if (!account) return { state: 'missing-author' };
   const owner = client.accounts({ accountId: account.accountId });
-  const query = { realmId: realm.realmId, limit: '10', ...(fields.cursor ? { cursor: fields.cursor } : {}) };
+  const query = {
+    realmId: realm.realmId,
+    limit: '10',
+    ...(fields.order ? { order: fields.order } : {}),
+    ...(fields.cursor ? { cursor: fields.cursor } : {}),
+  };
   const page = { state: 'ready' as const, realmId: realm.realmId, realmTitle: realm.title, handle: account.handle };
   if (fields.kind === 'reply') {
     const result = await owner.posts.get({ query, ...options });

@@ -485,7 +485,7 @@ test.each(['published', 'different account', 'withdrawn'] as const)(
       return;
     }
     if (condition === 'withdrawn') {
-      expect(result).toEqual({ kind: 'redirect', redirectTo: '/en/@canonical-reader?keep=1' });
+      expect(result).toEqual({ kind: 'redirect', redirectTo: '/en/@canonical-reader?keep=1&viewUnavailable=1' });
       return;
     }
     if (result.kind !== 'page') throw new Error('Expected the admitted named Collections page');

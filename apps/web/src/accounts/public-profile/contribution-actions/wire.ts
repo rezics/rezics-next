@@ -11,6 +11,7 @@ export type ContributionActionsInput = Readonly<{
   accountId: string;
   view: AuthorContributionActionsRequest['view'];
   cursor: string | null;
+  order?: 'oldest';
   proof: string;
   references: readonly ContributionReference[];
 }>;
@@ -43,7 +44,13 @@ export function authorContributionActionsWire(client: KernelClient): AuthorContr
       const result = await client
         .accounts({ accountId: input.accountId })
         ['contribution-actions'].post(
-          { proof: input.proof, references: [...input.references], view: input.view, cursor: input.cursor },
+          {
+            ...(input.order ? { order: input.order } : {}),
+            proof: input.proof,
+            references: [...input.references],
+            view: input.view,
+            cursor: input.cursor,
+          },
           { fetch: { cache: 'no-store', signal } },
         );
       if (result.status !== 200 || !admitsResponse(result.data))

@@ -25,10 +25,21 @@ from a discussion. Only the two thread lists name those kinds. On a dedicated pa
 and an admitted continuation, show the next-page hint in place of private action prompts.
 
 Decision: retain only accepted cursor coordinates in tab-local memory, keyed by canonical account, contribution
-view, locale and publication state; keep eight predecessors plus the current coordinate, reuse the localized First
+view, creation order, locale and publication state; keep eight predecessors plus the current coordinate, reuse the localized First
 page label, and translate Previous in all eight supported locales.
 
 ## Public contribution window navigation
+
+The overview starts at newest creation and links to the full list even when the preview fits.
+The dedicated route keeps the author and handle next to the actions. Biography and external links stay
+on the overview. Choosing `order=oldest` starts a fresh native window, including a replacing list read
+without a cursor on page one. First page retains the order. Newest starts from the composition again.
+Realm author results use the same native direction within their exact Realm and account. Creation time
+belongs to the reply or thread itself. A later publication or reply does not move an opening.
+
+An unavailable view returns to the overview with a generic notice. Drop its order, query and cursors.
+Keep the full address for a renamed handle. Withhold restored browser documents until fresh publication
+and contribution reads complete.
 
 Posts, Reviews and Discussion navigate through the existing named account route. One explicit movement retains the
 route's existing anonymous plan: `POST /v1/pages:read` for the named composition and overview, then one replacing
@@ -126,7 +137,7 @@ and no retained intent. Exact profile view/cursor/query/hash and surviving occur
 
 ## Search the profile’s activity
 
-The canonical Posts and Discussion views mount the shared search form only with the explicit `profile_search`
+The canonical Posts and Discussion views register the selected activity type in the header and use a local form only when the header cannot host it. Search requires the explicit `profile_search`
 platform grant and the profile's public Posts choice. The Posts view can select Comments. The address carries
 `q`, `activity=comments`, and the separate `searchCursor`. A new query or a different contribution type starts
 at the first page. Changing the account's canonical handle preserves the original address fields through the
