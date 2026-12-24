@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -31,6 +31,23 @@ type ViewProps = {
   onConfirm(): void;
   onCancel(): void;
 };
+
+function GroupName({ group }: { group: string }) {
+  return (
+    <bdi>
+      {group.split('_').map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && (
+            <>
+              _<wbr />
+            </>
+          )}
+          {part}
+        </Fragment>
+      ))}
+    </bdi>
+  );
+}
 
 function ExposureView({
   page,
@@ -97,7 +114,7 @@ function ExposureView({
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 space-y-2">
             <h2
               ref={groups}
               tabIndex={-1}
@@ -106,20 +123,23 @@ function ExposureView({
             >
               {m.exposure_groups()}
             </h2>
-            {at && (
-              <p className="text-sm text-muted-foreground">
-                {m.exposure_observed_at()}{' '}
-                <time className="tabular-nums" dateTime={at}>
-                  {at}
-                </time>
+            {!current && (
+              <p role="status" className="max-w-prose font-medium">
+                {page.status === 'signed-out'
+                  ? m.exposure_signed_out()
+                  : page.status === 'denied'
+                    ? m.exposure_denied()
+                    : page.status === 'invalid-cursor'
+                      ? m.exposure_invalid_cursor()
+                      : m.exposure_unavailable()}
               </p>
             )}
           </div>
-          <div className="flex min-w-0 flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2 self-start">
             {(selection.cursor || page.status === 'invalid-cursor') && (
               <Button
                 className={controlClass}
-                variant="outline"
+                variant={page.status === 'invalid-cursor' ? 'default' : 'outline'}
                 disabled={busy}
                 onClick={() => {
                   focusAfter.current = 'groups';
@@ -141,15 +161,6 @@ function ExposureView({
         {!selected && change}
         {!current ? (
           <>
-            <p role="status" className="max-w-prose border-t pt-4 font-medium">
-              {page.status === 'signed-out'
-                ? m.exposure_signed_out()
-                : page.status === 'denied'
-                  ? m.exposure_denied()
-                  : page.status === 'invalid-cursor'
-                    ? m.exposure_invalid_cursor()
-                    : m.exposure_unavailable()}
-            </p>
             {discovery?.length ? (
               <>
                 <p className="text-sm text-muted-foreground">{m.exposure_partial_inventory()}</p>
@@ -163,7 +174,7 @@ function ExposureView({
                 >
                   {discovery.map((group) => (
                     <li key={group} className="py-3">
-                      {group}
+                      <GroupName group={group} />
                     </li>
                   ))}
                 </ul>
@@ -174,11 +185,22 @@ function ExposureView({
           </>
         ) : (
           <>
-            {current.exposureGroups.length > 0 && !offered.length && (
-              <p className="text-sm" role="status">
-                {m.exposure_actions_unavailable()}
-              </p>
+            {at && (
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                {!offered.length && (
+                  <span role="status" className="font-medium">
+                    {m.exposure_actions_unavailable()}
+                  </span>
+                )}
+                <p className="text-muted-foreground">
+                  {m.exposure_observed_at()}{' '}
+                  <time className="tabular-nums" dateTime={at}>
+                    {at}
+                  </time>
+                </p>
+              </div>
             )}
+            {at && <p className="text-sm text-muted-foreground">{m.exposure_grants_help()}</p>}
             {!current.exposureGroups.length && <p role="status">{m.exposure_no_visible_groups()}</p>}
             <ul
               aria-labelledby="exposure-groups-heading"
@@ -191,8 +213,10 @@ function ExposureView({
                   <li key={group} className="min-w-0">
                     <div className="grid min-w-0 items-center gap-x-5 gap-y-2 py-3 @xl:grid-cols-[minmax(0,1fr)_auto]">
                       <div className="grid min-w-0 items-center gap-x-3 gap-y-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                        <h3 className="min-w-0 font-semibold">{group}</h3>
-                        <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                        <h3 className="min-w-0 font-semibold">
+                          <GroupName group={group} />
+                        </h3>
+                        <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
                           <Icon aria-hidden className="size-4 shrink-0" />
                           {open ? m.exposure_state_open() : m.exposure_state_closed()}
                         </p>
@@ -241,7 +265,7 @@ function ExposureView({
         )}
       </div>
       {current && (
-        <footer className="max-w-prose space-y-1">
+        <footer>
           <a
             className="inline-flex ui-control items-center gap-2 rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             href={localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`)}
@@ -249,7 +273,6 @@ function ExposureView({
             {m.exposure_grants_link()}
             <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
           </a>
-          <p className="text-sm leading-relaxed text-muted-foreground">{m.exposure_grants_help()}</p>
         </footer>
       )}
     </article>
