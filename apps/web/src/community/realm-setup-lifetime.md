@@ -11,7 +11,10 @@ Boards have their own editor.
 
 Leaving the catalogue closed requires no Context lookup. Untouched settings omit `contextId` on both create and
 update. Creation then returns a null choice. An update preserves the saved choice, even when it cannot currently
-be read. Opening the catalogue can resolve a saved choice for display. Searching alone selects nothing.
+be read. Opening the catalogue can resolve a saved choice for display. Searching alone selects nothing. Compare the resolved draft and saved choice side by side
+when space permits. Show each supplied name once, allow expansion of long labels and compare reference
+abbreviations against all current options. Closing the picker keeps the draft identity inspectable before save.
+Leave manual lookup folded for an already configured catalogue unless an unresolved edit needs it.
 
 Choosing a result or editing a reference starts a separate Context draft. Saving requires a successful exact
 lookup, including for Global or an explicit reselection. If a lookup fails, a reference is erased or a selection

@@ -9,6 +9,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { CommunityIdentifier } from './community-identifier';
 import { Check, Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -21,17 +23,40 @@ function preventPickerSubmit(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
 }
 
-function Resolution({ value, saved = false }: { value: ContextResolution; saved?: boolean }) {
+export function ContextIdentity({ value, peers }: { value: ContextResolution; peers: string[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const label = value.phase === 'ready' ? value.choice?.label : null;
+  const showLabel = label && label !== value.id;
+  return (
+    <div className="min-w-0 wrap-anywhere [&_button]:min-h-11 [&_button]:min-w-11">
+      {showLabel && (
+        <p className="text-sm font-medium">
+          <bdi className={!expanded && label.length > 48 ? 'line-clamp-2' : undefined}>{label}</bdi>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <CommunityIdentifier value={value.id} peers={peers} />
+        {showLabel && label.length > 48 && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Resolution({ value, saved = false, peers }: { value: ContextResolution; saved?: boolean; peers: string[] }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {value.phase === 'ready' ? (
-        <p className="min-w-0 font-medium leading-relaxed">
-          <bdi>{value.choice?.label}</bdi>
-        </p>
-      ) : null}
-      <p className="break-all font-mono text-xs leading-relaxed text-muted-foreground">
-        <bdi dir="ltr">{value.id}</bdi>
-      </p>
+      <ContextIdentity key={value.id} value={value} peers={peers} />
       {value.phase !== 'ready' ? (
         <p role={saved || value.phase === 'loading' ? 'status' : 'alert'} className="text-sm text-muted-foreground">
           {value.phase === 'loading'
@@ -46,10 +71,18 @@ function Resolution({ value, saved = false }: { value: ContextResolution; saved?
 }
 
 /** Lives inside the shared Realm settings form; never submits a command or changes the stored pointer. */
-export function SetupContextPickerField({ picker, disabled }: { picker: SetupContextPicker; disabled: boolean }) {
+export function SetupContextPickerField({
+  picker,
+  disabled,
+  savedId,
+}: {
+  picker: SetupContextPicker;
+  disabled: boolean;
+  savedId?: string | null | undefined;
+}) {
   const state = useSyncExternalStore(picker.subscribe, picker.getSnapshot, picker.getSnapshot);
   const id = useId();
-  const [referenceOpen, setReferenceOpen] = useState(true);
+  const [referenceOpen, setReferenceOpen] = useState(!state.selected && (!savedId || state.edited));
   const queryInput = useRef<HTMLInputElement>(null);
   const resultRegion = useRef<HTMLDivElement>(null);
   const selectedRegion = useRef<HTMLDivElement>(null);
@@ -76,7 +109,10 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
   const selectionVersion = picker.selectionVersion();
   const referenceVersion = picker.referenceVersion();
   const referenceDraft = reference.trim();
-  const hasReferenceDraft = referenceDraft !== '' && reference !== (current?.id ?? '');
+  const hasReferenceDraft = referenceDraft !== '' && reference !== current?.id && referenceDraft !== selected?.id;
+  const peers = [current?.id, selected?.id, ...page.contexts.map((item) => item.id)].filter(
+    (value): value is string => !!value,
+  );
   useLayoutEffect(() => {
     caller.active = true;
     return () => {
@@ -241,90 +277,98 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
           {m.realm_setup_context_label()}
         </FieldLabel>
       </div>
-      {current ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <div id={`${id}-current-reading`} className="flex min-w-0 flex-col gap-1">
-            <p className="text-xs font-medium text-muted-foreground">{m.setup_context_current()}</p>
-            <Resolution value={current} saved />
-          </div>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              aria-describedby={`${id}-current-reading`}
-              disabled={disabled || current.phase === 'loading'}
-              onClick={() => void picker.retryCurrent(current.id, currentVersion)}
-            >
-              {m.setup_context_check_current()}
-            </Button>
-            {current.phase === 'ready' ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="ui-control text-start"
-                aria-describedby={`${id}-current-reading`}
-                disabled={disabled}
-                onClick={(event) =>
-                  selectionAction(event, current.id, 'selected', () => picker.chooseCurrent(current.id, currentVersion))
-                }
+      {current || selected ? (
+        <div className="@container">
+          <div className={current && selected ? 'grid min-w-0 gap-3 @xl:grid-cols-2' : 'min-w-0'}>
+            {current ? (
+              <div className="flex min-w-0 flex-col gap-1">
+                <div id={`${id}-current-reading`} className="flex min-w-0 flex-col gap-1">
+                  <p className="text-xs font-medium text-muted-foreground">{m.setup_context_current()}</p>
+                  <Resolution value={current} saved peers={peers} />
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-control text-start"
+                    aria-describedby={`${id}-current-reading`}
+                    disabled={disabled || current.phase === 'loading'}
+                    onClick={() => void picker.retryCurrent(current.id, currentVersion)}
+                  >
+                    {m.setup_context_check_current()}
+                  </Button>
+                  {current.phase === 'ready' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ui-control text-start"
+                      aria-describedby={`${id}-current-reading`}
+                      disabled={disabled}
+                      onClick={(event) =>
+                        selectionAction(event, current.id, 'selected', () =>
+                          picker.chooseCurrent(current.id, currentVersion),
+                        )
+                      }
+                    >
+                      {m.setup_context_use_current()}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            {selected ? (
+              <div
+                ref={selectedRegion}
+                id={`${id}-selected-reading`}
+                role="group"
+                aria-labelledby={`${id}-selected-label`}
+                tabIndex={-1}
+                className="flex min-w-0 flex-col gap-1 border-s-2 border-primary ps-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                {m.setup_context_use_current()}
-              </Button>
+                <div id={`${id}-selected-label`} className="flex min-w-0 items-start gap-2 text-sm font-medium">
+                  {selected.phase === 'ready' ? (
+                    <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  ) : null}
+                  {m.setup_context_selected()}
+                </div>
+                <div id={`${id}-selected-description`} className="flex min-w-0 flex-col gap-1">
+                  <Resolution value={selected} peers={peers} />
+                  {current && current.id !== selected.id ? (
+                    <p className="text-sm text-muted-foreground">{m.setup_context_changed()}</p>
+                  ) : null}
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  {selected.phase === 'denied' || selected.phase === 'unavailable' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control text-start"
+                      aria-describedby={`${id}-selected-label ${id}-selected-description`}
+                      disabled={disabled}
+                      onClick={(event) =>
+                        selectionAction(event, selected.id, 'selected', () =>
+                          picker.retrySelected(selected.id, selected.phase, selectionVersion),
+                        )
+                      }
+                    >
+                      {m.realm_setup_retry()}
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-control text-start"
+                    aria-describedby={`${id}-selected-label ${id}-selected-description`}
+                    disabled={disabled}
+                    onClick={(event) =>
+                      selectionAction(event, null, 'query', () => picker.clear(selected.id, selectionVersion))
+                    }
+                  >
+                    {m.setup_context_clear()}
+                  </Button>
+                </div>
+              </div>
             ) : null}
-          </div>
-        </div>
-      ) : null}
-      {selected ? (
-        <div
-          ref={selectedRegion}
-          id={`${id}-selected-reading`}
-          role="group"
-          aria-labelledby={`${id}-selected-label`}
-          tabIndex={-1}
-          className="flex min-w-0 flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <div id={`${id}-selected-label`} className="flex min-w-0 items-start gap-2 text-sm font-medium">
-            {selected.phase === 'ready' ? (
-              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            ) : null}
-            {m.setup_context_selected()}
-          </div>
-          <div id={`${id}-selected-description`} className="flex min-w-0 flex-col gap-1">
-            <Resolution value={selected} />
-            {current && current.id !== selected.id ? (
-              <p className="text-sm text-muted-foreground">{m.setup_context_changed()}</p>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            {selected.phase === 'denied' || selected.phase === 'unavailable' ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control text-start"
-                aria-describedby={`${id}-selected-label ${id}-selected-description`}
-                disabled={disabled}
-                onClick={(event) =>
-                  selectionAction(event, selected.id, 'selected', () =>
-                    picker.retrySelected(selected.id, selected.phase, selectionVersion),
-                  )
-                }
-              >
-                {m.realm_setup_retry()}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control text-start"
-              aria-describedby={`${id}-selected-label ${id}-selected-description`}
-              disabled={disabled}
-              onClick={(event) =>
-                selectionAction(event, null, 'query', () => picker.clear(selected.id, selectionVersion))
-              }
-            >
-              {m.setup_context_clear()}
-            </Button>
           </div>
         </div>
       ) : null}
@@ -383,6 +427,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                         type="button"
                         variant="ghost"
                         disabled={disabled}
+                        aria-label={choice.label === choice.id ? choice.id : `${choice.label} ${choice.id}`}
                         aria-describedby={`${id}-results-reading`}
                         onClick={(event) =>
                           selectionAction(event, choice.id, 'selected', () =>
@@ -393,13 +438,13 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                             }),
                           )
                         }
-                        className="ui-control w-full flex-col items-start gap-1 text-start"
+                        className="ui-control h-auto w-full flex-wrap justify-between gap-x-3 gap-y-1 py-2 text-start whitespace-normal wrap-anywhere"
                       >
-                        <span className="min-w-0 max-w-full text-sm font-medium leading-relaxed">
-                          <bdi>{choice.label}</bdi>
+                        <span className="min-w-0 max-w-full flex-1 basis-48 text-sm font-medium leading-relaxed">
+                          {choice.label !== choice.id && <bdi className="line-clamp-2">{choice.label}</bdi>}
                         </span>
                         <span className="min-w-0 max-w-full break-all font-mono text-xs leading-relaxed text-muted-foreground">
-                          <bdi dir="ltr">{choice.id}</bdi>
+                          <bdi dir="ltr">{shortenIdentifier(choice.id, peers)}</bdi>
                         </span>
                       </Button>
                     </li>

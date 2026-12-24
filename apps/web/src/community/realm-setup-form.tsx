@@ -14,7 +14,7 @@ import {
 } from '../threads/authoring-departure';
 import { ManagementReference } from './members/management-ui';
 import { isRealmContextId } from './realm-context';
-import { SetupContextPickerField } from './setup-context-picker-field';
+import { ContextIdentity, SetupContextPickerField } from './setup-context-picker-field';
 import {
   createSetupContextPicker,
   unavailableContextChoiceSource,
@@ -408,14 +408,22 @@ function RealmSetupFormVisit({
           <div className="min-w-0 space-y-2 border-y">
             <NativeDisclosure
               ref={catalogue}
-              label={realm?.contextId ? m.setup_context_configured() : m.setup_context_optional()}
+              label={
+                realm?.contextId
+                  ? context.edited
+                    ? m.realm_view_catalogue()
+                    : m.setup_context_configured()
+                  : m.setup_context_optional()
+              }
               onToggle={(event) => {
                 if (event.target === event.currentTarget) setCatalogueOpen(event.currentTarget.open);
               }}
             >
               <div className="space-y-4">
                 <FieldDescription>{m.setup_context_hint()}</FieldDescription>
-                {catalogueOpen ? <SetupContextPickerField picker={picker} disabled={locked} /> : null}
+                {catalogueOpen ? (
+                  <SetupContextPickerField savedId={realm?.contextId} picker={picker} disabled={locked} />
+                ) : null}
               </div>
             </NativeDisclosure>
             {context.edited ? (
@@ -425,9 +433,16 @@ function RealmSetupFormVisit({
                     {context.selected?.phase === 'loading' ? m.realm_setup_loading() : m.setup_context_incomplete()}
                   </p>
                 ) : !catalogueOpen ? (
-                  <p className="min-w-0 text-sm">
-                    {m.setup_context_selected()} · <bdi>{context.selected?.choice?.label}</bdi>
-                  </p>
+                  <div className="min-w-0 flex-1 basis-56 text-sm">
+                    <p className="text-muted-foreground">{m.setup_context_selected()}</p>
+                    {context.selected && (
+                      <ContextIdentity
+                        key={context.selected.id}
+                        value={context.selected}
+                        peers={realm?.contextId ? [realm.contextId] : []}
+                      />
+                    )}
+                  </div>
                 ) : null}
                 <Button
                   type="button"

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act } from 'react';
@@ -115,13 +116,18 @@ test('complete supplied current, selected and reference identities remain readab
   });
   expect(host.textContent).toContain(saved.label);
   expect(host.textContent).toContain(chosen.label);
-  expect(host.textContent).toContain(saved.id);
-  expect(host.textContent).toContain(chosen.id);
+  expect(host.textContent).toContain(shortenIdentifier(saved.id));
+  expect(host.textContent).toContain(shortenIdentifier(chosen.id));
   expect(referenceInput().value).toBe(chosen.id);
   expect(referenceInput().dir).toBe('ltr');
   expect(host.querySelector('details')!.open).toBe(true);
-  for (const identity of host.querySelectorAll('bdi[dir="ltr"]'))
-    expect([saved.id, chosen.id]).toContain(identity.textContent!);
+  for (const identity of [saved, chosen]) {
+    const show = host.querySelector<HTMLButtonElement>(
+      `button[aria-expanded="false"][aria-label*="${shortenIdentifier(identity.id)}"]`,
+    )!;
+    await click(show);
+    expect(host.textContent).toContain(identity.id);
+  }
   const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
   expect(Array.from(search.labels!, (label) => label.textContent)).toContain(m.realm_setup_context_label());
   expect(search.placeholder).toBe(m.setup_context_placeholder());
@@ -179,7 +185,7 @@ test('directory display labels do not resolve rows; choosing resolves only the e
   expect(calls).toEqual([]);
   const result = host.querySelector<HTMLButtonElement>('ul button')!;
   expect(result.textContent).toContain(directory.label);
-  expect(result.textContent).toContain(directory.id);
+  expect(result.textContent).toContain(shortenIdentifier(directory.id));
   await click(result);
   expect(calls).toEqual([chosen.id]);
   expect(host.textContent).toContain(chosen.label);
@@ -352,7 +358,7 @@ test('disabled controls retain supplied selection and reference while manual gui
   expect(host.querySelector('details')!.open).toBe(true);
   expect(host.textContent).toContain(m.realm_setup_reference_hint());
   for (const input of host.querySelectorAll<HTMLInputElement>('input')) expect(input.disabled).toBe(true);
-  for (const control of host.querySelectorAll<HTMLButtonElement>('button')) {
+  for (const control of host.querySelectorAll<HTMLButtonElement>('button:not([aria-expanded]):not([title])')) {
     expect(control.disabled).toBe(true);
     await click(control);
   }
