@@ -33,7 +33,7 @@ async function selectedReview(context: { canvasElement: HTMLElement }, unavailab
     await expect(within(dialog).getByText(m.library_selection_status_unavailable())).toBeVisible();
     await expect(within(dialog).getByRole('button', { name: m.library_bulk_status_review() })).toBeDisabled();
     await userEvent.click(within(dialog).getByRole('button', { name: m.library_selection_review_close() }));
-    await expect(within(tray).getByRole('button', { name: m.library_selection_review() })).toHaveFocus();
+    await waitFor(() => expect(within(tray).getByRole('button', { name: m.library_selection_review() })).toHaveFocus());
     return;
   }
   const state = within(dialog).getByRole('combobox', { name: m.library_selection_state() });
@@ -48,7 +48,7 @@ async function selectedReview(context: { canvasElement: HTMLElement }, unavailab
   );
   await expect(within(dialog).getByRole('button', { name: m.library_bulk_status_review() })).toBeEnabled();
   await userEvent.click(within(dialog).getByRole('button', { name: m.library_selection_review_close() }));
-  await expect(within(tray).getByRole('button', { name: m.library_selection_review() })).toHaveFocus();
+  await waitFor(() => expect(within(tray).getByRole('button', { name: m.library_selection_review() })).toHaveFocus());
 }
 
 export const SelectedReview: Story = {
