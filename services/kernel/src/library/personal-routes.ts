@@ -2618,7 +2618,19 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
       {
         query: t.Object(viewQuery, closed),
         params: t.Object({ targetId: id }),
-        response: { 200: t.Object({ follow: embedded(followSchema, fullFollowFields()) }, closed), ...failures() },
+        response: {
+          200: t.Object(
+            {
+              follow: embedded(followSchema, {
+                ...fullFollowFields(),
+                audience: t.Optional(recordAudience),
+                transactionId: t.Optional(incarnationId),
+              }),
+            },
+            closed,
+          ),
+          ...failures(),
+        },
         detail: detail('follow.get', 'follow:read'),
       },
       async ({ actor, params, query, admission, job, set }) => {
@@ -2659,7 +2671,12 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
               'not_found',
             );
             return serializeFollowResponse({
-              follow: withFollowContribution(shown.follow, contribution, query.view === 'FULL'),
+              follow: {
+                ...withFollowContribution(shown.follow, contribution, query.view === 'FULL'),
+                ...(follow.state === 'following'
+                  ? { audience: follow.audience, transactionId: follow.transactionId }
+                  : {}),
+              },
             });
           }),
         );

@@ -255,6 +255,9 @@ function DiscussionRow({
     return (
       <li className="min-w-0" data-feed-kind={kind}>
         <SubjectReviewRow
+          followReader={
+            rowActions ? { viewerId: rowActions.reader, isCurrent: rowActions.origin.isCurrent } : undefined
+          }
           key={actionScope}
           thread={thread}
           author={author}

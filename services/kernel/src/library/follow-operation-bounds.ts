@@ -256,7 +256,7 @@ export function followMembershipReservationPlan(input: Input<typeof reservation>
   return statement('membership-reservation', reservation, input, point(size({ reservationId: uuid })));
 }
 export function followPointPlan(input: Input<typeof read>) {
-  return statement('point', read, input, point(FOLLOW_ROW_BYTES));
+  return statement('point', read, input, point(FOLLOW_ROW_BYTES + size({ audience: 'private' })));
 }
 export function followPagePlan(input: Input<typeof page> & { limit: number }) {
   const limit = Math.min(MAX_FOLLOW_PAGE_SIZE, input.limit);

@@ -25,6 +25,9 @@ export type Follow = Omit<FollowRow, 'route' | 'targetType' | 'state' | 'reason'
   reason: FollowReason;
 };
 
+/** Only the owner's point projection carries visibility. */
+export type FollowPoint = Follow & { audience: 'private' | 'public' };
+
 export type FollowPageCursor = Pick<Follow, 'updatedAt' | 'targetId'>;
 export type FollowAccountKind = LiveContributionAttribution['kind'];
 export type FollowSelection = { targetType?: FollowTargetType; accountKind?: FollowAccountKind };

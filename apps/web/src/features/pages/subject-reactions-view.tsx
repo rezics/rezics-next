@@ -1,7 +1,7 @@
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useContext, type ReactNode, type RefObject } from 'react';
-import { FootprintsIcon, Share2Icon, UserMinusIcon, UserPlusIcon } from 'lucide-react';
+import { useContext, useRef, type ReactNode, type RefObject } from 'react';
+import { EyeIcon, FootprintsIcon, Share2Icon, UserMinusIcon, UserPlusIcon } from 'lucide-react';
 import { BookShareDialog, type BookShareProps } from '../../media/book-share-dialog';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import { PublicReactionRecovery } from './public-reaction-recovery';
@@ -43,6 +43,8 @@ export function SubjectMoreActions({
       }
     | undefined;
 }) {
+  const ownTrigger = useRef<HTMLButtonElement>(null);
+  const opener = triggerRef ?? ownTrigger;
   const detail = useContext(SubjectDetailContext);
   if (detail && placement === 'row') return null;
   const resource = {
@@ -56,10 +58,18 @@ export function SubjectMoreActions({
   const menu = (openShare?: () => void) => (
     <FollowTargetControl
       targetId={id}
-      renderAction={({ entry, following }) => {
+      {...(bookActions?.title ? { panelTarget: bookActions.title } : {})}
+      renderAction={({ entry, following, visibility, openOptions }) => {
         const entries: MenuEntry[] = [...extraEntries];
-        if (showFollow && entry?.type === 'item')
-          entries.push({ ...entry, icon: following ? <UserMinusIcon /> : <UserPlusIcon /> });
+        if (showFollow && entry?.type === 'item') {
+          const showOptions = () => openOptions?.(opener.current ?? undefined);
+          if (visibility?.type === 'item') entries.push({ ...visibility, icon: <EyeIcon />, onSelect: showOptions });
+          entries.push({
+            ...entry,
+            icon: following ? <UserMinusIcon /> : <UserPlusIcon />,
+            onSelect: !following && openOptions ? showOptions : entry.onSelect,
+          });
+        }
         if (openShare)
           entries.push({ type: 'item', label: m.book_share_open(), icon: <Share2Icon />, onSelect: openShare });
         if (bookActions?.footprintHref)
@@ -74,7 +84,7 @@ export function SubjectMoreActions({
             {...resource}
             shareTitle={openShare ? undefined : bookActions?.title}
             extraEntries={entries}
-            {...(triggerRef ? { triggerRef } : {})}
+            triggerRef={opener}
           />
         );
       }}
@@ -90,6 +100,7 @@ export function SubjectMoreActions({
 /** Books give the resource menu its own place alongside the title. */
 export function SubjectHeaderActions({
   id,
+  panelTarget,
   reactions,
   signedIn,
   returnTo,
@@ -105,6 +116,7 @@ export function SubjectHeaderActions({
   secondaryActions,
 }: {
   id: string;
+  panelTarget?: string;
   reactions: SubjectReactions | null;
   signedIn: boolean;
   returnTo: string;
@@ -175,7 +187,7 @@ export function SubjectHeaderActions({
             </Button>
           </div>
         ) : null}
-        {!detail && <FollowTargetControl targetId={id} />}
+        {!detail && <FollowTargetControl targetId={id} {...(panelTarget ? { panelTarget } : {})} />}
         {secondaryActions}
         {!detail && (
           <div className="min-w-0 max-w-full">

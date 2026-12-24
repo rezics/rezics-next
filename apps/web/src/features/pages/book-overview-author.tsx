@@ -128,7 +128,7 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
             '[&_button]:min-h-11 max-sm:[&_button]:px-2 max-sm:[&_[role=combobox]>svg:first-child]:hidden sm:[&_[data-slot=skeleton]]:w-28',
           )}
         >
-          <FollowTargetControl targetId={author.id} />
+          <FollowTargetControl targetId={author.id} panelTarget={author.label.text} />
         </div>
       </div>
       {biography && choice && (

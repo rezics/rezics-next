@@ -768,6 +768,7 @@ function RealmHome({
   const participation = showCommunity ? (
     <RealmHomeActions
       targetId={page.realm.id}
+      panelTarget={page.realm.title}
       Follow={FollowTargetControl}
       returnTo={participationReturn}
       locale={locale}

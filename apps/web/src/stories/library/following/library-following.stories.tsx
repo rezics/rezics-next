@@ -63,7 +63,7 @@ async function followRow(canvasElement: HTMLElement, title: string) {
   return row;
 }
 
-async function followMenu(canvasElement: HTMLElement, title: string) {
+async function followMenu(canvasElement: HTMLElement, title: string, name = m.library_follow_unfollow()) {
   const row = await followRow(canvasElement, title);
   await userEvent.click(within(row).getByRole('button', { name: m.library_follow_more_actions({ title }) }));
   const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
@@ -71,7 +71,7 @@ async function followMenu(canvasElement: HTMLElement, title: string) {
     sheet ? 'dialog' : 'menu',
     sheet ? { name: m.library_follow_more_actions({ title }) } : undefined,
   );
-  const action = await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name: m.library_follow_unfollow() });
+  const action = await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name });
   await waitFor(() => expect(action).toBeVisible());
   return action;
 }
@@ -322,6 +322,32 @@ export const LongContent: Story = {
   },
 };
 
+export const OlderFollow: Story = {
+  name: 'Later page, visibility saved despite a lost reply',
+  render: () => FollowingStory('many', pagePaths['library-following'] + '?cursor=next-page'),
+};
+
+export const OlderFollowRecovery: Story = {
+  ...OlderFollow,
+  name: 'Later page, confirm the same follow after a lost reply',
+  play: async ({ canvasElement }) => {
+    const title = 'Quiet novels for long evenings';
+    const row = await followRow(canvasElement, title);
+    const trigger = within(row).getByRole('button', { name: m.library_follow_more_actions({ title }) });
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await followMenu(canvasElement, title, m.library_follow_visibility()));
+    const panel = within(await body.findByRole('dialog', { name: new RegExp(title) }));
+    await panel.findByText(m.library_visibility_public());
+    await expect(panel.getAllByRole('radio')[1]!).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(panel.getByText(m.library_visibility_private()));
+    await userEvent.click(panel.getByRole('button', { name: m.library_subject_save() }));
+    await panel.findByText(m.settings_saved() + ' · ' + m.library_visibility_private());
+    await userEvent.click(panel.getByRole('button', { name: m.library_destination_close() }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(libraryFollowingStoryReads().at(-1)?.cursor).toBe('next-page');
+  },
+};
+
 export const Unavailable: Story = {
   render: () => FollowingStory('unavailable'),
   play: async (context) => {
@@ -400,7 +426,7 @@ export const RemoveUnavailableTarget: Story = {
     );
     const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
     const body = within(canvasElement.ownerDocument.body);
-    const remove = await body.findByRole(sheet ? 'button' : 'menuitem', { name: m.library_follow_unfollow() });
+    const remove = await body.findByRole(sheet ? 'button' : 'menuitem', { name });
     await userEvent.click(remove);
     await expect(await canvas.findByText(m.library_follow_removed())).toBeVisible();
     await expect(row).not.toBeInTheDocument();

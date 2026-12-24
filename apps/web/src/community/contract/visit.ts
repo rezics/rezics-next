@@ -49,7 +49,7 @@ export type CommunityVisitApplication = {
   ) => string;
   readonly coverSrc: ComponentProps<typeof CoverCard>['cover']['src'];
   readonly Heading: ComponentType<{ className?: string; children: ReactNode }>;
-  readonly Follow: ComponentType<Pick<FollowControlProps, 'targetId' | 'renderAction'>>;
+  readonly Follow: ComponentType<Pick<FollowControlProps, 'targetId' | 'renderAction' | 'panelTarget'>>;
   readonly ResourceAccess: ComponentType<{ resourceId: string }>;
   readonly Departure: ComponentType<{ children: ReactNode }>;
 };

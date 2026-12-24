@@ -28,6 +28,7 @@ export type SearchFollowOrigin = {
 };
 
 export type SearchFollowTargetProps = {
+  panelTarget?: string;
   targetId: string;
   origin?: SearchFollowOrigin;
   following?: boolean | null;

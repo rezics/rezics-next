@@ -194,7 +194,9 @@ export const CreditsAndReviewActions: Story = {
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
     await expect(
-      within(profile).getByRole('button', { name: `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}` }),
+      await within(profile).findByRole('button', {
+        name: m.post_author_follow_options({ handle: atlasShowcaseReviewer.handle }),
+      }),
     ).toBeVisible();
     await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
     const portal = within(canvasElement.ownerDocument.body);

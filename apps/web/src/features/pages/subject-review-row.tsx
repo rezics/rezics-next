@@ -11,6 +11,8 @@ import { DocumentBody } from '../../document-body';
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import { m } from '../../paraglide/messages.js';
 import { conversationActivity, threadActivity } from '../../threads/activity';
+import { isMentionHandle } from '../../kernel/mention-handles';
+import { PostAuthorFollow } from '../../threads/post-author-follow';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { CommunityThread } from './subject-community';
 import { SpoilerBlur } from './values';
@@ -25,7 +27,6 @@ type ReviewProfile = {
   authorId: string;
   reviewCount?: number;
   followerCount?: number;
-  follow?: ReactNode;
 };
 
 export const SubjectReviewProfileContext = createContext<Readonly<Record<string, ReviewProfile>> | undefined>(
@@ -219,6 +220,7 @@ function SubjectReviewBody({
 }
 
 export function SubjectReviewRow({
+  followReader,
   thread,
   author,
   href,
@@ -227,6 +229,7 @@ export function SubjectReviewRow({
   actions,
   headingLevel,
 }: {
+  followReader?: { viewerId: string | null; isCurrent: () => boolean } | undefined;
   thread: CommunityThread;
   author?: PageAuthor | undefined;
   href: string;
@@ -274,11 +277,14 @@ export function SubjectReviewRow({
             </span>
           )}
         </Byline>
-        {profile?.follow && (
-          <div data-slot="subject-review-profile-follow" className="min-w-0 max-w-full">
-            {profile.follow}
-          </div>
-        )}
+        {followReader &&
+        author &&
+        thread.nativeCard?.author !== null &&
+        author.id === thread.authorId &&
+        author.state !== 'deleted' &&
+        isMentionHandle(author.handle) ? (
+          <PostAuthorFollow label {...followReader} authorId={author.id} handle={author.handle} />
+        ) : null}
       </div>
       <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">
         <div

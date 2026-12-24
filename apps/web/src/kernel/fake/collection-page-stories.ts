@@ -1,3 +1,4 @@
+import { storyFollowPoint } from './follow-point';
 import { documentText, fromPlainText } from '@rezics/document';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules.ts';
@@ -16,6 +17,7 @@ export type CollectionStoryMode =
   | 'unlisted'
   | 'public'
   | 'public-reader'
+  | 'existing-follow'
   | 'empty'
   | 'one-page'
   | 'many-pages'
@@ -98,17 +100,7 @@ const removed = new Map<
   string,
   { member: (typeof members)[number]; index: number; deletionId: string; revision: number; deadline: number }
 >();
-const following = new Set<string>();
-const followResponse = (targetId: string) => ({
-  status: 200,
-  follow: {
-    targetId,
-    targetType: 'collection',
-    state: following.has(targetId) ? 'following' : 'unfollowed',
-    reason: 'explicit',
-    updatedAt: baseCollection.updatedAt,
-  },
-});
+let following = new Set<string>();
 const receipts = new Map<string, KernelRecording>();
 let finishPendingSave: (() => void) | undefined;
 const itemIds = members.map((member) => member.id);
@@ -178,7 +170,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedCollection.coverSource = 'owner';
   }
   removed.clear();
-  following.clear();
+  following = new Set(next === 'existing-follow' ? [baseCollection.id] : []);
   receipts.clear();
 }
 
@@ -195,7 +187,7 @@ export function completePendingCollectionSave(): void {
 function collectionResponse(request?: Request) {
   const value = clone(editedCollection);
   value.curatorAccountId = 'story-viewer';
-  if (mode === 'public-reader') {
+  if (mode === 'public-reader' || mode === 'existing-follow') {
     value.visibility = 'public';
     value.curatorAccountId = '01a17a3a-20f5-72aa-9f14-f4cc56678199';
     delete value.coverMediaId;
@@ -369,14 +361,25 @@ export const routes: FakeRoute[] = [
         : listResponse(request),
   },
   ...[baseCollection.id, collectionStoryPaths.readerPublicMany].flatMap((id) =>
-    ['GET', 'PUT', 'DELETE'].map((method): FakeRoute => ({
+    ['GET', 'PUT', 'DELETE', 'PATCH'].map((method): FakeRoute => ({
       method,
       path: `/v1/follows/${id}`,
       story: ({ request }) => {
         if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
         if (method === 'PUT') following.add(id);
         if (method === 'DELETE') following.delete(id);
-        return followResponse(id);
+        return storyFollowPoint(
+          following,
+          request,
+          {
+            targetId: id,
+            targetType: 'collection',
+            state: following.has(id) ? 'following' : 'unfollowed',
+            reason: 'explicit',
+            updatedAt: baseCollection.updatedAt,
+          },
+          mode === 'existing-follow' ? 'public' : 'private',
+        );
       },
     })),
   ),

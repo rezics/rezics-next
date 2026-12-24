@@ -1,3 +1,4 @@
+import { storyFollowPoint } from './follow-point';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { FollowEdge } from '../../library/follow-transport';
 import realmRecording from '../recorded/realm.json';
@@ -34,7 +35,7 @@ let observation = 0;
 let admission: ListAdmission = 'ready';
 let readmitted = false;
 let selectedTitle = followsRecording.follows[0]!.target.label;
-const removed = new Set<string>();
+let removed = new Set<string>();
 const listReads: { cursor: string | null; targetType: string | null }[] = [];
 
 export const followingStoryCursor = 'following/native+page/2';
@@ -54,7 +55,7 @@ export function setLibraryFollowingStoryMode(next: LibraryFollowingStoryMode): v
   admission = 'ready';
   readmitted = false;
   selectedTitle = followsRecording.follows[0]!.target.label;
-  removed.clear();
+  removed = new Set();
   listReads.length = 0;
 }
 
@@ -246,27 +247,8 @@ function list(request: Request) {
       targetType,
     );
   if (mode === 'many') {
-    const follows = Array.from({ length: 20 }, (_, index): FollowEdge => {
-      const source = base[index % base.length]!;
-      const targetId = `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`;
-      const label = `Following item ${index + 1}`;
-      return {
-        ...source,
-        targetId,
-        target:
-          source.targetType === 'subject'
-            ? {
-                id: targetId,
-                type: 'schema:Book',
-                types: ['schema:Book'],
-                label: { value: label, language: 'en' },
-                creativeWork: true,
-                cover: null,
-              }
-            : { id: targetId, type: source.targetType, label },
-      };
-    });
-    return page(follows, 'next-page', targetType);
+    if (query.get('cursor') === 'next-page') return page(base, null, targetType);
+    return page(longRows(base), 'next-page', targetType);
   }
   return page(
     base,
@@ -275,7 +257,59 @@ function list(request: Request) {
   );
 }
 
+function longRows(base: FollowEdge[]) {
+  return Array.from({ length: 20 }, (_, index): FollowEdge => {
+    const source = base[index % base.length]!;
+    const targetId = `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`;
+    const label = `Following item ${index + 1}`;
+    return {
+      ...source,
+      targetId,
+      target:
+        source.targetType === 'subject'
+          ? {
+              id: targetId,
+              type: 'schema:Book',
+              types: ['schema:Book'],
+              label: { value: label, language: 'en' },
+              creativeWork: true,
+              cover: null,
+            }
+          : { id: targetId, type: source.targetType, label },
+    };
+  });
+}
+
+function findRow(targetId: string) {
+  const base = nativeRows();
+  return (
+    base.find((row) => row.targetId === targetId) ??
+    (mode === 'many' ? longRows(base).find((row) => row.targetId === targetId) : undefined)
+  );
+}
+
 export const routes: FakeRoute[] = [
+  ...['GET', 'PATCH'].map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/follows\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const context = (globalThis as typeof globalThis & { __rezicsStoryContext?: { url?: string } })
+        .__rezicsStoryContext;
+      if (!context?.url || !new URL(context.url, 'https://rezics.local').pathname.endsWith('/library/following'))
+        return;
+      const found = match && findRow(match[1]!);
+      if (!found || removed.has(found.targetId)) return;
+      const { target: _target, ...follow } = found;
+      const publicFollow = follow.targetId === followingStoryCollectionId;
+      return storyFollowPoint(
+        removed,
+        request,
+        follow,
+        publicFollow ? 'public' : 'private',
+        mode === 'many' && publicFollow,
+      );
+    },
+  })),
   {
     method: 'GET',
     path: `/v1/realms/${followingStorySpaceId}`,
@@ -303,7 +337,7 @@ export const routes: FakeRoute[] = [
       if (mode === 'unfollow-failure')
         return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
       const targetId = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)!);
-      const found = nativeRows().find((follow) => follow.targetId === targetId);
+      const found = findRow(targetId);
       if (!found) return;
       removed.add(targetId);
       const { target: _target, ...follow } = found;

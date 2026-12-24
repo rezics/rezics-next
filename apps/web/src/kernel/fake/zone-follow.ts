@@ -1,3 +1,4 @@
+import { storyFollowPoint } from './follow-point';
 import type { FakeRoute } from '../fake-modules';
 
 const visits = new Map<string, { following: boolean }>();
@@ -11,7 +12,7 @@ export function prepareZoneFollow(targetId: string) {
   };
 }
 
-export const routes: FakeRoute[] = ['GET', 'PUT', 'DELETE'].map((method): FakeRoute => ({
+export const routes: FakeRoute[] = ['GET', 'PUT', 'DELETE', 'PATCH'].map((method): FakeRoute => ({
   method,
   path: /^\/v1\/follows\/([^/]+)$/,
   story: ({ request, match }) => {
@@ -20,10 +21,11 @@ export const routes: FakeRoute[] = ['GET', 'PUT', 'DELETE'].map((method): FakeRo
     const visit = visits.get(targetId);
     if (!visit) return;
     if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
-    if (method !== 'GET') visit.following = method === 'PUT';
-    return {
-      status: 200,
-      follow: { targetId, targetType: 'zone', state: visit.following ? 'following' : 'unfollowed' },
-    };
+    if (method === 'PUT' || method === 'DELETE') visit.following = method === 'PUT';
+    return storyFollowPoint(visit, request, {
+      targetId,
+      targetType: 'zone',
+      state: visit.following ? 'following' : 'unfollowed',
+    });
   },
 }));

@@ -825,6 +825,7 @@ function MineFollowingPageState({
       <>
         {!status && !reading.suspended ? (
           <FollowingPageTools
+            current={reading.current}
             view={pageView}
             shown={displayed.length}
             total={active.length}
@@ -868,6 +869,8 @@ function MineFollowingPageState({
                         origin={origin}
                         intentOwner={intentOwnerFor(follow.targetId)}
                         targetId={follow.targetId}
+                        panelTarget={actionTitle}
+                        allowPublic={!!follow.target && (follow.targetType !== 'collection' || canReadCollection)}
                         following
                         disabled={!!status}
                         idempotencyKey={follow.idempotencyKey}

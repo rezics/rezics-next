@@ -18,6 +18,7 @@ const emptyFollow = { following: false, entry: null };
 
 export function RealmHomeActions({
   targetId,
+  panelTarget,
   Follow,
   returnTo,
   locale,
@@ -29,6 +30,7 @@ export function RealmHomeActions({
   discussionWatch,
 }: {
   targetId: string;
+  panelTarget?: string;
   Follow: CommunityVisitApplication['Follow'];
   returnTo: string;
   locale: string;
@@ -97,8 +99,17 @@ export function RealmHomeActions({
     className: 'ui-control',
   });
 
-  function controls({ following, entry }: FollowActionPresentation) {
-    const followEntry = !following && entry ? { ...entry, icon: <UserPlusIcon /> } : null;
+  function controls({ following, entry, visibility, openOptions }: FollowActionPresentation) {
+    const followEntry =
+      !following && entry?.type === 'item'
+        ? {
+            ...entry,
+            icon: <UserPlusIcon />,
+            onSelect: openOptions
+              ? () => openOptions(more.current?.querySelector('button') ?? undefined)
+              : entry.onSelect,
+          }
+        : null;
     return (
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="community-home-actions">
         {startDiscussion()}
@@ -118,7 +129,13 @@ export function RealmHomeActions({
           </a>
         )}
         {following ? (
-          <RealmFollowNotifications locale={locale} entry={entry} discussionWatch={discussionWatch} />
+          <RealmFollowNotifications
+            locale={locale}
+            entry={entry}
+            visibility={visibility}
+            openOptions={openOptions}
+            discussionWatch={discussionWatch}
+          />
         ) : null}
         {membership}
         {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
@@ -135,7 +152,7 @@ export function RealmHomeActions({
   return (
     <>
       {session === 'signed-in' ? (
-        <Follow targetId={targetId} renderAction={controls} />
+        <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
       ) : (
         controls(
           session === 'signed-out'
@@ -167,7 +184,11 @@ function RealmFollowNotifications({
   discussionWatch,
   locale,
   entry,
+  visibility,
+  openOptions,
 }: {
+  visibility: FollowActionPresentation['visibility'];
+  openOptions: FollowActionPresentation['openOptions'];
   discussionWatch?: ReactNode;
   locale: string;
   entry: MenuEntry | null;
@@ -194,6 +215,8 @@ function RealmFollowNotifications({
       : { type: 'link', label: m.settings_notifications_heading(), href: `/${locale}/settings#notifications` },
     { type: 'link', label: m.shell_manage_following(), href: `/${locale}/library/following?kind=realm` },
   ];
+  if (visibility?.type === 'item')
+    entries.push({ ...visibility, onSelect: () => openOptions?.(bell.current ?? undefined) });
   if (entry) entries.push(entry);
   return (
     <>

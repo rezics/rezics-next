@@ -4,6 +4,7 @@ SELECT route,
        target_type AS "targetType",
        state,
        reason,
+       audience,
        created_at::text AS "createdAt",
        updated_at::text AS "updatedAt",
        transaction_id AS "transactionId"

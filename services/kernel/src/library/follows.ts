@@ -21,10 +21,17 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { readCollection } from './collection-store.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, workStepDeadline } from './collection-command-work.ts';
-import type { Follow, FollowAccountKind, FollowPageCursor, FollowSelection, FollowTargetType } from './follow-model.ts';
+import type {
+  Follow,
+  FollowPoint,
+  FollowAccountKind,
+  FollowPageCursor,
+  FollowSelection,
+  FollowTargetType,
+} from './follow-model.ts';
 import { followAccountKind } from './follow-contribution.ts';
 import updateAudience from './follow-audience.sql';
-import { applyFollow, pageFollows, readFollow as readStoredFollow } from './follow-store.ts';
+import { applyFollow, pageFollows, readFollow as readStoredFollow, readOwnerFollow } from './follow-store.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import {
   consumeFollowWork,
@@ -500,10 +507,15 @@ export function createFollowCommands(config: FollowDeps) {
     targetId: string,
     deadline = workStepDeadline(),
     admission?: FollowReadAdmission,
-  ): Promise<Follow | null> {
+  ): Promise<FollowPoint | null> {
     const account = requireAccount(actor);
     const selectedAt = admission ?? (await admitPrivateFollowRead(pool, account, deadline));
-    const follow = await load(account.accountId, targetId, deadline);
+    const follow =
+      routeOf(targetId) === null
+        ? null
+        : await withConnection(pool, (client) =>
+            readOwnerFollow(deadlineClient(client, deadline), selectedAt.route, account.accountId, targetId),
+          );
     await admitPrivateFollowRead(pool, account, deadline, selectedAt);
     return follow;
   }

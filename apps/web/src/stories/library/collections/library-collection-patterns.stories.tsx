@@ -101,3 +101,8 @@ export const FollowingEnabled: Story = {
   },
   render: () => renderCollection('public-reader'),
 };
+
+export const ExistingFollow: Story = {
+  name: 'Member, editing a public follow',
+  render: () => renderCollection('existing-follow'),
+};
