@@ -119,24 +119,36 @@ export const BookReading: Story = {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
     const portal = within(context.canvasElement.ownerDocument.body);
-    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
-    const more = within(menu).getByRole('button', { name: m.report_more() });
-    await userEvent.click(more);
-    const footprint = await portal.findByText(m.footprint_add(), { exact: true });
-    const actions = within(footprint.closest<HTMLElement>('[role="menu"], [role="dialog"]')!);
-    await expect(await actions.findByText(m.library_follow(), { exact: true })).toBeVisible();
-    await expect(await actions.findByText(m.book_share_open(), { exact: true })).toBeVisible();
-    await expect(footprint.closest('a')).toHaveAttribute(
-      'href',
-      expect.stringContaining(classicBook(frontPageClassic).id),
-    );
+    // Wait for the member’s saved place before opening the menu. The initial lead can remount.
+    const resume = () => canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await waitFor(() => expect(resume()).toBeVisible());
+    const more = () =>
+      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!).getByRole('button', {
+        name: m.report_more(),
+      });
+    more().focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = await waitFor(() => {
+      const footprint = portal.getByText(m.footprint_add(), { exact: true });
+      expect(footprint).toBeVisible();
+      expect(footprint.closest('a')).toHaveAttribute(
+        'href',
+        `/${getLocale()}/my/footprints?targetId=${classicBook(frontPageClassic).id}&add=true`,
+      );
+      const panel = footprint.closest<HTMLElement>('[role="menu"], [role="dialog"]')!;
+      const actions = within(panel);
+      expect(actions.getByText(m.library_follow(), { exact: true })).toBeVisible();
+      expect(actions.getByText(m.book_share_open(), { exact: true })).toBeVisible();
+      return panel;
+    });
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(more).toHaveFocus());
-    const lead = context.canvasElement.querySelector('[data-book-lead]');
-    await expect(lead).toBeVisible();
-    await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await waitFor(() => {
+      expect(menu).not.toBeInTheDocument();
+      expect(more()).toHaveFocus();
+    });
+    const destination = resume().getAttribute('href');
     await visit(context, 'contents');
-    await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
+    await expect(resume()).toHaveAttribute('href', destination);
     await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -145,12 +157,14 @@ export const BookReading: Story = {
       expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(8),
     );
     const branch = context.canvasElement.querySelector<HTMLElement>('[data-slot="hosted-contents-branch"]')!;
-    const first = branch.querySelector('a');
+    const firstChapter = branch.querySelector('a')!.href;
     await revealRows(branch, 16);
     await revealRows(branch, 24);
-    await expect(branch.querySelector('a')).toBe(first);
+    await expect(branch.querySelector('a')!.href).toBe(firstChapter);
     await revealRows(branch, 8, true);
-    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() }));
+    await expect(branch.querySelector('a')!.href).toBe(firstChapter);
+    resume().focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(/^Reading sample for chapter 2\./)).toBeVisible();
   },
 };
