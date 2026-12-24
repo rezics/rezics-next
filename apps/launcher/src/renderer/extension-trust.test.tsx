@@ -67,7 +67,7 @@ test('review separates new access from dropped access and discloses rollback bef
             manifest: update,
             source,
             revision: 'preview',
-            replaces: original.version,
+            replaces: { version: original.version, enabled: true, identical: false },
             permissions: reviewExtensionPermissions(update, original),
           }}
         />,

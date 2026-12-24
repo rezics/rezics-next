@@ -66,6 +66,7 @@ function Review({
   install: () => void;
   cancel: () => void;
 }) {
+  const { replaces } = review;
   const disconnected = review.source.kind === 'github' && !online;
   const installed = state?.extensions.find(({ manifest }) => manifest.id === review.manifest.id);
   const previous = installed?.source;
@@ -77,21 +78,23 @@ function Review({
     <section className="stack border-y border-border py-4" aria-label="Review extension">
       <h3 tabIndex={-1} ref={heading} className="wrap-anywhere">
         Review <bdi>{review.manifest.name}</bdi> ·{' '}
-        {review.replaces && review.replaces !== review.manifest.version && <>{review.replaces} → </>}
+        {replaces && replaces.version !== review.manifest.version && <>{replaces.version} → </>}
         {review.manifest.version}
       </h3>
       <p className="muted wrap-anywhere">
         <bdi>{review.manifest.id}</bdi> · This Launcher profile
       </p>
-      {review.replaces && installed && installed.source.sha256 === review.source.sha256 && installed.rollback && (
+      {replaces && (
         <p className="text-sm wrap-anywhere">
-          The saved copy of {installed.rollback.version} will remain available for rollback.
-        </p>
-      )}
-      {review.replaces && installed && installed.source.sha256 !== review.source.sha256 && (
-        <p className="text-sm wrap-anywhere">
-          Launcher will save {review.replaces} and its settings for rollback
-          {installed.rollback ? `, replacing the saved copy of ${installed.rollback.version}` : ''}.
+          {replaces.identical
+            ? 'This exact package is already installed.' +
+              (installed?.rollback ? ' The saved copy of ' + installed.rollback.version + ' stays available.' : '')
+            : 'Launcher saves ' +
+              replaces.version +
+              ' and its settings for rollback' +
+              (installed?.rollback ? ', replacing the saved copy of ' + installed.rollback.version : '') +
+              '.'}
+          {!replaces.enabled && ' The extension will stay disabled.'}
         </p>
       )}
       {review.example && <Badge variant="secondary">Included example</Badge>}
@@ -118,7 +121,7 @@ function Review({
       <ExtensionTrust review={review} previous={previous} />
       {state && <TargetNotice manifest={review.manifest} state={state} />}
       <ShareExtension source={review.source} copy={copy} />
-      {disconnected && (
+      {disconnected && !replaces?.identical && (
         <p role="status">
           {proof
             ? 'Reconnect to verify the REZICS listing and GitHub release.'
@@ -126,11 +129,13 @@ function Review({
         </p>
       )}
       <div className="actions">
-        <Button disabled={pending || disconnected} onClick={install}>
-          {review.replaces ? 'Replace extension' : 'Install extension'}
-        </Button>
-        <Button variant="outline" disabled={pending} onClick={cancel}>
-          Cancel
+        {!replaces?.identical && (
+          <Button disabled={pending || disconnected} onClick={install}>
+            {replaces ? 'Replace extension' : 'Install extension'}
+          </Button>
+        )}
+        <Button variant={replaces?.identical ? 'default' : 'outline'} disabled={pending} onClick={cancel}>
+          {replaces?.identical ? 'Done' : 'Cancel'}
         </Button>
       </div>
     </section>
@@ -363,10 +368,14 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
   function install(revision: string) {
     void action.run(async () => {
       try {
-        const { manifest, dependencyPlan } = await api.installWorkbenchExtension(revision);
+        const { manifest, dependencyPlan, replaces } = await api.installWorkbenchExtension(revision);
         setNotice(
           `Installed ${manifest.name} ${manifest.version}.` +
-            (dependencyPlan?.blocked ? ' Waiting for required dependencies.' : ''),
+            (replaces?.enabled === false
+              ? ' Still disabled.'
+              : dependencyPlan?.blocked
+                ? ' Waiting for required dependencies.'
+                : ''),
         );
         setHint(undefined);
         setUrl('');
@@ -394,7 +403,14 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
       if (edit.action === 'rollback') {
         const restored = result.extensions.find((item) => item.manifest.id === edit.id);
         if (restored) {
-          setNotice('Restored ' + restored.manifest.name + ' ' + restored.manifest.version + ' and its settings.');
+          setNotice(
+            'Restored ' +
+              restored.manifest.name +
+              ' ' +
+              restored.manifest.version +
+              ' and its settings.' +
+              (restored.enabled ? '' : ' Still disabled.'),
+          );
           setFocus('provider-' + edit.id);
         }
       }

@@ -195,7 +195,7 @@ test('registry updates require an installed GitHub identity and bind the selecte
     publish('1.2.0', 'guide-1.2.0.rezext');
     const renamed = await registry.review(update);
     expect(renamed.source).toMatchObject({ asset: 'guide-1.2.0.rezext' });
-    expect(renamed.replaces).toBe('1.1.0');
+    expect(renamed.replaces?.version).toBe('1.1.0');
     publish('1.2.0', 'release.rezext');
     await expect(registry.review(update, undefined, renamed.revision)).rejects.toThrow('Review it again');
     publish('1.2.0', 'guide-1.2.0.rezext');
@@ -462,7 +462,7 @@ test('the local registry requires a fresh review for a changed release and retai
     await expect(registry.review(request)).rejects.toThrow('changed');
     latest = nextRelease;
     const reviewed = await registry.review(request);
-    expect(reviewed.replaces).toBe('1.0.0');
+    expect(reviewed.replaces?.version).toBe('1.0.0');
     await registry.review(request, undefined, reviewed.revision);
     latest = release;
     await expect(registry.review(request)).rejects.toThrow('newer');

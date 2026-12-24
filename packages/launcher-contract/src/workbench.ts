@@ -145,7 +145,8 @@ export type ExtensionReview = {
   revision: string;
   /** Installed record observed by a preview or list, or committed by a successful install. */
   installationRevision?: string;
-  replaces?: string;
+  /** Existing copy at review time. An identical package leaves its rollback point untouched. */
+  replaces?: { version: string; enabled: boolean; identical: boolean };
 };
 export type WorkbenchExtension = Omit<ExtensionReview, 'replaces'> & {
   rollback?: ExtensionRollback;

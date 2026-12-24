@@ -109,7 +109,9 @@ test('offline rollback reviews returning access, restores previous settings once
   await registry.edit({ action: 'configure', id, revision: first.revision, key: 'labels', value: true });
   const preview = await install(next, true);
   expect(preview.permissions?.added).toMatchObject([{ kind: 'views' }]);
-  expect((await install(next, true)).permissions?.added).toEqual([]);
+  const repeated = await install(next, true);
+  expect(repeated.replaces).toEqual({ version: next.version, enabled: true, identical: true });
+  expect(repeated.permissions?.added).toEqual([]);
   const [second] = (await registry.list()).extensions;
   expect(second.rollback?.permissions.added.map(({ kind }) => kind)).toContain('loaders');
   await registry.edit({ action: 'safe-mode', enabled: true });
