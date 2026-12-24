@@ -100,6 +100,11 @@ serve as disclosure controls.
 A standalone content preview with its own heading and destination can use a separate surface color.
 A parental guide preview is one example.
 
+The order beside Reviews defaults to recent activity. Newest first and Oldest first use publication time.
+Choosing an order on Overview opens full Reviews. Changing order starts a fresh window in the same place
+with the same text, rating criterion and stars. Filters retain the selected order. Scoped Discussion
+uses the same native control when it reads Subject threads.
+
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
 omits that section, community navigation can still expose an admitted Reviews view. Subject review rows place
 reviewer identity beside the content on desktop and above it on phone. Score and date precede the title and

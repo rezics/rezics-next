@@ -132,6 +132,7 @@ function targetOf(body: unknown): PageTarget {
       key !== 'view' &&
       key !== 'realm' &&
       key !== 'board' &&
+      key !== 'sort' &&
       key !== 'reviewQuery'
     )
       errors.push({ pointer: `/target/${segment(key)}`, code: 'unknown_field' });
@@ -168,6 +169,12 @@ function targetOf(body: unknown): PageTarget {
       });
     else board = target.board;
   }
+  const sort = target.sort;
+  if (sort !== undefined) {
+    if (named[0] !== 'subject' || (view !== 'reviews' && view !== 'discussion'))
+      errors.push({ pointer: '/target/sort', code: 'unsupported' });
+    else if (sort !== 'newest' && sort !== 'oldest') errors.push({ pointer: '/target/sort', code: 'invalid_format' });
+  }
   let reviewQuery: SubjectReviewQuery | undefined;
   if (Object.hasOwn(target, 'reviewQuery')) {
     if (named[0] !== 'subject' || view !== 'reviews')
@@ -197,6 +204,7 @@ function targetOf(body: unknown): PageTarget {
         subject,
         ...(realm ? { realm } : {}),
         ...(board ? { board } : {}),
+        ...(sort === 'newest' || sort === 'oldest' ? { sort } : {}),
         ...(reviewQuery ? { reviewQuery } : {}),
         ...(view ? { view } : {}),
       };

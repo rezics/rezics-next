@@ -4,6 +4,7 @@ import {
   platformRegistry,
   type CompositionDocument,
   type PageContinuation,
+  type SubjectThreadSort,
 } from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
 import type { SubjectPageData } from '../../features/pages/subject';
@@ -266,6 +267,10 @@ const subjectRealms: FakeRoute['story'] = ({ match }) => {
     return { status: 200, realms: [], next: null };
 };
 
+function communityContinuation(sort?: SubjectThreadSort) {
+  return sort ? `community-next-${sort}` : 'community-next';
+}
+
 const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   const query = new URL(request.url).searchParams;
   const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
@@ -273,15 +278,18 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   const kind = query.get('kind');
   if (kind !== 'review' && kind !== 'discussion') return;
   const cursor = query.get('cursor');
-  if (cursor !== null && cursor !== 'community-next') return { status: 400 };
+  const sort = query.get('sort') ?? undefined;
+  if (sort !== undefined && sort !== 'newest' && sort !== 'oldest') return { status: 400 };
+  if (cursor !== null && cursor !== communityContinuation(sort)) return { status: 400 };
   const place = query.get('place') ?? GLOBAL;
   return {
     status: 200,
+    ...(sort ? { sort } : {}),
     ...communityThreadPage(
       kind,
       subject,
-      [communityThread(kind, cursor !== null, subject)],
-      cursor ? null : 'community-next',
+      [communityThread(kind, sort === 'newest' ? !cursor : !!cursor, subject)],
+      cursor ? null : communityContinuation(sort),
       place,
       communityCurrentEntry(kind, subject, place, request.headers.has('authorization') ? 'allowed' : 'sign-in'),
     ),
@@ -290,7 +298,7 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
 /** The shared page renderer receives the same existing story DTOs through composition leaves. */
 const composedPage: FakeRoute['story'] = async ({ request }) => {
   const input = (await request.clone().json()) as {
-    target?: { subject?: string; realm?: string };
+    target?: { subject?: string; realm?: string; sort?: SubjectThreadSort };
     continuation?: PageContinuation;
   };
   if (!isCommunityPageTarget(input.target) || subjectSourcesPage(input)) return;
@@ -300,6 +308,7 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   if (response.status !== 200) return { status: response.status, __responseBody: page };
   const plan = planReads(platformRegistry, page.document as CompositionDocument, {
     subject: communitySubject.id,
+    ...(input.target?.sort ? { sort: input.target.sort } : {}),
     ...(input.continuation ? { continuation: input.continuation } : {}),
   });
   const selected = input.continuation ? plan.nodes[input.continuation.node] : undefined;
@@ -312,17 +321,20 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
       page.reads[key] = { status: 204, body: {} };
     } else if (read.kind === 'subjectThreads') {
       page.reads[key] =
-        read.cursor && read.cursor !== 'community-next'
+        read.cursor && read.cursor !== communityContinuation(read.sort)
           ? { status: 400, body: { code: 'invalid_cursor' } }
           : {
               status: 200,
-              body: communityThreadPage(
-                read.threadKind,
-                communitySubject,
-                [communityThread(read.threadKind, !!read.cursor)],
-                read.cursor ? null : 'community-next',
-                read.place,
-              ),
+              body: {
+                ...(read.sort ? { sort: read.sort } : {}),
+                ...communityThreadPage(
+                  read.threadKind,
+                  communitySubject,
+                  [communityThread(read.threadKind, read.sort === 'newest' ? !read.cursor : !!read.cursor)],
+                  read.cursor ? null : communityContinuation(read.sort),
+                  read.place,
+                ),
+              },
             };
     }
   }

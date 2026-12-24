@@ -45,6 +45,7 @@ import {
   validatePageRealm,
   validatePageNode,
   validateSubjectReviewQuery,
+  validateSubjectThreadSort,
 } from '../../features/pages/view-cursor';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -175,6 +176,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       q: search.q,
       ratingQuestionId: search.ratingQuestionId,
       stars: search.stars,
+      sort: search.sort,
       ...(typeof streamProperty === 'string' ? { streamProperty } : {}),
       ...(validatedStreamDirection ? { streamDirection: validatedStreamDirection } : {}),
       via: subjectVisitReturn(search.via, getLocale()),
@@ -191,6 +193,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     q: search.q,
     ratingQuestionId: search.ratingQuestionId,
     stars: search.stars,
+    sort: search.sort,
     streamProperty: search.streamProperty,
     streamDirection: search.streamDirection,
     via: search.via,
@@ -211,6 +214,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         deps.q !== undefined ||
         deps.ratingQuestionId !== undefined ||
         deps.stars !== undefined ||
+        deps.sort !== undefined ||
         (view === 'questions' && deps.realmsCursor !== undefined)
       )
         throw notFound();
@@ -316,6 +320,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       deps.board,
       reviewQuery,
       globalVisit ? params.slug : undefined,
+      undefined,
+      validateSubjectThreadSort(deps.sort, view),
     );
     const loaded = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(communityQuery));
     signal.throwIfAborted();
@@ -578,6 +584,9 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       initialReader,
       page.requestedBoard,
       page.reviewQuery,
+      undefined,
+      undefined,
+      page.sort,
     ),
     queryKey: communityQueryKey,
     enabled: false,

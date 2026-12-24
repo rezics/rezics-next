@@ -1,6 +1,6 @@
 import { capturePageRead, admitPageRead } from './page-read-failure';
 import { queryOptions } from '@tanstack/react-query';
-import { isView, type SubjectReviewQuery, type View } from '@rezics/composition';
+import { isView, type SubjectReviewQuery, type SubjectThreadSort, type View } from '@rezics/composition';
 import { notFound } from '@tanstack/react-router';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -17,6 +17,7 @@ import {
   validatePageRealm,
   validatePageNode,
   validateSubjectReviewQuery,
+  validateSubjectThreadSort,
   validateViewCursor,
 } from './view-cursor';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
@@ -299,6 +300,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       board: validatePageBoard(value.board),
       reader: validateReader(value.reader),
       node: validatePageNode(value.node),
+      sort: validateSubjectThreadSort(value.sort, value.view),
       reviewQuery: validateSubjectReviewQuery(value.reviewQuery, value.view),
       visitSlug: value.visitSlug as string | undefined,
     };
@@ -369,6 +371,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         realm: data.realm,
         board: data.board,
         node: data.node,
+        sort: data.sort,
         reviewQuery: data.reviewQuery,
         authorization,
         signal,
@@ -865,6 +868,7 @@ export const subjectViewPagesQuery = (
   reviewQuery?: SubjectReviewQuery,
   visitSlug?: string,
   panelId?: string,
+  sort?: SubjectThreadSort,
 ) =>
   queryOptions({
     ...publicRead,
@@ -880,6 +884,7 @@ export const subjectViewPagesQuery = (
       node ?? null,
       reader,
       board ?? null,
+      ...(sort ? (['sort', sort] as const) : []),
       ...(reviewQuery ? ([reviewQuery] as const) : []),
       ...(visitSlug !== undefined ? (['visit', visitSlug] as const) : []),
       ...(panelId ? (['panel', panelId] as const) : []),
@@ -895,6 +900,7 @@ export const subjectViewPagesQuery = (
           node,
           reader,
           ...(board ? { board } : {}),
+          ...(sort ? { sort } : {}),
           ...(reviewQuery ? { reviewQuery } : {}),
           ...(cursor !== undefined ? { cursor } : {}),
           ...(visitSlug !== undefined ? { visitSlug } : {}),

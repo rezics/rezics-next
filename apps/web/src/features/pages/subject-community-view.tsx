@@ -1,5 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { SortSelector, SortOption } from '@rezics/ui/sort-selector';
 import { SlidersHorizontal } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -491,10 +492,13 @@ function ReviewSearch({
   const router = useRouter({ warn: false });
   const base = new URL(href, 'https://rezics.invalid');
   const params = new URLSearchParams();
+  const board = base.searchParams.get('board');
+  if (board) params.set('board', board);
   const realm = base.searchParams.get('realm');
   const via = base.searchParams.get('via');
   if (realm) params.set('realm', realm);
   if (via) params.set('via', via);
+  if (request?.sort) params.set('sort', request.sort);
   const active = request?.reviewQuery;
   const queryHref = (query: URLSearchParams) => (query.size ? `${base.pathname}?${query}` : base.pathname);
   const withCriterion = new URLSearchParams(params);
@@ -737,11 +741,14 @@ export function SubjectCommunityRegion({
   const review = kind === 'review';
   const subjectReviews = review && (paged || previewLimit !== undefined);
   // The review window changes independently of the reader's admitted return destination.
-  const origin = subjectReviews && currentHref?.includes('via=')
-    ? subjectVisitReturn(currentHref.split('#')[0], locale)
-    : undefined;
-  const via = origin && new URL(origin, 'https://rezics.invalid').searchParams.get('via');
-  const href = via ? withSubjectVisitReturn(destinationHref, via, locale) : destinationHref;
+  const origin = currentHref && subjectVisitReturn(currentHref.split('#')[0], locale);
+  const selection = origin ? new URL(origin, 'https://rezics.invalid').searchParams : undefined;
+  const via = selection?.get('via');
+  const board = selection?.get('board');
+  const destination = via ? withSubjectVisitReturn(destinationHref, via, locale) : destinationHref;
+  const href = board
+    ? `${destination}${destination.includes('?') ? '&' : '?'}board=${encodeURIComponent(board)}`
+    : destination;
   const control = useContext(RatingControlContext);
   const headingLevel = useStreamHeadingLevel(paged ? id : undefined);
   const rowHeadingLevel = headingLevel === 1 ? 2 : 3;
@@ -884,6 +891,14 @@ export function SubjectCommunityRegion({
     );
   const state = empty ? (next ? 'continuation' : 'empty') : region.state === 'ready' ? 'populated' : region.state;
   const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region });
+  const order = region.request?.sort ?? 'active';
+  const labels = {
+    active: m.subject_sort_activity({}, options),
+    newest: m.library_sort_newest({}, options),
+    oldest: m.library_sort_oldest({}, options),
+  };
+  // Global Discussion opens the separate all-place feed.
+  const sortable = region.request && (review || board || href.includes('realm='));
   const retryHref = links.retry;
   const nextHref = links.next;
   const occurrences = new Map<string, number>();
@@ -926,10 +941,25 @@ export function SubjectCommunityRegion({
         focused.current = event.target;
       }}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
-          {title}
-        </StreamHeading>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
+            {title}
+          </StreamHeading>
+          {sortable && (
+            <SortSelector label={`${title} · ${m.library_sort_by({}, options)}`} current={labels[order]}>
+              {(['active', 'newest', 'oldest'] as const).map((sort) => (
+                <SortOption
+                  key={sort}
+                  selected={order === sort}
+                  link={<a href={links.ordered(sort)} onClick={(event) => followReviewLink(router, !paged, event)} />}
+                >
+                  {labels[sort]}
+                </SortOption>
+              ))}
+            </SortSelector>
+          )}
+        </div>
         {paged && invitation}
         {!subjectReviews && !paged && region.state === 'ready' && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 [&_a]:min-h-11">
@@ -1101,7 +1131,7 @@ export function SubjectCommunityRegion({
                             {thread.nativeCard ? (
                               <CommunityNativeByline
                                 author={authors?.[thread.authorId]}
-                                createdAt={thread.createdAt}
+                                createdAt={thread.publishedAt ?? thread.createdAt}
                                 now={now}
                                 locale={locale}
                               />
@@ -1109,7 +1139,7 @@ export function SubjectCommunityRegion({
                               <Byline
                                 locale={locale}
                                 author={authors?.[thread.authorId]}
-                                createdAt={thread.createdAt}
+                                createdAt={thread.publishedAt ?? thread.createdAt}
                                 now={now}
                                 showAuthor
                                 size="sm"

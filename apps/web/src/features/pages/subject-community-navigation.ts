@@ -58,6 +58,8 @@ export function communityRegionReturnTo(input: {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(request.place)) return;
     url.searchParams.set('realm', request.place);
   }
+  if (input.paged && request.sort) url.searchParams.set('sort', request.sort);
+  else url.searchParams.delete('sort');
   if (input.paged && request.threadKind === 'review') setReviewQuery(url.searchParams, request);
   url.hash = anchor;
   return subjectCommunityVisitReturn(`${url.pathname}${url.search}${url.hash}`, input.locale);
@@ -104,6 +106,8 @@ export function communityRegionLinks(input: { href: string; paged: boolean; node
   const query = new URLSearchParams(search);
   const request = input.region.request;
   if (input.paged && request) {
+    if (request.sort) query.set('sort', request.sort);
+    else query.delete('sort');
     if (request.threadKind === 'review') setReviewQuery(query, request);
     query.delete('cursor');
     query.delete('node');
@@ -124,6 +128,12 @@ export function communityRegionLinks(input: { href: string; paged: boolean; node
   restart.delete('cursor');
   restart.delete('node');
   return {
+    ordered(sort: 'active' | 'newest' | 'oldest') {
+      const params = new URLSearchParams(restart);
+      if (sort === 'active') params.delete('sort');
+      else params.set('sort', sort);
+      return destination(params);
+    },
     retry,
     next: input.paged ? destination(next, hash) : input.href,
     restart: destination(restart, input.node ? encodeURIComponent(input.node) : hash),

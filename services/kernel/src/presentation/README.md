@@ -265,7 +265,7 @@ Changed selection yields retryable `dependency_unavailable`.
 `discussion` and `review` kinds. Both use limit six for Global and retain limit five for selected
 Realms, using the Realm population ID as place (Global uses the Global Context ID). The literary Overview
 uses its larger review preview. Subject Overview and Reviews request the bounded Content review total on
-the first window. The native body, original status and merged session retain current board, post and place disclosure.
+the first window. Reviews and scoped Discussion targets may pass `sort` (`newest` or `oldest`) to the Subject thread descriptor independently of review filters. The native body, original status and merged session retain current board, post and place disclosure.
 No alternate review store, question default, grant, count or order is inferred. Web renders the aggregate
 leaves and does not supplement them with Global reads. Scoped producers without a native adapter return
 unavailable rather than Global or empty data.

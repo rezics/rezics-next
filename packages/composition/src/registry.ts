@@ -37,6 +37,8 @@ export type SelectedContext = {
 };
 export type PageContinuation = { node: string; cursor: string };
 
+export type SubjectThreadSort = 'newest' | 'oldest';
+
 export interface PageContext {
   subject: string | null;
   /** The ordinary Subject overview has admitted a literary identity. */
@@ -44,6 +46,7 @@ export interface PageContext {
   context?: SelectedContext;
   /** Review filters narrow the guarded population without changing its publication place. */
   reviewQuery?: SubjectReviewQuery;
+  sort?: SubjectThreadSort;
   continuation?: PageContinuation;
   /** A selected native stream in a large paged credit directory. */
   stream?: string | undefined;
@@ -106,6 +109,7 @@ export type PageRead =
       place: string;
       threadKind: 'discussion' | 'review';
       reviewQuery?: SubjectReviewQuery;
+      sort?: SubjectThreadSort;
       limit: number;
       cursor?: string;
     }
@@ -398,6 +402,7 @@ const readSubjectThreads =
           id: page.subject,
           place: page.context?.population.kind === 'realm' ? page.context.population.id : PAGE_GLOBAL_CONTEXT,
           threadKind,
+          ...(page.sort ? { sort: page.sort } : {}),
           ...(threadKind === 'review' && page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
           limit:
             threadKind === 'review' && page.literaryReviewPreview

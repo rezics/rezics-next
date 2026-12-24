@@ -59,6 +59,7 @@ async function thread(
   policyId: string,
   options: {
     activityAt: string;
+    publishedAt?: string;
     kind?: 'discussion' | 'review';
     visibility?: string;
     openingVisibility?: string;
@@ -78,8 +79,8 @@ async function thread(
   try {
     await db.admin.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id, publication_place_id)
-       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9,$11)`,
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id, publication_place_id, published_at)
+       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9,$11,$12)`,
       [
         threadRoute,
         id,
@@ -87,11 +88,12 @@ async function thread(
         policyId,
         options.visibility ?? 'published',
         postId,
-        options.activityAt,
+        options.publishedAt ?? options.activityAt,
         options.kind ?? 'discussion',
         options.kind === 'review' ? subjectId : null,
         options.title ?? 'Thread title',
         GLOBAL_CONTEXT,
+        options.publishedAt ?? null,
       ],
     );
     await db.admin.query(
@@ -118,8 +120,8 @@ async function thread(
     );
     await db.admin.query(
       `INSERT INTO content.subject_thread
-       (route,subject_id,thread_route,thread_id,place_id,kind,last_activity_at,source_epoch,source_position)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,1,1)`,
+       (route,subject_id,thread_route,thread_id,place_id,kind,last_activity_at,source_epoch,source_position,published_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,1,1,$8)`,
       [
         subjectRoute,
         subjectId,
@@ -128,6 +130,7 @@ async function thread(
         options.placeId ?? GLOBAL_CONTEXT,
         options.kind ?? 'discussion',
         options.activityAt,
+        options.publishedAt ?? null,
       ],
     );
     await db.admin.query('COMMIT');
@@ -370,6 +373,29 @@ test('withdrawing one thread conceals its revisions without hiding other threads
   });
   expect((await get(`/v1/threads/${withdrawn}`)).response.status).toBe(404);
   expect((await get(withdrawnRevision)).response.status).toBe(404);
+});
+
+test('publication cursors seek through tied openings and cannot cross orders', async () => {
+  const subjectId = await subject();
+  const policy = await globalPolicy('review');
+  const publish = (publishedAt: string, activityAt = publishedAt) =>
+    thread(subjectId, policy, { kind: 'review', activityAt, publishedAt });
+  const bumped = await publish('2026-10-26T12:00:00.123455Z', '2026-10-27T12:00:00Z');
+  const tied = [await publish('2026-10-26T12:00:00.123456Z'), await publish('2026-10-26T12:00:00.123456Z')].sort();
+  const query = { place: GLOBAL_CONTEXT, kind: 'review', limit: '1', sort: 'newest' };
+  const first = await get(path(subjectId, { ...query, reviewTotal: '1' }));
+  expect(first.body).toMatchObject({
+    sort: 'newest',
+    threads: [{ id: tied[1] }],
+    reviewTotal: { state: 'exact', value: 3 },
+  });
+  const second = await get(path(subjectId, { ...query, cursor: first.body.next }));
+  expect(second.body.threads).toMatchObject([{ id: tied[0] }]);
+  const last = await get(path(subjectId, { ...query, cursor: second.body.next }));
+  expect(last.body).toMatchObject({ threads: [{ id: bumped }], next: null });
+  const oldest = { ...query, sort: 'oldest' };
+  await invalid(path(subjectId, { ...oldest, cursor: first.body.next }));
+  expect((await get(path(subjectId, oldest))).body.threads).toMatchObject([{ id: bumped }]);
 });
 
 test('anonymous six-review previews use the production deadline and retain their continuation', async () => {

@@ -159,11 +159,17 @@ test('a page read answers presentation_not_ready until a profile is active', asy
 test('the configured Subject Reviews read acknowledges its native filter and guards other views', async () => {
   const subject = await create('schema:Book', 'Review filter subject');
   const reviewQuery = { q: '  1984 Afterword  ' };
-  const result = await read({ subject, view: 'reviews', reviewQuery });
+  const result = await read({ subject, view: 'reviews', sort: 'oldest', reviewQuery });
   expect(result.response.status, JSON.stringify(result.body)).toBe(200);
   expect(result.body.reads.r0).toMatchObject({
     status: 200,
-    body: { reviewQuery: { q: '1984 afterword' }, context: { kind: 'review' }, threads: [], next: null },
+    body: {
+      sort: 'oldest',
+      reviewQuery: { q: '1984 afterword' },
+      context: { kind: 'review' },
+      threads: [],
+      next: null,
+    },
   });
 
   for (const target of [

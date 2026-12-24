@@ -882,6 +882,11 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       'musicReturnHolder',
       'musicReturnStatement',
     ]);
+    if (subject?.[2] === 'reviews' || subject?.[2] === 'discussion') {
+      const sort = url.searchParams.get('sort');
+      if (sort !== null && sort !== 'newest' && sort !== 'oldest') return;
+      allowed.add('sort');
+    }
     if (subject?.[2] === 'reviews') {
       allowed.add('q');
       allowed.add('ratingQuestionId');

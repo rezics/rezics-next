@@ -320,6 +320,14 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
   const path = `/en/subjects/${communitySubject.id}/example/reviews`;
   const href = `${path}?q=stale#subject-community-reviews`;
   const links = communityRegionLinks({ href, paged: true, node: 'reviews', region });
+  const ordered = { ...expected, sort: 'oldest' as const, cursor: 'oldest-cursor' };
+  expect(composedCommunityRegion(read, ordered).state).toBe('unavailable');
+  const sorted = composedCommunityRegion({ ...read, body: { ...read.body, sort: 'oldest' } }, ordered);
+  expect(sorted.state).toBe('ready');
+  const sortedLinks = communityRegionLinks({ href, paged: true, node: 'reviews', region: sorted });
+  const changed = new URL(sortedLinks.ordered('newest'), 'https://rezics.invalid');
+  expect(Object.fromEntries(changed.searchParams)).toEqual({ ...reviewQuery, stars: '4', sort: 'newest' });
+  expect(subjectVisitReturn(sortedLinks.next, 'en')).toBe(sortedLinks.next);
   const next = new URL(links.next, 'https://rezics.invalid');
   expect(Object.fromEntries(next.searchParams)).toEqual({
     ...reviewQuery,

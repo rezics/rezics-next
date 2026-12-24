@@ -4,6 +4,7 @@ import {
   parseSubjectReviewQuery,
   standardBookReviewRating,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
 } from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
@@ -24,7 +25,21 @@ export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
     : undefined;
 }
 
-export function matchingBookReviews<T extends Thread>(rows: T[], query?: SubjectReviewQuery): T[] {
+export function bookFixtureSort(query: URLSearchParams): SubjectThreadSort | undefined {
+  const sort = query.get('sort');
+  return sort === 'newest' || sort === 'oldest' ? sort : undefined;
+}
+
+export function matchingBookReviews<T extends Thread>(
+  rows: T[],
+  query?: SubjectReviewQuery,
+  sort?: SubjectThreadSort,
+): T[] {
+  // Showcase openings are published at creation. The supplied population is already in activity order.
+  if (sort)
+    rows = rows.toSorted(
+      (a, b) => (sort === 'oldest' ? 1 : -1) * (a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+    );
   if (!query) return rows;
   const text = query.q;
   return rows.filter(({ title, firstPost, card }) => {
@@ -53,6 +68,7 @@ export function showcaseThreadPage({
   prefix,
   population,
   reviewQuery,
+  sort,
   includeTotal = true,
 }: {
   subject: { id: string; label: string };
@@ -63,15 +79,22 @@ export function showcaseThreadPage({
   cursor: string | undefined;
   prefix: string;
   population: { length: number; at(index: number): Thread | undefined };
+  sort?: SubjectThreadSort | undefined;
   reviewQuery?: SubjectReviewQuery | undefined;
   includeTotal?: boolean;
 }) {
   const total = place === GLOBAL ? population.length : 0;
   const row = (index: number) => population.at(index)!;
-  const matches = reviewQuery
-    ? matchingBookReviews(Array.from({ length: total }, (_, index) => row(index)), reviewQuery)
-    : undefined;
+  const matches =
+    sort || reviewQuery
+      ? matchingBookReviews(
+          Array.from({ length: total }, (_, index) => row(index)),
+          reviewQuery,
+          sort,
+        )
+      : undefined;
   const count = matches?.length ?? total;
+  if (sort) prefix += `:${sort}`;
   const scope = reviewQuery ? `${prefix}:${encodeURIComponent(JSON.stringify(reviewQuery))}` : prefix;
   const start = cursor?.startsWith(scope + ':') ? Number(cursor.slice(scope.length + 1)) : 0;
   const offset = Number.isSafeInteger(start) && start >= 0 ? start : 0;
@@ -82,6 +105,7 @@ export function showcaseThreadPage({
   const entry = review ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in') : undefined;
   return {
     ...communityThreadPage(kind, subject, rows, next, place, entry),
+    ...(sort ? { sort } : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
     ...(includeTotal && review && !cursor ? { reviewTotal: { state: 'exact' as const, value: count } } : {}),
   };

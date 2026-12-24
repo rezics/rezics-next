@@ -289,10 +289,10 @@ export function SubjectReviewRow({
           <SubjectReviewScore thread={thread} locale={locale} />
           <time
             className="ms-auto text-sm text-muted-foreground"
-            dateTime={thread.createdAt}
-            title={fullDateTime(thread.createdAt, locale)}
+            dateTime={thread.publishedAt ?? thread.createdAt}
+            title={fullDateTime(thread.publishedAt ?? thread.createdAt, locale)}
           >
-            {timeText(thread.createdAt, now, locale)}
+            {timeText(thread.publishedAt ?? thread.createdAt, now, locale)}
           </time>
         </div>
         {thread.title && (

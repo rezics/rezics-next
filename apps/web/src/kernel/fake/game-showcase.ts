@@ -6,6 +6,7 @@ import {
   type PageContinuation,
   type PresentationProfile,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -38,6 +39,7 @@ import { communityAuthor, communityThread, withShowcaseReviewReport } from './su
 import { authoredReadingPage } from './thread-reading-page';
 import {
   bookFixtureReviewQuery,
+  bookFixtureSort,
   bookReviewReaderAuthor,
   showcaseThreadPage,
   withBookReviewAuthor,
@@ -278,6 +280,7 @@ function threadWindow(
   place: string,
   reviewQuery?: SubjectReviewQuery,
   includeTotal = true,
+  sort?: SubjectThreadSort,
 ) {
   return showcaseThreadPage({
     subject: { id, label: gameSubjectMap.get(id)!.labels.en! },
@@ -289,6 +292,7 @@ function threadWindow(
     prefix: `game:${node}`,
     population: { length: threadCount(kind, id), at: (index) => threadAt(kind, id, member, index) },
     reviewQuery,
+    sort,
     includeTotal,
   });
 }
@@ -332,6 +336,7 @@ type Options = {
   stream?: string;
   failReleases?: boolean;
   failReviews?: boolean;
+  sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery;
 };
 /** The released application template owns every tab and read; the showcase only supplies native-shaped results. */
@@ -347,6 +352,7 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
     {
       subject: id,
       context,
+      ...(options.sort ? { sort: options.sort } : {}),
       ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
       ...(options.continuation ? { continuation: options.continuation } : {}),
     },
@@ -381,6 +387,8 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
           read.cursor,
           read.place,
           read.reviewQuery,
+          true,
+          read.sort,
         ),
       };
     } else if (read.kind === 'reactions') {
@@ -405,7 +413,7 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
 }
 const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as {
-    target: { subject?: string; view?: View; reviewQuery?: SubjectReviewQuery };
+    target: { subject?: string; view?: View; sort?: SubjectThreadSort; reviewQuery?: SubjectReviewQuery };
     languages?: string[];
     continuation?: PageContinuation;
     stream?: string;
@@ -418,6 +426,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     member: request.headers.has('authorization'),
     ...(input.continuation ? { continuation: input.continuation } : {}),
     ...(input.stream ? { stream: input.stream } : {}),
+    ...(input.target.sort ? { sort: input.target.sort } : {}),
     ...(input.target.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
     failReleases,
     failReviews,
@@ -718,6 +727,7 @@ export const routes: FakeRoute[] = [
         place,
         bookFixtureReviewQuery(kind, query),
         query.get('reviewTotal') === '1',
+        bookFixtureSort(query),
       );
       return { status: 200, ...page };
     },

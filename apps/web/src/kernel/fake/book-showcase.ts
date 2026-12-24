@@ -7,6 +7,7 @@ import {
   type PresentationProfile,
   type SelectedContext,
   type SubjectReviewQuery,
+  type SubjectThreadSort,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -56,6 +57,7 @@ import {
   atlasReviewExamples,
   atlasReviewPopulation,
   bookFixtureReviewQuery,
+  bookFixtureSort,
   bookThreadReadingPage,
   matchingBookReviews,
   withBookReviewAuthor,
@@ -367,6 +369,7 @@ export function bookShowcasePage(
     failEditions?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
+    sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
 ): SubjectPageData {
@@ -386,6 +389,7 @@ export function bookShowcasePage(
       context,
       ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
       ...(options.continuation ? { continuation: options.continuation } : {}),
+      ...(options.sort ? { sort: options.sort } : {}),
       ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
     },
     options.stream,
@@ -454,11 +458,11 @@ export function bookShowcasePage(
       const page = windowOf(
         sparse || read.place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery),
+          : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery, read.sort),
         read.limit,
         node,
         read.cursor,
-        `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${JSON.stringify(read.reviewQuery ?? {})}`,
+        `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${read.sort ?? ''}:${JSON.stringify(read.reviewQuery ?? {})}`,
       );
       reads[key] = {
         status: 200,
@@ -474,6 +478,7 @@ export function bookShowcasePage(
           ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
             ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
             : {}),
+          ...(read.sort ? { sort: read.sort } : {}),
           ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
         },
       };
@@ -507,7 +512,7 @@ export function bookShowcasePage(
 }
 
 type PageInput = {
-  target: { subject?: string; view?: View; realm?: string; reviewQuery?: SubjectReviewQuery };
+  target: { subject?: string; view?: View; realm?: string; sort?: SubjectThreadSort; reviewQuery?: SubjectReviewQuery };
   languages?: string[];
   continuation?: PageContinuation;
   stream?: string;
@@ -531,6 +536,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       failEditions,
       withholdFirstAuthor: visit.scenario === 'withheld-author',
       withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
+      ...(target.sort ? { sort: target.sort } : {}),
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     }),
   };
@@ -848,6 +854,7 @@ export const routes: FakeRoute[] = [
       if (!isBookShowcase(match?.[1])) return;
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
+      const sort = bookFixtureSort(query);
       const reviewQuery = bookFixtureReviewQuery(kind, query);
       const subject = { id: match![1]!, label: bookSubjectMap.get(match![1]!)!.labels.en! };
       const place = query.get('place') ?? GLOBAL;
@@ -855,11 +862,11 @@ export const routes: FakeRoute[] = [
       const page = windowOf(
         emptyCommunity(subject.id) || place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery),
+          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery, sort),
         Number(query.get('limit') ?? 6),
         kind === 'review' ? 'reviews' : 'threads',
         query.get('cursor') ?? undefined,
-        `${match?.[1]}:threads:${kind}:${query.get('place') ?? GLOBAL}:${JSON.stringify(reviewQuery ?? {})}`,
+        `${match?.[1]}:threads:${kind}:${query.get('place') ?? GLOBAL}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`,
       );
       return {
         status: 200,
@@ -874,6 +881,7 @@ export const routes: FakeRoute[] = [
         ...(kind === 'review' && query.get('reviewTotal') === '1' && !query.get('cursor') && place === GLOBAL
           ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
           : {}),
+        ...(sort ? { sort } : {}),
         ...(reviewQuery ? { reviewQuery } : {}),
       };
     },

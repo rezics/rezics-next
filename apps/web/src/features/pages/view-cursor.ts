@@ -39,3 +39,9 @@ export function validateSubjectReviewQuery(value: unknown, view: View): SubjectR
   if (view !== 'reviews' || !query) throw notFound();
   return query;
 }
+
+export function validateSubjectThreadSort(value: unknown, view: View) {
+  if (value === undefined) return;
+  if ((view !== 'reviews' && view !== 'discussion') || (value !== 'newest' && value !== 'oldest')) throw notFound();
+  return value;
+}
