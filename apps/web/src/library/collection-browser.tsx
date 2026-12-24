@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../shell/collection-item-count';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { Cover } from '@rezics/ui/cover';
 import { CoverCard } from '@rezics/ui/cover-card';
@@ -112,7 +113,7 @@ function CollectionFacts({
       ) : null}
       {collection.memberCount !== undefined ? (
         <span data-collection-member-count={collection.memberCount}>
-          {empty ? m.library_collection_empty() : m.library_collection_item_count({ count: collection.memberCount })}
+          {empty ? m.library_collection_empty() : collectionItemCount(collection.memberCount)}
         </span>
       ) : null}
       {directory && collection.updatedAt && Number.isFinite(Date.parse(collection.updatedAt)) ? (

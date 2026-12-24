@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../shell/collection-item-count';
 import type { ReactNode, Ref } from 'react';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -102,7 +103,7 @@ export function CollectionHeader({
           <MetaLine
             className="block text-sm leading-5 text-muted-foreground"
             items={[
-              memberCount == null ? null : m.library_member_count({ count: memberCount }),
+              memberCount == null ? null : collectionItemCount(memberCount),
               kindLabel,
               visibility ? <span data-visibility={visibility}>{visibilityLabel(visibility)}</span> : null,
               updatedAt ? (

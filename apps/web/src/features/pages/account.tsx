@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../../shell/collection-item-count';
 import { useOperation } from '../../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover } from '@rezics/ui/cover';
@@ -371,7 +372,7 @@ export function AccountCollections(props: Record<string, unknown>) {
               metadata={
                 members !== undefined ? (
                   <span className="text-sm font-normal text-muted-foreground">
-                    {m.agent_collection_items({ count: members }, options)}
+                    {collectionItemCount(members, options.locale)}
                   </span>
                 ) : null
               }

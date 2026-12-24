@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -27,11 +28,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function renderCollection(visibility: 'public' | 'private', empty = false) {
+function renderCollection(visibility: 'public' | 'private', count?: number) {
+  const recorded = recordedBrowseCollection();
   const collection: CollectionBrowseRecord = {
-    ...recordedBrowseCollection(),
+    ...recorded,
     visibility,
-    ...(empty ? { memberCount: 0, preview: { state: 'loaded', members: [] } } : {}),
+    ...(count !== undefined && recorded.preview.state === 'loaded'
+      ? { memberCount: count, preview: { state: 'loaded', members: recorded.preview.members.slice(0, count) } }
+      : {}),
   };
   return (
     <PatternStory>
@@ -60,15 +64,16 @@ export const Public: Story = {
   },
 };
 export const Private: Story = {
-  render: () => renderCollection('private'),
+  render: () => renderCollection('private', 1),
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText(m.library_visibility_private())).toBeVisible();
+    await expect(within(canvasElement).getByText(m.library_collection_item_count_one({ count: 1 }))).toBeVisible();
   },
 };
 export const Empty: Story = {
-  render: () => renderCollection('public', true),
+  render: () => renderCollection('public', 0),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(m.library_collection_item_count({ count: 0 }))).toBeVisible();
+    await expect(await within(canvasElement).findByText(collectionItemCount(0))).toBeVisible();
   },
 };
 export const MenuOpen: Story = {

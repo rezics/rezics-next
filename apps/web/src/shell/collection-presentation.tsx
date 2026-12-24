@@ -1,3 +1,4 @@
+import { collectionItemCount } from './collection-item-count';
 import { ChevronRight } from 'lucide-react';
 import type { FeedItem } from '@rezics/client';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -18,7 +19,7 @@ export function CollectionByline({
   locale: string;
 }) {
   const options = { locale: locale as Locale };
-  const count = memberCount === undefined ? null : m.library_collection_item_count({ count: memberCount }, options);
+  const count = memberCount === undefined ? null : collectionItemCount(memberCount, locale);
   const supplied = curator.state === 'available' ? curator : null;
   const handle = supplied?.destination?.match(/^\/@([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/)?.[1];
   const name = supplied?.label || (handle ? `@${handle}` : null);

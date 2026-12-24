@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -454,7 +455,7 @@ export function CollectionChooserPanel({
                   >
                     <span className="h-auto min-w-0 [overflow-wrap:anywhere]">{collection.title}</span>
                     <span className="text-xs font-normal text-muted-foreground wrap-anywhere">
-                      {audience(collection.visibility)} · {m.library_collection_item_count({ count: collection.memberCount })}
+                      {audience(collection.visibility)} · {collectionItemCount(collection.memberCount, locale)}
                     </span>
                   </Button>
                   <Button

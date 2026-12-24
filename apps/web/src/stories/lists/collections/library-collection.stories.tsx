@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -300,7 +301,7 @@ export const CuratorPublicMany: Story = {
   play: async (context) => {
     await variantReady(context, variants.CuratorPublicMany.title);
     await expect(
-      await within(context.canvasElement).findByText(m.library_member_count({ count: 4 }), { exact: true }),
+      await within(context.canvasElement).findByText(m.library_collection_item_count({ count: 4 }), { exact: true }),
     ).toBeVisible();
     await bookRowFactsReady(context);
   },
@@ -373,9 +374,9 @@ export const PageOrderAndReturn: Story = {
       context.canvasElement.querySelector('[data-slot="collection-toolbar"] button:not(:disabled)'),
     ).toHaveFocus();
     await expect(rows()[0]).toHaveTextContent('Kokoro');
-    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_jump() }));
     const body = within(context.canvasElement.ownerDocument.body);
-    const dialog = await body.findByRole('dialog', { name: m.rw_collections_find() });
+    const dialog = await body.findByRole('dialog', { name: m.rw_collections_jump() });
     await userEvent.type(within(dialog).getByRole('searchbox'), '1{Enter}');
     await waitFor(() => expect(rows().find((row) => row.id === original[0])).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_start() }));
@@ -394,7 +395,7 @@ export const ReaderPublicMany: Story = {
     await variantReady(context, variants.ReaderPublicMany.title);
     await expect(
       within(context.canvasElement).queryByText(
-        m.library_member_count({
+        m.library_collection_item_count({
           count: variants.ReaderPublicMany.memberCount,
         }),
       ),
@@ -562,7 +563,7 @@ export const MembersPreparing: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.rw_collections_find() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.rw_collections_jump() })).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_collection_export_download() })).toBeNull();
@@ -786,11 +787,11 @@ export const UnlistedVisitor: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await expect(view.getByRole('button', { name: m.library_collection_actions() })).toBeVisible();
-    await expect(view.getByText(m.library_member_count({ count: 0 }))).toBeVisible();
+    await expect(view.getByText(collectionItemCount(0))).toBeVisible();
     await expect(view.getByText(m.library_collection_empty())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.library_collection_add_items() })).toBeNull();
     await expect(view.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
-    await expect(view.queryByRole('button', { name: m.rw_collections_find() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.rw_collections_jump() })).toBeNull();
     await expect(view.queryByRole('link', { name: 'The Little Prince' })).toBeNull();
     await expect(context.canvasElement.ownerDocument.querySelector('script[type="application/ld+json"]')).toBeNull();
   },
@@ -871,7 +872,7 @@ export const NotesAndDuplicates: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await view.findByText('A second occurrence with its own note.');
-    await view.findByText(m.library_member_count({ count: 5 }), {
+    await view.findByText(m.library_collection_item_count({ count: 5 }), {
       exact: true,
     });
     await expect(view.getAllByRole('link', { name: 'Snow Country' })).toHaveLength(2);
@@ -892,9 +893,9 @@ export const LongNotesSparseContinuation: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await expect(view.getAllByRole('link', { name: collectionLongNotesSparse.identity })).toHaveLength(2);
-    await userEvent.click(view.getByRole('button', { name: m.rw_collections_find() }));
+    await userEvent.click(view.getByRole('button', { name: m.rw_collections_jump() }));
     const finder = within(
-      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_find() }),
+      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_jump() }),
     );
     const input = finder.getByRole('searchbox');
     await userEvent.type(input, 'unmatched phrase');

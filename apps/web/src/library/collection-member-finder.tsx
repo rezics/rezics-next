@@ -1,7 +1,7 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { SearchIcon } from 'lucide-react';
+import { ListStartIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -55,14 +55,14 @@ export function CollectionMemberFinder({
           setOpen(true);
         }}
       >
-        <SearchIcon aria-hidden="true" />
-        {m.rw_collections_find()}
+        <ListStartIcon aria-hidden="true" />
+        {m.rw_collections_jump()}
       </Button>
       <ResponsiveDialog
         id={id}
         open={open}
         onOpenChange={setOpen}
-        title={m.rw_collections_find()}
+        title={m.rw_collections_jump()}
         description={label}
         closeLabel={m.library_collection_cancel()}
         finalFocus={() => (destination.current?.isConnected ? destination.current : (trigger.current ?? false))}

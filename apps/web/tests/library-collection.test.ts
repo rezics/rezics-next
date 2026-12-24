@@ -316,7 +316,7 @@ test(
     expect(anonymous.html).not.toContain('<b>not bold</b>');
     expect(nightMain).toContain('Ada Lovelace');
     expect(nightMain).toContain('ada');
-    expect(nightMain).toContain('2 members');
+    expect(nightMain).toContain('2 items');
     expect(/<time\b[^>]*\bdatetime="([^"]+)"/i.exec(nightMain)?.[1]).toBe(stamp);
     expect(nightMain).toContain('Public');
     expect(nightMain.indexOf('Zebra story')).toBeLessThan(nightMain.indexOf('Apple story'));
@@ -367,7 +367,7 @@ test(
     expect(firstMain.indexOf('Entry 001')).toBeLessThan(firstMain.indexOf('Entry 002'));
     expect(firstMain.indexOf('Entry 002')).toBeLessThan(firstMain.indexOf('Entry 100'));
     expect(firstMain).not.toContain('Entry 101');
-    expect(firstMain).not.toContain('101 members');
+    expect(firstMain).not.toContain('101 items');
     const memberRead = calls.find((call) => call.path === `/v1/collections/${long.id}/members`);
     expect(memberRead).toMatchObject({ view: 'FULL', limit: pageLimit, cursor: null });
     const more = links(first.html).find((link) => link.text === 'More');

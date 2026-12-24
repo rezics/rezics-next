@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../../shell/collection-item-count';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -88,7 +89,7 @@ export function ReceivedCollectionDetails({
         <div>
           <dt className="text-muted-foreground">{m.library_destination_members()}</dt>
           <dd>
-            <span className="block font-medium">{m.library_destination_member_count({ count: row.memberCount })}</span>
+            <span className="block font-medium">{collectionItemCount(row.memberCount)}</span>
             <span className="block">{m.library_destination_member_meaning()}</span>
           </dd>
         </div>
