@@ -1,0 +1,14 @@
+{
+  "name": "@rezics/brand-tools",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "default": "./index.mjs"
+    }
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}
