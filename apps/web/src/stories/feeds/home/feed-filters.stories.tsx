@@ -1,3 +1,5 @@
+import { prepareDirectories } from '../../discover/browse-directories';
+import { PageStory, pagePaths, pageReady } from '../../page';
 import { homeKindDescriptions } from '../../../features/pages/home-kind-descriptions';
 import { useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -128,15 +130,9 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
 const meta = {
   title: 'Feeds/Home/Feed Filters',
   id: 'pages-discovery-home-filter-context',
-  component: PreparedContext,
+  render: (args) => <PreparedContext {...args} />,
   parameters: {
     layout: 'fullscreen',
-    docs: {
-      description: {
-        component:
-          'Prepared immediate Home context, retained metadata, explicit pages and session retirement. Reuses the installed selection owner and its public FeedResults, card and action ports.',
-      },
-    },
   },
 } satisfies Meta<typeof PreparedContext>;
 export default meta;
@@ -229,9 +225,29 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(trigger).toHaveFocus());
 }
-export const Journey: Story = { play: journey };
+export const Journey: Story = {
+  name: 'Filter activity from people and subjects you follow',
+  render: () => <PageStory visitor="Signed In" path={pagePaths.home} prepareFixture={prepareDirectories} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await canvas.findByRole('link', { name: 'Letters from B-612' });
+    await userEvent.click(canvas.getByRole('button', { name: m.home_feed_following() }));
+    await canvas.findByRole('link', { name: 'Books I come back to' });
+    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+    const panel = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
+    await userEvent.click(panel.getByRole('button', { name: m.home_kinds_load() }));
+    await waitFor(() => expect(panel.getByRole('combobox', { name: m.home_kind_label() })).toBeEnabled());
+  },
+};
+
+export const SparseRecovery: Story = {
+  tags: ['!dev', 'interaction'],
+  play: journey,
+};
 
 export const LongStrings: Story = {
+  tags: ['!dev', 'interaction'],
   args: { long: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -245,6 +261,7 @@ export const LongStrings: Story = {
   },
 };
 export const Keyboard: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const opener = filterTrigger(canvasElement);
@@ -261,6 +278,7 @@ export const Keyboard: Story = {
   },
 };
 export const UnavailableRetainedChoice: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(filterTrigger(canvasElement));
@@ -275,6 +293,7 @@ export const UnavailableRetainedChoice: Story = {
   },
 };
 export const OpenSheetAccountReplacement: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(filterTrigger(canvasElement));

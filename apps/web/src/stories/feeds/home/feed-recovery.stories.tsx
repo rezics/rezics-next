@@ -194,7 +194,7 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
   const live = () => frame().querySelector('[role=status], [role=alert]')!;
   await expect(canvas.getByRole('heading', { name: m.home_feed_empty() })).toBeVisible();
   await select('following');
-  await userEvent.click(within(frame()).getByRole('button', { name: m.home_feed_discovery() }));
+  await userEvent.click(within(frame()).getByRole('button', { name: m.home_switch_to_home() }));
   await expect(canvas.getByRole('heading', { name: m.home_feed_empty() })).toBeVisible();
   await select('filtered');
   const filters = within(frame()).getByRole('button', { name: m.search_filters() });
