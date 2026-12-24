@@ -1,18 +1,11 @@
 .auth-card:has(.platform-admin-workspace) {
-  width: min(100%, 66rem);
+  width: min(100%, 40rem);
 }
 
 .platform-admin-workspace {
   display: grid;
   align-items: start;
-  gap: 1.75rem;
-}
-
-@media (min-width: 56rem) {
-  .platform-admin-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 2.5rem;
-  }
+  gap: 1rem;
 }
 
 .platform-admin-rows > li {

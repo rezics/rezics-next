@@ -214,7 +214,11 @@ or a required preference write. Native/browser and integrated acceptance remain 
    the account holder. This page cannot withdraw that grant and strand an enrolled account.
 5. Choose **Account activity** for the selected target or **Latest activity across all accounts** for the
    staff feed. Each row shows local time, command, disposition, operator ID → target ID and any recorded
-   permissions. Page forward in batches of up to 20. Reasons and credentials stay private.
+   permissions. Page forward in batches of up to 20. **Back to lookup** returns to the same selection.
+   Reasons and credentials stay private.
+
+If the review becomes stale, the lookup keeps the selected account ID even if its handle changed.
+Choose **Find** to check the current identity and state before starting a new review.
 
 If a change is unconfirmed, verify again, review the current account and check activity before considering
 another change. A new lookup shows current state only. Refusal clears the workspace. Losing a role or session
