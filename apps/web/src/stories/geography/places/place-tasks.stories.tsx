@@ -1,3 +1,4 @@
+import { AppShell } from '../../../shell/shell';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -120,17 +121,19 @@ function ReviewVisit({ denied = false }: { denied?: boolean }) {
 }
 
 function SubscriptionVisit({
+  populated = false,
   changed = false,
   uncertainPause = false,
   failDetail = false,
   retryList = false,
 }: {
+  populated?: boolean;
   changed?: boolean;
   uncertainPause?: boolean;
   failDetail?: boolean;
   retryList?: boolean;
 }) {
-  const [fixture] = useState(() => subscriptionFixture({ uncertainPause, failDetail }));
+  const [fixture] = useState(() => subscriptionFixture({ populated, uncertainPause, failDetail }));
   const router = useRouter();
   const location = useLocation();
   const search = parseSearch(location.searchStr);
@@ -178,7 +181,9 @@ function fits(element: HTMLElement) {
 function FollowAreaVisit() {
   return (
     <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
-      <SubscriptionVisit />
+      <AppShell>
+        <SubscriptionVisit />
+      </AppShell>
     </PatternStory>
   );
 }
@@ -191,9 +196,19 @@ function mapReturn(canvas: ReturnType<typeof within>) {
   expect(url.pathname).toMatch(/\/geography$/u);
   expect(url.search).toBe('?area=' + area);
   expect(url.hash).toBe('');
-  expect(link).toHaveAccessibleDescription(m.rwgeoorigin_area() + ' ' + area);
+  expect(link).toHaveAccessibleDescription(m.rwgeoorigin_area() + ' ' + cityLabel);
   return link;
 }
+
+export const SavedAreas: Story = {
+  render: () => (
+    <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
+      <AppShell>
+        <SubscriptionVisit populated />
+      </AppShell>
+    </PatternStory>
+  ),
+};
 
 export const FollowArea: Story = {
   render: FollowAreaVisit,
@@ -203,10 +218,10 @@ export const FollowArea: Story = {
     mapReturn(canvas);
     fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
-    const subject = await canvas.findByRole('link', { name: area });
+    const subject = await canvas.findByRole('link', { name: m.geography_open_subject() });
     const areaRow = subject.closest('li');
     if (!areaRow) throw new Error('Missing saved area.');
-    expect(within(areaRow).getByText(m.rwgeoorigin_area())).toBeVisible();
+    expect(within(areaRow).getByRole('heading', { name: cityLabel })).toBeVisible();
     mapReturn(canvas);
     await userEvent.click(canvas.getByRole('button', { name: m.geo_subscription_pause() }));
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
@@ -241,7 +256,7 @@ export const FollowArea: Story = {
     const reopened = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
     await userEvent.click(within(reopened).getByRole('button', { name: m.library_collection_delete() }));
     await waitFor(() => expect(row).not.toBeInTheDocument());
-    expect(canvas.getByRole('link', { name: area })).toBeVisible();
+    expect(canvas.getByRole('link', { name: m.geography_open_subject() })).toBeVisible();
     fits(canvasElement);
   },
 };
@@ -249,7 +264,9 @@ export const FollowArea: Story = {
 export const ReopenSavedRadius: Story = {
   render: () => (
     <PatternStory path="/geography/subscriptions" visitor="Signed In">
-      <SubscriptionVisit failDetail />
+      <AppShell>
+        <SubscriptionVisit failDetail />
+      </AppShell>
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
@@ -273,7 +290,9 @@ export const ReopenSavedRadius: Story = {
 export const CancelAreaPrefill: Story = {
   render: () => (
     <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
-      <SubscriptionVisit retryList />
+      <AppShell>
+        <SubscriptionVisit retryList />
+      </AppShell>
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
@@ -284,7 +303,7 @@ export const CancelAreaPrefill: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     const create = await canvas.findByRole('button', { name: m.geo_subscription_new_heading() });
     await waitFor(() => expect(create).toHaveFocus());
-    expect(canvas.queryByRole('link', { name: area })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.geography_open_subject() })).toBeNull();
     mapReturn(canvas);
     await userEvent.keyboard('{Enter}');
     expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue('');
@@ -319,7 +338,9 @@ export const OriginalAreaFromDraft: Story = {
 export const RetryBeforeReturning: Story = {
   render: () => (
     <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
-      <SubscriptionVisit uncertainPause />
+      <AppShell>
+        <SubscriptionVisit uncertainPause />
+      </AppShell>
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
@@ -330,7 +351,7 @@ export const RetryBeforeReturning: Story = {
     expect(warning).toHaveTextContent(m.geo_subscription_uncertain());
     expect(warning).toHaveTextContent(m.geo_subscription_pause());
     expect(warning).toHaveTextContent(area);
-    expect(canvas.queryByRole('link')).toBeNull();
+    expect(within(warning.closest('section')!).queryByRole('link')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
     await userEvent.click(mapReturn(canvas));
@@ -498,7 +519,9 @@ export const PrivateAnnotationWithheld: Story = {
 export const InventoryViewerChanged: Story = {
   render: () => (
     <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
-      <SubscriptionVisit changed />
+      <AppShell>
+        <SubscriptionVisit changed />
+      </AppShell>
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {

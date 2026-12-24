@@ -53,6 +53,9 @@ The [December 12 reference review](../../../../../ref/web/reference-structure.md
 GitHub Discussions kept the selected category beside its results and Reddit separated review from public activity.
 Geography keeps a selected pin and its evidence together. The map and current page share a desktop row. On a
 phone the map leaves room for the list, and keyboard users can skip straight to results. A pin focuses its row.
+Draw point names from that same page as soon as the style is ready, independently of tile and font downloads.
+Prefer the selected point when labels compete for space. A label selects its pin. The list keeps the full
+names and keyboard actions even when labels do not fit or the map cannot render.
 Choosing a row frames its admitted geometry. Device coordinates never drive that camera.
 
 The admitted map registers its text search with the [page header](../../search/README.md#page-presets).

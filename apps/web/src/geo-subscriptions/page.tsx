@@ -7,6 +7,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { useGeoAdmission } from '../features/geography/admission';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
 import {
@@ -53,10 +54,18 @@ function conditionLabel(condition: GeoSubscriptionCondition) {
   });
 }
 
-function ConditionSummary({ condition }: { condition: GeoSubscriptionCondition }) {
+function ConditionSummary({
+  condition,
+  names,
+}: {
+  condition: GeoSubscriptionCondition;
+  names: Map<string, string> | undefined;
+}) {
   return (
     <span className="block font-medium text-foreground">
-      {conditionLabel(condition)}
+      {condition.kind === 'area'
+        ? (names?.get(condition.areaSubjectId) ?? conditionLabel(condition))
+        : conditionLabel(condition)}
       {condition.kind === 'area' && <code className="block break-all">{condition.areaSubjectId}</code>}
     </span>
   );
@@ -64,28 +73,36 @@ function ConditionSummary({ condition }: { condition: GeoSubscriptionCondition }
 
 type Draft = { kind: 'create'; area?: string } | { kind: 'edit'; record: GeoSubscription };
 
-function MapOrigin({ area, disabled }: { area: string; disabled: boolean }) {
+function AreaReturn({
+  area,
+  name,
+  inline = false,
+  original = true,
+}: {
+  area: string;
+  name: string;
+  inline?: boolean;
+  original?: boolean;
+}) {
   const description = useId();
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-      <div id={description} className="min-w-0 flex-1 basis-64">
-        <span className="block font-medium">{m.rwgeoorigin_area()}</span>
-        <code dir="ltr" className="break-all text-xs text-muted-foreground">
-          {area}
-        </code>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <div id={description} className={inline ? 'sr-only' : 'min-w-0 flex-1 basis-48'}>
+        <span className="block text-muted-foreground">
+          {original ? m.rwgeoorigin_area() : m.geo_subscription_fixed_area()}
+        </span>
+        <bdi className="text-base font-semibold">{name}</bdi>
       </div>
-      {!disabled && (
-        <Link
-          to="/geography"
-          search={{ area }}
-          preload={false}
-          aria-describedby={description}
-          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-        >
-          <MapIcon aria-hidden="true" />
-          {m.geography_view_map()}
-        </Link>
-      )}
+      <Link
+        to="/geography"
+        search={{ area }}
+        preload={false}
+        aria-describedby={description}
+        className={buttonVariants({ variant: inline ? 'ghost' : 'outline', size: 'sm', className: 'ui-control-sm' })}
+      >
+        <MapIcon aria-hidden="true" />
+        {m.geography_view_map()}
+      </Link>
     </div>
   );
 }
@@ -216,6 +233,7 @@ function ConditionEditor({
 }
 
 export type SubscriptionPort = {
+  names(viewer: string, locale: string, ids: string[], signal: AbortSignal): Promise<Map<string, string>>;
   list(accountId: string): Promise<GeoSubscriptionRead>;
   detail(
     accountId: string,
@@ -225,6 +243,17 @@ export type SubscriptionPort = {
 };
 
 const nativePort: SubscriptionPort = {
+  async names(expectedReader, locale, subjectIds, signal) {
+    const { readGeoPlacements } = await import('../features/geography/transport');
+    const result = await readGeoPlacements({ expectedReader, locale, subjectIds }, signal);
+    const names = new Map<string, string>();
+    if (result.state === 'ready') {
+      for (const { subjectId, subject } of result.data) {
+        if (subject?.label) names.set(subjectId, subject.label);
+      }
+    }
+    return names;
+  },
   list: (accountId) => readGeoSubscriptions({ data: { accountId } }),
   detail: (accountId, id) => readGeoSubscription({ data: { accountId, id } }),
   write: (accountId, csrfToken, intent) =>
@@ -235,6 +264,7 @@ type PageProps = { initial: GeoSubscriptionRead; area?: string | undefined };
 
 export function GeoSubscriptionsPage(props: PageProps) {
   const session = useSession();
+  const reader = useGeoAdmission();
   const router = useRouter();
   const { initial } = props;
   if (
@@ -262,6 +292,7 @@ export function GeoSubscriptionsPage(props: PageProps) {
       {...props}
       key={session.subject}
       port={nativePort}
+      canReadNames={reader.state === 'ready' && reader.subject === session.subject}
       viewer={session.subject}
       credential={session.csrfToken}
     />
@@ -274,7 +305,8 @@ export function SubscriptionInventory({
   port,
   viewer,
   credential,
-}: PageProps & { port: SubscriptionPort; viewer: string; credential: string }) {
+  canReadNames = true,
+}: PageProps & { canReadNames?: boolean; port: SubscriptionPort; viewer: string; credential: string }) {
   const [observation, setPage] = useState(initial);
   const page =
     observation.kind === 'ready' && (observation.accountId !== viewer || observation.csrfToken !== credential)
@@ -293,7 +325,9 @@ export function SubscriptionInventory({
   const saved = useRef<HTMLHeadingElement>(null);
   const message = useRef<HTMLDivElement>(null);
   const full = page.kind === 'ready' && page.subscriptions.length >= GEO_SUBSCRIPTION_LIMIT;
-  const editing = draft !== null && (draft.kind === 'edit' || !full);
+  const matchesOrigin = (row: GeoSubscription) => row.condition.kind === 'area' && row.condition.areaSubjectId === area;
+  const existing = page.kind === 'ready' && page.subscriptions.find(matchesOrigin);
+  const editing = draft !== null && (draft.kind === 'edit' || (!full && !(draft.area && existing)));
   const disabled = busy || pending !== null;
   const stale = notice === 'conflict' || notice === 'gone';
   const failedDetail = notice && typeof notice === 'object' ? notice.detail : undefined;
@@ -304,6 +338,28 @@ export function SubscriptionInventory({
       ? page.subscriptions.find((row) => row.id === pendingCommand.id)
       : undefined;
   const origin = page.kind === 'ready' ? area : undefined;
+  const areas =
+    page.kind === 'ready'
+      ? page.subscriptions.flatMap(({ condition }) => (condition.kind === 'area' ? [condition.areaSubjectId] : []))
+      : [];
+  const showOrigin = editing || !existing;
+  const ids = [...new Set(origin ? [origin, ...areas] : areas)].sort().join(',');
+  const locale = getLocale();
+  const [labels, setLabels] = useState<Map<string, string>>();
+  useLayoutEffect(() => {
+    setLabels(undefined);
+    if (!ids || !canReadNames) return;
+    const controller = new AbortController();
+    void port.names(viewer, locale, ids.split(','), controller.signal).then(
+      (names) => {
+        if (!controller.signal.aborted) setLabels(names);
+      },
+      () => {
+        /* The inventory and its exact area IDs remain usable. */
+      },
+    );
+    return () => controller.abort();
+  }, [ids, viewer, credential, port, locale, canReadNames]);
   useLoadingFeedback(busy);
 
   useLayoutEffect(() => {
@@ -341,7 +397,7 @@ export function SubscriptionInventory({
       } catch {
         setPage({ kind: 'unavailable' });
       }
-      if (page.kind === 'ready' && editing) setDraft(null);
+      if (page.kind === 'ready') setDraft(null);
       setNotice(null);
     });
   }
@@ -436,7 +492,11 @@ export function SubscriptionInventory({
         )}
       </header>
       {noticeText && page.kind !== 'denied' && (
-        <div ref={message} tabIndex={-1} className="flex scroll-mt-24 flex-wrap items-center gap-3 text-sm">
+        <div
+          ref={message}
+          tabIndex={-1}
+          className="flex scroll-mt-24 flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2 text-sm focus-visible:ring-2"
+        >
           <div role={notice === 'saved' ? 'status' : 'alert'}>
             {pendingRow && (
               <>
@@ -447,7 +507,7 @@ export function SubscriptionInventory({
                       ? m.geo_subscription_pause()
                       : m.geo_subscription_resume()}
                 </strong>
-                <ConditionSummary condition={pendingRow.condition} />
+                <ConditionSummary names={labels} condition={pendingRow.condition} />
               </>
             )}
             <span>{noticeText}</span>
@@ -464,7 +524,7 @@ export function SubscriptionInventory({
           )}
         </div>
       )}
-      {origin && <MapOrigin area={origin} disabled={disabled} />}
+      {showOrigin && origin && !disabled && <AreaReturn area={origin} name={labels?.get(origin) ?? origin} />}
       {page.kind !== 'ready' ? (
         <div className="space-y-3">
           <p role="status">{page.kind === 'denied' ? m.geo_subscription_denied() : m.geo_subscription_unavailable()}</p>
@@ -539,93 +599,99 @@ export function SubscriptionInventory({
               <p className="py-5 text-muted-foreground">{m.geo_subscription_empty()}</p>
             ) : (
               <ul className="divide-y px-1">
-                {page.subscriptions.map((row) => (
-                  <ContentItem
-                    key={row.id}
-                    headingLevel={3}
-                    title={
-                      row.condition.kind === 'area' && row.condition.areaSubjectId === origin
-                        ? m.rwgeoorigin_area()
-                        : conditionLabel(row.condition)
-                    }
-                    visual={
-                      row.condition.kind === 'area' ? (
-                        <MapPinIcon aria-hidden="true" className="mt-1 size-5" />
-                      ) : (
-                        <CircleDotIcon aria-hidden="true" className="mt-1 size-5" />
-                      )
-                    }
-                    metadata={
-                      <>
-                        <Badge variant={row.state === 'active' ? 'secondary' : 'outline'}>
-                          {row.state === 'active' ? m.access_active() : m.library_state_paused()}
-                        </Badge>
-                        {row.condition.kind === 'area' &&
-                          (disabled ? (
-                            <code className="break-all text-xs">{row.condition.areaSubjectId}</code>
-                          ) : (
+                {(existing
+                  ? [existing, ...page.subscriptions.filter((row) => row !== existing)]
+                  : page.subscriptions
+                ).map((row) => {
+                  const id = row.condition.kind === 'area' ? row.condition.areaSubjectId : undefined;
+                  const name = id && labels?.get(id);
+                  const ambiguous = name && areas.some((other) => other !== id && labels?.get(other) === name);
+                  return (
+                    <ContentItem
+                      key={row.id}
+                      headingLevel={3}
+                      title={name || conditionLabel(row.condition)}
+                      visual={
+                        row.condition.kind === 'area' ? (
+                          <MapPinIcon aria-hidden="true" className="mt-1 size-5" />
+                        ) : (
+                          <CircleDotIcon aria-hidden="true" className="mt-1 size-5" />
+                        )
+                      }
+                      metadata={
+                        <>
+                          <Badge variant={row.state === 'active' ? 'secondary' : 'outline'}>
+                            {row.state === 'active' ? m.access_active() : m.library_state_paused()}
+                          </Badge>
+                          {id && id === origin && areas.length > 1 && !editing && <span>{m.rwgeoorigin_area()}</span>}
+                          {id && (!name || ambiguous) && <code className="break-all text-xs">{id}</code>}
+                          {id && !disabled && (
                             <a
-                              href={subjectHref({ id: row.condition.areaSubjectId, label: '' }, getLocale()).href}
-                              className="break-all font-mono text-xs underline underline-offset-4"
+                              href={subjectHref({ id, label: '' }, locale).href}
+                              className="underline underline-offset-4"
                             >
-                              {row.condition.areaSubjectId}
+                              {m.geography_open_subject()}
                             </a>
-                          ))}
-                      </>
-                    }
-                    state={
-                      failedDetail === row.id ? (
-                        <div ref={message} role="alert" tabIndex={-1} className="scroll-mt-24 text-sm">
-                          {m.geography_details_failed()}
+                          )}
+                          {id && !disabled && !editing && (
+                            <AreaReturn inline original={id === origin} area={id} name={name || id} />
+                          )}
+                        </>
+                      }
+                      state={
+                        failedDetail === row.id ? (
+                          <div ref={message} role="alert" tabIndex={-1} className="scroll-mt-24 text-sm">
+                            {m.geography_details_failed()}
+                          </div>
+                        ) : null
+                      }
+                      actions={
+                        <div className={hideActions ? 'hidden' : 'flex flex-wrap gap-1'}>
+                          <Button
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                            className="ui-control-sm"
+                            disabled={busy || hideActions}
+                            onClick={(e) => {
+                              opener.current = e.currentTarget;
+                              open(row.id);
+                            }}
+                          >
+                            {failedDetail === row.id ? m.geography_retry() : m.library_collection_edit()}
+                          </Button>
+                          <Button
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                            className="ui-control-sm"
+                            disabled={busy || hideActions}
+                            onClick={() =>
+                              write({
+                                kind: 'state',
+                                id: row.id,
+                                expectedRevision: row.revision,
+                                state: row.state === 'active' ? 'paused' : 'active',
+                              })
+                            }
+                          >
+                            {row.state === 'active' ? m.geo_subscription_pause() : m.geo_subscription_resume()}
+                          </Button>
+                          <Button
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                            className="ui-control-sm"
+                            disabled={busy || hideActions}
+                            onClick={() => setDeleteTarget(row)}
+                          >
+                            {m.library_collection_delete()}
+                          </Button>
                         </div>
-                      ) : null
-                    }
-                    actions={
-                      <div className={hideActions ? 'hidden' : 'flex flex-wrap gap-1'}>
-                        <Button
-                          size="sm"
-                          type="button"
-                          variant="outline"
-                          className="ui-control-sm"
-                          disabled={busy || hideActions}
-                          onClick={(e) => {
-                            opener.current = e.currentTarget;
-                            open(row.id);
-                          }}
-                        >
-                          {failedDetail === row.id ? m.geography_retry() : m.library_collection_edit()}
-                        </Button>
-                        <Button
-                          size="sm"
-                          type="button"
-                          variant="outline"
-                          className="ui-control-sm"
-                          disabled={busy || hideActions}
-                          onClick={() =>
-                            write({
-                              kind: 'state',
-                              id: row.id,
-                              expectedRevision: row.revision,
-                              state: row.state === 'active' ? 'paused' : 'active',
-                            })
-                          }
-                        >
-                          {row.state === 'active' ? m.geo_subscription_pause() : m.geo_subscription_resume()}
-                        </Button>
-                        <Button
-                          size="sm"
-                          type="button"
-                          variant="ghost"
-                          className="ui-control-sm"
-                          disabled={busy || hideActions}
-                          onClick={() => setDeleteTarget(row)}
-                        >
-                          {m.library_collection_delete()}
-                        </Button>
-                      </div>
-                    }
-                  />
-                ))}
+                      }
+                    />
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -634,7 +700,7 @@ export function SubscriptionInventory({
               <AlertDialogHeader>
                 <AlertDialogTitle>{m.geo_subscription_delete_heading()}</AlertDialogTitle>
                 <AlertDialogDescription className="wrap-anywhere">
-                  {deleteTarget && <ConditionSummary condition={deleteTarget.condition} />}
+                  {deleteTarget && <ConditionSummary names={labels} condition={deleteTarget.condition} />}
                   {m.geo_subscription_delete_description()}
                 </AlertDialogDescription>
               </AlertDialogHeader>
