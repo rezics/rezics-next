@@ -91,6 +91,7 @@ test.each(['password', 'passkey'])(
   'requires_sign_in excludes Switch and Review during pending %s work',
   async (method) => {
     const p = await setup(advice('a', true));
+    await p.click(m.auth_login_manage());
     const oldSwitch = button(p.host, 'Use a different account')!;
     await p.enter();
     await flush(() => {
@@ -186,6 +187,7 @@ test.each(['a', 'b', null, 'unavailable'])(
 test('review invalidates the old control and Continue rechecks the viewer with the exact native return encoding', async () => {
   const href = '/authorize?scope=&scope=openid%20profile&state=%2f&state=';
   const p = await setup(advice('a', false, href), '?scope=&scope=openid%20profile&state=%2f&state=');
+  await p.click(m.auth_login_manage());
   const oldContinue = button(p.host, 'Continue')!;
   await flush(() => {
     button(p.host, m.auth_login_review_session())!.click();
@@ -210,6 +212,7 @@ test('review invalidates the old control and Continue rechecks the viewer with t
 
 test('late reviewed advice is retired by pagehide; restoration observes before exposing private controls', async () => {
   const p = await setup();
+  await p.click(m.auth_login_manage());
   await p.click(m.auth_login_review_session());
   await flush(() => window.dispatchEvent(new dom.Event('pagehide') as unknown as Event));
   await flush(() => p.reads[1]!.resolve(Response.json(advice('b'))));
@@ -263,6 +266,7 @@ test('session review for an account operation cannot bypass the installed step-u
   cleanup.push(() => confirm.mockRestore());
   const p = await setup(advice(), '?management_operation=rename&return_to=%2Faccount%2Frename');
   expect(button(p.host, 'Continue')).toBeUndefined();
+  await p.click(m.auth_login_manage());
   await p.review(advice('b'));
   expect(button(p.host, 'Continue')).toBeUndefined();
   await p.enter();

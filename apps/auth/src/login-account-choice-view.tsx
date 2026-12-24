@@ -53,6 +53,18 @@ export function LoginAccountChoiceView({
     choice.kind === 'ready' && choice.mode === 'current' && choice.page.viewer.kind === 'signed-in'
       ? choice.page.viewer
       : null;
+  const review =
+    choice.kind !== 'loading' && choice.kind !== 'unavailable' ? (
+      <Button
+        type="button"
+        variant={choice.kind === 'uncertain' ? 'default' : 'ghost'}
+        className={choice.kind === 'ready' ? 'justify-self-start text-muted-foreground' : ''}
+        disabled={pending}
+        onClick={onReview}
+      >
+        {m.auth_login_review_session()}
+      </Button>
+    ) : null;
   return (
     <AuthTaskSection aria-busy={pending || choice.kind === 'loading'}>
       <AuthNotice
@@ -111,92 +123,95 @@ export function LoginAccountChoiceView({
           </div>
         )
       )}
-      {viewer && !saved && (
-        <Button variant="outline" disabled={pending} onClick={onSwitch}>
-          {m.auth_login_switch_account()}
-        </Button>
-      )}
       {children}
-      {saved && <BrowserChoices saved={saved} pending={pending} onSaved={onSaved} onSwitch={onSwitch} />}
-      {choice.kind !== 'loading' && choice.kind !== 'unavailable' ? (
-        <Button
-          type="button"
-          variant={choice.kind === 'uncertain' ? 'default' : 'ghost'}
-          className={choice.kind === 'ready' ? 'justify-self-start text-muted-foreground' : ''}
-          disabled={pending}
-          onClick={onReview}
-        >
-          {m.auth_login_review_session()}
-        </Button>
+      {viewer || saved?.others.length ? (
+        <BrowserChoices
+          saved={saved}
+          current={!!viewer}
+          pending={pending}
+          onSaved={onSaved}
+          onSwitch={onSwitch}
+          review={uncertain ? null : review}
+        />
       ) : null}
+      {uncertain || (choice.kind === 'ready' && !viewer && choice.page.viewer.kind === 'signed-in') ? review : null}
     </AuthTaskSection>
   );
 }
 
 function BrowserChoices({
+  current,
+  review,
   saved,
   pending,
   onSaved,
   onSwitch,
 }: {
-  saved: NonNullable<Awaited<ReturnType<typeof savedAccounts>>>;
+  current: boolean;
+  review: ReactNode;
+  saved: Awaited<ReturnType<typeof savedAccounts>>;
   pending: boolean;
   onSaved: (action: AccountAction, target?: string) => void;
   onSwitch: () => void;
 }) {
   const [mode, setMode] = useState<'choose' | 'manage' | 'switch'>('choose');
   const manage = mode === 'manage';
-  const canAdd = !!saved.current && saved.others.length < 4;
+  const others = saved?.others ?? [];
+  const canAdd = !!saved?.current && others.length < 4;
+  const manageButton = (
+    <Button
+      variant="ghost"
+      aria-pressed={manage}
+      className="ms-auto text-muted-foreground"
+      disabled={pending}
+      onClick={() => setMode(manage ? 'choose' : 'manage')}
+    >
+      <Settings2 aria-hidden="true" />
+      {manage ? m.auth_factor_done() : m.auth_login_manage()}
+    </Button>
+  );
   return (
     <div className="grid min-w-0 gap-2">
-      {saved.others.length > 0 && (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <h2>{m.auth_login_browser_accounts()}</h2>
-            <Button
-              variant="ghost"
-              aria-pressed={manage}
-              className="text-muted-foreground"
-              disabled={pending}
-              onClick={() => setMode(manage ? 'choose' : 'manage')}
-            >
-              <Settings2 aria-hidden="true" />
-              {manage ? m.auth_factor_done() : m.auth_login_manage()}
-            </Button>
-          </div>
-          <div className="grid min-w-0">
-            {saved.others.map((other) =>
-              manage ? (
-                <div key={other.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:px-4">
-                  <SignInIdentity account={other} />
-                  <Button
-                    variant="outline"
-                    disabled={pending}
-                    aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
-                    onClick={() => onSaved('forget', other.id)}
-                  >
-                    {m.auth_security_sign_out()}
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  key={other.id}
-                  variant="ghost"
-                  className="h-auto rounded-xl px-4 py-3 [&>span]:w-full"
-                  disabled={pending}
-                  onClick={() => onSaved('select', other.id)}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <SignInIdentity account={other} />
-                    <ChevronRight aria-hidden="true" className="text-muted-foreground" />
-                  </span>
-                </Button>
-              ),
-            )}
-          </div>
-        </>
+      {others.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <h2>{m.auth_login_browser_accounts()}</h2>
+          {manageButton}
+        </div>
       )}
-      {saved.current && !manage && (
+      {others.length > 0 && (
+        <div className="grid min-w-0">
+          {others.map((other) =>
+            manage ? (
+              <div key={other.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:px-4">
+                <SignInIdentity account={other} />
+                <Button
+                  variant="outline"
+                  disabled={pending}
+                  aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
+                  onClick={() => onSaved('forget', other.id)}
+                >
+                  {m.auth_security_sign_out()}
+                </Button>
+              </div>
+            ) : (
+              <Button
+                key={other.id}
+                variant="ghost"
+                className="h-auto rounded-xl px-4 py-3 [&>span]:w-full"
+                disabled={pending}
+                onClick={() => onSaved('select', other.id)}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <SignInIdentity account={other} />
+                  <ChevronRight aria-hidden="true" className="text-muted-foreground" />
+                </span>
+              </Button>
+            ),
+          )}
+        </div>
+      )}
+      {others.length > 0 && manage && review}
+      {current && (!manage || !others.length) && (
         <>
           <Button
             variant="outline"
@@ -222,6 +237,12 @@ function BrowserChoices({
             </div>
           )}
         </>
+      )}
+      {!others.length && review && (
+        <div className="flex items-center gap-2">
+          {manageButton}
+          {manage && review}
+        </div>
       )}
     </div>
   );

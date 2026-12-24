@@ -259,7 +259,8 @@ session and request when used.
 Continue belongs to the active identity. Saved accounts show the full private address with the
 domain on a separate line. Initials come from the mailbox and domain. When email is absent, a
 generic icon and missing-email label precede the account ID. **Manage** replaces selection with
-sign-out controls until **Done**. **Use a different account** opens credentials directly unless
+sign-out controls until **Done**. The session check lives in **Manage** for a known account and
+stays directly available after an uncertain attempt or during replacement. **Use a different account** opens credentials directly unless
 retention is available, in which case the visitor first chooses replacement or addition.
 
 **Add an account** retains the current login on a trusted browser and starts an empty sign-in
