@@ -35,6 +35,7 @@ import { selectRatingsFixture, type RatingsFixtureName } from '../kernel/fake/ra
 import { threadHref } from '../threads/thread-href';
 import { RatingsPreviewContext } from '../features/pages/subject-ratings-view';
 import { PUBLIC_RATING_SCALE, type Ratings, type RatingSources } from '../features/pages/subject-ratings';
+import { prepareLikes } from '../kernel/fake/like-choice';
 import { storySubjects } from '../kernel/story-subjects';
 import searchEmptyRecording from '../kernel/recorded/search-empty.json';
 import searchRecording from '../kernel/recorded/search.json';
@@ -234,6 +235,9 @@ export function PageStory({
     resetLabelAssignmentStory();
     if (!labelsFixture) setLabelCatalogueStory(false);
     if (labelsFixture) selectLabelStory(labelsFixture);
+    // Keep the member's Likes through in-story navigation. A seeded recovery story can replace this empty visit.
+    const releaseLikes =
+      visitor === 'Signed In' && credentialMode === 'session' && accountId ? prepareLikes(false, accountId) : undefined;
     const releaseFixture = prepareFixture?.();
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
     const router = createRouter({
@@ -274,6 +278,7 @@ export function PageStory({
       void queryClient.cancelQueries();
       queryClient.clear();
       releaseFixture?.();
+      releaseLikes?.();
       releaseZoneFollow?.();
       selectRatingsFixture();
       selectHomeFeedStory(undefined, false);

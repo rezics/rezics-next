@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { BookAudienceProvider } from '../../features/pages/book-audience';
 import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
@@ -11,7 +10,6 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import { PageStory, pageReady } from '../page';
-import { bookAudienceFixture } from './book-audience-fixture';
 import { atlasShowcaseReviewer } from '../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from './subject-review-profile-story';
 
@@ -41,30 +39,20 @@ export function BookStory({
         ? bookSeries
         : bookStorySubject(state);
   const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
-  const audience =
-    state === 'rich' && !realm
-      ? bookAudienceFixture({
-          subjectId: identity.id,
-          member,
-          recommendationHref: subjectViewHref(localized, locale, 'overview'),
-        })
-      : undefined;
   const search = new URLSearchParams();
   if (realm) search.set('realm', bookRealm);
   if (view === 'reviews' && reviewQuery) search.set('q', reviewQuery);
   const page = (
-    <BookAudienceProvider value={audience}>
-      <PageStory
-        previewNewTabs
-        prepareFixture={prepareFixture}
-        visitor={member ? 'Signed In' : 'Signed Out'}
-        accountId={member ? accounts.accounts[0]!.id : undefined}
-        credentialMode={member ? 'session' : 'anonymous'}
-        path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
-        audienceFixture={state === 'rich' && !realm ? 'book' : undefined}
-        ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
-      />
-    </BookAudienceProvider>
+    <PageStory
+      previewNewTabs
+      prepareFixture={prepareFixture}
+      visitor={member ? 'Signed In' : 'Signed Out'}
+      accountId={member ? accounts.accounts[0]!.id : undefined}
+      credentialMode={member ? 'session' : 'anonymous'}
+      path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
+      audienceFixture={state === 'rich' && !realm ? 'book' : undefined}
+      ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
+    />
   );
   return member && state === 'rich' && subject === 'book' && !realm ? (
     <SubjectReviewProfileStory

@@ -1,5 +1,6 @@
 import type { LikeEntry } from '../../threads/likes';
 import type { FakeRoute } from '../fake-modules';
+import { storyAccountId } from './identities';
 import preferences from '../recorded/settings-preferences.json';
 import book from '../recorded/subject-page.json';
 import { thread } from '../recorded/thread.json';
@@ -19,31 +20,40 @@ const post: LikeEntry = {
   threadId: thread.id,
   audience: 'public',
 };
-let visit: { entries: LikeEntry[]; interrupt: boolean } | undefined;
+let visit: { owner: string; entries: LikeEntry[]; interrupt: boolean } | undefined;
 
-export function prepareLikes(records: boolean) {
-  const current = { entries: records ? [subject, post] : [], interrupt: records };
+export function prepareLikes(records: boolean, owner = likeReader) {
+  const current = { owner, entries: records ? [subject, post] : [], interrupt: records };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
   };
 }
 
+function activeVisit(request: Request) {
+  return request.headers.has('authorization') && visit?.owner === storyAccountId() ? visit : undefined;
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/accounts/${likeReader}/preferences`,
-    story: () => visit && { status: 200, ...preferences, shelf: { recordAudiences: { like: 'public' } } },
+    story: () => {
+      if (visit?.owner !== likeReader || storyAccountId() !== likeReader) return;
+      return { status: 200, ...preferences, shelf: { recordAudiences: { like: 'public' } } };
+    },
   },
   {
     method: 'GET',
     path: '/v1/likes',
     story: ({ request }) => {
-      if (!visit || !request.headers.has('authorization')) return;
+      const current = activeVisit(request);
+      if (!current) return;
       const query = new URL(request.url).searchParams;
       const target = query.get('targetId');
       const audience = query.get('audience');
-      const entries = visit.entries.filter(
+      if (query.has('accountId')) return;
+      const entries = current.entries.filter(
         (row) => (!target || row.targetId === target) && (!audience || row.audience === audience),
       );
       return { status: 200, entries, nextCursor: null };
@@ -51,15 +61,24 @@ export const routes: FakeRoute[] = [
   },
   ...['PUT', 'DELETE'].map((method): FakeRoute => ({
     method,
-    path: /^\/v1\/likes\/(subject|post)\/([^/]+)$/,
+    path: /^\/v1\/likes\/(subject|post|thread)\/([0-9a-f-]{36})$/i,
     story: async ({ request, match }) => {
-      if (!visit || !request.headers.has('authorization')) return;
-      const target = match?.[1] === 'post' ? post : subject;
-      if (target.targetId !== match?.[2]) return;
-      const current = visit;
-      current.entries = current.entries.filter((row) => row.targetId !== target.targetId);
-      if (method === 'PUT') {
-        const { audience } = (await request.json()) as LikeEntry;
+      const current = activeVisit(request);
+      if (!current) return;
+      const targetKind = match?.[1];
+      const targetId = match?.[2];
+      if (!targetId || (targetKind !== 'subject' && targetKind !== 'thread' && targetKind !== 'post')) return;
+      const sameTarget = (row: LikeEntry) => row.targetKind === targetKind && row.targetId === targetId;
+      const audience = method === 'PUT' ? ((await request.json()) as LikeEntry).audience : null;
+      if (method === 'PUT' && audience !== 'public' && audience !== 'private') return { status: 400, code: 'invalid' };
+      current.entries = current.entries.filter((row) => !sameTarget(row));
+      if (audience) {
+        const target: Omit<LikeEntry, 'audience'> = [subject, post].find(sameTarget) ?? {
+          targetKind,
+          targetId,
+          title: null,
+          threadId: targetKind === 'thread' ? targetId : null,
+        };
         current.entries.unshift({ ...target, audience });
       }
       if (current.interrupt) {

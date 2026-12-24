@@ -46,7 +46,7 @@ import {
   withBookReviewAuthor,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
-import { storyAccountId, storyViewerId } from './identities';
+import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
@@ -766,7 +766,7 @@ export const routes: FakeRoute[] = [
       if (!match?.[2]) return { status: 200, thread };
       const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
       if (member) {
-        page.viewer = { kind: 'account', id: storyViewerId };
+        page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';
       }
