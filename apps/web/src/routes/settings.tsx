@@ -3,6 +3,7 @@ import { ShellContextNavigation } from '../shell/contextual-navigation';
 import type { SettingsWorkspaceProps } from '../settings/sections-navigation';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { NativeVerificationProvider } from '../settings/adapters/verification-view.tsx';
+import { PublishedProfile } from '../accounts/public-profile/reader-presentation/published-profile';
 import { accountProfileHref } from '../accounts/profile-editor/address';
 import { requirePrivatePageAccess } from '../session/guard';
 import { loadPrivatePage } from '../session/private-page';
@@ -57,7 +58,7 @@ function SettingsRoute() {
   const data = Route.useLoaderData();
   const { page, requestSession } = data;
   return (
-    <NativeAccountsProvider profileHref={accountProfileHref}>
+    <NativeAccountsProvider PublishedProfile={PublishedProfile} profileHref={accountProfileHref}>
       <NativeVerificationProvider>
         <SettingsPageView
           Workspace={SettingsWorkspace}

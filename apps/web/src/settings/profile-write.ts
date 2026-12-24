@@ -16,6 +16,22 @@ import { preferenceRetryDeadline, type SettingsAmbient } from './ports/ambient';
 import type { SettingsContentFailureReader } from './ports/content';
 
 export type ProfileScope = 'profile' | 'views';
+export function profileForScope(known: ProfileValues, draft: ProfileValues, scope: ProfileScope): ProfileValues {
+  return scope === 'profile'
+    ? {
+        ...known,
+        displayName: draft.displayName,
+        biography: draft.biography,
+        avatar: draft.avatar,
+        links: draft.links,
+      }
+    : {
+        ...known,
+        publicViews: draft.publicViews,
+        ...(known.kind === 'organization' ? { speakersListed: draft.speakersListed } : {}),
+      };
+}
+
 export type ProfileAttempt = Readonly<{
   before: ProfileValues;
   patch: ProfilePatch;
@@ -27,7 +43,7 @@ export type ProfileEditorIO = {
   read: (signal?: AbortSignal) => Promise<ObservedProfile>;
   save: (attempt: ProfileAttempt, signal?: AbortSignal) => Promise<ProfileSaveResult>;
   mediaFailure?: SettingsContentFailureReader;
-  confirmed?: (profile: ProfileValues) => void;
+  confirmed?: (profile: ObservedProfile) => void;
   isCurrent?: () => boolean;
   canWrite?: () => boolean;
   ambient: SettingsAmbient;
@@ -44,6 +60,7 @@ export type ProfileEditorState = {
   readStatus?: 'checking' | 'confirming' | 'failed' | undefined;
   commandRetryAt: number;
   readRetryAt: number;
+  publishedHandle?: string | null | undefined;
   /** Current field advice; null retires action authority, undefined keeps test/local drafts writable. */
   editing?: ProfileEditing | null | undefined;
   failure?: (EditableProfileFailure & { message: string }) | undefined;
@@ -210,6 +227,7 @@ export class ProfileEditor {
       commandRetryAt: 0,
       readRetryAt: 0,
       editing: undefined,
+      publishedHandle: undefined,
       failure: undefined,
     });
     this.listeners.clear();
@@ -234,6 +252,7 @@ export class ProfileEditor {
       phase: this.state.phase === 'loading' || this.state.phase === 'unavailable' ? 'idle' : this.state.phase,
       readAuthority: 'allowed',
       editing: observationEditing(current),
+      publishedHandle: current.publishedHandle,
       ...(this.state.phase === 'loading' || this.state.phase === 'unavailable' ? { readStatus: undefined } : {}),
     });
   }
@@ -248,6 +267,7 @@ export class ProfileEditor {
       readRetryAt: extendRetryDeadline(this.state.readRetryAt, failure?.retryAfter, this.io.ambient.now()),
       failure: failure ? { ...failure, message: '' } : undefined,
       editing: null,
+      publishedHandle: undefined,
       ...(denied ? { readAuthority: 'denied' as const } : {}),
     });
   }
@@ -293,20 +313,7 @@ export class ProfileEditor {
       return;
     const { known, draft, attempt, phase } = this.state;
     if (this.pending || !known || !draft || attempt || ['saving', 'reloading', 'unavailable'].includes(phase)) return;
-    const after: ProfileValues =
-      scope === 'profile'
-        ? {
-            ...known,
-            displayName: draft.displayName,
-            biography: draft.biography,
-            avatar: draft.avatar,
-            links: draft.links,
-          }
-        : {
-            ...known,
-            publicViews: draft.publicViews,
-            ...(known.kind === 'organization' ? { speakersListed: draft.speakersListed } : {}),
-          };
+    const after = profileForScope(known, draft, scope);
     if (scope === 'profile' && Object.keys(profileFieldErrors(after)).length) {
       this.update({ phase: 'review', scope });
       return;
@@ -423,6 +430,7 @@ export class ProfileEditor {
         readAuthority: 'allowed',
         readStatus: undefined,
         editing,
+        publishedHandle: current.publishedHandle,
         failure: undefined,
       });
     } else if (attempt) {
@@ -432,7 +440,8 @@ export class ProfileEditor {
       const commandAcknowledged = acknowledged || this.state.acknowledged;
       const rebased = rebaseProfile(commandAcknowledged || confirmed ? attempt.after : attempt.before, draft, values);
       const nextDraft = this.preserveLaterEdits(rebased, draft);
-      const hasDraftChanges = Object.keys(profileChanges(values, nextDraft)).length > 0;
+      const submittedDraft = profileForScope(values, nextDraft, attempt.scope);
+      const hasDraftChanges = Object.keys(profileChanges(values, submittedDraft)).length > 0;
       this.update({
         known: values,
         draft: nextDraft,
@@ -443,6 +452,7 @@ export class ProfileEditor {
         readAuthority: 'allowed',
         readStatus: undefined,
         editing,
+        publishedHandle: current.publishedHandle,
       });
     } else {
       const nextDraft = this.preserveLaterEdits(known ? rebaseProfile(known, draft, values) : values, draft);
@@ -455,6 +465,7 @@ export class ProfileEditor {
         readAuthority: 'allowed',
         readStatus: undefined,
         editing,
+        publishedHandle: current.publishedHandle,
       });
     }
     if (!this.state.attempt) this.laterEdits = {};

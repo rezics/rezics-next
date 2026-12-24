@@ -15,7 +15,7 @@ export type ProfileValues = {
   publicViews: { posts: boolean; reviews: boolean; collections: boolean; realms: boolean };
   speakersListed?: boolean;
 };
-export type ObservedProfile = ProfileValues & { editing?: ProfileEditing };
+export type ObservedProfile = ProfileValues & { editing?: ProfileEditing; publishedHandle?: string | null };
 export type ProfilePatch = {
   displayName?: string | null;
   biography?: string | null;
@@ -31,7 +31,7 @@ export type ProfileSaveResult =
 
 /** Keep native read status intact across the server-function serialization boundary. */
 export type ProfileReadResult =
-  | { ok: true; profile: ProfileValues; editing: ProfileEditing }
+  | { ok: true; profile: ProfileValues; editing: ProfileEditing; publishedHandle?: string | null }
   | { ok: false; status: number; failure?: EditableProfileFailure };
 
 export async function profileReadResult(
@@ -41,7 +41,12 @@ export async function profileReadResult(
   try {
     const current = await read();
     if (!current.editing) throw new Error('Profile unavailable');
-    return { ok: true, profile: profileCommandValues(current), editing: current.editing };
+    return {
+      ok: true,
+      profile: profileCommandValues(current),
+      editing: current.editing,
+      ...(current.publishedHandle !== undefined ? { publishedHandle: current.publishedHandle } : {}),
+    };
   } catch (error) {
     const failure = profileReadFailure(error, mediaFailure);
     if (failure) return { ok: false, status: failure.status, ...(Object.keys(failure).length > 1 ? { failure } : {}) };
@@ -56,7 +61,13 @@ export function profileReadValue(result: ProfileReadResult): ProfileValues {
 
 export function profileReadObservation(result: ProfileReadResult): ObservedProfile {
   if (!result.ok) throw new EditableProfileReadError(result.status, result.failure);
-  return result.editing ? { ...result.profile, editing: result.editing } : result.profile;
+  return result.editing
+    ? {
+        ...result.profile,
+        editing: result.editing,
+        ...(result.publishedHandle !== undefined ? { publishedHandle: result.publishedHandle } : {}),
+      }
+    : result.profile;
 }
 
 export function profileReadDenied(
@@ -92,6 +103,7 @@ export function serializeProfileResult<T>(result: T): T {
 export function projectProfileRecord(value: EditableProfile, editing: ProfileEditing): ObservedProfile {
   return {
     accountId: value.id,
+    publishedHandle: value.handle,
     kind: value.kind,
     displayName: value.displayName,
     biography: value.bio,

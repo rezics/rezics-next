@@ -625,14 +625,14 @@ export function CollectionPrivacyView({
     (state.loaded && !state.loading
       ? state.collections.length === 0 && state.next === null
         ? m.settings_privacy_empty()
-        : `${m.settings_privacy_heading()}: ${state.collections.length}`
+        : `${m.library_collections_heading()}: ${state.collections.length}`
       : '');
   return (
     <section ref={section} id="privacy" aria-labelledby="settings-privacy-heading" className="scroll-mt-6">
       <ContentSection className="min-w-0 max-w-full">
         <ContentSectionHeader>
           <ContentSectionTitle>
-            <h2 id="settings-privacy-heading">{m.settings_privacy_heading()}</h2>
+            <h2 id="settings-privacy-heading">{m.library_collections_heading()}</h2>
           </ContentSectionTitle>
         </ContentSectionHeader>
         <ContentSectionBody className="min-w-0 space-y-4">
@@ -691,7 +691,7 @@ export function CollectionPrivacyView({
               ))}
             </ul>
           </ListRestartContext.Provider>
-          {state.loaded || state.failure ? (
+          {state.loaded ? (
             <div className="space-y-2">
               <Button
                 ref={refreshButton}

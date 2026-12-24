@@ -513,7 +513,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     await resolveWrite(speakerSaveCount, { ok: true, profile: speakersAfter }, speakersAfter);
     await until(() => readRequests.length === speakerReadback + 1, 'organization speaker readback');
     await resolveRead(speakerReadback, successRead(speakersAfter));
-    await until(() => writableEditor.snapshot().phase === 'review', 'speaker confirmation retains the Profile edit');
+    await until(() => writableEditor.snapshot().phase === 'saved', 'speaker confirmation retains the Profile edit');
     expect(writableEditor.snapshot().draft?.displayName).toBe('Current organization');
 
     await act(async () => writableEditor.edit({ biography: 'Uncertain original command' }));

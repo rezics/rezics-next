@@ -249,11 +249,16 @@ export const SharedReadback: Story = {
     const activity = within(within(canvasElement).getByRole('region', { name: m.settings_public_activity_heading() }));
     await userEvent.click(activity.getByRole('switch', { name: m.settings_public_reviews() }));
     await userEvent.click(activity.getByRole('button', { name: m.settings_profile_save_activity() }));
-    // A profile draft keeps the shared editor in review after the independent view write.
-    await activity.findByText(m.settings_profile_review_needed());
+    await activity.findByText(m.settings_saved());
+    await expect(activity.queryByRole('alert')).toBeNull();
     await expect(name).toHaveValue('Unsaved draft');
+    await expect(view.getByText(m.settings_profile_unsaved())).toBeVisible();
+    await userEvent.click(activity.getByRole('switch', { name: m.settings_public_posts() }));
     await userEvent.click(view.getByRole('button', { name: m.settings_profile_save() }));
     await view.findByText(m.settings_saved());
+    await expect(view.queryByRole('alert')).toBeNull();
+    await expect(activity.getByText(m.settings_public_activity_unsaved())).toBeVisible();
+    await expect(activity.getByRole('switch', { name: m.settings_public_posts() })).not.toBeChecked();
     await expect(activity.getByRole('switch', { name: m.settings_public_reviews() })).not.toBeChecked();
   },
 };

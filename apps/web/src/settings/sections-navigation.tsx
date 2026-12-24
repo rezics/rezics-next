@@ -97,6 +97,35 @@ export function settingsSectionsForReview(
   return sections.filter(({ id, status }) => id !== selected && !status && pending.has(id));
 }
 
+export function VisibilityNavigation({
+  sections,
+  selected,
+  onSelect,
+}: {
+  sections: readonly SettingsSection[];
+  selected: SectionId;
+  onSelect: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  if (destinations[selected].group !== 'visibility') return null;
+  return (
+    <nav aria-label={m.rw_settings_visibility()} className="flex flex-wrap items-center gap-x-5 text-sm md:hidden">
+      {sections
+        .filter(({ id }) => destinations[id].group === 'visibility')
+        .map(({ id, label }) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            aria-current={selected === id ? 'location' : undefined}
+            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent text-muted-foreground wrap-anywhere aria-[current=location]:border-foreground aria-[current=location]:font-semibold aria-[current=location]:text-foreground"
+            onClick={(event) => onSelect(id, event)}
+          >
+            {label}
+          </a>
+        ))}
+    </nav>
+  );
+}
+
 /** Recovery stays visible even when the phone Menu is closed. No editor values leave their panel. */
 export function SettingsReviewLinks({
   drafts,

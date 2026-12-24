@@ -63,6 +63,7 @@ import { ContributionProgressSettings } from '../features/engagement/progression
 import {
   SectionsNavigation,
   SettingsReviewLinks,
+  VisibilityNavigation,
   selectedSettingsSection,
   settingsSections,
   type SettingsSection,
@@ -703,6 +704,9 @@ function SettingsSections({
             />
           </ResourceDetails>
         </div>
+        {hydrated && Workspace && (
+          <VisibilityNavigation sections={sections} selected={selected} onSelect={selectSection} />
+        )}
         {hydrated && drafts ? (
           <SettingsReviewLinks drafts={drafts} sections={sections} selected={selected} onSelect={selectSection} />
         ) : null}

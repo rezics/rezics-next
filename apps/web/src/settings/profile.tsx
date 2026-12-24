@@ -15,10 +15,17 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { profileChanges, profileHasLocalPreview, profilePatchAdmitted, profileFieldAdmitted } from './profile-model';
-import { ProfileEditor, profileFieldErrors, type ProfileScope, type ProfileEditorState } from './profile-write';
+import {
+  ProfileEditor,
+  profileForScope,
+  profileFieldErrors,
+  type ProfileScope,
+  type ProfileEditorState,
+} from './profile-write';
 import { useProfileEditor } from './profile-write-query';
 import { ProfileAvatar, useProfileAvatarUpload } from './profile-avatar';
 import { ProfileLinks } from './profile-links';
+import { useAccounts } from './managed-account-capabilities';
 import { ProfilePreview } from './profile-preview';
 import { ProfileNavigation, useProfileNavigationUpload } from './profile-navigation';
 import { usePreferenceRetry } from './preferences';
@@ -39,8 +46,7 @@ function profileError(scope: ProfileScope, failure: ProfileEditorState['failure'
 }
 
 function profileRecovery(state: ProfileEditorState, scope: ProfileScope) {
-  if (state.readStatus === 'failed' || state.phase === 'unavailable' || state.readAuthority === 'denied')
-    return 'read';
+  if (state.readStatus === 'failed' || state.phase === 'unavailable' || state.readAuthority === 'denied') return 'read';
   return state.scope === scope && ['uncertain', 'refused', 'review'].includes(state.phase) ? 'save' : null;
 }
 
@@ -183,6 +189,26 @@ export function ProfileFeedback({
   );
 }
 
+export function PublishedProfileActions({ state }: { state: ProfileEditorState }) {
+  const { PublishedProfile } = useAccounts();
+  const accountId = state.known?.accountId;
+  if (
+    !PublishedProfile ||
+    !accountId ||
+    state.known?.kind !== 'actor' ||
+    state.readAuthority !== 'allowed' ||
+    state.editing?.viewer.accountId !== accountId ||
+    state.editing.target.accountId !== accountId ||
+    state.publishedHandle === undefined ||
+    state.attempt ||
+    state.readStatus ||
+    state.failure ||
+    !['idle', 'saved', 'review'].includes(state.phase)
+  )
+    return null;
+  return <PublishedProfile accountId={accountId} handle={state.publishedHandle} />;
+}
+
 export function ProfileSection({ content }: { content: SettingsContentPort }) {
   const location = useLocation();
   const { editor, readable, writable, isCurrent, observationKey } = useProfileEditor(content.mediaFailure);
@@ -252,19 +278,12 @@ export function ProfileCard({
   useProfileNavigationUpload(avatar.controller);
   const uploading = avatar.blocked;
   const profilePatch =
-    profile && state.known
-      ? profileChanges(state.known, {
-          ...state.known,
-          displayName: profile.displayName,
-          biography: profile.biography,
-          avatar: profile.avatar,
-          links: profile.links,
-        })
-      : {};
+    profile && state.known ? profileChanges(state.known, profileForScope(state.known, profile, 'profile')) : {};
   const changed = Object.keys(profilePatch).length > 0;
   const admitted = (field: 'displayName' | 'biography' | 'avatar' | 'links') =>
     profileFieldAdmitted(field, state.editing);
   const canSubmitPatch = changed && profilePatchAdmitted(profilePatch, state.editing);
+  const justSaved = state.phase === 'saved' && state.scope === 'profile';
   const localPreview = profileHasLocalPreview(changed, !!avatar.state.url, state.attempt, state.acknowledged);
   const errorMessage = (field: string) =>
     errors[field] === 'text'
@@ -299,7 +318,8 @@ export function ProfileCard({
         <ContentSectionDescription>{m.settings_profile_text()}</ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
-        <ProfileFeedback editor={editor} scope="profile" writable={writable} readable={canRead} />
+        {!justSaved && <ProfileFeedback editor={editor} scope="profile" writable={writable} readable={canRead} />}
+        {previewActive && profile && !justSaved && <PublishedProfileActions state={state} />}
         {profile ? (
           <form
             className="space-y-5"
@@ -448,6 +468,12 @@ export function ProfileCard({
                 }))}
               />
             ) : null}
+            {justSaved && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
+                <ProfileFeedback editor={editor} scope="profile" writable={writable} readable={canRead} />
+                {previewActive && <PublishedProfileActions state={state} />}
+              </div>
+            )}
             <FormActions className="justify-between gap-y-3">
               <div className="min-w-0 space-y-1 text-sm">
                 <div role="status" aria-live="polite" aria-atomic="true" className="font-medium">
@@ -455,7 +481,7 @@ export function ProfileCard({
                     ? m.settings_profile_unsaved()
                     : null}
                 </div>
-                {!closed && !changed && !state.attempt && !busy ? (
+                {!justSaved && !closed && !changed && !state.attempt && !busy ? (
                   <p className="max-w-prose text-muted-foreground">{m.settings_profile_save_help()}</p>
                 ) : null}
               </div>

@@ -44,7 +44,12 @@ function topics(id: Section, scope: Scope): string[] {
         m.settings_public_realms(),
       ];
     case 'privacy':
-      return [m.settings_privacy_visibility_label(), m.settings_privacy_text()];
+      return [
+        ...(scope.shelf ? [m.library_record_defaults()] : []),
+        m.library_collections_heading(),
+        m.settings_privacy_visibility_label(),
+        m.settings_privacy_text(),
+      ];
     case 'account':
       return scope.personal
         ? [
@@ -149,7 +154,11 @@ export function useSectionFinder(sections: readonly SettingsSection[], scope: Sc
           )}
         </div>
         <span id={announce} role="status" className="px-2 text-xs wrap-anywhere text-muted-foreground empty:sr-only">
-          {searching ? (matches.size ? m.rwsettingsearch_count({ count: matches.size }) : m.rwsettingsearch_none()) : null}
+          {searching
+            ? matches.size
+              ? m.rwsettingsearch_count({ count: matches.size })
+              : m.rwsettingsearch_none()
+            : null}
         </span>
       </div>
     ),

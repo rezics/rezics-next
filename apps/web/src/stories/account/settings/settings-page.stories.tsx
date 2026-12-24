@@ -106,7 +106,7 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
   const account = await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
   await account.findByRole('button', { name: m.account_sign_out() });
   const privacy = await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
-  await privacy.findByRole('heading', { level: 2, name: m.settings_privacy_heading() });
+  await privacy.findByRole('heading', { level: 2, name: m.library_collections_heading() });
   const collectionRow = (await privacy.findByRole('link', { name: 'Books to revisit' })).closest('li');
   if (!collectionRow) throw new Error('Collection row missing');
   await privacy.findByRole('link', { name: /unusually long Collection title/i });
@@ -522,7 +522,7 @@ export const CollectionsClosed: Story = {
       'id',
       'settings-display-heading',
     );
-    await expect(view.queryByRole('heading', { level: 2, name: m.settings_privacy_heading() })).toBeNull();
+    await expect(view.queryByRole('heading', { level: 2, name: m.library_collections_heading() })).toBeNull();
     const navigation = await settingsNavigation(context.canvasElement);
     await expect(navigation.getByRole('link', { name: m.settings_display_heading() })).toHaveAttribute(
       'href',

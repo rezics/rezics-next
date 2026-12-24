@@ -116,7 +116,10 @@ function createEntry(client: QueryClient, ambient: SettingsAmbient, mediaFailure
           if (!current()) return;
           const values = profileCommandValues(profile);
           const editing = owner.editor.snapshot().editing;
-          client.setQueryData(owner.key, editing ? { ...values, editing } : values);
+          client.setQueryData(
+            owner.key,
+            editing ? { ...values, editing, publishedHandle: profile.publishedHandle } : values,
+          );
         },
       };
     },
