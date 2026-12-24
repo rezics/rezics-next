@@ -82,8 +82,10 @@ async function openStory(page: Page, id: string, viewport: StoryViewport, global
   return frame;
 }
 
-async function overview(page: Page) {
-  await page.goto(`${server.url}index.html?path=/docs/overview--docs`);
+async function overview(page: Page, globals = '') {
+  const url = new URL('index.html?path=/docs/overview--docs', server.url);
+  if (globals) url.searchParams.set('globals', globals);
+  await page.goto(url.href);
   await page.getByText('UI Library', { exact: true }).waitFor();
   const docs = page.frameLocator('#storybook-preview-iframe');
   await docs.getByRole('heading', { name: 'Storybook catalogue' }).waitFor();
@@ -259,7 +261,7 @@ describe('Storybook catalogue', () => {
     expect(metadata.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(new Date(metadata.builtAt).toISOString()).toBe(metadata.builtAt);
     await withPage(async (page) => {
-      const docs = await overview(page);
+      const docs = await overview(page, 'locale:zh-Hant');
       await docs.getByText(metadata.commit, { exact: true }).waitFor();
       await docs.getByText(metadata.builtAt, { exact: true }).waitFor();
       const links = await docs.locator('a[href*="?path="]').evaluateAll((nodes) =>
@@ -292,6 +294,8 @@ describe('Storybook catalogue', () => {
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
         '/docs/account_overview--docs',
         '/story/account_account-site-home--signed-in',
+        '/story/account_pages-account-consent-permissions--review-unnamed-applications',
+        '/story/pages-library-entries--filtered-empty',
         '/docs/browser_overview--docs',
         '/story/browser_connect-side-panel--saved-conversations',
         '/story/browser_scripts-manager--catalogue',
@@ -311,8 +315,9 @@ describe('Storybook catalogue', () => {
       ])
         expect(paths).toContain(path);
 
-      await docs.getByRole('link', { name: 'Realm - Readers Across Languages', exact: true }).click();
+      await docs.getByRole('link', { name: 'Realm - Readers Across Languages', exact: true }).press('Enter');
       await docs.getByRole('heading', { name: 'Readers Across Languages', exact: true }).waitFor();
+      expect(new URL(page.url()).searchParams.get('globals')).toContain('locale:zh-Hant');
       const search = page.getByPlaceholder('Find components');
       await search.fill('Discovery Card');
       await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();

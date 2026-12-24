@@ -26,7 +26,7 @@ export const PlatformGrants: Story = {};
 
 export const AssignAccountDuty: Story = {
   args: { recipient: employee.id },
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const page = within(await within(canvasElement).findByRole('main'));
     const duty = await page.findByRole('button', { name: m.staff_permissions_lifecycle() });

@@ -145,14 +145,32 @@ export const MixedShelf: Story = {
 export const ExposureOpen: Story = exposureStory(pagePaths['library-entries']);
 export const ExposureClosed: Story = exposureStory(pagePaths['library-entries'], true);
 
-export const StateFilterCleared: Story = {
-  name: 'Owner, state filter cleared',
+export const FilteredEmpty: Story = {
+  name: 'Clear a filter to find three books',
+  beforeEach: () => memberShelf('sparse'),
   render: () => (
     <PageStory
       visitor="Signed In"
-      path={`${pagePaths['library-entries']}?state=${encodeURIComponent(stateFilterEntry.state)}&layout=list&size=l`}
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?state=planned&layout=list&size=l"
     />
   ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const clear = await main.findByRole('link', { name: m.library_clear_state() });
+    expect(main.queryByText(m.library_empty_title())).toBeNull();
+    await expect(clear.closest('[data-slot="empty-state"]')).toBeVisible();
+    await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
+    await expect(main.getAllByRole('link', { name: m.library_clear_state() })).toHaveLength(1);
+  },
+};
+
+export const StateFilterCleared: Story = {
+  ...FilteredEmpty,
+  name: 'Clearing an empty filter restores the shelf and list layout',
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const canvas = within(context.canvasElement);
@@ -166,34 +184,12 @@ export const StateFilterCleared: Story = {
     const clear = await canvas.findByRole('link', { name: m.library_clear_state() });
     await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
     await expect(context.canvasElement.querySelector('[data-shelf-state-filter]')).toHaveTextContent(status);
-    await userEvent.click(clear);
+    await enterLinkOrButton(clear);
+    await waitFor(() => expect(mountedShelfRows(context.canvasElement)).toHaveLength(3));
     await expect(await canvas.findByRole('heading', { name: m.library_tracked_entries() })).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.library_clear_state() })).toBeNull();
     const layout = within(await canvas.findByRole('group', { name: m.library_layout() }));
     await expect(layout.getByRole('button', { name: m.library_layout_list() })).toHaveAttribute('aria-pressed', 'true');
-  },
-};
-
-export const FilteredEmpty: Story = {
-  render: () => {
-    setLibraryEntriesStoryMode('empty');
-    setContinueStorySize(0);
-    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-    return (
-      <PageStory
-        visitor="Signed In"
-        path={`${pagePaths['library-entries']}?state=${encodeURIComponent(entries.libraryEntries[0]!.state)}&layout=list&size=l`}
-      />
-    );
-  },
-  play: async (context) => {
-    await libraryHeadingReady(context, m.library_heading);
-    const main = within(within(context.canvasElement).getByRole('main'));
-    const clear = await main.findByRole('link', { name: m.library_clear_state() });
-    expect(main.queryByText(m.library_empty_title())).toBeNull();
-    await expect(clear.closest('[data-slot="empty-state"]')).toBeVisible();
-    await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
-    await expect(main.getAllByRole('link', { name: m.library_clear_state() })).toHaveLength(1);
   },
 };
 
@@ -525,6 +521,7 @@ function mountedShelfRows(canvasElement: HTMLElement) {
 
 export const StateSelector: Story = {
   name: 'Filter a movie shelf by keyboard and return to the same view',
+  tags: ['!dev', 'interaction'],
   beforeEach: () => memberShelf('populated'),
   render: () => (
     <PageStory
@@ -651,7 +648,14 @@ export const MemberLargeFinalPage: Story = {
 export const MemberFiltered: Story = {
   name: 'Owner, status and type selected',
   beforeEach: () => memberShelf('populated'),
-  render: () => <PageStory visitor="Signed In" path="/library?state=planned&type=schema%3ABook&layout=list&size=l" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?state=planned&type=schema%3ABook&layout=list&size=l"
+    />
+  ),
 };
 
 export const MemberSelected: Story = {

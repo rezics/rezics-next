@@ -173,7 +173,6 @@ function ConnectedCuration({
 const meta = {
   title: 'Catalogue/Presentation/Presentation Resolution',
   id: 'patterns-curation-presentation-resolution',
-  globals: { locale: 'en' },
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -268,10 +267,6 @@ export const IndependentForms: Story = {
     const details = await openResourceDetails(routePanel!, m.presentation_editor_preview_details());
     await waitFor(() => expect(details.getByText(comparisonDigest)).toBeVisible());
   },
-};
-export const IndependentFormsTraditionalChinese: Story = {
-  ...IndependentForms,
-  globals: { locale: 'zh-Hant' },
 };
 export const RedirectFrench: Story = {
   render: () => <ConnectedCuration state="redirect" />,

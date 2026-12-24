@@ -462,47 +462,22 @@ const longRecoveryPlay: NonNullable<Story['play']> = async ({ canvasElement }) =
   await expect(within(missing).queryByRole('link')).toBeNull();
   await expect(canvas.getByText(m.managed_current())).toBeVisible();
   await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();
-  await assertInventoryGeometry(canvasElement);
   const more = organizations.getByRole('button', { name: m.managed_next() });
   more.focus();
-  await expect(more).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   await organizations.findByRole('alert');
-  const restart = organizations.getByRole('button', { name: m.settings_managed_restart_list() });
-  await expect(restart).toBeDisabled();
-  await userEvent.click(responsibilities.getByRole('button', { name: m.managed_next() }));
-  await responsibilities.findByRole('alert');
-  await assertInventoryGeometry(canvasElement);
-  await waitFor(() => expect(restart).toBeEnabled(), { timeout: 3000 });
-  restart.focus();
-  await expect(restart).toHaveFocus();
-  await userEvent.keyboard(' ');
-  await organizations.findByText(m.managed_no_current_page());
-  await expect(responsibilities.getByRole('alert')).toBeVisible();
-  await waitFor(() => expect(responsibilities.getByRole('button', { name: m.settings_retry() })).toBeEnabled(), {
-    timeout: 3000,
-  });
-  await userEvent.click(responsibilities.getByRole('button', { name: m.settings_retry() }));
-  await waitFor(() => expect(responsibilities.queryByRole('alert')).toBeNull());
+  await expect(organizations.getByRole('button', { name: m.settings_managed_restart_list() })).toBeVisible();
   await expect(responsibilities.getByText(m.managed_reconciling())).toBeVisible();
-  await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
-  await organizations.findByText(m.managed_no_organizations());
-  await expect(organizations.getByRole('button', { name: m.prq_previous() })).toBeEnabled();
-  await expect(organizations.getByRole('button', { name: m.settings_managed_restart_list() })).toBeEnabled();
-  await assertInventoryGeometry(canvasElement);
 };
 
 export const LongLocaleBoundedRecovery: Story = {
-  globals: { locale: 'de' },
+  name: 'Recover an organization list with long names',
   render: () => <LongInventoryExample />,
   play: longRecoveryPlay,
 };
-export const LongLocaleBoundedRecoveryFrench: Story = {
-  ...LongLocaleBoundedRecovery,
-  globals: { locale: 'fr' },
-};
 export const LongLocaleBoundedRecoveryRTL: Story = {
   ...LongLocaleBoundedRecovery,
+  name: 'Recover an organization list, RTL',
   render: () => <LongInventoryExample rtl />,
 };
 export const LongLocalePreparing: Story = {

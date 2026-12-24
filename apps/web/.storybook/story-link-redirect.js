@@ -50,6 +50,22 @@
     'overview-reactions-chinese': 'zh-Hans',
   });
 
+  const game = 'pages-catalogue-game-fields-family';
+  localeLinks(game, `${game}--initial-facts`, { 'initial-facts-japanese': 'ja' });
+  localeLinks(game, `${game}--proposed`, { 'proposed-facts-japanese': 'ja' });
+
+  const manga = 'pages-catalogue-manga-creation-family';
+  localeLinks(manga, `${manga}--complete-series`, { series: 'ja' });
+
+  const presentation = 'patterns-curation-presentation-resolution';
+  localeLinks(presentation, `${presentation}--independent-forms`, {
+    'independent-forms-traditional-chinese': 'zh-Hant',
+  });
+
+  for (const inventory of ['patterns-account-managed-accounts', 'pages-account-settings-managed-accounts']) {
+    localeLinks(inventory, `${inventory}--long-locale-bounded-recovery`, { 'long-locale-bounded-recovery-french': 'fr' });
+  }
+
   const selection = 'pages-library-selection-review';
   localeLinks(selection, `${selection}--selected-review`, {
     'traditional-chinese-selection-review': 'zh-Hant',

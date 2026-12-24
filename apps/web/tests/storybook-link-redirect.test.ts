@@ -64,6 +64,11 @@ test('manager and preview links restore the original outcome and language', () =
   const cast = 'pages-catalogue-work-cast-visit';
   const watch = 'pages-community-thread-watch';
   const selection = 'pages-library-selection-review';
+  const game = 'pages-catalogue-game-fields-family';
+  const manga = 'pages-catalogue-manga-creation-family';
+  const presentation = 'patterns-curation-presentation-resolution';
+  const inventory = 'patterns-account-managed-accounts';
+  const settings = 'pages-account-settings-managed-accounts';
   for (const [previous, id, locale] of [
     [`${conflict}--english-inspection`, `${conflict}--inspect-sections`, 'en'],
     [`${zone}--home-locales`, 'pages-zones-home-with-mounted-collections', 'zh-Hant'],
@@ -80,6 +85,12 @@ test('manager and preview links restore the original outcome and language', () =
     [`${cast}--french`, `${cast}--qualified-pair`, 'fr'],
     [`${selection}--traditional-chinese-selection-review`, `${selection}--selected-review`, 'zh-Hant'],
     [`${selection}--japanese-selection-review`, `${selection}--selected-review`, 'ja'],
+    [`${game}--initial-facts-japanese`, `${game}--initial-facts`, 'ja'],
+    [`${game}--proposed-facts-japanese`, `${game}--proposed`, 'ja'],
+    [`${manga}--series`, `${manga}--complete-series`, 'ja'],
+    [`${presentation}--independent-forms-traditional-chinese`, `${presentation}--independent-forms`, 'zh-Hant'],
+    [`${inventory}--long-locale-bounded-recovery-french`, `${inventory}--long-locale-bounded-recovery`, 'fr'],
+    [`${settings}--long-locale-bounded-recovery-french`, `${settings}--long-locale-bounded-recovery`, 'fr'],
     [`${watch}--korean`, `${watch}--watching`, 'ko'],
     [`${watch}--spanish`, `${watch}--not-watching`, 'es'],
   ] as const) {

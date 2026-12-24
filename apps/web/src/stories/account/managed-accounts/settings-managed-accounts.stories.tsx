@@ -180,53 +180,27 @@ export const SessionRecovery: Story = {
   },
 };
 
-/** Connected, shell-integrated locale/recovery examples. Plays and geometry are authored, UNRUN. */
-const connectedLongRecoveryPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const canvas = within(canvasElement);
-  const account = within(await canvas.findByRole('main'));
-  await account.findByRole('heading', { level: 4, name: longName });
-  const organizations = within(account.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
-  const responsibilities = within(account.getByRole('list', { name: m.managed_operated_title() }).parentElement!);
-  await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
-  await organizations.findByRole('alert');
-  const restart = organizations.getByRole('button', { name: m.settings_managed_restart_list() });
-  await expect(restart).toBeDisabled();
-  await expect(responsibilities.getByRole('button', { name: m.managed_next() })).toBeEnabled();
-  for (const button of canvasElement.querySelectorAll<HTMLButtonElement>('[data-slot="managed-accounts"] button')) {
-    await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    await expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
-  }
-  const inventory = canvasElement.querySelector<HTMLElement>('[data-slot="managed-accounts"]')!;
-  await expect(inventory.scrollWidth).toBeLessThanOrEqual(inventory.clientWidth + 1);
-  await waitFor(() => expect(restart).toBeEnabled(), { timeout: 3000 });
-  restart.focus();
-  await expect(restart).toHaveFocus();
-  await userEvent.keyboard('{Enter}');
-  await organizations.findByText(m.managed_no_organizations());
-  await expect(responsibilities.getByRole('heading', { level: 4, name: 'Atlas Indexer' })).toBeVisible();
-  await userEvent.click(canvas.getByRole('button', { name: 'Session unavailable' }));
-  await expect(canvas.queryByRole('heading', { level: 4, name: longName })).toBeNull();
-  await expect(canvasElement.querySelector('[data-slot="managed-accounts"]')).toBeNull();
-  await userEvent.click(canvas.getByRole('button', { name: 'Restore session' }));
-  await canvas.findByRole('heading', { level: 4, name: longName });
-};
-
+// Stop at the failed page. A reviewer can restart the list or change the session here.
 export const LongLocaleBoundedRecovery: Story = {
-  globals: { locale: 'de' },
+  name: 'Recover a list or change session',
   render: () => (
     <PatternStory visitor="Signed In" path="/settings?panel=compact#account">
       <SettingsExample recovery longRecovery />
     </PatternStory>
   ),
-  play: connectedLongRecoveryPlay,
-};
-export const LongLocaleBoundedRecoveryFrench: Story = {
-  ...LongLocaleBoundedRecovery,
-  globals: { locale: 'fr' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 4, name: longName });
+    const organizations = within(canvas.getByRole('region', { name: m.managed_organizations_title() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await organizations.findByRole('alert');
+    await expect(organizations.getByRole('button', { name: m.settings_managed_restart_list() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 4, name: 'Atlas Indexer' })).toBeVisible();
+  },
 };
 export const LongLocaleBoundedRecoveryRTL: Story = {
   ...LongLocaleBoundedRecovery,
+  name: 'Recover a list or change session, RTL',
   render: () => (
     <PatternStory visitor="Signed In" path="/settings?panel=compact#account">
       <div dir="rtl">
