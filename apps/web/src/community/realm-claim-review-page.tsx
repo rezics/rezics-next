@@ -1,3 +1,6 @@
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { CommunityIdentifier } from './community-identifier';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -102,7 +105,15 @@ function ClaimantName({ request, full }: { request: RealmClaimReviewRequest; ful
     name
   );
 }
-function RequestDetails({ request, rowDetailsId }: { request: RealmClaimReviewRequest; rowDetailsId?: string }) {
+function RequestDetails({
+  request,
+  rowDetailsId,
+  peers = [],
+}: {
+  request: RealmClaimReviewRequest;
+  rowDetailsId?: string;
+  peers?: string[];
+}) {
   const compact = !!rowDetailsId;
   return (
     <div className="@container w-full min-w-0 space-y-3">
@@ -113,14 +124,22 @@ function RequestDetails({ request, rowDetailsId }: { request: RealmClaimReviewRe
       ) : null}
       <dl
         id={rowDetailsId}
-        className={compact ? 'grid min-w-0 gap-x-3 gap-y-1 @min-[28rem]:grid-cols-[16rem_minmax(0,1fr)]' : 'min-w-0'}
+        className={
+          compact
+            ? 'grid min-w-0 grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-2 gap-y-1 @max-[19rem]:grid-cols-1'
+            : 'min-w-0'
+        }
       >
         <ManagementField label={m.realm_review_claimant()}>
-          <Reference>{request.claimantAccountId}</Reference>
+          {compact ? (
+            <CommunityIdentifier value={request.claimantAccountId} peers={peers} />
+          ) : (
+            <Reference>{request.claimantAccountId}</Reference>
+          )}
         </ManagementField>
         {compact ? (
           <ManagementField label={m.realm_claim_requested_at()}>
-            <RealmClaimDate compact value={request.requestedAt} />
+            <RealmClaimDate compact className="content-center min-h-9 text-pretty" value={request.requestedAt} />
           </ManagementField>
         ) : null}
       </dl>
@@ -334,6 +353,11 @@ function RealmClaimReviewContent({
           ) : null}
         </div>
         <PageHeading id={`${id}-heading`}>{m.realm_review_heading()}</PageHeading>
+        {page && showQueue && !context?.name.trim() && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {m.realm_review_realm()} <CommunityIdentifier value={realmId} />
+          </div>
+        )}
         {page && showQueue ? (
           <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_review_intro()}</p>
         ) : null}
@@ -458,7 +482,10 @@ function RealmClaimReviewContent({
                     </ContentItemHeading>
                     <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
                   </div>
-                  <dl>
+                  <dl className="grid gap-2 sm:grid-cols-2">
+                    <ManagementField label={m.realm_claim_reference()}>
+                      <Reference>{confirming.source.requestId}</Reference>
+                    </ManagementField>
                     <ManagementField label={m.realm_review_realm()}>
                       <Reference>{confirming.source.realmId}</Reference>
                     </ManagementField>
@@ -686,11 +713,24 @@ function RealmClaimReviewContent({
                   <ManagementRow
                     key={request.requestId}
                     title={
-                      <span id={`${id}-${request.requestId}`}>
-                        <ClaimantName request={request} />
+                      <span className="flex min-w-0 items-center gap-2">
+                        {request.claimant?.label.trim() && request.claimant.label !== 'Claimant' && (
+                          <AccountAvatar size="default" accountId={request.claimantAccountId}>
+                            {initials(request.claimant.label)}
+                          </AccountAvatar>
+                        )}
+                        <span className="min-w-0" id={`${id}-${request.requestId}`}>
+                          <ClaimantName request={request} />
+                        </span>
                       </span>
                     }
-                    metadata={<RequestDetails request={request} rowDetailsId={`${id}-details-${request.requestId}`} />}
+                    metadata={
+                      <RequestDetails
+                        peers={page.claimRequests.map((item) => item.claimantAccountId)}
+                        request={request}
+                        rowDetailsId={`${id}-details-${request.requestId}`}
+                      />
+                    }
                     state={
                       <ReferenceDetails
                         realmId={request.realmId}

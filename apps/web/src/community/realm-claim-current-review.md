@@ -50,7 +50,10 @@ approved receipt after re-orphaning never requests ownership in the new episode 
 ## Recognition and return
 
 The queue identifies pending requests once. Preserve native order and keep each account ID and request time
-visible beside its review action. Long display names can share a prefix. Keep the complete claimant label in
+visible beside its review action. Use short, expandable account IDs with exact copy and compare
+against the rest of the queue to avoid ambiguous abbreviations. If the Realm name is unavailable, show
+its reference on admitted queues. Show exact request and Realm targets before approval or withdrawal.
+Display each event once in UTC and preserve its original precision in the time element and tooltip. Long display names can share a prefix. Keep the complete claimant label in
 request details and the complete Realm name in the review guidance. Confirmation shows both the Realm and
 account IDs even when names are available. Cancellation returns focus to the same request on the retained
 page. Staff tools returns to the claims entry. The Realm link opens the admitted Realm.

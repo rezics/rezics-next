@@ -119,7 +119,7 @@ function noReceipt(host: HTMLElement) {
   expect(host.querySelectorAll('h2')).toHaveLength(0);
 }
 function refresh(host: HTMLElement) {
-  const button = host.querySelector<HTMLButtonElement>('button');
+  const button = host.querySelector<HTMLButtonElement>('section button');
   expect(button).not.toBeNull();
   return button!;
 }
@@ -155,7 +155,7 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
       expect(time).not.toBeNull();
       expect(time.closest('details')).toBeNull();
       expect(time.textContent).toContain('UTC');
-      expect(time.textContent).toContain(value);
+      expect(time.title).toBe(value);
       expect(time.parentElement?.previousElementSibling?.textContent).toBe(label);
     }
 
@@ -165,10 +165,14 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(back.textContent).toBe(m.realm_claim_status_back());
     expect(back.getAttribute('href')).toBe(localizeHref(`/realms/${orphan.realmId}`));
     expect(check.textContent).toBe(m.realm_claim_status_check_again());
-    expect(host.querySelectorAll('button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
+    expect(host.querySelectorAll('section button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
     expect(back.contains(check)).toBe(false);
     await tab();
     expect(document.activeElement).toBe(back);
+    for (const control of host.querySelectorAll('header button')) {
+      await tab();
+      expect(document.activeElement).toBe(control);
+    }
     await tab();
     expect(document.activeElement).toBe(check);
     await tab();
@@ -214,7 +218,7 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
             ...(row.approvedAt ? [row.approvedAt] : []),
           ]);
           for (const time of host.querySelectorAll('time')) {
-            expect(time.textContent).toContain(time.dateTime);
+            expect(time.title).toBe(time.dateTime);
             expect(time.textContent).toContain('UTC');
             expect(time.closest('details, [hidden]')).toBeNull();
           }
@@ -222,7 +226,7 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
           expect(details.querySelector('dd')?.textContent).toBe(receipt.requestId);
           await closeResourceDetails(details);
           expect(host.querySelectorAll('a')).toHaveLength(1);
-          expect(host.querySelectorAll('button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
+          expect(host.querySelectorAll('section button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
         }
       }
     }
@@ -267,7 +271,7 @@ test('manual checks use the original exact input once, keep the receipt while bu
     expect(host.querySelector('h2')?.textContent).toBe(m.realm_claim_status_approved());
     expect(host.textContent).toContain(m.realm_claim_status_approved_help());
     expect(refresh(host).disabled).toBe(false);
-    expect(host.querySelectorAll('button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
+    expect(host.querySelectorAll('section button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
     expect(reads).toHaveLength(2);
   });
 });
