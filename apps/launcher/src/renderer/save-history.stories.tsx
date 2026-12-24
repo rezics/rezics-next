@@ -1,0 +1,132 @@
+import type { Snapshot } from '@rezics/launcher-contract';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { DesktopApi } from '../shared/desktop';
+import type { TaskSnapshot } from '../shared/task-hub';
+import { LauncherApp } from './main';
+import { withDesktop } from './stories/desktop';
+
+const meta = {
+  title: 'Library/Save history',
+  component: LauncherApp,
+  args: { development: false },
+} satisfies Meta<typeof LauncherApp>;
+export default meta;
+
+function interrupted(): Partial<DesktopApi> {
+  const instanceId = 'game-river';
+  const world = 'NorthRidgeObservatoryAndRailwayExpansion';
+  const root = 'D:/Games/River valley/.minecraft/saves';
+  const minecraft = { version: '1.21.1', loader: 'fabric' as const, loaderVersion: '0.16.10', mods: [] };
+  const river: Snapshot = {
+    id: 'river',
+    createdAt: '2026-05-14T10:30:00Z',
+    label: 'Before the flood',
+    selection: { kind: 'world', id: world },
+    files: 87,
+    bytes: 15200000,
+    minecraft,
+  };
+  const snapshots: Snapshot[] = [
+    {
+      ...river,
+      id: 'recovery',
+      label: 'Before restore',
+      createdAt: '2026-05-15T13:00:00Z',
+      files: 121,
+      bytes: 21400000,
+    },
+    river,
+    { id: 'all', createdAt: '2026-05-13T08:00:00Z', files: 190, bytes: 35500000, minecraft },
+  ];
+  const hub: TaskSnapshot = {
+    revision: 1,
+    persistent: true,
+    tasks: [
+      { id: 'original', instanceId, kind: 'restore', state: 'interrupted', updatedAt: Date.UTC(2026, 4, 15, 13) },
+    ],
+  };
+  const listeners = new Set<Parameters<DesktopApi['onTasksChanged']>[0]>();
+  function publish() {
+    hub.revision++;
+    for (const listener of listeners) listener(structuredClone(hub));
+  }
+  let conflict = true;
+  let current = { files: 121, bytes: 21400000 };
+  function find(id: string) {
+    const backup = snapshots.find((item) => item.id === id);
+    if (!backup) throw new Error('Backup unavailable.');
+    return backup;
+  }
+  return {
+    readTasks: async () => structuredClone(hub),
+    onTasksChanged(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async dismissTask(id) {
+      hub.tasks = hub.tasks.filter((task) => task.id !== id);
+      publish();
+    },
+    listMinecraftWorlds: async (id) => (id === instanceId ? [{ id: world, name: world }] : []),
+    readSnapshotHistory: async (id) =>
+      id === instanceId
+        ? structuredClone({ snapshots, issues: [{ id: '2026-05-12-0900', reason: 'invalid-metadata' as const }] })
+        : { snapshots: [], issues: [] },
+    async setSnapshotPinned(_, id, pinned) {
+      find(id).pinned = pinned;
+    },
+    async deleteSnapshot(_, id) {
+      snapshots.splice(snapshots.indexOf(find(id)), 1);
+    },
+    async previewRestore(_, id) {
+      const snapshot = find(id);
+      const path = snapshot.selection ? root + '/' + world : root;
+      return {
+        snapshot,
+        targets: [{ path, files: snapshot.files, bytes: snapshot.bytes }],
+        currentSaves: { [path]: current },
+        review: { revision: String(hub.revision) },
+        ...(id === 'river' && {
+          minecraftVersionRisk: { source: 'world' as const, backupVersion: '1.21.5', targetVersion: minecraft.version },
+        }),
+      };
+    },
+    async restoreSnapshot(_, id) {
+      const snapshot = find(id);
+      const failed = conflict;
+      const updatedAt = Date.now();
+      hub.tasks.unshift({
+        id: String(updatedAt),
+        instanceId,
+        kind: 'restore',
+        state: failed ? 'failed' : 'completed',
+        updatedAt,
+      });
+      publish();
+      if (conflict) {
+        conflict = false;
+        current = { files: 124, bytes: 22600000 };
+        throw new Error(
+          'The save destinations changed or the reviewed contents no longer match. Preview this backup again before restoring.',
+        );
+      }
+      snapshots.unshift({
+        ...snapshot,
+        ...current,
+        id: String(updatedAt),
+        createdAt: new Date(updatedAt).toISOString(),
+        label: 'Before restore',
+        pinned: false,
+        minecraft,
+      });
+      current = { files: snapshot.files, bytes: snapshot.bytes };
+    },
+  };
+}
+
+export const InterruptedRestore: StoryObj<typeof meta> = {
+  beforeEach: withDesktop('returning', interrupted),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+  },
+};
