@@ -163,7 +163,7 @@ test('a fresh signed-in visit restores the exact Realm version and receives the 
     const restoreButton = () => queryByRole(page.host, 'button', { name: m.container_lifecycle_restore() });
     await until(() => !!restoreButton());
     expect(getByRole(page.host, 'heading', { name: m.rw_claims_recovery() })).toBeTruthy();
-    expect(page.host.textContent).toContain(m.container_lifecycle_removed_state());
+    expect(page.host.textContent).toContain(m.container_lifecycle_removed_realm());
     expect(page.host.textContent).toContain(realm.id);
     expect(getByRole(page.host, 'link', { name: m.realms_heading() }).getAttribute('href')).toBe('/en/realms');
     expect(read.mock.calls[0]?.[0]).toMatchObject({ data: { target, expectedReader: owner.subject } });
@@ -228,7 +228,7 @@ for (const [label, result] of [
       expect(destination).not.toHaveBeenCalled();
       if (label === 'expired') expect(page.host.textContent).toContain(m.container_lifecycle_read_only());
       else {
-        expect(page.host.textContent).not.toContain(m.container_lifecycle_removed_state());
+        expect(page.host.textContent).not.toContain(m.container_lifecycle_removed_realm());
         expect(page.host.textContent).not.toContain(realm.id);
         expect(page.host.textContent).toContain(m.rw_claims_recovery_unavailable());
       }
@@ -254,7 +254,7 @@ test('a deferred lifecycle read from the previous account cannot publish restore
     await until(() => read.mock.calls.some(([call]) => call.data.expectedReader === other.subject));
     await act(async () => settleOldRead(removed(realm)));
     expect(queryByRole(page.host, 'button', { name: m.container_lifecycle_restore() })).toBeNull();
-    expect(page.host.textContent).not.toContain(m.container_lifecycle_removed_state());
+    expect(page.host.textContent).not.toContain(m.container_lifecycle_removed_realm());
     expect(restore).not.toHaveBeenCalled();
     expect(destination).not.toHaveBeenCalled();
   } finally {

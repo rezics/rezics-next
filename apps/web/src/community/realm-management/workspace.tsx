@@ -90,7 +90,7 @@ export function RealmManagement({
   const connected = useSyncExternalStore(lifetime?.subscribe ?? idle, lifetime?.current ?? inactive, inactive);
   const observation = realm.nativeObservation;
   const [restriction, restrict] = useState<'removed' | 'orphaned'>();
-  const currentRealm = Boolean(
+  const admittedVisit = Boolean(
     connected &&
     lifetime?.matchesPage(page) &&
     lifetime.admission.credentialMode === 'session' &&
@@ -99,10 +99,10 @@ export function RealmManagement({
     session.subject &&
     lifetime.admission.sessionSubject === session.subject &&
     observation?.viewer.state === 'member' &&
-    realm.presentation?.state !== 'hidden' &&
-    !realm.continuity?.governanceReadOnly &&
-    realm.continuity?.ownershipState !== 'orphaned',
+    realm.presentation?.state !== 'hidden',
   );
+  const orphaned = admittedVisit && realm.continuity?.ownershipState === 'orphaned';
+  const currentRealm = admittedVisit && !realm.continuity?.governanceReadOnly && !orphaned;
   const active = currentRealm && !restriction;
   // Preserve the original removal receipt and recovery link while retiring all other tools.
   const recovering = currentRealm && restriction === 'removed' && observation?.actions.manage === 'admitted';
@@ -288,7 +288,21 @@ export function RealmManagement({
               realmId={realm.id}
             />
             <div className="min-w-0">
-              <p className="font-semibold leading-snug">{realm.title}</p>
+              <p className="font-semibold leading-snug">
+                {currentRealm && !restriction ? (
+                  <a
+                    className="hover:underline underline-offset-4"
+                    href={home}
+                    onClick={(event) => {
+                      if (!authority.isCurrent()) event.preventDefault();
+                    }}
+                  >
+                    {realm.title}
+                  </a>
+                ) : (
+                  realm.title
+                )}
+              </p>
               {selected === 'bans'
                 ? sectionLink('overview', undefined, 'return')
                 : allowed.length > 0 && (
@@ -369,8 +383,8 @@ export function RealmManagement({
           <p role="status">
             {restriction === 'removed'
               ? m.container_lifecycle_removed_state()
-              : restriction === 'orphaned'
-                ? m.container_lifecycle_orphaned()
+              : restriction === 'orphaned' || orphaned
+                ? m.realm_claim_orphaned()
                 : !connected || advice.checking
                   ? m.rw_realm_checking()
                   : m.access_denied()}

@@ -1,7 +1,8 @@
+import { ArrowRight } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -11,6 +12,7 @@ import {
   useAuthoringDeparture,
   type AuthoringLocation,
 } from '../threads/authoring-departure';
+import { ManagementReference } from './members/management-ui';
 import { isRealmContextId } from './realm-context';
 import { SetupContextPickerField } from './setup-context-picker-field';
 import {
@@ -106,6 +108,7 @@ function RealmSetupFormVisit({
   useCallerLayoutEffect(() => caller.connect(), [caller]);
   const controlsId = useId();
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
   const catalogueLink = useRef<HTMLAnchorElement>(null);
   const [snapshot, setSnapshot] = useState(initial.kind === 'ready' ? initial : emptySetup);
   const [loaded, setLoaded] = useState(initial.kind === 'ready');
@@ -146,7 +149,11 @@ function RealmSetupFormVisit({
   const readReady = caller.binding.readReady ?? caller.binding.ready;
   const commandReady = caller.binding.commandReady ?? caller.binding.ready;
   const canReturn =
-    loaded && active && !readOnly && problem?.reason !== 'denied' && (created || permitted.settings || permitted.address);
+    loaded &&
+    active &&
+    !readOnly &&
+    problem?.reason !== 'denied' &&
+    (created || permitted.settings || permitted.address);
   const from = canReturn && realm && !needsRefresh && !pending ? settingsOrigin?.(realm) : undefined;
   const locked = busy || pending !== null || needsRefresh || !active || !commandReady;
   const settingsDisabled = locked || !title.trim() || incomplete || (realm !== null && !settingsChanged);
@@ -163,6 +170,11 @@ function RealmSetupFormVisit({
       unsubscribe();
     };
   }, [caller, departure.release]);
+  useCallerLayoutEffect(() => {
+    if (!pending || busy || !caller.current()) return;
+    const focus = document.activeElement;
+    if (focus === document.body || focus?.matches(':disabled')) retryButton.current?.focus();
+  }, [pending, busy, caller]);
   useCallerLayoutEffect(() => {
     if (created) resultHeading.current?.focus();
   }, [created]);
@@ -256,62 +268,84 @@ function RealmSetupFormVisit({
   if (caller.isRetired()) return <p role="status">{m.realm_setup_unavailable()}</p>;
   return (
     <div className="max-w-2xl space-y-6 [overflow-wrap:anywhere]" aria-busy={busy}>
-      {problem ? <p role="alert">{problemText(problem)}</p> : null}
+      {loaded && realm ? (
+        <div className="space-y-2">
+          {created && (
+            <p role="status" className="text-sm font-medium">
+              {m.realm_setup_saved_hint()}
+            </p>
+          )}
+          <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
+            <Link
+              className="inline-flex max-w-full items-start gap-2 underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
+              to="/realms/$id"
+              params={{ id: realm.id }}
+              preload={false}
+              title={m.realm_setup_home()}
+            >
+              <bdi className="min-w-0">{realm.title}</bdi>
+              <ArrowRight aria-hidden className="mt-1.5 size-4 shrink-0 rtl:rotate-180" />
+            </Link>
+          </h2>
+          {created && realm.summary && <p className="line-clamp-3 whitespace-pre-line">{realm.summary}</p>}
+          <p className="text-sm text-muted-foreground">
+            {m.realm_setup_visibility()} ·{' '}
+            {realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
+          </p>
+          <div className="flex flex-wrap gap-x-4">
+            {canReturn && !needsRefresh && !pending && !context.edited && isRealmContextId(realm.contextId) ? (
+              <Link
+                ref={catalogueLink}
+                className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+                to="/realms/$id"
+                params={{ id: realm.id }}
+                search={{ view: 'catalogue' }}
+                preload={false}
+              >
+                {m.realm_view_catalogue()}
+              </Link>
+            ) : null}
+            {canReturn ? (
+              <Link
+                className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+                to="/realms/$id/manage"
+                params={{ id: realm.id }}
+                search={{ section: 'settings', ...(from ? { from } : {}) }}
+                preload={false}
+              >
+                {created ? m.realm_setup_entry() : m.realm_view_settings()}
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {problem ? <p role="alert">{pending ? m.realm_setup_unconfirmed() : problemText(problem)}</p> : null}
       {saved ? <p role="status">{m.realm_setup_saved_hint()}</p> : null}
       {pending && !busy ? (
-        <Button className="ui-control" type="button" onClick={() => void submit(pending)} disabled={!active || !commandReady}>
+        <Button
+          className="ui-control"
+          type="button"
+          ref={retryButton}
+          onClick={() => void submit(pending)}
+          disabled={!active || !commandReady}
+        >
           {m.realm_setup_retry()}
         </Button>
       ) : null}
       {loaded && readOnly ? <p role="status">{m.realm_claim_orphaned()}</p> : null}
       {(!loaded || needsRefresh || readOnly) && !pending ? (
-        <Button className="ui-control" type="button" onClick={() => void refresh()} disabled={!active || !readReady || busy}>
+        <Button
+          className="ui-control"
+          type="button"
+          onClick={() => void refresh()}
+          disabled={!active || !readReady || busy}
+        >
           {m.realm_setup_refresh()}
         </Button>
       ) : null}
-      {created && realm ? (
-        <h2 ref={resultHeading} tabIndex={-1}>
-          {realm.title}
-        </h2>
-      ) : null}
-      {realm ? (
-        <div className="flex flex-wrap gap-4">
-          <Link
-            className={buttonVariants({ variant: created ? 'default' : 'outline', className: 'ui-control' })}
-            to="/realms/$id"
-            params={{ id: realm.id }}
-            preload={false}
-          >
-            {m.realm_setup_home()}
-          </Link>
-          {canReturn && !needsRefresh && !pending && !context.edited && isRealmContextId(realm.contextId) ? (
-            <Link
-              ref={catalogueLink}
-              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
-              to="/realms/$id"
-              params={{ id: realm.id }}
-              search={{ view: 'catalogue' }}
-              preload={false}
-            >
-              {m.realm_view_catalogue()}
-            </Link>
-          ) : null}
-          {canReturn ? (
-            <Link
-              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
-              to="/realms/$id/manage"
-              params={{ id: realm.id }}
-              search={{ section: 'settings', ...(from ? { from } : {}) }}
-              preload={false}
-            >
-              {created ? m.realm_setup_entry() : m.realm_view_settings()}
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
       {showSettings ? (
         <form
-          className="space-y-5"
+          className="space-y-3 sm:space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (settingsDisabled) return;
@@ -338,13 +372,12 @@ function RealmSetupFormVisit({
             <FieldLabel htmlFor={`${controlsId}-summary`}>{m.realm_setup_summary()}</FieldLabel>
             <Textarea
               id={`${controlsId}-summary`}
-              aria-describedby={`${controlsId}-summary-help`}
+              placeholder={m.realm_setup_summary_hint()}
               value={summary}
               onChange={(event) => setSummary(event.currentTarget.value)}
               maxLength={4096}
               disabled={locked}
             />
-            <FieldDescription id={`${controlsId}-summary-help`}>{m.realm_setup_summary_hint()}</FieldDescription>
           </Field>
           <fieldset disabled={locked}>
             <legend className="mb-2 font-medium">{m.realm_setup_visibility()}</legend>
@@ -353,7 +386,7 @@ function RealmSetupFormVisit({
                 <label key={value} className="flex min-h-11 cursor-pointer items-start gap-2">
                   <input
                     type="radio"
-                    className="mt-1 size-4 shrink-0"
+                    className="mt-1 size-4 shrink-0 accent-primary"
                     name={`${controlsId}-visibility`}
                     aria-labelledby={`${controlsId}-${value}`}
                     aria-describedby={`${controlsId}-${value}-hint`}
@@ -371,7 +404,6 @@ function RealmSetupFormVisit({
                 </label>
               ))}
             </div>
-            {!realm && <FieldDescription className="mt-2">{m.realm_setup_membership_hint()}</FieldDescription>}
           </fieldset>
           <div className="min-w-0 space-y-2 border-y">
             <NativeDisclosure
@@ -412,7 +444,17 @@ function RealmSetupFormVisit({
               </div>
             ) : null}
           </div>
-          <Button className="ui-control" type="submit" disabled={settingsDisabled}>
+          {!realm && (
+            <div className="text-sm">
+              <p>{m.realm_setup_membership_hint()}</p>
+              {caller.binding.subject && (
+                <p className="text-muted-foreground">
+                  {m.lifecycle_account_id()} · <ManagementReference>{caller.binding.subject}</ManagementReference>
+                </p>
+              )}
+            </div>
+          )}
+          <Button className="ui-control scroll-mb-24" type="submit" disabled={settingsDisabled}>
             {realm ? m.realm_setup_save_settings() : m.realm_setup_create_realm()}
           </Button>
         </form>
@@ -437,7 +479,11 @@ function RealmSetupFormVisit({
             />
             <FieldDescription>{m.realm_setup_address_hint()}</FieldDescription>
           </Field>
-          <Button className="ui-control" type="submit" disabled={locked || !address.trim() || address.trim() === realm.address}>
+          <Button
+            className="ui-control"
+            type="submit"
+            disabled={locked || !address.trim() || address.trim() === realm.address}
+          >
             {m.realm_setup_save_address()}
           </Button>
         </form>

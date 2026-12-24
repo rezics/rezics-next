@@ -194,7 +194,7 @@ export const ProtectedCommunity: Story = {
     await userEvent.click(create);
     const heading = await view.findByRole('heading', { name: title, level: 2 });
     await expect(heading).toHaveFocus();
-    await expect(view.getByRole('link', { name: m.realm_setup_home() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: title })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/${recording.realm.realmId}`,
     );
