@@ -85,6 +85,9 @@ async function inspectQualifiedFact({ canvasElement }: { canvasElement: HTMLElem
   await expect(performers).toHaveLength(2);
   const credit = performers[0]!.closest<HTMLElement>('[data-recording-statement]');
   if (!credit) throw new Error('The performer must belong to the admitted credit');
+  await expect(credit).toHaveTextContent(m.subject_credit_named());
+  await expect(credit).toHaveTextContent(m.subject_credit_role());
+  await expect(credit).toHaveTextContent(m.subject_credit_order());
   const rows = [...main.querySelectorAll<HTMLElement>('[data-recording-statement]')];
   await expect(rows).toHaveLength(4);
   const date = main.querySelector('time[datetime="2024"]');

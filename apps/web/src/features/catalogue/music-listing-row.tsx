@@ -5,7 +5,7 @@ import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { CandidateValue } from '../pages/data';
+import { MusicEvidenceValue, MusicQualifierLabel } from './music-overview';
 import type { LinkProps } from '../pages/shared';
 import type { PartRow, PartStream } from './work-parts';
 
@@ -80,8 +80,8 @@ export function MusicListingRow({
             <div className="text-center text-sm text-muted-foreground tabular-nums">
               {positions.map((part, index) => (
                 <div key={index} data-slot="music-listing-position">
-                  <span className="sr-only">{page.labels[part.property.id]?.text || m.music_release_slot({}, o)} </span>
-                  <CandidateValue snak={part} related={row.related} locale={locale} link={SlotText} />
+                  <span className="sr-only">{m.music_reader_position({}, o)} </span>
+                  <MusicEvidenceValue snak={part} related={row.related} locale={locale} link={SlotText} />
                 </div>
               ))}
             </div>
@@ -108,10 +108,14 @@ export function MusicListingRow({
               )}
               {slots.map((part, index) => (
                 <span key={index}>
-                  <span className="sr-only" lang={page.labels[part.property.id]?.lang ?? undefined}>
-                    {page.labels[part.property.id]?.text || m.music_release_slot({}, o)}
+                  <span className="sr-only">
+                    <MusicQualifierLabel
+                      property={part.property.id}
+                      locale={locale}
+                      fallback={page.labels[part.property.id] ?? { text: m.music_release_slot({}, o) }}
+                    />
                   </span>{' '}
-                  <CandidateValue snak={part} related={row.related} locale={locale} link={SlotText} />
+                  <MusicEvidenceValue snak={part} related={row.related} locale={locale} link={SlotText} />
                 </span>
               ))}
             </div>

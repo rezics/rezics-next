@@ -9,7 +9,7 @@ import { fieldLabel } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { workQuantity } from '../../pages/work-quantity';
 import { useWorkPublicationStatements } from '../../pages/work-publication';
-import { MusicFact } from '../music-overview';
+import { MusicFact, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { CandidateValue } from '../../pages/data';
 import { subjectHref } from '../../../subject/subject-href';
 import { contextHref } from '../../pages/context-navigation';
@@ -415,14 +415,19 @@ export function MusicReleaseOccurrenceFacts({
                 <dl className="space-y-3">
                   {statement.qualifiers.map((snak, index) => (
                     <div key={index}>
-                      <dt
-                        className="text-sm text-muted-foreground"
-                        lang={page.labels[snak.property.id]?.lang ?? undefined}
-                      >
-                        {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
+                      <dt className="text-sm text-muted-foreground">
+                        <MusicQualifierLabel
+                          property={snak.property.id}
+                          locale={locale}
+                          fallback={
+                            page.labels[snak.property.id]?.text
+                              ? page.labels[snak.property.id]!
+                              : { text: m.work_parts_unresolved({}, o) }
+                          }
+                        />
                       </dt>
                       <dd>
-                        <CandidateValue snak={snak} related={row.related} locale={locale} link={Link} />
+                        <MusicEvidenceValue snak={snak} related={row.related} locale={locale} link={Link} />
                       </dd>
                     </div>
                   ))}
@@ -450,7 +455,7 @@ export function MusicReleaseOccurrenceFacts({
                             {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
                           </dt>
                           <dd>
-                            <CandidateValue snak={snak} related={row.related} locale={locale} link={Link} />
+                            <MusicEvidenceValue snak={snak} related={row.related} locale={locale} link={Link} />
                           </dd>
                         </div>
                       ))}

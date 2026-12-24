@@ -101,6 +101,7 @@ async function restartRetiredSelection({ canvasElement }: { canvasElement: HTMLE
   await canvas.findByText(m.recording_reader_fact_retired());
   await expect(canvas.queryByRole('region', { name: m.recording_reader_fact_inspection() })).toBeNull();
   await userEvent.click(canvas.getByRole('button', { name: m.recording_reader_restart() }));
+  await expect(document.activeElement).toBe(canvas.getByRole('heading', { name: m.recording_reader_heading() }));
   await expect(canvas.queryByText(m.recording_reader_fact_retired())).toBeNull();
   await expect(canvas.getByRole('link', { name: m.subject_relations() })).toBeVisible();
 }
