@@ -11,7 +11,7 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
-import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
+import { gameDestinationFields, gameExternalReading, gameReleaseType } from '../catalogue/game-reader/external';
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
@@ -19,7 +19,7 @@ import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../abou
 import { subjectIntroduction } from '../../subject/about-selection';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
-import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
+import { gameReaderEntry, type GameReaderRead, type GameStatement } from '../catalogue/game-reader/model';
 import { EditorialEntry } from '../catalogue/editorial-entry';
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
 import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
@@ -1274,6 +1274,17 @@ export function SubjectPage({
     ) : null;
   const header = placesSlot(page.document.content, 'header');
   const selectedDocument = selectedStreamDocument(page.document, page.streams);
+  // The initial personal read replaces the stream section. Don't offer choices on a retiring window.
+  const preparingChoices =
+    readerPreferencesPending &&
+    ((view === 'characters' && detailIdentity?.subject.type === 'wd:Q689445') ||
+      (view === 'editions' && gameReaderEntry(detailIdentity?.subject.type ?? '', detailIdentity?.summary?.types)));
+  const hasGameAccess =
+    view === 'contents' &&
+    gameInitial?.ok &&
+    gameInitial.admitted &&
+    !page.continuation &&
+    gameExternalReading(gameInitial.public.subject, gameInitial.destinationFields ?? []).links.length > 0;
   const renderedDocument = useMemo(() => {
     if (readingOverview) return readingOverviewDocument(selectedDocument, readingDomain);
     // The inline subject tab shows every populated group, preserving sparse, continued and failed reads.
@@ -1288,7 +1299,10 @@ export function SubjectPage({
         ({ status, complete, rows, caughtUp, cursor }) =>
           status === 200 && complete && !rows.length && caughtUp !== false && !cursor,
       );
-      if (empty.length && (view === 'relations' || profileRelationWindows(page).some(({ rows }) => rows.length)))
+      if (
+        empty.length &&
+        (view === 'relations' || hasGameAccess || profileRelationWindows(page).some(({ rows }) => rows.length))
+      )
         return literaryDetailDocument(selectedDocument, new Set(empty.map(({ node }) => node)));
     }
     if (literarySubject && (view === 'contents' || view === 'editions') && literaryDefinitions) {
@@ -1304,6 +1318,7 @@ export function SubjectPage({
     readingOverview,
     readingDomain,
     detailIdentity,
+    hasGameAccess,
     selectedDocument,
     literarySubject,
     literaryDefinitions,
@@ -1697,7 +1712,7 @@ export function SubjectPage({
           documents={read.documents}
           release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
           link={ContextLink}
-          {...(reader ? { reader } : {})}
+          {...(reader && reader !== defaultReader ? { reader } : {})}
         />
       ) : null}
       {overview && read && profilePublic && !page.account && read.subject.type === 'schema:Person' ? (
@@ -1904,6 +1919,7 @@ export function SubjectPage({
         destinations={{
           contents: viewHref('contents'),
           editions: viewHref('editions'),
+          characters: viewHref('characters'),
           credits: viewHref('credits'),
           relations: viewHref('relations'),
           details: viewHref('details'),
@@ -2464,12 +2480,16 @@ export function SubjectPage({
                   {view === 'relations' && detailIdentity && !composition.remaining.content.length && (
                     <p role="status">{m.subject_relation_empty_page({}, { locale: locale as never })}</p>
                   )}
-                  <CompositionRender
-                    document={detailDocument}
-                    definitions={pageDefinitions}
-                    components={pageComponents(framed)}
-                    root={CompositionRoot}
-                  />
+                  {preparingChoices ? (
+                    <p role="status">{m.subject_relation_loading({}, { locale: locale as never })}</p>
+                  ) : (
+                    <CompositionRender
+                      document={detailDocument}
+                      definitions={pageDefinitions}
+                      components={pageComponents(framed)}
+                      root={CompositionRoot}
+                    />
+                  )}
                 </OverviewSummaryContext.Provider>
               )}
             </SubjectCommunityVerificationContext.Provider>

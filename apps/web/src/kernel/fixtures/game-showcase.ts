@@ -738,7 +738,26 @@ const gameAssets = [
     gameStatement('rezics:elementVariantOf', gameId(402)),
   ]),
 ];
-// The visual novel shares the setting and artwork. Its catalogue has authors and no work-level platform.
+// The same title ships in two Windows releases. Only one has a Traditional Chinese translation.
+const appearanceRoles = [
+  subject(500, 'skos:Concept', 'main'),
+  subject(501, 'skos:Concept', 'primary'),
+  subject(502, 'skos:Concept', 'side'),
+];
+gameCharacters[1]!.labels.ja = 'ターリク';
+gameCharacters[1]!.statements['rezics:characterBirthday'] = [gameStatement('rezics:characterBirthday', '--05-21')];
+const letterWriter = subject(
+  503,
+  'wd:Q95074',
+  'Nell, the letter writer',
+  [],
+  'She posts a letter on the first day of every month.',
+);
+const appearance = (person: Subject, role: Subject, spoiler?: 1 | 2) =>
+  gameStatement('schema:character', person.id, [
+    gameSnak('wdt:P3831', role.id),
+    ...(spoiler ? [gameSnak('rezics:spoilerLevel', { amount: '+' + spoiler, unit: '1' })] : []),
+  ]);
 export const visualNovel = subject(
   73,
   'wd:Q689445',
@@ -746,7 +765,6 @@ export const visualNovel = subject(
   [
     ...gameGallery
       .slice(0, 2)
-      .reverse()
       .map(({ id, title }, index) =>
         gameStatement('rezics:galleryImage', id, [
           gameSnak('schema:position', String(index + 1)),
@@ -756,7 +774,10 @@ export const visualNovel = subject(
       ),
     gameStatement('schema:author', gameDirector.id),
     gameStatement('schema:musicBy', gameComposer.id),
-    gameStatement('schema:character', gameCharacters[1]!.id),
+    appearance(gameCharacters[1]!, appearanceRoles[0]!),
+    appearance(gameCharacters[0]!, appearanceRoles[1]!),
+    appearance(gameCharacters[2]!, appearanceRoles[2]!, 1),
+    appearance(letterWriter, appearanceRoles[1]!, 2),
     gameStatement('schema:datePublished', gameDate('2025-06-11')),
     gameStatement('schema:inLanguage', 'en'),
     gameStatement('schema:inLanguage', 'zh-Hant'),
@@ -770,7 +791,35 @@ visualNovel.labels['zh-Hant'] = '渡船人的信';
 visualNovel.descriptions['zh-Hant'] =
   '塔里克找到一封寫給未登船旅客的信。在渡輪抵達下一座島之前，你得決定讓誰先讀這封信。每一封回信都會改變終點站的故事。';
 
+export const letterReleases = [
+  { platform: 20, date: '2025-06-11', languages: ['en'], version: '1.0' },
+  { platform: 21, date: '2025-07-12', languages: ['en', 'zh-Hant'], version: '1.1' },
+  { platform: 20, date: '2025-08-30', languages: ['en', 'zh-Hant'], version: '1.2' },
+  { platform: 22, date: '2025-10-05', languages: [], version: '1.3' },
+].map(({ platform, date, languages, version }, index) => {
+  const release = subject(
+    510 + index,
+    'wd:Q20631656',
+    'The Ferryman’s Letters · ' + (platform === 21 ? 'Cartridge' : 'Digital edition'),
+    [
+      gameStatement('schema:exampleOfWork', visualNovel.id, [gameSnak('wdt:P31', gameId(31))]),
+      gameStatement('schema:gamePlatform', gameId(platform)),
+      ...languages.map((language) => gameStatement('schema:inLanguage', language)),
+      gameStatement('schema:datePublished', gameDate(date)),
+      gameStatement('schema:softwareVersion', version),
+      gameStatement('wdt:P437', gameId(platform === 21 ? 30 : 29)),
+      gameStatement('schema:publisher', gamePublisher.id),
+      gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/letters/' + version),
+    ],
+  );
+  release.labels['zh-Hant'] = '渡船人的信 · ' + (platform === 21 ? '卡匣版' : '數位版');
+  return release;
+});
+
 export const gameSubjects = [
+  ...letterReleases,
+  ...appearanceRoles,
+  letterWriter,
   ...gameAssets,
   subject(423, 'rezics:Platform', 'North Quay Store'),
   primary,
@@ -801,6 +850,8 @@ for (const item of gameSubjects)
   );
 // The model and its GLB use the lamp close-up. The add-ons show their setting on the quay.
 const settingArt = new Map([
+  [visualNovel.id, gameGallery[5]!],
+  ...letterReleases.map((release) => [release.id, gameGallery[5]!] as const),
   [gameReleases[1]!.id, gameGallery[0]!],
   [gameReleases[3]!.id, gameGallery[1]!],
   [gameAddon.id, gameGallery[0]!],
@@ -889,11 +940,12 @@ export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL
         : [],
     ),
   );
-  const labels = gameAssets.includes(item)
-    ? Object.fromEntries(
-        targets.map(({ property }) => [property.id, { labels: gameDefinitions.properties[property.id]!.labels }]),
-      )
-    : {};
+  const labels =
+    gameAssets.includes(item) || item.type === 'wd:Q95074'
+      ? Object.fromEntries(
+          targets.map(({ property }) => [property.id, { labels: gameDefinitions.properties[property.id]!.labels }]),
+        )
+      : {};
   return {
     subject: { ...item, context },
     summary: gameSummary(id, locale),

@@ -896,7 +896,10 @@ Canonical Game entries for the existing publisher:
   content editions, a bundle, add-ons and authored parts. The Main story also selects a localized About Post.
 - `pages-library-games--releases` opens the separate, filterable catalogue of all six releases.
 - `pages-library-games--series`, `--game-release` and `--expansion` open the series, exact release and add-on.
-- `pages-library-visual-novel-detail--main` shows the same layout for a visual novel.
+- `pages-library-visual-novel-detail--main` starts The Ferryman’s Letters on Overview. Find the translated
+  Windows release and compare it with the other distribution under the same name. In Characters reveal minor
+  spoilers, open Jun, then close the tab to resume the roster. The connected `--characters` and `--exact`
+  examples isolate the roster choice and exact release.
 - The [routed examples](../../docs/development/detail-page-story-acceptance.md#routed-subject-examples) cover
   the other Subject families.
 - `pages-library-games--exact-release-return` starts on the Switch release companion; follow its work, Editions and

@@ -1,4 +1,14 @@
-import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../../shell/history-return-focus';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
@@ -11,6 +21,7 @@ import { GameFactValue } from './evidence';
 
 export type GameDestinations = {
   contents?: string | undefined;
+  characters?: string | undefined;
   editions?: string | undefined;
   credits?: string | undefined;
   relations?: string | undefined;
@@ -84,6 +95,52 @@ export function GameLeadFacts() {
   return (
     <div data-slot="game-lead-facts" data-property={field.property} className="min-w-0 text-base font-medium">
       <PreviewValues {...props} field={field} href={props.destinations?.credits} />
+    </div>
+  );
+}
+
+export function NovelLinks() {
+  const props = useContext(GameLeadContext);
+  if (!props || props.page.public.subject.type !== 'wd:Q689445') return null;
+  const { editions, characters } = props.destinations ?? {};
+  if (!editions && !characters) return null;
+  return <WorkLinks editions={editions} characters={characters} locale={props.locale} />;
+}
+
+function WorkLinks({
+  editions,
+  characters,
+  locale,
+}: Pick<GameDestinations, 'editions' | 'characters'> & { locale: string }) {
+  const router = useRouter({ warn: false });
+  const group = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!router) return;
+    // A cached lead can give way to the refreshed work during the same commit.
+    const frame = requestAnimationFrame(() => {
+      if (group.current) restoreHistoryReturnFocus(router, 'visual-novel', group.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [router]);
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    const href = event.currentTarget.getAttribute('href');
+    if (!router || !href || !rememberHistoryReturnFocus(router, 'visual-novel', event)) return;
+    event.preventDefault();
+    void router.navigate({ href });
+  };
+  const o = { locale: locale as never };
+  return (
+    <div ref={group} data-slot="visual-novel-links" className="flex min-w-0 flex-wrap items-center gap-x-6">
+      {editions && (
+        <GameDestination href={editions} data-history-return-key={editions} onClick={open} className="gap-1">
+          {m.subject_releases({}, o)}
+        </GameDestination>
+      )}
+      {characters && (
+        <GameDestination href={characters} data-history-return-key={characters} onClick={open} className="gap-1">
+          {m.subject_characters({}, o)}
+        </GameDestination>
+      )}
     </div>
   );
 }
@@ -162,7 +219,7 @@ export function GameSidebar(props: PreviewProps) {
   ]).filter((field) => field.label.text);
   const links = [
     [destinations?.requirements, m.subject_requirements({}, o)],
-    [destinations?.editions, m.subject_releases({}, o)],
+    [props.page.public.subject.type !== 'wd:Q689445' && destinations?.editions, m.subject_releases({}, o)],
     [destinations?.credits, m.subject_credits({}, o)],
     [destinations?.details, m.subject_details({}, o)],
   ] as const;

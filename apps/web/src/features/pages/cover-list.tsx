@@ -1,4 +1,6 @@
 import { useContext, useRef, useState, type ReactNode } from 'react';
+import { editionProperty } from '../catalogue/work-release-cards';
+import { gameReleaseType } from '../catalogue/game-reader/external';
 import { creditDestinationHref } from '../catalogue/credit-inspection/destinations';
 import { CreditInspectionAction, CreditVisitReturn } from '../catalogue/credit-inspection/return';
 import type { CreditAssertion, CreditVisit } from '../catalogue/credit-inspection/model';
@@ -35,7 +37,19 @@ export function ExactEditionLink(props: LinkProps) {
   return <a {...props} target="_blank" rel="noopener noreferrer" />;
 }
 
-export function isExactEdition(item: Item): boolean {
+export function isExactEdition(item: Item, work?: string | null): boolean {
+  if (item.summary?.type === gameReleaseType) {
+    const assertion = item.credit?.statement;
+    return (
+      !!work &&
+      item.summary.id === item.id &&
+      item.credit?.holder === item.id &&
+      assertion?.property.id === editionProperty &&
+      assertion.id === item.statement &&
+      assertion.value.type === 'value' &&
+      assertion.value.content === work
+    );
+  }
   return item.type === 'bf:Instance' || item.summary?.types?.includes('bf:Instance') === true;
 }
 
@@ -70,7 +84,7 @@ export function ItemCard({
   returnTo,
 }: {
   item: Item;
-  value: RowValue & { subjectLabel?: string | undefined };
+  value: RowValue & { subject?: string | null; subjectLabel?: string | undefined };
   link?: RowValue['link'];
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
   facts?: Readonly<Record<string, readonly Fact[]>>;
@@ -134,7 +148,8 @@ export function ItemCard({
             ),
         }
       : value;
-  const exactEdition = openExactEdition && isExactEdition(item);
+  const exactEdition = openExactEdition && isExactEdition(item, value.subject);
+  const software = exactEdition && item.summary?.type === gameReleaseType;
   const TitleLink = link ?? (exactEdition ? ExactEditionLink : value.link);
   const renderCard = (preview: boolean) =>
     credit ? (
@@ -169,7 +184,13 @@ export function ItemCard({
     ) : editionRow ? (
       <ContentItemFrame className="flex min-w-0 items-center gap-3 py-1">
         <Cover {...cover} decorative size="xs" />
-        <div className="min-w-0 flex-1 space-y-1">
+        <div
+          className={
+            software
+              ? 'grid min-w-0 flex-1 items-center gap-x-5 gap-y-1 @2xl:grid-cols-[2fr_3fr]'
+              : 'min-w-0 flex-1 space-y-1'
+          }
+        >
           <ContentItemHeading level={3} className="text-sm font-semibold leading-snug wrap-anywhere">
             {preview ? (
               <bdi lang={item.label.lang}>{title}</bdi>
@@ -177,6 +198,7 @@ export function ItemCard({
               <ContentItemTitleLink
                 as={TitleLink}
                 data-slot="cover-card-title"
+                aria-label={software && item.notes.length ? [title, ...item.notes].join(' · ') : undefined}
                 href={href}
                 lang={item.label.lang}
                 className="focus-visible:outline-2 focus-visible:outline-ring"
@@ -271,7 +293,7 @@ export function CoverList({
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
   /** Already supplied current-page facts by member ID. No fact producer or per-member read is implied. */
   memberFacts?: Readonly<Record<string, Readonly<Record<string, readonly Fact[]>>>>;
-  /** Open only exact released bf:Instance destinations in a separate tab. */
+  /** Keep the source list open for exact book editions and game releases. */
   openExactEditions?: boolean;
   /** The full edition chooser keeps identifying notes alongside a small cover. */
   editionRows?: boolean;
@@ -474,7 +496,15 @@ export function CoverList({
   }
   if (editionRows) {
     return (
-      <div role="list" aria-label={label} className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
+      <div
+        role="list"
+        aria-label={label}
+        className={
+          items.every((item) => item.summary?.type === gameReleaseType)
+            ? '@container min-w-0 divide-y divide-border/70 [&>div]:py-1'
+            : 'grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2'
+        }
+      >
         {cards}
       </div>
     );

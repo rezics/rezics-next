@@ -2,23 +2,49 @@ import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
-import { gameDirector, gameSummary, visualNovel } from '../../../kernel/fixtures/game-showcase';
+import {
+  gameDirector,
+  gameSubjectMap,
+  gameSummary,
+  letterReleases,
+  visualNovel,
+} from '../../../kernel/fixtures/game-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 
-function VisualNovelWork() {
+// Open the same disclosed address in another fixture-backed renderer, leaving filters and spoiler choices mounted.
+function exactSubject(url: URL) {
+  const [, locale, resource, id] = url.pathname.split('/');
+  if (locale !== getLocale() || resource !== 'subjects' || !id || !gameSubjectMap.has(id)) return;
+  const preview = new URL('iframe.html', window.location.href);
+  preview.searchParams.set('viewMode', 'story');
+  preview.searchParams.set('id', 'pages-library-visual-novel-detail--exact');
+  preview.searchParams.set('globals', 'locale:' + locale);
+  preview.searchParams.set('subject', url.pathname + url.search);
+  return preview;
+}
+
+function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' }) {
   const locale = getLocale();
   const prepare = useMemo(() => () => prepareGameShowcase('rich', 'show'), []);
-  const label = gameSummary(visualNovel.id, locale).label.value;
+  const selected = new URLSearchParams(window.location.search).get('subject');
+  const id = entry === 'exact' ? letterReleases[2]!.id : visualNovel.id;
+  const start = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
+  const path =
+    entry === 'exact' &&
+    selected?.startsWith('/' + locale + '/subjects/') &&
+    gameSubjectMap.has(selected.split('/')[3] ?? '')
+      ? selected
+      : start;
   return (
     <PageStory
       key={locale}
       visitor="Signed In"
       credentialMode="session"
-      previewNewTabs
-      path={subjectHref({ id: visualNovel.id, label }, locale).href}
+      previewNewTabs={exactSubject}
+      path={path}
       prepareFixture={prepare}
       audienceFixture="game"
       ratingsFixture="subject-ratings-empty"
@@ -35,7 +61,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Ferryman’s Letters is a synthetic visual novel set in North Quay. Its own author, language, artwork and download appear on the ordinary subject page. No work platform or developer has been supplied.',
+          'The Ferryman’s Letters has two Windows releases. Find the one with Traditional Chinese, then close its tab and check which characters appear with minor spoilers. The catalogue links to a download from Contents. All records are fictional.',
       },
     },
   },
@@ -51,12 +77,47 @@ export const Main: Story = {
     const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
     const hero = within(heading.closest<HTMLElement>('[data-game-lead]')!);
     await expect(await hero.findByRole('link', { name: gameDirector.label })).toBeVisible();
+    await expect(page.getByRole('tab', { name: m.subject_overview() })).toHaveAttribute('aria-selected', 'true');
+    await expect(hero.getByRole('link', { name: m.subject_releases() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/editions'),
+    );
+    await expect(hero.getByRole('link', { name: m.subject_characters() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/characters'),
+    );
     await expect(hero.queryByRole('link', { name: /files\.north-quay\.example/ })).toBeNull();
-    const contents = page.queryByRole('tab', { name: m.subject_contents() });
-    if (contents) await userEvent.click(contents);
+  },
+};
+
+export const Exact: Story = {
+  name: 'Translated Windows release',
+  args: { entry: 'exact' },
+};
+
+export const Characters: Story = {
+  name: 'Characters with minor spoilers',
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('link', { name: m.subject_characters() }, { timeout: 15000 }));
+    const roster = await page.findByRole('group', { name: m.settings_spoiler_legend() }, { timeout: 15000 });
+    await expect(page.queryByText(/Jun, keeper/)).toBeNull();
+    await userEvent.click(within(roster).getByText(m.settings_spoiler_1_title()));
+    await expect(page.getByRole('link', { name: /Jun, keeper/ })).toHaveAttribute('target', '_blank');
+    await expect(page.queryByText(/Nell, the letter writer/)).toBeNull();
+  },
+};
+
+export const Download: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Find the download in Contents',
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('tab', { name: m.subject_contents() }, { timeout: 15000 }));
     await expect(await page.findByRole('link', { name: /files\.north-quay\.example/ })).toHaveAttribute(
       'href',
       'https://files.north-quay.example/letters',
     );
+    await expect(page.queryByText(m.subject_relation_empty_page())).toBeNull();
   },
 };

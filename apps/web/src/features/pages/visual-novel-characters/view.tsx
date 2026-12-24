@@ -109,10 +109,14 @@ function CharacterRow({
     <li
       data-slot="visual-novel-character"
       data-character={row.id}
-      className="grid min-w-0 gap-5 py-6 sm:grid-cols-[minmax(0,32%)_minmax(0,1fr)] sm:gap-5 sm:py-8"
+      className={
+        row.portrait
+          ? 'grid min-w-0 grid-cols-[minmax(0,28%)_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[minmax(0,24%)_minmax(0,1fr)] sm:gap-5 sm:py-6'
+          : 'min-w-0 py-3'
+      }
     >
-      <div className={row.portrait === false ? 'hidden sm:block' : 'min-w-0'}>
-        {row.portrait !== false && (
+      {row.portrait && (
+        <div className="min-w-0">
           <Cover
             subject={{ id: row.id, title: row.name, types: ['wd:Q95074'] }}
             cover={row.portrait}
@@ -130,11 +134,17 @@ function CharacterRow({
               via: m.subject_cover_via({}, o),
             }}
           />
-        )}
-      </div>
+        </div>
+      )}
       <article className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
         <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-lg font-semibold">
-          <Link className="rounded-sm text-primary underline-offset-3 hover:underline" href={row.href} lang={row.lang}>
+          <Link
+            className="inline-flex min-h-11 items-center rounded-sm text-primary underline underline-offset-4 hover:decoration-2 md:pointer-fine:min-h-8"
+            target="_blank"
+            rel="noopener noreferrer"
+            href={row.href}
+            lang={row.lang}
+          >
             {row.name}
           </Link>
           {row.original && (
@@ -224,7 +234,7 @@ export function VisualNovelCharacters({
   ];
   return (
     <div data-slot="visual-novel-characters" data-spoiler-level={level} className="min-w-0 space-y-7">
-      <div className="mx-auto flex max-w-[50rem] flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup
           aria-label={m.settings_spoiler_legend({}, o)}
           value={[String(level)]}
@@ -267,7 +277,7 @@ export function VisualNovelCharacters({
             <h2 id={headingId} className="text-xl font-semibold tracking-tight">
               {title}
             </h2>
-            <ul className="mx-auto max-w-[50rem] min-w-0 divide-y divide-border">
+            <ul className="max-w-[50rem] min-w-0 divide-y divide-border">
               {rows.map((row) => (
                 <CharacterRow
                   key={row.key}

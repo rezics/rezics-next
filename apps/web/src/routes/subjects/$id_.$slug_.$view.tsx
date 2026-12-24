@@ -433,7 +433,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       reader,
       view,
       page: loaded.page,
-      detailIdentity: view === 'contents' || view === 'editions' ? subjectBody(loaded.overview) : undefined,
+      detailIdentity:
+        view === 'contents' || view === 'editions' || view === 'characters' ? subjectBody(loaded.overview) : undefined,
       communityQueryKey: communityQuery.queryKey,
       shareCard: loaded.shareCard,
       type: typeData,

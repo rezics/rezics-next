@@ -1070,7 +1070,11 @@ function ZoneSubjectPage({
                   ? { base, locale, tabs, labels: tabLabels, zoneListReturn: listReturn?.href }
                   : undefined
               }
-              detailIdentity={view === 'contents' || view === 'editions' ? subjectBody(common.overview) : undefined}
+              detailIdentity={
+                view === 'contents' || view === 'editions' || view === 'characters'
+                  ? subjectBody(common.overview)
+                  : undefined
+              }
               locale={locale}
               messages={subjectPageMessages()}
               reader={personal?.reader ?? defaultReader}

@@ -9,6 +9,8 @@ import { SPOILER_PROPERTY } from './values';
 export type { Related, Subject, Summary };
 
 export type LinkProps = {
+  target?: '_blank';
+  rel?: string;
   href: string;
   lang?: string | undefined;
   className?: string | undefined;

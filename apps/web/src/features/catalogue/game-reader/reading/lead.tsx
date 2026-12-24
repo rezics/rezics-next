@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { GamePublication } from './presentation';
+import { GamePublication, NovelLinks } from './presentation';
 import { cn } from '@rezics/ui/utils';
 
 export const GameLeadMediaContext = createContext<ReactNode>(null);
@@ -43,7 +43,10 @@ export function GameLeadLayout({
       className="@container/game min-w-0 space-y-4 pt-3 wrap-anywhere sm:pt-5"
     >
       <div className="flex min-w-0 items-start justify-between gap-4">
-        <div className="min-w-0">{title}</div>
+        <div className="min-w-0">
+          {title}
+          <NovelLinks />
+        </div>
         {menu}
       </div>
       <div
