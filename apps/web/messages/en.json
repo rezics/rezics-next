@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "Return to this offer",
   "creator_inspect_review_command_notice": "Your draft or pending change keeps the original terms.",
   "creator_inspect_revision_reference": "Recorded content revision ID",
-  "creator_inspect_row_basis": "Terms supplied with offer revision {revision}",
   "creator_inspect_row_current_notice": "This summary does not replace the original terms or show whether the change succeeded.",
   "creator_inspect_row_current_summary": "Show current row summary",
   "creator_inspect_row_missing": "This offer is no longer on the page. This row stays for its original draft or change.",

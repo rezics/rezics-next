@@ -1,3 +1,4 @@
+import { CommerceIdentifier } from './commerce-identifier';
 import { ResourceDetails } from '../resource-details';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
@@ -38,23 +39,25 @@ function AccessHistory({
           </div>
         )}
       </dl>
-      <div className="border-y py-1">
+      <div className="flex items-center justify-between gap-2 border-t pt-2">
         <BuyerLink href={receiptHref}>{m.order_receipt()}</BuyerLink>
-      </div>
-      <ResourceDetails label={m.entitlements_technical_details()}>
-        <dl className="min-w-0 space-y-3">
-          <div>
-            <dt className="text-muted-foreground">{m.order_reference()}</dt>
-            <dd className="mt-1 select-all font-mono">{record.orderId}</dd>
-          </div>
-          {record.revokeReason !== null && (
+        <ResourceDetails label={m.entitlements_technical_details()}>
+          <dl className="min-w-0 space-y-3">
             <div>
-              <dt className="text-muted-foreground">{m.entitlements_revoke_code()}</dt>
-              <dd className="mt-1 select-all font-mono">({record.revokeReason})</dd>
+              <dt className="text-muted-foreground">{m.order_reference()}</dt>
+              <dd className="mt-1">
+                <CommerceIdentifier value={record.orderId} />
+              </dd>
             </div>
-          )}
-        </dl>
-      </ResourceDetails>
+            {record.revokeReason !== null && (
+              <div>
+                <dt className="text-muted-foreground">{m.entitlements_revoke_code()}</dt>
+                <dd className="mt-1 select-all font-mono">({record.revokeReason})</dd>
+              </div>
+            )}
+          </dl>
+        </ResourceDetails>
+      </div>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { CommerceIdentifier } from '../commerce-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -78,7 +79,7 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
         <div>
           <dt>{m.creator_offers_offer_id({}, { locale })}</dt>
           <dd>
-            <code>{offer.id}</code>
+            <CommerceIdentifier value={offer.id} locale={locale} />
           </dd>
         </div>
         <div>
@@ -118,7 +119,7 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
         <div>
           <dt>{m.creator_inspect_subject_reference({}, { locale })}</dt>
           <dd>
-            <code>{offer.targetSubjectId}</code>
+            <CommerceIdentifier value={offer.targetSubjectId} locale={locale} />
           </dd>
         </div>
         {terms !== null && (
@@ -132,25 +133,25 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
             <div>
               <dt>{m.creator_inspect_revision_reference({}, { locale })}</dt>
               <dd>
-                <code>{terms.benefit.version.revisionId}</code>
+                <CommerceIdentifier value={terms.benefit.version.revisionId} locale={locale} />
               </dd>
             </div>
             <div>
               <dt>{m.creator_inspect_hash_label({}, { locale })}</dt>
               <dd>
-                <code>{terms.benefit.version.sha256}</code>
+                <CommerceIdentifier value={terms.benefit.version.sha256} locale={locale} />
               </dd>
             </div>
             <div>
               <dt>{m.creator_inspect_sale_reference({}, { locale })}</dt>
               <dd>
-                <code>{terms.saleTermsReference}</code>
+                <CommerceIdentifier value={terms.saleTermsReference} locale={locale} />
               </dd>
             </div>
             <div>
               <dt>{m.creator_inspect_creator_reference({}, { locale })}</dt>
               <dd>
-                <code>{terms.creatorAccountId}</code>
+                <CommerceIdentifier value={terms.creatorAccountId} locale={locale} />
               </dd>
             </div>
             <div>

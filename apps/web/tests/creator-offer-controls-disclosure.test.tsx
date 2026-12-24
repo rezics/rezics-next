@@ -133,7 +133,9 @@ test('Offer identity, money, state and full title stay outside independent keybo
     const row = p.rows()[0]!;
     expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${p.first.id}`);
     expect(row.querySelector('[data-content-item-slot="metadata"]')!.textContent).toContain('USD\u00a012.00');
-    expect(row.querySelector('[data-content-item-slot="state"]')!.textContent).toBe(m.creator_offers_active());
+    expect(row.querySelector('[data-content-item-slot="context"] [data-slot="badge"]')!.textContent).toBe(
+      m.creator_offers_active(),
+    );
     expect(p.rows()[1]!.querySelector('a, form')).toBeNull();
     const historyActions = p.rows()[1]!.querySelectorAll('[data-content-item-slot="actions"] button');
     expect([...historyActions].map((control) => control.textContent)).toEqual([m.creator_inspect_open()]);

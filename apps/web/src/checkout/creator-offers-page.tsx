@@ -3,6 +3,7 @@ import { createContext, useContext, useId, useLayoutEffect, useRef, useState } f
 import { QueryClientContext } from '@tanstack/react-query';
 import { CreatorOfferDraftNavigation, CreatorOfferDraftState } from './creator-offer-draft-navigation';
 import { creatorPreviewGuard, useCreatorCurrentOrigin, useCreatorIntent } from './creator-current-origin';
+import { Badge } from '@rezics/ui/shadcn/badge';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -560,8 +561,16 @@ export function CreatorOffersPage({
                               forceOverlay={reading.selected(offer)}
                               className={`py-5 [&_h2]:wrap-anywhere [&_[data-content-item-slot=actions]]:basis-full [&_[data-content-item-slot=trailing]]:basis-full ${offer.title.length > 40 ? '[&_h2]:line-clamp-3' : ''}`}
                               context={
-                                <span id={`${revisionPrefix}-${offer.id}`}>
-                                  {m.creator_inspect_row_basis({ revision: offer.revision })}
+                                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                  <Badge
+                                    variant={offer.state === 'active' ? 'secondary' : 'outline'}
+                                    className="h-auto whitespace-normal"
+                                  >
+                                    {offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}
+                                  </Badge>
+                                  <span id={`${revisionPrefix}-${offer.id}`}>
+                                    {m.offer_terms_revision({ revision: String(offer.revision) })}
+                                  </span>
                                 </span>
                               }
                               metadata={
@@ -586,11 +595,6 @@ export function CreatorOffersPage({
                                     <p>{offer.contentEdition.source.licence}</p>
                                   )}
                                 </div>
-                              }
-                              state={
-                                <p className="text-sm font-medium">
-                                  {offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}
-                                </p>
                               }
                               actions={
                                 <div

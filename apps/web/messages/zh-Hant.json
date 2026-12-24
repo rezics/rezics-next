@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "返回此報價",
   "creator_inspect_review_command_notice": "草稿或待處理的變更會保留原條款。",
   "creator_inspect_revision_reference": "已記錄的內容修訂 ID",
-  "creator_inspect_row_basis": "隨報價修訂 {revision} 提供的條款",
   "creator_inspect_row_current_notice": "此摘要不會取代原始條款，也不會顯示變更是否成功。",
   "creator_inspect_row_current_summary": "顯示目前列的摘要",
   "creator_inspect_row_missing": "此報價已不在此頁。此列仍保留原本的草稿或變更。",

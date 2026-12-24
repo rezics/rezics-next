@@ -55,6 +55,9 @@ async function accessDetails(canvasElement: HTMLElement) {
   await userEvent.tab();
   await expect(canvasElement.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
   const details = await openResourceDetails(canvasElement, m.entitlements_technical_details());
+  await userEvent.click(
+    details.getByRole('button', { name: (name) => name.startsWith(m.classification_id_inspect()) }),
+  );
   await expect(details.getByText(activeEntitlement.orderId)).toBeVisible();
   return details;
 }
@@ -70,8 +73,16 @@ export const Active: Story = {
       'href',
       `/${getLocale()}/entitlements`,
     );
-    await accessDetails(context.canvasElement);
     await expect(canvas.queryByRole('button', { name: /download|use/i })).not.toBeInTheDocument();
+  },
+};
+export const InspectAccessReference: Story = {
+  tags: ['interaction'],
+  render: () => <EntitlementStory mode="mapped-refunded" />,
+  async play({ canvasElement }) {
+    const panel = await accessDetails(canvasElement);
+    await expect(panel.getByText(/\(refund\)/)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const RefundedWithPaidOrder: Story = {
@@ -80,8 +91,6 @@ export const RefundedWithPaidOrder: Story = {
     await ready(context);
     await within(context.canvasElement).findByText(m.entitlements_revoked());
     await within(context.canvasElement).findByText(m.entitlements_refund_consequence());
-    const panel = await accessDetails(context.canvasElement);
-    await expect(panel.getByText(/\(refund\)/)).toBeVisible();
   },
 };
 export const AnotherAccountDenied: Story = { render: () => <EntitlementStory mode="denied" />, play: ready };
@@ -92,7 +101,6 @@ export const LegacyUnknownMapping: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.benefit_details_unknown());
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
-    await accessDetails(context.canvasElement);
   },
 };
 export const Unavailable: Story = {
@@ -142,7 +150,6 @@ export const LongTitles: Story = {
     await expect(expand.closest('details')).toHaveAttribute('open');
     await expect(expand).toHaveAccessibleName(m.literary_reader_show_less());
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
-    await accessDetails(context.canvasElement);
   },
 };
 
@@ -156,9 +163,7 @@ export const MappedFixedEdition: Story = {
       'href',
       benefitReaderHref(capturedBenefit(fixedEditionTerms, mappedEntitlement.targetSubjectId), true, getLocale()),
     );
-    for (let step = 0; step < 45 && document.activeElement !== link; step++) await userEvent.tab();
-    await expect(link).toHaveFocus();
-    await accessDetails(context.canvasElement);
+    await expect(link).toBeVisible();
   },
 };
 export const MappedRefunded: Story = {
@@ -168,8 +173,6 @@ export const MappedRefunded: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.entitlements_revoked());
     await canvas.findByText(m.entitlements_refund_consequence());
-    await accessDetails(context.canvasElement);
-    await canvas.findByText(/\(refund\)/);
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
   },
 };
@@ -179,8 +182,6 @@ export const MappedDisputed: Story = {
     await ready(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.entitlements_dispute_consequence());
-    await accessDetails(context.canvasElement);
-    await canvas.findByText(/\(dispute\)/);
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
   },
 };

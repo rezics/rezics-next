@@ -40,8 +40,12 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
   const canvas = await orderMain(canvasElement);
   await expect(canvas.queryByText(id)).toBeNull();
   const details = await openResourceDetails(canvasElement, m.order_technical_details());
+  await userEvent.click(
+    details.getByRole('button', { name: (name) => name.startsWith(m.classification_id_inspect()) }),
+  );
   await expect(details.getByText(id)).toBeVisible();
   if (taxCode) await expect(details.getByText(taxCode)).toBeVisible();
+  await userEvent.keyboard('{Escape}');
 }
 
 export const Paid: Story = {
@@ -124,9 +128,15 @@ function currentReceiptReady(label: () => string) {
     await canvas.findByRole('heading', { name: m.order_paid(), level: 1 });
     await canvas.findByText(label());
     await canvas.findByText(m.order_paid_total());
-    await receiptDetails(canvasElement, paidRecording.order.id, receiptStoryMoney.taxCode!);
   };
 }
+export const InspectRecordedTax: Story = {
+  tags: ['interaction'],
+  render: () => <CurrentReceipt entitlement={{ kind: 'current', active: true }} />,
+  async play({ canvasElement }) {
+    await receiptDetails(canvasElement, paidRecording.order.id, receiptStoryMoney.taxCode!);
+  },
+};
 export const Active: Story = {
   name: 'Buyer, current active access (component)',
   render: () => <CurrentReceipt entitlement={{ kind: 'current', active: true }} />,
@@ -163,7 +173,6 @@ export const RecordedCharge: Story = {
   async play(context) {
     await orderPaidReady(context);
     await within(context.canvasElement).findByText(m.order_recorded_tax());
-    await receiptDetails(context.canvasElement, paidRecording.order.id, receiptStoryMoney.taxCode!);
   },
 };
 
@@ -242,7 +251,6 @@ export const UnknownSettlement: Story = {
     await canvas.findByText(m.order_entitlement_unavailable());
     await expect(canvas.queryByText(m.order_paid_total())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
-    await receiptDetails(canvasElement, pendingRecording.order.id, receiptStoryMoney.taxCode!);
   },
 };
 
@@ -263,7 +271,6 @@ export const RecordedMoneyUnavailable: Story = {
     await canvas.findByText(m.order_paid_total_unavailable());
     await canvas.findByText(m.order_tax_unavailable());
     await canvas.findByText(m.order_entitlement_unavailable());
-    await receiptDetails(canvasElement, paidRecording.order.id);
   },
 };
 

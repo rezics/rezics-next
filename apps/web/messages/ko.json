@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "이 제안으로 돌아가기",
   "creator_inspect_review_command_notice": "초안이나 처리 중인 변경에는 원래 조건이 유지됩니다.",
   "creator_inspect_revision_reference": "기록된 콘텐츠 개정 ID",
-  "creator_inspect_row_basis": "제안 개정 {revision}과 함께 제공된 조건",
   "creator_inspect_row_current_notice": "이 요약은 원래 조건을 대체하지 않으며, 변경이 성공했는지도 보여 주지 않습니다.",
   "creator_inspect_row_current_summary": "현재 행 요약 표시",
   "creator_inspect_row_missing": "이 제안은 이 페이지에 더 이상 없습니다. 이 행은 원래 초안이나 변경을 위해 남아 있습니다.",

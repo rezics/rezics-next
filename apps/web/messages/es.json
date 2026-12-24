@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "Volver a esta oferta",
   "creator_inspect_review_command_notice": "El borrador o el cambio pendiente conserva las condiciones originales.",
   "creator_inspect_revision_reference": "ID de revisión del contenido registrado",
-  "creator_inspect_row_basis": "Condiciones facilitadas con la revisión de oferta {revision}",
   "creator_inspect_row_current_notice": "Este resumen no sustituye las condiciones originales ni muestra si el cambio se completó.",
   "creator_inspect_row_current_summary": "Mostrar el resumen actual de la fila",
   "creator_inspect_row_missing": "Esta oferta ya no está en la página. Esta fila se conserva por su borrador o su cambio original.",

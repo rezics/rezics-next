@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "Revenir à cette offre",
   "creator_inspect_review_command_notice": "Le brouillon ou la modification en attente conserve les conditions initiales.",
   "creator_inspect_revision_reference": "Identifiant de la révision du contenu enregistrée",
-  "creator_inspect_row_basis": "Conditions fournies avec la révision d’offre {revision}",
   "creator_inspect_row_current_notice": "Ce résumé ne remplace pas les conditions d’origine et n’indique pas si la modification a réussi.",
   "creator_inspect_row_current_summary": "Afficher le résumé actuel de la ligne",
   "creator_inspect_row_missing": "Cette offre n’est plus sur la page. Cette ligne reste pour son brouillon ou sa modification d’origine.",
