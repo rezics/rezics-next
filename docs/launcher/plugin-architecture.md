@@ -4,6 +4,28 @@ A game author can describe an executable once, another author can supply mod han
 change how a player uses that loader. Each package has its own installation, permissions and lifecycle.
 Local play, launch recovery, the extension manager and file ownership stay with Launcher.
 
+## Choose game support
+
+Open **Extensions → Game support** or search for **Game support** in the command palette.
+An empty library also offers this entry beside **Import a game**. Browse a built-in collection
+or go straight to **New instance** for Minecraft Java or **Import a visual novel**. These actions
+come from the compiled providers. They remain available offline and in safe mode. Creating an
+instance locally does not prepare Minecraft for play.
+
+Choose **Manage extensions** to review a local package, an included example or an online release.
+Review its source, permissions and requirements before installing. **Check game support** on an
+enabled game extension returns to the inventory. It shows the current library's provider collections
+with their visible membership counts, including empty collections. A game provider can also recognize
+a game without registering a collection.
+
+Choose a game under **Tools for a game**, or use the puzzle button on its workspace. Only this
+installation's resolved contributions appear. Each entry identifies the contribution and opens the
+owning panel. Choose optional layouts in that panel. Opening it never changes the saved layout
+or executes a command. A resource provider can still require an installed mod. **Manage** focuses
+the owning package in Extensions. After disabling it, return to **Game support** to check the same
+installation. Disabling hides the package's collections and tools and preserves the game, files
+and collection exclusions. Re-enable the provider to restore eligible contributions.
+
 ## Where a capability lives
 
 | Need                                | Public entry                                            | Authority                                                                                                                                       |

@@ -183,6 +183,7 @@ export function LocalLibrary({
   open,
   archive,
   collections,
+  support,
   create,
 }: {
   api: DesktopApi;
@@ -192,6 +193,7 @@ export function LocalLibrary({
   open: (game: Instance) => void;
   archive: () => void;
   collections: () => void;
+  support: () => void;
   create: (id: string) => void;
 }) {
   const { current, visible, data, pending, filter } = library;
@@ -249,10 +251,15 @@ export function LocalLibrary({
           <div className="shelf-description">
             <h2>Your local library is empty</h2>
             <p>Bring a game from this computer or open a collection to get started.</p>
-            <Button onClick={() => create('local')}>
-              <Upload />
-              Import a game
-            </Button>
+            <div className="actions">
+              <Button onClick={() => create('local')}>
+                <Upload />
+                Import a game
+              </Button>
+              <Button variant="outline" onClick={support}>
+                Game support
+              </Button>
+            </div>
           </div>
           <h2 className="shelf-subtitle">Collections</h2>
           <CollectionCards library={library} />
@@ -281,7 +288,7 @@ export function LocalLibrary({
               </Button>
             ) : (
               <p>
-                Use the + button below to add{' '}
+                Choose Add to include{' '}
                 {collectionCreators.some((c) => c.collection === current?.id && c.action === 'create')
                   ? 'an existing instance or create a new one.'
                   : collectionCreators.some((c) => c.collection === current?.id && c.action === 'import')

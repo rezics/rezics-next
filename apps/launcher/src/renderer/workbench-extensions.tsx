@@ -153,6 +153,7 @@ function InstalledExtension({
   remove,
   update,
   listing,
+  openSupport,
   toggleFavorite,
 }: {
   extension: WorkbenchExtension;
@@ -165,6 +166,7 @@ function InstalledExtension({
   remove: () => Promise<unknown>;
   update: (() => void) | undefined;
   listing: React.ReactNode;
+  openSupport: (() => void) | undefined;
   toggleFavorite: () => void;
 }) {
   const { state } = dependencies;
@@ -173,7 +175,14 @@ function InstalledExtension({
   const impact = dependencyImpact(dependencyPlan);
   const blocked = !!dependencyPlan?.blocked;
   const { manifest, enabled, revision, source, settings, rollback } = extension;
-  const { id, name, version } = manifest;
+  const { id, name, version, contributes } = manifest;
+  const hasGameTools =
+    contributes.games?.length ||
+    contributes.loaders?.length ||
+    contributes.resources?.length ||
+    contributes.views?.some((v) => v.location === 'game') ||
+    contributes.commands?.some((c) => c.game) ||
+    contributes.surfaces?.some((s) => s.game);
   return (
     <li className="row-item pb-2" id={'provider-' + id} tabIndex={-1}>
       <div className="row-content">
@@ -244,6 +253,11 @@ function InstalledExtension({
           />
         </div>
       </div>
+      {openSupport && hasGameTools && enabled && !safeMode && !blocked && (
+        <Button variant="link" size="sm" disabled={locked} onClick={openSupport}>
+          Check game support
+        </Button>
+      )}
       {listing}
       <InstalledDependencies plan={dependencyPlan} actions={dependencies} />
       {manifest.contributes.settings?.map((setting) => (
@@ -275,7 +289,17 @@ function InstalledExtension({
   );
 }
 
-export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offline: boolean }) {
+export function WorkbenchExtensions({
+  api,
+  offline,
+  initialProvider,
+  openSupport,
+}: {
+  api: ExtensionApi;
+  offline: boolean;
+  initialProvider?: string | undefined;
+  openSupport?: () => void;
+}) {
   const fields = useId();
   const online = useConnection();
   const [url, setUrl] = useState('');
@@ -283,7 +307,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
   const [review, setReview] = useState<Candidate>();
   const [hint, setHint] = useState<ExtensionDependency>();
   const usingHint = !!hint;
-  const [focus, setFocus] = useState<string>();
+  const [focus, setFocus] = useState<string | undefined>(initialProvider ? 'provider-' + initialProvider : undefined);
   const state = useRemote(api.listWorkbenchExtensions);
   useEffect(() => {
     if (!focus || state.pending) return;
@@ -647,6 +671,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
                 <InstalledExtension
                   key={manifest.id}
                   extension={item}
+                  openSupport={openSupport}
                   listing={
                     <InstalledListing extension={item} api={api} disabled={!online || locked} review={previewListing} />
                   }

@@ -58,6 +58,7 @@ import { TaskHubPanel, useTaskHub } from './task-hub';
 import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifetime';
 import { ProtectedPlay } from './protected-play';
 import { StopGame } from './stop-game';
+import { GameSupport } from './game-support';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
 import { useContributions } from './workbench-library';
@@ -77,7 +78,8 @@ type View =
   | { type: 'library'; instanceId?: string }
   | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
-  | { type: 'extensions' }
+  | { type: 'extensions'; provider?: string; instanceId?: string }
+  | { type: 'support'; instanceId?: string }
   | { type: 'archive' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
   | { type: 'downloads' }
@@ -233,10 +235,10 @@ function Launcher({ account }: { account: ReactNode }) {
   const installed = view.type === 'installed';
   const localSection = installed || view.type === 'collections';
   const inCollection = !!library.current && (installed || view.type === 'game' || view.type === 'create');
-  const extensions = view.type === 'extensions';
+  const extensions = view.type === 'extensions' || view.type === 'support';
+  const support = (instanceId?: string) => setView({ type: 'support', ...(instanceId && { instanceId }) });
   const openCollections = () => setView({ type: 'collections' });
-  const openCreate = (kind: string) => {
-    const group = library.current;
+  const openCreate = (kind: string, group = library.current) => {
     const destination =
       group &&
       ((kind === 'local' && (group.mode === 'manual' || group.mode === 'favorites')) ||
@@ -434,11 +436,37 @@ function Launcher({ account }: { account: ReactNode }) {
               </Button>
             </div>
           </>
+        ) : view.type === 'support' ? (
+          <GameSupport
+            api={api}
+            library={library}
+            open={openPanel}
+            initialId={view.instanceId}
+            create={(kind, group) => {
+              library.browse(group.id);
+              openCreate(kind, group);
+            }}
+            extensions={(instanceId, provider) =>
+              setView({ type: 'extensions', ...(instanceId && { instanceId }), ...(provider && { provider }) })
+            }
+          />
         ) : view.type === 'extensions' ? (
           <>
-            <h1>Extensions</h1>
+            <div className="section-heading">
+              <h1>Extensions</h1>
+              <Button variant="outline" onClick={() => support(view.instanceId)}>
+                Game support
+              </Button>
+            </div>
             <div className="stack">
-              {typeof api.listWorkbenchExtensions === 'function' && <WorkbenchExtensions api={api} offline={offline} />}
+              {typeof api.listWorkbenchExtensions === 'function' && (
+                <WorkbenchExtensions
+                  api={api}
+                  offline={offline}
+                  initialProvider={view.provider}
+                  openSupport={() => support(view.instanceId)}
+                />
+              )}
               <OverlayPreferencePanel api={api} />
               <Packages api={api} />
             </div>
@@ -517,6 +545,7 @@ function Launcher({ account }: { account: ReactNode }) {
             key={game.id}
             instance={game}
             library={library}
+            support={() => support(game.id)}
             back={() => {
               if (!library.visible.some((candidate) => candidate.id === game.id)) library.browse();
               setView({ type: 'installed', returnId: game.id });
@@ -541,6 +570,7 @@ function Launcher({ account }: { account: ReactNode }) {
             open={openGame}
             archive={openArchive}
             collections={openCollections}
+            support={() => support()}
             create={openCreate}
           />
         )}
@@ -562,6 +592,12 @@ function Launcher({ account }: { account: ReactNode }) {
           { id: 'library', title: 'Library', keywords: 'all games', open: () => library.browse() },
           { id: 'collections', title: 'Collections', open: openCollections },
           { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
+          {
+            id: 'support',
+            title: 'Game support',
+            keywords: 'minecraft java visual novels providers',
+            open: () => support(game?.id),
+          },
           { id: 'extensions', title: 'Extensions', keywords: 'plugins', open: () => setView({ type: 'extensions' }) },
           { id: 'downloads', title: 'Task Hub · Downloads and backups', open: openTasks },
           { id: 'settings', title: 'Settings', open: () => setView({ type: 'settings' }) },
@@ -589,6 +625,7 @@ type GameProps = {
   openInstance: (instance: Instance) => void;
   openArchive: () => void;
   openCatalogue: () => void;
+  support: () => void;
   openCloud: (() => void) | undefined;
   preparation: MinecraftPreparation | undefined;
   preparingMinecraft: boolean;
@@ -617,6 +654,7 @@ function GameWorkspace({
   openArchive,
   openCatalogue,
   openCloud,
+  support,
   preparation,
   preparingMinecraft,
   initialNavigation,
@@ -764,6 +802,9 @@ function GameWorkspace({
             onClick={() => library.membership('favorites', instance, !library.index.favorites.has(instance.id))}
           >
             <Heart fill={library.index.favorites.has(instance.id) ? 'currentColor' : 'none'} />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Game support" title="Game support" onClick={support}>
+            <Puzzle />
           </Button>
           {openCloud && (
             <Button variant="outline" size="sm" onClick={openCloud}>
