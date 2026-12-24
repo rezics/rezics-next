@@ -211,7 +211,7 @@ if (import.meta.main) {
     const plan = storybookLaunchPlan(args, startupEnv);
     // Linked review checkouts share the host's inotify quota. Both the story index
     // and Vite need a working watcher for live review, even when that quota is full.
-    if (plan.kind === 'storybook' && plan.cwd === webRoot && basename(resolve(repoRoot, '..')) === '.temp') {
+    if (plan.kind === 'storybook' && basename(resolve(repoRoot, '..')) === '.temp') {
       startupEnv.CHOKIDAR_USEPOLLING ??= 'true';
       startupEnv.CHOKIDAR_INTERVAL ??= '1000';
     }
