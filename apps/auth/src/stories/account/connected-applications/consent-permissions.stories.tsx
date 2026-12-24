@@ -42,8 +42,17 @@ const anonymous = [
 ];
 const readOnlyAccess = inventory(() => anonymous.map((app) => ({ ...app, reducible: false })));
 const editableAccess = inventory(() => anonymous);
+
+// Enter like the Account link without adding a history step inside the composed preview.
+function enterConnections() {
+  const previous = window.location.href;
+  window.history.replaceState(window.history.state, '', '#connections');
+  return () => window.history.replaceState(window.history.state, '', previous);
+}
+
 export const UnnamedApplications = {
   name: 'Connected apps without names',
+  beforeEach: enterConnections,
   render: () => (
     <AuthStory>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={readOnlyAccess} />
@@ -51,6 +60,7 @@ export const UnnamedApplications = {
   ),
 };
 export const ReviewUnnamedApplications = {
+  beforeEach: enterConnections,
   render: () => (
     <AuthStory grants={anonymous}>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={editableAccess} />
