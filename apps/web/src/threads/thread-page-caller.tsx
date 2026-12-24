@@ -455,10 +455,13 @@ export class ThreadPageCaller {
       }
       this.check();
       const personalChanged = !this.retired && this.observePersonalCache();
-      // Observer option/result notifications can be emitted by rendering useQuery itself.
-      // Only cache state changes should publish another public-reader snapshot.
-      const cacheChanged = event.type === 'added' || event.type === 'updated' || event.type === 'removed';
-      if (!this.retired && ((this.publicResult && cacheChanged) || personalChanged)) {
+      // A child useQuery can add an unrelated cache entry during render (for example, favorites).
+      // Keep the synchronous retirement checks above, but publish only changes the reader observes.
+      const publicChanged =
+        this.publicResult &&
+        (currentKeyEvent || matchingKey(event.query.queryKey, sessionQueryKey)) &&
+        (event.type === 'added' || event.type === 'updated' || event.type === 'removed');
+      if (!this.retired && (publicChanged || personalChanged)) {
         this.notify();
       }
     });

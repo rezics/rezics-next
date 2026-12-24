@@ -13,6 +13,7 @@ import {
   conversationPageSize,
   conversationReview,
   conversationThreadCursor,
+  discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
   missingDiscussionId,
@@ -44,7 +45,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const PopulatedDiscussion: Story = {};
+const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
+export const PopulatedDiscussion: Story = { args: participant };
+export const LockedParticipant: Story = { args: participant, beforeEach: concludeDiscussion };
 export const MissingDiscussion: Story = {
   args: {
     visitor: 'Signed Out',
@@ -187,6 +190,7 @@ export const AnswerReturnInteraction: Story = {
 };
 
 export const ResumeDraftInteraction: Story = {
+  args: participant,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

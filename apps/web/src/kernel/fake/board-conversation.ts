@@ -3,12 +3,13 @@ import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
-import { storyAccountId, storyViewerId } from './identities';
+import { storyAccountId } from './identities';
 import { authoredReadingPage } from './thread-reading-page';
 import recordedSubject from '../recorded/subject.json';
 
 /** Authored examples for the mounted routes. Counts and advice describe these fixtures only. */
 const id = (value: number) => `0193c100-0000-7000-8000-${String(value).padStart(12, '0')}`;
+export const discussionReaderId = id(25);
 export const missingDiscussionId = id(92);
 export const conversationBoardId = id(1);
 export const largeConversationBoardId = id(2);
@@ -428,7 +429,7 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
   const viewerId = isQuestion
     ? questionViewer(request)
     : request.headers.has('authorization')
-      ? storyViewerId
+      ? storyAccountId()
       : undefined;
   const signedIn = viewerId !== undefined;
   const cursor = new URL(request.url).searchParams.get('cursor');
@@ -736,7 +737,7 @@ export const routes: FakeRoute[] = [
       const value = suppliedThread(match?.[1]);
       if (!value) return;
       if (concluded && value.id === conversationDiscussion.id) return { status: 409, code: 'thread_locked' };
-      const viewerId = value.boardId === questionBoardId ? questionViewer(request) : storyViewerId;
+      const viewerId = value.boardId === questionBoardId ? questionViewer(request) : storyAccountId();
       if (!viewerId) return { status: 401, code: 'authentication_required' };
       const key = `${value.id}:${request.headers.get('idempotency-key')}`;
       if (value.id === conversationFailure.id && !failedCommands.has(key)) {
