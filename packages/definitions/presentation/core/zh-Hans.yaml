@@ -13,6 +13,7 @@ types:
   schema:Event: '活动'
 properties:
   rezics:aboutPost: '介绍帖'
+  rezics:reviewSummaryPost: '编辑精选评论综述'
   rezics:background: '背景'
   rezics:history: '历史'
   rezics:culturalImpact: '文化影响'
@@ -171,6 +172,7 @@ typeDescriptions:
   schema:Event: '具有自身身份和时间范围的事件，与地点及参与者分别识别。'
 propertyDescriptions:
   rezics:aboutPost: '粘贴提及此条目的已发布版本链接，选择帖子语言。'
+  rezics:reviewSummaryPost: '链接到提及此条目的已发布版本。在帖子中注明涵盖的公开评论并引用具体版本。'
   rezics:background: '介绍起源或创作背景，并注明出处。'
   rezics:history: '梳理发展历程，并注明出处。'
   rezics:culturalImpact: '根据资料介绍各界反响及后续影响，并注明出处。'

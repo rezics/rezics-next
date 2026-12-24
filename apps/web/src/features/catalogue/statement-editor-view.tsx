@@ -1,4 +1,4 @@
-import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
@@ -1091,7 +1091,7 @@ export function StatementFields({
   const urlProperty = current.release.properties['schema:url'];
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
-  const introduction = draft.property.id === ABOUT_POST && definition?.datatype === 'monolingualtext';
+  const introduction = isPostPlacement(draft.property.id) && definition?.datatype === 'monolingualtext';
   const duplicateNotice = useId();
   const duplicates = useMemo(() => duplicateReferenceGroups(draft, current.release), [draft, current.release]);
   const section = (name: string) => ({ id: feedback ? `${feedback.id}-${name}` : undefined, tabIndex: -1 });

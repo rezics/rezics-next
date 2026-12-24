@@ -2,33 +2,34 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { ABOUT_POST, REVIEW_SUMMARY_POST } from '@rezics/definitions/about-post';
 import { StatementEditor } from '../../../features/catalogue/statement-editor-view';
 import { statementFixture } from '../../../kernel/fake/catalogue-statements';
 import { candidateFixture } from '../../../kernel/fake/subject-candidates';
-import { atlasIntroduction, book, bookId, bookSubjectRead } from '../../../kernel/fixtures/book-showcase';
+import { atlasEditorial, atlasIntroduction, book, bookId, bookSubjectRead } from '../../../kernel/fixtures/book-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { PatternStory } from '../../page';
 
-function Correction() {
+function Correction({ property = ABOUT_POST }: { property?: typeof ABOUT_POST | typeof REVIEW_SUMMARY_POST }) {
+  const selected = property === ABOUT_POST ? atlasIntroduction : atlasEditorial;
   const locale = getLocale();
   const fixture = useMemo(() => {
-    const base = candidateFixture('ready', locale, ABOUT_POST, bookSubjectRead(book.id, locale));
+    const base = candidateFixture('ready', locale, property, bookSubjectRead(book.id, locale));
     base.candidate.source = null;
     base.candidate.statement.references = [{
       hash: 'atlas',
       parts: [{
         property: { id: 'schema:url', data_type: 'url' },
-        value: { type: 'value', content: window.location.origin + exactRevisionHref(atlasIntroduction, locale) },
+        value: { type: 'value', content: window.location.origin + exactRevisionHref(selected, locale) },
       }],
     }];
-    return statementFixture('ready', locale, ABOUT_POST, base);
-  }, [locale]);
+    return statementFixture('ready', locale, property, base);
+  }, [locale, property, selected]);
   const query = useQuery({
-    queryKey: ['book-introduction-correction', locale],
+    queryKey: ['book-post-correction', property, locale],
     queryFn: fixture.editor.read,
     retry: false,
   });
@@ -58,6 +59,15 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const SelectEditorialSummary: Story = {
+  name: 'Select an editorial review summary',
+  render: () => (
+    <PatternStory visitor="Signed In">
+      <AppShell><Correction property={REVIEW_SUMMARY_POST} /></AppShell>
+    </PatternStory>
+  ),
+};
 
 export const CurrentRevision: Story = {};
 export const ReplaceRevision: Story = {

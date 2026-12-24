@@ -13,6 +13,7 @@ types:
   schema:Event: 'イベント'
 properties:
   rezics:aboutPost: '紹介記事'
+  rezics:reviewSummaryPost: '編集部によるレビューのまとめ'
   rezics:background: '背景'
   rezics:history: '沿革'
   rezics:culturalImpact: '文化的影響'
@@ -160,6 +161,7 @@ inverseProperties:
   schema:containedInPlace: '含まれる場所'
 propertyDescriptions:
   rezics:aboutPost: 'この項目に言及している公開済みの版へのリンクを貼り付け、記事の言語を選んでください。'
+  rezics:reviewSummaryPost: 'この項目に関する公開済みの版を指定します。投稿には対象とした公開レビューとその版を明記してください。'
   rezics:background: '成立の経緯や創作の背景を、出典を示して説明します。'
   rezics:history: '時代とともにどう変化したかを、出典を示して説明します。'
   rezics:culturalImpact: 'どのように受け止められ、どんな影響を与えたかを、出典を示して説明します。'

@@ -1,4 +1,4 @@
-import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
+import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
 import { runSubjectCreation } from './create-admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
@@ -1957,7 +1957,7 @@ function subjectRoutes(
               }
               // Do this before opening the Subject transaction. Only the command body consumes the
               // observation so an uncertain retry can still resolve its receipt after withdrawal.
-              const introduction = property === ABOUT_POST ? aboutPostStatement(body.statement) : undefined;
+              const introduction = isPostPlacement(property) ? aboutPostStatement(body.statement) : undefined;
               const cited =
                 introduction && (await checkIntroduction(params.id, introduction, { actor, deadline: job.deadline }));
               return proposeStatement(pool, {

@@ -11,7 +11,7 @@ import { authoredReadingPage } from './thread-reading-page';
 
 const placeId = realm.realm.realmId;
 const thread = { ...threadRecording.thread, placeId } as ReadingPage['thread'];
-const { id, kind, title, authorId, boardId, subjectIds, createdAt, firstPost } = thread;
+const { id, firstPost } = thread;
 const revisions = revisionsRecording.revisions as NativeHistoryPage['revisions'];
 const authors = accounts.accounts.map(({ id, handle, displayName }) => ({ id, handle, displayName, avatar: null }));
 const head = threadRecording.thread.firstPost;
@@ -20,16 +20,26 @@ function viewer(request: Request): ReadingPage['viewer'] {
   return request.headers.has('authorization') ? { kind: 'account', id: storyAccountId() } : { kind: 'anonymous' };
 }
 
-function history(request: Request): NativeHistoryPage {
+export function authoredHistory(
+  request: Request,
+  conversation: NativeHistoryPage['page']['conversation'],
+  place: NativeHistoryPage['page']['place'],
+  head: Pick<NativeHistoryPage['page']['head'], 'authorId' | 'createdAt' | 'revisedAt'> & {
+    id: string;
+    revisionId: string;
+  },
+  revisions: NativeHistoryPage['revisions'],
+  authors: NativeHistoryPage['page']['authors']['items'],
+): NativeHistoryPage {
   return {
     revisions,
     next: null,
     page: {
       viewer: viewer(request),
-      conversation: { id, kind, title, authorId, boardId, placeId, subjectIds: [...subjectIds], createdAt },
-      place: { id: placeId, kind: 'realm' },
+      conversation,
+      place,
       head: {
-        postId: firstPost.id,
+        postId: head.id,
         revisionId: head.revisionId,
         state: 'current',
         authorId: head.authorId,
@@ -39,7 +49,7 @@ function history(request: Request): NativeHistoryPage {
       authors: {
         state: 'current',
         retryable: false,
-        items: authors.map((author) => ({ ...author, state: 'available' })),
+        items: authors,
       },
       mentions: { state: 'current', retryable: false, items: [] },
       subjects: { state: 'current', retryable: false, limit: 4, items: [] },
@@ -71,6 +81,18 @@ function history(request: Request): NativeHistoryPage {
       retry: { state: 'none' },
     },
   };
+}
+
+function history(request: Request) {
+  const { kind, title, authorId, boardId, subjectIds, createdAt } = thread;
+  return authoredHistory(
+    request,
+    { id, kind, title, authorId, boardId, placeId, subjectIds: [...subjectIds], createdAt },
+    { id: placeId, kind: 'realm' },
+    head,
+    revisions,
+    authors.map((author) => ({ ...author, state: 'available' })),
+  );
 }
 
 export const routes: FakeRoute[] = [

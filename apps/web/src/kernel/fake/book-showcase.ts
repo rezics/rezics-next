@@ -11,6 +11,7 @@ import {
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
+import { authoredHistory } from './thread-history';
 import { authoredReadingPage } from './thread-reading-page';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
@@ -19,6 +20,7 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
   atlasIntroduction,
+  atlasEditorial,
   atlasBiographyDocument,
   atlasBiographyDocumentId,
   atlasHistoryDocument,
@@ -47,6 +49,7 @@ import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import {
+  communityAuthor,
   communityCurrentEntry,
   communityFeedRecording,
   communityThread,
@@ -77,6 +80,7 @@ export type BookScenario =
   | 'sparse'
   | 'failure'
   | 'about-retry'
+  | 'summary-withdrawn'
   | 'about-withdrawn'
   | 'rating-retry'
   | 'limited'
@@ -688,7 +692,79 @@ const articleThread = {
   },
 };
 
+const site = globalThis.location?.origin ?? 'https://rezics.com';
+const editorial = {
+  ...article,
+  id: atlasEditorial.postId,
+  revisionId: atlasEditorial.revisionId,
+  threadId: bookId(2152),
+  body: fromMarkdown(`Two October reviews follow the maps through the book. [A city worth getting lost in](${site}/en/posts/${bookId(1200)}/revisions/${bookId(1400)}) traces the fish market from one drawing to the next. [The maps tell a second story](${site}/en/posts/${bookId(1201)}/revisions/${bookId(1401)}) asks what we notice when the illustrator leaves a building out.
+
+Both readers went back to earlier pages. One found the changing narrators slow going, while the other wanted a larger foldout.`),
+};
+const editorialHead = {
+  ...editorial,
+  revisionId: bookId(2153),
+  revisedAt: '2026-11-03T12:00:00.000Z',
+  body: fromPlainText('November update: a third reader compared the English maps to the original edition.', 'blocks'),
+};
+const editorialThread = {
+  ...articleThread,
+  id: editorial.threadId,
+  title: 'Reading the maps',
+  firstPost: editorialHead,
+};
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/posts/${editorial.id}/revisions`,
+    story: ({ request }) => {
+      if (selected.scenario === 'summary-withdrawn') return { status: 404, code: 'not_found' };
+      const { id, title, authorId, boardId, subjectIds, createdAt } = editorialThread;
+      return {
+        status: 200,
+        ...authoredHistory(
+          request,
+          { id, kind: 'discussion', title, authorId, boardId, placeId: GLOBAL, subjectIds, createdAt },
+          { id: GLOBAL, kind: 'global' },
+          editorialHead,
+          [editorialHead, editorial],
+          [
+            {
+              id: authorId,
+              state: 'available',
+              displayName: communityAuthor.displayName,
+              handle: communityAuthor.handle,
+              avatar: null,
+            },
+          ],
+        ),
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/posts/${editorialHead.id}/revisions/${editorialHead.revisionId}`,
+    story: () => ({ status: 200, post: editorialHead }),
+  },
+  ...[0, 1].map((index): FakeRoute => ({
+    method: 'GET',
+    path: `/v1/posts/${bookId(1200 + index)}/revisions/${bookId(1400 + index)}`,
+    story: () => ({ status: 200, post: threadRows('review', book.id, false)[index]!.firstPost }),
+  })),
+  {
+    method: 'GET',
+    path: `/v1/posts/${editorial.id}/revisions/${editorial.revisionId}`,
+    story: () =>
+      selected.scenario === 'summary-withdrawn' ? { status: 404, code: 'not_found' } : { status: 200, post: editorial },
+  },
+  { method: 'GET', path: `/v1/threads/${editorial.threadId}`, story: () => ({ status: 200, thread: editorialThread }) },
+  {
+    method: 'GET',
+    path: `/v1/threads/${editorial.threadId}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(editorialThread) }),
+  },
   {
     method: 'GET',
     path: `/v1/posts/${article.id}/revisions/${article.revisionId}`,

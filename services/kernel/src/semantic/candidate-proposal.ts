@@ -1,4 +1,4 @@
-import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
+import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { jsonObjectParameter } from '../database/json.ts';
 import {
   beginSemanticRecordSourceSet,
@@ -153,7 +153,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
     options.source === undefined,
     selectedImage,
   );
-  if (input.property === ABOUT_POST) {
+  if (isPostPlacement(input.property)) {
     const target = aboutPostStatement(statement);
     const observed = options.introduction;
     if (

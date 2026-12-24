@@ -27,6 +27,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
+import { ReviewSummary } from '../../about-post';
 import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
@@ -978,6 +979,14 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
+      {review &&
+        paged &&
+        reading.available &&
+        !updatingReading &&
+        region.state === 'ready' &&
+        region.context.subjectId === subject.id &&
+        !region.request?.cursor &&
+        !region.request?.reviewQuery && <ReviewSummary subject={subject.id} place={region.context.place.id} />}
       {subjectReviews && region.state === 'ready' && (
         <ReviewControls
           key={region.request?.reviewQuery?.q ?? ''}

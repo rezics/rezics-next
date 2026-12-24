@@ -533,6 +533,13 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
         : null),
   };
 }
+export const atlasEditorial = { postId: bookId(2150), revisionId: bookId(2151) };
+primary.statements['rezics:reviewSummaryPost'] = [
+  bookStatement('rezics:reviewSummaryPost', {
+    language: 'en',
+    text: `/posts/${atlasEditorial.postId}/revisions/${atlasEditorial.revisionId}`,
+  }),
+];
 export const atlasIntroduction = { postId: bookId(2120), revisionId: bookId(2140) };
 primary.statements['rezics:aboutPost'] = [
   bookStatement('rezics:aboutPost', {

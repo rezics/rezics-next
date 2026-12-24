@@ -1,4 +1,4 @@
-import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { isPostPlacement } from '@rezics/definitions/about-post';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import type { Violation } from '@rezics/definitions/validate';
 import { pickText } from '@rezics/composition';
@@ -47,7 +47,7 @@ function editableField(
     )
       return;
   }
-  if (part.property.id === ABOUT_POST && path.startsWith('/value'))
+  if (isPostPlacement(part.property.id) && path.startsWith('/value'))
     return path === '/value/content/language' ? 'language' : 'text';
   if (path === '/value' || path === '/value/type') return 'state';
   if (part.value.type !== 'value') return;
@@ -145,7 +145,7 @@ export function presentStatementViolations(
     const definition = part && release.properties[part.property.id];
     const field = part && editableField(part, definition, path);
     const property = pickText(definition?.labels ?? {}, locale).text;
-    if (part?.property.id === ABOUT_POST && field === 'text')
+    if (isPostPlacement(part?.property.id) && field === 'text')
       return {
         id: `${id}-error-${index}`,
         target: controlId(id, address, field),

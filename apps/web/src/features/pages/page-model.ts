@@ -31,6 +31,7 @@ export type SubjectPageData = {
   requestedBoard?: string | undefined;
   sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery;
+  reviewSummary?: ReturnType<typeof import('../../subject/about-selection').subjectReviewSummary>;
   /** BFF cache identity of this reading; never native read authority. */
   requestedReader?: string | null | undefined;
   continuation?: PageContinuation | undefined;

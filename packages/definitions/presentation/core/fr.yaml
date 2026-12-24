@@ -13,6 +13,7 @@ types:
   schema:Event: 'événement'
 properties:
   rezics:aboutPost: 'Publication de présentation'
+  rezics:reviewSummaryPost: 'Synthèse éditoriale des critiques'
   rezics:background: 'Contexte'
   rezics:history: 'Histoire'
   rezics:culturalImpact: 'Impact culturel'
@@ -171,6 +172,7 @@ typeDescriptions:
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
   rezics:aboutPost: 'Collez le lien vers une version publiée qui cite cette fiche. Choisissez la langue de la publication.'
+  rezics:reviewSummaryPost: 'Indiquez une version publiée sur ce sujet. Précisez dans le billet les critiques publiques retenues et citez leurs versions.'
   rezics:background: 'Présentez les origines ou la création du sujet en citant vos sources.'
   rezics:history: 'Retracez son évolution dans le temps en citant vos sources.'
   rezics:culturalImpact: 'Décrivez son accueil et son influence en citant vos sources.'

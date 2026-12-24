@@ -15,7 +15,7 @@ import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
-import { AboutPost, AboutPostProvider } from '../../about-post';
+import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
 import { subjectIntroduction } from '../../subject/about-selection';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
@@ -2672,12 +2672,14 @@ export function SubjectPage({
       surface
     );
   return (
-    <AboutPostProvider value={introduction}>
-      {workVisit && page.context?.population.kind !== 'realm' ? (
-        <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
-      ) : (
-        readingSurface
-      )}
-    </AboutPostProvider>
+    <ReviewSummarySelection.Provider value={page.reviewSummary}>
+      <AboutPostProvider value={introduction}>
+        {workVisit && page.context?.population.kind !== 'realm' ? (
+          <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
+        ) : (
+          readingSurface
+        )}
+      </AboutPostProvider>
+    </ReviewSummarySelection.Provider>
   );
 }

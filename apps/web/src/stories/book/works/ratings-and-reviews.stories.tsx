@@ -22,6 +22,14 @@ function coverActions({ canvasElement }: { canvasElement: HTMLElement }) {
   return within(canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!);
 }
 
+export const EditorialSummary: Story = {
+  render: () => <BookStory view="reviews" />,
+};
+
+export const WithdrawnSummary: Story = {
+  render: () => <BookStory view="reviews" state="summary-withdrawn" />,
+};
+
 export const ReviewInvitation: Story = {
   name: 'Rate or write a review',
   render: () => <ClassicBookStory />,
