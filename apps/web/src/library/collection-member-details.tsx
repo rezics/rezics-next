@@ -62,21 +62,30 @@ export function CollectionMemberSummary({
   if (!member.subject.typeLabel && !facts.length && !note) return null;
   return (
     <div className="min-w-0 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
-      {member.subject.typeLabel ? <p data-collection-type-state="available">{member.subject.typeLabel}</p> : null}
-      {facts.length ? (
-        <div data-slot="member-list-row-facts" data-context-state="supplied">
-          <p className="line-clamp-2 [overflow-wrap:anywhere]">
-            {facts.slice(0, 2).map((fact, index) => (
-              <span key={`${fact.property}:${index}`} lang={fact.lang}>
-                {index ? ' · ' : ''}
-                {fact.text}
-              </span>
-            ))}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+        {member.subject.typeLabel ? (
+          <p data-collection-type-state="available" className="font-medium not-last:border-e not-last:pe-2">
+            {member.subject.typeLabel}
           </p>
-        </div>
-      ) : null}
+        ) : null}
+        {facts.length ? (
+          <div data-slot="member-list-row-facts" data-context-state="supplied">
+            <p className="line-clamp-2 [overflow-wrap:anywhere]">
+              {facts.slice(0, 2).map((fact, index) => (
+                <span key={`${fact.property}:${index}`} lang={fact.lang}>
+                  {index ? ' · ' : ''}
+                  {fact.text}
+                </span>
+              ))}
+            </p>
+          </div>
+        ) : null}
+      </div>
       {note ? (
-        <p data-collection-note-available className="line-clamp-2 border-s-2 ps-2 whitespace-pre-line text-foreground wrap-anywhere">
+        <p
+          data-collection-note-available
+          className="line-clamp-2 border-s-2 ps-2 whitespace-pre-line text-foreground wrap-anywhere"
+        >
           <span className="sr-only">{m.collection_reading_note()} </span>
           {note}
         </p>

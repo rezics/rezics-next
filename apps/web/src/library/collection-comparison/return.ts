@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 type ReturnVisit = {
@@ -33,6 +34,7 @@ export function useCollectionComparisonReturn(
   admitInitialReturn = true,
   pageReady = true,
 ) {
+  const router = useRouter({ warn: false });
   const visit = useRef<ReturnVisit | undefined>(undefined);
   const [missing, setMissing] = useState<MissingOccurrence | undefined>(undefined);
   const address = currentHref?.split('#')[0];
@@ -41,6 +43,8 @@ export function useCollectionComparisonReturn(
     const previous = visit.current;
     if (!address) return;
     const expected = new URL(address, window.location.origin);
+    // A routed entry may live in memory history. Browser events below still belong to the document URL.
+    const entry = new URL(router?.history.location.href ?? window.location.href, window.location.origin);
     const current: ReturnVisit = {
       address,
       members,
@@ -49,7 +53,7 @@ export function useCollectionComparisonReturn(
       // An initial empty render may still be waiting for its supplied rows. A replaced native page retires it.
       hash: !previous
         ? admitInitialReturn
-          ? window.location.hash
+          ? entry.hash
           : undefined
         : previous.address === address && previous.source === source && previous.members.length === 0
           ? previous.hash
@@ -58,20 +62,20 @@ export function useCollectionComparisonReturn(
     };
     visit.current = current;
     setMissing(undefined);
-    function matchesAddress() {
+    function matchesAddress(location: Location | URL) {
       return (
-        expected.origin === window.location.origin &&
-        expected.pathname === window.location.pathname &&
-        expected.search === window.location.search
+        expected.origin === location.origin &&
+        expected.pathname === location.pathname &&
+        expected.search === location.search
       );
     }
     function retire() {
       current.hash = undefined;
       current.departure = undefined;
     }
-    function restore() {
+    function restore(location: Location | URL = window.location) {
       if (!current.active || !current.hash) return;
-      if (!matchesAddress() || current.hash !== window.location.hash) return retire();
+      if (!matchesAddress(location) || current.hash !== location.hash) return retire();
       const state = collectionComparisonReturnState(current.hash, members, pageReady, current.active);
       if (state === 'none' || state === 'waiting') return;
       const occurrence = /^#collection-member-([0-9a-f-]{36})$/i.exec(current.hash)?.[1];
@@ -104,17 +108,20 @@ export function useCollectionComparisonReturn(
     function keepFocus() {
       if (document.activeElement !== current.departure) retire();
     }
-    restore();
+    function resume() {
+      restore();
+    }
+    restore(entry);
     window.addEventListener('hashchange', navigate);
-    window.addEventListener('pageshow', restore);
+    window.addEventListener('pageshow', resume);
     document.addEventListener('focusin', keepFocus);
     return () => {
       current.active = false;
       window.removeEventListener('hashchange', navigate);
-      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('pageshow', resume);
       document.removeEventListener('focusin', keepFocus);
     };
-  }, [members, address, source, admitInitialReturn, pageReady]);
+  }, [members, address, source, admitInitialReturn, pageReady, router]);
 
   return {
     missingOccurrence,

@@ -175,7 +175,7 @@ export function MemberReadingItem({
         {...identity}
         role="listitem"
         data-slot="collection-member-card"
-        className="min-w-0 space-y-2 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="min-w-0 scroll-my-20 space-y-2 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {cover ? (
           <CoverCard
@@ -198,7 +198,7 @@ export function MemberReadingItem({
   return (
     <ListRow
       {...identity}
-      className="@container/content-item max-w-4xl min-w-0 py-3 [overflow-wrap:anywhere] sm:py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="@container/content-item scroll-my-20 max-w-4xl min-w-0 py-3 [overflow-wrap:anywhere] sm:py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <div data-slot="member-reading-summary" className="flex min-w-0 items-start gap-3 sm:gap-4">
         {href && (
@@ -221,14 +221,21 @@ export function MemberReadingItem({
         )}
         <div className="min-w-0 flex-1 @min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4">
           <div className="min-w-0">
-            <ContentItemHeading
-              id={titleId}
-              lang={titleLang}
-              data-slot="member-list-row-title"
-              className="whitespace-normal text-[17px] leading-snug font-semibold wrap-anywhere sm:text-lg md:text-xl"
-            >
-              {title}
-            </ContentItemHeading>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <ContentItemHeading
+                id={titleId}
+                lang={titleLang}
+                data-slot="member-list-row-title"
+                className="whitespace-normal text-[17px] leading-snug font-semibold wrap-anywhere sm:text-lg md:text-xl"
+              >
+                {title}
+              </ContentItemHeading>
+              {position != null && (
+                <span data-slot="collection-member-position" className="text-xs text-muted-foreground tabular-nums">
+                  {position}
+                </span>
+              )}
+            </div>
             <div
               data-content-item-slot="metadata"
               className={cn(
@@ -238,9 +245,6 @@ export function MemberReadingItem({
             >
               <div className="line-clamp-4 min-w-0 w-full space-y-1">{metadata}</div>
             </div>
-            <p data-slot="collection-member-position" className="mt-2 line-clamp-1 text-xs text-muted-foreground">
-              {position}
-            </p>
             {evidence != null && (
               <div className={cn('mt-2 min-w-0 wrap-anywhere empty:hidden', independentControlsClassName)}>
                 {evidence}
