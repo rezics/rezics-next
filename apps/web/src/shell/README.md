@@ -8,6 +8,11 @@ the global header, search, navigation, sidebar shortcut or phone clearance while
 path and selection together because a new address can arrive while the previous page still owns focus.
 The work, chooser and Contents use normal shell navigation.
 
+The shell owns the single main landmark. Its `#main-content` receives skip links and navigation focus.
+Use a plain layout container inside `AppShell`, including in preview fixtures. A workspace that also
+serves as a standalone page can use [PageContent](page-content.tsx) to supply a main landmark only
+when the host has none. Independent documents such as the script-free receipt own their own main.
+
 ## Storybook review
 
 Browse Site Shell → Errors and Recovery → Route Errors for [unavailable](https://storybook.rezics.com/?path=/story/pages-shell-errors--unavailable),

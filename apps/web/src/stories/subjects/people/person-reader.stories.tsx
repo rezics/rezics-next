@@ -12,7 +12,7 @@ function Example({ state = 'admitted' }: { state?: Parameters<typeof personReade
   return (
     <PatternStory>
       <AppShell>
-        <main className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
           <PersonOverview
             source={fixture}
             viewer={null}
@@ -21,7 +21,7 @@ function Example({ state = 'admitted' }: { state?: Parameters<typeof personReade
             locale={locale}
             load={async () => fixture.release}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

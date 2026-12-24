@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { ImportReturn } from '../personal-list-import/presentation';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -8,10 +9,10 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
+    <PageContent className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
       <PageHeading>{m.library_anilist_title()}</PageHeading>
       {children}
-    </main>
+    </PageContent>
   );
 }
 

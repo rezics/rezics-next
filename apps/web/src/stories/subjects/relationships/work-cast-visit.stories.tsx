@@ -147,10 +147,10 @@ function Visit({
   return (
     <PatternStory visitor={visitor} path={address}>
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 bg-background p-4 text-foreground sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 bg-background p-4 text-foreground sm:p-8">
           <h1 className="text-3xl font-semibold [overflow-wrap:anywhere]">{value.subjectLabel}</h1>
           <WorkCastWindow items={items} value={value} label="Voice credits" navigation={navigation} />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

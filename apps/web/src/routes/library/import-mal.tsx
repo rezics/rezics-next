@@ -34,11 +34,11 @@ function MalImportRoute() {
   const admitted = useOperation('library_mal.preview');
   if (!available || !admitted) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-6">
+      <div className="mx-auto w-full max-w-3xl px-4 py-6">
         <h1 className="text-4xl font-semibold tracking-tight">{m.library_mal_title()}</h1>
         <p role="status">{m.library_mal_unavailable()}</p>
         <ImportReturn />
-      </main>
+      </div>
     );
   }
   return (

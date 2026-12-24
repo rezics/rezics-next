@@ -82,7 +82,7 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
             globalHref={`/${locale}/subjects/${subjectId}/the-observatory/screen`}
           />
         ) : (
-          <main className="mx-auto w-full max-w-4xl min-w-0 space-y-6 px-4 py-8 sm:px-6">
+          <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6 px-4 py-8 sm:px-6">
             {state === 'classification-handoff' ? (
               <p role="status">{m.classification_create_created_identity({ label: 'Night', type: 'Concept' })}</p>
             ) : null}
@@ -117,7 +117,7 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
                 {m.screen_visit_inspect()}
               </p>
             ) : null}
-          </main>
+          </div>
         )}
       </AppShell>
     </PatternStory>

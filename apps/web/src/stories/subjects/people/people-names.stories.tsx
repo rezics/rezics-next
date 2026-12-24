@@ -75,7 +75,7 @@ function Example({
   return (
     <PatternStory>
       <AppShell>
-        <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
           <h1 className="text-2xl font-semibold wrap-anywhere">
             {names.state === 'ready' && names.selected.text ? (
               <bdi lang={names.selected.lang ?? locale} dir="auto">
@@ -111,7 +111,7 @@ function Example({
               termsHref={`${href}/terms`}
             />
           )}
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

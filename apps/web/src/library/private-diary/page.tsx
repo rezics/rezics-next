@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { PageHeading } from '../../shell/page-heading';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -294,7 +295,7 @@ export function PrivateDiaryPage({
   const routeNavigationAvailable = !closing && !activeCloseRetry && !activeReplacementRetry;
 
   return (
-    <main className="@container/diary mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
+    <PageContent className="@container/diary mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{m.library_diary_heading()}</PageHeading>
@@ -542,6 +543,6 @@ export function PrivateDiaryPage({
           }
         />
       )}
-    </main>
+    </PageContent>
   );
 }

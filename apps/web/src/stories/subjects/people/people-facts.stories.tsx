@@ -24,12 +24,12 @@ function Example({ character = false, oversized = false }: { character?: boolean
   return (
     <PatternStory visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto min-w-0 max-w-4xl p-4 sm:p-6">
+        <div className="mx-auto min-w-0 max-w-4xl p-4 sm:p-6">
           <h1 className="text-2xl font-semibold">
             {character ? m.showcase_people_character() : m.person_reader_title()}
           </h1>
           <Reader public={fixture.read} release={fixture.release} documents={fixture.documents} locale={locale} />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

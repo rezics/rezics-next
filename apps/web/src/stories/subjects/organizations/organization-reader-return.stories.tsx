@@ -43,7 +43,7 @@ function ReturnStory({ state }: { state: 'changed' | 'retry' }) {
   return (
     <PatternStory visitor="Signed Out" path="/subjects/organization/history">
       <AppShell>
-        <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
           {state === 'changed' && (
             <Button type="button" variant="link" size="sm" onClick={() => setReplacement((value) => !value)}>
               {m.organization_reader_refresh({}, o)}
@@ -59,7 +59,7 @@ function ReturnStory({ state }: { state: 'changed' | 'retry' }) {
             read={dependency}
             {...(state === 'changed' ? { public: fixture.read, release: fixture.release } : {})}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

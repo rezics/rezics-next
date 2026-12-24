@@ -144,9 +144,9 @@ const meta = {
     (Story) => (
       <PatternStory visitor="Signed In" path="/moderation/workbench">
         <AppShell>
-          <main className="mx-auto min-w-0 max-w-4xl p-4">
+          <div className="mx-auto min-w-0 max-w-4xl p-4">
             <Story />
-          </main>
+          </div>
         </AppShell>
       </PatternStory>
     ),

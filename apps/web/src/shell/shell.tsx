@@ -1,3 +1,4 @@
+import { WithinMain } from './page-content';
 import { StaffWorkspace } from '../staff/workspace';
 import { staffRoute } from '../staff/address';
 import { siteNavigation } from './site-navigation';
@@ -723,7 +724,7 @@ function ShellContent({
           tabIndex={-1}
           className="min-h-dvh min-w-0 outline-none [--bottom-nav-height:0px] [--shell-header-height:0px]"
         >
-          {children}
+          <WithinMain value>{children}</WithinMain>
         </main>
       </ShellStyleNonceProvider>
     );
@@ -791,7 +792,7 @@ function ShellContent({
                         : 'max-w-5xl',
                   )}
                 >
-                  {children}
+                  <WithinMain value>{children}</WithinMain>
                 </div>
               </SidebarInset>
             </div>

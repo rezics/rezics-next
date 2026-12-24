@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from '../personal-list-import/cleanup';
 import { ImportPageReadRecovery } from '../personal-list-import/page-navigation';
@@ -159,7 +160,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
   }
 
   return (
-    <main
+    <PageContent
       className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6"
       onClickCapture={(event) => captureStageAction(event.target)}
     >
@@ -359,6 +360,6 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           })
         }
       />
-    </main>
+    </PageContent>
   );
 }

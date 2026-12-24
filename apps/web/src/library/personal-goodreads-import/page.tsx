@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
@@ -94,11 +95,11 @@ function noticeText(notice: Exclude<Notice, 'file'>) {
 
 export function GoodreadsUnavailable() {
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+    <PageContent className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
       <PageHeading>{m.library_goodreads_title()}</PageHeading>
       <p>{m.library_goodreads_unavailable()}</p>
       <ImportReturn />
-    </main>
+    </PageContent>
   );
 }
 
@@ -382,7 +383,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         : undefined;
   const position = positions.position();
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6" aria-busy={busy}>
+    <PageContent className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6" aria-busy={busy}>
       <header className="space-y-4">
         <PageHeading>{m.library_goodreads_title()}</PageHeading>
         <ImportJourney stage={stage} allowSourceChange={!busy} help={m.library_goodreads_private_help()} />
@@ -580,6 +581,6 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           ) : null}
         </footer>
       ) : null}
-    </main>
+    </PageContent>
   );
 }

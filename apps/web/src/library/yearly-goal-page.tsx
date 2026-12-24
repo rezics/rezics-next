@@ -1,3 +1,4 @@
+import { PageContent } from '../shell/page-content';
 import { ResourceDetails } from '../resource-details';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -364,7 +365,7 @@ function YearlyGoalScreen({
   };
 
   return (
-    <main className="@container/goals mx-auto w-full min-w-0 max-w-6xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
+    <PageContent className="@container/goals mx-auto w-full min-w-0 max-w-6xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
       <nav aria-label={m.library_nav_sidebar_label()} className="flex flex-wrap gap-x-5">
         <a href={`/${locale}/library`} className={control}>
           {m.library_nav_tracked_entries()}
@@ -705,7 +706,7 @@ function YearlyGoalScreen({
           </div>
         </>
       )}
-    </main>
+    </PageContent>
   );
 }
 

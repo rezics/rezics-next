@@ -1,3 +1,4 @@
+import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useEffect, useId, useRef, useReducer } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -237,7 +238,7 @@ export function BulkOperationUndoView({
   }
 
   return (
-    <main className={operationLayout}>
+    <PageContent className={operationLayout}>
       <header className="space-y-2">
         {!awaitingRestore ? (
           <div className="flex flex-wrap items-center gap-x-5">
@@ -464,7 +465,7 @@ export function BulkOperationUndoView({
           {detachedAttempts.map(([ordinal, attempt]) => renderAttempt(ordinal, attempt))}
         </section>
       ) : null}
-    </main>
+    </PageContent>
   );
 }
 

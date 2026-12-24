@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { profileAdvice } from './profile-correction';
 import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
@@ -153,7 +154,7 @@ export function ScreenCurrentVisitRecovery({
 }) {
   const o = { locale: locale as never };
   return (
-    <main className="mx-auto w-full max-w-4xl min-w-0 space-y-4 px-4 py-8 sm:px-6">
+    <PageContent className="mx-auto w-full max-w-4xl min-w-0 space-y-4 px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-semibold">{m.screen_edit({}, o)}</h1>
       <p role="alert">
         {message === 'invalid'
@@ -172,7 +173,7 @@ export function ScreenCurrentVisitRecovery({
           {m.screen_visit_global({}, o)}
         </a>
       ) : null}
-    </main>
+    </PageContent>
   );
 }
 

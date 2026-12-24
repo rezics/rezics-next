@@ -218,7 +218,7 @@ function FamiliesJourney() {
   return (
     <PatternStory path={route} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto max-w-5xl space-y-8 p-4 sm:p-8">
+        <div className="mx-auto max-w-5xl space-y-8 p-4 sm:p-8">
           <section className="space-y-2">
             <h1 className="text-3xl font-semibold" lang="und">
               文学少女
@@ -237,7 +237,7 @@ function FamiliesJourney() {
             </h1>
             {overview(animeWork, animeWindows, '空の境界', `/${locale}/subjects/${anime}/kara-no-kyoukai-anime`)}
           </section>
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

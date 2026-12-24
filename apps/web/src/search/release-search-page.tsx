@@ -72,7 +72,7 @@ export function ReleaseSearchPage({
   );
 
   return (
-    <main className="mx-auto max-w-5xl space-y-3 px-4 py-4">
+    <div className="mx-auto max-w-5xl space-y-3 px-4 py-4">
       <PageHeading>{m.release_search_heading({}, options)}</PageHeading>
       {parsed && (
         <NativeDisclosure
@@ -181,6 +181,6 @@ export function ReleaseSearchPage({
           </p>
         )}
       </section>
-    </main>
+    </div>
   );
 }

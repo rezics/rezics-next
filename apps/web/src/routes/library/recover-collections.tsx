@@ -34,10 +34,10 @@ function RecoveryRoute() {
   const { available } = Route.useLoaderData();
   if (!available) {
     return (
-      <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6">
         <h1 className="text-2xl font-semibold">{m.library_archive_recovery_title()}</h1>
         <p role="status">{m.library_archive_recovery_unavailable()}</p>
-      </main>
+      </div>
     );
   }
   return <PrivateArchiveCollectionRecoveryPage />;

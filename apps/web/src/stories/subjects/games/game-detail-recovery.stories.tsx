@@ -33,7 +33,7 @@ function RecoveryExample({ scenario = 'inspection' }: { scenario?: Scenario }) {
   return (
     <PatternStory path={`/subjects/${fixture.address.id}/harbour-game`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour game</h1>
           <QueryClientProvider client={client}>
             <WorkReadingBinding>
@@ -50,7 +50,7 @@ function RecoveryExample({ scenario = 'inspection' }: { scenario?: Scenario }) {
               />
             </WorkReadingBinding>
           </QueryClientProvider>
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

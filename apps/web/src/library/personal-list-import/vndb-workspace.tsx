@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import type { ReactNode, Ref } from 'react';
 
 /** Provider-local layout for the mounted VNDB journey and its retained recovery state. */
@@ -19,7 +20,7 @@ export function VndbWorkspace({
   footer?: ReactNode;
 }) {
   return (
-    <main
+    <PageContent
       ref={mainRef}
       className="mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 py-6"
       data-vndb-workspace-stage={stage}
@@ -37,7 +38,7 @@ export function VndbWorkspace({
         {children}
       </div>
       {footer ? <footer className="min-w-0 space-y-4 border-t pt-4">{footer}</footer> : null}
-    </main>
+    </PageContent>
   );
 }
 

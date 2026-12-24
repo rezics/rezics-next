@@ -53,7 +53,7 @@ function WorkFranchiseStory() {
   return (
     <PatternStory path={route} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">A clockwork visual novel</h1>
           <WorkFranchiseOverview
             subject={subject}
@@ -70,7 +70,7 @@ function WorkFranchiseStory() {
             returnTo={route}
             relationsHref={`${route}/relations`}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -138,7 +138,7 @@ function SuppliedTagEvidenceStory() {
   return (
     <PatternStory path={route} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold" lang="ja">
             {source.name}
           </h1>
@@ -150,7 +150,7 @@ function SuppliedTagEvidenceStory() {
             spoilerThreshold={0}
             currentHref={route}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

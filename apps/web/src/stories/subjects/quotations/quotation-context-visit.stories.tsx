@@ -61,7 +61,7 @@ function Example() {
     <PatternStory>
       <AppShell>
         <QueryClientProvider client={client}>
-          <main className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+          <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
             <div className="grid gap-6 md:grid-cols-2">
               <section aria-label={m.quotation_title({}, { locale: locale as never })} className="space-y-3">
                 <h2 className="font-semibold">{m.quotation_title({}, { locale: locale as never })}</h2>
@@ -94,7 +94,7 @@ function Example() {
                 initial={initial}
               />
             </section>
-          </main>
+          </div>
         </QueryClientProvider>
       </AppShell>
     </PatternStory>
