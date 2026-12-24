@@ -199,6 +199,10 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.content.subject.review-summary.changed.v1': Type.Object(
+          { subjectId: UUID, actorId: UUID },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.subject-thread.projected.v1': Type.Object(
           {
             subjectId: UUID,

@@ -2144,6 +2144,29 @@ command check cannot race a purpose change. Thread insert and update triggers ne
 listings and the subject thread index receive reviews through the same projections as discussion threads whose
 boards live in other partitions.
 
+### Living review summaries
+
+`GET /v1/publication-places/{placeId}/review-summaries/{subjectId}` resolves the current Post for
+[Reviews](../../../../docs/subject-pages.md#editorial-review-summaries). The place and canonical Subject
+identify a single selection. Omit an unreadable source just like an absent one. Fetch the exact returned
+revision for credits, body and citations, then confirm that the place still returns that revision.
+A changed source is absent until a fresh visit. No older revision substitutes for a withheld head.
+Require a published Post with that Subject and place, readable both publicly and by this reader.
+
+Only a current place pin moderator receives `management` with the selection ID and whether it can
+be cleared. The same authority can supply `previewPostId` to resolve a proposed current Post.
+`PUT` with an idempotency key compares `expectedSelectionId` and the previewed
+`article: {postId, revisionId}`. Store only the Post ID. An explicit `article: null` clears it,
+advancing the selection ID so older editors cannot restore it. A 412 requires a new decision.
+The ordinary author retains revision authority. Placement grants no rights to edit or read a source.
+No catalogue selection initializes this choice. The summary contributes no review or rating.
+
+- Touches one place policy, the current Subject and Realm, a routed selection key and at most one
+  Post with its normal publication and ancestor checks. Public and reader checks use metadata only.
+- Bound one indexed selection per place and Subject, one source chain of at most 33 Posts per
+  disclosure, independent of the review count, number of Types and revision history.
+- Focused defect coverage lives in `test/content/review-summary.test.ts`. Physical growth remains unmeasured.
+
 ### Accepted answers on the configured Board
 
 The Kernel HTTP configuration can name one publication place (Global or a Realm) by its routed UUID in

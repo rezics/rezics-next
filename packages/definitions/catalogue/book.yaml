@@ -22,7 +22,6 @@ classes:
       - wd:Q47461344
     slots:
       - aboutPost
-      - reviewSummaryPost
       - background
       - history
       - culturalImpact
@@ -90,7 +89,6 @@ classes:
       - wd:Q3331189
     slots:
       - aboutPost
-      - reviewSummaryPost
       - background
       - history
       - culturalImpact

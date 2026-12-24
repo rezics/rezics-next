@@ -41,6 +41,11 @@ export const EditorialSummary: Story = {
   render: () => <BookStory view="reviews" />,
 };
 
+export const ManageSummary: Story = {
+  name: 'Choose a living review summary',
+  render: () => <BookStory view="reviews" state="summary-editor" />,
+};
+
 export const WithdrawnSummary: Story = {
   render: () => <BookStory view="reviews" state="summary-withdrawn" />,
 };

@@ -996,9 +996,9 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
-      {summary && !summary.pending && (
+      {summary && !summary.pending && region.state === 'ready' && (
         <ReviewSummary
-          selection={summary.selection}
+          context={region.context}
           headingLevel={rowHeadingLevel}
           onSettled={() => {
             if (!currentHref || !section.current || !heading.current || !reading.isCurrent()) return;

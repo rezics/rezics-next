@@ -413,10 +413,21 @@ reviews. Back from the Post or a cited review returns to the Reviews region. If 
 absent, ambiguous, unavailable or withdrawn, leave Reviews alone. AI assistance belongs to the independent
 publishing workflow. The reader neither generates text nor infers AI authorship from a placement.
 
-The existing [catalogue citation](catalogue-editing.md#select-an-introduction)
-`rezics:reviewSummaryPost` authorizes only its recorded revision for the matching overview Subject,
-Context, release, interface language and review place. It grants no authority to follow later edits.
-Clearing the citation leaves Post publication unchanged.
+### Choose the Post for this community
+
+A moderator who can pin discussions in the current place can choose a summary in Reviews. Copy a
+Post link from a discussion in that place, open **Choose a summary** and preview it. A link to
+the discussion itself previews its opening Post. A recorded revision link also leads to the
+**current** text for confirmation. Check the author and community before choosing **Use this Post**.
+Future published changes by the author will appear here. If the preview or selection changes before
+confirmation, check it again. **Manage summary** can replace the Post or remove the selection,
+even after the source becomes unreadable. The Post itself stays intact.
+
+One [Content selection](../services/kernel/src/content/README.md#living-review-summaries) belongs to
+the canonical Subject and the actual Global or Realm review population. Two Realms using the same
+catalogue Context can choose different Posts. Only an explicit new decision can follow future edits.
+An approved citation remains exact. Introductions and Book chapters keep their own editorial choices.
+An interface language change never hides an otherwise readable original.
 
 ## Read a game work and its editions
 

@@ -16,7 +16,7 @@ import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
 import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
-import { subjectIntroduction, subjectReviewSummary } from '../../subject/about-selection';
+import { subjectIntroduction } from '../../subject/about-selection';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
@@ -1419,14 +1419,19 @@ export function SubjectPage({
   )?.props.id;
   // Multiple ReviewList nodes can share one Subject. Only its first slot hosts the selected article.
   const reviewSummary = useMemo(() => {
-    if (typeof reviewNode !== 'string') return;
-    const selection = overview
-      ? subjectReviewSummary(page, page, locale)
-      : view === 'reviews'
-        ? page.reviewSummary
-        : undefined;
-    return selection && { node: reviewNode, selection, pending: reviewSummaryPending };
-  }, [reviewNode, overview, view, page, locale, reviewSummaryPending]);
+    if (
+      typeof reviewNode !== 'string' ||
+      (!overview && view !== 'reviews') ||
+      !page.subject ||
+      page.account ||
+      page.board ||
+      page.requestedBoard ||
+      page.reviewQuery ||
+      page.continuation
+    )
+      return;
+    return { node: reviewNode, subject: page.subject, pending: reviewSummaryPending };
+  }, [reviewNode, overview, view, page, reviewSummaryPending]);
   const reviewCount = page.community && read && typeof reviewNode === 'string' && (
     <BookReviewCount
       community={page.community}

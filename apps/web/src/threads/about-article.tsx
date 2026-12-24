@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { LanguageTag } from '../features/pages/values';
 import type { AboutPlacement } from '../about-post';
@@ -11,11 +11,9 @@ import { ExactRevisionCaller, readExactRevisionVisit, type ExactRevisionVisit } 
 import { exactRevisionHref } from './exact-revision-href';
 import { readExactRevision } from './exact-revision-read';
 import { historicalReaderSource } from './historical-reader-provenance';
-import { ReviewSummaryArticle } from './review-summary-article';
 import { RevisionArticle } from './exact-revision-view';
 
 type Props = {
-  editorial?: { place: string; headingLevel: 2 | 3; onSettled: () => void };
   selection: AboutPlacement;
   title: string | undefined;
   children?: ReactNode;
@@ -26,7 +24,6 @@ export default function AboutArticle(props: Props) {
   const source = historicalReaderSource(useQueryClient());
   const generation = useSyncExternalStore(source.subscribe, source.revision, source.revision);
   const locale = getLocale();
-  if (props.editorial && props.selection.language !== locale) return null;
   if (session.state !== 'signed-in' && session.state !== 'signed-out') return props.children ?? null;
   return (
     <ArticleVisit
@@ -40,7 +37,6 @@ export default function AboutArticle(props: Props) {
 
 function ArticleVisit({
   selection,
-  editorial,
   title,
   children,
   locale,
@@ -69,10 +65,6 @@ function ArticleVisit({
     );
     return () => abort.abort();
   }, [client, postId, revisionId, locale, credentialMode, attempt]);
-  const settled = useEffectEvent(() => editorial?.onSettled());
-  useEffect(() => {
-    if (visit || failure) settled();
-  }, [visit, failure]);
   const retryRead = () => {
     setVisit(undefined);
     setFailure(undefined);
@@ -80,7 +72,6 @@ function ArticleVisit({
   };
   if (failure && isPlatformClosedError(failure)) throw failure;
   // A lost response may carry no usable provenance. Retry the same pin with a fresh reader binding.
-  if (editorial && (failure || visit?.page.state === 'problem')) return null;
   if (failure || visit?.page.state === 'problem')
     return (
       <div className="min-w-0 space-y-3">
@@ -109,12 +100,10 @@ function ArticleVisit({
           page.revision.visibility !== 'published' ||
           page.revision.id !== postId ||
           page.revision.revisionId !== revisionId ||
-          (editorial && (owner.kind !== 'subject' || page.thread.placeId !== editorial.place)) ||
           (owner.kind === 'subject' && !page.revision.subjectIds.includes(owner.id))
         )
           return children ?? null;
         const article = { identity, page, readingIdentity: visit, isReadingCurrent: current, language };
-        if (editorial) return <ReviewSummaryArticle {...article} headingLevel={editorial.headingLevel} />;
         return (
           <article data-slot="about-post" className="min-w-0 max-w-prose space-y-4 wrap-anywhere">
             {title && (

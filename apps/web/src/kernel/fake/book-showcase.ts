@@ -83,6 +83,7 @@ export type BookScenario =
   | 'failure'
   | 'about-retry'
   | 'summary-withdrawn'
+  | 'summary-editor'
   | 'about-withdrawn'
   | 'rating-retry'
   | 'limited'
@@ -140,7 +141,16 @@ function createBookVisit(scenario: BookScenario) {
       const latest = id === book.id ? history?.changes[0] : undefined;
       libraryEntries.set(id, { state: latest?.afterState ?? recordedBookState(1)!, revision: latest?.revision ?? 1 });
     }
-  return { scenario, failed: false, follows: new Set<string>(), votes, libraryEntries, history };
+  return {
+    scenario,
+    summaryPostId: atlasEditorial.postId as string | null,
+    summaryVersion: 0,
+    failed: false,
+    follows: new Set<string>(),
+    votes,
+    libraryEntries,
+    history,
+  };
 }
 type BookVisit = ReturnType<typeof createBookVisit>;
 let selected = createBookVisit('rich');
@@ -707,20 +717,21 @@ const articleThread = {
 };
 
 const site = globalThis.location?.origin ?? 'https://rezics.com';
+const october = `Two October reviews follow the maps through the book. [A city worth getting lost in](${site}/en/posts/${bookId(1200)}/revisions/${bookId(1400)}) traces the fish market from one drawing to the next. [The maps tell a second story](${site}/en/posts/${bookId(1201)}/revisions/${bookId(1401)}) asks what we notice when the illustrator leaves a building out.
+
+Both readers went back to earlier pages. One found the changing narrators slow going, while the other wanted a larger foldout.`;
 const editorial = {
   ...article,
   id: atlasEditorial.postId,
   revisionId: atlasEditorial.revisionId,
   threadId: bookId(2152),
-  body: fromMarkdown(`Two October reviews follow the maps through the book. [A city worth getting lost in](${site}/en/posts/${bookId(1200)}/revisions/${bookId(1400)}) traces the fish market from one drawing to the next. [The maps tell a second story](${site}/en/posts/${bookId(1201)}/revisions/${bookId(1401)}) asks what we notice when the illustrator leaves a building out.
-
-Both readers went back to earlier pages. One found the changing narrators slow going, while the other wanted a larger foldout.`),
+  body: fromMarkdown(october),
 };
 const editorialHead = {
   ...editorial,
   revisionId: bookId(2153),
   revisedAt: '2026-11-03T12:00:00.000Z',
-  body: fromPlainText('November update: a third reader compared the English maps to the original edition.', 'blocks'),
+  body: fromMarkdown(october + '\n\nIn November a third reader compared the English maps to the original edition.'),
 };
 const editorialThread = {
   ...articleThread,
@@ -729,7 +740,61 @@ const editorialThread = {
   firstPost: editorialHead,
 };
 
+const summaryPath = `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/review-summaries/${book.id}`;
+function currentSummary(postId: string | null) {
+  const post =
+    postId === editorial.id && selected.scenario !== 'summary-withdrawn'
+      ? editorialHead
+      : postId === article.id
+        ? articleThread.firstPost
+        : null;
+  return post && { postId: post.id, revisionId: post.revisionId };
+}
+function summaryManager(request: Request) {
+  return (
+    request.headers.has('authorization') &&
+    (selected.scenario === 'summary-editor' || selected.scenario === 'summary-withdrawn')
+  );
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: summaryPath,
+    story: ({ request }) => {
+      const preview = new URL(request.url).searchParams.get('previewPostId');
+      const manager = summaryManager(request);
+      if (preview && !manager) return { status: 403, code: 'forbidden' };
+      return {
+        status: 200,
+        placeId: PAGE_GLOBAL_CONTEXT,
+        subjectId: book.id,
+        article: currentSummary(preview ?? selected.summaryPostId),
+        ...(manager
+          ? { management: { selectionId: bookId(2160 + selected.summaryVersion), canClear: !!selected.summaryPostId } }
+          : {}),
+      };
+    },
+  },
+  {
+    method: 'PUT',
+    path: summaryPath,
+    story: async ({ request }) => {
+      if (!summaryManager(request)) return { status: 403, code: 'forbidden' };
+      const body = (await request.json()) as {
+        expectedSelectionId: string;
+        article: { postId: string; revisionId: string } | null;
+      };
+      if (
+        body.expectedSelectionId !== bookId(2160 + selected.summaryVersion) ||
+        (body.article && currentSummary(body.article.postId)?.revisionId !== body.article.revisionId)
+      )
+        return { status: 412, code: 'precondition_failed' };
+      selected.summaryPostId = body.article?.postId ?? null;
+      selected.summaryVersion++;
+      return { status: 204 };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/posts/${editorial.id}/revisions`,
@@ -760,7 +825,10 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/posts/${editorialHead.id}/revisions/${editorialHead.revisionId}`,
-    story: () => ({ status: 200, post: editorialHead }),
+    story: () =>
+      selected.scenario === 'summary-withdrawn'
+        ? { status: 404, code: 'not_found' }
+        : { status: 200, post: editorialHead },
   },
   ...[0, 1].map((index): FakeRoute => ({
     method: 'GET',
@@ -770,8 +838,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/posts/${editorial.id}/revisions/${editorial.revisionId}`,
-    story: () =>
-      selected.scenario === 'summary-withdrawn' ? { status: 404, code: 'not_found' } : { status: 200, post: editorial },
+    story: () => ({ status: 200, post: editorial }),
   },
   { method: 'GET', path: `/v1/threads/${editorial.threadId}`, story: () => ({ status: 200, thread: editorialThread }) },
   {
