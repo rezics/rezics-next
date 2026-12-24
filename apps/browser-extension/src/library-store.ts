@@ -30,7 +30,7 @@ export async function identify(item: ConversationImport): Promise<RecordItem> {
     id: await digest(bytes),
     title: conversation.title,
     count: conversation.messages.length,
-    source: conversation.source ?? 'REZICS',
+    source: conversation.source?.trim() || 'Source unavailable',
     size: size + bytes.byteLength,
     item,
   };

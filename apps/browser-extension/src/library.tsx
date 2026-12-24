@@ -168,7 +168,12 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
   const [query, search] = useState('');
   const [offset, page] = useState(0);
   const [selected, choose] = useState(new Set<string>());
+  const [importing, showImport] = useState(false);
+  const [returnId, setReturnId] = useState('');
   const [visit, open] = useState(initialVisit);
+  useEffect(() => {
+    if (!visit) setReturnId('');
+  }, [visit]);
   const [format, setFormat] = useState<ConversationFormat>('json');
   const [media, include] = useState(false);
   useEffect(() => include(false), [selected]);
@@ -294,15 +299,13 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
       {status && <p role="status">{status}</p>}
       <Warnings items={warnings} />
       <fieldset disabled={busy} className="stack min-w-0">
-        {rows.size ? (
-          <NativeDisclosure label="Import more conversations">
-            <ImportBox read={read} busy={busy} />
-          </NativeDisclosure>
-        ) : (
-          <ImportBox read={read} busy={busy} />
-        )}
         <div className="row">
-          <h2 className="grow">Conversations · {rows.size}</h2>
+          <h2 className="grow">Conversations · {filtered.length}</h2>
+          {!!rows.size && (
+            <Button size="sm" variant="outline" aria-expanded={importing} onClick={() => showImport(!importing)}>
+              Import
+            </Button>
+          )}
           <Button
             size="icon-sm"
             variant="ghost"
@@ -311,6 +314,9 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
           >
             <RefreshCw />
           </Button>
+        </div>
+        <div hidden={!!rows.size && !importing}>
+          <ImportBox read={read} busy={busy} />
         </div>
         {!rows.size && <p>Imported conversations appear here. Choose which ones to keep after closing Connect.</p>}
         {!!rows.size && (
@@ -330,51 +336,58 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                 }}
               />
             </label>
-            <div className="row justify-between">
-              <Check
-                checked={!!filtered.length && filtered.length === selected.size}
-                disabled={!filtered.length}
-                set={(yes) => {
-                  choose(new Set(yes ? filtered.map((r) => r.id) : []));
-                  confirm(false);
-                }}
-              >
-                Select all {filtered.length}
-              </Check>
-              <small>{session.size} in this view</small>
-            </div>
+            {!!filtered.length && (
+              <div className="row justify-between">
+                <Check
+                  checked={filtered.length === selected.size}
+                  set={(yes) => {
+                    choose(new Set(yes ? filtered.map((r) => r.id) : []));
+                    confirm(false);
+                  }}
+                >
+                  {filtered.length === 1 ? 'Select conversation' : 'Select all ' + filtered.length}
+                </Check>
+                {!!selected.size && <small>{selected.size} selected</small>}
+              </div>
+            )}
             {!!selected.size && (
               <section className="box stack">
-                <h3>{selected.size} complete conversations</h3>
-                <p>Includes all messages and original metadata. Open one conversation to redact or select a branch.</p>
-                <Choice label="Bundle format" options={formats} value={format} set={setFormat} />
-                <Check checked={media} set={include}>
-                  Include original media where available
-                </Check>
+                <NativeDisclosure label="Export complete conversations">
+                  <div className="stack">
+                    <p>
+                      Includes all messages and original metadata. Open one conversation to redact or select a branch.
+                    </p>
+                    <Choice label="Bundle format" options={formats} value={format} set={setFormat} />
+                    <Check checked={media} set={include}>
+                      Include original media where available
+                    </Check>
+                    <Button
+                      onClick={() =>
+                        void act(async (signal) => {
+                          const items = await takeSelection(signal);
+                          signal.throwIfAborted();
+                          download(
+                            'conversations.zip',
+                            await bundleFiles({ type: 'bundle', items, format, media }, signal),
+                          );
+                        }, true)
+                      }
+                    >
+                      <Archive />
+                      Export ZIP
+                    </Button>
+                  </div>
+                </NativeDisclosure>
                 <div className="row">
-                  <Button
-                    onClick={() =>
-                      void act(async (signal) => {
-                        const items = await takeSelection(signal);
-                        signal.throwIfAborted();
-                        download(
-                          'conversations.zip',
-                          await bundleFiles({ type: 'bundle', items, format, media }, signal),
-                        );
-                      }, true)
-                    }
-                  >
-                    <Archive />
-                    Export ZIP
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => void act(() => save([...selected].flatMap((id) => session.get(id) ?? [])))}
-                    disabled={[...selected].every((id) => saved.has(id))}
-                  >
-                    <HardDrive />
-                    Keep locally
-                  </Button>
+                  {[...selected].some((id) => session.has(id)) && (
+                    <Button
+                      variant="outline"
+                      onClick={() => void act(() => save([...selected].flatMap((id) => session.get(id) ?? [])))}
+                    >
+                      <HardDrive />
+                      Keep locally
+                    </Button>
+                  )}
                   {selected.size === 2 && (
                     <Button
                       variant="outline"
@@ -433,12 +446,20 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                   <Button
                     variant="ghost"
                     className="entry"
-                    onClick={() => void act(async () => open({ type: 'review', item: await get(row.id) }))}
+                    autoFocus={returnId === row.id}
+                    onClick={() =>
+                      void act(async () => {
+                        const item = await get(row.id);
+                        setReturnId(row.id);
+                        open({ type: 'review', item });
+                      })
+                    }
                   >
-                    <span>
+                    <span className="min-w-0">
                       <strong dir="auto">{row.title}</strong>
                       <small>
-                        {row.source} · {row.count} messages · {saved.has(row.id) ? 'Saved' : 'Temporary'}
+                        {row.source} · {row.count} {row.count === 1 ? 'message' : 'messages'} ·{' '}
+                        {saved.has(row.id) ? 'Saved' : 'Temporary'}
                       </small>
                     </span>
                     <ArrowRight />
