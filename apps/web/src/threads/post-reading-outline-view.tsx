@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -164,7 +166,11 @@ export function PostReadingOutlineView({
           const context = contexts[index];
           const descriptionId = context ? `${id}-context-${index}` : undefined;
           return (
-            <li key={entry.position} data-heading-level={entry.level} style={{ paddingInlineStart: `${entry.depth}rem` }}>
+            <li
+              key={entry.position}
+              data-heading-level={entry.level}
+              style={{ paddingInlineStart: `${entry.depth}rem` }}
+            >
               <Button
                 variant="ghost"
                 className={`${control} w-full justify-start py-2`}
@@ -263,5 +269,108 @@ export function PostReadingOutlineView({
         </Dialog>
       )}
     </>
+  );
+}
+
+/** Navigate the disclosed headings of this visit, independently of a work's table of contents. */
+export function InlineReadingOutline({
+  outline,
+  position,
+  locale,
+}: {
+  outline: ReadingOutline;
+  position: PostReadingPosition;
+  locale: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [jump, setJump] = useState<{ heading: HTMLHeadingElement; opener: HTMLButtonElement; nodeId: string }>();
+  const id = useId();
+  const entries = outline.entries;
+  const contexts = useMemo(() => repeatedSectionContext(entries), [entries]);
+  if (entries.length < 2) return null;
+  const options = { locale: locale as never };
+  const title = m.book_reader_outline({}, options);
+  const preview = 3;
+  const visible = expanded ? entries : entries.slice(0, preview);
+  return (
+    <nav className="my-4 text-sm" aria-label={title}>
+      <p className="mb-1 text-base font-semibold">{title}</p>
+      <ol id={id} className="m-0 list-none ps-3" onKeyDown={moveSectionFocus}>
+        {visible.map((entry, index) => {
+          const context = contexts[index];
+          return (
+            <li key={entry.nodeId} style={{ paddingInlineStart: `${entry.depth}rem` }}>
+              <button
+                type="button"
+                className="ui-control-sm flex max-w-full cursor-pointer items-center gap-1 rounded-sm text-start font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                data-section-position={entry.position}
+                onClick={(event) => {
+                  const heading = position.jumpToHeading(entry.position);
+                  if (heading) setJump({ heading, opener: event.currentTarget, nodeId: entry.nodeId });
+                }}
+              >
+                <bdi dir="auto" className="min-w-0 wrap-anywhere">
+                  {entry.label}
+                </bdi>
+                {context && (
+                  <span className="text-xs text-muted-foreground">
+                    {context.occurrence} / {context.total}
+                  </span>
+                )}
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {expanded && outline.overflow > 0 && (
+        <p className="text-muted-foreground">{m.post_sections_overflow({ count: outline.overflow }, options)}</p>
+      )}
+      {entries.length > preview && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ui-control-sm mx-auto flex text-muted-foreground"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={(event) => {
+            setJump(undefined);
+            setExpanded(!expanded);
+            if (!expanded && event.detail === 0) {
+              const toggle = event.currentTarget;
+              requestAnimationFrame(() => {
+                if (!position.isCurrent() || toggle.ownerDocument.activeElement !== toggle) return;
+                toggle.ownerDocument.getElementById(id)?.querySelectorAll('button')[preview]?.focus();
+              });
+            }
+          }}
+        >
+          {expanded ? m.book_reader_collapse_outline({}, options) : m.book_reader_expand_outline({}, options)}
+          <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
+        </Button>
+      )}
+      {jump &&
+        visible.some((entry) => entry.nodeId === jump.nodeId) &&
+        createPortal(
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="ui-touch-target ms-2 align-middle text-muted-foreground"
+            title={m.post_sections_return({}, options)}
+            aria-label={m.post_sections_return({}, options)}
+            onClick={() => {
+              if (!position.isCurrent() || !jump.opener.isConnected) return;
+              jump.opener.scrollIntoView({ block: 'center', behavior: 'instant' });
+              jump.opener.focus({ preventScroll: true });
+              setJump(undefined);
+            }}
+          >
+            <ArrowUp aria-hidden />
+          </Button>,
+          jump.heading,
+        )}
+    </nav>
   );
 }

@@ -15,7 +15,7 @@ import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { projectPostReading } from './post-reference-list';
-import { PostReadingOutlineView } from './post-reading-outline-view';
+import { InlineReadingOutline, PostReadingOutlineView } from './post-reading-outline-view';
 import { PostReadingPosition } from './post-reading-position';
 import { PostReferenceView } from './post-reference-view';
 import { WideDocumentReading } from './wide-document-inspector';
@@ -27,6 +27,7 @@ export const ReadingToolsLayout = createContext<RenderReadingTools | undefined>(
 type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigation'> & {
   /** A native document language/direction, independent of the interface locale. */
   documentLanguage?: string | null;
+  inlineOutline?: boolean;
   translationRevisionId?: string;
   onFollowReference?: () => void;
   documentDirection?: 'ltr' | 'rtl' | 'auto';
@@ -88,6 +89,7 @@ function ReadingVisit({
   wideVisitKey,
   tableContextLabel,
   documentLanguage,
+  inlineOutline,
   translationRevisionId,
   onFollowReference,
   documentDirection,
@@ -207,7 +209,7 @@ function ReadingVisit({
   const renderTools = useContext(ReadingToolsLayout);
   const tools = (
     <>
-      <PostReadingOutlineView outline={outline} position={position} locale={locale} />
+      {!inlineOutline && <PostReadingOutlineView outline={outline} position={position} locale={locale} />}
       <PostReferenceView references={projection.references} position={position} locale={locale} />
     </>
   );
@@ -235,6 +237,7 @@ function ReadingVisit({
         lang={locale}
       >
         {renderTools ? renderTools(tools) : <div className="flex max-w-full flex-wrap items-center gap-1">{tools}</div>}
+        {inlineOutline && <InlineReadingOutline outline={outline} position={position} locale={locale} />}
       </div>
       {/* Embedded readers own their own controls. */}
       {renderTools ? <ReadingToolsLayout.Provider value={undefined}>{body}</ReadingToolsLayout.Provider> : body}

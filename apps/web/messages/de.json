@@ -1367,6 +1367,7 @@
   "book_reader_checkpoint_withheld": "Das gespeicherte Kapitel ist derzeit nicht verfügbar. Das Lesezeichen bleibt erhalten.",
   "book_reader_contents": "Inhalt",
   "book_reader_contents_recovery": "Diese Inhaltsposition bleibt erhalten. Erneut versuchen lädt dieselbe Position; Erste Seite beginnt diese Ebene ausdrücklich von vorn.",
+  "book_reader_collapse_outline": "Gliederung zuklappen",
   "book_reader_expand_outline": "Gliederung aufklappen",
   "book_reader_outline": "Gliederung",
   "book_reader_context": "Kapitelkontext",

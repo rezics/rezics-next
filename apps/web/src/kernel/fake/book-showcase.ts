@@ -736,7 +736,23 @@ One tray is for keys, another for spectacles. A handful of letters dry under gla
 
 ### Reading the margins
 
-Look near the fold of each map. A tiny ink boat marks the home of the person who lent that day. The boat moves a little closer to shore each time the street appears.`),
+Look near the fold of each map. A tiny ink boat marks the home of the person who lent that day. The boat moves a little closer to shore each time the street appears.
+
+### The borrowed day
+
+In this town a day can change hands. A fisher lends one to a neighbour who needs an extra tide to finish a repair. The loan is recorded on a slip of blue paper. The map shows where the day began, but only the borrower knows where it ended.
+
+### A street that moves
+
+Try laying the two market maps side by side. On the first, a woman carrying a basket is about to turn a corner. On the second, the corner has moved past her. The little blue tiles under her feet are the only part of the street that stayed put.
+
+### Voices at the quay
+
+At dusk the people waiting for the ferry take over the telling. Each knows a different name for the same landing. Read their names aloud and you can hear the rhythm of the bell from the first page.
+
+### The last fold
+
+Leave the back cover open as you turn the final page. A line from the harbour wall meets a pencil mark on the endpaper. Together they trace the footpath from the lost property office to the water.`),
 };
 // The discussion has moved on. The catalogue still cites the previous text.
 const articleThread = {
