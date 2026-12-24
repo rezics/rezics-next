@@ -274,7 +274,12 @@ export function Workspace({
   const fileCommands = typeof showDirectoryPicker === 'function' ? [addFile, addFolder] : [addFile];
   const shortcuts = [addSite, ...fileCommands, addServer];
   const vault: Command[] = [
-    { title: 'Vault', icon: VaultIcon, action: () => run(() => openVault()) },
+    {
+      title: 'Vault passwords',
+      detail: 'Password manager · Saved passwords',
+      icon: VaultIcon,
+      action: () => run(() => openVault()),
+    },
     { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault(true)) },
   ];
   const commands: Command[] = [
