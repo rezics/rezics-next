@@ -215,6 +215,7 @@ function NewThreadEditor({
   );
   const { placeId, subjectId: primarySubject } = origin.publication;
   const discussionSubjectIds = discussionSubjects.map(({ id }) => id);
+  const discussionTargets = primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds;
   const publicationScope = { placeId, ...(primarySubject ? { subjectId: primarySubject } : {}) };
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? origin.publication.kind === 'review'
@@ -463,9 +464,7 @@ function NewThreadEditor({
                           <RelatedDiscussions
                             placeId={placeId}
                             title={title}
-                            subjectIds={
-                              primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds
-                            }
+                            subjectIds={discussionTargets}
                             focusTitle={focusTitle}
                           />
                         )
@@ -473,6 +472,10 @@ function NewThreadEditor({
                   }
                   opening={{
                     review,
+                    reviewScope:
+                      !review && !question && editable && admitted && discussionTargets.length === 1
+                        ? { subjectId: discussionTargets[0]!, placeId }
+                        : undefined,
                     options,
                     draftChoice,
                     delivery,

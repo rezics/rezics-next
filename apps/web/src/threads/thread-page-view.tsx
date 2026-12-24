@@ -916,6 +916,7 @@ export function ThreadReadingPost({
   currentVote,
   review,
   discussionTitle,
+  reviewScope,
 }: {
   post: ThreadPost;
   threadTitle?: string | null | undefined;
@@ -959,6 +960,7 @@ export function ThreadReadingPost({
   currentVote: VoteCitation | undefined;
   review: boolean;
   discussionTitle?: string | undefined;
+  reviewScope?: import('./publication-scope').SubjectPublicationScope | undefined;
 }) {
   const router = useRouter();
   const historyOriginHref = useRouterState({ select: (state) => state.location.publicHref });
@@ -1592,6 +1594,7 @@ export function ThreadReadingPost({
             />
           ) : null}
           <InlinePostEditor
+            reviewScope={reviewScope}
             reviewSelectionKey={editCitations === undefined ? undefined : JSON.stringify(editCitations)}
             onReviewSelectionLock={setEditSelectionLocked}
             initialBody={post.body}

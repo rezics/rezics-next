@@ -83,6 +83,7 @@ export type BookScenario =
   | 'failure'
   | 'about-retry'
   | 'summary-withdrawn'
+  | 'summary-sources'
   | 'about-withdrawn'
   | 'rating-retry'
   | 'limited'
@@ -267,6 +268,23 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       return id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
     },
   );
+}
+
+function currentBookReviews(id: string, member: boolean) {
+  const rows = threadRows('review', id, member);
+  if (id !== book.id || selected.scenario !== 'summary-sources') return rows;
+  const first = rows[0]!;
+  return [
+    {
+      ...first,
+      firstPost: {
+        ...first.firstPost,
+        revisionId: bookId(2250),
+        body: fromPlainText('Correction. The fish market appears only on the first map.', 'blocks'),
+      },
+    },
+    ...rows.slice(2),
+  ];
 }
 
 const collectionTitles = [
@@ -716,6 +734,7 @@ const editorial = {
 
 Both readers went back to earlier pages. One found the changing narrators slow going, while the other wanted a larger foldout.`),
 };
+export const summaryDraft = editorial.body;
 const editorialHead = {
   ...editorial,
   revisionId: bookId(2153),
@@ -762,10 +781,21 @@ export const routes: FakeRoute[] = [
     path: `/v1/posts/${editorialHead.id}/revisions/${editorialHead.revisionId}`,
     story: () => ({ status: 200, post: editorialHead }),
   },
-  ...[0, 1].map((index): FakeRoute => ({
+  {
+    method: 'GET',
+    path: `/v1/posts/${bookId(1200)}/revisions/${bookId(2250)}`,
+    story: () =>
+      selected.scenario === 'summary-sources'
+        ? { status: 200, post: currentBookReviews(book.id, false)[0]!.firstPost }
+        : undefined,
+  },
+  ...[0, 1, 2, 3, 4, 5].map((index): FakeRoute => ({
     method: 'GET',
     path: `/v1/posts/${bookId(1200 + index)}/revisions/${bookId(1400 + index)}`,
-    story: () => ({ status: 200, post: threadRows('review', book.id, false)[index]!.firstPost }),
+    story: () =>
+      selected.scenario === 'summary-sources' && index === 1
+        ? { status: 404, code: 'not_found' }
+        : { status: 200, post: threadRows('review', book.id, false)[index]!.firstPost },
   })),
   {
     method: 'GET',
@@ -954,7 +984,11 @@ export const routes: FakeRoute[] = [
       const matching =
         emptyCommunity(subject.id) || place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery, sort);
+          : matchingBookReviews(
+              kind === 'review' ? currentBookReviews(subject.id, member) : threadRows(kind, subject.id, member),
+              reviewQuery,
+              sort,
+            );
       const page = windowOf(
         matching,
         Number(query.get('limit') ?? 6),
@@ -1016,7 +1050,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
     story: ({ request, match }) => {
       const member = request.headers.has('authorization');
-      const thread = [...threadRows('review', book.id, member), ...threadRows('discussion', book.id, member)].find(
+      const thread = [...currentBookReviews(book.id, member), ...threadRows('discussion', book.id, member)].find(
         (row) => row.id === match?.[1],
       );
       if (!thread) return;

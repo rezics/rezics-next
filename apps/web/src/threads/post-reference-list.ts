@@ -119,6 +119,8 @@ export function projectPostReading(
   document: DocumentSnapshot,
   revealed: ReadonlySet<number> = new Set(),
   identities?: { mentions: DocumentMentions; locale: string },
+  // A draft checker can page exact citations even beyond the reader's displayed reference limit.
+  visitVisibleLink?: (entry: PostReferenceEntry) => void,
 ): PostReadingProjection {
   const outlineEntries: ReadingOutlineEntry[] = [];
   const outlineByPosition = new Map<number, ReadingOutlineEntry>();
@@ -222,7 +224,7 @@ export function projectPostReading(
         const destination = referenceDestination(link.readHref());
         if (!destination) continue;
         referenceEligible++;
-        if (referenceEntries.length === postReferenceLimit) continue;
+        if (!visitVisibleLink && referenceEntries.length === postReferenceLimit) continue;
         const label: Label = { characters: [], space: false, truncated: false, hidden: false };
         append(label, node.text ?? '', postReferenceLabelLimit);
         const entry = {
@@ -231,6 +233,8 @@ export function projectPostReading(
           label: finishLabel(label, postReferenceLabelLimit),
           ...destination,
         };
+        visitVisibleLink?.(entry);
+        if (referenceEntries.length === postReferenceLimit) continue;
         referenceEntries.push(entry);
         referencesByPosition.set(entry.position, entry);
       }

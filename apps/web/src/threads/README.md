@@ -39,6 +39,29 @@ and optional rating citations remain scoped to their original place and work.
 An existing review conflict offers a link to the original review. Keep the author's draft available until a
 confirmed publication. A successful review opens its Thread with the original reading return address.
 
+## Maintaining an editorial review summary
+
+Open the [summary Post](../../../../docs/subject-pages.md#editorial-review-summaries) for editing, resume its
+account draft or start a discussion with one Subject. **Check review sources** uses that Subject and the
+actual Global or Realm publication place. It makes no request until opened. Changing the draft body or place
+retires the report. The check works independently of whether the Post appears on the Subject page.
+
+The editor finds distinct same-site recorded revision links in the visible draft references. Each page checks
+up to four exact revisions and their containing threads anonymously. A review must be a public opening in the
+same place and about the same Subject. Inspect a newer version beside the recorded one. Keep an accurate historical
+citation or reconsider the claim if readers can no longer check it. A failed read offers retry and establishes
+nothing about withdrawal. These results never change the article, its history or permission to publish.
+
+The same action reads one anonymous Newest page of up to five reviews. **Add citation** appends the exact link
+to the active editor as an undoable edit. Check the wording, coverage date and credit before saving. A sample
+cannot establish consensus. The editor sends only the scope and citation IDs for these checks. It never visits
+outside links, discloses hidden text or sends the draft to a model.
+
+With at least one public source, **Download AI drafting brief** saves a local JSON file. Give it to an
+authorized agent with the editorial copy you choose to share. The brief separates checked links on this page from recent suggestions, identifies unresolved
+items by reference number and omits their addresses. Ask for suggested edits, review the sources again and
+make the final changes in the Post editor. Only the ordinary author commands can save or publish the revision.
+
 ## Community polls
 
 The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection

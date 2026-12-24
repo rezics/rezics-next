@@ -51,7 +51,8 @@ import { ExistingReviewNotice } from './write-prompts';
 import { replyQuoteBlocks, type ReplyQuoteReceiver } from './reply-quote-blocks';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
-import type { PublicationScope } from './publication-scope';
+import type { PublicationScope, SubjectPublicationScope } from './publication-scope';
+import { ReviewSources } from './review-sources';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
@@ -739,6 +740,7 @@ type PostComposerProps<T, Context> = {
   openingImages?: boolean;
   opening?: {
     review?: boolean;
+    reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
     draftChoice?: ReactNode;
     delivery: string;
@@ -1585,7 +1587,8 @@ function PostComposerContent<T, Context = undefined>({
           ) : null}
           <RichTextEditor
             key={editorGeneration}
-            {...(quoteReplyRef ? { appendBlocksRef: appendBlocks, editPositionRef: revealCaret } : {})}
+            appendBlocksRef={appendBlocks}
+            editPositionRef={revealCaret}
             value={body}
             onChange={updateBody}
             onSnapshotPending={snapshotPending}
@@ -1625,6 +1628,27 @@ function PostComposerContent<T, Context = undefined>({
         <>
           <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
             {opening.options}
+            {opening.reviewScope &&
+              canStart &&
+              editorReady &&
+              !submitting &&
+              !replyIntent.current.unresolved &&
+              !acknowledged && (
+                <ReviewSources
+                  scope={opening.reviewScope}
+                  disabled={snapshotPhase !== 'ready' || pendingUploads > 0}
+                  reveal={(position) => lifetime.current() && !!revealCaret.current?.(position)}
+                  body={body}
+                  current={() =>
+                    lifetime.current() &&
+                    !submittingRef.current &&
+                    !pendingRef.current &&
+                    snapshotPhaseRef.current === 'ready' &&
+                    body === bodyRef.current
+                  }
+                  append={(blocks) => !!appendBlocks.current?.(body, blocks)}
+                />
+              )}
             {!submitting && !replyIntent.current.unresolved && !acknowledged
               ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
               : null}
@@ -1804,6 +1828,7 @@ export function postEditFailureText(failure: EditFailure): string {
 }
 
 type InlinePostEditorProps = {
+  reviewScope?: SubjectPublicationScope | undefined;
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
   reviewSelectionKey?: string | undefined;
@@ -1852,6 +1877,7 @@ function InlinePostEditorContent({
   initialBody,
   initialTitle,
   initialMediaIds = [],
+  reviewScope,
   reviewSelectionKey,
   onReviewSelectionLock,
   allowPublish = false,
@@ -1868,6 +1894,13 @@ function InlinePostEditorContent({
 }: InlinePostEditorProps) {
   const lifetime = useComposerLifetime();
   const editorRoot = useRef<HTMLDivElement>(null);
+  const revealCaret = useRef<EditorEditPositionRestorer | null>(null);
+  const bodyLabel = ownDraftContext
+    ? m.own_drafts_body_heading()
+    : reviewScope
+      ? m.thread_new_body_label()
+      : m.thread_reply_body_label();
+  const appendBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
   const [editorGeneration, setEditorGeneration] = useState(0);
   const discardAction = useRef(onCancel);
   const locale = getLocale();
@@ -2429,17 +2462,38 @@ function InlinePostEditorContent({
             />
           </div>
         )}
-        <p className="text-sm font-medium">
-          {ownDraftContext ? m.own_drafts_body_heading() : m.thread_reply_body_label()}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">{bodyLabel}</p>
+          {reviewScope && !citationLocked && (
+            <ReviewSources
+              scope={reviewScope}
+              disabled={snapshotPhase !== 'ready' || pendingUploads > 0}
+              reveal={(position) =>
+                lifetime.current() && (inspectionAdmission?.current() ?? true) && !!revealCaret.current?.(position)
+              }
+              body={body}
+              current={() =>
+                lifetime.current() &&
+                (inspectionAdmission?.current() ?? true) &&
+                !submittingRef.current &&
+                !pendingRef.current &&
+                snapshotPhaseRef.current === 'ready' &&
+                body === bodyRef.current
+              }
+              append={(blocks) => !!appendBlocks.current?.(body, blocks)}
+            />
+          )}
+        </div>
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
+          appendBlocksRef={appendBlocks}
+          editPositionRef={revealCaret}
           fallback={<p role="status">{m.curation_loading_editor()}</p>}
           value={body}
           onChange={updateBody}
           onSnapshotPending={snapshotPending}
           onSnapshotError={snapshotFailed}
-          label={ownDraftContext ? m.own_drafts_body_heading() : m.thread_reply_body_label()}
+          label={bodyLabel}
           labels={labels}
           lookupMention={lookupPostMention}
           className="thread-post-editor"
