@@ -4,6 +4,8 @@ import { Cover } from '@rezics/ui/cover';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
+import { compareCollectionTitles, type CollectionComparison } from './collection-comparison';
+import { ShortIdentifier } from '@rezics/ui/short-identifier';
 import { LayoutSelect } from '@rezics/ui/layout-select';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,7 +25,11 @@ import { collectionMemberRatio } from './collection-presentation';
 export type CollectionBrowseLayout = 'rows' | 'previews';
 export type CollectionPreviewData = MineCollectionPreview;
 
-export type CollectionBrowseRecord = MineCollection & {
+type DirectoryCollection = MineCollection & {
+  comparison?: CollectionComparison | undefined;
+};
+
+export type CollectionBrowseRecord = DirectoryCollection & {
   preview: CollectionPreviewData;
   returnTo?: string;
 };
@@ -40,6 +46,17 @@ export function browseCollectionTitle(
     },
     getLocale(),
   );
+}
+
+export function distinguishCollections(rows: CollectionBrowseRecord[]): CollectionBrowseRecord[] {
+  const comparisons = compareCollectionTitles(
+    rows.map((row) => ({ id: row.id, title: browseCollectionTitle(row), description: row.description })),
+  );
+  return rows.map((row) => ({ ...row, comparison: comparisons.get(row.id) }));
+}
+
+export function collectionActionTarget(collection: DirectoryCollection) {
+  return collection.comparison?.label ?? browseCollectionTitle(collection);
 }
 
 function collectionHref(id: string): string {
@@ -90,7 +107,7 @@ function CollectionFacts({
   empty = false,
   directory = false,
 }: {
-  collection: MineCollection;
+  collection: DirectoryCollection;
   empty?: boolean;
   directory?: boolean;
 }) {
@@ -122,6 +139,25 @@ function CollectionFacts({
           <RelativeTime value={collection.updatedAt} locale={getLocale()} />
         </span>
       ) : null}
+      {directory &&
+        collection.comparison &&
+        (!collection.comparison.peers ? (
+          <bdi className="basis-full text-foreground">{collection.comparison.note}</bdi>
+        ) : (
+          <ListRowControl>
+            <ShortIdentifier
+              value={collection.id}
+              peers={collection.comparison.peers}
+              labels={{
+                copy: m.classification_id_copy(),
+                copied: m.classification_id_copied(),
+                failed: m.classification_id_failed(),
+                inspect: m.classification_id_inspect(),
+                collapse: m.classification_id_hide(),
+              }}
+            />
+          </ListRowControl>
+        ))}
     </div>
   );
 }
@@ -131,7 +167,13 @@ function CopyMenu({ title, onCopy }: { title: string; onCopy: () => void | Promi
     <Menu
       title={`${m.library_collection_actions()}: ${title}`}
       trigger={
-        <Button className="ui-touch-target" type="button" aria-label={`${m.library_collection_actions()}: ${title}`} variant="ghost" size="icon">
+        <Button
+          className="ui-touch-target"
+          type="button"
+          aria-label={`${m.library_collection_actions()}: ${title}`}
+          variant="ghost"
+          size="icon"
+        >
           <EllipsisIcon aria-hidden="true" />
         </Button>
       }
@@ -149,7 +191,7 @@ export function CollectionDirectoryRow({
   summary = true,
   headingLevel = 2,
 }: {
-  collection: MineCollection;
+  collection: DirectoryCollection;
   destination?: string | undefined;
   actions?: ReactNode;
   signIn?: boolean;
@@ -162,7 +204,11 @@ export function CollectionDirectoryRow({
   return (
     <ContentItem
       title={title}
-      {...(signIn ? { primaryLinkLabel: `${m.account_sign_in()} · ${title}` } : {})}
+      {...(signIn
+        ? { primaryLinkLabel: `${m.account_sign_in()} · ${title}` }
+        : collection.comparison
+          ? { primaryLinkLabel: collectionActionTarget(collection) }
+          : {})}
       className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
       headingLevel={headingLevel}
       {...(destination === undefined ? {} : { href: destination })}
@@ -229,7 +275,7 @@ function PreviewStrip({ members }: { members: readonly LibrarySubject[] }) {
         const title = displayLibraryTitle(subject.label, getLocale()).text;
         const href = subjectHref({ id: subject.id, label: title }, getLocale());
         return (
-          <li key={`${subject.id}:${index}`} className="min-w-0">
+          <li key={`${subject.id}:${index}`} data-preview-subject={`${subject.id}:${index}`} className="min-w-0">
             <CoverCard
               density="small"
               title={title}
@@ -255,31 +301,42 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
   const empty = collection.preview.state === 'loaded' && !members.length && collection.memberCount === 0;
   const href = useCollectionDestination(collection);
   return (
-    <ContentItem
-      title={title}
-      {...(href !== undefined ? { href } : {})}
-      data-collection-preview={collection.id}
-      className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
-      metadata={<CollectionFacts directory collection={collection} empty={empty} />}
-      actions={menu}
-      railPlacement="beside"
-      trailing={<ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />}
-      preview={
-        empty ? null : members.length ? (
-          <ListRowControl>
+    <li data-collection-preview={collection.id} className="@container/preview min-w-0 py-3 sm:py-4">
+      <div
+        className={
+          members.length ? 'grid min-w-0 gap-3 @min-[42rem]/preview:grid-cols-[minmax(0,1fr)_22rem]' : undefined
+        }
+      >
+        <ContentItem
+          as="div"
+          title={title}
+          {...(href !== undefined ? { href } : {})}
+          {...(collection.comparison ? { primaryLinkLabel: collection.comparison.label } : {})}
+          className="py-0 sm:py-0 [&_[data-content-item-slot=trailing]]:pointer-events-none"
+          metadata={<CollectionFacts directory collection={collection} empty={empty} />}
+          actions={menu}
+          railPlacement="beside"
+          trailing={<ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />}
+          preview={
+            empty || members.length ? null : collection.preview.state === 'loaded' &&
+              collection.preview.emptyConfirmed ? (
+              <p className="text-sm text-muted-foreground">{m.library_collection_preview_no_visible_members()}</p>
+            ) : (
+              <p role="status" data-preview-state={collection.preview.state} className="text-sm text-muted-foreground">
+                {collection.preview.state === 'preparing'
+                  ? m.library_collection_preview_preparing()
+                  : m.library_collection_preview_unavailable()}
+              </p>
+            )
+          }
+        />
+        {members.length > 0 && (
+          <ListRowControl className="min-w-0">
             <PreviewStrip members={members} />
           </ListRowControl>
-        ) : collection.preview.state === 'loaded' && collection.preview.emptyConfirmed ? (
-          <p className="text-sm text-muted-foreground">{m.library_collection_preview_no_visible_members()}</p>
-        ) : (
-          <p role="status" data-preview-state={collection.preview.state} className="text-sm text-muted-foreground">
-            {collection.preview.state === 'preparing'
-              ? m.library_collection_preview_preparing()
-              : m.library_collection_preview_unavailable()}
-          </p>
-        )
-      }
-    />
+        )}
+      </div>
+    </li>
   );
 }
 

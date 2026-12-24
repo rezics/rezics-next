@@ -23,6 +23,7 @@ export type MineCollection = CollectionPresentationData & {
   id: string;
   curatorAccountId?: string | null;
   title: string | null;
+  description?: string;
   membershipKind?: 'curated' | 'dynamic';
   builtinKind?: string;
   builtinLabels?: Record<string, string>;
@@ -123,6 +124,7 @@ function present(collection: RawCollection & Partial<CollectionPreview>): MineCo
     id: collection.id,
     curatorAccountId: collection.curatorAccountId,
     title: collection.title ?? null,
+    ...(collection.description ? { description: collection.description } : {}),
     ...(membershipKind === 'curated' || membershipKind === 'dynamic' ? { membershipKind } : {}),
     ...(typeof builtinKind === 'string' ? { builtinKind } : {}),
     ...(builtinLabels ? { builtinLabels } : {}),

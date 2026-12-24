@@ -11,8 +11,7 @@ const visits = new WeakMap<
 >();
 
 export function rememberCollection(router: AnyRouter, event: MouseEvent, viewer: string, directory: string) {
-  const link =
-    event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[data-slot="list-row-link"]');
+  const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
   if (
     !link ||
     event.defaultPrevented ||
@@ -24,11 +23,18 @@ export function rememberCollection(router: AnyRouter, event: MouseEvent, viewer:
     (link.target && link.target !== '_self')
   )
     return;
-  const row = link.closest<HTMLElement>('[data-collection-row],[data-collection-preview]');
-  const id = row?.dataset.collectionRow ?? row?.dataset.collectionPreview;
+  const row = link.closest<HTMLElement>('[data-collection-row],[data-collection-preview],[data-directory-pin]');
+  const pin = row?.dataset.directoryPin;
+  const id = pin ?? row?.dataset.collectionRow ?? row?.dataset.collectionPreview;
   const detail = new URL(link.href);
-  if (
-    !id ||
+  if (!id || detail.origin !== link.ownerDocument.location.origin) return;
+  const preview = link.closest<HTMLElement>('[data-preview-subject]')?.dataset.previewSubject;
+  const entry = router.state.location.state.__TSR_key;
+  if (preview) {
+    // Public Subject links must stay free of private return addresses. Only browser Back can resume this visit.
+    if (!entry || detail.search || detail.hash || !detail.pathname.includes('/subjects/')) return;
+  } else if (
+    !link.matches('[data-slot="list-row-link"]') ||
     detail.searchParams.get('returnTo') !== directory ||
     !detail.pathname.endsWith('/collections/' + encodeURIComponent(id))
   )
@@ -55,6 +61,7 @@ export function rememberCollection(router: AnyRouter, event: MouseEvent, viewer:
       arrival ||
       destination.pathname !== new URL(directory, doc.baseURI).pathname ||
       destination.hash ||
+      (preview && toLocation.state.__TSR_key !== entry) ||
       !toLocation.state.__TSR_key
     )
       return dispose();
@@ -81,10 +88,25 @@ export function rememberCollection(router: AnyRouter, event: MouseEvent, viewer:
         (doc.activeElement !== doc.body && doc.activeElement !== region.closest('main'))
       )
         return;
-      const result = [...region.querySelectorAll<HTMLElement>('[data-collection-row],[data-collection-preview]')].find(
-        (item) => (item.dataset.collectionRow ?? item.dataset.collectionPreview) === id,
-      );
+      const result = pin
+        ? Array.from(
+            region
+              .closest('[data-mine-collections-workspace]')
+              ?.querySelectorAll<HTMLElement>('[data-directory-pin]') ?? [],
+          ).find((item) => item.dataset.directoryPin === pin)
+        : Array.from(region.querySelectorAll<HTMLElement>('[data-collection-row],[data-collection-preview]')).find(
+            (item) => (item.dataset.collectionRow ?? item.dataset.collectionPreview) === id,
+          );
+      const details = pin ? result?.closest('details') : null;
+      if (details) details.open = true;
+      const opener =
+        preview && result
+          ? Array.from(result.querySelectorAll<HTMLElement>('[data-preview-subject]'))
+              .find((item) => item.dataset.previewSubject === preview)
+              ?.querySelector<HTMLAnchorElement>('a[href]')
+          : undefined;
       const target =
+        opener ??
         result?.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]') ??
         doc.querySelector<HTMLAnchorElement>('#mine-collections-directory-heading a');
       target?.focus({ preventScroll: true });

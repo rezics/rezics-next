@@ -37,6 +37,8 @@ import { readCollectionWindow, type CollectionWindow } from './mine-collections-
 import { type MineCollectionsAddress, type MineCollectionsViewerPage } from './mine-collections-route';
 import {
   CollectionBrowseList,
+  collectionActionTarget,
+  distinguishCollections,
   CollectionLayoutSelect,
   type CollectionBrowseLayout,
   type CollectionBrowseRecord,
@@ -444,7 +446,7 @@ export function MineCollectionsPageView({
     if (windows.consumeFocus(windowAuthorityKey)) collectionRegion.current?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent]);
   const matches = page.collections;
-  const collections = loaded ? browseRecords(matches, currentHref, viewerId) : [];
+  const collections = loaded ? distinguishCollections(browseRecords(matches, currentHref, viewerId)) : [];
   const navigationCollections = page.navigationCollections ?? page.collections;
   const firstPageEmpty = loaded && !title && !page.collections.length && !currentCursor && !page.next;
   const createAction =
@@ -572,9 +574,6 @@ export function MineCollectionsPageView({
       ) : (
         <div
           ref={collectionRegion}
-          onClickCapture={(event) => {
-            if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref);
-          }}
           role="region"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
@@ -591,7 +590,13 @@ export function MineCollectionsPageView({
               collections={collections}
               layout={layout}
               menuFor={(collection: CollectionBrowseRecord) => (
-                <PinControl collectionId={collection.id} pins={pins} mode="collection" origin={pinsOrigin} />
+                <PinControl
+                  collectionId={collection.id}
+                  target={collectionActionTarget(collection)}
+                  pins={pins}
+                  mode="collection"
+                  origin={pinsOrigin}
+                />
               )}
             />
           ) : matches.length ? null : title && !currentCursor && !page.next ? (
@@ -703,6 +708,15 @@ export function MineCollectionsPageView({
     </section>
   );
   return (
-    <MineCollectionsWorkspace directory={directory} pins={pins} pinsOrigin={pinsOrigin} signedIn={page.signedIn} />
+    <MineCollectionsWorkspace
+      directory={directory}
+      pins={pins}
+      pinsOrigin={pinsOrigin}
+      signedIn={page.signedIn}
+      returnTo={loaded && viewerId ? currentHref : undefined}
+      onVisit={(event) => {
+        if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref);
+      }}
+    />
   );
 }

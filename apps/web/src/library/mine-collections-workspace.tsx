@@ -1,9 +1,10 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ContentItem } from '@rezics/ui/content-item';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browseCollectionTitle } from './collection-browser';
+import { compareCollectionTitles } from './collection-comparison';
 import { PinControl } from './pin-control';
 import type { AcceptedPinsOrigin } from './pins-current';
 import type { LibraryPinsRead } from './pins-read';
@@ -13,18 +14,22 @@ export function MineCollectionsWorkspace({
   pins,
   pinsOrigin,
   signedIn,
+  onVisit,
+  returnTo,
 }: {
   directory: ReactNode;
   pins: LibraryPinsRead;
   pinsOrigin?: AcceptedPinsOrigin | undefined;
   signedIn: boolean;
+  onVisit: MouseEventHandler<HTMLDivElement>;
+  returnTo: string | undefined;
 }) {
   const showPins = signedIn && pins.state === 'loaded' && pins.pins.length > 0;
   return (
-    <div className="w-full min-w-0 max-w-none text-foreground" data-mine-collections-workspace>
+    <div className="w-full min-w-0 max-w-none text-foreground" data-mine-collections-workspace onClickCapture={onVisit}>
       <div className="min-w-0 space-y-6">
         {directory}
-        <MineCollectionsPinManagement pins={pins} pinsOrigin={pinsOrigin} visible={showPins} />
+        <MineCollectionsPinManagement pins={pins} pinsOrigin={pinsOrigin} visible={showPins} returnTo={returnTo} />
       </div>
     </div>
   );
@@ -34,10 +39,12 @@ function MineCollectionsPinManagement({
   pins,
   pinsOrigin,
   visible,
+  returnTo,
 }: {
   pins: LibraryPinsRead;
   pinsOrigin: AcceptedPinsOrigin | undefined;
   visible: boolean;
+  returnTo: string | undefined;
 }) {
   const openerRef = useRef<HTMLElement>(null);
   const fallbackHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -68,6 +75,11 @@ function MineCollectionsPinManagement({
 
   if (!visible && !showFallbackHeading) return null;
   const availablePins = pins.state === 'loaded' ? pins.pins : [];
+  const comparisons = compareCollectionTitles(
+    availablePins.flatMap(({ target }) =>
+      target ? [{ ...target, title: browseCollectionTitle({ ...target, title: target.title ?? null }) }] : [],
+    ),
+  );
 
   return (
     <section
@@ -107,21 +119,36 @@ function MineCollectionsPinManagement({
           </LibraryDisclosureSummary>
           <section aria-label={m.library_pin_pinned_section()} className="mt-3">
             <ul className="space-y-1">
-              {availablePins.map((pin) => (
-                <ContentItem
-                  key={pin.collectionId}
-                  title={
-                    pin.target
-                      ? browseCollectionTitle({ ...pin.target, title: pin.target.title ?? null })
-                      : m.library_pin_unavailable()
-                  }
-                  headingLevel={3}
-                  {...(pin.target
-                    ? { href: `/${getLocale()}/collections/${encodeURIComponent(pin.collectionId)}` }
-                    : {})}
-                  actions={<PinControl collectionId={pin.collectionId} pins={pins} mode="list" origin={pinsOrigin} />}
-                />
-              ))}
+              {availablePins.map(({ collectionId, target }) => {
+                const title = target
+                  ? (comparisons.get(collectionId)?.label ??
+                    browseCollectionTitle({ ...target, title: target.title ?? null }))
+                  : m.library_pin_unavailable();
+                const suffix =
+                  returnTo && target?.membershipKind === 'curated' ? '?returnTo=' + encodeURIComponent(returnTo) : '';
+                return (
+                  <ContentItem
+                    key={collectionId}
+                    data-directory-pin={collectionId}
+                    title={title}
+                    headingLevel={3}
+                    density="compact"
+                    railPlacement="beside"
+                    {...(target
+                      ? { href: `/${getLocale()}/collections/${encodeURIComponent(collectionId)}${suffix}` }
+                      : {})}
+                    actions={
+                      <PinControl
+                        collectionId={collectionId}
+                        pins={pins}
+                        mode="list"
+                        origin={pinsOrigin}
+                        target={target ? title : undefined}
+                      />
+                    }
+                  />
+                );
+              })}
             </ul>
           </section>
         </details>

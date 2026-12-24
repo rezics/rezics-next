@@ -3,6 +3,7 @@ import { dynamicCollectionTitle, type DynamicBuiltinKind } from './dynamic-colle
 export type BuiltinCollectionRecord = {
   id: string;
   title?: string | null;
+  description?: string | null;
   membershipKind?: string;
   builtinKind?: DynamicBuiltinKind;
   builtinLabels?: Record<string, string>;

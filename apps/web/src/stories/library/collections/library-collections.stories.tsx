@@ -1,3 +1,4 @@
+import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
 import { likeVisit } from '../../support/like-visit';
 import book from '../../../kernel/recorded/subject-page.json';
 import { libraryShortcuts, openLibraryMenu, phoneLibrary } from '../navigation';
@@ -61,11 +62,18 @@ async function openPinManager(canvasElement: HTMLElement) {
   if (manager && !manager.open) await userEvent.click(manager.querySelector('summary')!);
 }
 
-async function selectResponsiveMenuAction(label: string) {
+function pinButtonName(target: string) {
+  return m.library_pin_actions() + ' · ' + target;
+}
+
+async function choosePinAction(row: HTMLElement, label: string, target?: string) {
+  await userEvent.click(
+    within(row).getByRole('button', { name: target ? pinButtonName(target) : m.library_pin_actions() }),
+  );
   const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
   const menu = await within(document.body).findByRole(
     sheet ? 'dialog' : 'menu',
-    sheet ? { name: m.library_pin_actions() } : undefined,
+    sheet ? { name: target ?? m.library_pin_actions() } : undefined,
   );
   await userEvent.click(await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name: label }));
 }
@@ -189,6 +197,42 @@ export const LaterTitleMatch: Story = {
     await expect(canvas.getByRole('searchbox', { name: m.library_collections_search() })).toHaveValue('Books');
     await userEvent.click(canvas.getByRole('button', { name: m.header_search_clear() }));
     await expect(await canvas.findByRole('heading', { name: 'To read this winter' })).toBeVisible();
+  },
+};
+
+// Two same-name Collections preview the same Subject. Return must not depend on either title.
+export const ReturnToMatchingPreview: Story = {
+  tags: ['!dev', 'interaction'],
+  render: readingArchive,
+  play: async (context) => {
+    await collectionsReady(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.type(
+      await canvas.findByRole('searchbox', { name: m.library_collections_search() }),
+      'Books I{Enter}',
+    );
+    const club = 'Books I come back to · Harbour book club discussions.';
+    await canvas.findByRole('button', { name: pinButtonName(club) });
+    await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('option', {
+        name: m.library_collection_previews(),
+      }),
+    );
+    const row = () => canvas.getByRole('main').querySelectorAll<HTMLElement>('[data-collection-preview]');
+    await waitFor(() => expect(row()).toHaveLength(3));
+    const target = () => Array.from(row()).find((item) => within(item).queryByRole('link', { name: club }))!;
+    const atlas = () => within(target()).getByRole<HTMLAnchorElement>('link', { name: 'The Atlas of Quiet Harbours' });
+    await expect(atlas().search).toBe('');
+    atlas().focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', {
+      level: 1,
+      name: reviewBooks[0]!.labels[getLocale()] ?? 'The Atlas of Quiet Harbours',
+    });
+    context.canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(atlas()).toHaveFocus());
+    await expect(canvas.getByRole('searchbox', { name: m.library_collections_search() })).toHaveValue('Books I');
   },
 };
 
@@ -355,7 +399,9 @@ export const PinsUnavailable: Story = {
     await expect(within(context.canvasElement).getByText(m.library_pin_read_failed(), { exact: true })).toBeVisible();
     expect(within(context.canvasElement).getAllByText(m.library_pin_read_failed(), { exact: true })).toHaveLength(1);
     await expect(main.querySelector('[data-library-pin-manager] details')).toBeNull();
-    await expect(within(main).queryByRole('button', { name: m.library_pin_actions() })).toBeNull();
+    await expect(
+      within(main).queryByRole('button', { name: (name) => name.startsWith(m.library_pin_actions()) }),
+    ).toBeNull();
   },
 };
 
@@ -428,7 +474,7 @@ export const CollectionsNinePins: Story = {
     const rows = within(manager).getAllByRole('listitem');
     expect(rows).toHaveLength(9);
     await expect(within(rows[8]!).getByRole('link', { name: 'Reading list 9' })).toBeVisible();
-    await expect(within(rows[8]!).getByRole('button', { name: m.library_pin_actions() })).toBeEnabled();
+    await expect(within(rows[8]!).getByRole('button', { name: pinButtonName('Reading list 9') })).toBeEnabled();
 
     const navigation = await libraryShortcuts(context.canvasElement, m.library_nav_all_collections());
     await expect(navigation.querySelectorAll('[data-library-pin-shortcuts] a')).toHaveLength(phoneLibrary() ? 3 : 8);
@@ -463,8 +509,7 @@ export const CollectionsUnavailablePin: Story = {
     const row = title.closest('li');
     if (!row) throw new globalThis.Error('The unavailable pin has no list row.');
     expect(within(row).queryByRole('link')).toBeNull();
-    await userEvent.click(within(row).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_unpin());
+    await choosePinAction(row, m.library_pin_unpin());
     await waitFor(() => expect(main.querySelector('[data-library-pin-manager] details')).toBeNull());
   },
 };
@@ -485,16 +530,14 @@ export const PinAndUnpin: Story = {
     await collectionsReady(context);
     const main = within(context.canvasElement).getByRole('main');
     const card = collectionCard(main, 'To read this winter');
-    await userEvent.click(within(card).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_pin());
+    await choosePinAction(card, m.library_pin_pin(), 'To read this winter');
     await openPinManager(context.canvasElement);
     await expect(main.querySelector('[data-library-pin-manager] summary')).toBeVisible();
     const manager = main.querySelector<HTMLElement>('[data-library-pin-manager]');
     if (!manager) throw new globalThis.Error('Missing pin manager');
     const pin = within(manager).getByText('To read this winter').closest('li');
     if (!pin) throw new globalThis.Error('The pinned Collection has no list row.');
-    await userEvent.click(within(pin).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_unpin());
+    await choosePinAction(pin, m.library_pin_unpin(), 'To read this winter');
     await expect(main.querySelector('[data-library-pin-manager] details')).toBeNull();
   },
 };
@@ -508,11 +551,9 @@ export const MovePinnedCollection: Story = {
     if (!section) throw new globalThis.Error('Missing pinned Collection section');
     const rows = () => [...section.querySelectorAll<HTMLElement>('li')];
     await expect(rows()[0]!).toHaveTextContent('To read this winter');
-    await userEvent.click(within(rows()[1]!).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_move_up());
+    await choosePinAction(rows()[1]!, m.library_pin_move_up(), 'Books I come back to');
     await expect(rows()[0]!).toHaveTextContent('Books I come back to');
-    await userEvent.click(within(rows()[0]!).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_move_down());
+    await choosePinAction(rows()[0]!, m.library_pin_move_down(), 'Books I come back to');
     await expect(rows()[1]!).toHaveTextContent('Books I come back to');
   },
 };
@@ -529,8 +570,7 @@ export const PinConflict: Story = {
     await collectionsReady(context);
     const main = within(context.canvasElement).getByRole('main');
     const card = collectionCard(main, 'To read this winter');
-    await userEvent.click(within(card).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_pin());
+    await choosePinAction(card, m.library_pin_pin(), 'To read this winter');
     await expect(within(main).getByRole('status')).toHaveTextContent(m.library_pin_conflict());
     await expect(main.querySelector('[data-library-pin-manager] details')).toBeNull();
   },
@@ -544,8 +584,7 @@ export const PinAtCapacity: Story = {
     await collectionsReady(context);
     const main = within(context.canvasElement).getByRole('main');
     const card = collectionCard(main, m.library_dynamic_everything());
-    await userEvent.click(within(card).getByRole('button', { name: m.library_pin_actions() }));
-    await selectResponsiveMenuAction(m.library_pin_pin());
+    await choosePinAction(card, m.library_pin_pin(), m.library_dynamic_everything());
     await expect(within(main).getByRole('status')).toHaveTextContent(m.library_pin_limit());
     const section = main.querySelector('[data-library-pin-manager]');
     if (!section) throw new globalThis.Error('Missing pinned Collection section');
