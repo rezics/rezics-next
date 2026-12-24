@@ -11,7 +11,7 @@
     "build": "bun run --cwd ../../packages/vault wasm && vite build",
     "build:extension": "bun run --cwd ../../packages/vault wasm && vite build --mode extension",
     "tauri": "tauri",
-    "mobile:icons": "tauri icon ../web/public/favicon.svg --output src-tauri/.temp",
+    "mobile:icons": "node scripts/native-icons.mjs mobile",
     "acceptance": "node acceptance/vault.mjs",
     "acceptance:backups": "node acceptance/backups.mjs",
     "acceptance:browsers": "node acceptance/browsers.mjs",

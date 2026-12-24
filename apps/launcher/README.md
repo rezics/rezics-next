@@ -14,6 +14,8 @@ Electron fetches its pinned runtime on first use. Closing the window leaves the 
 Run `bun run --cwd apps/launcher check` for formatting, types and tests. The
 [native checks](../../docs/launcher/native-checks.md) use separate profiles.
 `bun run --cwd apps/launcher build` bundles Electron main, sandboxed preload and the production renderer.
+It uses Node.js to render the [Launcher mark](../../packages/ui/brand/launcher.svg) for the window, tray,
+Windows programs and installer. The macOS menu bar uses the [monochrome artwork](../../packages/ui/brand/launcher-mono.svg).
 Main validates sender frames and arguments, owns file pickers and exchanges bounded JSON lines with
 the Overlay. Microsoft accounts use OS-backed encryption when available.
 

@@ -323,7 +323,7 @@ async function verify(output: string, sandbox: string) {
     await page.keyboard.type('Aurora');
     await page.waitForFunction(() => document.querySelectorAll('.game-tile').length === 1);
     await game('Aurora II').click({ button: 'right' });
-    await dialog.getByLabel('Local cover image').setInputFiles(join(root, 'assets/rezics.png'));
+    await dialog.getByLabel('Local cover image').setInputFiles(join(root, '.temp/app/launcher.png'));
     await byButton('Reset cover').waitFor();
     await click('Done');
     await page.reload();

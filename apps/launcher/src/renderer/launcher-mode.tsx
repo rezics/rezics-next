@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import logo from '../../assets/rezics.png';
+import { RezicsMark } from '@rezics/ui/rezics-mark';
 import type { DesktopApi } from '../shared/desktop';
 import type { RezicsDeviceApi } from '../shared/rezics-device';
 import { DeviceDialog } from './device-dialog';
@@ -127,7 +127,7 @@ export function LauncherMode({
     return (
       <main className="welcome">
         <section aria-labelledby="welcome-title">
-          <img src={logo} alt="" width="64" height="64" />
+          <RezicsMark product="launcher" className="size-16" />
           <h1 id="welcome-title">REZICS Launcher</h1>
           <p>Play and manage your games on this device. You can switch modes later.</p>
           <div className="welcome-choices">

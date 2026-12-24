@@ -1,4 +1,6 @@
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdir, rm } from 'node:fs/promises';
 import { build } from 'vite';
 
 const output = '.temp/app';
@@ -8,7 +10,7 @@ await mkdir(output, { recursive: true });
 
 await Promise.all([
   ...(debug && process.argv.includes('--desktop-only') ? [] : [build()]),
-  copyFile('assets/rezics.png', `${output}/rezics.png`),
+  promisify(execFile)('node', ['scripts/icons.mjs']),
   buildDesktop('src/main/main.ts', `${output}/main.mjs`, 'esm'),
   buildDesktop('src/main/preload.ts', `${output}/preload.cjs`, 'cjs'),
   buildDesktop('../../packages/launcher-core/src/extensions/provider-child.ts', `${output}/provider-child.cjs`, 'cjs'),

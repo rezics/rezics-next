@@ -323,6 +323,8 @@ export async function handle(request: Request) {
   if (!(request.method === 'GET' && !logout) && !((pairing || choose || logout) && request.method === 'POST'))
     return new Response(null, { status: 405 });
   if (path === '/health') return new Response('ok');
+  if (path === '/auth/vault.svg')
+    return new Response(Bun.file(new URL(import.meta.resolve('@rezics/ui/brand/vault.svg'))), { headers });
   if (path === '/auth/style.css') return new Response(Bun.file(join(dist, style!)), { headers });
   // The shared stylesheet resolves its relative fonts beside this public alias.
   if (path.startsWith('/auth/') && path.endsWith('.woff2')) {
