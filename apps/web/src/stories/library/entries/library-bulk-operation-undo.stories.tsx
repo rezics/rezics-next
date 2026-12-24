@@ -19,6 +19,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const operationId = '01b5b3de-6ad2-7fc8-a604-e058df922001';
+const subjectId = '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa';
 const fixtureCsrf = 'constructed-story-csrf';
 const receipt = { deletionId: 'fixture-deletion-one', revision: 12, restoreUntil: '2099-11-04T00:00:00.000Z' };
 
@@ -87,7 +88,7 @@ function attempt(status: UndoAttempt['status'], result?: LibraryRestoreResult): 
   return {
     status,
     command: {
-      subjectId: 'fixture-book-one',
+      subjectId,
       ...receipt,
       idempotencyKey: '01b5b3de-6ad2-7fc8-a604-e058df922003',
       credential: 'constructed-original-credential',
@@ -138,7 +139,7 @@ function fixture({
 }
 
 const restoredEntry: ReloadedLibraryEntry = {
-  subjectId: 'fixture-book-one',
+  subjectId,
   state: 'reading',
   revision: 13,
   createdAt: '2026-11-01T00:00:00.000Z',
@@ -152,18 +153,18 @@ const stale: LibraryRestoreResult = { ok: false, reason: 'stale' };
 
 export const OriginalRemovalReceipt = fixture({
   label: 'original removal receipt and restore deadline',
-  state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
+  state: readyState({ outcomes: [outcome('0', subjectId)] }),
 });
 
 export const Restored = fixture({
   label: 'restored',
-  state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
+  state: readyState({ outcomes: [outcome('0', subjectId)] }),
   attempts: new Map([['0', attempt('finished', restored)]]),
 });
 
 export const OccupiedConflict = fixture({
   label: 'occupied conflict',
-  state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
+  state: readyState({ outcomes: [outcome('0', subjectId)] }),
   attempts: new Map([['0', attempt('finished', occupied)]]),
 });
 
@@ -171,8 +172,8 @@ export const StaleAndExpiredReceipt = fixture({
   label: 'stale and expired receipt',
   state: readyState({
     outcomes: [
-      outcome('0', 'fixture-expired-book', { ...receipt, restoreUntil: '2000-01-01T00:00:00.000Z' }),
-      outcome('1', 'fixture-stale-book'),
+      outcome('0', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', { ...receipt, restoreUntil: '2000-01-01T00:00:00.000Z' }),
+      outcome('1', subjectId),
     ],
   }),
   attempts: new Map([['1', attempt('finished', stale)]]),
@@ -180,20 +181,20 @@ export const StaleAndExpiredReceipt = fixture({
 
 export const UncertainSameCommandRetry = fixture({
   label: 'uncertain same-command retry',
-  state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
+  state: readyState({ outcomes: [outcome('0', subjectId)] }),
   attempts: new Map([['0', attempt('uncertain')]]),
 });
 
 export const WrongOperationAction = fixture({
   label: 'wrong operation action',
-  state: readyState({ action: 'set_status', outcomes: [outcome('0', 'fixture-book-one')] }),
+  state: readyState({ action: 'set_status', outcomes: [outcome('0', subjectId)] }),
 });
 
 export const ReadUnavailableRetry = fixture({ label: 'read unavailable and retry', state: { read: 'unavailable' } });
 
 export const RetiredWriteAdmission = fixture({
   label: 'retired write admission',
-  state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
+  state: readyState({ outcomes: [outcome('0', subjectId)] }),
   attempts: new Map([['0', attempt('uncertain')]]),
   writeAvailable: false,
 });
@@ -209,7 +210,7 @@ function RestoreJourney() {
       ? { outcomes: [outcome('3', '0192f3a0-6c1e-7b2a-9d4e-00000000dddd', null)], next: null }
       : {
           outcomes: [
-            outcome('0', 'fixture-book-one'),
+            outcome('0', subjectId),
             outcome('1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', null),
             outcome('2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc', { ...receipt, restoreUntil: '2020-10-25T02:00:00Z' }),
           ],
@@ -259,9 +260,13 @@ export const ReviewAndRetry: Story = {
     await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.bulk_operation_more() }));
     await expect(canvas.queryByRole('link', { name: m.library_bulk_recovery_heading() })).toBeNull();
-    const jump = m.rwshelfoperation_restore_jump({ ordinal: '0' });
+    const jump = m.rwshelfoperation_restore_jump({ ordinal: m.library_archive_present_item({ number: 1 }) });
     await userEvent.click(canvas.getByRole('button', { name: jump }));
-    await expect(canvas.getByRole('heading', { name: /fixture-book-one/ })).toHaveFocus();
+    await expect(
+      canvas.getByRole('heading', {
+        name: m.library_bulk_undo_restore_attempts() + ' · ' + m.library_archive_present_item({ number: 1 }),
+      }),
+    ).toHaveFocus();
     await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_restore_retry_action() }));
     await expect(await canvas.findByText(m.library_bulk_undo_restored())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: jump })).toBeNull();

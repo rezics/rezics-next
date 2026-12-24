@@ -11,6 +11,7 @@ import {
   operationAction,
   operationLayout,
 } from './bulk-operation-presentation';
+import { OperationItem, itemLabel } from './bulk-operation-item';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { undoOperand, type UndoAttempt, type UndoState } from './bulk-operation-undo';
@@ -190,9 +191,14 @@ export function BulkOperationUndoView({
           tabIndex={-1}
           className="scroll-mt-24 scroll-mb-40 text-sm font-semibold [overflow-wrap:anywhere]"
         >
-          {m.library_bulk_undo_restore_attempts()} · <code className="break-all">{ordinal}</code> ·{' '}
-          <code className="break-all">{attempt.command.subjectId}</code>
+          {m.library_bulk_undo_restore_attempts()} · {itemLabel(ordinal)}
         </h3>
+        {!visibleOrdinals.has(ordinal) && (
+          <details>
+            <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
+            <code>ordinal={ordinal}</code> · <code>{attempt.command.subjectId}</code>
+          </details>
+        )}
         {attempt.status === 'sending' ? (
           <p role="status">{m.library_bulk_undo_sending()}</p>
         ) : attempt.status === 'uncertain' ? (
@@ -272,14 +278,10 @@ export function BulkOperationUndoView({
             variant="outline"
             className={operationAction}
             aria-controls={attemptTargetId(unconfirmed[0])}
-            aria-describedby={`${idPrefix}-unconfirmed-subject`}
             onClick={() => attemptTargets.current.get(unconfirmed[0])?.focus()}
           >
-            {m.rwshelfoperation_restore_jump({ ordinal: unconfirmed[0] })}
+            {m.rwshelfoperation_restore_jump({ ordinal: itemLabel(unconfirmed[0]) })}
           </Button>
-          <code id={`${idPrefix}-unconfirmed-subject`} className="min-w-0 text-sm">
-            {unconfirmed[1].command.subjectId}
-          </code>
         </div>
       ) : null}
       <p role="status" className="empty:hidden">
@@ -410,14 +412,11 @@ export function BulkOperationUndoView({
                         className="grid min-w-0 scroll-mt-24 items-start gap-3 py-4 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
                       >
                         <div className="min-w-0 space-y-1">
-                          <p id={labelId} className="text-sm font-medium">
-                            <code className="break-all">{outcome.ordinal}</code>
-                            {' · '}
-                            <code className="break-all">{outcome.subjectId}</code>
-                            {' · '}
-                            {m.bulk_operation_value({ value: outcome.state })}
-                            {outcome.reason && <> · {m.bulk_operation_value({ value: outcome.reason })}</>}
-                          </p>
+                          <OperationItem
+                            outcome={outcome}
+                            labelId={labelId}
+                            appliedLabel={m.library_bulk_undo_removal_applied()}
+                          />
                           {outcome.deletion && (
                             <p className="text-sm text-muted-foreground">
                               {m.library_bulk_undo_deadline()} <OperationTime value={outcome.deletion.restoreUntil} />

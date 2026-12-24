@@ -24,7 +24,12 @@ original viewer and CSRF, and sends complete native authorization and idempotenc
 all effects. Cancellation preserves already committed target counts and outcomes. Navigation, viewer replacement,
 locale retirement and observed exposure retirement reject late disclosure; there is no polling or persistence.
 
-Decision: render native outcome and reason identifiers verbatim. The separate `/:locale/library/operations/:id/undo`
+The authorized outcomes carry no title. Show the one-based native position across filters and pages,
+with the localized outcome and known reason. Expanding a row reveals its exact zero-based ordinal,
+Subject ID, member ID when present and verbatim outcome and reason codes. Keep these details available
+before Undo. Known shelf states use the shelf labels. Preserve an unknown requested status as supplied.
+
+The separate `/:locale/library/operations/:id/undo`
 address consumes the authorized native deletion evidence through `bulkOperationUndoHref`; this reader never
 restores entries or infers receipts from applied outcomes.
 
