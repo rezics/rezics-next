@@ -524,6 +524,31 @@ afterAll(async () => {
   mock.restore();
 });
 
+test('building a child favorites query does not publish a public thread update during render', async () => {
+  const { ThreadPageCaller } = await import('../src/threads/thread-page-caller');
+  const client = new QueryClient();
+  const threadId = id(100);
+  const caller = ThreadPageCaller.capture(
+    client,
+    { id: threadId, locale: paraglide.getLocale(), credentialMode: 'anonymous' },
+    undefined,
+    ['thread', threadId],
+  );
+  const listener = mock(() => {});
+  const unsubscribe = caller.subscribe(listener);
+  try {
+    client.getQueryCache().build(client, { queryKey: ['content-favorites', 'states', threadId] });
+    expect(listener).not.toHaveBeenCalled();
+    client.setQueryData(sessionQuery.queryKey, signedOut);
+    expect(listener).toHaveBeenCalled();
+    expect(caller.isRetired()).toBe(false);
+  } finally {
+    unsubscribe();
+    caller.retireMounted();
+    client.clear();
+  }
+});
+
 test('the actual route keeps the healthy anonymous page through SSR and a different hydrated QueryClient', async () => {
   const threadId = id(100);
   setTestLocale('en', { reload: false });
