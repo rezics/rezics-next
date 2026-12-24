@@ -1,9 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { PrivateAccount } from './private-account';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
 import type { AccountIdentityState } from './account-identity';
 
-/** Page-specific identity prose and native diagnostic disclosure have no shadcn counterpart. */
 export function AccountIdentitySummary({
   accountId,
   state,
@@ -18,7 +18,9 @@ export function AccountIdentitySummary({
   const email = state.kind === 'ready' && state.accountId === accountId ? state.email : null;
   return (
     <section className="auth-account-identity" aria-labelledby="auth-account-identity-heading">
-      <h2 id="auth-account-identity-heading">{m.auth_account_identity_heading()}</h2>
+      <h2 id="auth-account-identity-heading" className={email && action === 'security' ? 'sr-only' : undefined}>
+        {m.auth_account_identity_heading()}
+      </h2>
       {!email && (
         <p aria-live="polite">
           {state.kind === 'loading'
@@ -34,7 +36,12 @@ export function AccountIdentitySummary({
             m.auth_account_identity_delete_target({ account: email ?? accountId })
           ) : (
             <>
-              <bdi dir="auto">{email ?? accountId}</bdi>{' '}
+              <PrivateAccount
+                accountId={accountId}
+                email={email}
+                label={email && <span aria-hidden="true">{m.auth_account_identity_heading()}</span>}
+                fallback={<bdi dir="ltr">{accountId}</bdi>}
+              />
               <span className="mt-1 block text-sm font-normal text-muted-foreground">
                 {m.auth_account_identity_security_target()}
               </span>

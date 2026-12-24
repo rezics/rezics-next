@@ -11,13 +11,13 @@ import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import type { RecoveryPage } from '../../../recovery-page';
 import { Route } from '../../../routes/step-up';
-import { button, fill, waitFor } from '../../support/auth-story';
+import { button, fill, readerAccount, waitFor } from '../../support/auth-story';
 
-const sampleEmail = 'reader@example.test';
+const sampleEmail = readerAccount.email;
 const samplePassword = 'story-password';
 const advice = {
   stage: 'step-up',
-  viewer: { kind: 'signed-in', account_id: 'story-step-up-account', email: sampleEmail },
+  viewer: { kind: 'signed-in', ...readerAccount },
   methods: { email: true, password: true, passkey: false },
   requirements: { email_max_length: 254, password_min_length: 8, password_max_length: 128 },
   continuation: 'authenticate-before-review',

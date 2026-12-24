@@ -1,8 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Bell, CircleUserRound } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import type { HomeIdentitySource, HomeIdentityState } from './account-identity';
 import { useAccountHomeIdentity } from './account-home';
+import { PrivateAccount } from './private-account';
 import { AccountHomeGuide } from './account-home-guide';
 import { activityMessages } from './activity-messages';
 import { AuthNotice, authFocusClass } from './auth-task-view';
@@ -36,11 +37,12 @@ export function AccountHomeView({
     state.kind === 'loading' ? (
       m.auth_home_identity_loading()
     ) : state.kind === 'ready' ? (
-      state.email ? (
-        <bdi dir="auto">{state.email}</bdi>
-      ) : (
-        m.auth_home_identity_missing_email()
-      )
+      <PrivateAccount
+        accountId={state.accountId}
+        email={state.email}
+        label={<span aria-hidden="true">{m.auth_home_identity_heading()}</span>}
+        fallback={m.auth_home_identity_missing_email()}
+      />
     ) : state.kind === 'signed-out' ? (
       m.auth_home_identity_signed_out()
     ) : state.kind === 'denied' ? (
@@ -53,8 +55,7 @@ export function AccountHomeView({
     <AuthPage heading={m.auth_security_rezics_account()}>
       <div className="auth-account-home">
         <section className="auth-account-identity" data-state={state.kind} aria-labelledby="auth-home-identity">
-          <h2 id="auth-home-identity" className="flex items-center gap-2">
-            <CircleUserRound aria-hidden="true" size={20} />
+          <h2 id="auth-home-identity" className={state.kind === 'ready' ? 'sr-only' : undefined}>
             {m.auth_home_identity_heading()}
           </h2>
           <p ref={status} className="auth-account-home-status" role="status" tabIndex={-1}>

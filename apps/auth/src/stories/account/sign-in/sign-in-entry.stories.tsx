@@ -11,7 +11,7 @@ import { Route } from '../../../routes/login';
 import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { button, fill, waitFor } from '../../support/auth-story';
+import { button, fill, readerAccount, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Sign In/Sign-in Page',
@@ -58,7 +58,7 @@ function Page({ mode }: { mode: Mode }) {
     const original = globalThis.fetch;
     let reads = 0;
     const accounts = [
-      { id: 'first', account_id: 'story-a', email: 'reader@example.test' },
+      { id: 'first', ...readerAccount },
       ...['east', 'west'].map((region) => ({
         id: region,
         account_id: 'story-' + region,
@@ -109,13 +109,13 @@ function Page({ mode }: { mode: Mode }) {
               ? { kind: 'signed-out' }
               : {
                   kind: 'signed-in',
-                  account_id: reads > 1 && mode === 'changed' ? 'story-b' : 'story-a',
+                  account_id: reads > 1 && mode === 'changed' ? 'story-b' : readerAccount.account_id,
                   email:
                     mode === 'long-copy'
                       ? 'international-reading-community.account-with-a-long-name@shared-library.example.test'
                       : reads > 1 && mode === 'changed'
                         ? 'second@example.test'
-                        : 'reader@example.test',
+                        : readerAccount.email,
                 },
           continuation: { href: '/security', requires_sign_in: false },
         });

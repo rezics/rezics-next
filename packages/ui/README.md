@@ -332,6 +332,11 @@ details never hide essential warnings, permission/status, unknown outcomes or th
 action. Full exact dangerous operands remain inspectable before confirmation. Presentation adds no row hydration,
 name lookup or fabricated richer fields.
 
+Use `AccountAvatar` beside the supplied name, address or identifier. Pass the same admitted account
+ID across surfaces for a stable local colour and use `initials` on the label available in that context.
+Use a generic icon for missing labels. Two people can share initials and colours. Keep the identifying
+text visible, including the handle or domain that distinguishes similar records.
+
 ### Reviewing similar records
 
 In Design Foundations, find the second Rae Reader by handle. Compare these two ways to review the same role

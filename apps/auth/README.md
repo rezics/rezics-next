@@ -256,12 +256,17 @@ and can continue or open the existing sign-in form to switch accounts. A `prompt
 interactive sign-in. The projection is advice only; `/authorize` and `/signin` still evaluate the current native
 session and request when used.
 
-Continue belongs to the active identity. Saved accounts show the full private address with the
-domain on a separate line. Initials come from the mailbox and domain. When email is absent, a
-generic icon and missing-email label precede the account ID. **Manage** replaces selection with
-sign-out controls until **Done**. The session check lives in **Manage** for a known account and
-stays directly available after an uncertain attempt or during replacement. **Use a different account** opens credentials directly unless
-retention is available, in which case the visitor first chooses replacement or addition.
+Continue belongs to the active identity. `PrivateAccount` uses the address and account ID supplied
+by Auth, without requesting a public profile. Separate the domain in the saved list so two accounts
+with the same mailbox are easy to distinguish. When email is missing, show a generic icon, the
+missing-email label and a distinguishable short ID. The current account and **Manage** allow full
+inspection and copying outside the selection button.
+
+Selecting a saved account returns focus to the identity read back from Auth. Warn if a different
+account comes back, even if it was the one active before selection. **Manage** switches the other
+rows to sign-out controls until **Done**. The session check lives there for a known account and
+stays directly available after an uncertain attempt or during replacement. **Use a different account**
+opens credentials directly unless retention is available. Then the visitor chooses replacement or addition.
 
 **Add an account** retains the current login on a trusted browser and starts an empty sign-in
 form. Up to four retained accounts can appear alongside the active account. Selecting one always

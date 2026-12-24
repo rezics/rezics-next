@@ -3,6 +3,7 @@ import { AccountHome } from '../../../account-home-view';
 import type { HomeIdentityResult, HomeIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
+import { readerAccount } from '../../support/auth-story';
 
 type IdentityState =
   | 'signed-in'
@@ -17,8 +18,8 @@ type HomeArgs = { identity: IdentityState };
 
 const presentAccount = {
   kind: 'ready',
-  accountId: 'sample-account',
-  email: 'reader@example.test',
+  accountId: readerAccount.account_id,
+  email: readerAccount.email,
   unreviewed: false,
 } satisfies HomeIdentityResult;
 

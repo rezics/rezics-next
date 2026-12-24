@@ -40,7 +40,7 @@ export function LocaleChoice() {
     <Field className="auth-locale-choice">
       <FieldLabel htmlFor={id} className="auth-locale-label">
         <Languages aria-hidden="true" className="size-3.5" />
-        <span>{m.auth_locale_label()}</span>
+        <span className="max-sm:sr-only">{m.auth_locale_label()}</span>
       </FieldLabel>
       <Select
         items={locales.map((value) => ({ value, label: localeNames[value] }))}

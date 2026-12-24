@@ -369,9 +369,9 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     clearFeedback();
   }
 
-  function reviewSession() {
+  function reviewSession(selectedViewer?: string) {
     if (currentChoice.current !== choice || choice.kind === 'loading' || !attempt.choose()) return;
-    setChoice({ kind: 'loading', review: loginReview(choice) });
+    setChoice({ kind: 'loading', review: { ...loginReview(choice), ...(selectedViewer && { selectedViewer }) } });
     setEmail('');
     setPassword('');
     clearFeedback();
@@ -411,7 +411,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     setAccountPending(false);
     if (!accepted) return uncertain();
     // Selection does not authorize the requesting app. Show the new viewer first.
-    reviewSession();
+    reviewSession(action === 'select' ? saved.others.find((row) => row.id === target)?.account_id : undefined);
   }
 
   function credentialChoice() {
@@ -632,7 +632,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             }
             onSaved={chooseSaved}
             onSwitch={switchAccount}
-            onReview={reviewSession}
+            onReview={() => reviewSession()}
           >
             {showCredentials && pageData ? (
               <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>
@@ -721,7 +721,10 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
           </LoginAccountChoiceView>
         )}
         <div className="grid min-w-0 gap-3">
-          <AuthHelp aria-label={m.auth_login_help()}>
+          <AuthHelp
+            aria-label={m.auth_login_help()}
+            className="text-muted-foreground [&_a]:no-underline [&_a:hover]:text-foreground"
+          >
             {challenge || !showCredentials || !pageData ? recoveryLink : null}
             <a href={`/signup${query}`} onClick={navigate}>
               {m.auth_login_signup()}

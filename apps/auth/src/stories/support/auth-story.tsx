@@ -7,6 +7,7 @@ import { storePendingAccountOperationStepUp } from '../../account-operation-step
 import type { GrantedConsent, InventoryPage, InventoryView } from '../../security-inventory';
 import type { InventorySource } from '../../security-inventory-view';
 
+export const readerAccount = { account_id: 'story-a', email: 'reader@example.test' };
 export const storyAccount = 'story-account';
 const organizationHuman = '10000000-0000-7000-8000-000000000001';
 export function session(kind: 'organization' | 'delete'): AccountSessionResult {

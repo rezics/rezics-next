@@ -1,13 +1,13 @@
 import { canContinueAsCurrentAccount, type SignInPage, type SignInPageResult } from './signin-page';
 
-type Review = { uncertain: boolean; previousViewer?: string | null };
+type Review = { uncertain: boolean; previousViewer?: string | null; selectedViewer?: string };
 export type LoginAccountChoice =
   | { kind: 'loading' | 'unavailable' | 'uncertain'; review: Review }
   | {
       kind: 'ready';
       page: SignInPage;
       mode: 'current' | 'credentials';
-      observation: 'initial' | 'reviewed' | 'changed' | 'signed-out';
+      observation: 'initial' | 'selected' | 'reviewed' | 'changed' | 'signed-out';
       uncertain: boolean;
     };
 
@@ -42,11 +42,13 @@ export function observedLoginChoice(
       ? 'initial'
       : !viewer
         ? 'signed-out'
-        : returned || review.previousViewer === undefined
-          ? 'reviewed'
-          : viewer !== review.previousViewer
-            ? 'changed'
-            : 'reviewed',
+        : review.selectedViewer
+          ? viewer === review.selectedViewer
+            ? 'selected'
+            : 'changed'
+          : returned || review.previousViewer === undefined || viewer === review.previousViewer
+            ? 'reviewed'
+            : 'changed',
     uncertain: review.uncertain,
   };
 }

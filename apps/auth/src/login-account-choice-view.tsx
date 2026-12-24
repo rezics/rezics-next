@@ -36,10 +36,15 @@ export function LoginAccountChoiceView({
 }) {
   const failure = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLDivElement>(null);
+  const current = useRef<HTMLDivElement>(null);
   const uncertain = choice.kind === 'ready' ? choice.uncertain : choice.review.uncertain;
   useLayoutEffect(() => {
     if (choice.kind === 'unavailable') {
       failure.current?.focus();
+      return;
+    }
+    if (choice.kind === 'ready' && choice.observation === 'selected' && !status.current?.textContent) {
+      current.current?.focus();
       return;
     }
     if (
@@ -111,8 +116,13 @@ export function LoginAccountChoiceView({
         </AuthActions>
       ) : (
         viewer && (
-          <div className="grid gap-4 rounded-2xl border border-border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <div id="login-current" className="min-w-0">
+          <div className="grid gap-4 rounded-2xl bg-muted/60 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div
+              id="login-current"
+              ref={current}
+              tabIndex={-1}
+              className="min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
               <SignInIdentity current account={viewer} />
             </div>
             {allowContinue && loginCanContinue(choice) && (
@@ -157,6 +167,7 @@ function BrowserChoices({
   const [mode, setMode] = useState<'choose' | 'manage' | 'switch'>('choose');
   const manage = mode === 'manage';
   const others = saved?.others ?? [];
+  const peers = others.map((row) => row.account_id);
   const canAdd = !!saved?.current && others.length < 4;
   const manageButton = (
     <Button
@@ -174,7 +185,7 @@ function BrowserChoices({
     <div className="grid min-w-0 gap-2">
       {others.length > 0 && (
         <div className="flex items-center justify-between gap-2">
-          <h2>{m.auth_login_browser_accounts()}</h2>
+          <h2 className="text-base font-semibold">{m.auth_login_browser_accounts()}</h2>
           {manageButton}
         </div>
       )}
@@ -182,7 +193,10 @@ function BrowserChoices({
         <div className="grid min-w-0">
           {others.map((other) =>
             manage ? (
-              <div key={other.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:px-4">
+              <div
+                key={other.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b py-3 last:border-0 sm:px-4"
+              >
                 <SignInIdentity account={other} />
                 <Button
                   variant="outline"
@@ -197,12 +211,13 @@ function BrowserChoices({
               <Button
                 key={other.id}
                 variant="ghost"
-                className="h-auto rounded-xl px-4 py-3 [&>span]:w-full"
+                aria-label={other.email ?? undefined}
+                className="h-auto rounded-none border-0 border-b border-border px-2 py-3 last:border-0 sm:px-4 [&>span]:w-full"
                 disabled={pending}
                 onClick={() => onSaved('select', other.id)}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <SignInIdentity account={other} />
+                  <SignInIdentity account={other} peers={peers} />
                   <ChevronRight aria-hidden="true" className="text-muted-foreground" />
                 </span>
               </Button>

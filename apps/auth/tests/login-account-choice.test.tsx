@@ -326,7 +326,7 @@ test('login advice cannot substitute a different book in a reading preview retur
   expect(p.assign).not.toHaveBeenCalled();
 });
 
-test('a saved account selection replaces credentials and requires review before continuing', async () => {
+test.each(['b', 'a'] as const)('choosing saved account b requires review with account %s active', async (active) => {
   const p = await setup(advice(), '?return_to=%2Fsecurity', true, true);
   expect(p.calls[0]?.path).toBe('/signin/accounts');
   await flush(() =>
@@ -341,9 +341,15 @@ test('a saved account selection replaces credentials and requires review before 
   await p.click('b@example.test');
   expect(p.calls[1]?.body).toEqual({ action: 'select', current: 'first', target: 'second' });
   await flush(() => p.calls[1]!.resolve(Response.json({})));
-  await flush(() => p.reads[1]!.resolve(Response.json(advice('b'))));
+  await flush(() => p.reads[1]!.resolve(Response.json(advice(active))));
   expect(p.assign).not.toHaveBeenCalled();
-  expect(p.host.textContent).toContain('b@example.test');
-  expect(p.host.textContent).not.toContain('a@example.test');
+  expect(p.host.textContent).toContain(active + '@example.test');
+  if (active === 'b') {
+    expect(p.host.textContent).not.toContain('a@example.test');
+    expect(p.host.textContent).not.toContain(m.auth_login_viewer_changed());
+    expect(p.host.ownerDocument.activeElement?.id).toBe('login-current');
+  } else {
+    expect(p.host.textContent).toContain(m.auth_login_viewer_changed());
+  }
   expect(button(p.host, 'Continue')).toBeDefined();
 });

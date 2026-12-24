@@ -23,7 +23,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { reviewHref, verificationHref } from '../../account-verification/links';
 import { ContentItem, ContentItemHeading } from '@rezics/ui/content-item';
@@ -128,24 +128,9 @@ function ProfileLink({ handle }: { handle: string }) {
 
 function IdentityAvatar({ account, personal = false }: { account: Identity; personal?: boolean }) {
   return (
-    <Avatar
-      aria-hidden="true"
-      size="lg"
-      className={cn(
-        personal && 'data-[size=lg]:size-14',
-        account.kind === 'organization' && 'rounded-lg after:rounded-lg',
-      )}
-    >
-      <AvatarFallback
-        className={cn(
-          'font-semibold',
-          personal && 'bg-primary text-lg text-primary-foreground',
-          account.kind === 'organization' && 'rounded-lg',
-        )}
-      >
-        {initials(account.displayName || account.handle || '')}
-      </AvatarFallback>
-    </Avatar>
+    <AccountAvatar accountId={account.id} organization={account.kind === 'organization'} size={personal ? 'xl' : 'lg'}>
+      {initials(account.displayName || account.handle || '')}
+    </AccountAvatar>
   );
 }
 

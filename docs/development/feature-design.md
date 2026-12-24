@@ -39,6 +39,11 @@ to compare the same action in a toolbar, a list, a form and a menu. Extend the s
 callers need the same geometry or state feedback. Keep layout, wrapping and explicit accessibility targets local
 where they depend on available space.
 
+Compare the resting view with the next step. Can someone still recognize the same account or work,
+and predict what each press will do? Give a single command a single button. Keep occasional changes
+in ordinary management and offer [shortcuts](../../packages/ui/secondary-actions.md) to the same choices.
+Use a selector where picking a value is itself the task, such as choosing a shelf state.
+
 The global or replacement header owns navigation, search and account controls. The hero introduces
 the current resource. Place its toolbar in the hero, with a transparent More trigger at the upper right.
 A toolbar can distribute actions across placements. A Book keeps reading, shelf and personal rating

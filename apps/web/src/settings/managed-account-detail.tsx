@@ -1,6 +1,6 @@
 import { ResourceDetails } from '../resource-details';
 import { useEffect, useMemo, useSyncExternalStore, type MouseEventHandler, type ReactNode } from 'react';
-import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -44,9 +44,9 @@ function IdentityAvatar({
   initials: (name: string, fallback?: string) => string;
 }) {
   return (
-    <Avatar aria-hidden="true">
-      <AvatarFallback>{initials(account?.displayName || account?.handle || '')}</AvatarFallback>
-    </Avatar>
+    <AccountAvatar accountId={account?.id ?? null} organization={account?.kind === 'organization'} size="default">
+      {initials(account?.displayName || account?.handle || '')}
+    </AccountAvatar>
   );
 }
 

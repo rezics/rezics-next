@@ -12,7 +12,7 @@ import {
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { Bot, Building2, ChevronRight, RefreshCw } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
-import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -73,7 +73,6 @@ function IdentityRow({
   const handle = account.displayName && account.handle ? `@${account.handle}` : null;
   const action = href && (handle ? m.acctdirectory_details({ handle }) : m.rw_account_details());
   const personal = feed === 'self';
-  const organization = account.kind === 'organization';
   return (
     <ContentItem
       className={identityRowClassName}
@@ -83,21 +82,13 @@ function IdentityRow({
       title={name}
       headingLevel={4}
       visual={
-        <Avatar
-          aria-hidden="true"
-          size="lg"
-          className={cn(personal && 'data-[size=lg]:size-14', organization && 'rounded-lg after:rounded-lg')}
+        <AccountAvatar
+          accountId={account.id}
+          organization={account.kind === 'organization'}
+          size={personal ? 'xl' : 'lg'}
         >
-          <AvatarFallback
-            className={cn(
-              'font-semibold',
-              personal && 'bg-primary text-lg text-primary-foreground',
-              organization && 'rounded-lg',
-            )}
-          >
-            {initials(account.displayName || account.handle || '')}
-          </AvatarFallback>
-        </Avatar>
+          {initials(account.displayName || account.handle || '')}
+        </AccountAvatar>
       }
       metadata={
         action ? (

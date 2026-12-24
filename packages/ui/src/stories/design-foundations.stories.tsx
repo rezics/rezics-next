@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { BellIcon, BookmarkIcon, LibraryIcon, PlusIcon, SearchIcon, TypeIcon } from 'lucide-react';
+import { BellIcon, BookmarkIcon, LibraryIcon, PlusIcon, SearchIcon, TypeIcon, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ContentSectionHeader, ContentSectionTitleLink, ContentSectionDescription } from '@rezics/ui/content-section';
 import { ShortIdentifier } from '@rezics/ui/short-identifier';
@@ -536,19 +538,21 @@ export const Foundations: StoryObj<typeof meta> = {
 
 const members = [
   {
+    id: 'member-1',
     name: 'Ari Owner',
     handle: 'owner',
     role: 'Owner',
     restriction: 'Add another owner first. The last owner must keep this role.',
   },
-  { name: 'Rae Reader', handle: 'reader', role: 'Member' },
-  { name: 'Rae Reader', handle: 'rae.archive', role: 'Member' },
+  { id: 'member-2', name: 'Rae Reader', handle: 'reader', role: 'Member' },
+  { id: 'member-3', name: 'Rae Reader', handle: 'rae.archive', role: 'Member' },
   {
     name: 'Account unavailable',
     role: 'Member',
     restriction: 'We couldn’t load this account to check whether its role can change.',
   },
   {
+    id: 'member-4',
     name: 'Lin 周 · International Oral History Archive',
     handle: 'oralhistoryandtranslationworkinggroup',
     role: 'Member',
@@ -563,7 +567,7 @@ function Roster({ inline }: { inline: boolean }) {
       <h1 className="text-2xl font-bold tracking-tight">Organization members</h1>
       <p className={'mt-2 ' + caption}>Preview making @rae.archive an owner. No roles will change.</p>
       <ul className="mt-6 divide-y border-y">
-        {members.map(({ name, handle, role, restriction }) => {
+        {members.map(({ id, name, handle, role, restriction }) => {
           const subject = (
             <span className="sr-only">
               {' '}
@@ -572,7 +576,12 @@ function Roster({ inline }: { inline: boolean }) {
           );
           return (
             <ContentItem
-              key={handle ?? name}
+              key={id ?? name}
+              visual={
+                <AccountAvatar accountId={id ?? null}>
+                  {id ? initials(name) : <UserRound className="size-5" />}
+                </AccountAvatar>
+              }
               title={name}
               metadata={
                 <>
