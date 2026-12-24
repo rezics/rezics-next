@@ -79,6 +79,11 @@ export function useRecordDefault(kind: RecordAction): RecordAudience {
   return choices[kind] === 'public' ? 'public' : 'private';
 }
 
+export function useLikeDefault() {
+  const preferred = useRecordDefault('like');
+  return useContext(Defaults).loading ? undefined : preferred;
+}
+
 /** Resolve once per draft. A background refresh must never change the audience being reviewed. */
 export function useInitialRecordDefault(kind: 'collection' | 'favorite'): RecordAudience | undefined {
   const { owner, loading } = useContext(Defaults);

@@ -194,9 +194,16 @@ export const LikeWithoutCollections: Story = {
     });
     await userEvent.click(trigger);
     const panel = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
-    const like = await within(panel).findByRole('button', { name: m.reaction_like(), exact: true });
+    const like = await within(panel).findByRole('button', {
+      name: `${m.like_add_to_liked()} ${m.library_visibility_public()}`,
+    });
     await waitFor(() => expect(like).toHaveAttribute('aria-disabled', 'false'));
     await expect(panel.querySelector('[data-collection-rows]')).toBeNull();
+    await userEvent.click(like);
+    await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
+    await expect(like).toHaveAccessibleName(`${m.library_dynamic_liked()} ${m.library_visibility_public()}`);
+    await userEvent.click(like);
+    await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'false'));
   },
 };
 export const ChangedCollectionVisibility: Story = {

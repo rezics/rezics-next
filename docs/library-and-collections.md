@@ -48,10 +48,17 @@ Like. Personal notes, exact progress, dates, history, labels and holdings stay p
 In Library, **Record visibility** opens the owner's records. From My Collections, open Liked and choose
 **Manage Like visibility**. Everything and individual state Collections link to status visibility, preserving
 the selected state. Following and Favorites also link to their records. All, Public and Private filter the
-list. To change one record, open its audience or Like action, choose the audience and save. For a rating,
+list. To change one record, open its current audience, choose a new one and save. For a rating,
 manage the answer on its original question and edit the score and visibility together or separately.
 Cancelling or keeping the original choice sends no change. A saved record can leave a filtered view.
 Reopen it under All to see the current audience. Shortcuts are optional.
+
+In a Subject’s Collections chooser, press **Add to Liked**. On a discussion or post, press **Like**.
+A new Like uses the displayed Like preference. Public Likes can appear on the profile when Collections
+are shown and the target is public. A filled heart shows the saved audience. Press it again to remove
+the Like. To edit its audience, open **Record visibility → Liked** and choose the record’s Public or
+Private button. Right-click, hold or press Shift+F10 on the original heart for the same choices there.
+If confirmation is lost, refresh the record before deciding whether to retry.
 
 Editing a curated Collection's visibility belongs to its Collection editor. Changing an individual record
 does not edit the Collection, its publication or its membership rules.

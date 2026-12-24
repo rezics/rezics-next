@@ -1,9 +1,9 @@
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { QueryClientContext } from '@tanstack/react-query';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { ChevronDown, Globe, HeartIcon, LockKeyhole } from 'lucide-react';
+import { CircleHelp, Globe, HeartIcon, LoaderCircle, LockKeyhole } from 'lucide-react';
 import {
   type ReactNode,
   useContext,
@@ -14,14 +14,14 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { audienceLabel, useRecordDefault, type RecordAudience } from '../library/record-audience';
+import { audienceLabel, useLikeDefault, type RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
 import { observeReactionSession } from './reaction-session';
 import { readLikes, writeLike, type LikePage, type LikeTarget } from './likes';
 
 type Props = {
   target: LikeTarget;
-  selected?: boolean;
+  record?: { audience: RecordAudience; title: string };
   count?: number;
   current?: () => boolean;
   onChange?: () => void;
@@ -35,7 +35,7 @@ export function LikeAction(props: Props) {
   const session = source.read();
   if (!source.healthy() || session?.state !== 'signed-in' || !session.subject || !session.csrfToken) return null;
   return (
-    <LikePopover
+    <LikeControl
       {...props}
       key={JSON.stringify([revision, session.subject, props.target.kind, props.target.id])}
       subject={session.subject}
@@ -59,19 +59,36 @@ function readAudience(page: LikePage, target: LikeTarget) {
   return row?.audience ?? null;
 }
 
-function LikePopover({
+function LikeControl({
   target,
   subject,
   csrfToken,
   current,
   onChange,
-  selected,
+  record,
   count,
   collectionPanel,
 }: Props & { subject: string; csrfToken: string; current: () => boolean }) {
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const managedAudience = record?.audience;
   const trigger = useRef<HTMLButtonElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const button = trigger.current;
+    if (collectionPanel || managedAudience || !button) return;
+    // Long discussions should only request owner records near the viewport.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '240px' },
+    );
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [collectionPanel, managedAudience]);
+  const [editing, setEditing] = useState(false);
   const finishEditing = () => {
     setEditing(false);
     const button = trigger.current;
@@ -88,29 +105,23 @@ function LikePopover({
   const [reload, setReload] = useState(0);
   const writing = useRef(false);
   const pending = useRef<{ audience: RecordAudience | null; key: string } | null>(null);
-  const active = saved === undefined ? selected : saved !== null;
-  const label = active ? m.library_dynamic_liked() : m.reaction_like();
-  const preference = useRecordDefault('like');
-  function toggle(next: boolean) {
-    if (writing.current || !current()) return;
-    if (next) {
+  const preference = useLikeDefault();
+  const audience = saved === null ? preference : saved;
+  const ready = !!audience && !busy;
+  const disabled = editing || (managedAudience ? busy : !ready);
+  function edit() {
+    if (busy || !current() || (!managedAudience && !ready)) return;
+    if (managedAudience) {
       setSaved(undefined);
       setFailure(undefined);
     }
-    setOpen(next);
+    setEditing(true);
   }
-  const secondary = useSecondaryAction(
-    () => {
-      if (!current() || writing.current) return;
-      if (collectionPanel) {
-        if (saved !== undefined) setEditing(true);
-      } else if (!open) toggle(true);
-    },
-    busy || (!!collectionPanel && saved === undefined),
-  );
+  const secondary = useSecondaryAction(edit, disabled);
+  const shouldRead = managedAudience ? editing : visible;
   const recovered = useEffectEvent(() => onChange?.());
   useEffect(() => {
-    if (!open || writing.current) return;
+    if (!shouldRead || writing.current) return;
     const controller = new AbortController();
     setSaved(undefined);
     setFailure(undefined);
@@ -130,7 +141,7 @@ function LikePopover({
     }
     void load();
     return () => controller.abort();
-  }, [open, subject, target.id, target.kind, reload]);
+  }, [shouldRead, subject, target.id, target.kind, reload]);
 
   async function change(audience: RecordAudience | null) {
     if (writing.current || !current() || saved === undefined || saved === audience) return;
@@ -147,14 +158,14 @@ function LikePopover({
       const actual = readAudience(page, target);
       pending.current = null;
       setSaved(actual);
-      if (!collectionPanel) setOpen(actual !== audience);
-      else if (actual === audience) finishEditing();
+      if (actual === audience) finishEditing();
       setFailure(actual !== audience ? 'mismatch' : undefined);
       onChange?.();
     } catch {
       if (current()) {
         // A lost acknowledgement can still have changed the audience. Require a fresh read before editing.
         setSaved(undefined);
+        if (!managedAudience) finishEditing();
         setFailure('uncertain');
       }
     } finally {
@@ -163,91 +174,112 @@ function LikePopover({
     }
   }
 
-  const cancel = collectionPanel ? finishEditing : () => setOpen(false);
-  const editor = (
-    <>
-      {saved !== undefined ? (
-        <LikeEditor
-          key={saved ?? 'new'}
-          saved={saved}
-          busy={busy}
-          change={change}
-          preference={preference}
-          cancel={cancel}
-        />
-      ) : failure ? (
+  const recovery =
+    failure === 'mismatch' ? (
+      <p role="alert">{m.reaction_unavailable()}</p>
+    ) : failure ? (
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <p role="alert">{failure === 'uncertain' ? m.like_unconfirmed() : m.subject_reaction_recovery_failure()}</p>
+        <Button
+          type="button"
+          variant="outline"
+          ref={(button) => {
+            if (button && document.activeElement === document.body) button.focus();
+          }}
+          onClick={() => {
+            if (!editing) trigger.current?.focus();
+            setReload((n) => n + 1);
+          }}
+        >
+          {m.library_progress_index_refresh()}
+        </Button>
+      </div>
+    ) : null;
+  const editor =
+    saved !== undefined ? (
+      <LikeEditor
+        key={saved ?? 'new'}
+        saved={saved}
+        busy={busy}
+        change={change}
+        preference={audience ?? 'private'}
+        cancel={finishEditing}
+      />
+    ) : !failure ? (
+      <span role="status">{m.candidate_loading()}</span>
+    ) : null;
+  const display = managedAudience ?? audience;
+  const note = display === 'public' ? m.like_public_note() : m.like_private_note();
+  const description = saved && !record ? m.like_remove() : note;
+  const label =
+    saved || (collectionPanel && !display)
+      ? m.library_dynamic_liked()
+      : collectionPanel
+        ? m.like_add_to_liked()
+        : m.reaction_like();
+  const control = (
+    <Button
+      type="button"
+      variant={managedAudience ? 'outline' : 'ghost'}
+      ref={trigger}
+      {...secondary}
+      aria-keyshortcuts="Shift+F10"
+      className={
+        collectionPanel
+          ? 'h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal'
+          : 'ui-control-sm h-auto min-h-11 max-w-full flex-wrap gap-1.5 whitespace-normal'
+      }
+      aria-pressed={managedAudience || saved === undefined ? undefined : !!saved}
+      aria-busy={busy || (!display && !failure) || undefined}
+      aria-disabled={disabled}
+      aria-description={display ? description : undefined}
+      title={display ? description : undefined}
+      onClick={() => {
+        if (editing) return;
+        if (managedAudience) edit();
+        else if (ready) void change(saved ? null : audience);
+      }}
+    >
+      {!managedAudience && (
         <>
-          <p role="alert">{failure === 'uncertain' ? m.like_unconfirmed() : m.subject_reaction_recovery_failure()}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              ref={(button) => {
-                if (button && document.activeElement === document.body) button.focus();
-              }}
-              onClick={() => {
-                setEditing(false);
-                trigger.current?.focus();
-                setReload((n) => n + 1);
-              }}
-            >
-              {m.library_progress_index_refresh()}
-            </Button>
-            {!collectionPanel && (
-              <Button type="button" variant="ghost" onClick={cancel}>
-                {m.action_cancel()}
-              </Button>
-            )}
-          </div>
+          {busy || (!display && !failure) ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : failure && saved === undefined ? (
+            <CircleHelp aria-hidden />
+          ) : (
+            <HeartIcon aria-hidden className={saved ? 'fill-current text-red-600 dark:text-red-400' : undefined} />
+          )}
+          <span className={collectionPanel ? 'min-w-0 flex-1 wrap-anywhere' : undefined}>{label}</span>
+          {count !== undefined && <span>{count}</span>}
         </>
-      ) : (
-        <span role="status">{m.candidate_loading()}</span>
       )}
-      {failure === 'mismatch' && <p role="alert">{m.reaction_unavailable()}</p>}
-    </>
+      {display && (
+        <span className="flex items-center gap-1 text-sm font-normal">
+          {display === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
+          {audienceLabel(display)}
+        </span>
+      )}
+    </Button>
   );
 
-  // Keep pending writes and their recovery key alive while the outer menu is dismissed.
-  if (collectionPanel) {
-    const expanded = editing && saved !== undefined;
+  // The owner survives dismissal of the collection chooser, including an unconfirmed write.
+  if (collectionPanel)
     return collectionPanel(
       <div
         data-subject-like
         className="grid min-w-0 gap-2 text-sm [&_button:not([role=radio])]:min-h-11"
         onKeyDown={(event) => {
-          if (expanded && event.key === 'Escape') {
+          if (editing && event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             if (!busy) finishEditing();
           }
         }}
       >
-        <Button
-          type="button"
-          variant="ghost"
-          ref={trigger}
-          {...secondary}
-          aria-keyshortcuts="Shift+F10"
-          className="h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal"
-          aria-expanded={expanded}
-          aria-busy={busy || undefined}
-          aria-disabled={busy || saved === undefined}
-          onClick={() => {
-            if (!busy && saved !== undefined) setEditing(!editing);
-          }}
-        >
-          <HeartIcon aria-hidden className={saved ? 'size-5 fill-current text-red-600 dark:text-red-400' : 'size-5'} />
-          <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
-          {saved && (
-            <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
-              {saved === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
-              {audienceLabel(saved)}
-            </span>
-          )}
-          {saved !== undefined && <ChevronDown aria-hidden className={expanded ? 'rotate-180' : undefined} />}
-        </Button>
-        {(expanded || saved === undefined) && editor}
-        {!expanded && failure === 'mismatch' && <p role="alert">{m.reaction_unavailable()}</p>}
+        {control}
+        {editing && editor}
+        {!editing && audience === 'public' && !saved && <p className="text-muted-foreground">{note}</p>}
+        {recovery}
       </div>,
       (next) => {
         setEditing(false);
@@ -255,36 +287,32 @@ function LikePopover({
           setSaved(undefined);
           setFailure(undefined);
         }
-        setOpen(next);
+        setVisible(next);
       },
-      expanded,
+      editing,
     );
-  }
-
   return (
-    <Popover open={open} onOpenChange={toggle}>
-      <PopoverTrigger
-        {...secondary}
-        aria-keyshortcuts="Shift+F10"
-        render={<Button type="button" className="ui-control-sm" size="sm" variant="ghost" />}
+    <>
+      {control}
+      {!editing && recovery}
+      <Dialog
+        open={editing}
+        onOpenChange={(next) => {
+          if (!next && !busy) setEditing(false);
+        }}
       >
-        <HeartIcon aria-hidden="true" className={active ? 'fill-current' : undefined} />
-        {label}
-        {count !== undefined && <span>{count}</span>}
-      </PopoverTrigger>
-      {open && (
-        <PopoverContent
-          align="start"
-          className="max-w-[calc(100vw-2rem)] max-h-[var(--available-height)] gap-3 overflow-y-auto wrap-anywhere"
-        >
-          <PopoverTitle>
-            {label}
-            {saved && <> · {audienceLabel(saved)}</>}
-          </PopoverTitle>
+        <DialogContent finalFocus={trigger} className="max-h-[90dvh] overflow-y-auto" showCloseButton={!busy}>
+          <DialogTitle className="pe-8 wrap-anywhere">{m.library_manage_likes()}</DialogTitle>
+          {record && (
+            <p dir="auto" className="wrap-anywhere">
+              {record.title}
+            </p>
+          )}
           {editor}
-        </PopoverContent>
-      )}
-    </Popover>
+          {editing && recovery}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -302,9 +330,17 @@ function LikeEditor({
   change: (audience: RecordAudience | null) => Promise<void>;
 }) {
   const [value, setChoice] = useState<RecordAudience>(saved ?? preference);
+  const group = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      group.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
     <>
       <RadioGroup
+        ref={group}
         className="gap-1"
         aria-label={m.library_record_visibility()}
         value={value}
