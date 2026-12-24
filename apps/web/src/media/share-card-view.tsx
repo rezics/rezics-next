@@ -108,6 +108,7 @@ function BookCard({
       lang={page.locale}
       style={{
         ...shareCardDimensions(format),
+        boxSizing: 'border-box',
         display: 'flex',
         flexDirection: poster ? 'column' : 'row',
         backgroundColor: '#f6f0e5',

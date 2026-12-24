@@ -24,9 +24,10 @@ function publicSubjectId(input: string, origin: string): string | undefined {
 export function saveLink(input: string, origin: string, locale: Locale) {
   const id = publicSubjectId(input, origin);
   if (!id) return;
-  const href = `${origin}/${locale}/subjects/${id}?slot=save`;
+  const path = `/${locale}/subjects/${id}?slot=save`;
+  const href = origin + path;
   const label = m.save_to_rezics_title({}, { locale });
   const text = label.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const html = `<a href="${href}" lang="${locale}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-  return { href, label, html };
+  return { path, href, label, html };
 }

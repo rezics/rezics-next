@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type RefObject, type ReactElement, type ReactNode } from 'react';
 import { DownloadIcon, ImageIcon, LinkIcon, Share2Icon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@rezics/ui/shadcn/dialog';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { bookPosterPng } from './book-poster';
 import { bookPosterSize } from './share-card';
@@ -14,6 +22,7 @@ export function BookShareDialog({
   ...props
 }: BookShareProps & { trigger: ReactElement | ((open: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -25,28 +34,42 @@ export function BookShareDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         {typeof trigger !== 'function' && <DialogTrigger render={trigger} />}
         <DialogContent
+          initialFocus={copyButton}
           {...(typeof trigger === 'function'
             ? {
                 finalFocus: () =>
                   menu.current?.querySelector<HTMLElement>('[data-slot="content-action-trigger"]') ?? null,
               }
             : {})}
-          className="max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-md"
+          className="max-h-[calc(100dvh-2rem)] gap-4 overflow-auto sm:max-w-md"
         >
-          <DialogHeader>
+          <DialogHeader className="min-w-0 gap-1 pe-7">
             <DialogTitle>{m.book_share_title()}</DialogTitle>
+            <DialogDescription className="text-lg font-semibold text-foreground wrap-anywhere">
+              {props.title}
+            </DialogDescription>
           </DialogHeader>
-          {open && <BookShareActions {...props} />}
+          {open && <BookShareActions copyButton={copyButton} {...props} />}
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-function BookShareActions({ href, poster, title }: BookShareProps) {
-  const [copy, setCopy] = useState<'idle' | 'copied' | 'manual'>('idle');
+function BookShareActions({
+  href,
+  poster,
+  title,
+  copyButton,
+}: BookShareProps & { copyButton: RefObject<HTMLButtonElement | null> }) {
+  const [copy, setCopy] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const [image, setImage] = useState<Poster>({ kind: 'idle' });
   const [shareFailed, setShareFailed] = useState(false);
+  const download = useRef<HTMLAnchorElement>(null);
+  const focusDownload = useRef(false);
+  useEffect(() => {
+    if (image.kind === 'ready' && focusDownload.current) download.current?.focus();
+  }, [image]);
   const request = useRef<AbortController | null>(null);
   const objectUrl = useRef<string | null>(null);
 
@@ -59,6 +82,8 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
   );
 
   async function copyLink() {
+    if (copy === 'pending') return;
+    setCopy('pending');
     try {
       await navigator.clipboard.writeText(href);
       setCopy('copied');
@@ -67,7 +92,7 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
     }
   }
 
-  async function createPoster() {
+  async function createPoster(trigger: HTMLElement) {
     if (!poster || request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -82,6 +107,7 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
       const file = new File([blob], `${name || 'REZICS'} – REZICS.png`, { type: 'image/png' });
       const url = URL.createObjectURL(file);
       objectUrl.current = url;
+      focusDownload.current = trigger === document.activeElement;
       setImage({ kind: 'ready', url, file });
     } catch {
       if (!controller.signal.aborted) setImage({ kind: 'failed' });
@@ -100,23 +126,45 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
+      <Textarea
+        aria-label={m.book_share_link()}
+        value={href}
+        spellCheck={false}
+        dir="ltr"
+        readOnly
+        onFocus={(event) => event.currentTarget.select()}
+        onClick={(event) => event.currentTarget.select()}
+        className="max-h-[calc(5lh+1.5rem+2px)] text-sm wrap-anywhere"
+      />
       {image.kind === 'ready' && (
         <img
           src={image.url}
           alt={title}
           {...bookPosterSize}
-          className="mx-auto max-h-[54dvh] w-auto max-w-full rounded-sm object-contain"
+          className="mx-auto max-h-[42dvh] w-auto max-w-full rounded-sm object-contain"
         />
       )}
       <div className="flex flex-wrap gap-2">
-        <Button className="ui-control" type="button" variant="outline" onClick={() => void copyLink()}>
+        <Button
+          className="ui-control"
+          ref={copyButton}
+          variant={image.kind === 'ready' ? 'outline' : 'default'}
+          type="button"
+          aria-disabled={copy === 'pending'}
+          aria-busy={copy === 'pending'}
+          onClick={() => void copyLink()}
+        >
           <LinkIcon data-icon="inline-start" />
           {m.book_share_copy()}
         </Button>
         {image.kind === 'ready' ? (
           <>
-            <Button className="ui-control" render={<a href={image.url} download={image.file.name} />} nativeButton={false}>
+            <Button
+              className="ui-control"
+              render={<a ref={download} href={image.url} download={image.file.name} />}
+              nativeButton={false}
+            >
               <DownloadIcon data-icon="inline-start" />
               {m.book_share_save()}
             </Button>
@@ -128,26 +176,22 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
             )}
           </>
         ) : poster ? (
-          <Button className="ui-control" type="button" disabled={image.kind === 'loading'} onClick={() => void createPoster()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            aria-disabled={image.kind === 'loading'}
+            aria-busy={image.kind === 'loading'}
+            onClick={(event) => void createPoster(event.currentTarget)}
+          >
             <ImageIcon data-icon="inline-start" />
             {image.kind === 'loading' ? m.book_share_pending() : m.book_share_create()}
           </Button>
         ) : null}
       </div>
-      {copy === 'copied' && (
-        <p role="status" className="text-muted-foreground">
-          {m.book_share_copied()}
-        </p>
-      )}
-      {copy === 'manual' && (
-        <input
-          aria-label={m.book_share_link()}
-          value={href}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-          className="w-full rounded-md border bg-background px-2 py-1.5"
-        />
-      )}
+      <p role="status" className="text-sm text-muted-foreground empty:sr-only">
+        {copy === 'copied' ? m.book_share_copied() : copy === 'manual' ? m.rwtaglink_manual() : null}
+      </p>
       {image.kind === 'failed' && (
         <p role="status" className="text-muted-foreground">
           {m.book_share_unavailable()}
