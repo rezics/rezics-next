@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -27,8 +28,7 @@ import {
 import { reuseIsStale } from './reference-reuse';
 import { ConceptStatementSummary } from './concept-create-review';
 
-const actionClass =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const actionClass = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const selectClass =
   'w-fit min-w-0 max-w-full [&>select]:max-w-full [@media(max-width:639px)_and_(pointer:coarse)]:w-full';
 
@@ -90,43 +90,44 @@ export function ConceptCreateFields({
   if (!type) return null;
   return (
     <section id={id} className="min-w-0 max-w-full space-y-5 py-3 [overflow-wrap:anywhere] sm:py-4">
-      <ContentItemHeading level={2} className="font-sans text-lg font-semibold">
-        {m.concept_create_facts({}, o)}
-      </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">
-        {grain === 'scheme' ? m.concept_create_scheme_optional({}, o) : m.concept_create_optional({}, o)}
-      </p>
+      <NativeDisclosure label={m.concept_create_facts({}, o)} className="text-sm text-muted-foreground">
+        <p className="py-2">
+          {grain === 'scheme' ? m.concept_create_scheme_optional({}, o) : m.concept_create_optional({}, o)}
+        </p>
+      </NativeDisclosure>
       {!typeAdmitted && (
         <p role="status" className="text-sm">
           {m.concept_create_type_unavailable({}, o)}
         </p>
       )}
       {typeAdmitted && admitted.length > 0 && (
-        <InitialFieldChoice
-          groups={[{ properties: admitted }]}
-          release={release}
-          occupied={facts.map((row) => row.statement.property.id)}
-          locale={locale}
-          disabled={disabled || !canEdit()}
-          addLabel={m.concept_create_add_fact({}, o)}
-          fieldClassName="min-w-0 max-w-full"
-          labelClassName="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-          selectClassName={selectClass}
-          buttonClassName={actionClass}
-          add={(property) => {
-            if (!editable() || !canAddConceptFact(rowsRef.current.facts, property, release)) return false;
-            const key = crypto.randomUUID();
-            publish([...rowsRef.current.facts, { key, statement: emptyCreationStatement(property, release) }]);
-            return {
-              targetId: conceptCreateHolder(key),
-              current: () =>
-                addition.current.type === type &&
-                addition.current.release === release &&
-                addition.current.editable() &&
-                rowsRef.current.facts.some((row) => row.key === key),
-            };
-          }}
-        />
+        <div className="flex flex-wrap items-end gap-2">
+          <InitialFieldChoice
+            groups={[{ properties: admitted }]}
+            release={release}
+            occupied={facts.map((row) => row.statement.property.id)}
+            locale={locale}
+            disabled={disabled || !canEdit()}
+            addLabel={m.concept_create_add_fact({}, o)}
+            fieldClassName="min-w-0 max-w-full grow basis-48"
+            labelClassName="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
+            selectClassName={selectClass}
+            buttonClassName={actionClass}
+            add={(property) => {
+              if (!editable() || !canAddConceptFact(rowsRef.current.facts, property, release)) return false;
+              const key = crypto.randomUUID();
+              publish([...rowsRef.current.facts, { key, statement: emptyCreationStatement(property, release) }]);
+              return {
+                targetId: conceptCreateHolder(key),
+                current: () =>
+                  addition.current.type === type &&
+                  addition.current.release === release &&
+                  addition.current.editable() &&
+                  rowsRef.current.facts.some((row) => row.key === key),
+              };
+            }}
+          />
+        </div>
       )}
       {typeAdmitted && admitted.length === 0 && <p role="status">{m.concept_create_no_fields({}, o)}</p>}
       {facts.map((row) => {

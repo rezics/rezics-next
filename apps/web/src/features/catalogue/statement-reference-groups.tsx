@@ -12,6 +12,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
   value,
   identity,
   emptyGroup,
+  showPropertyIds = true,
 }: {
   references: readonly { parts: readonly T[] }[];
   locale: string;
@@ -19,6 +20,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
   value: (part: T) => ReactNode;
   identity?: (index: number) => GroupIdentity;
   emptyGroup?: string;
+  showPropertyIds?: boolean;
 }) {
   const scope = useId();
   if (!references.length) return null;
@@ -63,9 +65,11 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                           >
                             {display.text}:{' '}
                           </span>
-                          <code dir="ltr" className="col-start-1 row-start-2 text-xs text-muted-foreground">
-                            {id}
-                          </code>
+                          {showPropertyIds && (
+                            <code dir="ltr" className="col-start-1 row-start-2 text-xs text-muted-foreground">
+                              {id}
+                            </code>
+                          )}
                         </>
                       ) : (
                         <code id={term} role="term" dir="ltr" className="font-medium">

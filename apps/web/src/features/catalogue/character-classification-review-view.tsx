@@ -1,3 +1,5 @@
+import { ClassificationId } from './classification-identity';
+import { Pencil, RefreshCw } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -15,7 +17,7 @@ import {
 import { ReferenceReusePanel } from './reference-reuse-view';
 import { FactsResultBoard } from './subject-facts-review';
 import { StatementSummary } from './statement-summary';
-import { classificationStatementInput } from './classification-create-return';
+import { classificationStatementInput, classificationTargetUnchosen } from './classification-create-return';
 import {
   factChanged,
   factHolder,
@@ -39,8 +41,7 @@ import {
   type RemovedHolderDiagnostic,
 } from './character-classification-review';
 
-const wrap =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const wrap = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** The same display name can identify two different properties in one correction. */
 export function classificationFieldLabels(read: FactsCurrent, fields: string[], locale: string) {
@@ -59,11 +60,29 @@ export function classificationFieldLabels(read: FactsCurrent, fields: string[], 
 }
 
 function targetKey({ value }: Pick<FactDraft['statement'], 'value'>) {
-  return value.type === 'value' && typeof value.content === 'string' && value.content ? (
-    <code dir="ltr" className="block break-all text-xs text-muted-foreground">
-      {value.content}
-    </code>
-  ) : null;
+  return value.type === 'value' && typeof value.content === 'string' ? value.content : '';
+}
+
+function ClassificationValue({
+  statement,
+  read,
+  locale,
+  peers,
+}: {
+  statement: Pick<FactDraft['statement'], 'value' | 'property'>;
+  read: FactsCurrent;
+  locale: string;
+  peers: string[];
+}) {
+  const id = targetKey(statement);
+  return (
+    <div className="min-w-0">
+      <div className="text-xl font-semibold leading-snug tracking-tight">
+        <PartValue part={statement} read={read} locale={locale} />
+      </div>
+      {id && <ClassificationId id={id} peers={peers} locale={locale} />}
+    </div>
+  );
 }
 
 function reuseReasonText(reason: NonNullable<ReturnType<typeof classificationReuseReason>>, locale: string) {
@@ -93,12 +112,14 @@ export function ClassificationSelectedValues({
   locale,
   except,
   compare = false,
+  peers = Object.keys(read.public.related),
 }: {
   property: string;
   read: FactsCurrent;
   locale: string;
   except?: string;
   compare?: boolean;
+  peers?: string[];
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
@@ -110,7 +131,9 @@ export function ClassificationSelectedValues({
         const target = selectedClassificationTarget(statement, read.public.related, locale);
         return (
           <li key={statement.id} data-classification-selected={statement.id} className="min-w-0 space-y-1 text-sm">
-            <p className="font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+            {selected.length > 1 && (
+              <p className="text-muted-foreground">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+            )}
             {target.state === 'hidden' ? (
               <p className="text-muted-foreground">{m.classification_selected_hidden({ id: target.id }, o)}</p>
             ) : compare ? (
@@ -118,16 +141,10 @@ export function ClassificationSelectedValues({
                 statement={{ ...classificationStatementInput(statement), rank: statement.rank }}
                 read={read}
                 locale={locale}
-                notice={targetKey(statement)}
+                primary={<ClassificationValue statement={statement} read={read} locale={locale} peers={peers} />}
               />
             ) : (
-              <>
-                <p>
-                  <span lang={target.lang}>{target.label || m.subject_value_unlabelled({}, o)}</span>
-                  {target.id ? ` · ${target.id}` : ''}
-                </p>
-                <PartValue part={statement} read={read} locale={locale} />
-              </>
+              <ClassificationValue statement={statement} read={read} locale={locale} peers={peers} />
             )}
           </li>
         );
@@ -161,6 +178,10 @@ export function ClassificationChangedSet({
 }) {
   const o = { locale: locale as never };
   const prefix = useId();
+  const peers = [
+    ...Object.keys(read.public.related),
+    ...items.flatMap((item) => [targetKey(item.statement), item.baseline ? targetKey(item.baseline) : '']),
+  ];
   return (
     <section
       data-classification-review
@@ -193,11 +214,35 @@ export function ClassificationChangedSet({
           const siblings = !readFailed && draft ? retainedClassificationSiblings(read, draft) : [];
           return (
             <li key={item.holder} data-classification-change={item.property}>
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
-                <ContentItemHeading level={3} id={heading} className="text-base font-semibold">
-                  <bdi lang={name.lang}>{labels.get(item.property) ?? (name.text || item.property)}</bdi>
-                </ContentItemHeading>
-                {baseline === 'absent' && <p className="text-sm">{m.classification_baseline_absent({}, o)}</p>}
+              <ContentItemFrame as="div" className="@container min-w-0 space-y-3 border-t border-border py-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                  <ContentItemHeading level={3} id={heading} className="text-base font-semibold first-letter:uppercase">
+                    <bdi lang={name.lang}>{labels.get(item.property) ?? (name.text || item.property)}</bdi>
+                  </ContentItemHeading>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={wrap}
+                      aria-describedby={heading}
+                      onClick={() => onJump(item.holder)}
+                    >
+                      <Pencil aria-hidden />
+                      {m.facts_review_open_field({}, o)}
+                    </Button>
+                    {openChoice && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={wrap}
+                        aria-describedby={heading}
+                        onClick={openChoice}
+                      >
+                        {m.rwclassfocus_choice({}, o)}
+                      </Button>
+                    )}
+                  </div>
+                </div>
                 {baseline === 'withdrawn' && <p className="text-sm">{m.classification_baseline_withdrawn({}, o)}</p>}
                 {(revised || baseline === 'withdrawn') && item.baseline && (
                   <div className="space-y-1 text-sm">
@@ -207,12 +252,14 @@ export function ClassificationChangedSet({
                         statement={item.baseline}
                         read={read}
                         locale={locale}
-                        notice={targetKey(item.baseline)}
+                        primary={
+                          <ClassificationValue statement={item.baseline} read={read} locale={locale} peers={peers} />
+                        }
                       />
                     </NativeDisclosure>
                   </div>
                 )}
-                <div className={readFailed ? 'min-w-0' : 'grid min-w-0 gap-4 md:grid-cols-2 md:gap-6'}>
+                <div className={readFailed ? 'min-w-0' : 'grid min-w-0 gap-4 @min-[22rem]:grid-cols-2 @md:gap-6'}>
                   {!readFailed && (
                     <section className="min-w-0 space-y-2" aria-label={m.facts_review_current({}, o)}>
                       <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
@@ -221,10 +268,18 @@ export function ClassificationChangedSet({
                           statement={{ ...current, rank: source.rank }}
                           read={read}
                           locale={locale}
-                          notice={targetKey(current)}
+                          primary={
+                            <ClassificationValue statement={current} read={read} locale={locale} peers={peers} />
+                          }
                         />
                       ) : (
-                        <ClassificationSelectedValues compare property={item.property} read={read} locale={locale} />
+                        <ClassificationSelectedValues
+                          compare
+                          peers={peers}
+                          property={item.property}
+                          read={read}
+                          locale={locale}
+                        />
                       )}
                       {!source && !!siblings.length && (
                         <p className="text-sm text-muted-foreground">{m.classification_siblings_retained({}, o)}</p>
@@ -241,40 +296,23 @@ export function ClassificationChangedSet({
                       )}
                     </section>
                   )}
-                  <section
-                    className="min-w-0 space-y-2 border-s-2 border-primary ps-4"
-                    aria-label={m.facts_review_proposed({}, o)}
-                  >
-                    <h4 className="text-sm font-semibold">{m.facts_review_proposed({}, o)}</h4>
+                  <section className="min-w-0 space-y-2" aria-label={m.facts_review_proposed({}, o)}>
+                    <h4 className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+                      {m.facts_review_proposed({}, o)}
+                    </h4>
                     <StatementSummary
                       statement={item.statement}
                       read={read}
                       locale={locale}
-                      notice={targetKey(item.statement)}
+                      primary={
+                        classificationTargetUnchosen(item.statement) ? (
+                          <p className="text-sm font-medium">{m.classification_missing_value({}, o)}</p>
+                        ) : (
+                          <ClassificationValue statement={item.statement} read={read} locale={locale} peers={peers} />
+                        )
+                      }
                     />
                   </section>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={wrap}
-                    aria-describedby={heading}
-                    onClick={() => onJump(item.holder)}
-                  >
-                    {m.facts_review_open_field({}, o)}
-                  </Button>
-                  {openChoice && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={wrap}
-                      aria-describedby={heading}
-                      onClick={openChoice}
-                    >
-                      {m.rwclassfocus_choice({}, o)}
-                    </Button>
-                  )}
                 </div>
               </ContentItemFrame>
             </li>
@@ -425,12 +463,17 @@ export function ClassificationReviewWorkspace({
       )}
       <FactsResultBoard drafts={drafts} read={read} locale={locale} />
       <RemovedClassificationDiagnostics items={orphans} drafts={drafts} locale={locale} onFocus={onJump} />
-      <section className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5">
-        <ContentItemHeading level={2} className="text-lg font-semibold">
-          {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
-        </ContentItemHeading>
-        <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
-        <p className="text-sm text-muted-foreground">{m.classification_review_native({}, o)}</p>
+      <section className="min-w-0 space-y-3 border-t pt-4">
+        {!!changed.length && (
+          <>
+            <ContentItemHeading level={2} className="text-lg font-semibold">
+              {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
+            </ContentItemHeading>
+            {changedReview.status === 'closed' && (
+              <p className="text-sm text-muted-foreground">{m.facts_review_independent({}, o)}</p>
+            )}
+          </>
+        )}
         {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
         {proposalBlocked && (
           <p role="status">
@@ -443,6 +486,7 @@ export function ClassificationReviewWorkspace({
             type="button"
             variant="outline"
             className={wrap}
+            hidden={!changed.length}
             disabled={busy || !changed.length}
             onClick={onReview}
           >
@@ -451,12 +495,14 @@ export function ClassificationReviewWorkspace({
           <Button
             type="button"
             className={wrap}
+            hidden={!changed.length && !drafts.some((draft) => draft.command)}
             disabled={busy || !!proposalBlocked || !confirmable}
             onClick={onConfirm}
           >
             {m.facts_submit({}, o)}
           </Button>
-          <Button type="button" variant="outline" className={wrap} disabled={busy} onClick={onReadCurrent}>
+          <Button type="button" variant="ghost" className={wrap} disabled={busy} onClick={onReadCurrent}>
+            <RefreshCw aria-hidden />
             {m.classification_read_current({}, o)}
           </Button>
         </div>

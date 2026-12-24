@@ -117,7 +117,7 @@ export function InitialFieldChoice({
             className={selectClassName}
             aria-describedby={explanation ? `${selectId}-withdrawn` : undefined}
           >
-            <SelectValue />
+            <SelectValue placeholder={m.correction_choose({}, o)} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>

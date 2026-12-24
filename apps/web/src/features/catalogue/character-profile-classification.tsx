@@ -1,3 +1,7 @@
+import { Check, LockKeyhole, Plus, Tag, Pencil, Trash2 } from 'lucide-react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ClassificationId } from './classification-identity';
+import { DefinitionGuideLink } from './definition-guide-view';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -59,6 +63,7 @@ import {
 import {
   bindClassificationReview,
   classificationCandidateSlot,
+  selectedClassificationTarget,
   classificationAdmitted,
   classificationChanges,
   classificationConfirmable,
@@ -91,6 +96,7 @@ export function classificationFields(
 const actionClassName = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type CharacterClassificationProps = {
+  onPick?: (item: EntityPickerSubject) => void;
   onHold?: (property: string, holding: boolean) => void;
   property: string;
   read: FactsCurrent;
@@ -108,6 +114,7 @@ export type CharacterClassificationProps = {
   focusReference?: { index: number; nonce: number } | undefined;
   onReadCurrent?: () => void;
   handoffToken?: string;
+  openCreate?: (href: string) => void;
   handoffReader?: string;
   handoffReaderLive?: () => boolean;
   missingCreate?: {
@@ -162,6 +169,7 @@ function CharacterClassificationSetLive({
   transport,
   review,
   handoffToken,
+  openCreate,
   handoffReader = '',
   handoffReaderLive = () => false,
 }: Omit<CharacterClassificationProps, 'property' | 'onHold' | 'draft' | 'onDraft' | 'missingCreate'> & {
@@ -190,11 +198,12 @@ function CharacterClassificationSetLive({
   reviewLive.current = review;
   const draftsLive = useRef(drafts);
   draftsLive.current = drafts;
-  const [chosen, setChosen] = useState<CreatedClassificationIdentity>();
+  const [choices, setChoices] = useState<Record<string, { id: string; label: string; type: string }>>({});
   const [offered, setOffered] = useState<CreatedClassificationIdentity>();
   const [offeredHolder, setOfferedHolder] = useState<string>();
   const [offeredProperty, setOfferedProperty] = useState<string>();
   const claimed = useRef(false);
+  const cancelledHolder = useRef<string | undefined>(undefined);
   const returning = useRef(false);
   const subjectId = read.public.subject.id;
   const subjectRef = useRef(subjectId);
@@ -208,7 +217,7 @@ function CharacterClassificationSetLive({
     setOverlay(null);
     setOperation(null);
     running.current = false;
-    setChosen(undefined);
+    setChoices({});
     setOffered(undefined);
     setOfferedHolder(undefined);
     setOfferedProperty(undefined);
@@ -233,11 +242,25 @@ function CharacterClassificationSetLive({
       setOffered(claimedHandoff.identity);
       setOfferedHolder(claimedHandoff.holder);
       setOfferedProperty(claimedHandoff.propertyId);
-    }
+    } else cancelledHolder.current = claimedHandoff.holder;
     return () => {
       if (!returning.current) discardClassificationCreateHandoff(handoffToken);
     };
   }, [handoffToken, handoffReader, handoffReaderLive, lifetime, subjectId]);
+  useLayoutEffect(() => {
+    if (!cancelledHolder.current) return;
+    const region = surface.current;
+    const holder = cancelledHolder.current;
+    cancelledHolder.current = undefined;
+    if (!region || !lifetime.active() || region.ownerDocument.activeElement !== region.ownerDocument.body) return;
+    const heading = [...region.querySelectorAll<HTMLElement>('[data-fact-holder]')].find(
+      (node) => node.dataset.factHolder === holder,
+    );
+    heading
+      ?.closest('[data-classification-property]')
+      ?.querySelector<HTMLInputElement>('input[role="combobox"]:not(:disabled)')
+      ?.focus();
+  }, [drafts, lifetime]);
   const current: FactsCurrent = overlay && overlay.ok ? overlay : read;
   const readFailed = overlay != null && !overlay.ok;
   const proposal = requireProfileAdvice ? correctionProposalAvailability(current.actions) : 'allowed';
@@ -285,13 +308,15 @@ function CharacterClassificationSetLive({
     if (!lifetime.active()) return;
     const original = drafts.find((draft) => draft.property === property);
     if (
-      original &&
-      chosen &&
-      original.statement.value.type === 'value' &&
-      original.statement.value.content === chosen.id &&
-      (next?.statement.value.type !== 'value' || next.statement.value.content !== chosen.id)
-    )
-      setChosen(undefined);
+      choices[property] &&
+      (next?.statement.value.type !== 'value' || next.statement.value.content !== choices[property].id)
+    ) {
+      setChoices((previous) => {
+        const updated = { ...previous };
+        delete updated[property];
+        return updated;
+      });
+    }
     if (original && next === undefined) setOrphans((items) => retainOrphanedClassificationDiagnostic(original, items));
     setDrafts((previous) =>
       next
@@ -409,7 +434,9 @@ function CharacterClassificationSetLive({
     });
     if (!created) return;
     returning.current = true;
-    window.location.assign(classificationCreateHref(locale, created.token));
+    const href = classificationCreateHref(locale, created.token);
+    if (openCreate) openCreate(href);
+    else window.location.assign(href);
   }
   function chooseCreated(property: string, draft: FactDraft) {
     if (!lifetime.active() || !offered || offeredHolder !== factHolder(draft) || offeredProperty !== property) return;
@@ -419,11 +446,12 @@ function CharacterClassificationSetLive({
       current.public.subject.id !== subjectId
     )
       return;
-    setChosen(offered);
+
     assign(property, {
       ...draft,
       statement: { ...draft.statement, value: { type: 'value', content: offered.id } },
     });
+    setChoices((previous) => ({ ...previous, [property]: offered }));
     setOffered(undefined);
     setOfferedHolder(undefined);
     setOfferedProperty(undefined);
@@ -438,23 +466,29 @@ function CharacterClassificationSetLive({
   }
   if (!visible) return null;
   const labels = classificationFieldLabels(current, fields, locale);
-  // A newly created target is absent from the source reading. Use its returned name only
-  // while displaying a draft that still points to it. Admission and commands use current.
-  const display =
-    chosen &&
-    !current.public.related[chosen.id] &&
-    drafts.some(({ statement }) => statement.value.type === 'value' && statement.value.content === chosen.id)
-      ? {
-          ...current,
-          public: {
-            ...current.public,
-            related: {
-              ...current.public.related,
-              [chosen.id]: { type: chosen.type, labels: { [locale]: chosen.label } },
-            },
+  // A draft may refer to a new or searched subject outside this reading.
+  // Only its presentation uses the chosen label. Admission and commands use current.
+  const additions = drafts.flatMap((draft) => {
+    const choice = choices[draft.property];
+    const value = draft.statement.value;
+    return choice && value.type === 'value' && value.content === choice.id && !current.public.related[choice.id]
+      ? [choice]
+      : [];
+  });
+  const display = additions.length
+    ? {
+        ...current,
+        public: {
+          ...current.public,
+          related: {
+            ...current.public.related,
+            ...Object.fromEntries(
+              additions.map((choice) => [choice.id, { type: choice.type, labels: { [locale]: choice.label } }]),
+            ),
           },
-        }
-      : current;
+        },
+      }
+    : current;
   return (
     <div ref={surface} className="min-w-0 space-y-4">
       {fields.map((property) => {
@@ -470,6 +504,12 @@ function CharacterClassificationSetLive({
             review={boundReview}
             draft={draft}
             onDraft={(next) => assign(property, next)}
+            onPick={(item) =>
+              setChoices((previous) => ({
+                ...previous,
+                [property]: { id: item.id, label: item.title, type: item.types[0]! },
+              }))
+            }
             parentBusy={busy}
             reviewChangedSet
             distinguishProperty={labels.has(property)}
@@ -607,6 +647,7 @@ function CharacterClassificationLive({
   transport,
   review,
   onHold,
+  onPick,
   draft: controlledDraft,
   onDraft,
   parentBusy = false,
@@ -637,7 +678,12 @@ function CharacterClassificationLive({
   const latestRead = useRef(read);
   latestRead.current = read;
   const [source, setSource] = useState(selected.length === 1 ? selected[0]!.id : '');
-  const sourceChoice = selected.some((statement) => statement.id === source) ? source : '';
+  const selectedIndex = selected.findIndex((statement) => statement.id === source);
+  const sourceChoice = selectedIndex >= 0 ? source : '';
+  const sourceName =
+    selectedIndex >= 0
+      ? selectedClassificationTarget(selected[selectedIndex]!, read.public.related, locale)
+      : undefined;
   useLayoutEffect(() => {
     if (source && !selected.some((statement) => statement.id === source)) setSource('');
   }, [selected, source]);
@@ -675,9 +721,12 @@ function CharacterClassificationLive({
   const chooser = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLFieldSetElement>(null);
   const offer = useRef<HTMLDivElement>(null);
-  function focusPicker() {
+  const returnToPicker = useRef(false);
+  useLayoutEffect(() => {
+    if (!returnToPicker.current || missingCreate?.identity) return;
+    returnToPicker.current = false;
     editor.current?.querySelector<HTMLInputElement>('input[role="combobox"]:not(:disabled)')?.focus();
-  }
+  }, [missingCreate?.identity]);
   useLayoutEffect(() => {
     const node = offer.current;
     if (!missingCreate?.identity || !node || node.closest('[hidden], [inert]')) return;
@@ -720,7 +769,9 @@ function CharacterClassificationLive({
   useEffect(() => {
     if (draft || !returnFocus.current) return;
     returnFocus.current = false;
-    const control = chooser.current?.querySelector<HTMLElement>('select, button');
+    const control = chooser.current?.querySelector<HTMLElement>(
+      '[data-slot=select-trigger], [data-edit-classification]',
+    );
     control?.focus();
   }, [draft]);
   const unresolved = (value: FactDraft | undefined) =>
@@ -920,89 +971,118 @@ function CharacterClassificationLive({
   const value = draft?.statement.value;
   const target = value?.type === 'value' && typeof value.content === 'string' ? value.content : '';
   if (!visible || (!admitted && !holding)) return null;
+  const identity = missingCreate?.identity;
+  const peers = [...Object.keys(read.public.related), target, identity?.id ?? ''].filter(Boolean);
+  const sameName =
+    identity &&
+    selected.some((statement) => {
+      const entry = selectedClassificationTarget(statement, read.public.related, locale);
+      return entry.state === 'available' && entry.label === identity.label && entry.id !== identity.id;
+    });
   const fieldSubmit = !reviewChangedSet || !!draft?.command;
   return (
     <section className="min-w-0" data-classification-property={property}>
-      <ContentItemFrame as="div" className="min-w-0 space-y-4 rounded-xl bg-card p-4 [overflow-wrap:anywhere] sm:p-6">
-        <ContentItemHeading
-          level={3}
-          id={`${feedbackId}-property`}
-          className="min-w-0 text-lg font-semibold leading-snug"
-          lang={label.lang}
-          dir="auto"
-        >
-          {label.text || property}
-          {distinguishProperty && label.text && label.text !== property ? (
-            <code
-              dir="ltr"
-              className="ms-2 inline-block max-w-full break-all text-xs font-normal text-muted-foreground"
-            >
-              {property}
-            </code>
-          ) : null}
-        </ContentItemHeading>
-        {!draft && admitted ? (
-          <div ref={chooser} className="flex flex-wrap items-end gap-3">
-            {!!selected.length && (
-              <>
-                <ClassificationSelectedValues property={property} read={read} locale={locale} />
-                <Field className="min-w-0 flex-1 basis-full sm:basis-56">
-                  <FieldLabel htmlFor={selectedValueId} className="max-w-full flex-wrap whitespace-normal">
-                    {m.facts_choose_value({}, o)}
-                  </FieldLabel>
-                  <Select
-                    value={sourceChoice === '' ? null : sourceChoice}
-                    onValueChange={(nextSelectValue) => {
-                      if (usable()) setSource(nextSelectValue ?? '');
-                    }}
-                  >
-                    <SelectTrigger
-                      id={selectedValueId}
-                      className="w-full min-w-0 max-w-full [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring"
-                      aria-label={m.facts_choose_value({}, o)}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
-                        {selected.map((statement, index) => (
-                          <SelectItem key={statement.id} value={statement.id}>
-                            {m.facts_selected_value({ number: index + 1 }, o)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </>
-            )}
-            {!selected.length && <ClassificationSelectedValues property={property} read={read} locale={locale} />}
-            <Button
-              className={actionClassName}
-              variant="outline"
-              disabled={!!selected.length && !sourceChoice}
-              onClick={(event) => stage(sourceChoice || null, event)}
-            >
-              {m.facts_edit_field({}, o)}
-            </Button>
-            {definition?.multivalued && !!selected.length && (
-              <Button className={actionClassName} variant="outline" onClick={(event) => stage(null, event)}>
-                {m.facts_add_value({}, o)}
-              </Button>
-            )}
-          </div>
-        ) : draft ? (
-          <>
-            <ContentItemHeading
+      <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t py-4 [overflow-wrap:anywhere]">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <ContentItemHeading
+            level={3}
+            id={`${feedbackId}-property`}
+            className="min-w-0 text-lg font-semibold leading-snug first-letter:uppercase"
+            lang={label.lang}
+            dir="auto"
+          >
+            {label.text || property}
+            {distinguishProperty && label.text && label.text !== property ? (
+              <code
+                dir="ltr"
+                className="ms-2 inline-block max-w-full break-all text-xs font-normal text-muted-foreground"
+              >
+                {property}
+              </code>
+            ) : null}
+          </ContentItemHeading>
+          {draft && (
+            <div
               data-fact-holder={factHolder(draft)}
               aria-describedby={`${feedbackId}-property`}
               tabIndex={-1}
-              level={4}
-              className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex items-center gap-1.5 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
+              <LockKeyhole className="size-3.5" aria-hidden />
               {m.facts_private({}, o)}
-            </ContentItemHeading>
+            </div>
+          )}
+        </div>
+        {!draft && admitted ? (
+          <div ref={chooser} className="flex flex-wrap items-center justify-between gap-3">
+            {!!selected.length && (
+              <>
+                <ClassificationSelectedValues property={property} read={read} locale={locale} />
+                {(selected.length > 1 || !sourceChoice) && (
+                  <Field className="min-w-0 flex-1 basis-full sm:basis-56">
+                    <FieldLabel htmlFor={selectedValueId} className="max-w-full flex-wrap whitespace-normal">
+                      {m.facts_choose_value({}, o)}
+                    </FieldLabel>
+                    <Select
+                      value={sourceChoice === '' ? null : sourceChoice}
+                      onValueChange={(nextSelectValue) => {
+                        if (usable()) setSource(nextSelectValue ?? '');
+                      }}
+                    >
+                      <SelectTrigger
+                        id={selectedValueId}
+                        className="w-full min-w-0 max-w-full [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring"
+                        aria-label={m.facts_choose_value({}, o)}
+                      >
+                        <SelectValue>
+                          {sourceName
+                            ? [
+                                m.facts_selected_value({ number: selectedIndex + 1 }, o),
+                                sourceName.label,
+                                sourceName.state !== 'hidden' && shortenIdentifier(sourceName.id, peers),
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : m.correction_choose({}, o)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
+                          {selected.map((statement, index) => (
+                            <SelectItem key={statement.id} value={statement.id}>
+                              {m.facts_selected_value({ number: index + 1 }, o)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              </>
+            )}
+            {!selected.length && <ClassificationSelectedValues property={property} read={read} locale={locale} />}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className={actionClassName}
+                variant="outline"
+                data-edit-classification
+                disabled={!!selected.length && !sourceChoice}
+                onClick={(event) => stage(sourceChoice || null, event)}
+              >
+                <Pencil aria-hidden />
+                {m.facts_edit_field({}, o)}
+              </Button>
+              {definition?.multivalued && !!selected.length && (
+                <Button className={actionClassName} variant="outline" onClick={(event) => stage(null, event)}>
+                  <Plus aria-hidden />
+                  {m.facts_add_value({}, o)}
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : draft ? (
+          <>
             {!admitted && (
               <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-sm">
                 {JSON.stringify(draft.statement, null, 2)}
@@ -1019,6 +1099,8 @@ function CharacterClassificationLive({
                 >
                   <StatementFields
                     heading="h4"
+                    classification
+                    pendingChoice={!!missingCreate?.onChoose}
                     draft={draft.statement}
                     current={{ ...read, source: current ?? null }}
                     locale={locale}
@@ -1029,23 +1111,48 @@ function CharacterClassificationLive({
                     focusReference={focusReference}
                     valueControl={
                       <>
-                        {(missingCreate?.identity || missingCreate?.blocked) && (
+                        {identity && missingCreate && (
                           <div
+                            role="group"
+                            aria-label={identity.label}
+                            aria-describedby={`${feedbackId}-property`}
                             ref={offer}
                             tabIndex={-1}
-                            className="min-w-0 space-y-2 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 min-w-0 scroll-mt-24 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
-                            {missingCreate?.identity && (
-                              <p role="status" className="text-sm wrap-anywhere">
-                                {m.classification_create_created_identity(
-                                  { label: missingCreate.identity.label, type: missingCreate.identity.type },
-                                  o,
-                                )}{' '}
-                                <code className="block text-xs text-muted-foreground break-all">
-                                  {missingCreate.identity.id}
-                                </code>
-                              </p>
+                            {sameName && (
+                              <div className="w-full border-b pb-3">
+                                <p className="text-sm text-muted-foreground">{m.facts_review_current({}, o)}</p>
+                                <ClassificationSelectedValues
+                                  property={property}
+                                  read={read}
+                                  locale={locale}
+                                  peers={peers}
+                                />
+                              </div>
                             )}
+                            <div className="flex min-w-0 items-start gap-3">
+                              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">
+                                <Tag aria-hidden className="size-6" />
+                              </span>
+                              <div className="min-w-0">
+                                <p role="status" className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
+                                  {m.classification_created({}, o)}
+                                </p>
+                                <p className="text-3xl font-semibold tracking-tight">
+                                  <bdi>{identity.label}</bdi>
+                                </p>
+                                <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                                  {identity.type !== 'skos:Concept' && (
+                                    <span>
+                                      {pageText(read.release.types[identity.type]?.labels, locale).text ||
+                                        identity.type}
+                                    </span>
+                                  )}
+                                  <ClassificationId id={identity.id} peers={peers} locale={locale} />
+                                </div>
+                              </div>
+                            </div>
                             {missingCreate?.blocked === 'sealed' && (
                               <p role="status" className="text-sm wrap-anywhere">
                                 {m.classification_create_blocked_sealed({}, o)}
@@ -1061,16 +1168,17 @@ function CharacterClassificationLive({
                                 {m.classification_create_blocked_unadmitted({}, o)}
                               </p>
                             )}
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2 grow sm:grow-0 [&>button]:grow">
                               {missingCreate?.onChoose && (
                                 <Button
                                   className={actionClassName}
                                   type="button"
                                   onClick={() => {
+                                    returnToPicker.current = true;
                                     missingCreate.onChoose?.();
-                                    focusPicker();
                                   }}
                                 >
+                                  <Check aria-hidden />
                                   {m.classification_create_choose({}, o)}
                                 </Button>
                               )}
@@ -1080,8 +1188,8 @@ function CharacterClassificationLive({
                                   type="button"
                                   variant="outline"
                                   onClick={() => {
+                                    returnToPicker.current = true;
                                     missingCreate.onCancel?.();
-                                    focusPicker();
                                   }}
                                 >
                                   {m.classification_create_cancel_return({}, o)}
@@ -1090,55 +1198,85 @@ function CharacterClassificationLive({
                             </div>
                           </div>
                         )}
-                        <EntityPicker
-                          label={label.text}
-                          disabled={busy || factLocked(draft)}
-                          src={coverSrc}
-                          value={
-                            picked[0]?.id === target
-                              ? picked
-                              : target
-                                ? [
-                                    {
-                                      id: target,
-                                      title:
-                                        pageText(read.public.related[target]?.labels, locale).text ||
-                                        m.subject_value_unlabelled({}, o),
-                                      types: [],
-                                      typeLabel: '',
-                                      cover: null,
-                                    },
-                                  ]
-                                : []
-                          }
-                          search={async (text, signal) =>
-                            (await search(text, signal)).filter((entry) =>
-                              entry.types.some((type) =>
-                                definition?.targets?.some(
-                                  (base) => type === base || read.release.types[type]?.bases.includes(base),
-                                ),
-                              ),
-                            )
-                          }
-                          onValueChange={(items) => {
-                            if (
-                              change({
-                                ...draft.statement,
-                                value: { type: 'value', content: items[0]?.id ?? '' },
-                              })
-                            )
-                              setPicked(items);
-                          }}
-                        />
-                        {missingCreate?.onCreate && !missingCreate.identity && (
-                          <Button
-                            className={actionClassName}
-                            type="button"
-                            variant="outline"
-                            onClick={() => missingCreate.onCreate?.()}
-                          >
-                            {m.classification_create_missing({}, o)}
-                          </Button>
+                        {(!identity || !!missingCreate?.blocked) && (
+                          <>
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <EntityPicker
+                                className="min-w-0 grow basis-64"
+                                placeholder={m.classification_search({}, o)}
+                                label={label.text}
+                                disabled={busy || factLocked(draft)}
+                                src={coverSrc}
+                                value={
+                                  picked[0]?.id === target
+                                    ? picked
+                                    : target
+                                      ? [
+                                          {
+                                            id: target,
+                                            title:
+                                              pageText(read.public.related[target]?.labels, locale).text ||
+                                              m.subject_value_unlabelled({}, o),
+                                            types: [],
+                                            typeLabel: '',
+                                            cover: null,
+                                          },
+                                        ]
+                                      : []
+                                }
+                                search={async (text, signal) => {
+                                  const matches = (await search(text, signal)).filter((entry) =>
+                                    entry.types.some((type) =>
+                                      definition?.targets?.some(
+                                        (base) => type === base || read.release.types[type]?.bases.includes(base),
+                                      ),
+                                    ),
+                                  );
+                                  const ids = matches.map((item) => item.id);
+                                  return matches.map((item) => ({
+                                    ...item,
+                                    typeLabel: [shortenIdentifier(item.id, ids), item.typeLabel]
+                                      .filter(Boolean)
+                                      .join(' · '),
+                                  }));
+                                }}
+                                onValueChange={(items) => {
+                                  if (
+                                    change({
+                                      ...draft.statement,
+                                      value: { type: 'value', content: items[0]?.id ?? '' },
+                                    })
+                                  ) {
+                                    setPicked(items);
+                                    if (items[0]) onPick?.(items[0]);
+                                  }
+                                }}
+                              />
+                              <div className="flex flex-wrap items-center justify-between gap-x-4 grow sm:grow-0">
+                                {missingCreate?.onCreate && !missingCreate.identity && (
+                                  <Button
+                                    className={actionClassName}
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => missingCreate.onCreate?.()}
+                                  >
+                                    <Plus aria-hidden />
+                                    {m.classification_create_missing({}, o)}
+                                  </Button>
+                                )}
+                                {target && <ClassificationId id={target} peers={peers} locale={locale} />}
+                                <DefinitionGuideLink
+                                  locale={locale}
+                                  field
+                                  address={{
+                                    type: read.public.subject.type,
+                                    property,
+                                    release: current?.rezics.release,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </>
                         )}
                       </>
                     }
@@ -1182,7 +1320,7 @@ function CharacterClassificationLive({
                 )}
               </>
             ) : (
-              <div className="flex flex-wrap gap-3">
+              <div hidden={!!missingCreate?.onChoose && !confirming} className="flex flex-wrap gap-3">
                 {fieldSubmit && (
                   <Button
                     className={actionClassName}
@@ -1230,10 +1368,11 @@ function CharacterClassificationLive({
                   <Button
                     ref={discardTrigger}
                     className={actionClassName}
-                    variant="outline"
+                    variant="ghost"
                     disabled={busy || factLocked(draft) || (!admitted && !!draft.command)}
                     onClick={discard}
                   >
+                    <Trash2 aria-hidden />
                     {m.curation_view_discard({}, o)}
                   </Button>
                 )}

@@ -1,6 +1,7 @@
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
@@ -59,27 +60,32 @@ export function ConceptCreateReview({
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.concept_create_review_title({}, o)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.concept_create_review_intro({}, o)}</p>
+
       {stale && (
         <p role="status" className="text-sm">
           {m.concept_create_review_stale({}, o)}
         </p>
       )}
       <div className="min-w-0 space-y-2">
-        <h3 className="font-semibold">{m.concept_create_review_type({}, o)}</h3>
-        <p lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</p>
-        {grainLabel !== typeLabel.text && <p>{grainLabel}</p>}
-        {typeMeaning.text && (
-          <p lang={typeMeaning.lang ?? undefined} className="text-sm text-muted-foreground">
-            {typeMeaning.text}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold" lang={typeLabel.lang ?? undefined}>
+            {typeLabel.text || item.type}
+          </h3>
+          <Button type="button" variant="outline" className={actionClass} onClick={() => onJump('create-type')}>
+            {m.rw_catalogue_change({}, o)}
+          </Button>
+        </div>
+        <NativeDisclosure className="text-sm text-muted-foreground" label={m.concept_create_review_type({}, o)}>
+          {grainLabel !== typeLabel.text && <p>{grainLabel}</p>}
+          {typeMeaning.text && (
+            <p lang={typeMeaning.lang ?? undefined} className="text-sm text-muted-foreground">
+              {typeMeaning.text}
+            </p>
+          )}
+          <p>
+            <code className="break-all">{item.type}</code>
           </p>
-        )}
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
-        <Button type="button" variant="outline" className={actionClass} onClick={() => onJump('create-type')}>
-          {m.rw_catalogue_change({}, o)}
-        </Button>
+        </NativeDisclosure>
       </div>
       <CreateTermsReview
         terms={item}

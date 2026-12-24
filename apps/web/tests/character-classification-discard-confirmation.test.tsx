@@ -1,5 +1,4 @@
 import { installWindowGlobals } from './support/dom-globals.ts';
-import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import type { FactCommand, FactResult, FactsCurrent } from '../src/features/catalogue/subject-facts';
@@ -164,7 +163,7 @@ test('Character classification confirms only its edited draft and preserves it a
     expect(window.document.activeElement).toBe(button(first!, m.candidate_cancel()));
     await click(button(first!, m.curation_view_discard()));
     expect(first!.querySelector('fieldset')).toBeNull();
-    expect(window.document.activeElement).toBe(selectTrigger(first!));
+    expect(window.document.activeElement).toBe(button(first!, m.facts_edit_field()));
     expect(second!.querySelector('fieldset')).not.toBeNull();
     expect(sent).toEqual([]);
 
