@@ -131,21 +131,64 @@ export const LikedOwner: Story = {
   },
 };
 
+function prepareReadingArchive() {
+  setCollectionStoryMode('many');
+  setLibraryNavigationStoryState({
+    pinCount: 0,
+    builtins: 'everything-liked',
+    collectionCount: 2,
+    directoryPages: true,
+    previews: 'recorded',
+  });
+  return () => setLibraryNavigationStoryState({});
+}
+
+function readingArchive() {
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-collections']}
+      prepareFixture={prepareReadingArchive}
+    />
+  );
+}
+
 export const ManyCollections: Story = {
   name: 'Many collections',
-  render: () =>
-    render('many', pagePaths['library-collections'], {
-      pinCount: 0,
-      builtins: 'everything-liked',
-      collectionCount: 2,
-      directoryPages: true,
-      previews: 'recorded',
-    }),
+  render: readingArchive,
   play: async (context) => {
     await collectionsReady(context);
     const main = within(context.canvasElement).getByRole('main');
     await expect(within(main).getAllByRole('heading', { level: 2, name: 'Books I come back to' })).toHaveLength(2);
     await expect(within(collectionCard(main, 'To read this winter')).getByRole('heading', { level: 2 })).toBeVisible();
+  },
+};
+
+export const LaterTitleMatch: Story = {
+  tags: ['!dev', 'interaction'],
+  render: readingArchive,
+  play: async (context) => {
+    await collectionsReady(context);
+    const canvas = within(context.canvasElement);
+    const field = await canvas.findByRole('searchbox', { name: m.library_collections_search() });
+    await userEvent.type(field, 'Books{Enter}');
+    const next = await canvas.findByRole('link', { name: m.library_next_page() });
+    await expect(context.canvasElement.querySelectorAll('[data-collection-row]')).toHaveLength(100);
+    await userEvent.click(next);
+    const destination = () =>
+      context.canvasElement.querySelector<HTMLAnchorElement>(
+        `[data-collection-row="${collectionRecording.collection.id}"] a`,
+      );
+    await waitFor(() => expect(destination()).toBeVisible());
+    const address = new URL(destination()!.href).searchParams.get('returnTo')!;
+    await expect(new URL(address, 'https://rezics.invalid').searchParams.get('title')).toBe('Books');
+    await userEvent.click(destination()!);
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_collections_heading() }));
+    await waitFor(() => expect(destination()).toHaveFocus());
+    await expect(canvas.getByRole('searchbox', { name: m.library_collections_search() })).toHaveValue('Books');
+    await userEvent.click(canvas.getByRole('button', { name: m.header_search_clear() }));
+    await expect(await canvas.findByRole('heading', { name: 'To read this winter' })).toBeVisible();
   },
 };
 

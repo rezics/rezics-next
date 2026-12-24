@@ -339,6 +339,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           </p>
           {visibleMemberCount > 1 && (
             <CollectionMemberFinder
+              reading
               key={JSON.stringify([pageKey, layout, order, hideFinished, locale])}
               items={positions.map((index) => {
                 const member = members[index]!;

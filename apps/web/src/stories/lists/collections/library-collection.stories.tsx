@@ -374,10 +374,11 @@ export const PageOrderAndReturn: Story = {
       context.canvasElement.querySelector('[data-slot="collection-toolbar"] button:not(:disabled)'),
     ).toHaveFocus();
     await expect(rows()[0]).toHaveTextContent('Kokoro');
-    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_jump() }));
+    const input = await canvas.findByRole('searchbox');
+    await userEvent.type(input, '1{Enter}');
     const body = within(context.canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('dialog', { name: m.rw_collections_jump() });
-    await userEvent.type(within(dialog).getByRole('searchbox'), '1{Enter}');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^1\s/ }));
     await waitFor(() => expect(rows().find((row) => row.id === original[0])).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_start() }));
     await expect(
@@ -563,7 +564,7 @@ export const MembersPreparing: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.rw_collections_jump() })).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_collection_export_download() })).toBeNull();
@@ -791,7 +792,7 @@ export const UnlistedVisitor: Story = {
     await expect(view.getByText(m.library_collection_empty())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.library_collection_add_items() })).toBeNull();
     await expect(view.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
-    await expect(view.queryByRole('button', { name: m.rw_collections_jump() })).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
     await expect(view.queryByRole('link', { name: 'The Little Prince' })).toBeNull();
     await expect(context.canvasElement.ownerDocument.querySelector('script[type="application/ld+json"]')).toBeNull();
   },
@@ -893,15 +894,15 @@ export const LongNotesSparseContinuation: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await expect(view.getAllByRole('link', { name: collectionLongNotesSparse.identity })).toHaveLength(2);
-    await userEvent.click(view.getByRole('button', { name: m.rw_collections_jump() }));
-    const finder = within(
-      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rw_collections_jump() }),
-    );
-    const input = finder.getByRole('searchbox');
-    await userEvent.type(input, 'unmatched phrase');
-    await expect(finder.getByText(m.search_no_results())).toBeVisible();
+    const body = within(context.canvasElement.ownerDocument.body);
+    const input = await within(context.canvasElement).findByRole('searchbox', { name: m.rw_collections_query() });
+    await userEvent.type(input, 'unmatched phrase{Enter}');
+    await waitFor(() => expect(body.getByText(m.search_no_results())).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(input).toHaveFocus());
     await userEvent.clear(input);
-    await userEvent.type(input, '雪国');
+    await userEvent.type(input, '雪国{Enter}');
+    const finder = within(await body.findByRole('dialog', { name: m.rw_collections_jump() }));
     const matches = finder.getAllByText(collectionLongNotesSparse.identity);
     await expect(matches).toHaveLength(2);
     await userEvent.click(matches[1]!);

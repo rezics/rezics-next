@@ -397,6 +397,7 @@ export function MineCollectionsPageView({
       list: {
         label,
         scopeLabel: m.library_collections(),
+        placeholder: label,
         query: title,
         maxLength: mineCollectionsTitleLimit,
         onSubmit(value: string) {
