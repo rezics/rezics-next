@@ -6,7 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { languageName } from '../../subject/language';
-import { timePresentation } from '../../subject/time-presentation';
+import { timePresentation, readingDateText } from '../../subject/time-presentation';
 import { spoilerLevel } from '../pages/shared';
 import { admitWorkReleaseCards } from './work-release-cards';
 
@@ -18,7 +18,7 @@ const properties = [
   'schema:publisher',
 ] as const;
 type Property = (typeof properties)[number];
-type Attribute = { value: string; label: string; lang?: string };
+type Attribute = { value: string; label: string; lang?: string; date?: string };
 type Attributes = Partial<Record<Property, Attribute[]>>;
 type Filters = Partial<Record<Property, string>>;
 
@@ -48,8 +48,9 @@ function attributes(fields: Record<string, WorkReleaseCardField>, locale: string
       if (property === 'schema:datePublished') {
         if (type !== 'time') continue;
         const date = timePresentation(content, locale);
-        const year = date.state === 'supported' && date.structuredDate?.split('-')[0];
-        if (year) values.set(year, { value: year, label: year });
+        if (date.state !== 'supported' || !date.structuredDate) continue;
+        const year = date.structuredDate.split('-')[0];
+        if (year) values.set(date.structuredDate, { value: year, label: year, date: readingDateText(date, locale) });
       } else if (typeof content === 'string') {
         if (property === 'schema:inLanguage') {
           const label = type === 'string' && languageName(content, locale);
@@ -103,7 +104,7 @@ function EditionFilter({
   );
 }
 
-type Source = { work: string; rows: readonly unknown[]; cards: unknown; items: readonly Edition[] };
+type Source = { work: string; software?: boolean; rows: readonly unknown[]; cards: unknown; items: readonly Edition[] };
 
 /** Mounted within one authorized stream window. Filtering never advances a cursor or requests another page. */
 export function useEditionFilters(source: Source | undefined, locale: string, level: number) {
@@ -123,8 +124,16 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     return byMembership;
   }, [source?.cards, source?.rows, source?.work, locale, level]);
   const values = (item: Edition, property: Property) => (item.gated ? undefined : cards.get(key(item))?.[property]);
+  const ordered: readonly Property[] = source?.software
+    ? ['schema:gamePlatform', 'schema:inLanguage', 'wdt:P437', 'schema:datePublished', 'schema:publisher']
+    : properties;
   const notes = (item: Edition) =>
-    properties.flatMap((property) => values(item, property)?.map(({ label }) => label) ?? []);
+    ordered.flatMap((property) => {
+      const selected = values(item, property);
+      if (source?.software && !item.gated && property === 'schema:inLanguage' && cards.has(key(item)) && !selected)
+        return [m.book_reader_language_unknown({}, o)];
+      return selected ? [...new Set(selected.map(({ label, date }) => (source?.software && date) || label))] : [];
+    });
   const query = title.trim().toLocaleLowerCase(locale);
   const active = properties.filter((property) => !!filters[property]);
   const filtered = !!query || active.length > 0;
@@ -146,15 +155,17 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const controls = (
     <fieldset className="min-w-0 space-y-3" data-slot="edition-page-filters">
       <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
-      <Input
-        aria-label={m.thread_saved_discussions_search({}, o)}
-        placeholder={m.thread_saved_discussions_search({}, o)}
-        type="search"
-        value={title}
-        onChange={(event) => setTitle(event.currentTarget.value)}
-      />
+      {(!source?.software || items.length > 4) && (
+        <Input
+          aria-label={m.thread_saved_discussions_search({}, o)}
+          placeholder={m.thread_saved_discussions_search({}, o)}
+          type="search"
+          value={title}
+          onChange={(event) => setTitle(event.currentTarget.value)}
+        />
+      )}
       <div className="grid min-w-0 grid-cols-2 gap-3 empty:hidden sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {properties.map((property) => {
+        {ordered.map((property) => {
           const distinct = new Map<string, Attribute>();
           for (const item of items)
             for (const option of values(item, property) ?? []) distinct.set(option.value, option);

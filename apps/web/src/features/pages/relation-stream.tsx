@@ -13,6 +13,7 @@ import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigat
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList, isExactEdition } from './cover-list';
+import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';
 import { creditVisit } from '../catalogue/credit-inspection/model';
@@ -224,12 +225,19 @@ function windowItems(section: Section | undefined, value: OverviewValue): Item[]
 function EditionList({
   body,
   work,
+  software,
   items,
   ...props
-}: ComponentProps<typeof CoverList> & { body: Record<string, unknown>; work: string }) {
+}: ComponentProps<typeof CoverList> & { body: Record<string, unknown>; work: string; software: boolean }) {
   const current = isRecord(body.freshness) && body.freshness.caught_up === true;
   const filters = useEditionFilters(
-    { work, rows: Array.isArray(body.links) ? body.links : [], cards: current && body.workReleaseCards, items },
+    {
+      work,
+      software,
+      rows: Array.isArray(body.links) ? body.links : [],
+      cards: current && body.workReleaseCards,
+      items,
+    },
     props.value.locale,
     props.value.reader.spoilerLevel,
   );
@@ -240,7 +248,9 @@ function EditionList({
   return (
     <>
       {filters.controls}
-      {visible.length > 0 && <CoverList {...props} editionRows={items.every(isExactEdition)} items={visible} />}
+      {visible.length > 0 && (
+        <CoverList {...props} editionRows={items.every((item) => isExactEdition(item, work))} items={visible} />
+      )}
     </>
   );
 }
@@ -770,17 +780,19 @@ function StreamState({
     visiblePage?.ok &&
     visiblePage.read.kind === 'relations' &&
     visiblePage.read.property === 'schema:contributor';
+  const software = view === 'editions' && gameReaderEntry(value.subjectType ?? '');
+  const sectionTitle = software ? m.subject_releases({}, options) : title;
   const heading = (
     <StreamHeading
       level={headingLevel}
       node={node}
       id={`${anchor}-title`}
-      lang={titleLang}
+      lang={software ? undefined : titleLang}
       className={
         directory ? undefined : view === 'credits' ? 'text-base font-semibold' : 'text-2xl font-semibold tracking-tight'
       }
     >
-      {title}
+      {sectionTitle}
     </StreamHeading>
   );
   const previousCreditPage = view === 'credits' && !castWindowReady ? previousHref : undefined;
@@ -817,7 +829,7 @@ function StreamState({
         visiblePage.read.property === characterProperty &&
         !visibleError ? (
         <VisualNovelCharacters
-          characters={(level) => visualNovelCharacterRows(items, visiblePage, value, level)}
+          characters={(level) => visualNovelCharacterRows(items, visiblePage, value, level, returnTo)}
           locale={value.locale}
           reader={value.reader}
           link={value.link}
@@ -849,10 +861,11 @@ function StreamState({
           openExactEditions
           key={sectionIncarnation(visiblePage)}
           work={value.subject}
+          software={software}
           body={visiblePage.body}
           items={items}
           value={value}
-          label={title}
+          label={sectionTitle}
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
           {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}

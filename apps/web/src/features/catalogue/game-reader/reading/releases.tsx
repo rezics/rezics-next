@@ -47,7 +47,13 @@ function ReleaseWindow(props: EditionProps) {
       !page.editionTypes.includes(row.summary.type),
   }));
   const filters = useEditionFilters(
-    { work: page.public.subject.id, rows: page.editions, cards: page.caughtUp && page.workReleaseCards, items },
+    {
+      work: page.public.subject.id,
+      software: true,
+      rows: page.editions,
+      cards: page.caughtUp && page.workReleaseCards,
+      items,
+    },
     locale,
     spoiler,
   );
@@ -324,7 +330,9 @@ export function GameReleases({
                     : m.game_reader_current_address({}, o)}
               </p>
               <p className="text-sm">
-                <code className="whitespace-pre-wrap wrap-anywhere">{window.requested.cursor ?? m.game_reader_first_window({}, o)}</code>
+                <code className="whitespace-pre-wrap wrap-anywhere">
+                  {window.requested.cursor ?? m.game_reader_first_window({}, o)}
+                </code>
               </p>
             </div>
           </details>

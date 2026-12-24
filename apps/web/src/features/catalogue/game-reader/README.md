@@ -193,7 +193,22 @@ routes. `pages-library-games--series` opens the three linked works on the North 
 `pages-library-games--game-release` opens an exact release with download destinations. The separate
 `pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
 `pages-library-visual-novel-detail--main` mounts the ordinary visual novel route for The Ferryman’s Letters.
-The work shares the North Quay setting, has an author and download, and makes no claim about a work platform.
+The linked Releases and Characters destinations below the title come from the work's admitted view list.
+Browser Back restores the corresponding link unless the reader has moved on. The work shares the North Quay
+setting, has an author and download, and makes no claim about a work platform. Contents retains admitted
+downloads even without any authored parts. Omit the empty first stream when it is complete and the work
+already supplies access. Failures and sparse pages still own recovery.
+
+Use Releases to compare software distributions. Keep platform and language first and the full supported
+date in each row, including its accessible link name. Format, year and publisher remain independent filters
+when they distinguish rows. Larger windows also offer title search. Filtering uses admitted fields on the
+current page only. A missing language does not inherit the work's languages. The two Windows releases of
+The Ferryman’s Letters have the same title in the same year. Only the August release lists Traditional Chinese.
+The Linux release leaves language unspecified. Exact links open a separate tab so the selection survives.
+Each fixture tab mounts the real Subject route, including its source address.
+
+See [Visual novel characters](../../pages/README.md#visual-novel-characters) for the other path.
+An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
 Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.

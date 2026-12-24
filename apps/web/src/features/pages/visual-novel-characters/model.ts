@@ -7,8 +7,9 @@ import { quantityPresentation } from '../../../subject/quantity-presentation';
 import { documentExcerpt } from '../document-excerpt';
 import { statementDocument } from '../documents';
 import type { Item, OverviewValue, Section } from '../overview';
+import { withSubjectVisitReturn } from '../subject-visit-navigation';
 import { relationItemRows } from '../relation-item-identity';
-import { bestRank, isRecord, type Stmt } from '../shared';
+import { bestRank, fieldLabel, pageText, isRecord, type Stmt } from '../shared';
 import type { CharacterDetail, CharacterFactValue, CharacterSpoilerLevel, VisualNovelCharacter } from './view';
 
 export const visualNovelType = 'wd:Q689445';
@@ -105,7 +106,9 @@ export function characterProfileExcerpt(read: SubjectRead, locale: string): Char
         return fact ? [fact] : [];
       });
     const propertyLabel = Object.hasOwn(read.related, property) ? read.related[property]?.labels : undefined;
-    return values.length ? [{ label: pickText(propertyLabel ?? {}, locale).text || fallback, values }] : [];
+    return values.length
+      ? [{ label: fieldLabel(pageText(propertyLabel, locale), locale).text || fallback, values }]
+      : [];
   });
   const displayed = pickText(subject.labels, locale).text;
   const original = subject.labels.ja;
@@ -167,6 +170,7 @@ export function visualNovelCharacterRows(
   section: Extract<Section, { ok: true }>,
   value: Pick<OverviewValue, 'locale' | 'unlabelled'>,
   level: CharacterSpoilerLevel,
+  returnTo?: string,
 ): VisualNovelCharacter[] {
   const rows = relationItemRows(section.body.relations, 'relations');
   const statements = new Map(
@@ -200,7 +204,11 @@ export function visualNovelCharacterRows(
         name,
         ...(item.label.lang ? { lang: item.label.lang } : {}),
         role: group,
-        href: subjectHref({ id: item.id, label: name }, value.locale).href,
+        href: withSubjectVisitReturn(
+          subjectHref({ id: item.id, label: name }, value.locale).href,
+          returnTo ?? '',
+          value.locale,
+        ),
         portrait: coverOf(item.summary),
       },
     ];

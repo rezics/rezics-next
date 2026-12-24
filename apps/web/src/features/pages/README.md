@@ -445,7 +445,12 @@ The Visual Novel Characters view groups the current forward `schema:character` w
 supply the four group names. Other roles retain their original label and destination. Repeated
 characters on distinct statements keep those statement identities. The three display levels filter
 appearance and profile spoiler qualifiers before rendering. A malformed spoiler qualifier stays hidden.
-The controls apply to the current visit.
+The controls apply to the current visit. The routed Subject and Zone use the already admitted overview
+identity when the Characters document contains only the relationship stream. The signed-in reader's initial
+preference read settles before the page offers spoiler choices or release filters. Open a character in another
+tab to leave the roster and its display level intact. The link carries the admitted source address, without
+any spoiler choice. A fresh visit starts from reader preferences. The character's own profile binds the first
+prepared preference once, preserving its public facts through initial preparation.
 
 The frame, native cursor, retry and stale-visit rules remain in the existing RelationStream. The Web
 loader may admit up to 24 exact character profile reads for that one window, in batches of at most six,
