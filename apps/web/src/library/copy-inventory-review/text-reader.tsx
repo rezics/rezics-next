@@ -14,7 +14,9 @@ export function CopyTextReader({
   value,
   expandLabel,
   collapseLabel,
+  layout = 'full',
 }: {
+  layout?: 'full' | 'location' | 'source' | 'note';
   label?: string;
   value: string;
   expandLabel: string;
@@ -40,10 +42,21 @@ export function CopyTextReader({
   return (
     <div
       {...(label ? { role: 'group', 'aria-labelledby': `${id}-label` } : {})}
-      className="min-w-0 max-w-full text-sm text-muted-foreground"
+      className={
+        layout === 'location'
+          ? 'min-w-0 max-w-full text-sm font-medium text-foreground'
+          : layout === 'source'
+            ? 'flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-sm text-muted-foreground'
+            : 'min-w-0 max-w-full text-sm text-muted-foreground'
+      }
     >
       {label ? (
-        <p id={`${id}-label`} className="font-medium text-foreground">
+        <p
+          id={`${id}-label`}
+          className={
+            layout === 'full' ? 'font-medium text-foreground' : layout === 'source' ? 'after:content-[":"]' : 'sr-only'
+          }
+        >
           {label}
         </p>
       ) : null}

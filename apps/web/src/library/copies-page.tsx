@@ -6,8 +6,17 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useLayoutEffect, useId, useState, useRef, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import {
+  useCallback,
+  useLayoutEffect,
+  useId,
+  useState,
+  useRef,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { getLocale } from '../paraglide/runtime.js';
@@ -56,6 +65,10 @@ import {
   copyConditionWritten,
   kindAdmitsCondition,
 } from './copy-condition';
+import { openInventoryCopy } from './copy-inventory-return';
+import { restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { useInventoryLoans, InventoryLoan } from './copy-inventory-loans';
+import type { CopyLoanSummary } from './loans-actions';
 import { CopyLoanPanel } from './copy-loan-panel';
 import { CopyTextReader, dateText } from './copy-inventory-review/text-reader';
 import { CopyInventoryReview } from './copy-inventory-review/view';
@@ -107,6 +120,7 @@ export function CopyForm({
   sendKind = false,
   inline = false,
   showLoans = true,
+  openLoan,
   initialKind,
   detailState = 'ready',
   inventoryDenied = false,
@@ -131,6 +145,7 @@ export function CopyForm({
   sendKind?: boolean | undefined;
   inline?: boolean;
   showLoans?: boolean;
+  openLoan?: boolean | undefined;
   initialKind?: string;
   detailState?: 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'closed';
   inventoryDenied?: boolean;
@@ -147,6 +162,8 @@ export function CopyForm({
   onKey: (key: string) => void;
 }) {
   const [copy, setCopy] = useState(initialCopy);
+  const [loanPresent, setLoanPresent] = useState(openLoan);
+  const [loanLocked, setLoanLocked] = useState(false);
   const [shellOpen, setShellOpen] = useState(true);
   const [conflicted, setConflicted] = useState(false);
   const [review, setReview] = useState<ConflictReview>({ state: 'idle' });
@@ -168,15 +185,16 @@ export function CopyForm({
   const [kind, setKind] = useState(copy?.kind ?? initialKind ?? profile?.kinds[0]?.id ?? '');
   const selected = choices?.kinds.find((choice) => choice.id === kind);
   const readable = detailState !== 'forbidden' && detailState !== 'closed' && !inventoryDenied && !inspectionRetired;
-  const editable = readable && (copy ? detailState !== 'loading' : Boolean(selected?.statuses.length));
+  const editable = readable && (copy ? detailState === 'ready' : Boolean(selected?.statuses.length));
   const statusChoices = copy?.statusEditing?.state === 'supported' ? (copy.statusEditing.statuses ?? []) : [];
-  const statusEditable = Boolean(copy && editable && statusChoices.length);
+  const statusEditable = Boolean(copy && editable && statusChoices.some((status) => status.id !== copy.status));
   const [draft, setDraft] = useState(() => ({
     ...draftOf(copy),
     status: copy?.status ?? selected?.statuses[0]?.id ?? '',
   }));
   const [platform, setPlatform] = useState({ id: copy?.platformId, title: copy?.platformLabel });
   const platformLabel = draft.platformId === platform.id ? platform.title : copy?.platformLabel;
+  const disposing = !!loanPresent && !!copy && !!draft.disposedOn && draft.disposedOn !== copy.disposedOn;
   const originalDraft = useRef({ draft, kind, editionId: edition?.id ?? null });
   const meaningfulChanges =
     (Object.keys(originalDraft.current.draft) as (keyof Draft)[]).some(
@@ -346,6 +364,8 @@ export function CopyForm({
       busy.current ||
       conflicted ||
       confirming ||
+      loanLocked ||
+      (disposing && !intent.current) ||
       (!editable && !intent.current) ||
       intent.current?.operation === 'delete'
     )
@@ -519,6 +539,8 @@ export function CopyForm({
     if (
       !current('copy.delete') ||
       !copy ||
+      loanLocked ||
+      (loanPresent && !intent.current) ||
       (!editable && intent.current?.operation !== 'delete') ||
       conflicted ||
       busy.current ||
@@ -568,6 +590,22 @@ export function CopyForm({
       }
     }
   }
+
+  const savedIdentity = copy && (
+    <div className="min-w-0 space-y-1 text-sm">
+      {copy.location ? (
+        <p className="whitespace-pre-wrap font-medium">
+          <bdi>{copy.location}</bdi>
+        </p>
+      ) : null}
+      {copy.note ? (
+        <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground">
+          <bdi>{copy.note}</bdi>
+        </p>
+      ) : null}
+      <CopyLabel copyId={copy.id} />
+    </div>
+  );
 
   const content: ReactNode = !readable ? (
     <div className="space-y-4">
@@ -636,6 +674,12 @@ export function CopyForm({
               {formSubject.typeLabel ? <p className="text-sm text-muted-foreground">{formSubject.typeLabel}</p> : null}
             </div>
           </section>
+        ) : null}
+        {savedIdentity}
+        {loanPresent ? (
+          <p role="status" className="text-sm font-medium">
+            {m.library_copy_loan_block()}
+          </p>
         ) : null}
         <CopyValidationSummary
           fields={invalidFields}
@@ -707,7 +751,7 @@ export function CopyForm({
         ) : null}
         {copy ? (
           <div className="space-y-3">
-            <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
+            <dl className="grid min-w-0 grid-cols-2 gap-2">
               <div>
                 <dt className="text-sm text-muted-foreground">{m.library_copy_kind()}</dt>
                 <dd>
@@ -758,7 +802,7 @@ export function CopyForm({
                 ]}
                 onChange={(value) => change('status', value)}
               />
-            ) : detailState !== 'loading' ? (
+            ) : detailState === 'ready' && copy.statusEditing?.state !== 'supported' ? (
               <p className="text-sm text-muted-foreground">
                 {copy.statusEditing?.state === 'unsupported'
                   ? m.library_copy_status_unsupported()
@@ -776,42 +820,43 @@ export function CopyForm({
           />
         ) : null}
         {editable ? (
-          <fieldset className="grid min-w-0 gap-3" disabled={pending || !!intent.current || conflicted}>
-            <CopyPlatformPicker
-              id={draft.platformId}
-              label={platformLabel}
-              disabled={pending || !!intent.current || conflicted}
-              onChange={(id, title) => {
-                if (!current() || intent.current) return;
-                setPlatform({ id, title });
-                setDraft((old) => ({ ...old, platformId: id, externalItemId: '', platformAccount: '' }));
-              }}
-            />
-            {draft.platformId ? (
-              <>
-                <input type="hidden" name="platformId" value={draft.platformId} />
-                {(['externalItemId', 'platformAccount'] as const).map((field) => (
-                  <Field key={field}>
-                    <FieldLabel htmlFor={fieldsId + '-' + field}>
-                      {field === 'externalItemId' ? m.library_copy_item_id() : m.library_copy_platform_account()}
-                    </FieldLabel>
-                    <Input
-                      id={fieldsId + '-' + field}
-                      name={field}
-                      value={draft[field]}
-                      autoComplete="off"
-                      maxLength={200}
-                      onChange={(event) => change(field, event.currentTarget.value)}
-                    />
-                  </Field>
-                ))}
-                <p className="text-sm text-muted-foreground">{m.library_copy_platform_private()}</p>
-              </>
-            ) : null}
-          </fieldset>
-        ) : null}
-        {editable ? (
           <CopyOptionalFields
+            platform={
+              <fieldset className="grid min-w-0 gap-3" disabled={pending || !!intent.current || conflicted}>
+                <CopyPlatformPicker
+                  id={draft.platformId}
+                  label={platformLabel}
+                  disabled={pending || !!intent.current || conflicted}
+                  onChange={(id, title) => {
+                    if (!current() || intent.current) return;
+                    setPlatform({ id, title });
+                    setDraft((old) => ({ ...old, platformId: id, externalItemId: '', platformAccount: '' }));
+                  }}
+                />
+                {draft.platformId ? (
+                  <>
+                    <input type="hidden" name="platformId" value={draft.platformId} />
+                    {(['externalItemId', 'platformAccount'] as const).map((field) => (
+                      <Field key={field}>
+                        <FieldLabel htmlFor={fieldsId + '-' + field}>
+                          {field === 'externalItemId' ? m.library_copy_item_id() : m.library_copy_platform_account()}
+                        </FieldLabel>
+                        <Input
+                          id={fieldsId + '-' + field}
+                          name={field}
+                          value={draft[field]}
+                          autoComplete="off"
+                          maxLength={200}
+                          onChange={(event) => change(field, event.currentTarget.value)}
+                        />
+                      </Field>
+                    ))}
+                    <p className="text-sm text-muted-foreground">{m.library_copy_platform_private()}</p>
+                  </>
+                ) : null}
+              </fieldset>
+            }
+            showPlatform={!!copy?.platformId}
             draft={draft}
             prefix={fieldsId}
             expanded={more}
@@ -839,12 +884,7 @@ export function CopyForm({
             }
           />
         ) : null}
-        {pending ? (
-          <Alert role="status">{m.library_copy_editor_pending()}</Alert>
-        ) : intent.current ? (
-          <Alert role="status">{m.library_copy_editor_uncertain()}</Alert>
-        ) : null}
-        {failure ? <p role="alert">{failure}</p> : null}
+        {failure && !intent.current ? <p role="alert">{failure}</p> : null}
         {conflicted ? (
           <CopyConflictReview
             review={review}
@@ -860,7 +900,20 @@ export function CopyForm({
             aria-labelledby={confirmationId}
             className="min-w-0 space-y-3 rounded-lg border border-border p-4"
           >
-            <p id={confirmationId}>{m.library_copy_delete_question()}</p>
+            <p id={confirmationId} className="font-semibold">
+              {m.library_copy_delete_question()}
+            </p>
+            {formTitle ? (
+              <p lang={formTitle.lang} className="text-sm font-medium">
+                {formTitle.text}
+              </p>
+            ) : null}
+            {savedIdentity}
+            <p className="text-sm">{m.library_copy_delete_scope()}</p>
+            {pending ? <p role="status">{m.library_copy_editor_pending()}</p> : null}
+            {loanPresent === undefined && originating ? (
+              <p className="text-sm">{m.library_loans_unavailable()}</p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 ref={cancelDelete}
@@ -872,13 +925,27 @@ export function CopyForm({
               >
                 {m.library_copy_cancel()}
               </Button>
-              <Button type="button" className={controlWrap} disabled={pending} onClick={() => void remove()}>
+              <Button
+                type="button"
+                variant="destructive"
+                className={controlWrap}
+                disabled={pending || loanLocked || (!!loanPresent && !intent.current)}
+                onClick={() => void remove()}
+              >
                 {m.library_copy_delete_confirm()}
               </Button>
             </div>
           </div>
         ) : null}
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div
+          hidden={confirming}
+          className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        >
+          {pending ? (
+            <Alert role="status">{m.library_copy_editor_pending()}</Alert>
+          ) : intent.current ? (
+            <Alert role="status">{m.library_copy_editor_uncertain()}</Alert>
+          ) : null}
           {editable ? (
             <Button
               type="submit"
@@ -887,6 +954,8 @@ export function CopyForm({
                 pending ||
                 conflicted ||
                 confirming ||
+                loanLocked ||
+                (disposing && !intent.current) ||
                 intent.current?.operation === 'delete' ||
                 !headers(copy ? 'copy.update' : 'copy.create')
               }
@@ -902,12 +971,14 @@ export function CopyForm({
             <Button
               type="button"
               ref={deleteControl}
-              variant="outline"
+              variant="ghost"
               className={controlWrap}
               disabled={
                 pending ||
                 conflicted ||
                 !editable ||
+                loanLocked ||
+                (!!loanPresent && !intent.current) ||
                 (intent.current !== null && intent.current.operation !== 'delete') ||
                 !headers('copy.delete')
               }
@@ -925,12 +996,14 @@ export function CopyForm({
           </Button>
         </div>
       </form>
-      {showLoans && copy && originating ? (
+      {showLoans && copy && originating && detailState === 'ready' ? (
         <CopyLoanPanel
           copy={copy}
           viewer={originating.viewer}
           originating={originating}
-          disabled={pending || !!intent.current || conflicted}
+          disabled={pending || !!intent.current || conflicted || confirming}
+          onLoanChange={setLoanPresent}
+          onCommandLock={setLoanLocked}
         />
       ) : null}
     </>
@@ -941,7 +1014,7 @@ export function CopyForm({
       ref={departure}
       authorized={current()}
       dirty={meaningfulChanges}
-      locked={pending || intent.current !== null}
+      locked={pending || intent.current !== null || loanLocked}
       routeProtection={Boolean(originating)}
       onDiscard={close}
     />
@@ -984,7 +1057,17 @@ export function CopyRow({
   showReadingContext = true,
   comparison,
   detailActions,
+  loan,
+  saved,
+  onOpenCopy,
+  shortId,
+  contextNotice,
 }: {
+  shortId?: boolean;
+  contextNotice?: boolean;
+  loan?: CopyLoanSummary | null | undefined;
+  saved?: boolean;
+  onOpenCopy?: (event: MouseEvent<HTMLAnchorElement>) => void;
   as?: 'li' | 'div';
   detailActions?: ReactNode;
   copy: CopyItem;
@@ -1003,6 +1086,7 @@ export function CopyRow({
   };
 }) {
   const launcher = useRef<HTMLButtonElement>(null);
+  const identity = useId();
   const pageLocale = locale();
   const localizedTitle = copy.subject ? displayLibraryTitle(copy.subject.label, pageLocale) : null;
   const subjectLink = copy.subject
@@ -1017,6 +1101,7 @@ export function CopyRow({
       .at(-1)
       ?.replace(/^./u, (letter) => letter.toLocaleUpperCase(locale())) ??
     '';
+  const compact = !detailActions;
   const guardOpen = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!canOpen?.()) event.preventDefault();
   };
@@ -1032,7 +1117,9 @@ export function CopyRow({
         />
       }
       entries={[
-        ...(onEdit ? [{ type: 'item' as const, label: m.library_copy_edit(), onSelect: () => onEdit(launcher.current) }] : []),
+        ...(onEdit
+          ? [{ type: 'item' as const, label: m.library_copy_edit(), onSelect: () => onEdit(launcher.current) }]
+          : []),
         ...details,
       ]}
     />
@@ -1044,25 +1131,43 @@ export function CopyRow({
       {...(localizedTitle?.lang === undefined ? {} : { titleLang: localizedTitle.lang })}
       {...(href ? { href } : {})}
       headingLevel={2}
-      className="py-4"
+      className="py-3 sm:py-4"
+      data-copy-row={copy.id}
       visual={
-        <div className="w-[72px] shrink-0 sm:w-24">
+        <div className="w-16 shrink-0 sm:w-20">
           <SubjectCover subject={copy.subject} ratio={ratio} size="fill" />
         </div>
       }
       metadata={
-        <div className="grid w-full min-w-0 gap-2 [overflow-wrap:anywhere]">
+        <div className="grid w-full min-w-0 gap-1 [overflow-wrap:anywhere]">
           <p className="text-sm text-muted-foreground">
             <MetaLine
               items={[
                 kind,
+                shortId ? (
+                  <span id={identity} title={copy.id} className="tabular-nums">
+                    {m.library_loans_copy_id()}{' '}
+                    <bdi dir="ltr" className="font-mono">
+                      …{copy.id.slice(-6)}
+                    </bdi>
+                  </span>
+                ) : null,
                 copy.kindLabel ? <span lang={copy.kindLabelLanguage}>{copy.kindLabel}</span> : null,
                 copy.statusLabel ? <span lang={copy.statusLabelLanguage}>{copy.statusLabel}</span> : null,
               ]}
             />
           </p>
-          <CopyLabel copyId={copy.id} />
-          {detailActions}
+          <InventoryLoan loan={loan} />
+          {saved ? (
+            <p role="status" className="text-sm font-medium text-foreground">
+              {m.library_copy_exact_saved()}
+            </p>
+          ) : null}
+          {!shortId ? (
+            <div id={identity}>
+              <CopyLabel copyId={copy.id} />
+            </div>
+          ) : null}
           {copy.platformId ? (
             <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
               <p>
@@ -1075,65 +1180,69 @@ export function CopyRow({
               ) : null}
             </div>
           ) : null}
-          {copy.location || copy.source ? (
-            <div className="grid min-w-0 gap-3 @min-[38rem]/content-item:grid-cols-2">
-              {copy.location ? (
-                <CopyTextReader
-                  label={m.library_copy_location()}
-                  value={copy.location}
-                  expandLabel={m.library_copy_note_reader_expand_location()}
-                  collapseLabel={m.library_copy_note_reader_collapse_location()}
-                />
-              ) : null}
-              {copy.source ? (
-                <CopyTextReader
-                  label={m.library_copy_source()}
-                  value={copy.source}
-                  expandLabel={m.library_copy_note_reader_expand_source()}
-                  collapseLabel={m.library_copy_note_reader_collapse_source()}
-                />
-              ) : null}
-            </div>
-          ) : null}
-          {copy.acquiredOn || copy.disposedOn ? (
-            <div className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
-              {copy.acquiredOn ? (
-                <p className="text-sm text-muted-foreground">
-                  <span>{m.library_copy_acquired()}: </span>
-                  <span className="whitespace-nowrap">{dateText(copy.acquiredOn)}</span>
-                </p>
-              ) : null}
-              {copy.disposedOn ? (
-                <p className="text-sm text-muted-foreground">
-                  <span>{m.library_copy_disposed()}: </span>
-                  <span className="whitespace-nowrap">{dateText(copy.disposedOn)}</span>
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          {copy.mediaCondition && copy.mediaCondition.state !== 'not_recorded' ? (
-            <p className="text-sm text-muted-foreground">
-              {m.library_copy_condition_media()}: {copyConditionDisplayText(copy.mediaCondition)}
-            </p>
-          ) : null}
-          {copy.packagingCondition && copy.packagingCondition.state !== 'not_recorded' ? (
-            <p className="text-sm text-muted-foreground">
-              {m.library_copy_condition_packaging()}: {copyConditionDisplayText(copy.packagingCondition)}
-            </p>
+
+          {copy.location ? (
+            <CopyTextReader
+              layout={compact ? 'location' : 'full'}
+              label={m.library_copy_location()}
+              value={copy.location}
+              expandLabel={m.library_copy_note_reader_expand_location()}
+              collapseLabel={m.library_copy_note_reader_collapse_location()}
+            />
           ) : null}
           {copy.note ? (
             <CopyTextReader
+              layout={compact ? 'note' : 'full'}
               label={m.library_copy_note()}
               value={copy.note}
               expandLabel={m.library_copy_note_reader_expand_note()}
               collapseLabel={m.library_copy_note_reader_collapse_note()}
             />
           ) : null}
+          {detailActions}
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-1 empty:hidden">
+            {copy.source ? (
+              <CopyTextReader
+                layout={compact ? 'source' : 'full'}
+                label={m.library_copy_source()}
+                value={copy.source}
+                expandLabel={m.library_copy_note_reader_expand_source()}
+                collapseLabel={m.library_copy_note_reader_collapse_source()}
+              />
+            ) : null}
+
+            {copy.acquiredOn || copy.disposedOn ? (
+              <div className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
+                {copy.acquiredOn ? (
+                  <p className="text-sm text-muted-foreground">
+                    <span>{m.library_copy_acquired()}: </span>
+                    <span className="whitespace-nowrap">{dateText(copy.acquiredOn)}</span>
+                  </p>
+                ) : null}
+                {copy.disposedOn ? (
+                  <p className="text-sm text-muted-foreground">
+                    <span>{m.library_copy_disposed()}: </span>
+                    <span className="whitespace-nowrap">{dateText(copy.disposedOn)}</span>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {copy.mediaCondition && copy.mediaCondition.state !== 'not_recorded' ? (
+              <p className="text-sm text-muted-foreground">
+                {m.library_copy_condition_media()}: {copyConditionDisplayText(copy.mediaCondition)}
+              </p>
+            ) : null}
+            {copy.packagingCondition && copy.packagingCondition.state !== 'not_recorded' ? (
+              <p className="text-sm text-muted-foreground">
+                {m.library_copy_condition_packaging()}: {copyConditionDisplayText(copy.packagingCondition)}
+              </p>
+            ) : null}
+          </div>
           {detailActions ? <CopyInventoryHistory copy={copy} /> : null}
         </div>
       }
       preview={
-        showReadingContext ? (
+        showReadingContext && !contextNotice ? (
           <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={pageLocale} />
         ) : null
       }
@@ -1146,7 +1255,12 @@ export function CopyRow({
                 params={{ id: copy.id }}
                 preload={false}
                 className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                onClick={guardOpen}
+                aria-describedby={identity}
+                data-history-return-key={copy.id}
+                onClick={(event) => {
+                  guardOpen(event);
+                  if (!event.defaultPrevented) onOpenCopy?.(event);
+                }}
                 onAuxClick={guardOpen}
                 onContextMenu={guardOpen}
               >
@@ -1258,6 +1372,29 @@ function LoadedCopiesPage({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [copies, setCopies] = useState(page.copies);
+  const router = useRouter({ warn: false });
+  const loans = useInventoryLoans(page.inventoryState ? undefined : originating, copies);
+  const [savedId, setSavedId] = useState<string>();
+  useLayoutEffect(() => {
+    if (
+      !router ||
+      !originating?.viewer ||
+      !originating.isCurrent('copy.list') ||
+      !root.current?.ownerDocument.defaultView?.requestAnimationFrame
+    )
+      return;
+    // The router can paint its cached page before the current loader replaces the row's revision.
+    const frame = requestAnimationFrame(() => {
+      if (!root.current || !originating.isCurrent('copy.list')) return;
+      const region = root.current;
+      restoreHistoryReturnFocus(router, 'library-copies', region, originating.viewer, (id) =>
+        [...region.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')].find(
+          (link) => link.dataset.historyReturnKey === id,
+        ),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [router, originating, copies]);
   const locationSearch = copiesLocationSearch(page);
   const returnTo = copyInventoryReturnHref(
     {
@@ -1273,7 +1410,12 @@ function LoadedCopiesPage({
   const [savedOutsideEdition, setSavedOutsideEdition] = useState(false);
   const previousPage = useRef(page);
   const [addKey, setAddKey] = useState(page.addKey);
-  const [removed, setRemoved] = useState<{ copy: CopyItem; result: CopyRemoved; deadline: number } | null>(null);
+  const [removed, setRemoved] = useState<{
+    position: number;
+    copy: CopyItem;
+    result: CopyRemoved;
+    deadline: number;
+  } | null>(null);
   const [editing, setEditing] = useState<CopyItem | null | undefined>(undefined);
   const [detailState, setDetailState] = useState<'loading' | 'ready' | 'unavailable' | 'forbidden' | 'closed'>('ready');
   const inspection = useRef(0);
@@ -1315,7 +1457,10 @@ function LoadedCopiesPage({
       (control) => control.dataset.copyEditId === intent.copyId,
     );
     const target = connectedReturn(launcher ?? null) || headingReturn();
-    if (target) target.focus();
+    if (target) {
+      target.focus();
+      target.closest('[data-copy-row]')?.scrollIntoView?.({ block: 'center' });
+    }
   });
   const comparisonId = useId();
   const comparison = useCopyInventoryReview({
@@ -1336,6 +1481,7 @@ function LoadedCopiesPage({
   if (originating && previousPage.current !== page) {
     previousPage.current = page;
     setCopies(page.copies);
+    setSavedId(undefined);
     setChanged(false);
     setSavedOutsideEdition(false);
     if (page.inventoryState === 'forbidden') {
@@ -1343,18 +1489,47 @@ function LoadedCopiesPage({
       if (editing !== undefined) retiredInspection.current = editorKey;
     }
   }
-  const currentEditor = (operation: GatedOperation = editing ? 'copy.get' : 'copy.create') =>
-    currentPage(operation) && editorKey === inspection.current;
+  const admitted = originating?.isCurrent;
+  const currentEditor = useCallback(
+    (operation: GatedOperation = editing ? 'copy.get' : 'copy.create') =>
+      active.current && (!admitted || admitted(operation)) && editorKey === inspection.current,
+    [editing, editorKey, admitted],
+  );
+  const editorReturn = () => {
+    if (!currentPage() || inspection.current !== editorKey) return false;
+    const id = editing?.id ?? savedId;
+    const updated =
+      id &&
+      Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[data-copy-edit-id]') ?? []).find(
+        (control) => control.dataset.copyEditId === id,
+      );
+    return (
+      (!editing && connectedReturn(updated || null)) ||
+      connectedReturn(editorLauncher.current) ||
+      connectedReturn(updated || null) ||
+      (removed?.copy.id === editing?.id ? connectedReturn(undoControl.current) : false) ||
+      headingReturn()
+    );
+  };
   const closeEditor = () => {
     if (!currentEditor()) return;
-    inspection.current += 1;
+    const target = editorReturn();
+    const closed = ++inspection.current;
     detailRead.current += 1;
     setEditing(undefined);
+    // Closing the last dialog can release its focus trap after the completion callback.
+    queueMicrotask(() => {
+      if (!target || inspection.current !== closed || !currentPage('copy.list') || !connectedReturn(target)) return;
+      if (document.activeElement === document.body) target.focus();
+      if (document.activeElement === target) target.closest('[data-copy-row]')?.scrollIntoView?.({ block: 'center' });
+    });
+    if (editing && savedId !== editing.id && !removed) loans.refresh();
   };
   async function inspect(copy: CopyItem, launcher = editorLauncher.current) {
     if (!currentPage('copy.get')) return;
     const request = ++detailRead.current;
     const current = ++inspection.current;
+    setSavedId(undefined);
     editorLauncher.current = launcher;
     setEditorKey(current);
     setEditing({
@@ -1434,8 +1609,20 @@ function LoadedCopiesPage({
   const recoverable = Boolean(page.requestedCursor) || (!copies.length && !firstPageEmpty);
   const firstAvailable = windows?.current !== undefined ? windows.current !== null : recoverable;
   const previousAvailable = windows?.previous !== undefined;
+  const commonUnavailable =
+    copies.length > 1 && copies.every((copy) => (copy.readingContext?.state ?? 'unavailable') === 'unavailable');
+  const suffixes = new Set<string>();
+  const duplicateSuffixes = new Set<string>();
+  for (const copy of copies) {
+    const suffix = copy.id.slice(-6);
+    if (suffixes.has(suffix)) duplicateSuffixes.add(suffix);
+    suffixes.add(suffix);
+  }
   return (
-    <div ref={root} className="@container/copies min-w-0 max-w-5xl space-y-4 text-foreground [overflow-wrap:anywhere]">
+    <div
+      ref={root}
+      className="@container/copies min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]"
+    >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <PersonalToolReturn />
@@ -1464,6 +1651,7 @@ function LoadedCopiesPage({
               onClick={(event) => {
                 if (!currentPage('copy.create')) return;
                 setSavedOutsideEdition(false);
+                setSavedId(undefined);
                 editorLauncher.current = event.currentTarget;
                 setEditorKey(++inspection.current);
                 setDetailState('ready');
@@ -1484,7 +1672,9 @@ function LoadedCopiesPage({
         </Exposure>
       ) : null}
       {page.cursorRestarted ? <p role="status">{m.library_copies_address_cursor_restarted()}</p> : null}
-      {savedOutsideEdition ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
+      {savedOutsideEdition || (savedId && !copies.some((copy) => copy.id === savedId)) ? (
+        <p role="status">{m.library_copy_exact_saved()}</p>
+      ) : null}
       {failure ? (
         <p role="alert">{failure === 'unsupported' ? m.library_copy_unsupported() : m.library_copy_failure()}</p>
       ) : null}
@@ -1588,6 +1778,7 @@ function LoadedCopiesPage({
           id={comparisonId}
           selection={comparison}
           copies={copies}
+          loanFor={loans.forCopy}
           returnTo={returnTo}
           editorOpen={editing !== undefined}
           onEdit={(copy, trigger) => {
@@ -1604,14 +1795,19 @@ function LoadedCopiesPage({
       ) : null}
       {page.inventoryState !== 'forbidden' && copies.length ? (
         <>
-          {copies.some(hasUnresolvedHistory) ? (
-            <p className="text-sm text-muted-foreground">{m.library_copy_history_notice()}</p>
-          ) : null}
+          {loans.notice}
           <ul className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
             {copies.map((copy, position) => (
               <CopyRow
                 key={`${copy.id}:${copy.revision}`}
                 copy={copy}
+                saved={savedId === copy.id}
+                shortId={!!copy.location && !duplicateSuffixes.has(copy.id.slice(-6))}
+                contextNotice={commonUnavailable}
+                loan={loans.forCopy(copy.id)}
+                onOpenCopy={(event) => {
+                  if (router && originating?.viewer) openInventoryCopy(router, originating.viewer, event);
+                }}
                 canOpen={() => currentPage('copy.get')}
                 ratio={rowRatio([copy.subject])}
                 returnTo={returnTo}
@@ -1629,6 +1825,12 @@ function LoadedCopiesPage({
               />
             ))}
           </ul>
+          {copies.some(hasUnresolvedHistory) ? (
+            <p className="text-sm text-muted-foreground">{m.library_copy_history_notice()}</p>
+          ) : null}
+          {commonUnavailable ? (
+            <p className="text-sm text-muted-foreground">{m.library_copy_reading_context_unavailable()}</p>
+          ) : null}
         </>
       ) : page.inventoryState ? (
         <div className="space-y-2">
@@ -1776,10 +1978,12 @@ function LoadedCopiesPage({
               if (!currentPage('copy.update') || !result.ok || result.copy.id !== removed.copy.id) return false;
               if (page.inventoryState !== 'forbidden' && matchesInventory(result.copy, page)) {
                 setChanged(true);
-                setCopies((current) => [
-                  { ...removed.copy, ...result.copy, idempotencyKey: crypto.randomUUID() },
-                  ...current,
-                ]);
+                const restored = { ...removed.copy, ...result.copy, idempotencyKey: crypto.randomUUID() };
+                setCopies((current) => {
+                  const list = current.filter((item) => item.id !== restored.id);
+                  list.splice(Math.max(0, removed.position), 0, restored);
+                  return list;
+                });
               }
               // A newer same-page deletion keeps its own Undo when this restore finishes later.
               if (currentPage('copy.update') && latestRemoval.current === removed) {
@@ -1806,15 +2010,8 @@ function LoadedCopiesPage({
             readDetail: (id) => (originating ? originating.readDetail(id) : readCopyDetail({ data: { id } })),
             readSubject: (id) => (originating ? originating.readSubject(id) : readCopySubject({ data: id })),
           }}
-          finalFocus={() => {
-            const launcher = editorLauncher.current;
-            if (!currentPage() || inspection.current !== editorKey) return false;
-            return (
-              connectedReturn(launcher) ||
-              (removed?.copy.id === editing?.id ? connectedReturn(undoControl.current) : false) ||
-              headingReturn()
-            );
-          }}
+          finalFocus={editorReturn}
+          openLoan={editing && loans.forCopy(editing.id) ? true : undefined}
           detailState={detailState}
           inventoryDenied={page.inventoryState === 'forbidden'}
           inspectionRetired={retiredInspection.current === editorKey}
@@ -1835,6 +2032,7 @@ function LoadedCopiesPage({
               setSavedOutsideEdition(true);
               return;
             }
+            setSavedId(copy.id);
             if (page.inventoryState !== 'forbidden' && matchesInventory(copy, page)) {
               setChanged(true);
               setCopies((current) => [
@@ -1848,7 +2046,10 @@ function LoadedCopiesPage({
             }
           }}
           onSaved={(next) => {
-            if (currentEditor('copy.update') && page.inventoryState !== 'forbidden') replaceCopyInInventory(next);
+            if (currentEditor('copy.update') && page.inventoryState !== 'forbidden') {
+              setSavedId(next.id);
+              replaceCopyInInventory(next);
+            }
           }}
           onReviewed={(next) => {
             if (currentEditor('copy.get')) replaceCopyInInventory(next);
@@ -1858,7 +2059,7 @@ function LoadedCopiesPage({
             if (page.inventoryState !== 'forbidden') setChanged(true);
             const copy = copies.find((item) => item.id === id) ?? (editing?.id === id ? editing : undefined);
             if (copy) {
-              latestRemoval.current = { copy, result, deadline };
+              latestRemoval.current = { position: copies.indexOf(copy), copy, result, deadline };
               setRemoved(latestRemoval.current);
             }
             setCopies((current) => current.filter((item) => item.id !== id));

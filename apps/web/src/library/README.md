@@ -434,21 +434,27 @@ same connected control and its text selection where the installed control suppor
 on that control rather than being recreated from draft state. Copy code owns the draft, departure decision and
 immutable native command. Inline creation stays a normal page form with the same departure protection.
 
-Decision: optional Copy details stay collapsed until requested; invalid submission opens them and focuses the first
-invalid control, while disclosure and presentation changes retain the mounted fields and exact entered values.
+Keep the saved location, note and full holding ID visible when editing. The location field and any existing
+platform are available immediately. More holds source, dates, note, condition and the picker for an unassigned
+platform. Invalid submission opens the required fields and focuses the first invalid control. Disclosure and
+presentation changes retain mounted fields and exact entered values. An unavailable point read keeps the saved
+identity and retry path, with editing withheld until the holding is admitted.
 
 Location and source keep the existing 200 Unicode-character limit; notes keep the existing 1,000-character limit.
 The editor shows a character count and adjacent correction text without truncating input. A correction summary
-links to each invalid control. The native calendar-date inputs retain their existing blank/date meanings; no date
-ordering or money policy is added. Available kind and status choices retain released order, localized labels and
-fallback language. Unavailable edition/profile/detail reads use the existing retry or return path.
+links to each invalid control. Calendar controls retain their existing blank and day meanings. Available kind
+and status choices retain released order, localized labels and fallback language. Unavailable edition, profile
+and detail reads use the existing retry or return path.
 
 The final action row stays reachable in the form's scroll surface, including the keyboard-sized viewport and bottom
 safe area. Pending and uncertain commands announce their state. An explicit retry sends the captured command with
 its original credential, key, kind, revision and fields; later visible edits never rewrite that command. Conflicts
 adopt newly read values for untouched draft fields after explicit review, keep local edits including a cleared
-amount or field, and take the incoming revision without a discard prompt. Delete cancellation returns to the original connected delete control, and
-save/delete/readback still use the existing native writer and inventory address/occurrence rules.
+amount or field, and take the incoming revision without a discard prompt. Deletion confirms the saved holding,
+including the title and original location even if the draft has changed. Cancel receives focus first and
+returns to Delete. A confirmed deletion offers Undo only with native deletion evidence. A known open loan
+blocks deletion and a new disposal date. Pending or uncertain loan commands also lock the editor's departure.
+The native writer remains responsible for concurrent changes and active-loan refusal.
 
 Shell close, Escape, backdrop, drawer dismissal and browser navigation use `CopyDraftNavigation`. Dirty drafts need
 a deliberate discard; pending or uncertain commands keep the editor open. A completed shell close can return focus
