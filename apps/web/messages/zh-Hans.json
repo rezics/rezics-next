@@ -4941,7 +4941,7 @@
   "gapmixpages_history": "最多可以回退八步。选择“回到最新”可重新加载所有社区的第一页。",
   "gapmixpages_latest": "回到最新",
   "gapmixpages_older": "更早的讨论",
-  "gapmixpages_order": "各社区独立翻页。本页按发帖时间从新到旧排列，不同页的时间范围可能重叠。链接会在新标签页打开。",
+  "gapmixpages_order": "各社区独立翻页。不同页的时间范围可能重叠。链接会在新标签页打开。",
   "gapmixpages_previous": "上一页",
   "gapmixpages_unavailable": "本页暂时无法加载。重试时会从原位置继续。",
   "gapmoddesk_count": "本页有 {count} 条举报指向同一对象",

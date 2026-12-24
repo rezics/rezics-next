@@ -196,7 +196,7 @@ export const Guest: Story = {
     await expect(feed.getByRole('list')).toHaveAttribute('data-feed-has-next', 'true');
     await expect(feed.getAllByRole('listitem')).toHaveLength(3);
     await expect(feed.queryByRole('link', { name: newestRealmDiscussions[3]!.title })).toBeNull();
-    await expect(feed.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: m.realm_board_recent() })).toHaveAttribute(
       'href',
       `/${getLocale()}${realmPath}/discussions`,
     );
@@ -256,7 +256,7 @@ function shelfPath(key: Shelf) {
 async function latestDiscussions(view: RealmView) {
   const latest = within(await view.findByRole('region', { name: m.rw_discover_latest() }));
   await expect(latest.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
-  await expect(latest.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
+  await expect(latest.getByRole('link', { name: m.rw_discover_latest() })).toHaveAttribute(
     'href',
     `/${getLocale()}${realmPath}/discussions`,
   );
@@ -770,7 +770,7 @@ export const ReadOnly: Story = {
     await expect(view.queryByRole('button', { name: m.board_start_thread() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_join() })).toBeNull();
     await expect(view.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.rw_discover_all() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realm_board_recent() })).toBeVisible();
   },
 };
 
@@ -831,8 +831,7 @@ export const ReturnFromDiscussions: Story = {
   render: () => <PageStory visitor="Signed Out" path={realmAddressPath} />,
   play: async (context) => {
     const view = await realmHome(context);
-    const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
-    await userEvent.click(feed.getByRole('link', { name: m.rw_discover_all() }));
+    await userEvent.click(view.getByRole('link', { name: m.realm_board_recent() }));
     const canvas = within(context.canvasElement);
     const list = within(await canvas.findByRole('region', { name: m.rw_discover_all() }));
     await expect(list.getByRole('link', { name: newestRealmDiscussions[3]!.title })).toBeVisible();

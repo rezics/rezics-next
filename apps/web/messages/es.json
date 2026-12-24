@@ -4941,7 +4941,7 @@
   "gapmixpages_history": "Puedes retroceder hasta ocho pasos. Elige «Lo más reciente» para volver a cargar la primera página de cada Realm.",
   "gapmixpages_latest": "Lo más reciente",
   "gapmixpages_older": "Discusiones anteriores",
-  "gapmixpages_order": "Cada Realm avanza por separado. En esta página, las discusiones más recientes aparecen primero. Las fechas pueden coincidir entre páginas. Los enlaces se abren en otra pestaña.",
+  "gapmixpages_order": "Cada Realm avanza por separado. Las fechas pueden coincidir entre páginas. Los enlaces se abren en otra pestaña.",
   "gapmixpages_previous": "Página anterior",
   "gapmixpages_unavailable": "Esta página no está disponible. Si vuelves a intentarlo, continuarás desde la misma posición.",
   "gapmoddesk_count": "{count} denuncias sobre el mismo elemento en esta página",

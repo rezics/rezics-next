@@ -2,18 +2,20 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 
-// Keep text local to the mounted, admitted window. No query becomes part of a shared address.
+// Only the admitted visit can restore a discussion phrase. No query enters a shared address.
 export function useTagFilter<T>(
   rows: readonly T[],
   title: (row: T) => string,
   label: string,
   locale: string,
-  directory?: { onEdit: () => void },
+  input: { onEdit: () => void } | { query: string; change: (query: string) => void },
 ) {
-  const [query, setQuery] = useState('');
+  const [local, setQuery] = useState('');
+  const directory = 'onEdit' in input;
+  const query = directory ? local : input.query;
   const fold = (value: string) => value.normalize('NFKC').toLocaleLowerCase(locale);
   const needle = fold(query.trim());
-  const visible = !!directory || rows.length > 1;
+  const visible = directory || rows.length > 1 || !!query;
   const matches = visible && needle ? rows.filter((row) => fold(title(row)).includes(needle)) : rows;
   const numbers = new Intl.NumberFormat(locale);
   const empty = directory ? m.rwtagfind_local() : m.rw_access_no_matches();
@@ -24,8 +26,10 @@ export function useTagFilter<T>(
         autoComplete="off"
         value={query}
         onChange={(event) => {
-          directory?.onEdit();
-          setQuery(event.currentTarget.value);
+          if (directory) {
+            input.onEdit();
+            setQuery(event.currentTarget.value);
+          } else input.change(event.currentTarget.value);
         }}
         aria-label={label}
         placeholder={label}

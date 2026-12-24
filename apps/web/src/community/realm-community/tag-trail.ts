@@ -1,7 +1,7 @@
 import type { RealmThreadTagPage } from '@rezics/client';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { operationIsAdmitted } from '../../kernel/exposure';
 import {
   viewerExposureLifetime,
@@ -12,7 +12,8 @@ import {
 import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
 
 const depth = 8;
-type Trail = { tags: readonly string[]; results: readonly string[] };
+export type TagView = { order: 'original' | 'title'; query: string };
+type Trail = { view?: TagView; tags: readonly string[]; results: readonly string[] };
 type Entry = { href: string; trail: Trail };
 type History = {
   router: AnyRouter;
@@ -67,6 +68,11 @@ function start(client: QueryClient, router: AnyRouter, reader: ViewerObservation
   return history;
 }
 
+function storeEntry(history: History, key: string, href: string, trail: Trail) {
+  history.entries.set(key, { href, trail });
+  if (history.entries.size > depth + 1) history.entries.delete(history.entries.keys().next().value!);
+}
+
 function move(before: readonly string[], cursor: string | undefined, target: string | undefined, next: string | null) {
   // First already covers the null operand, including on the second page.
   if (!target || !cursor) return [];
@@ -103,6 +109,18 @@ export function useTagTrail(options: {
     if (retired && history && router.latestLocation.state.__TSR_key === key) history.clear();
   }, [retired, history, router, key]);
 
+  const [, refresh] = useReducer((value: number) => value + 1, 0);
+  function remember(view: TagView) {
+    if (!key || !reader || !page?.selection || !current()) return;
+    const active = histories.get(client);
+    const store =
+      active?.owner === owner && active.reader === reader && active.router === router
+        ? active
+        : start(client, router, reader, owner);
+    storeEntry(store, key, location.publicHref, { tags: trail?.tags ?? [], results: trail?.results ?? [], view });
+    refresh();
+  }
+
   function follow(event: MouseEvent<HTMLElement>) {
     cancellation.current?.();
     if (trail && histories.get(client) !== history) return event.preventDefault();
@@ -116,7 +134,8 @@ export function useTagTrail(options: {
       page.selection && page.selection.id === target.tag
         ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.selection.nextThreadCursor)
         : [];
-    if (!tags.length && !results.length) return visit(event);
+    const view = page.selection && page.selection.id === target.tag ? trail?.view : undefined;
+    if (!tags.length && !results.length && !view) return visit(event);
 
     // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -137,8 +156,9 @@ export function useTagTrail(options: {
       )
         return;
       const active = history ?? start(client, router, reader, owner);
-      active.entries.set(destination, { href, trail: { tags, results } });
-      if (active.entries.size > depth + 1) active.entries.delete(active.entries.keys().next().value!);
+      const next: Trail = { tags, results };
+      if (view) next.view = address.threadCursor === target.threadCursor ? view : { ...view, query: '' };
+      storeEntry(active, destination, href, next);
     });
     function dispose() {
       stop();
@@ -151,6 +171,8 @@ export function useTagTrail(options: {
   }
 
   return {
+    view: trail?.view,
+    remember,
     previousTags: page ? trail?.tags.at(-1) : undefined,
     previousResults: page?.selection ? trail?.results.at(-1) : undefined,
     follow,

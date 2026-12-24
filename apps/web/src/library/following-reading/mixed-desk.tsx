@@ -22,7 +22,10 @@ export type MixedRealmSelection = Reader & {
   available: readonly NamedRealm[];
   busy: boolean;
 };
-type PanelProps = Reader & { lists?: ComponentType<MixedRealmSelection> | undefined };
+type PanelProps = Reader & {
+  load?: (...args: Parameters<typeof loadMixedDiscussions>) => ReturnType<typeof loadMixedDiscussions>;
+  lists?: ComponentType<MixedRealmSelection> | undefined;
+};
 type Selection = {
   ids: string[];
   names: Map<string, string | null>;
@@ -77,6 +80,7 @@ function Picker({
   locale,
   credential,
   lists: Lists,
+  load = loadMixedDiscussions,
   retire,
 }: PanelProps & { choices: Map<string, string>; retire: () => void }) {
   const prefix = useId();
@@ -88,6 +92,7 @@ function Picker({
     loading: [],
     sourceRevision: 0,
   }));
+  const [order, setOrder] = useState<'new' | 'oldest'>('new');
   const [filters, setFilters] = useState(clearMixedFilters);
   const latest = useRef(selection);
   const loadButton = useRef<HTMLButtonElement>(null);
@@ -125,6 +130,7 @@ function Picker({
       labels.set(id, title);
     }
     if (next.some((id) => !realmPlace(id) || (!labels.get(id) && !ids.includes(id)))) return false;
+    setOrder('new');
     setFilters(clearMixedFilters());
     commit({ ...selection, names: labels, ids: [...next], window: latestWindow(next), pages: new Map(), loading: [] });
     return true;
@@ -170,7 +176,7 @@ function Picker({
     const active = { ...selection, window, pages: retained, loading: requested };
     commit(active);
     try {
-      const result = await loadMixedDiscussions({
+      const result = await load({
         data: { points, reader, locale },
         headers: { 'X-CSRF-Token': csrf },
         signal: controller.signal,
@@ -310,6 +316,10 @@ function Picker({
       </div>
       {pages.size > 0 && (
         <MixedResults
+          order={order}
+          changeOrder={(next) => {
+            if (current() && !busy) setOrder(next);
+          }}
           filters={filters}
           changeFilters={(next) => {
             if (current() && !busy) setFilters(next);

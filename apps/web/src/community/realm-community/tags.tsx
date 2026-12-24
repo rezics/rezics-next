@@ -6,6 +6,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useEffect, useId, useSyncExternalStore } from 'react';
+import { pagePositions } from '../../features/page-order';
+import { PageOrderSelect } from '../../features/page-order-select';
 import { FeedRows } from '../../features/feed/feed-results';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
@@ -24,7 +26,7 @@ import { useTagFilter } from './tag-filter';
 import { TagReference } from './tag-reference';
 import { TagDirectory, tagPaging } from './tag-directory';
 import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
-import { hasTagAccess, useTagTrail } from './tag-trail';
+import { type TagView, hasTagAccess, useTagTrail } from './tag-trail';
 
 const standaloneSubscribe = () => () => {};
 const standaloneCurrent = () => true;
@@ -35,18 +37,32 @@ function TaggedDiscussions({
   path,
   address,
   previous,
+  view,
+  remember,
   current,
 }: {
   selected: NonNullable<RealmThreadTagPage['selection']>;
   path: string;
   address: RealmTagAddress;
+  view: TagView | undefined;
+  remember: (view: TagView) => void;
   previous: string | undefined;
   current: () => boolean;
 }) {
   const locale = getLocale();
   const heading = useId();
   const title = (discussion: (typeof selected.discussions)[number]) => discussion.title ?? m.threads_untitled();
-  const { matches, control } = useTagFilter(selected.discussions, title, m.realm_tags_filter_titles(), locale);
+  const { order, query }: TagView = view ?? { order: 'original', query: '' };
+  const { matches, control } = useTagFilter(selected.discussions, title, m.realm_tags_filter_titles(), locale, {
+    query,
+    change: (query) => remember({ query, order }),
+  });
+  const positions = pagePositions(
+    matches.map((row) => row.title?.trim()),
+    order,
+    locale,
+  );
+
   const { threadCursor, ...first } = address;
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3">
@@ -74,18 +90,36 @@ function TaggedDiscussions({
           <TagReference id={selected.id} path={path} current={current} />
         </div>
       </header>
-      {control}
+      <div className="flex flex-wrap items-start gap-2">
+        {control && <div className="min-w-0 grow basis-60">{control}</div>}
+        {selected.discussions.length > 1 && (
+          <PageOrderSelect
+            compact
+            label={m.rw_collections_page_order()}
+            value={order}
+            orders={[
+              { value: 'original', label: m.rw_collections_original() },
+              { value: 'title', label: m.rw_collections_title() },
+            ]}
+            onChange={(value) => {
+              if (current() && value !== 'title-desc') remember({ order: value, query });
+            }}
+          />
+        )}
+      </div>
       {matches.length ? (
         <FeedRows aria-label={selected.name}>
-          {matches.map((discussion) => (
-            <ContentItem
-              key={discussion.id}
-              headingLevel={3}
-              title={title(discussion)}
-              primaryLinkDataSlot={discussion.id}
-              href={threadLocation(locale, discussion)}
-            />
-          ))}
+          {positions
+            .map((index) => matches[index]!)
+            .map((discussion) => (
+              <ContentItem
+                key={discussion.id}
+                headingLevel={3}
+                title={title(discussion)}
+                primaryLinkDataSlot={discussion.id}
+                href={threadLocation(locale, discussion)}
+              />
+            ))}
         </FeedRows>
       ) : !selected.discussions.length ? (
         <p role="status" className="py-4 text-sm text-muted-foreground">
@@ -270,6 +304,8 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
                   path={path}
                   address={address}
                   previous={trail.previousResults}
+                  view={trail.view}
+                  remember={trail.remember}
                   current={resultCurrent}
                 />
               ) : (

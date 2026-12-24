@@ -53,13 +53,16 @@ export const ContinueFromHome: Story = {
     const canvas = within(context.canvasElement);
     const feed = within(await canvas.findByRole('region', { name: m.realm_board_recent() }));
     await expect(feed.queryByRole('link', { name: fourth.title })).toBeNull();
-    await userEvent.click(feed.getByRole('link', { name: m.rw_discover_all() }));
+    await userEvent.click(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_new()}` }));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.board_sort_oldest() }),
+    );
     const opener = await canvas.findByRole('link', { name: fourth.title });
     await userEvent.click(opener);
     await expect(await canvas.findByRole('heading', { level: 1, name: fourth.title })).toBeVisible();
     current!.router.history.back();
     await waitFor(() => expect(canvas.getByRole('link', { name: fourth.title })).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_new()}` }));
+    await userEvent.click(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_oldest()}` }));
     await userEvent.click(
       await within(context.canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.board_sort_hot() }),
     );

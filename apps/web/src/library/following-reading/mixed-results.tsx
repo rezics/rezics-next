@@ -2,6 +2,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SyntheticEvent } from 'react';
+import { PageSort, compareDates } from '../../features/feed/page-sort';
 import { realmDiscussionsHref } from '../../community/realm-community/discussion-address';
 import { realmHomePath } from '../../community/realm-destination';
 import { m } from '../../paraglide/messages.js';
@@ -14,6 +15,8 @@ type ResultsProps = {
   locale: string;
   current: () => boolean;
   filters: MixedFilters;
+  order: 'new' | 'oldest';
+  changeOrder: (next: 'new' | 'oldest') => void;
   changeFilters: (value: MixedFilters) => void;
   busy: boolean;
   retry: (id: string) => void;
@@ -26,7 +29,17 @@ function compareIds(a: string, b: string) {
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
-export function MixedResults({ sources, locale, current, busy, retry, filters, changeFilters }: ResultsProps) {
+export function MixedResults({
+  sources,
+  locale,
+  current,
+  busy,
+  retry,
+  order,
+  changeOrder,
+  filters,
+  changeFilters,
+}: ResultsProps) {
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const filtering = !!filters.include || filters.rules.size > 0;
   const accept = mixedFilter(filters, locale);
@@ -34,7 +47,7 @@ export function MixedResults({ sources, locale, current, busy, retry, filters, c
     .flatMap(({ page }) => (page.state === 'ready' ? page.discussions.map((row) => ({ row, page })) : []))
     .sort(
       (a, b) =>
-        Date.parse(b.row.createdAt) - Date.parse(a.row.createdAt) ||
+        compareDates(a.row.createdAt, b.row.createdAt, order) ||
         compareIds(a.row.id, b.row.id) ||
         compareIds(a.page.id, b.page.id),
     );
@@ -48,20 +61,13 @@ export function MixedResults({ sources, locale, current, busy, retry, filters, c
   const hint = <span className="sr-only"> {m.catalogue_context_new_tab()}</span>;
   return (
     <div
-      className="min-w-0 space-y-3"
+      className="min-w-0 space-y-3 wrap-anywhere"
       onClickCapture={guard}
       onAuxClickCapture={guard}
       onContextMenuCapture={guard}
       onDragStartCapture={guard}
     >
       <p className="max-w-prose text-muted-foreground">{m.gapmixpages_order()}</p>
-      {!busy && (
-        <MixedFilterPanel
-          value={filters}
-          sources={sources.flatMap(({ page }) => (page.state === 'ready' || page.state === 'end' ? [page] : []))}
-          change={changeFilters}
-        />
-      )}
       <ul className="divide-y rounded-md border px-3">
         {sources.map(({ page, number }) => {
           const source = m.gapmix_source({ number: String(number) });
@@ -122,6 +128,16 @@ export function MixedResults({ sources, locale, current, busy, retry, filters, c
           );
         })}
       </ul>
+      {!busy && (
+        <MixedFilterPanel
+          value={filters}
+          sources={sources.flatMap(({ page }) => (page.state === 'ready' || page.state === 'end' ? [page] : []))}
+          change={changeFilters}
+          orderControl={
+            allRows.length > 1 && <PageSort orders={['new', 'oldest'] as const} order={order} onChange={changeOrder} />
+          }
+        />
+      )}
       <p role="status" aria-atomic="true" className="text-sm text-muted-foreground empty:m-0">
         {filtering && !busy && allRows.length > 0
           ? rows.length

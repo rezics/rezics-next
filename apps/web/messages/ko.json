@@ -4941,7 +4941,7 @@
   "gapmixpages_history": "최대 여덟 단계까지 돌아갈 수 있습니다. ‘최신 토론으로’를 선택하면 모든 커뮤니티의 첫 페이지를 다시 불러옵니다.",
   "gapmixpages_latest": "최신 토론으로",
   "gapmixpages_older": "더 오래된 토론",
-  "gapmixpages_order": "커뮤니티마다 페이지가 따로 넘어갑니다. 이 페이지에서는 최신 토론부터 표시하며, 페이지 간에 날짜가 겹칠 수 있습니다. 링크는 새 탭에서 열립니다.",
+  "gapmixpages_order": "커뮤니티마다 페이지가 따로 넘어갑니다. 페이지 간에 날짜가 겹칠 수 있습니다. 링크는 새 탭에서 열립니다.",
   "gapmixpages_previous": "이전 페이지",
   "gapmixpages_unavailable": "페이지를 불러올 수 없습니다. 다시 시도하면 같은 위치에서 불러옵니다.",
   "gapmoddesk_count": "이 페이지에서 같은 대상에 대한 신고 {count}건",
