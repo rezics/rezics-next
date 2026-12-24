@@ -1,14 +1,18 @@
 export const shellScheme = 'rezics-desktop-shell';
 export const shellOrigin = `${shellScheme}://app`;
 export const shellUrl = `${shellOrigin}/`;
+export const backChannel = 'rezics-desktop:back';
 export const retryChannel = 'rezics-desktop:retry';
-export const openSubjectChannel = 'rezics-desktop:open-subject';
-export const cancelSubjectChannel = 'rezics-desktop:cancel-subject';
-export const showSubjectEntryChannel = 'rezics-desktop:show-subject-entry';
+export const openLinkChannel = 'rezics-desktop:open-link';
+export const cancelLinkChannel = 'rezics-desktop:cancel-link';
+export const shellStateChannel = 'rezics-desktop:shell-state';
+
+export type ShellState = { entry: boolean; recovery: boolean; canGoBack: boolean };
 
 export type DesktopShell = {
+  back(): Promise<void>;
   retry(): Promise<void>;
-  openSubject(link: string): Promise<boolean>;
-  cancelSubject(): Promise<void>;
-  onSubjectEntry(listener: (visible: boolean) => void): void;
+  openLink(link: string): Promise<boolean>;
+  cancelLink(): Promise<void>;
+  onState(listener: (state: ShellState) => void): void;
 };

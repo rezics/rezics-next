@@ -5,10 +5,14 @@ request a new window open a separate Web view in the same profile. Sign-in and s
 Website client and the same Auth issuer and callbacks as Web. The desktop window has its own
 persistent Chromium profile for these sessions.
 
-## Open a Subject
+## Open a shared link
 
-Use **File → Open Subject Link…** to paste a normal REZICS Subject URL, or use the registered
-`rezics-desktop://open/` protocol with the same Web path:
+Use **File → Open REZICS Link…** (Ctrl+L or Command+L) to paste a Subject or complete Book chapter
+link into the main window. Press Enter to open it. Escape, Cancel or Back returns to your previous view.
+If the page fails to load, try again or go back when history is available. Each Web window has its own
+Back, Forward and Reload commands. The windows share the Website session.
+
+The registered `rezics-desktop://open/` protocol accepts the same Web path:
 
 ```text
 https://rezics.com/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
@@ -113,8 +117,9 @@ The fixture owner revokes the warm chapter's native source when the driver repor
 ## Native boundary
 
 The bundled shell and the Web app run in separate sandboxed renderers. The shell bridge handles
-the Subject entry form and connection retry. Its handlers check the exact shell WebContents and
-main frame. Only the bundled shell has a preload bridge. Main-frame documents and redirects stay on
+link entry, retry and return from a failed load. Its handlers check the exact shell WebContents and
+main frame. Only the bundled shell has the shell bridge. The main Web view has a separate, scoped chapter
+download bridge when the packaged reader is available. Main-frame documents and redirects stay on
 the exact Web or Auth origin. The Web view admits a new window only for a first-party Web destination,
 and applies the same sandbox and navigation policy to that window. Both renderers deny embedded
 webviews and permission requests. External browser and file-open handoffs originate from native

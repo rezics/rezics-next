@@ -13,7 +13,7 @@ const viewShape = /^[a-z]+(?:-[a-z]+)*$/u;
 const commandLineLink = /^(?:https?:|rezics-desktop:)/iu;
 const rawAddress = /^([a-z-]+):\/\/([^/?#]+)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/iu;
 const unsafeRawCharacter = /[\u0000-\u0020\u007f\\\uD800-\uDFFF]/u;
-const maxUrlLength = 16_384;
+export const maxUrlLength = 16_384;
 const maxSearchAndHashLength = 8_192;
 const chapterSearchKeys = new Set([
   'release',

@@ -239,18 +239,18 @@ async function acceptSubjects(): Promise<void> {
   await observeSubject(warmId, warmTitle);
 
   const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
-  await clickMenuItem(fileMenuItem('Open Subject Link…'));
-  await until('The local Subject form did not appear', () =>
-    evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-entry').hidden === false")),
+  await clickMenuItem(fileMenuItem('Open REZICS Link…'));
+  await until('The local link form did not appear', () =>
+    evaluate<boolean>(websiteAction(shell, "document.querySelector('#link-entry').hidden === false")),
   );
-  await submitSubjectEntry(shell, 'file:///unselected.jsonld');
-  await until('The Subject form did not refuse a file URL', () =>
-    evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-error').hidden === false")),
+  await submitLinkEntry(shell, 'file:///unselected.jsonld');
+  await until('The link form did not refuse a file URL', () =>
+    evaluate<boolean>(websiteAction(shell, "document.querySelector('#link-error').hidden === false")),
   );
   assert.equal((await observeSubject(warmId, warmTitle)).url, warm.url);
-  await submitSubjectEntry(shell, `${webOrigin}/en/subjects/${coldId}`);
+  await submitLinkEntry(shell, `${webOrigin}/en/subjects/${coldId}`);
   await observeSubject(coldId, coldTitle);
-  console.log('The native Subject form refused a file URL and opened an existing Web Subject URL.');
+  console.log('The native link form refused a file URL and opened an existing Web Subject URL.');
 
   if (acceptPinWithdrawal) {
     await openPinnedSubject(warmPin);
@@ -358,6 +358,19 @@ async function acceptChapters({ cold, warm, refusalText }: ChapterFixture): Prom
   await launchPackaged('rezics-desktop://open' + cold.path);
   const opened = await observe(coldUrl, cold.text);
   console.log('Cold GIO activation rendered the exact hosted chapter ' + cold.path + '.');
+
+  const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
+  for (const [url, text] of [
+    [warmUrl, warm.text],
+    [coldUrl, cold.text],
+  ] as const) {
+    await clickMenuItem(fileMenuItem('Open REZICS Link…'));
+    await until('The link form did not receive focus', () =>
+      evaluate<boolean>(websiteAction(shell, "document.activeElement.id === 'link-url'")),
+    );
+    await submitLinkEntry(shell, url);
+    assert.equal((await observe(url, text)).id, opened.id, 'Pasting a chapter replaced the Web view.');
+  }
 
   await evaluate(
     "void require('electron').app.on('second-instance', () => { globalThis.deliveries = (globalThis.deliveries ?? 0) + 1; })",
@@ -559,14 +572,14 @@ function websiteAction(contents: number, script: string): string {
   );
 }
 
-async function submitSubjectEntry(contents: number, input: string): Promise<void> {
+async function submitLinkEntry(contents: number, input: string): Promise<void> {
   await evaluate(
     websiteAction(
       contents,
-      `document.querySelector('#subject-url').value = ${JSON.stringify(input)};
-       document.querySelector('#subject-entry').requestSubmit();`,
+      `document.querySelector('#link-url').value = ${JSON.stringify(input)};
+       document.querySelector('#link-entry').requestSubmit();`,
     ),
-    'submit the local Subject form',
+    'submit the local link form',
     true,
   );
 }
