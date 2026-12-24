@@ -85,7 +85,7 @@ Keep the destinations aligned with the bundled component keys and routes.
 
 To choose a login for the current HTTPS document, open **Extensions → REZICS Vault**
 from the puzzle button or use its pinned action. This explicit extension action grants
-temporary tab access and opens Vault's options page. Choose a login and confirm the fill.
+temporary tab access and opens Vault's options page. [Review or choose a login](../../apps/vault/AUTOFILL.md#choose-between-matching-accounts) and confirm the fill.
 Opening **REZICS Vault** directly from the three-dot menu opens the manager without
 granting tab access.
 

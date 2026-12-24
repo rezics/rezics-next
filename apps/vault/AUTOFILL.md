@@ -8,10 +8,22 @@ its own local storage. Create a profile, import an encrypted backup or connect t
 1. Save a **Login** with a username, password and complete HTTPS website URL.
 2. Visit that website and bring the login fields into view. Click the Vault toolbar action or press **Alt+Shift+V**.
    You can reassign or remove the shortcut at `chrome://extensions/shortcuts`.
-3. Unlock if needed. Choose the saved login in the manager. Review the origin, username and vault.
+3. Unlock if needed. Select **Review login** for one match or **Choose a login** for several. Check the website, username and vault.
 4. Choose **Fill login** to return to the website. Check the fields and submit the form yourself.
 
 The website can read filled credentials immediately. Confirm only on a site you trust.
+
+## Choose between matching accounts
+
+Search by username, title, vault or folder. Search stays within the current HTTPS origin and
+uses visible account details. Matching logins from all readable vaults are available. Check
+the folder path and sharing information, especially when two vaults have the same name.
+Read-only logins can be filled with confirmation. They cannot be edited from the site panel.
+
+If the visible details match, compare the **Item ID** with the item details in Vault.
+The picker shows a unique prefix where possible and the full ID at review. Search accepts
+the ID for those entries. If you are unsure which login to use, cancel and give the items
+distinct names in Vault. **Back** returns to your search without sending anything to the site.
 
 ## First login on a new profile
 

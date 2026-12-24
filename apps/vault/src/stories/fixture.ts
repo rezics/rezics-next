@@ -18,6 +18,7 @@ export type Scenario =
   | 'emergency'
   | 'studio'
   | 'similar'
+  | 'siteAccounts'
   | 'damagedSites'
   | 'changingShare'
   | 'offline'
@@ -206,6 +207,50 @@ function codeVault(n: number, name: string, drafts: Content[], readOnly: boolean
   return { name, directory: { ...directory, head: history.length }, heads: entries, history };
 }
 
+function siteAccounts() {
+  const login: Content = {
+    kind: 'login',
+    title: 'Studio mail',
+    username: 'mina@example.invalid',
+    url: 'https://mail.example.invalid',
+    secret: 'fictional-mail',
+  };
+  return [
+    codeVault(
+      1,
+      'Studio',
+      [
+        { kind: 'folder', title: 'Clients' },
+        { kind: 'folder', title: 'North Quay', folder: studioFolder },
+        { kind: 'folder', title: 'Archive', folder: studioFolder },
+        { ...login, folder: web },
+        { ...login, folder: operations },
+        { ...login, folder: operations },
+        ...Array.from({ length: 22 }, (_, index) => ({
+          ...login,
+          title: 'Dispatch',
+          username: 'deliveries-' + (index + 1) + '@studio.example.invalid',
+        })),
+        { ...login, url: 'https://mail.example.invalid:8443', title: 'Separate origin' },
+      ],
+      false,
+      false,
+    ),
+    codeVault(
+      2,
+      'Studio',
+      [
+        { kind: 'folder', title: 'Clients' },
+        { kind: 'folder', title: 'North Quay', folder: privateFolder },
+        { ...login, folder: id(611) },
+        { ...login, username: 'international-production-deliveries@studio.example.invalid', folder: id(611) },
+      ],
+      true,
+      false,
+    ),
+  ];
+}
+
 function codeVaults(scenario: Scenario) {
   const work = codeVault(
     1,
@@ -331,6 +376,7 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'siteAccounts') return { ...initial('studio'), vaults: siteAccounts() };
   if (scenario === 'damagedSites') return { ...initial('similar'), siteExceptions: null };
   if (scenario === 'staged')
     return { ...initial('new'), setupAccount: 'mina@example.invalid', supportsDeviceLock: true };

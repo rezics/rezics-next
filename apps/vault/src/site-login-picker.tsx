@@ -1,0 +1,165 @@
+import { useCallback, useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronRight } from 'lucide-react';
+import type { Login } from './autofill';
+import { useItemList } from './item-list';
+import { ItemAudience } from './item-audience';
+import { CancelPrompt, Prompt } from './ui';
+import { access, items } from './messages';
+
+function Account({ login, review = false }: { login: Login; review?: boolean }) {
+  return (
+    <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere whitespace-normal text-left font-normal">
+      <bdi className="font-semibold">{login.username}</bdi>
+      <span>
+        <bdi>{login.title}</bdi> · <bdi>{login.vault}</bdi>
+        {login.path && (
+          <>
+            {' '}
+            / <bdi>{login.path}</bdi>
+          </>
+        )}
+      </span>
+      {review ? (
+        <ItemAudience audience={login.audience} />
+      ) : (
+        <span className="text-xs text-muted-foreground">
+          {access.readers(login.audience.readers)}
+          {login.readOnly && ' · Read-only'}
+        </span>
+      )}
+      {login.duplicate && (
+        <span className="text-xs text-muted-foreground">
+          {items.id} · <bdi className="font-mono">{review ? login.item : login.shortId}</bdi>
+          {login.repeatedItem && (
+            <>
+              {' '}
+              · Vault ID <bdi className="font-mono">{login.vaultId}</bdi>
+            </>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function SiteLoginPicker({
+  site,
+  matches,
+  busy,
+  failed,
+  close,
+  edit,
+  fill,
+}: {
+  site: string;
+  matches: Login[];
+  busy: boolean;
+  failed?: string;
+  close: () => void;
+  edit: (login: Login) => void;
+  fill: (login: Login) => void;
+}) {
+  const list = useItemList(5);
+  const [choice, select] = useState(matches.length === 1 ? matches[0]!.id : '');
+  const last = useRef('');
+  const focusReview = useCallback((node: HTMLDivElement | null) => {
+    if (last.current) node?.focus();
+  }, []);
+  const selected = matches.find((login) => login.id === choice);
+  const results = matches.filter((login) =>
+    [
+      login.title,
+      login.username,
+      login.vault,
+      login.path,
+      login.duplicate ? login.item : '',
+      login.readOnly ? 'read-only' : '',
+      access.readers(login.audience.readers),
+    ]
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(list.query),
+  );
+  return (
+    <Prompt
+      title={selected ? 'Review login' : 'Choose a login'}
+      description={<bdi className="wrap-anywhere font-semibold text-foreground">{site}</bdi>}
+      close={close}
+    >
+      {selected ? (
+        <div className="grid gap-4">
+          <div tabIndex={-1} ref={focusReview} className="rounded-lg bg-muted p-3">
+            <Account login={selected} review />
+            {selected.readOnly && (
+              <p className="mt-1 text-sm">Read-only · You can fill this login but cannot edit it here.</p>
+            )}
+          </div>
+          {selected.duplicate && (
+            <p>These details match another login. Check the Item ID in Vault if you are unsure.</p>
+          )}
+          <p>The site can read both fields once filled. Review the form before you submit it.</p>
+          {failed === selected.id && (
+            <p role="alert">Could not open this login. Try again or check your access in Vault.</p>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {matches.length > 1 && (
+              <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => select('')}>
+                Back
+              </Button>
+            )}
+            {!selected.readOnly && (
+              <Button variant="outline" disabled={busy} onClick={() => edit(selected)}>
+                Edit login
+              </Button>
+            )}
+            {!busy && <CancelPrompt />}
+            <Button disabled={busy} onClick={() => fill(selected)}>
+              Fill login
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <section className="grid min-w-0 gap-2">
+          {choice && <p role="alert">The login changed. Choose again.</p>}
+          {list.input('Search logins', 'Search account, title, vault or folder')}
+          {results.length ? (
+            <>
+              <ul className="grid min-w-0 divide-y">
+                {list.slice(results).map((login) => (
+                  <li key={login.id} className="min-w-0">
+                    <Button
+                      variant="ghost"
+                      className="h-auto w-full gap-3 rounded-lg px-2 py-2"
+                      ref={(node) => {
+                        if (node && login.id === last.current) {
+                          last.current = '';
+                          node.focus();
+                        }
+                      }}
+                      onClick={() => {
+                        last.current = login.id;
+                        select(login.id);
+                      }}
+                    >
+                      <Account login={login} />
+                      <ChevronRight aria-hidden />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {list.controls(results.length)}
+            </>
+          ) : (
+            <div className="grid justify-items-start gap-3 py-3">
+              <p role="status">No matching login on this site.</p>
+              <Button variant="outline" onClick={list.clear}>
+                Clear search
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+    </Prompt>
+  );
+}

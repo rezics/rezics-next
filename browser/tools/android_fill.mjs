@@ -14,7 +14,7 @@ const other = "https://other.example.invalid/signin"
 let stage = "attach"
 
 async function seed(home) {
-  const [page] = await Promise.all([home.context().waitForEvent("page"), click(home, "Vault")])
+  const [page] = await Promise.all([home.context().waitForEvent("page"), click(home, "Vault passwords")])
   await page.waitForURL(vault)
   await dismissKeyboard(page)
   await onboard(page)
@@ -89,7 +89,7 @@ async function exercise(context) {
   }
 
   await activate(other, "other")
-  const choices = manager.getByRole("combobox", { name: "Choose a login" })
+  const choices = manager.getByRole("button", { name: /^(Review login|Choose a login)/ })
   await manager.getByText(/No matching login/).waitFor()
   assert.equal(await choices.count(), 0)
   await empty()
@@ -103,7 +103,7 @@ async function exercise(context) {
 
   await activate(site, "reload")
   const fill = button(dialog(manager), "Fill login")
-  await choices.selectOption({ index: 1 })
+  await click(manager, "Review login")
   await fill.waitFor()
   await empty()
   stage = "document change"
@@ -114,7 +114,7 @@ async function exercise(context) {
   await click(manager, "Dismiss")
 
   await activate(site, "confirm")
-  await choices.selectOption({ index: 1 })
+  await click(manager, "Review login")
   await fill.waitFor()
   await empty()
   await fill.click()
