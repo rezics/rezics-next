@@ -1,5 +1,5 @@
 import { isDeveloperOrganizationId, type DeveloperOrganization } from '@rezics/auth-contract';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Building2, UserRound } from 'lucide-react';
@@ -14,10 +14,12 @@ import { websiteOrigin } from './recovery-navigation';
 const link = authFocusClass + ' inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4';
 
 export function DeveloperPublisher({
+  accountId,
   organizationId,
   organization,
   editing = false,
 }: {
+  accountId?: string | undefined;
   organizationId: string | undefined;
   organization?: DeveloperOrganization | undefined;
   editing?: boolean;
@@ -28,7 +30,7 @@ export function DeveloperPublisher({
   const personal = organizationId === undefined;
   const Icon = personal ? UserRound : Building2;
   return (
-    <section className="grid min-w-0 gap-2 rounded-2xl border p-4 sm:px-5" aria-labelledby="publisher-heading">
+    <section className="grid min-w-0 gap-1 border-b pb-2" aria-labelledby="publisher-heading">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h2 id="publisher-heading" className="flex min-w-0 flex-wrap items-center gap-2 font-semibold">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -41,6 +43,16 @@ export function DeveloperPublisher({
           </a>
         ) : null}
       </div>
+      {accountId ? (
+        <details className="text-sm text-muted-foreground">
+          <NativeDisclosureSummary className="auth-disclosure">
+            {organization ? m.auth_account_identity_heading() : m.auth_home_account_id()}
+          </NativeDisclosureSummary>
+          <code dir="ltr" className="select-all">
+            {accountId}
+          </code>
+        </details>
+      ) : null}
       {organizationId ? (
         <p className="grid gap-1 text-sm">
           <span className="text-muted-foreground">{t.orgId}</span>
@@ -51,9 +63,9 @@ export function DeveloperPublisher({
       ) : null}
       {organization ? <p className="text-sm text-muted-foreground">{t.orgOwnership}</p> : null}
       {!editing ? (
-        <div className="flex flex-wrap items-start justify-between gap-x-4 border-t pt-1">
+        <div className="flex flex-wrap items-start justify-between gap-x-4">
           {personal ? (
-            <NativeDisclosure label={t.organization} className="flex-1 basis-60">
+            <NativeDisclosure label={t.organization} className="flex-1 basis-40 open:basis-full sm:open:basis-80">
               <OrganizationForm />
             </NativeDisclosure>
           ) : !organizationId ? (

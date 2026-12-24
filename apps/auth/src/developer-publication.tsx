@@ -9,7 +9,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowUpRight } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
 import { ErrorAlert } from './alert';
 import { appDirectoryMessages } from './app-directory-messages';
 import { AuthNotice, authFocusClass } from './auth-task-view';
@@ -64,12 +64,14 @@ export function PublicationDetails({ client }: { client: DeveloperClient }) {
 
 export function PublicationForm({
   client,
+  target,
   invalid,
   busy,
   submit,
   cancel,
 }: {
   client: DeveloperClient;
+  target: ReactNode;
   invalid: boolean;
   busy: boolean;
   submit: (change: Change) => void;
@@ -156,7 +158,14 @@ export function PublicationForm({
                   if (issue === field) setIssue(undefined);
                 }}
               />
-              {issue === field ? <FieldError id={id + '-error'}>{t.linkError}</FieldError> : null}
+              {issue === field ? (
+                <FieldError id={id + '-error'}>
+                  {t.linkError}{' '}
+                  <code dir="ltr" className="select-all">
+                    {origin}
+                  </code>
+                </FieldError>
+              ) : null}
             </Field>
           ))}
           <Field orientation="horizontal" className="sm:col-span-2">
@@ -166,10 +175,11 @@ export function PublicationForm({
             </FieldLabel>
           </Field>
         </FormFields>
+        {target}
         {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}
         <FormActions>
           <AuthButton type="submit" disabled={busy} aria-busy={busy}>
-            {t.confirm}
+            {t.submit}
           </AuthButton>
           <AuthButton variant="ghost" disabled={busy} onClick={cancel}>
             {m.auth_inventory_cancel()}
