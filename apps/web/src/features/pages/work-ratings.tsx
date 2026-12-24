@@ -195,10 +195,7 @@ export function WorkRatings({
           className="flex min-w-0 flex-col gap-3"
         >
           <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @xl/ratings:gap-x-8">
-            <div
-              key={active.key}
-              className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @xl/ratings:max-w-60 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
-            >
+            <div className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @xl/ratings:max-w-60">
               {chosen && chosen.id === press?.id && (
                 <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
               )}

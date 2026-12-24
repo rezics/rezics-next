@@ -1,7 +1,16 @@
+import { useState } from 'react';
+import { CreateZone } from '../../../features/zones/manage/create';
+import { zonesNavigation } from '../../../features/zones/manage/navigation';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
+import { BOOK_CANDIDATE_SAVED_SCOPES, BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
+import { RoutedSettings } from '../settings/routed-settings';
+import type { RoutedZoneFixture } from '../settings/routed-fixture';
+import type { ZoneConfigureInput } from '../../../zones/appearance';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { fixtureZoneId, type Scenario } from '../../../features/zones/manage/fixtures';
+import { fixtureZoneId, zonesFixture, type Scenario } from '../../../features/zones/manage/fixtures';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -255,5 +264,60 @@ export const Saving: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('button', { name: m.zones_owner_working() })).toBeDisabled();
+  },
+};
+
+function StartReadingRoom() {
+  const locale = getLocale();
+  const id = BOOK_CANDIDATE_ZONE_IDS.admitted;
+  const [native] = useState(() => zonesFixture('empty', id));
+  const [fixture, setFixture] = useState<RoutedZoneFixture>();
+  if (fixture) return <RoutedSettings fixture={fixture} />;
+  return (
+    <PatternStory path="/my/zones/new" visitor="Signed In">
+      <AppShell navigation={zonesNavigation}>
+        <CreateZone
+          locale={locale}
+          session="signed-in"
+          onCreate={native.create}
+          onNavigate={(href) => {
+            const site = native.initial().page.zones[0]!;
+            const { labels, primaryLanguage, navigation, revision, visibility } = site;
+            if (href !== `/${locale}/my/zones/${site.id}/edit`) throw new Error('Expected the created site’s settings');
+            const { configuration, mounts } = native.calls.at(-1)!.body as ZoneConfigureInput;
+            const zone = {
+              id: site.id,
+              labels,
+              primaryLanguage: primaryLanguage ?? null,
+              navigation,
+              revision,
+              visibility,
+              appearance: {},
+            };
+            setFixture({ id, scope: BOOK_CANDIDATE_SAVED_SCOPES, created: { configuration, mounts, zone } });
+          }}
+        />
+      </AppShell>
+    </PatternStory>
+  );
+}
+
+export const ReadingRoom: Story = {
+  name: 'Create and configure a reading room',
+  render: () => <StartReadingRoom />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Create a private Zone from Books. The submitted configuration continues into the editor and reader for this visit. Only the Books starter has fictional catalogue data here.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await selectSharedOption(
+      await canvas.findByRole('combobox', { name: m.zones_create_starter() }),
+      bookStarterLabel(),
+    );
   },
 };

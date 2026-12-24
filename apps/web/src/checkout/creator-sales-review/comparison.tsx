@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,7 +23,12 @@ function ComparisonSale({ sale, locale, reading }: { sale: CreatorSale; locale: 
       </h3>
       <dl className="min-w-0 space-y-4">
         <SaleFact label={m.creator_sales_reference()}>
-          <span className="font-mono text-sm">{sale.orderId}</span>
+          <code dir="ltr" className="text-sm">
+            {shortenIdentifier(
+              sale.orderId,
+              reading.comparisonSales.map((row) => row.orderId),
+            )}
+          </code>
         </SaleFact>
         <SaleFact label={m.order_ordered_at()}>
           <time dateTime={sale.createdAt}>
@@ -43,7 +49,7 @@ function ComparisonSale({ sale, locale, reading }: { sale: CreatorSale; locale: 
           <span className="block text-sm text-muted-foreground">{settlementMeaning(sale.settlement)}</span>
         </SaleFact>
       </dl>
-      <SaleUnitDetails sale={sale} references />
+      <SaleUnitDetails sale={sale} />
       <div className="flex flex-wrap gap-3 border-t pt-4">
         <Button
           variant="outline"
@@ -193,7 +199,9 @@ export function CreatorSalesComparisonSelection({
           {reading.comparisonSales.map((sale) => (
             <li key={sale.orderId} className="min-w-0 space-y-1 text-sm">
               <span className="line-clamp-2 whitespace-pre-wrap wrap-anywhere">{sale.title}</span>
-              <span className="block select-text font-mono [overflow-wrap:anywhere]">{sale.orderId}</span>
+              <code dir="ltr" className="block select-text text-muted-foreground [overflow-wrap:anywhere]">
+                {shortenIdentifier(sale.orderId, reading.comparisonIds)}
+              </code>
               <Button
                 className="ui-control"
                 variant="ghost"

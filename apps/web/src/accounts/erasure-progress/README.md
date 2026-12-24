@@ -16,12 +16,13 @@ original barrier and native completion timestamp are preserved, never calculated
 observation may carry the actual cleanup completion timestamp while permitted retained material remains.
 False flags and an empty pending list never override pending state or prove completion.
 
-Show the exact selectable account ID only with a current observation. Lead with the reported state,
+Only a current observation supplies a target reference. Give it the same expand and copy controls as
+account lookup, and keep the exact ID in the progress details. Lead with the reported state,
 then both timestamps and the remaining work and retention observations. Keep unknown participant codes
 visible beside their fallback label so distinct services remain distinguishable.
-Keep the progress jump and explicit refresh together above the result. Show the deletion and routine
+Put one explicit refresh beside the account reference above the result. Show the deletion and routine
 cleanup times before the participant list so a long list cannot push the distinction out of reach.
-The jump moves focus locally. Only the refresh asks for a fresh observation.
+Refreshing requests a fresh observation. Expanding the ID and reading details stay local.
 
 The view drops its old observation before every read, on failures and on viewer/session changes. Generation
 fencing ignores late responses. It has no background polling, local persistence, mutation or account analytics.

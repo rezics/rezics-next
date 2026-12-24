@@ -3,7 +3,7 @@ import { useCreationHost } from './creation-host/use-creation-host';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { ClassificationId } from './classification-identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
@@ -458,7 +458,7 @@ function ConceptCreateSessionLive({
                   </PageHeading>
                   <div className="flex flex-wrap items-center gap-x-3">
                     {pickText(release?.types[disclosedIdentity.type]?.labels ?? {}, locale).text}
-                    <ClassificationId id={disclosedIdentity.id} peers={[]} locale={locale} />
+                    <ResourceIdentifier value={disclosedIdentity.id} peers={[]} locale={locale} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {returnAction}

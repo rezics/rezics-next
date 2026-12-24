@@ -1,8 +1,10 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useRouter } from '@tanstack/react-router';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import type { AccessSnapshot } from './data';
 import { identityName } from './grant-list';
@@ -58,9 +60,11 @@ export function AccessScope({
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold">{resourceName(page)}</h2>
-              <p className="text-xs text-muted-foreground">
-                {m.access_identity_resource_id()} <code className="select-all break-all">{page.resource.id}</code>
-              </p>
+              {page.resource.id !== PAGE_GLOBAL_CONTEXT && (
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  {m.access_identity_resource_id()} <ResourceIdentifier value={page.resource.id} />
+                </div>
+              )}
             </div>
             <p className="text-sm">
               {m.access_acting_as({

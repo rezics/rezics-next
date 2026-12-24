@@ -69,7 +69,7 @@ export const ContinueAbsent: Story = {
     const panel = empty.closest<HTMLElement>('[data-slot="empty-state"]')!;
     await expect(within(panel).getByRole('link', { name: m.library_browse() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/search`,
+      `/${getLocale()}/catalogue`,
     );
     await expect(canvas.queryByText(m.library_empty_title())).toBeNull();
     await expect(canvas.queryByRole('group', { name: m.library_layout() })).toBeNull();

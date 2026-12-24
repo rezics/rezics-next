@@ -14,7 +14,7 @@ export const pageDefinitions = platformRegistry.components.map((component) => ({
 }));
 
 const rootClass = [
-  'flex w-full flex-col gap-8 font-sans text-base text-foreground',
+  'flex w-full flex-col gap-8 font-sans text-base text-foreground empty:hidden',
   'data-[density=compact]:gap-4',
   '[&:has(>[data-credit-stream])]:gap-0',
   '[&:has(>div>[data-slot=review-list])]:gap-4',

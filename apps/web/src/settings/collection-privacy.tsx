@@ -1,4 +1,5 @@
 import { QueryClientContext } from '@tanstack/react-query';
+import { LockKeyholeIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -8,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type MouseEvent,
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
@@ -110,7 +112,15 @@ function failureText(failure: CollectionPrivacyFailure | 'invalid' | undefined |
         : m.settings_privacy_unavailable();
 }
 
-type CollectionRowProps = { collection: OwnedCollection; io?: CollectionPrivacyIO };
+type CollectionNavigation = {
+  open: (event: MouseEvent<HTMLAnchorElement>, viewer: string) => void;
+  restore: (region: HTMLElement, viewer: string) => void;
+};
+type CollectionRowProps = {
+  collection: OwnedCollection;
+  io?: CollectionPrivacyIO;
+  navigation?: CollectionNavigation | undefined;
+};
 type OwnedRowProps = CollectionRowProps & { owner: SettingsSessionOwner | null };
 
 export function CollectionRow(props: CollectionRowProps) {
@@ -133,6 +143,7 @@ function CollectionRowView({
   owner,
   canSave,
   canRead,
+  navigation,
 }: OwnedRowProps & { canSave: boolean; canRead: boolean }) {
   const ambient = useSettingsAmbient();
   const mayWrite = () => (owner ? owner.isCurrent() : !!io);
@@ -182,6 +193,11 @@ function CollectionRowView({
   const { current, desired, phase } = state;
   const changesId = state.attempt || state.intent ? `${id}-changes` : undefined;
   const rowDescription = [`${id}-title`, `${id}-current`, changesId].filter(Boolean).join(' ');
+  const saveChoice = (event: MouseEvent<HTMLButtonElement>) => {
+    if (pageState?.loading) return;
+    if (event.detail === 0) visibilityTrigger.current?.focus();
+    void editor.submit();
+  };
   const abandonAction =
     state.attempt && ['uncertain', 'readback'].includes(phase) ? (
       <Button
@@ -284,9 +300,16 @@ function CollectionRowView({
         : label(value),
   }));
   return (
-    <ListRow className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)] sm:items-center">
+    <ListRow className="grid grid-cols-[minmax(0,1fr)_minmax(auto,42%)] items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)]">
       <div className="min-w-0">
-        <ListRowLink id={`${id}-title`} href={href}>
+        <ListRowLink
+          id={`${id}-title`}
+          href={href}
+          data-history-return-key={current.id}
+          onClick={(event) => {
+            if (owner?.subject && isCurrent()) navigation?.open(event, owner.subject);
+          }}
+        >
           {current.title}
         </ListRowLink>
         <span
@@ -298,9 +321,7 @@ function CollectionRowView({
         <p
           id={`${id}-current`}
           className={
-            showChoice && !changesId && (phase === 'idle' || phase === 'saved')
-              ? 'sr-only'
-              : 'mt-1 text-sm font-medium wrap-anywhere'
+            !changesId && (phase === 'idle' || phase === 'saved') ? 'sr-only' : 'mt-1 text-sm font-medium wrap-anywhere'
           }
         >
           {m.settings_privacy_current({ visibility: label(current.visibility) })}
@@ -316,10 +337,18 @@ function CollectionRowView({
           </div>
         ) : null}
       </div>
-      {showChoice && (
+      {!showChoice ? (
+        <span
+          className="inline-flex min-w-0 items-center gap-2 px-3 text-sm text-muted-foreground wrap-anywhere"
+          aria-hidden="true"
+        >
+          {current.visibility === 'private' && <LockKeyholeIcon className="size-4 shrink-0" />}
+          {label(current.visibility)}
+        </span>
+      ) : (
         <ListRowControl className="min-w-0 max-w-full">
           <Field className="min-w-0">
-            <FieldLabel id={`${id}-label`} className="max-w-full wrap-anywhere" htmlFor={id}>
+            <FieldLabel id={`${id}-label`} className="sr-only" htmlFor={id}>
               {m.settings_privacy_visibility_label()}
             </FieldLabel>
             <Select<string, false>
@@ -337,7 +366,7 @@ function CollectionRowView({
               onValueChange={(next) => {
                 if (pageState?.loading) return;
                 const value = options.find((option) => option === next);
-                if (value) void editor.edit(value);
+                if (value) editor.edit(value);
               }}
             >
               <SelectTrigger
@@ -349,7 +378,7 @@ function CollectionRowView({
               >
                 <SelectValue className="min-w-0 wrap-anywhere" />
               </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
+              <SelectContent alignItemWithTrigger={false} className="w-72 max-w-[calc(100vw-2rem)]">
                 <SelectGroup>
                   {visibilityItems.map(({ value, label }) => (
                     <SelectItem
@@ -373,9 +402,7 @@ function CollectionRowView({
           </Field>
         </ListRowControl>
       )}
-      <ListRowControl
-        className={phase === 'idle' && !busy && !waiting ? 'sr-only' : 'min-w-0 max-w-full sm:col-span-2'}
-      >
+      <ListRowControl className={phase === 'idle' && !busy && !waiting ? 'sr-only' : 'min-w-0 max-w-full col-span-2'}>
         <div aria-live="polite" aria-atomic="true" className="space-y-3">
           {busy ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -383,13 +410,40 @@ function CollectionRowView({
             </p>
           ) : null}
           {waiting ? <p role="status">{m.settings_privacy_row_retry_wait()}</p> : null}
+          {phase === 'draft' || (phase === 'review' && desired !== current.visibility) ? (
+            <p className="text-sm wrap-anywhere">
+              {explanation(desired)}{' '}
+              {desired !== 'private' && current.kind === 'curated' ? m.collection_sharing_notes() : null}
+            </p>
+          ) : null}
+          {phase === 'draft' ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className={preferenceActionClassName}
+                type="button"
+                aria-describedby={rowDescription}
+                disabled={
+                  !canSave ||
+                  !mayWrite() ||
+                  busy ||
+                  commandWaiting ||
+                  !current.allowedVisibilityActions.includes(desired)
+                }
+                onClick={saveChoice}
+              >
+                {m.settings_privacy_save_choice()}
+              </Button>
+              {discardAction}
+            </div>
+          ) : null}
           {phase === 'saved' || (phase === 'review' && state.savedThenChanged) ? (
             <p role="status" className="text-sm text-muted-foreground">
               {state.savedThenChanged ? (
                 m.rwcollectionprivacy_changed()
               ) : (
                 <>
-                  <span>{m.settings_saved()}</span> <span>{explanation(current.visibility)}</span>
+                  <span className="font-medium text-foreground">{m.settings_saved()}</span> ·{' '}
+                  <span>{explanation(current.visibility)}</span>
                 </>
               )}
             </p>
@@ -454,9 +508,7 @@ function CollectionRowView({
                         busy ||
                         commandWaiting
                       }
-                      onClick={() => {
-                        if (!pageState?.loading) void editor.submit();
-                      }}
+                      onClick={saveChoice}
                     >
                       {m.settings_privacy_save_choice()}
                     </Button>
@@ -491,12 +543,12 @@ function CollectionRowView({
 }
 
 /** Mounts afresh whenever the prepared account or operation admission changes. */
-export function CollectionPrivacySection() {
+export function CollectionPrivacySection({ navigation }: { navigation?: CollectionNavigation | undefined }) {
   const admitted = useSettingsOperation('account.collections');
   const canSave = useSettingsOperation('collection.update');
   const { state, subject, csrfToken } = useSettingsSession();
   return admitted && state === 'signed-in' && subject ? (
-    <CollectionPrivacyView key={JSON.stringify([subject, csrfToken])} showSaveHelp={canSave} />
+    <CollectionPrivacyView key={JSON.stringify([subject, csrfToken])} showSaveHelp={canSave} navigation={navigation} />
   ) : null;
 }
 
@@ -504,7 +556,9 @@ export function CollectionPrivacyView({
   read = nativePageRead,
   io,
   showSaveHelp = false,
+  navigation,
 }: {
+  navigation?: CollectionNavigation | undefined;
   showSaveHelp?: boolean;
   read?: CollectionPrivacyPageRead;
   io?: CollectionPrivacyIO;
@@ -530,6 +584,10 @@ export function CollectionPrivacyView({
   const loadMoreButton = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const listBoundary = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    if (navigation && owner?.subject && isCurrent() && section.current && state.loaded && !state.loading)
+      navigation.restore(section.current, owner.subject);
+  }, [navigation, owner, isCurrent, state.loaded, state.loading]);
   const focusIntent = useRef<PagerFocusIntent | null>(null);
   const activatePager = (
     action: PagerAction,
@@ -632,7 +690,9 @@ export function CollectionPrivacyView({
       <ContentSection className="min-w-0 max-w-full">
         <ContentSectionHeader>
           <ContentSectionTitle>
-            <h2 id="settings-privacy-heading">{m.library_collections_heading()}</h2>
+            <h2 id="settings-privacy-heading" data-history-return-heading tabIndex={-1}>
+              {m.library_collections_heading()}
+            </h2>
           </ContentSectionTitle>
         </ContentSectionHeader>
         <ContentSectionBody className="min-w-0 space-y-4">
@@ -674,18 +734,19 @@ export function CollectionPrivacyView({
           {showSaveHelp &&
           owner?.isCurrent() &&
           state.collections.some((row) => row.allowedVisibilityActions.length > 0) ? (
-            <p className="text-sm text-muted-foreground">{m.settings_automatic_save_help()}</p>
+            <p className="text-sm text-muted-foreground">{m.settings_collection_audience_help()}</p>
           ) : null}
           <ListRestartContext.Provider value={pager}>
             <ul
               ref={listBoundary}
               tabIndex={-1}
-              className="min-h-1 space-y-3 focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+              className="min-h-1 space-y-3 px-1 focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
             >
               {state.collections.map((collection) => (
                 <CollectionRow
                   key={`${state.window}:${collection.id}`}
                   collection={collection}
+                  navigation={navigation}
                   {...(io ? { io } : {})}
                 />
               ))}

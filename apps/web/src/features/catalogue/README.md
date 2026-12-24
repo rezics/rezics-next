@@ -14,29 +14,34 @@ The recovery window and public selection remain native decisions.
 
 ## Encyclopedia
 
-Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. The directory
-reuses the public list definitions on Home. It does not query the mixed feed or construct a second list
-of categories. The heading opens the full list from its beginning. Next page follows the supplied cursor.
-The full list shows its configured order. Browser Back returns from Search to the directory.
+Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. Its
+[public directory](../pages/home-catalogue.tsx) reuses the list definitions on Home. A title-only group
+has a linked heading and compact list of admitted destinations. Artwork, comparison facts, maps, Library
+controls and continuation keep the full TypeList presentation. A heading opens its full list at the
+beginning. Next page follows the supplied cursor. The full list shows its configured order.
 
-The directory keeps the Search handoff beside the entry picker. A field in the released guide opens in
-a separate tab, like a catalogue result. Closing that tab keeps the original query, selected Type and
-field filter available. A pinned field shows its constraints before the links to current definitions.
+Find an entry in the **Encyclopedia** scope in the site header. The [lookup](../../search/header-search/subject-lookup.ts)
+uses Search's bounded Subject suggestions. The entire response must pass identity, label and summary
+checks before any option is available. Equal titles keep separate IDs, type labels and recorded years.
+Choose a result with a tap or the arrow keys and Enter. A guest opens the exact Subject directly.
+A signed-in reader first gets **Read entry**, discussion, changes, sources and proposal review alongside
+the citation and name checks. Each destination reads the Subject again and checks current permissions.
 
-Choose an entry by name to open it, follow its discussion, inspect sources or read its history. A signed-in
-reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
-helps form a readable address. Each destination reads the Subject again and checks the current permissions.
+Browser Back from an entry returns to the chosen link on that directory visit unless the reader has
+moved focus. The return keeps only the identity and display text in memory for the same reader and
+history entry. Editing the query retires the selected actions and preserves the two review lists.
+Each listed entry has its own recheck and removal controls. Removing the final entry returns focus
+to the lookup. A value explanation links once to Sources, preserving an exact field when available.
+A missing decision on a review page says nothing about rejection or publication.
 
-Entry-specific actions appear after selection. Changing the query clears those actions while preserving the
-two review lists. Each entry already on a list has its own recheck and removal controls. Removing the final
-entry returns focus to the picker. A value explanation links once to Sources, preserving the exact field
-when it can be matched. A missing decision on a review page says nothing about rejection or publication.
+Removing the scope opens a blank global draft. **Search REZICS** with text, or Enter without a selected
+option, opens localized Search with the literal query alone. This works after an empty or failed
+lookup and when the text exceeds the suggestion limit but fits a search query. Typing alone never
+saves a query or changes the address.
 
-The picker uses Search's bounded Subject suggestions. The whole page must pass identity and summary checks
-before any option can lead to an entry. Equal titles keep separate IDs, type labels and recorded years.
-Editing retires the selected actions immediately. A failed lookup stays distinct from an empty list. Search
-REZICS opens the localized Search page with just the typed query, including when the text exceeds the
-suggestion limit. Typing alone never saves a query or changes the address.
+A field in the released guide opens in a separate tab, like a directory result. Closing that tab
+keeps the original query, selected Type and field filter available. A pinned field shows its constraints
+before the links to current definitions.
 
 The import queue reads one provider, status and resolved Context. It covers suggestions from that source.
 History records past events. An editor who wants to decide an outstanding proposal opens the current proposal

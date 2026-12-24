@@ -766,7 +766,7 @@ test('observer and fetch notifications keep the original visit; equal replacemen
     });
     expect(browser.host.textContent).not.toContain('Private A subject');
     const { m } = await import('../src/paraglide/messages.js');
-    expect(browser.host.textContent).not.toContain(m.thread_review_cite_vote({ score: '7' }));
+    expect(browser.host.textContent).not.toContain(m.review_rating_include());
     expect(browser.title()?.value).toBe('');
     expect(browser.writes).toHaveLength(1);
     expect(browser.window.document.cookie).not.toContain('rezics_draft_key=');

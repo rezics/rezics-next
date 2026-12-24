@@ -42,6 +42,7 @@ import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pag
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
+import { saveLinkFacts } from '../../library/save-link-target';
 import { SubjectSaveReview } from '../../features/pages/subject-save-review';
 
 // Page documents type their props as unknown. The kernel already returned JSON.
@@ -433,7 +434,15 @@ function SubjectRoute() {
   if (search.slot === 'save') {
     const frame = subjectFrame(data.page, getLocale());
     if (!frame || frame.id !== data.page.subject || data.page.account || subjectPageRealm(data.page)) throw notFound();
-    return <SubjectSaveReview key={frame.id} frame={frame} typeLabel={data.type.label} />;
+    const read = subjectBody(data.page);
+    return (
+      <SubjectSaveReview
+        key={frame.id}
+        frame={frame}
+        typeLabel={data.type.label}
+        facts={read ? saveLinkFacts(read, getLocale()) : []}
+      />
+    );
   }
   return <SubjectOverview data={data} search={search} />;
 }

@@ -3,10 +3,11 @@
 `/realms/$id/manage?section=bans` mounts `RealmBansPanel` for an admitted operator. A bans-only
 operator enters through Realm bans on the public Realm. View Realm returns to the original public
 address and restores focus to that entry. Direct entry without the grant shows denial without the panel.
-A selected member can also supply the panel's Realm and selection through the member visit.
+In a member visit the selected account supplies the Realm and target. Its own reason and expiry
+fields replace the handle lookup and draft. Replacing that selection retires the whole visit.
 
 The panel binds `RealmBansControl` to `realm-actions` for list reads, target resolution and commands.
-After a successful read, Ban account and Inspect current ban precede the current window. Opening either
+On the bans page, Ban account and Inspect current ban precede the successfully loaded window. Opening either
 disclosure is local. The former accepts an exact handle or local profile URL. Enter in that field can
 request lookup only. Review the returned name, current handle and any alias change before selecting.
 Selection focuses the reason field. Confirmation exposes the exact account key beside the reviewed identity.
@@ -65,8 +66,9 @@ Ban controls register with the existing page authoring departure owner; standalo
 Nonempty target input, reason or expiry, an explicit selected account, either reviewed confirmation, and sending or
 uncertain commands require the shared Stay/Leave decision. Opening management and inspecting rows are browsing.
 Cancelling an unsent confirmation clears only that confirmation; remaining draft fields still protect departure.
-Keyboard review keeps its current focus position; Cancel returns focus to the review trigger, and a successful settlement
-focuses the existing result boundary only when focus remains on the removed confirmation action.
+Cancel returns keyboard focus to the review trigger. A focused confirmation or explicit retry hands focus
+to its outcome even if disabling the button moved focus to the body. Tab, a pointer press, another focus
+target or a retired visit cancels that handoff.
 Stay preserves the exact reviewed identity, reason, expiry and confirmation without resolving the handle again or
 generating a new key. An uncertain retry retains the original immutable command and excludes refresh.
 
@@ -152,7 +154,16 @@ and reauthorizes every command natively. Explicit new intent creates a new key; 
 the original key. Successful commands refresh the ordinary list. Native accepted removal remains pending
 until Accounts establishes completion, including after unban or reban.
 
-Decision: retain the latest accepted ban and unban command receipts separately within the visit (at most two), replacing only the same action's prior receipt; label all accepted receipts as historical without current-state assurances.
+The most recently accepted ban and unban appear above the list, newest acceptance first. The labels
+describe the order of results in this visit. An unban has no supplied timestamp. Each distinct receipt
+account offers one explicit current check when the exact reader is available. It uses the original
+account ID and the current page frontier without moving the list. The receipt keeps its own identity
+evidence even if another observation discloses a name.
+
+Rows and receipts use shared short identifiers with disclosure and exact copy. Compare the supplied
+account and moderator IDs across the window and receipts so that collisions show the full key.
+A confirmation always shows the full target key. An uncertain unban can repeat a disclosed name from
+the list only for the same account and episode.
 
 Each retained receipt keeps its original immutable command and idempotency key and a copied native result.
 Starting another command, an uncertain retry, exact absence or a replacement current episode does not erase

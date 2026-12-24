@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
 import { CoverList } from './cover-list';
+import { CatalogueTargetLink } from './catalogue-list-context/secondary';
 import { OverviewContext, type Item, type OverviewValue } from './overview';
 import { pageText } from './shared';
 import { typeListHref, type TypeListTarget } from './type-list-model';
@@ -18,9 +19,20 @@ import { TypeListMap, type TypeListMapRow, type ZoneTypeListClusterScope } from 
 import { useGeoAdmission, type GeoAdmission } from '../geography/admission';
 import { relationTargetHref } from './edition-work';
 
+/** Preserve the native fallback only when it matches a title on this row. */
+function typeListLabel(hit: NativeTypeListPage['subjects'][number], locale: string) {
+  const summary = hit.summary?.label;
+  const fallback =
+    summary && typeof summary !== 'string' && hit.labels[summary.language] === summary.value
+      ? summary.language
+      : undefined;
+  return pageText(hit.labels, locale, fallback);
+}
+
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
   full?: string;
+  wrapPreview?: boolean;
   cursor?: string;
   listHref?: (node: string, cursor?: string) => string | undefined;
   memberHref?: (subject: { id: string; label: string }) => string;
@@ -34,10 +46,11 @@ const controlClass = buttonVariants({ variant: 'link', size: 'sm', className: 'u
 /** Render the native window and its supplied public comparison context without hydrating its targets. */
 export function TypeList({
   focusRef,
+  directory: inDirectory = false,
   ...props
 }: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
-  const { target, full, cursor, listHref, memberHref } = useContext(TypeListContext);
+  const { target, full, cursor, listHref, memberHref, wrapPreview } = useContext(TypeListContext);
   const zoneGeoCluster = useContext(ZoneGeoClusterContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
@@ -51,7 +64,7 @@ export function TypeList({
   const fallbackRegionName = isFull && !title.text ? m.configured_list_recovery_pending({}, options) : undefined;
   const page = section?.ok ? nativeTypeListPage(section.read, section.body, props) : undefined;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
-    const label = pageText(hit.labels, value.locale);
+    const label = typeListLabel(hit, value.locale);
     const workId =
       hit.catalogue.context.target && !memberHref && !value.memberHref && (homeLibraryEnabled || value.viewer)
         ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary })
@@ -87,6 +100,18 @@ export function TypeList({
   const next = page?.next
     ? (slotHref?.(id, page.next) ?? (target ? typeListHref(value.locale, target, id, page.next) : undefined))
     : undefined;
+  // The directory can present bare titles directly. Preserve every richer window and continuation.
+  const directory =
+    inDirectory === true &&
+    !isFull &&
+    !page?.next &&
+    props.geo === undefined &&
+    !!page?.subjects.length &&
+    page.subjects.every(
+      ({ summary, catalogue }) =>
+        !summary?.cover && catalogue.context.state !== 'ready' && !Object.keys(catalogue.facts ?? {}).length,
+    ) &&
+    !items.some((item) => item.supportSlot);
   return (
     <section
       ref={focusRef}
@@ -94,7 +119,13 @@ export function TypeList({
       data-slot="type-list"
       aria-labelledby={fallbackRegionName ? undefined : headingId}
       aria-label={fallbackRegionName}
-      className="min-w-0 space-y-4"
+      className={
+        directory
+          ? 'grid min-w-0 items-start gap-x-6 border-t border-border py-3 @2xl/directory:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] @2xl/directory:py-5'
+          : inDirectory === true
+            ? 'min-w-0 space-y-4 py-4'
+            : 'min-w-0 space-y-4'
+      }
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
@@ -131,13 +162,38 @@ export function TypeList({
           locale={value.locale}
           {...(href ? { href } : {})}
         />
+      ) : directory ? (
+        <ul className="grid min-w-0 gap-x-6 @xl/directory:grid-cols-2 @4xl/directory:grid-cols-3">
+          {items.map(({ id, label }, index) => {
+            const title = label.text || value.unlabelled;
+            return (
+              <li key={id} className="min-w-0 py-0.5">
+                {page.subjects[index]?.catalogue.context.target ? (
+                  <CatalogueTargetLink
+                    locale={value.locale}
+                    lang={label.lang}
+                    href={relationTargetHref({ id, label: title }, value.locale, value.context)}
+                    className="flex min-h-11 items-center rounded-sm py-2 text-base font-medium wrap-anywhere text-destination hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {title}
+                  </CatalogueTargetLink>
+                ) : (
+                  <span lang={label.lang} className="flex min-h-11 items-center py-2 wrap-anywhere">
+                    {title}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <TypeListWindow
           page={page}
           items={items}
           value={value}
           label={title.text}
-          preview={!isFull}
+          preview={!isFull && !wrapPreview && props.paged !== true}
+          fixedDensity={!!wrapPreview}
           nextHref={next}
           nextLabel={m.library_next_page({}, options)}
           mapSourceKey={
@@ -203,7 +259,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
   const page = section?.ok ? nativeTypeListPage(section.read, section.body, props) : undefined;
   const full = destinations.list === id;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
-    const label = pageText(hit.labels, value.locale);
+    const label = typeListLabel(hit, value.locale);
     const workId = homeLibraryEnabled ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary }) : undefined;
     const href = zoneSubjectHref(destinations.locale, destinations.zoneId, hit.id);
     return {
@@ -272,7 +328,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
           items={items}
           value={value}
           label={title.text}
-          preview={!full}
+          preview={!full && props.paged !== true}
           nextHref={next}
           mapSourceKey={
             props.geo === undefined ? undefined : JSON.stringify([id, destinations, section?.ok && section.read])
@@ -283,7 +339,10 @@ export function ZoneTypeList(props: Record<string, unknown>) {
   );
 }
 
-type TypeListResultProps = Pick<ComponentProps<typeof CoverList>, 'items' | 'label' | 'preview' | 'itemVisit'> & {
+type TypeListResultProps = Pick<
+  ComponentProps<typeof CoverList>,
+  'items' | 'label' | 'preview' | 'fixedDensity' | 'itemVisit'
+> & {
   value: OverviewValue;
   page: NativeTypeListPage;
   nextHref: string | undefined;

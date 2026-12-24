@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { citationLabel, citationScore, type ReviewRatingQuestionChoice } from './review-rating-display';
+import { citationScore, type ReviewRatingQuestionChoice } from './review-rating-display';
 import { readCurrentReviewVote, readReviewRatingChoices, readReviewRatingQuestion } from './review-vote-read';
 import { STANDARD_QUESTION_ID, isCurrentReviewVoteUnavailable } from './review-vote';
 import type { VoteCitation } from './post-writes';
@@ -33,13 +34,26 @@ type Props = {
   value: readonly VoteCitation[];
   onChange: (value: VoteCitation[]) => void;
   disabled?: boolean;
-  standardElsewhere?: boolean;
+  standard?: ReactElement;
   limit?: number;
   initialQuestions?: readonly ReviewRatingQuestionChoice[];
 };
 
 export function ReviewRatingSelection(props: Props) {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const selectedRows = useRef<HTMLUListElement>(null);
+  function focusSelection(questionId?: string) {
+    requestAnimationFrame(() => {
+      const button = opener.current;
+      if (!button || button.disabled || (document.activeElement !== document.body && document.activeElement !== button))
+        return;
+      const row = questionId
+        ? selectedRows.current?.querySelector<HTMLElement>(`[data-selected-question="${questionId}"]`)
+        : null;
+      (row ?? button).focus();
+    });
+  }
   const [realm, setRealm] = useState(props.realmId ?? '');
   const [chosenRealm, setChosenRealm] = useState<Choice>();
   const [labels, setLabels] = useState<Record<string, ReviewRatingQuestionChoice>>(() =>
@@ -75,7 +89,9 @@ export function ReviewRatingSelection(props: Props) {
     const existing = props.value.findIndex((item) => item.questionId === vote.questionId);
     if (existing < 0 && props.value.length >= (props.limit ?? 5)) return;
     if (existing >= 0 && props.value[existing]!.revision >= vote.revision) return;
+    setOpen(false);
     setLabels((previous) => ({ ...previous, [vote.questionId]: question }));
+    focusSelection(vote.questionId);
     props.onChange(
       existing < 0 ? [...props.value, vote] : props.value.map((item, i) => (i === existing ? vote : item)),
     );
@@ -83,21 +99,54 @@ export function ReviewRatingSelection(props: Props) {
 
   const id = useId();
   return (
-    <div className="space-y-3">
+    <fieldset className={props.standard ? 'min-w-0 space-y-2' : 'mb-4 min-w-0 space-y-2'}>
+      <legend className="text-sm font-medium">
+        {props.standard ? m.review_rating_optional() : m.review_rating_draft()}
+      </legend>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
+        {props.standard}
+        <Button
+          ref={opener}
+          className="ui-control h-auto min-h-11 max-w-full scroll-my-28 gap-1 px-1 whitespace-normal"
+          variant="ghost"
+          type="button"
+          disabled={props.disabled}
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          onClick={() => {
+            if (current()) setOpen(!open);
+          }}
+        >
+          {props.standard ? m.review_rating_cite_others() : m.review_rating_choose()}
+          <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
+        </Button>
+      </div>
       {props.value.length ? (
-        <ul className="space-y-2">
+        <ul ref={selectedRows} className="divide-y border-y">
           {props.value.map((vote) => (
-            <li key={vote.questionId} className="min-w-0">
+            <li key={vote.questionId} className="min-w-0 py-1">
               <div className="flex items-center justify-between gap-3">
-                <span className="min-w-0 break-words text-sm">
-                  {citationLabel(
-                    labels[vote.questionId],
-                    vote.questionId === STANDARD_QUESTION_ID ? m.review_rating_global() : m.thread_provenance_rating(),
-                  )}{' '}
-                  ·{' '}
-                  {citationScore(vote, labels[vote.questionId], getLocale()) ??
-                    m.discussion_provenance_details_rating_units({ units: String(vote.units) })}
-                </span>
+                <div className="flex min-w-0 items-center gap-3 text-sm">
+                  <strong className="shrink-0 font-semibold tabular-nums">
+                    {citationScore(vote, labels[vote.questionId], getLocale()) ??
+                      m.discussion_provenance_details_rating_units({ units: String(vote.units) })}
+                  </strong>
+                  <div className="min-w-0 wrap-anywhere">
+                    <bdi
+                      data-selected-question={vote.questionId}
+                      tabIndex={-1}
+                      className="block scroll-my-28 rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {labels[vote.questionId]?.label ||
+                        (vote.questionId === STANDARD_QUESTION_ID
+                          ? m.review_rating_global()
+                          : m.thread_provenance_rating())}
+                    </bdi>
+                    {labels[vote.questionId]?.realmLabel ? (
+                      <bdi className="block text-muted-foreground">{labels[vote.questionId]?.realmLabel}</bdi>
+                    ) : null}
+                  </div>
+                </div>
                 <Button
                   className="ui-control-sm"
                   variant="ghost"
@@ -105,7 +154,9 @@ export function ReviewRatingSelection(props: Props) {
                   type="button"
                   disabled={props.disabled}
                   onClick={() => {
-                    if (current()) props.onChange(props.value.filter((row) => row.questionId !== vote.questionId));
+                    if (!current()) return;
+                    props.onChange(props.value.filter((row) => row.questionId !== vote.questionId));
+                    focusSelection();
                   }}
                 >
                   {m.review_rating_remove()}
@@ -123,21 +174,19 @@ export function ReviewRatingSelection(props: Props) {
           ))}
         </ul>
       ) : null}
-      <Button
-        className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
-        variant="outline"
-        type="button"
-        disabled={props.disabled}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => {
-          if (current()) setOpen(!open);
-        }}
-      >
-        {props.standardElsewhere ? m.review_rating_cite_others() : m.review_rating_choose()}
-      </Button>
       {open ? (
-        <div id={id} className="space-y-3 border-s-2 ps-3">
+        <div
+          id={id}
+          className="min-w-0 space-y-3 border-s-2 ps-3"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing || !current()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+            opener.current?.focus();
+          }}
+        >
+          <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
           <label className="grid gap-1 text-sm">
             {m.review_rating_source()}
             <NativeSelect
@@ -163,13 +212,7 @@ export function ReviewRatingSelection(props: Props) {
             </NativeSelect>
           </label>
           {props.disabled ? null : <ReviewPageControls {...scopes} label={m.review_rating_source()} />}
-          <QuestionSelection
-            key={realm}
-            {...props}
-            realm={realm}
-            realmLabel={currentRealm?.label}
-            onSelect={select}
-          />
+          <QuestionSelection key={realm} {...props} realm={realm} realmLabel={currentRealm?.label} onSelect={select} />
           <a
             className="text-sm underline underline-offset-4"
             href={`/${getLocale()}/library/ratings`}
@@ -180,7 +223,7 @@ export function ReviewRatingSelection(props: Props) {
           </a>
         </div>
       ) : null}
-    </div>
+    </fieldset>
   );
 }
 
@@ -241,15 +284,15 @@ function CitationCheck({
             <p>{m.review_rating_matches()}</p>
           ) : score ? (
             <>
-              <p>{m.library_my_ratings_review_current({ value: score })}</p>
-              <p>
-                {m.review_rating_revisions({ before: String(selected.revision), after: String(vote.revision) })}
-              </p>
+              <p>{m.review_rating_saved({ value: score })}</p>
+              {vote.units === selected.units && (
+                <p>{m.review_rating_revisions({ before: String(selected.revision), after: String(vote.revision) })}</p>
+              )}
               {!result.question.retired && vote.revision > selected.revision ? (
                 <Button
                   type="button"
                   variant="outline"
-                  className="ui-control"
+                  className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
                   onClick={() => onReplace(vote, result.question)}
                 >
                   {m.review_rating_replace()}
@@ -271,7 +314,7 @@ function QuestionSelection({
   value,
   limit = 5,
   disabled,
-  standardElsewhere,
+  standard,
   realmLabel,
   onSelect,
 }: Props & {
@@ -283,13 +326,13 @@ function QuestionSelection({
   const [chosen, setChosen] = useState<Choice>();
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ id: string; vote: VoteCitation | null; failed: boolean }>();
-  const choices = options.page?.rows.filter((row) => !standardElsewhere || row.id !== STANDARD_QUESTION_ID) ?? [];
+  const choices = options.page?.rows.filter((row) => !standard || row.id !== STANDARD_QUESTION_ID) ?? [];
   const fixed = realm && !options.first && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
   const choiceOnPage = choices.find((row) => row.id === chosen?.id);
   const choice = fixed ?? choiceOnPage ?? chosen;
   const selected = value.find((row) => row.questionId === choice?.id);
   useEffect(() => {
-    if (!choice || disabled) return;
+    if (!choice || disabled || selected) return;
     const abort = new AbortController();
     setRead(undefined);
     void readCurrentReviewVote({ data: { subjectId, questionId: choice.id }, signal: abort.signal })
@@ -315,10 +358,14 @@ function QuestionSelection({
         ...(choice.realmId && realmLabel ? { realmLabel } : {}),
       }
     : undefined;
-  const current = !disabled && read && choice && read.id === choice.id ? read : null;
+  const current = !disabled && !selected && read && choice && read.id === choice.id ? read : null;
   return (
     <div className="space-y-2">
-      {fixed ? (
+      {!choice && options.page && !choices.length ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.review_rating_page_empty()}
+        </p>
+      ) : fixed ? (
         <p className="text-sm font-medium">{fixed.label}</p>
       ) : (
         <label className="grid gap-1 text-sm">
@@ -339,21 +386,21 @@ function QuestionSelection({
         </label>
       )}
       {disabled ? null : <ReviewPageControls {...options} label={m.home_question_label()} />}
-      {choice && !current && !disabled ? <p role="status">{m.subject_rating_control_reading()}</p> : null}
+      {choice && !selected && !current && !disabled ? <p role="status">{m.subject_rating_control_reading()}</p> : null}
       {current?.failed ? (
         <p role="alert">{m.thread_review_vote_read_failed()}</p>
       ) : current && !current.vote ? (
         <p role="status">{m.library_my_ratings_review_missing()}</p>
       ) : null}
-      {current?.vote && question ? (
+      {selected ? (
+        <p role="status" className="text-sm font-medium">
+          {m.review_rating_included()}
+        </p>
+      ) : current?.vote && question ? (
         <Button
-          className="ui-control"
+          className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
           type="button"
-          disabled={
-            disabled ||
-            (!selected && value.length >= limit) ||
-            (selected !== undefined && selected.revision >= current.vote.revision)
-          }
+          disabled={disabled || value.length >= limit}
           onClick={() => {
             if (current.vote) onSelect(current.vote, question);
           }}
@@ -361,13 +408,13 @@ function QuestionSelection({
           {m.review_rating_cite({ units: citationScore(current.vote, question, getLocale())! })}
         </Button>
       ) : null}
-      {choice ? (
+      {choice && !selected ? (
         <Button
           type="button"
           variant="link"
           disabled={disabled}
           aria-disabled={!current}
-          className="ui-control"
+          className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
           onClick={() => {
             if (!current) return;
             setRead(undefined);

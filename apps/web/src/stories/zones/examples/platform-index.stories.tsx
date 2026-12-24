@@ -101,7 +101,8 @@ export const PlatformEntry: Story = {
     expect(overview.getByText('Tidepool Cooperative')).toBeVisible();
     expect(overview.getByRole('link', { name: m.subject_platform_listings() })).toBeVisible();
     await userEvent.click(clients);
-    await view.findByText('Tidepool Desktop');
+    await view.findByRole('link', { name: /Tidepool Desktop/ });
+    await expect(canvasElement.querySelector('main [data-search-constraints]')).toHaveTextContent('Tidepool Games');
     expect(view.queryByText(dualStoreGame.labels.en)).toBeNull();
   },
 };

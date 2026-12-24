@@ -1,7 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Check, LockKeyhole, Plus, Tag, Pencil, Trash2 } from 'lucide-react';
 import { distinguishTargets, type ScopedTargetSearch } from './credit-fields';
-import { ClassificationId } from './classification-identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { Release } from '@rezics/definitions';
@@ -1150,7 +1150,7 @@ function CharacterClassificationLive({
                                         identity.type}
                                     </span>
                                   )}
-                                  <ClassificationId id={identity.id} peers={peers} locale={locale} />
+                                  <ResourceIdentifier value={identity.id} peers={peers} locale={locale} />
                                 </div>
                               </div>
                             </div>
@@ -1259,7 +1259,7 @@ function CharacterClassificationLive({
                                     {m.classification_create_missing({}, o)}
                                   </Button>
                                 )}
-                                {target && <ClassificationId id={target} peers={peers} locale={locale} />}
+                                {target && <ResourceIdentifier value={target} peers={peers} locale={locale} />}
                                 <DefinitionGuideLink
                                   locale={locale}
                                   field

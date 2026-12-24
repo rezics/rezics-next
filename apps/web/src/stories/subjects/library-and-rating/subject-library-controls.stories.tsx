@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { collectionButtonName } from '../../support/book-shelf';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
@@ -108,7 +109,7 @@ export const LoadedCollectionChoices: Story = {
   render: () => <SubjectControlsStory />,
   play: async (context) => {
     const slot = await controlsReady(context);
-    await userEvent.click(within(slot).getByRole('button', { name: m.library_subject_add_collection() }));
+    await userEvent.click(within(slot).getByRole('button', { name: collectionButtonName }));
     const body = within(document.body);
     const chooser = within(await body.findByRole('dialog', { name: m.library_subject_add_collection() }));
     const choices = await Promise.all(

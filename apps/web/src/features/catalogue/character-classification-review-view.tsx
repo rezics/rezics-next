@@ -1,4 +1,4 @@
-import { ClassificationId } from './classification-identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -80,7 +80,7 @@ function ClassificationValue({
       <div className="text-xl font-semibold leading-snug tracking-tight">
         <PartValue part={statement} read={read} locale={locale} />
       </div>
-      {id && <ClassificationId id={id} peers={peers} locale={locale} />}
+      {id && <ResourceIdentifier value={id} peers={peers} locale={locale} />}
     </div>
   );
 }

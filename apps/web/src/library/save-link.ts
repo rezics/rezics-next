@@ -3,7 +3,11 @@ import { isLocale, type Locale } from '../paraglide/runtime.js';
 
 const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function publicSubjectId(input: string, origin: string): string | undefined {
+export function validSubjectId(id: string) {
+  return subjectId.test(id);
+}
+
+export function publicSubjectId(input: string, origin: string): string | undefined {
   const value = input.trim();
   if (subjectId.test(value)) return value.toLowerCase();
   if (value.length > 2048 || /[\\\s]/u.test(value)) return;

@@ -8,6 +8,13 @@ import { defaultAudienceQuery } from '../../../library/record-audience';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
+import { prepareLikes } from '../../../kernel/fake/like-choice';
+import {
+  setCollectionStoryMode,
+  settingsCollection,
+  settingsCurator,
+} from '../../../kernel/fake/collection-page-stories';
+import { readCollectionPage } from '../../../library/collection-queries';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { subject } from '../../../kernel/recorded/subject.json';
 import { PageStory, type PageStoryContext } from '../../page';
@@ -30,14 +37,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const book = '/subjects/' + subject.id + '/the-little-prince';
 let deliver: (() => void) | undefined;
-function prepare(publicDefaults: boolean, delay = false) {
+function prepare(publicDefaults: boolean, delay = false, owner: string = storyViewerId) {
   const reset = prepareStoryServerRequests();
   const preferences = readingFixture('default', {
     shelf: { recordAudiences: publicDefaults ? { favorite: 'public', collection: 'public' } : {} },
   });
   if (delay)
     deliver = preferences.holdNextRead({ signedIn: true, preferences: preferences.initial, securityHref: null });
-  const release = prepareRoutedReadingFixture(storyViewerId, preferences);
+  const release = prepareRoutedReadingFixture(owner, preferences);
   const clear = prepareFavoriteChoices();
   return () => {
     deliver?.();
@@ -47,7 +54,16 @@ function prepare(publicDefaults: boolean, delay = false) {
     reset();
   };
 }
-const fromPrivate = () => prepare(false);
+const fromPrivate = () => {
+  const release = prepare(false, false, settingsCurator);
+  const clearLikes = prepareLikes(true, settingsCurator);
+  setCollectionStoryMode('settings', true);
+  return () => {
+    setCollectionStoryMode('many');
+    clearLikes();
+    release();
+  };
+};
 const fromPublic = () => prepare(true);
 
 let current: PageStoryContext | undefined;
@@ -57,11 +73,11 @@ function capture(context: PageStoryContext) {
     if (current === context) current = undefined;
   };
 }
-function render(path: string, fixture = fromPublic) {
+function render(path: string, fixture = fromPublic, accountId: string = storyViewerId) {
   return (
     <PageStory
       visitor="Signed In"
-      accountId={storyViewerId}
+      accountId={accountId}
       path={path}
       credentialMode="session"
       prepareFixture={fixture}
@@ -72,7 +88,59 @@ function render(path: string, fixture = fromPublic) {
   );
 }
 
-export const Privacy: Story = { render: () => render('/settings#privacy', fromPrivate) };
+export const Privacy: Story = { render: () => render('/settings#privacy', fromPrivate, settingsCurator) };
+
+export const ExistingCollection: Story = {
+  ...Privacy,
+  tags: ['interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const initial = settingsCollection()!;
+    const link = () => page.findByRole('link', { name: initial.title });
+    const row = within((await link()).closest('li')!);
+    const visibility = row.getByRole('combobox');
+    const liked = (await page.findByRole('link', { name: m.library_dynamic_liked() })).closest('li')!;
+    await expect(within(liked).queryByRole('combobox')).toBeNull();
+    await selectSharedOption(
+      page.getByRole('combobox', { name: m.library_collection_new() }),
+      m.library_visibility_public(),
+    );
+    await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
+    await page.findByText(m.settings_saved(), { exact: true });
+    await expect(visibility).toHaveTextContent(m.settings_privacy_private());
+    await selectSharedOption(visibility, m.settings_privacy_public());
+    await expect(row.getByText(m.collection_sharing_notes(), { exact: false })).toBeVisible();
+    await userEvent.click(row.getByRole('button', { name: m.settings_privacy_use_current() }));
+    await expect(settingsCollection()).toEqual(initial);
+    await selectSharedOption(visibility, m.settings_privacy_unlisted());
+    await expect(settingsCollection()).toEqual(initial);
+    await userEvent.click(row.getByRole('button', { name: m.settings_privacy_save_choice() }));
+    await row.findByText(m.settings_saved());
+    await expect(settingsCollection()).toMatchObject({ visibility: 'unlisted', revision: initial.revision + 1 });
+    const opener = await link();
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
+    const preview = await page.findByRole('button', { name: m.collection_reading_public_order() });
+    await userEvent.click(preview);
+    const visitor = await readCollectionPage({ data: { id: initial.id, credentialMode: 'anonymous' } });
+    if ('preparing' in visitor) throw new Error('Expected a readable collection');
+    const visible = canvasElement.querySelector('[data-collection-public-order]')!;
+    await expect(visible).toHaveTextContent(visitor.members[0]!.note!);
+    await expect(visible).not.toHaveTextContent('Kokoro');
+    await expect(page.queryByRole('button', { name: m.library_collection_edit() })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.rw_collections_back() }));
+    await expect(preview).toHaveFocus();
+    current!.router.history.back();
+    const returned = await link();
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(within(returned.closest('li')!).getByRole('combobox')).toHaveTextContent(
+      m.settings_privacy_unlisted(),
+    );
+    await expect(page.getByRole('combobox', { name: m.library_collection_new() })).toHaveTextContent(
+      m.library_visibility_public(),
+    );
+  },
+};
 export const SaveLink: Story = { render: () => render(book) };
 export const NewCollection: Story = { render: () => render('/collections/new') };
 
@@ -99,7 +167,7 @@ export const LateDefault: Story = {
 };
 
 export const OverrideOneLink: Story = {
-  ...Privacy,
+  render: () => render('/settings#privacy', () => prepare(false)),
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const page = within(canvasElement);
@@ -108,7 +176,7 @@ export const OverrideOneLink: Story = {
       await page.findByRole('combobox', { name: m.favorites_save() }),
       m.library_visibility_public(),
     );
-    await userEvent.click(page.getByRole('button', { name: m.settings_privacy_save_choice() }));
+    await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
     await page.findByText(m.settings_saved(), { exact: true });
     await current!.router.navigate({ href: '/' + getLocale() + book });
     await waitFor(() => expect(page.queryByRole('combobox', { name: m.favorites_save() })).toBeNull());

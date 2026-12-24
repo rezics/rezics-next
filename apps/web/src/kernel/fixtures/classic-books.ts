@@ -1,3 +1,4 @@
+import { pickText } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import classics from '../../../../../fixtures/literature/classics.json';
@@ -178,13 +179,14 @@ export function isClassicBookSubject(id: string | undefined): id is string {
 
 export function classicSummary(id: string, locale = 'en'): Summary & { label: NonNullable<Summary['label']> } {
   const item = nodes.get(id)!;
-  const language = item.labels[locale] ? locale : item.labels.en ? 'en' : Object.keys(item.labels)[0]!;
-  const cover = books.get(id)?.cover;
+  const book = books.get(id);
+  const label = pickText(item.labels, locale, book?.language);
+  const cover = book?.cover;
   return {
     id,
     type: item.type,
     types: [item.type, ...(release.types[item.type]?.bases ?? [])],
-    label: { value: item.labels[language]!, language },
+    label: { value: label.text, language: label.lang ?? locale },
     creativeWork: item.type === 'schema:Book' || item.type === 'schema:CreativeWork',
     cover: cover
       ? {

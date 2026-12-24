@@ -338,10 +338,17 @@ export function consentAfterChange(
   read: Extract<ConsentRead, { ok: true }>,
   result: Extract<ConsentResult, { ok: true }>,
 ): Extract<ConsentRead, { ok: true }> {
+  const confirmed = { ...read, public: result.public, ...(result.session ? { session: result.session } : {}) };
+  if (result.kind === 'retracted')
+    return { ...confirmed, candidate: null, terminal: true, actions: { state: 'terminal' } };
+  // Keep the decision on subsequent public checks, without granting any new operation.
+  if (read.actions.state !== 'available') return confirmed;
   return {
-    ...read,
-    ...(result.kind === 'retracted' ? { candidate: null, terminal: true, actions: { state: 'terminal' } } : {}),
-    public: result.public,
-    ...(result.session ? { session: result.session } : {}),
+    ...confirmed,
+    actions: {
+      state: 'available',
+      disclosed: true,
+      operations: read.actions.operations.filter((operation) => operation !== 'statement.disclose'),
+    },
   };
 }

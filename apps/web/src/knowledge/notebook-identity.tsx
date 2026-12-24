@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ShortIdentifier, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceDetailsDialog } from '../resource-details';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgeNotebookRow } from './navigation-read';
@@ -50,16 +51,7 @@ export function NotebookInformation({ notebookId, locale }: { notebookId: string
       </Button>
       <ResourceDetailsDialog label={label} locale={locale} triggerRef={trigger} open={open} onOpenChange={setOpen}>
         <p className="text-sm font-medium">{m.knowledge_private_notebook_id({}, options)}</p>
-        <ShortIdentifier
-          value={notebookId}
-          labels={{
-            copy: m.classification_id_copy({}, options),
-            copied: m.classification_id_copied({}, options),
-            failed: m.classification_id_failed({}, options),
-            inspect: m.classification_id_inspect({}, options),
-            collapse: m.classification_id_hide({}, options),
-          }}
-        />
+        <ResourceIdentifier value={notebookId} locale={locale} />
       </ResourceDetailsDialog>
     </>
   );

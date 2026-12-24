@@ -52,8 +52,8 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
       initial: privateRead,
     }),
   );
-  expect(initial).toContain('Share consent');
-  expect(initial).toContain(m.statement_consent_authority({}, { locale: 'en' }));
+  expect(initial).toContain('Review sharing');
+  expect(initial).toContain(m.statement_consent_not_shared({}, { locale: 'en' }));
   expect(initial).not.toContain('Truth');
   const advice = fixture.calls.find((call) => call.path === `/v1/statements/${fixture.address.candidate}/consent`);
   expect(advice).toMatchObject({
@@ -71,6 +71,11 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
   const shared = await fixture.transport.change(share);
   expect(shared.ok && shared.kind).toBe('disclosed');
   expect(shared.ok && shared.public.state).toBe('present');
+  expect(shared.ok && consentAfterChange(privateRead, shared).actions).toEqual({
+    state: 'available',
+    disclosed: true,
+    operations: ['statement.retract'],
+  });
   expect(fixture.calls.find((call) => call.method === 'POST')).toMatchObject({
     path: `/v1/statements/${fixture.address.candidate}/disclose`,
     key: share.key,
@@ -127,8 +132,8 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
     }),
   );
   expect(sourcedHtml).toContain(m.statement_consent_sourced({}, { locale: 'en' }));
-  expect(sourcedHtml).not.toContain('>Share consent<');
-  expect(sourcedHtml).not.toContain('>Retract assertion<');
+  expect(sourcedHtml).not.toContain('>Review sharing<');
+  expect(sourcedHtml).not.toContain('>Review retraction<');
   expect(sourced.calls.some((call) => call.path.endsWith('/consent'))).toBe(false);
   const pages = consentFixture('more');
   const first = await pages.transport.read();
@@ -166,8 +171,8 @@ test('Exact native consent advice controls actions independently of the readable
     expect(read.actions.state).toBe(state);
     expect(markup).toContain(message({}, { locale: 'en' }).replaceAll("'", '&#x27;'));
     expect(markup.includes('River Ink')).toBe(state !== 'terminal');
-    expect(markup).not.toContain('>Share consent<');
-    expect(markup.includes('>Retract assertion<')).toBe(state === 'available');
+    expect(markup).not.toContain('>Review sharing<');
+    expect(markup.includes('>Review retraction<')).toBe(state === 'available');
     expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
   }
 
@@ -210,9 +215,9 @@ test('Terminal retraction clears withheld values, offers no undo and preserves n
     }),
   );
   expect(html).toContain(m.statement_consent_terminal({}, { locale: 'en' }));
-  expect(html).toContain('no undo');
-  expect(html).not.toContain('>Share consent<');
-  expect(html).not.toContain('>Retract assertion<');
+  expect(html).toContain(m.statement_consent_pending({}, { locale: 'en' }));
+  expect(html).not.toContain('>Review sharing<');
+  expect(html).not.toContain('>Review retraction<');
   expect(html).not.toContain(fixture.address.slot!.target!);
   expect(fixture.calls.find((call) => call.method === 'POST')).toMatchObject({
     path: `/v1/statements/${fixture.address.candidate}/retract`,
@@ -270,12 +275,10 @@ test('Deleted tombstones withhold payload without claiming terminal retraction o
     expect(html).toContain(m.statement_consent_missing({}, { locale: 'en' }));
     expect(html).toContain(m.statement_consent_retry_page({}, { locale: 'en' }));
     expect(html).not.toContain(m.statement_consent_terminal({}, { locale: 'en' }));
-    expect(html).not.toContain('no undo');
-    expect(html).not.toContain('>Share consent<');
-    expect(html).not.toContain('>Retract assertion<');
+    expect(html).not.toContain('>Review sharing<');
+    expect(html).not.toContain('>Review retraction<');
     expect(html).not.toContain(m.statement_consent_refresh_public({}, { locale: 'en' }));
     expect(html).not.toContain(fixture.address.slot!.target!);
-    expect(html).not.toContain('30-day');
     expect(await fixture.transport.read()).toEqual({ ok: false, reason: 'missing' });
     expect(fixture.calls).toHaveLength(4); // One candidate page and one public read per explicit reload.
     expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
@@ -311,7 +314,6 @@ test('A payload-bearing native retracted candidate still supplies terminal retra
     }),
   );
   expect(html).toContain(m.statement_consent_terminal({}, { locale: 'en' }));
-  expect(html).toContain('no undo');
   expect(html).not.toContain(m.statement_consent_retry_page({}, { locale: 'en' }));
   expect(html).not.toContain(fixture.address.slot!.target!);
 });

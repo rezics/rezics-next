@@ -5,11 +5,18 @@ type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
 type ReturnScope =
   | 'home-explore'
   | 'browse-by-type'
+  | 'encyclopedia'
+  | 'platform-overview'
+  | 'platform-copies'
   | 'global-discussions'
   | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
+  | 'staff-accounts'
+  | 'staff-tasks'
   | 'published-logs'
+  | 'library-copies'
+  | 'settings-collections'
   | 'saved-chapters'
   | 'work-audience'
   | 'profile-activity'
@@ -26,11 +33,14 @@ type Origin = {
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
-// A public shortcut can lead to another directory with its own opener before Back reaches Home.
-const shortcuts = {
-  'home-explore': new WeakMap<AnyRouter, Origin>(),
-  'browse-by-type': new WeakMap<AnyRouter, Origin>(),
-};
+// A shortcut may lead to another directory whose own opener must survive a separate Back step.
+const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['home-explore', new WeakMap()],
+  ['browse-by-type', new WeakMap()],
+  ['encyclopedia', new WeakMap()],
+  ['platform-overview', new WeakMap()],
+  ['platform-copies', new WeakMap()],
+]);
 const arrivals = new WeakMap<
   AnyRouter,
   { origin: Origin; restore: (page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) => void }
@@ -60,34 +70,49 @@ export function rememberHistoryReturnFocus(
     link.hasAttribute('download')
   )
     return false;
+  return rememberHistoryReturnTarget(router, scope, opener?.key ?? link.dataset.historyReturnKey, owner, link);
+}
+
+/** An active combobox option can open a result by keyboard without a pointer event. */
+export function rememberHistoryReturnTarget(
+  router: AnyRouter,
+  scope: ReturnScope,
+  linkKey: string | undefined,
+  owner?: string,
+  link?: HTMLAnchorElement,
+) {
   const current = router.state.resolvedLocation;
-  const linkKey = opener?.key ?? link.dataset.historyReturnKey;
   if (!current || !linkKey) return false;
   const history = router.history.location;
   // Home paging writes an entry at the current URL without restarting the route. Its live history key
   // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
   const key = scope === 'home-feed' ? history.state.__TSR_key : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
-  const pending = scope === 'home-explore' || scope === 'browse-by-type' ? shortcuts[scope] : origins;
+  const pending = shortcuts.get(scope) ?? origins;
   pending.set(router, {
     key,
     href: current.publicHref,
     linkKey,
     scope,
     owner,
-    ...((scope === 'home-feed' ||
-      scope === 'global-discussions' ||
-      scope === 'public-collections' ||
-      scope === 'saved-chapters') && {
-      viewportTop: link.getBoundingClientRect().top,
-    }),
+    ...(link &&
+      (scope === 'home-feed' ||
+        scope === 'global-discussions' ||
+        scope === 'staff-tasks' ||
+        scope === 'platform-overview' ||
+        scope === 'platform-copies' ||
+        scope === 'public-collections' ||
+        scope === 'library-copies' ||
+        scope === 'saved-chapters') && {
+        viewportTop: link.getBoundingClientRect().top,
+      }),
   });
   return true;
 }
 
 /** Track deliberate focus changes while a returning page loads its current data. */
 export function beginHistoryReturnFocus(router: AnyRouter, location: Location, document: Document) {
-  const pending = [origins, ...Object.values(shortcuts)].find((entries) => {
+  const pending = [origins, ...shortcuts.values()].find((entries) => {
     const entry = entries.get(router);
     return entry && matches(entry, location);
   });

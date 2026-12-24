@@ -12,6 +12,8 @@ import {
   relationRole,
   type RelationScenario,
 } from '../../../kernel/fake/catalogue-relations';
+import { peopleReadingFixture } from '../../../kernel/fake/people-reading';
+import { consentFixture, penNameOwner } from '../../../kernel/fake/statement-consent';
 import { PatternStory } from '../../page';
 import { AppShell } from '../../../shell/shell';
 import { RelationSubject } from '../../../features/catalogue/relation-visit';
@@ -39,7 +41,15 @@ function RelationStory(props: RelationStoryProps) {
 }
 
 function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationStoryProps & { locale: string }) {
-  const fixture = useMemo(() => relationFixture(scenario, locale), [scenario, locale]);
+  const fixture = useMemo(
+    () =>
+      relationFixture(
+        scenario,
+        locale,
+        scenario === 'consent' ? peopleReadingFixture('sparse').profiles.person : undefined,
+      ),
+    [scenario, locale],
+  );
   const [reader, setReader] = useState<SubjectPageData>();
   const { title, href } = relationIdentity(fixture, locale);
   return (
@@ -52,7 +62,11 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
             locale={locale}
             transport={fixture.transport}
             search={async (text) =>
-              Object.entries(fixture.publicRead.related).flatMap(([id, related]) => {
+              Object.entries(
+                scenario === 'consent'
+                  ? { [penNameOwner.id]: { labels: penNameOwner.labels, type: 'schema:Person' } }
+                  : fixture.publicRead.related,
+              ).flatMap(([id, related]) => {
                 const title = pickText(related.labels, locale).text;
                 return title.toLocaleLowerCase().includes(text.toLocaleLowerCase())
                   ? [{ id, title, types: related.type ? [related.type] : [], typeLabel: '', cover: null }]
@@ -221,6 +235,50 @@ function fixturePropertyLabel(property: string) {
 export const Ready: Story = {
   play: async ({ canvasElement }) => {
     await draft(canvasElement);
+  },
+};
+async function penNameDraft(canvasElement: HTMLElement) {
+  const view = within(await within(canvasElement).findByRole('region', { name: m.relation_title() }));
+  await userEvent.click(view.getByRole('button', { name: m.relation_open() }));
+  await selectNamedValue(
+    await view.findByRole('combobox', { name: m.relation_property() }),
+    fixturePropertyLabel('rezics:penNameOf'),
+    'rezics:penNameOf',
+  );
+  const target = view.getByRole('combobox', { name: m.relation_target() });
+  await userEvent.type(target, 'Nora');
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Nora Chen/ }));
+  await expect(target).toHaveValue('Nora Chen');
+  return view;
+}
+export const OwnPenName: Story = {
+  args: { scenario: 'consent' },
+  play: async ({ canvasElement }) => {
+    await penNameDraft(canvasElement);
+  },
+};
+export const OwnPenNameReceipt: Story = {
+  args: { scenario: 'consent' },
+  play: async ({ canvasElement }) => {
+    const view = await penNameDraft(canvasElement);
+    await userEvent.click(view.getByRole('checkbox', { name: m.statement_consent_own() }));
+    const source = view.getByRole('textbox', { name: m.relation_citation() });
+    await userEvent.type(source, 'https://example.org/interview');
+    await expect(view.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+    await userEvent.clear(source);
+    await confirmAction(view, m.relation_propose(), async (review) => {
+      await expect(review.getByRole('link', { name: 'Nora Chen' })).toBeVisible();
+      await expect(review.getByText(m.statement_consent_proposal_review())).toBeVisible();
+    });
+    const link = await view.findByRole('link', { name: m.statement_consent_entry() });
+    const profile = peopleReadingFixture('sparse').profiles.person;
+    const { id, property, candidate, slot } = consentFixture('private', profile).address;
+    const target = subjectHref({ id, label: pickText(profile.subject.labels, getLocale()).text }, getLocale());
+    await expect(link).toHaveAttribute(
+      'href',
+      `${target.href}/statement-consent?${new URLSearchParams({ property, candidate, ...slot })}`,
+    );
+    await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
   },
 };
 export const Empty: Story = {

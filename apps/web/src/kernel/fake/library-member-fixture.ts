@@ -390,6 +390,17 @@ export function createMemberShelfFixture() {
     entries,
     summary,
     labelAssignments,
+    acceptFirstSave(subjectId: string, entry?: MemberEntry) {
+      if (state !== 'first-use') return;
+      population = population.filter((item) => item.subjectId !== subjectId);
+      if (entry && entry.subjectId === subjectId)
+        population.unshift({
+          ...entry,
+          lastActivityAt: entry.updatedAt,
+          finishedAt: entry.state === 'completed' ? entry.updatedAt : null,
+          activeProgressSession: null,
+        });
+    },
     select(next: MemberShelfState | null) {
       state = next;
       titlePrepared = false;

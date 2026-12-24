@@ -162,11 +162,15 @@ test('previews separately chosen Markdown chapters using canonical body snapshot
       '02.md',
     ),
     new File(['## Opening\n\nThe first written chapter.'], '01.markdown'),
+    new File(['## A >!secret **ending**!<\n\nThe final chapter.'], 'Finale.md'),
   ]);
   expect(preview.chapters.map(({ source, title, language }) => ({ source, title, language }))).toEqual([
     { source: '02.md', title: 'Second source', language: 'zh-Hant' },
     { source: '01.markdown', title: 'Opening', language: null },
+    { source: 'Finale.md', title: 'Finale', language: null },
   ]);
+  expect(documentText(preview.chapters[2]!.document)).toContain('secret ending');
+  expect(serializeDocument(preview.chapters[2]!.document)).toContain('"spoiler"');
   const first = preview.chapters[0]!;
   expect(first.document.profile).toBe('text');
   expect(first.notices).toEqual([

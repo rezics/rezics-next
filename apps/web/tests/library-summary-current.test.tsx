@@ -166,7 +166,7 @@ test('eight locales render first-use and count navigation with registered destin
     }
     admittedOperations = new Set(['library_label.list', 'collection.list']);
     const withoutImportAdmission = renderToStaticMarkup(<ShelfSummaryFirstUseLinks locale="en" />);
-    expect(withoutImportAdmission).toContain('/en/search');
+    expect(withoutImportAdmission).toContain('/en/catalogue');
     expect(withoutImportAdmission).not.toContain('/en/library/labels');
     expect(withoutImportAdmission).not.toContain('/en/library/collections');
     expect(withoutImportAdmission).not.toContain('/library/import-');

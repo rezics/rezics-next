@@ -77,7 +77,9 @@ browser evidence for disconnect, closed-page reopen, revision conflict, account 
 
 An author with the explicit `studio_book_import` account grant opens **Import Book chapters** on a private Hosted
 Book draft. One EPUB proposes new root chapters in reading order. Ordered Markdown chapter files each propose one
-root chapter. The author can include, rename, reorder and read the proposed chapters through the shared Document
+root chapter. An explicit Markdown title takes priority. If the first heading contains a spoiler, use the
+filename fallback instead of promoting the heading to a chapter title visible in Contents. The heading stays
+in the chapter with its original disclosure. The author can include, rename, reorder and read the proposed chapters through the shared Document
 reader before writing. The optional Book title and chapter languages are suggestions. Media references appear as
 review notices, with available alt text preserved. EPUB chapter previews keep supported footnote references inline
 and place the definitions after the chapter text in source order. The preview keeps selected files in the browser.

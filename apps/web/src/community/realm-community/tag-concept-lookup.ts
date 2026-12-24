@@ -25,14 +25,30 @@ function feedback(tooLong: boolean, result: Lookup['result'] | undefined) {
   return null;
 }
 
-export function useTagLookup(page: RealmThreadTagPage, locale: string, current: () => boolean) {
+export type DirectoryFilter = { query: string; change: (text: string) => void };
+
+export function useTagLookup(
+  page: RealmThreadTagPage,
+  locale: string,
+  current: () => boolean,
+  filter?: DirectoryFilter,
+) {
+  const [local, setLocal] = useState('');
   const [lookup, setLookup] = useState<Lookup>();
   const controller = lookup?.controller;
   const admitted = current();
   // The page can be refreshed at the same address. An earlier submission cannot supply its choices.
   useLayoutEffect(() => () => controller?.abort(), [controller, page, admitted]);
-  const { matches, control, query } = useTagFilter(page.tags, (tag) => tag.name, m.realm_tags_filter_names(), locale, {
-    onEdit: () => setLookup(undefined),
+  const { matches, control, query } = useTagFilter(page.tags, (tag) => tag.name, locale, {
+    directory: true,
+    active: !page.selection,
+    current,
+    query: filter?.query ?? local,
+    change(text) {
+      setLookup(undefined);
+      if (filter) filter.change(text);
+      else setLocal(text);
+    },
   });
   const text = query.trim();
   const meaningful = /[\p{L}\p{N}\p{S}]/u.test(text);
@@ -80,6 +96,7 @@ export function useTagLookup(page: RealmThreadTagPage, locale: string, current: 
   return {
     matches,
     control,
+    text,
     enabled,
     pending: result === 'pending',
     status: feedback(tooLong, result),

@@ -21,6 +21,8 @@ type PanelProps = {
   viewer?: string | undefined;
   originating: LoansOrigin;
   disabled: boolean;
+  onLoanChange?: ((open: boolean) => void) | undefined;
+  onCommandLock?: ((locked: boolean) => void) | undefined;
   standalone?: {
     open: boolean;
     onClose: () => void;
@@ -36,7 +38,16 @@ export function CopyLoanPanel(props: PanelProps) {
   return <CopyLoanVisit key={`${props.copy.id}:${props.copy.revision}:${scope.generation}`} {...props} />;
 }
 
-function CopyLoanVisit({ loanSearch, copy, viewer, originating, disabled, standalone }: PanelProps) {
+function CopyLoanVisit({
+  loanSearch,
+  copy,
+  viewer,
+  originating,
+  disabled,
+  standalone,
+  onLoanChange,
+  onCommandLock,
+}: PanelProps) {
   const [read, setRead] = useState<OpenCopyLoanRead | null>(null);
   const [failed, setFailed] = useState(false);
   const [searching, setSearching] = useState(true);
@@ -54,7 +65,7 @@ function CopyLoanVisit({ loanSearch, copy, viewer, originating, disabled, standa
   const refreshFocus = useRef<{ trigger: HTMLButtonElement; moved: boolean } | null>(null);
   const id = useId();
   const panelTitle = useRef<HTMLHeadingElement>(null);
-  const onLockChange = standalone?.onLockChange;
+  const onLockChange = standalone?.onLockChange ?? onCommandLock;
   useLayoutEffect(() => {
     if (standalone?.open) panelTitle.current?.focus();
   }, [standalone?.open]);
@@ -156,13 +167,17 @@ function CopyLoanVisit({ loanSearch, copy, viewer, originating, disabled, standa
     focusAfterExpansion.current = 'trigger';
     setExpanded(false);
   };
-  if (!current) return null;
   const loanId = found?.loan.copyId === copy.id ? loanAddressId(found.loan.id) : undefined;
   const guardLoanLink = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!source.isCurrent('copy.list')) event.preventDefault();
   };
   const exhausted = outcome?.kind === 'exhausted' || (outcome === undefined && !!read && !read.item);
   const continuation = outcome?.kind === 'continuation' ? outcome.cursor : null;
+  useLayoutEffect(() => {
+    if (!current || searching || failed || unavailable || (!found && !exhausted)) return;
+    onLoanChange?.(!!found);
+  }, [current, searching, failed, unavailable, found, exhausted, onLoanChange]);
+  if (!current) return null;
   const controlsDisabled = disabled || searching || failed;
   const copyCanStartLoan = copy.status === 'owned' && copy.disposedOn === null && copy.kind !== null;
   const title = copy.subject ? displayLibraryTitle(copy.subject.label, getLocale()) : undefined;
@@ -196,7 +211,7 @@ function CopyLoanVisit({ loanSearch, copy, viewer, originating, disabled, standa
       <CopyLabel
         copyId={copy.id}
         title={title?.text}
-        showId={!standalone}
+        showId={!standalone && !onLoanChange}
         canDownload={() => source.isCurrent('copy.list')}
         disabled={disabled}
       />
@@ -320,6 +335,7 @@ function CopyLoanVisit({ loanSearch, copy, viewer, originating, disabled, standa
                   onRefresh={refresh}
                   readVersion={readVersion}
                   {...(onLockChange ? { onLockChange } : {})}
+                  onCreated={onLoanChange}
                 />
               </section>
             </>

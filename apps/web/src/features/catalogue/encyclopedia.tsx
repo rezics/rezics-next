@@ -1,5 +1,4 @@
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -14,13 +13,17 @@ import {
   RotateCcw,
   TextQuote,
 } from 'lucide-react';
-import { useId, useRef, useState, type MouseEvent } from 'react';
-import { coverSrc } from '../../media/cover-src';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { locales } from '../../paraglide/runtime.js';
-import { SubjectMeta } from '../../search/results';
-import { searchPageHref } from '../../search/search-address';
-import { suggestionErrorState, validSuggestionText } from '../../search/typeahead';
+import { SubjectMeta, hitYear, localizedLabel } from '../../search/results';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
+import type { HeaderSearchPreset } from '../../search/header-search/types';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../../shell/history-return-focus';
 import { useOperation } from '../../session/reader';
 import { PageHeading } from '../../shell/page-heading';
 import { ShellPathLink } from '../../shell/path-link';
@@ -30,13 +33,17 @@ import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
 import { EncyclopediaCitations } from './encyclopedia-citations';
 import { EncyclopediaLabels } from './encyclopedia-labels';
-import { encyclopediaSearchHref, lookupEntries } from './encyclopedia-lookup';
+import { subjectSearchHref, lookupEntries } from '../../search/header-search/subject-lookup';
 
 type Locale = (typeof locales)[number];
 
 const action =
   'inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm font-medium wrap-anywhere whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:shrink-0';
 const primary = cn(buttonVariants({ size: 'sm' }), 'ui-control-sm');
+
+type ChosenEntry = { id: string; label: string; type: string; year: number | undefined };
+type EntryOrigin = { key: string; href: string; current(): boolean; entry: ChosenEntry };
+const origins = new WeakMap<AnyRouter, EntryOrigin>();
 
 function EntryLookup({
   locale,
@@ -51,155 +58,160 @@ function EntryLookup({
   disabled: boolean;
   current: () => boolean;
 }) {
-  const router = useRouter({ warn: false });
-  const [hit, setHit] = useState<EntityPickerSubject>();
-  const [draft, setDraft] = useState('');
-  const [notice, setNotice] = useState('');
-  const label = useId();
-  const picker = useRef<HTMLDivElement>(null);
-  const returnToLookup = () => picker.current?.querySelector('input')?.focus();
+  const router = useRouter();
+  const owner = editor?.reader;
+  const [entry, setEntry] = useState<ChosenEntry | undefined>(() => {
+    const origin = origins.get(router);
+    const here = router.state.location;
+    return !disabled && origin?.current() && origin.key === here.state.__TSR_key && origin.href === here.publicHref
+      ? origin.entry
+      : undefined;
+  });
+  const [query, setQuery] = useState(entry?.label ?? '');
+  const input = useRef<HTMLInputElement | null>(null);
+  const actions = useRef<HTMLElement>(null);
+  const read = useRef<HTMLAnchorElement>(null);
+  const chose = useRef(false);
   const options = { locale };
-  const selection = editor && { ...editor, id: hit?.id, locale, current, returnToLookup };
-  const entry = !disabled && hit && { id: hit.id, label: hit.title };
-  const href = disabled || !draft.trim() ? searchPageHref(locale) : encyclopediaSearchHref(locale, draft);
-  const prefix = draft.trim();
-  const status = disabled
-    ? m.search_suggestions_unavailable({}, options)
-    : prefix && !href
-      ? m.search_query_limit_error({}, options)
-      : prefix && !validSuggestionText(prefix)
-        ? m.search_suggestions_invalid({}, options)
-        : notice;
+
+  const remember = useCallback(
+    (hit: ChosenEntry) => {
+      const { state, publicHref } = router.state.location;
+      if (state.__TSR_key) origins.set(router, { key: state.__TSR_key, href: publicHref, current, entry: hit });
+    },
+    [router, current],
+  );
+
+  useLayoutEffect(() => {
+    origins.delete(router);
+    if (!entry || !actions.current || !current()) return;
+    if (chose.current) read.current?.focus();
+    else restoreHistoryReturnFocus(router, 'encyclopedia', actions.current, owner);
+    chose.current = false;
+  }, [router, entry, current, owner]);
+
+  useRegisterHeaderSearchPreset(
+    useMemo<HeaderSearchPreset>(
+      () => ({
+        isCurrent: current,
+        list: {
+          query,
+          disabled,
+          label: m.wikidesk_find({}, { locale }),
+          scopeLabel: m.wikidesk_title({}, { locale }),
+          placeholder: m.wikidesk_placeholder({}, { locale }),
+          subjects: {
+            load: lookupEntries,
+            select(hit, types) {
+              if (!current()) return;
+              const next = {
+                id: hit.id,
+                label: localizedLabel(hit.labels, locale).text,
+                type: localizedLabel(types[hit.type] ?? {}, locale).text,
+                year: hitYear(hit.facts) ?? undefined,
+              };
+              if (!signedIn) {
+                const href = subjectHref(next, locale).href;
+                if (rememberHistoryReturnTarget(router, 'encyclopedia', href, owner)) remember(next);
+                void router.navigate({ href });
+                return;
+              }
+              chose.current = true;
+              setQuery(next.label);
+              setEntry(next);
+            },
+          },
+          onDraftChange(draft, field) {
+            input.current = field;
+            setEntry((selected) => (field && draft === selected?.label ? selected : undefined));
+          },
+          onSubmit(text) {
+            if (!current()) return;
+            if (!text.trim()) {
+              setEntry(undefined);
+              setQuery('');
+              return;
+            }
+            const href = subjectSearchHref(locale, text);
+            if (href) void router.navigate({ href });
+          },
+        },
+      }),
+      [locale, query, current, disabled, router, signedIn, owner, remember],
+    ),
+  );
+  const selection = editor && {
+    ...editor,
+    id: entry?.id,
+    locale,
+    current,
+    returnToLookup: () => input.current?.focus(),
+  };
   function guardVisit(event: MouseEvent) {
     if (!current()) event.preventDefault();
   }
+  function open(event: MouseEvent<HTMLAnchorElement>) {
+    if (!entry || !rememberHistoryReturnFocus(router, 'encyclopedia', event, owner)) return;
+    event.preventDefault();
+    remember(entry);
+    void router.navigate({ href: event.currentTarget.getAttribute('href')! });
+  }
+  function destination(href: string) {
+    return { href, 'data-history-return-key': href, onClick: open };
+  }
   return (
-    <section
-      className="min-w-0 space-y-3"
-      aria-labelledby={label}
+    <div
+      className="min-w-0 space-y-3 empty:hidden"
       onClickCapture={guardVisit}
       onAuxClickCapture={guardVisit}
       onContextMenuCapture={guardVisit}
     >
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(55%)] items-center gap-x-2 gap-y-1">
-        <h2 id={label} className="flex min-h-11 items-center text-lg font-semibold wrap-anywhere">
-          {m.wikidesk_find({}, options)}
-        </h2>
-        {!disabled && (
-          <div
-            ref={picker}
-            className="col-span-full row-start-2 min-w-0"
-            onChange={(event) => {
-              if (!(event.target instanceof HTMLInputElement) || !current()) return;
-              // The picker owns its input. Retire old destinations immediately, before its next debounced read.
-              setHit(undefined);
-              setNotice('');
-              setDraft(event.target.value);
-            }}
-          >
-            <EntityPicker
-              label={m.wikidesk_find({}, options)}
-              placeholder={m.wikidesk_placeholder({}, options)}
-              src={coverSrc}
-              search={async (text, signal) => {
-                if (!current() || signal.aborted) return [];
-                setNotice('');
-                try {
-                  const rows = await lookupEntries(text, locale, signal, current);
-                  if (current() && !signal.aborted) setNotice(rows.length ? '' : m.search_no_suggestions({}, options));
-                  return rows;
-                } catch (error) {
-                  if (current() && !signal.aborted) {
-                    const failure = suggestionErrorState(error);
-                    setNotice(
-                      failure === 'credentials'
-                        ? m.search_suggestions_credentials({}, options)
-                        : failure === 'closed'
-                          ? m.discovery_closed({}, options)
-                          : m.search_suggestions_unavailable({}, options),
-                    );
-                  }
-                  throw error;
-                }
-              }}
-              onValueChange={([selected]) => {
-                if (!current()) return;
-                setHit(selected);
-                if (selected) {
-                  setDraft(selected.title);
-                  setNotice('');
-                }
-              }}
+      {entry && (
+        <nav ref={actions} aria-label={m.wikidesk_find({}, options)} className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-xl font-semibold wrap-anywhere">
+              <bdi>{entry.label}</bdi>
+            </h2>
+            <SubjectMeta
+              type={{ text: entry.type }}
+              year={entry.year}
+              locale={locale}
+              className="text-sm text-muted-foreground wrap-anywhere"
             />
           </div>
-        )}
-        {href && (
-          <a
-            className={cn(action, 'col-start-2 row-start-1 text-primary underline underline-offset-4')}
-            href={href}
-            onClick={(event) => {
-              if (
-                !router ||
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                event.shiftKey
-              )
-                return;
-              event.preventDefault();
-              void router.navigate({ href });
-            }}
-          >
-            {disabled || draft.trim() ? m.header_search_global({}, options) : m.search_heading({}, options)}
-          </a>
-        )}
-      </div>
-      {status && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {status}
-        </p>
-      )}
-      {entry && hit ? (
-        <nav aria-labelledby={label} className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2">
-          <SubjectMeta
-            type={{ text: hit.typeLabel }}
-            year={hit.year ?? undefined}
-            locale={locale}
-            className="w-full text-sm text-muted-foreground wrap-anywhere"
-          />
-          <a className={primary} href={subjectHref(entry, locale).href}>
-            <BookOpen aria-hidden="true" />
-            {m.wikidesk_read({}, options)}
-          </a>
-          <a className={action} href={subjectViewHref(entry, locale, 'discussion')}>
-            <MessagesSquare aria-hidden="true" />
-            {m.subject_discussion({}, options)}
-          </a>
-          <a className={action} href={subjectViewHref(entry, locale, 'changes')}>
-            <History aria-hidden="true" />
-            {m.changes_title({}, options)}
-          </a>
-          <a className={action} href={subjectViewHref(entry, locale, 'sources')}>
-            <TextQuote aria-hidden="true" />
-            {m.subject_sources({}, options)}
-          </a>
-          {signedIn && (
-            <a className={action} href={subjectViewHref(entry, locale, 'details') + '#candidate-review'}>
-              <ListChecks aria-hidden="true" />
-              {m.candidate_entry({}, options)}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <a ref={read} className={primary} {...destination(subjectHref(entry, locale).href)}>
+              <BookOpen aria-hidden="true" />
+              {m.wikidesk_read({}, options)}
             </a>
-          )}
+            <a className={action} {...destination(subjectViewHref(entry, locale, 'discussion'))}>
+              <MessagesSquare aria-hidden="true" />
+              {m.subject_discussion({}, options)}
+            </a>
+            <a className={action} {...destination(subjectViewHref(entry, locale, 'changes'))}>
+              <History aria-hidden="true" />
+              {m.changes_title({}, options)}
+            </a>
+            <a className={action} {...destination(subjectViewHref(entry, locale, 'sources'))}>
+              <TextQuote aria-hidden="true" />
+              {m.subject_sources({}, options)}
+            </a>
+            {signedIn && (
+              <a className={action} {...destination(subjectViewHref(entry, locale, 'details') + '#candidate-review')}>
+                <ListChecks aria-hidden="true" />
+                {m.candidate_entry({}, options)}
+              </a>
+            )}
+          </div>
         </nav>
-      ) : null}
+      )}
       {selection && (
         <div className="flex min-w-0 flex-wrap gap-2 empty:hidden">
           <EncyclopediaCitations {...selection} />
           <EncyclopediaLabels {...selection} />
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -218,10 +230,7 @@ function EditorialLinks({ locale }: { locale: Locale }) {
   const following = useOperation('follow.list');
   const options = { locale };
   return (
-    <nav
-      className="grid min-w-0 content-start gap-0.5 border-t border-border pt-3 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0"
-      aria-label={m.contribute_title({}, options)}
-    >
+    <nav className="flex min-w-0 flex-wrap gap-x-2 gap-y-1" aria-label={m.contribute_title({}, options)}>
       {following && (
         <a className={action} href={`/${locale}/library/following?kind=subject`}>
           <BookMarked aria-hidden="true" />
@@ -249,7 +258,6 @@ function EditorialLinks({ locale }: { locale: Locale }) {
         <RotateCcw aria-hidden="true" />
         {m.proposal_recovery_find({}, options)}
       </ShellPathLink>
-      <GuideLink locale={locale} />
     </nav>
   );
 }
@@ -268,24 +276,17 @@ export function Encyclopedia({ locale, result }: { locale: Locale; result: Route
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <PageHeading>{m.wikidesk_title({}, { locale })}</PageHeading>
-        {!signedIn && <GuideLink locale={locale} />}
+        <GuideLink locale={locale} />
       </div>
-      <div
-        className={cn(
-          'grid min-w-0 items-start gap-4',
-          signedIn && 'lg:grid-cols-[minmax(0,1fr)_minmax(14rem,32%)] lg:gap-8',
-        )}
-      >
-        <EntryLookup
-          key={JSON.stringify([locale, session.state, visit.reader, visit.generation, signedIn, lookup.current.id])}
-          locale={locale}
-          signedIn={signedIn}
-          editor={signedIn && session.csrfToken ? { reader: visit.reader, csrfToken: session.csrfToken } : null}
-          disabled={!signedIn && (session.state !== 'signed-out' || !!visit.reader)}
-          current={visit.current}
-        />
-        {signedIn && <EditorialLinks locale={locale} />}
-      </div>
+      <EntryLookup
+        key={JSON.stringify([locale, session.state, visit.reader, visit.generation, signedIn, lookup.current.id])}
+        locale={locale}
+        signedIn={signedIn}
+        editor={signedIn && session.csrfToken ? { reader: visit.reader, csrfToken: session.csrfToken } : null}
+        disabled={!signedIn && (session.state !== 'signed-out' || !!visit.reader)}
+        current={visit.current}
+      />
+      {signedIn && <EditorialLinks locale={locale} />}
       <CatalogueLists directory result={result} locale={locale} hostHref={`/${locale}/catalogue`} />
     </div>
   );

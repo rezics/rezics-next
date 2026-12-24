@@ -15,7 +15,9 @@ Lead with resource and acting authority. The authority disclosure lists the curr
 separate from a recipient's grant or an installed role's expansion. A grant is one source of access.
 Show direct permissions by name, keeping unknown codes visible. The details menu retains exact identifiers.
 Lists and change reviews use the same local dates and say when access has no end date or no time limit.
-Filter just the returned window by recipient, status, role or permission. Show management controls only for
+Filter just the returned window by recipient, status, role or permission. Use the shell's page search when
+mounted and keep an inline fallback for other hosts. Leave the filter out of site searches. The Global Context
+needs no identifier beside its name. Keep the full reference in details and confirmation. Show management controls only for
 a manageable row with a ready guard. A foreground read locks changes while retaining the last admitted rows.
 Loss of admission removes them. Changing the source or losing permission retires its editor and confirmation.
 Grant review leads with the recipient, resource and acting authority. Keep supplied handles and exact IDs

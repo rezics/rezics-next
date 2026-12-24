@@ -1,3 +1,4 @@
+import { useConfirmedPlacements } from './confirmed';
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -488,7 +489,8 @@ function ChooserVisit({
     callbacks.current.onSelect(target);
   }
 
-  const destinations = issue ? [] : chooserDestinations(page.rows, subject, publicRows, addedId);
+  const confirmed = useConfirmedPlacements(page.rows, addedId);
+  const destinations = issue ? [] : chooserDestinations(page.rows, subject, publicRows, addedId, confirmed);
   const comparisons = compareCollectionTitles(destinations.map((item) => item.row));
   const searchable = hydrated && (prefix || page.next || page.visit.page > 1 || destinations.length > 4);
   const collapsed = hydrated && !prefix && destinations.length > 5 && expandedPage !== page.generation;
@@ -708,15 +710,18 @@ function ChooserVisit({
                           <span className="text-sm font-normal">{comparisons.get(collection.id)?.note}</span>
                         )}
                         <span className="text-sm font-normal text-muted-foreground">
-                          {audience(collection.visibility)} ·{' '}
-                          {collection.presentationLabel
-                            ? collection.presentationLabel + ' · '
-                            : collection.presentationKind === null
-                              ? m.library_collection_mixed_label() + ' · '
-                              : null}
-                          {collection.memberCount === undefined
-                            ? m.discovery_count_unavailable()
-                            : collectionItemCount(collection.memberCount, locale)}
+                          {[
+                            audience(collection.visibility),
+                            collection.presentationLabel ??
+                              (collection.presentationKind === null ? m.library_collection_mixed_label() : null),
+                            confirmed.has(collection.id)
+                              ? null
+                              : collection.memberCount === undefined
+                                ? m.discovery_count_unavailable()
+                                : collectionItemCount(collection.memberCount, locale),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       </span>
                     </Button>
@@ -754,6 +759,7 @@ function ChooserVisit({
                   {inspected && inspected.row === collection ? (
                     <ReceivedCollectionDetails
                       row={inspected.row}
+                      countStale={confirmed.has(collection.id)}
                       href={collectionFindHref(locale, inspected.row.id, subject.id)}
                       canChoose={canChoose && !!inspected.row.visibility}
                       onClose={() => closeInspection(inspected)}

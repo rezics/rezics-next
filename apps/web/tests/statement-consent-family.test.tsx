@@ -90,12 +90,13 @@ test('Statement consent composes the complete family with isolated confirmation,
   };
   const confirm = async (operation: 'disclose' | 'retract') => {
     await click(button(host, operation === 'disclose' ? m.statement_consent_share() : m.statement_consent_retract()));
-    expect(button(host, m.statement_consent_confirm()).disabled).toBe(true);
+    const submit = operation === 'disclose' ? m.statement_consent_confirm() : m.statement_consent_confirm_retract();
+    expect(button(host, submit).disabled).toBe(true);
     await click(label(host));
     const ownershipDeparture = new window.Event('beforeunload', { cancelable: true });
     window.dispatchEvent(ownershipDeparture);
     expect(ownershipDeparture.defaultPrevented).toBe(false);
-    await click(button(host, m.statement_consent_confirm()));
+    await click(button(host, submit));
   };
   const prepared = async (fixture: ReturnType<typeof consentFixture>) => {
     const read = await fixture.transport.read();
@@ -164,7 +165,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       expect([...assertion.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
         'River Ink',
         'pen name of',
-        'The person behind the name',
+        'Nora Chen',
       ]);
       for (const identity of assertion.querySelectorAll('dd')) {
         expect(identity.compareDocumentPosition(share) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
@@ -193,7 +194,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     expect([...firstConfirmation.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
       'River Ink',
       'pen name of',
-      'The person behind the name',
+      'Nora Chen',
     ]);
     expect(firstConfirmation.textContent).toContain(m.statement_consent_share_help());
     expect(firstConfirmation.querySelector('details')).toBeNull();
@@ -214,7 +215,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     await click(button(left, m.statement_consent_confirm()));
     expect([first.calls.length, second.calls.length]).toEqual(counts);
     await click(label(right));
-    expect(button(right, m.statement_consent_confirm()).disabled).toBe(false);
+    expect(button(right, m.statement_consent_confirm_retract()).disabled).toBe(false);
     expect(button(left, m.statement_consent_confirm()).disabled).toBe(true);
     checkbox(left).focus();
     await act(async () => user.keyboard(' '));
@@ -250,7 +251,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       expect(host.querySelector('[data-consent-part="confirmation"], [role="checkbox"]')).toBeNull();
       if (missing === 'subject' || missing === 'blank') expect(host.innerHTML).not.toContain('River Ink');
       if (missing === 'target' || missing === 'binding') {
-        expect(host.innerHTML).not.toContain('The person behind the name');
+        expect(host.innerHTML).not.toContain('Nora Chen');
         expect(host.innerHTML).not.toContain(fixture.address.slot!.target!);
       }
       expect(fixture.calls).toHaveLength(before);
@@ -260,7 +261,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       const initial = await fixture.transport.read();
       await show(panel(fixture, fixture.transport, initial));
       expectDestinations(fixture, false);
-      expect(host.innerHTML).not.toContain('The person behind the name');
+      expect(host.innerHTML).not.toContain('Nora Chen');
       expect(host.innerHTML).not.toContain(fixture.address.slot!.target!);
       if (scenario !== 'identity-withheld') {
         expect(host.innerHTML).not.toContain('River Ink');
@@ -501,7 +502,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     expect(host.textContent).toContain(m.statement_consent_terminal());
     expect(host.textContent).toContain(m.statement_consent_pending());
     expect(host.querySelector('dd, [data-consent-part="assertion"], [data-consent-part="confirmation"]')).toBeNull();
-    for (const secret of ['River Ink', 'The person behind the name', terminal.address.slot!.target!])
+    for (const secret of ['River Ink', 'Nora Chen', terminal.address.slot!.target!])
       expect(host.innerHTML).not.toContain(secret);
     expect([...host.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
       m.statement_consent_refresh_public(),

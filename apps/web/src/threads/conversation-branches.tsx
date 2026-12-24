@@ -351,7 +351,6 @@ export function ConversationBranches({
   // Keep the opening and every reply in the same ordered list for fragment and draft ownership.
   const comments = (
     <li
-      role="presentation"
       data-slot="conversation-comments"
       onClick={(event) => follow(event, openingRow)}
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-t pt-2 pb-1"

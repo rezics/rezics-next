@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { Subject } from '../../../subject/types';
 import type { TermsPageAuthority } from '../subject-terms';
@@ -133,7 +133,9 @@ function WorkNamesVisit({
   lifetime: ReturnType<typeof useNamesLifetime>;
   Link: PageLink;
 }) {
-  const advice = useNamesAdvice(lifetime.observation, lifetime.current, adviceLoader, termsAuthority);
+  // Public overviews have no viewer advice. Only ask when the reader opens Titles.
+  const [opened, setOpened] = useState(false);
+  const advice = useNamesAdvice(lifetime.observation, lifetime.current, adviceLoader, termsAuthority, opened);
   return (
     <NamesHandoff
       {...{ binding, returnHref, locale }}
@@ -143,6 +145,7 @@ function WorkNamesVisit({
       {(restored, returnStatus, focusTargets) => (
         <WorkNamesView
           key={restored ? 'returned' : 'initial'}
+          onOpen={() => setOpened(true)}
           {...{ names, locale, sourcesHref, termsHref, restored, returnStatus, focusTargets }}
           retired={lifetime.retired}
           current={lifetime.current}

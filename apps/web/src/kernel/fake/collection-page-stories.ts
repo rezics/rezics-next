@@ -14,6 +14,7 @@ export type CollectionStoryMode =
   | 'none'
   | 'one'
   | 'private'
+  | 'settings'
   | 'hidden'
   | 'unlisted'
   | 'public'
@@ -129,6 +130,10 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   destinationMembersUnavailable = false;
   editedCollection = clone(baseCollection);
   editedMembers = clone(members);
+  if (next === 'settings') {
+    editedCollection.visibility = 'private';
+    editedMembers[0]!.note = 'Return to the train scene before our next meeting.';
+  }
   boundaryUnknownSent = false;
   boundaryReadFails = false;
   if (next === 'empty') {
@@ -185,9 +190,15 @@ export function completePendingCollectionSave(): void {
   finishPendingSave = undefined;
 }
 
+// The Likes record reader requires a native-shaped owner ID.
+export const settingsCurator = baseCollection.curatorAccountId;
+function curatorId() {
+  return mode === 'settings' ? settingsCurator : 'story-viewer';
+}
+
 function collectionResponse(request?: Request) {
   const value = clone(editedCollection);
-  value.curatorAccountId = 'story-viewer';
+  value.curatorAccountId = curatorId();
   if (mode === 'public-reader' || mode === 'existing-follow') {
     value.visibility = 'public';
     value.curatorAccountId = '01a17a3a-20f5-72aa-9f14-f4cc56678199';
@@ -198,6 +209,13 @@ function collectionResponse(request?: Request) {
     status: 200,
     collection: {
       ...value,
+      ...(mode === 'settings' &&
+      request?.headers.has('authorization') &&
+      new URL(request.url).searchParams.get('ownerManagement') === 'true'
+        ? {
+            allowedVisibilityActions: ['private', 'unlisted', 'public'].filter((option) => option !== value.visibility),
+          }
+        : {}),
       presentationKind: value.presentationKind ?? null,
       presentationKindSource: value.presentationKind ? 'owner' : 'mixed',
       coverSource: value.cover ? 'owner' : value.memberCount === 0 ? 'none' : 'pending',
@@ -205,10 +223,23 @@ function collectionResponse(request?: Request) {
   };
 }
 
+/** Settings and the routed editor read the same mutable collection for this visit. */
+export function settingsCollection() {
+  if (mode !== 'settings') return;
+  const value = collectionResponse().collection;
+  return {
+    ...value,
+    allowedVisibilityActions: ['private', 'unlisted', 'public'].filter((option) => option !== value.visibility),
+  };
+}
+
 function listResponse(request: Request) {
   const url = new URL(request.url);
   const cursor = url.searchParams.get('cursor');
   const members = editedMembers;
+  // The last work is available only to the owner. An editor read must never supply the visitor list.
+  if (mode === 'settings' && !request.headers.has('authorization'))
+    return { status: 200, members: members.filter((member) => member.id !== itemIds[3]), next: null };
   if (mode.startsWith('boundary-')) {
     if (boundaryReadFails) {
       boundaryReadFails = false;
@@ -290,7 +321,7 @@ function destinationCollection() {
   return {
     ...clone(baseCollection),
     id: collectionStoryDestinationId,
-    curatorAccountId: 'story-viewer',
+    curatorAccountId: curatorId(),
     title: 'Weekend reading',
     visibility: 'private',
     revision: destinationRevision,
@@ -324,7 +355,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/collections',
     story: ({ request }) => {
-      if (editorNavigation && new URL(request.url).searchParams.get('curatorAccountId') === 'story-viewer')
+      if (editorNavigation && new URL(request.url).searchParams.get('curatorAccountId') === curatorId())
         return {
           status: 200,
           collections: [collectionResponse(request).collection, destinationCollection()],
@@ -527,9 +558,14 @@ async function writeStory(request: Request) {
   let response: KernelRecording;
   if (!match) {
     if (body.revision !== editedCollection.revision) return { status: 409, code: 'conflict' };
-    if (typeof body.title !== 'string' || !body.title.trim()) return { status: 400, code: 'invalid_request' };
-    editedCollection.title = body.title;
-    editedCollection.description = typeof body.description === 'string' ? body.description : '';
+    if (mode === 'settings' && new URL(request.url).searchParams.get('ownerManagement') === 'true') {
+      if (!settingsCollection()?.allowedVisibilityActions.includes(String(body.visibility)))
+        return { status: 400, code: 'invalid_request' };
+    } else {
+      if (typeof body.title !== 'string' || !body.title.trim()) return { status: 400, code: 'invalid_request' };
+      editedCollection.title = body.title;
+      editedCollection.description = typeof body.description === 'string' ? body.description : '';
+    }
     if (body.visibility === 'private' || body.visibility === 'unlisted' || body.visibility === 'public')
       editedCollection.visibility = body.visibility;
     if (body.presentationKind === null || typeof body.presentationKind === 'string')
@@ -540,7 +576,7 @@ async function writeStory(request: Request) {
       else delete editedCollection.cover;
     }
     editedCollection.revision += 1;
-    response = collectionResponse();
+    response = collectionResponse(request);
   } else if (path.endsWith(':restore') || path.endsWith('/$restore')) {
     const saved = removed.get(match[1]!);
     if (!saved || saved.deletionId !== body.deletionId) return { status: 404, code: 'not_found' };

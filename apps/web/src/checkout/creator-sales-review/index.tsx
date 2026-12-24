@@ -15,7 +15,12 @@ type Props = {
 };
 
 /** The parent keys this workspace to the existing reader's supplied source lifetime. */
-export function CreatorSalesReview({ sales, locale, reading }: Props) {
+export function CreatorSalesReview(props: Props) {
+  if (props.sales.length === 1) return <CreatorSalesReviewRows {...props} comparable={false} />;
+  return <ReviewPage {...props} />;
+}
+
+function ReviewPage({ sales, locale, reading }: Props) {
   const review = useMemo(() => prepareReceivedPageReview(sales), [sales]);
   const [criteria, setCriteria] = useState(initialReviewCriteria);
   const visible = useMemo(() => reviewReceivedSales(review, criteria), [review, criteria]);
@@ -50,7 +55,7 @@ export function CreatorSalesReview({ sales, locale, reading }: Props) {
           <p className="text-sm text-muted-foreground">{m.creator_review_no_matches_hint()}</p>
         </div>
       ) : (
-        <CreatorSalesReviewRows sales={visible} locale={locale} reading={reading} />
+        <CreatorSalesReviewRows comparable sales={visible} locale={locale} reading={reading} />
       )}
       {reading.selectedId && !visibleIds.has(reading.selectedId) && (
         <div className="space-y-2">

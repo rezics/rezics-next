@@ -28,7 +28,11 @@ export const AssignAccountDuty: Story = {
   args: { recipient: employee.id },
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
-    const page = within(await within(canvasElement).findByRole('main'));
+    const canvas = within(canvasElement);
+    const page = within(await canvas.findByRole('main'));
+    await userEvent.click(await page.findByText(m.staff_permissions_templates(), { selector: 'summary' }));
+    const filter = await canvas.findByRole('searchbox', { name: m.rw_access_filter_grants() });
+    await expect(filter).toHaveValue(`@${employee.handle}`);
     const duty = await page.findByRole('button', { name: m.staff_permissions_lifecycle() });
     // The fixture withholds the erasure gate while holding the read permission.
     await expect(page.queryByRole('button', { name: m.access_permission_account_read_erasure() })).toBeNull();
@@ -46,8 +50,8 @@ export const AssignAccountDuty: Story = {
     await userEvent.click(review.getByRole('button', { name: m.access_review_confirm() }));
     await page.findByText(m.access_saved());
     const grants = within(await page.findByRole('region', { name: m.access_current_grants() }));
-    await expect(await grants.findByText('account:suspend')).toBeVisible();
-    await expect(grants.getByText('account:reinstate')).toBeVisible();
+    await expect(await grants.findByText(m.access_permission_account_suspend())).toBeVisible();
+    await expect(grants.getByText(m.access_permission_account_reinstate())).toBeVisible();
     await expect(grants.getAllByRole('button', { name: m.access_grant_actions() })).toHaveLength(3);
   },
 };

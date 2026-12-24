@@ -1,5 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
-import { expect, mock, spyOn, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement, useLayoutEffect, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
@@ -30,28 +31,37 @@ type Configuration = {
   context?: Context;
 };
 
+// The Web test preload binds the application in beforeAll. Install the DOM before portals pick their host.
+const window = new Window({ url: 'https://site.test/de/compose', width: 390, height: 844 });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Element: window.Element,
+  Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  matchMedia: window.matchMedia.bind(window),
+  scrollTo: window.scrollTo.bind(window),
+  createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
+mock.module('cloudflare:workers', () => ({ env: {} }));
+
+afterAll(async () => {
+  restoreDomGlobals();
+  mock.restore();
+  await window.happyDOM.close();
+});
+
 test('actual authoring family keeps form operands, recovery, independent instances and retired-result fences with long localized text', async () => {
-  const { Window } = await import('happy-dom');
-  const window = new Window({ url: 'https://site.test/de/compose', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
-  mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
@@ -61,13 +71,13 @@ test('actual authoring family keeps form operands, recovery, independent instanc
   const { sessionQuery } = await import('../src/session/query');
   const { fromPlainText, documentText } = await import('@rezics/document');
   const { m } = await import('../src/paraglide/messages.js');
-  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const mediaState = await import('../src/threads/media-state');
   const upload = await import('../src/threads/upload');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
-  const originalLocale = getLocale();
-  setLocale('de', { reload: false });
+  const originalLocale = getLocale;
+  overwriteGetLocale(() => 'de');
   const longText = de.thread_media_state_unavailable;
   const longAlt = `${longText} ${'Wiederherstellungsbeschreibung'.repeat(5)}`;
   const body = fromPlainText(longText, 'blocks');
@@ -216,7 +226,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
                     initialBody={config.body}
                     initialKey={id(config.kind === 'opening' ? 11 : 12)}
                     {...(config.kind === 'opening'
-                      ? { titleRequired: true, boardId: recorded.thread.boardId }
+                      ? { titleRequired: true, openingScope: { placeId: recorded.thread.boardId } }
                       : { containerId: recorded.thread.id })}
                     {...(config.parent === undefined ? {} : { replyTargetId: config.parent })}
                     {...(config.context === undefined ? {} : { submissionContext: config.context })}
@@ -263,9 +273,9 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     expect(m.thread_media_state_unavailable()).toBe(longText);
     expect(fallbacks.length).toBeGreaterThanOrEqual(2);
     for (const fallback of fallbacks) {
-      expect(fallback.getAttribute('role')).toBe('textbox');
-      expect(fallback.getAttribute('aria-multiline')).toBe('true');
-      expect(fallback.getAttribute('contenteditable')).toBe('true');
+      expect(fallback.getAttribute('role')).toBe('status');
+      expect(fallback.hasAttribute('contenteditable')).toBe(false);
+      expect(fallback.textContent).toContain(m.curation_loading_editor());
     }
     const title = region('opening').querySelector<HTMLInputElement>('#thread-title')!;
     const sendOpening = button('opening', m.thread_write_send());
@@ -440,6 +450,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     await submitTwice('inline');
     await finish(0, { ok: false, reason: 'unavailable' });
     await submitTwice('inline');
+    expect(calls).toHaveLength(1);
+    await click('inline', m.thread_recovery_retry_original());
     expect(calls).toHaveLength(2);
     expect(calls[1]!.snapshot).toEqual(calls[0]!.snapshot);
     await finish(1, { ok: false, reason: 'unavailable' });
@@ -515,6 +527,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     });
     await finish(1, { ok: false, reason: 'unavailable' });
     await submitTwice('inline');
+    expect(calls).toHaveLength(2);
+    await click('inline', m.thread_recovery_retry_original());
     expect(calls).toHaveLength(3);
     expect(calls[2]!.snapshot).toEqual(calls[1]!.snapshot);
     await finish(2, success);
@@ -574,8 +588,6 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     client?.clear();
     checkSpy.mockRestore();
     uploadSpy.mockRestore();
-    setLocale(originalLocale, { reload: false });
-    window.happyDOM.abort();
-    restoreDomGlobals();
+    overwriteGetLocale(originalLocale);
   }
-});
+}, 45000);

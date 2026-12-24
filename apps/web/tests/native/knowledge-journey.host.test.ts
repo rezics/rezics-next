@@ -279,7 +279,7 @@ nativeTest(
     await expect(notebookRow.getByText(text.notebook, { exact: true })).toBeVisible();
     await notebookRow.getByRole('button', { name: copy.notebookDetails, exact: true }).click();
     const notebookDetails = page.getByRole('dialog', { name: copy.notebookDetails });
-    await notebookDetails.getByRole('button', { name: m.classification_id_inspect() }).click();
+    await notebookDetails.getByRole('button', { name: m.resource_id_inspect() }).click();
     await expect(notebookDetails.getByText(sourceNotebookId, { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(notebookDetails).toBeHidden();

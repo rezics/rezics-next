@@ -17,9 +17,14 @@ always start private.
 
 ## Manage one Subject’s status
 
-On a book with hosted reading, open **Collections** to find the shelf state. Read and Continue
-use the current state and reading position without changing the shelf. Other books show the state
-selector directly. The last item in a Subject’s status menu and the matching action on a Library row open
+On a book, open **Collections** to choose the shelf state. With no hosted chapters, show the saved
+state on that button. With hosted chapters, keep **Read** or **Continue reading** first. Opening the
+reader uses the current state and position without changing the shelf. Keep the selector on the page
+if the panel is unavailable. Saving a status tracks the work independently of recording progress or owning a copy.
+After a confirmed quick save, keep the receipt for the current state and offer **Open Library** while the
+shelf is admitted. Returning to Library reads its own list and counts. Keep the selected audience intact.
+
+The last item in a Subject’s status menu and the matching action on a Library row open
 [`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
 page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
 A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to Library.
@@ -319,11 +324,18 @@ selection bar. Entering this mode alone selects nothing. Retained cross-page tar
 actions available. Clearing the selection also ends selection mode.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
-and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
-layout controls, and offers one Browse action plus imports admitted for their registered preview operations.
-Every successful empty page omits sorting and display controls. Without a confirmed zero, an exhausted,
-unfiltered first page describes only that page and offers Browse and admitted imports. Filtered views keep
-their clear actions. A later empty page keeps its return to the first page and any supplied continuation.
+and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
+**Browse** action alongside imports admitted for their registered preview operations. Browse opens the public
+Encyclopedia at `/{locale}/catalogue` with works to open immediately. Continue and saved chapters keep their
+independent destinations. Every successful empty page omits sorting and display controls. Without a confirmed
+zero, an exhausted, unfiltered first page describes only that page and keeps its shelf filters, Browse and
+admitted imports. Filtered views keep their clear actions. A later empty page keeps its return to the first
+page and any supplied continuation.
+
+When an unfiltered first page has exactly one work, no continuation and a matching total of one, collect
+sorting, filters, display and selection under **View options**. The application default here is a list row
+with the title, status and audience beside the cover. Keep any saved or explicit layout, size and column
+choices ahead of this default.
 Collection shortcuts have their own loading and failure feedback. Retry reads only Collections under the
 current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
 the shortcut read and summary are available.
@@ -434,21 +446,27 @@ same connected control and its text selection where the installed control suppor
 on that control rather than being recreated from draft state. Copy code owns the draft, departure decision and
 immutable native command. Inline creation stays a normal page form with the same departure protection.
 
-Decision: optional Copy details stay collapsed until requested; invalid submission opens them and focuses the first
-invalid control, while disclosure and presentation changes retain the mounted fields and exact entered values.
+Keep the saved location, note and full holding ID visible when editing. The location field and any existing
+platform are available immediately. More holds source, dates, note, condition and the picker for an unassigned
+platform. Invalid submission opens the required fields and focuses the first invalid control. Disclosure and
+presentation changes retain mounted fields and exact entered values. An unavailable point read keeps the saved
+identity and retry path, with editing withheld until the holding is admitted.
 
 Location and source keep the existing 200 Unicode-character limit; notes keep the existing 1,000-character limit.
 The editor shows a character count and adjacent correction text without truncating input. A correction summary
-links to each invalid control. The native calendar-date inputs retain their existing blank/date meanings; no date
-ordering or money policy is added. Available kind and status choices retain released order, localized labels and
-fallback language. Unavailable edition/profile/detail reads use the existing retry or return path.
+links to each invalid control. Calendar controls retain their existing blank and day meanings. Available kind
+and status choices retain released order, localized labels and fallback language. Unavailable edition, profile
+and detail reads use the existing retry or return path.
 
 The final action row stays reachable in the form's scroll surface, including the keyboard-sized viewport and bottom
 safe area. Pending and uncertain commands announce their state. An explicit retry sends the captured command with
 its original credential, key, kind, revision and fields; later visible edits never rewrite that command. Conflicts
 adopt newly read values for untouched draft fields after explicit review, keep local edits including a cleared
-amount or field, and take the incoming revision without a discard prompt. Delete cancellation returns to the original connected delete control, and
-save/delete/readback still use the existing native writer and inventory address/occurrence rules.
+amount or field, and take the incoming revision without a discard prompt. Deletion confirms the saved holding,
+including the title and original location even if the draft has changed. Cancel receives focus first and
+returns to Delete. A confirmed deletion offers Undo only with native deletion evidence. A known open loan
+blocks deletion and a new disposal date. Pending or uncertain loan commands also lock the editor's departure.
+The native writer remains responsible for concurrent changes and active-loan refusal.
 
 Shell close, Escape, backdrop, drawer dismissal and browser navigation use `CopyDraftNavigation`. Dirty drafts need
 a deliberate discard; pending or uncertain commands keep the editor open. A completed shell close can return focus
@@ -803,9 +821,15 @@ The draft tracks the occurrence IDs the curator moved. The save plan places thos
 after their new predecessors. Moving one work to the end of a page sends one member move. Rebuilding a
 conflicted draft keeps only its remaining moves. The independent parent revision check still runs first.
 
-Only a public, unfiltered `publicMemberWindow` can supply Public view. Render the anonymous page as an
-ordered list with the shared reader. Keep viewer facts, private controls and draft data out of that list.
-Leave independent owner commands mounted while hidden so a pending outcome survives the round trip.
+Only an anonymous, unfiltered `publicMemberWindow` can supply Visitor view for Public or Unlisted collections.
+Render that page as an ordered list with the shared reader. Keep viewer facts, private controls, counts and
+draft data out of that list. Exact member links and public export retain their independent Public checks.
+Leave owner commands mounted while hidden so a pending outcome survives the round trip.
+
+The editor offers Visibility and history alongside Collection details. Metadata can commit before an item
+removal or note edit. When broadening access and editing members together, require the curator to save the
+member changes first with the existing audience. Allow a wider audience only in a separate save against
+the freshly read collection. A partial member save must never broaden access to an earlier note.
 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
@@ -816,7 +840,8 @@ Transfer tools are a labelled disclosure; the captured source/destination, revis
 occurrence stay visible in review. Cancel opens the tools before returning focus to the destination heading, even if
 the tools were collapsed during review. Recovery keeps independent source and destination observations and immutable
 retries. Members/Details links reach both workbench regions without paging through a long phone canvas. Metadata, optional presentation and visibility/history remain in the same local draft. Creating a Collection first
-requires title and visibility; its members are added through the existing owner journey. Saving never publishes.
+requires title and visibility. Its members are added through the existing owner journey. A saved query still
+requires its own explicit publication review.
 
 Jump within this page goes to a draft position, title or visible note without filtering or changing the order.
 Keep the current draft position in the accessible name of each note field, including after a move.

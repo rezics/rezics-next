@@ -28,13 +28,14 @@ In an editable draft, moving the caret into a supplied spoiler also reveals it. 
 while you write. The editor keeps the spoiler mark in the document and the temporary blur in the view.
 Revealing text leaves the draft and undo history unchanged.
 
-`DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Concealed text is present as a
-blurred, inert preview. Links, mentions and extension renderers mount only after activation. The reader focuses
-the revealed passage, which stays visible for the current visit with no extra button in the text.
+`DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Only the localized reveal
+button appears while concealed. Activation mounts the passage and moves focus there. Adjacent spoiler-marked
+text in a paragraph or heading shares one control across formatting and links. All underlying mark indices
+change in one disclosure update. Mentions, footnote references and extensions retain independent controls.
 
-Set `allowRehide` on `DocumentSpoiler` or `DocumentBody` to offer a compact eye button immediately after the
-passage. The document setting also applies inside footnotes. Supply localized `revealSpoiler` and `hideSpoiler`
-labels through `DocumentBody`. Supplying a label alone leaves the default behavior unchanged.
+Web sets `allowRehide` on `DocumentBody`. The trailing hide button or Escape within a revealed passage
+returns focus to the reveal button. The setting also applies inside footnotes. Supply localized
+`revealSpoiler` and `hideSpoiler` labels through `DocumentBody`. The shared package defaults to one-way disclosure.
 
 Use the complete set from `onDisclosureChange` for reading tools. Hiding a mark removes its index. A footnote
 appears only while at least one reference is visible, including in detached notes. Hiding its last visible

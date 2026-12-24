@@ -158,7 +158,7 @@ test('Sign out remains a CSRF-protected POST and unavailable Auth configuration 
   expect(missingCsrf).toMatch(/<button[^>]*disabled=""[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled=""/);
   expect(missingCsrf).toContain('aria-describedby=');
   // A missing website CSRF token cannot disable navigation to Auth's own fresh-auth flows.
-  expect(hrefs(missingCsrf)).toHaveLength(2);
+  expect(hrefs(missingCsrf)).toEqual(hrefs(account('https://accounts.example.test/security')));
 });
 
 test('signed-out entry uses the existing sign-in and return-to flow without exposing account actions', () => {

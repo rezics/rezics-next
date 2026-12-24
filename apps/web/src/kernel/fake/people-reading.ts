@@ -193,7 +193,11 @@ export function peopleReadingFixture(scenario: PeopleReadingState = state) {
       cover: scenario === 'sparse' ? null : portrait(family),
     };
     read.subject.aliases =
-      family === 'person' ? { ja: ['ミラ'] } : family === 'character' ? { en: ['The cartographer'] } : {};
+      family === 'person'
+        ? { en: ['M. Sato'], ja: ['ミラ'] }
+        : family === 'character'
+          ? { en: ['The cartographer'] }
+          : {};
     if (scenario === 'sparse') continue;
     read.subject.sourceRecords = [{ name: 'Tide Archive public catalogue', url: origin, licence: { id: 'CC0-1.0' } }];
     const document = peopleReadingId(80 + index);

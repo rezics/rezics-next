@@ -29,7 +29,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid #777; padding: .2em .4em; text-align: start; }
 figure { margin-inline: 0; }
 .document-spoiler { border: 0; background: none; padding: 0; font: inherit; color: inherit; }
-.document-spoiler > span[aria-hidden="true"] { display: none; }
+.document-spoiler > * { display: none; }
 .document-spoiler::after { content: "[" attr(aria-label) "]"; }
 @media print {
   body { color: #000; margin: 0; padding: 0; max-width: none; font-size: 11pt; }

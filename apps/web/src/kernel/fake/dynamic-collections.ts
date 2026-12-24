@@ -1,11 +1,14 @@
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import active from '../recorded/definitions-active.json';
+import book from '../recorded/subject-page.json';
+import { settingsCurator } from './collection-page-stories';
 import { storyViewerId } from './identities.ts';
 
 const scenarios = {
   everything: { kind: 'everything' },
   liked: { kind: 'liked' },
+  'settings-liked': { kind: 'liked', owner: settingsCurator, conceal: true },
   state: { kind: 'state', labels: { en: 'Reading', ja: '読書', 'zh-Hans': '在读', 'zh-Hant': '在讀' } },
   empty: { kind: 'everything', empty: true },
   renamed: { kind: 'everything', title: 'My reading shelf' },
@@ -55,7 +58,8 @@ export const routes: FakeRoute[] = [
           return { status: 409, code: 'stale_cursor' };
         const savedWindow = scenarioName === 'saved';
         const later = savedWindow && new URL(request.url).searchParams.get('cursor') === 'saved/next+1';
-        const subjectId = later ? 'dynamic-later-subject' : 'dynamic-subject';
+        const liked = scenarioName === 'settings-liked';
+        const subjectId = liked ? book.subject : later ? 'dynamic-later-subject' : 'dynamic-subject';
         const members =
           'empty' in scenario && scenario.empty
             ? []
@@ -67,7 +71,11 @@ export const routes: FakeRoute[] = [
                     id: subjectId,
                     type: 'book',
                     label: {
-                      value: later ? 'A Room of One’s Own' : 'The Long Way to a Small, Quiet Library',
+                      value: liked
+                        ? 'The Little Prince'
+                        : later
+                          ? 'A Room of One’s Own'
+                          : 'The Long Way to a Small, Quiet Library',
                       language: 'en',
                     },
                   },
@@ -83,7 +91,7 @@ export const routes: FakeRoute[] = [
         status: 200,
         collection: {
           id,
-          curatorAccountId: 'kind' in scenario ? 'story-owner' : storyViewerId,
+          curatorAccountId: 'owner' in scenario ? scenario.owner : 'kind' in scenario ? 'story-owner' : storyViewerId,
           title: 'title' in scenario ? scenario.title : null,
           description: null,
           visibility: 'visibility' in scenario ? scenario.visibility : 'private',

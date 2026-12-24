@@ -43,11 +43,13 @@ export type SettingsSection = {
 export function settingsSections({
   notifications,
   collections,
+  recordDefaults,
   verification,
   readingState,
 }: {
   notifications: boolean;
   collections: boolean;
+  recordDefaults?: boolean;
   verification: boolean;
   readingState?: 'closed' | 'preparing' | 'unavailable' | undefined;
 }): SettingsSection[] {
@@ -70,7 +72,7 @@ export function settingsSections({
     { id: 'watches', label: m.settings_watches_heading() },
     { id: 'profile', label: m.settings_profile_heading() },
     { id: 'public-activity', label: m.settings_public_activity_heading() },
-    ...(collections ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }] : []),
+    ...(collections || recordDefaults ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }] : []),
     { id: 'account', label: m.settings_account_heading() },
     ...(verification ? [{ id: 'verification' as const, label: m.settings_verification_heading() }] : []),
   ];
@@ -85,7 +87,7 @@ export function selectedSettingsSection(sections: readonly SettingsSection[], ha
 
 function draftSection(kind: DraftKind): SectionId {
   if (kind === 'shelf') return 'display';
-  return kind === 'collection-privacy' ? 'privacy' : kind;
+  return kind === 'collection-privacy' || kind === 'record-defaults' ? 'privacy' : kind;
 }
 
 export function settingsSectionsForReview(
@@ -185,7 +187,7 @@ export function SectionsNavigation({
   gameSaves?: boolean;
   onSelect?: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const finder = useSectionFinder(sections, { personal, shelf, gameSaves });
+  const finder = useSectionFinder(sections, { personal, shelf, gameSaves, inventory: admission === 'available' });
   const first = finder.matches.keys().next().value;
   const groups: Record<Group, string> = {
     preferences: m.rw_settings_preferences(),
@@ -235,7 +237,7 @@ export function SectionsNavigation({
             </ul>
             {!finder.searching && group === 'visibility' && admission !== 'available' ? (
               <p role="status" className="px-2 pt-1 text-xs wrap-anywhere text-muted-foreground">
-                {m.settings_privacy_heading()} ·{' '}
+                {m.library_collections_heading()} ·{' '}
                 {admission === 'unknown'
                   ? m.settings_sections_loading()
                   : admission === 'denied'

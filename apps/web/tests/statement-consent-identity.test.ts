@@ -33,9 +33,9 @@ test('Authorized consent identifies the actual private subject relationship and 
   const html = markup(fixture, read);
   expect(read.public.state).toBe('absent');
   expect(consentAssertion(read, fixture.address, 'en').identified).toBe(true);
-  for (const text of ['River Ink', 'pen name of', 'The person behind the name']) {
+  for (const text of ['River Ink', 'pen name of', 'Nora Chen']) {
     expect(html).toContain(text);
-    expect(html.indexOf(text)).toBeLessThan(html.indexOf('>Share consent<'));
+    expect(html.indexOf(text)).toBeLessThan(html.indexOf('>Review sharing<'));
   }
   expect(html).toContain('<dt');
   expect(html).toContain('Relationship</dt>');
@@ -43,8 +43,8 @@ test('Authorized consent identifies the actual private subject relationship and 
     const denied = await readStatementConsent(fixture.client, authorization, fixture.address);
     const deniedHtml = markup(fixture, denied);
     expect(JSON.stringify(denied)).not.toContain('River Ink');
-    expect(JSON.stringify(denied)).not.toContain('The person behind the name');
-    expect(deniedHtml).not.toContain('>Share consent<');
+    expect(JSON.stringify(denied)).not.toContain('Nora Chen');
+    expect(deniedHtml).not.toContain('>Review sharing<');
     expect(deniedHtml).not.toContain('River Ink');
   }
 });
@@ -61,8 +61,8 @@ test('Missing private names disable both consequential actions even when a publi
     expect(consentAssertion(read, fixture.address, 'en').identified).toBe(false);
     const html = markup(fixture, read);
     expect(html).toContain(m.statement_consent_identity_help({}, { locale: 'en' }).replaceAll("'", '&#x27;'));
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Share consent<\/button>/);
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Retract assertion<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Review sharing<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Review retraction<\/button>/);
     expect(html).not.toContain('type="checkbox"');
   }
 });

@@ -115,12 +115,13 @@ type DocumentRenderValue = {
   revealed: ReadonlySet<number>;
   footnoteTargets: ReadonlyMap<string, string>;
   followFootnote?: (reference: HTMLAnchorElement, label: string, position: number | undefined) => void;
-  disclose: (index: number, revealed: boolean) => void;
+  disclose: (index: number, revealed: boolean, count: number) => void;
   spoilerPositions: WeakMap<object, number>;
   focus: number | undefined;
 };
 
 const DocumentRenderContext = createContext<DocumentRenderValue | null>(null);
+const JoinedSpoilerText = createContext(false);
 
 function newDisclosureVisit(id: number) {
   return {
@@ -189,9 +190,37 @@ function indexReading(document: DocumentSnapshot) {
   };
 }
 
+type ReadingNode = ReturnType<typeof documentReadingNode>;
+
+/** Formatting and links split one authored phrase into adjacent text leaves. Keep atoms independent. */
+function joinSpoilerText(parent: ReadingNode, children: ReactNode, positions: WeakMap<object, number>) {
+  const nodes = parent.content.content;
+  if (!Array.isArray(children) || children.length !== nodes.length) return children;
+  const marked = (node: ReadingNode | undefined) => node?.isText && positions.has(node);
+  let joined: ReactNode[] | undefined;
+  let previous = 0;
+  for (let start = 0; start < nodes.length; start++) {
+    if (!marked(nodes[start]) || !marked(nodes[start + 1])) continue;
+    let end = start + 2;
+    while (marked(nodes[end])) end++;
+    joined ??= [];
+    for (let index = previous; index < start; index++) joined.push(children[index]);
+    joined.push(
+      <SpoilerMark key={`passage-${start}`} node={nodes[start]!} count={end - start}>
+        <JoinedSpoilerText.Provider value>{children.slice(start, end)}</JoinedSpoilerText.Provider>
+      </SpoilerMark>,
+    );
+    previous = end;
+    start = end - 1;
+  }
+  return joined ? joined.concat(children.slice(previous)) : children;
+}
+
 /** Stable mark component; visit-scoped revealed indices restore after a parent re-render remounts. */
-function SpoilerMark({ children, node }: { children?: ReactNode; node: ReturnType<typeof documentReadingNode> }) {
+function SpoilerMark({ children, node, count = 1 }: { children?: ReactNode; node: ReadingNode; count?: number }) {
   const render = useContext(DocumentRenderContext);
+  const joined = useContext(JoinedSpoilerText);
+  if (joined && node.isText) return children;
   if (!render) return <DocumentSpoiler>{children}</DocumentSpoiler>;
   const index = render.spoilerPositions.get(node)!;
   return (
@@ -199,11 +228,10 @@ function SpoilerMark({ children, node }: { children?: ReactNode; node: ReturnTyp
       label={render.labels.revealSpoiler}
       hideLabel={render.labels.hideSpoiler ?? documentBodyLabels.hideSpoiler}
       allowRehide={render.allowRehide}
-      preview={node.textContent || (node.type.name === 'extensionInline' ? String(node.attrs.fallback ?? '') : '')}
       initialRevealed={render.revealed.has(index)}
       restoreFocus={render.focus === index}
-      onReveal={() => render.disclose(index, true)}
-      onHide={() => render.disclose(index, false)}
+      onReveal={() => render.disclose(index, true, count)}
+      onHide={() => render.disclose(index, false, count)}
     >
       {children}
     </DocumentSpoiler>
@@ -375,12 +403,15 @@ export function DocumentBody({
     footnotes
       .get(label)
       ?.positions.some((position) => position === undefined || concealment.current.revealed.has(position));
-  const disclose = (index: number, revealed: boolean) => {
+  const disclose = (index: number, revealed: boolean, count: number) => {
     const current = concealment.current;
     if (current.id !== visitId || current.revealed.has(index) === revealed) return;
     current.focus = index;
-    if (revealed) current.revealed.add(index);
-    else current.revealed.delete(index);
+    // Preserve source ordinals for the outline, links and other reading tools in one update.
+    for (let position = index; position < index + count; position++) {
+      if (revealed) current.revealed.add(position);
+      else current.revealed.delete(position);
+    }
     const label = notesBySpoiler.get(index);
     if (label !== undefined) {
       if (!visibleNote(label)) current.revealedFootnotes.delete(label);
@@ -434,22 +465,18 @@ export function DocumentBody({
     content: readingNode,
     options: {
       nodeMapping: {
-        // Without the optional port, the installed extension retains its exact default markup.
-        ...(headingAttributes
-          ? {
-              heading: ({ node, children }: any) => {
-                const attributes = headingAttributes(node.attrs.id ?? '');
-                return createElement(
-                  `h${safeHeadingLevel(node.attrs.level)}`,
-                  {
-                    ...authoredBlockAttributes(node),
-                    ...attributes,
-                  },
-                  children,
-                );
-              },
-            }
-          : {}),
+        paragraph: ({ node, children }: any) => (
+          <p {...authoredBlockAttributes(node)}>{joinSpoilerText(node, children, spoilerPositions)}</p>
+        ),
+        heading: ({ node, children }: any) =>
+          createElement(
+            `h${safeHeadingLevel(node.attrs.level)}`,
+            {
+              ...authoredBlockAttributes(node),
+              ...headingAttributes?.(node.attrs.id ?? ''),
+            },
+            joinSpoilerText(node, children, spoilerPositions),
+          ),
         mention: ({ node }: any) => {
           const occurrence = mentionPositions.get(node)!;
           const account = Object.hasOwn(mentions ?? {}, node.attrs?.accountId)

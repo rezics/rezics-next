@@ -1,5 +1,5 @@
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
@@ -219,27 +219,21 @@ export function PostReferenceView({
     if (!number) return null;
     const label = m.post_references_revision_link({}, options);
     return (
-      <Button
+      <a
         key={entry.href}
-        nativeButton={false}
-        variant="outline"
-        className={control}
-        render={
-          <a
-            href={entry.href}
-            aria-describedby={selected ? addressId : `${id}-url-${entry.ordinal}`}
-            target="_blank"
-            rel="noopener noreferrer nofollow ugc"
-            onClick={(event) => {
-              if (!position.isCurrent() || references.byPosition.get(entry.position)?.href !== entry.href)
-                event.preventDefault();
-            }}
-          />
-        }
+        className={buttonVariants({ variant: 'outline', className: control })}
+        href={entry.href}
+        aria-describedby={selected ? addressId : `${id}-url-${entry.ordinal}`}
+        target="_blank"
+        rel="noopener noreferrer nofollow ugc"
+        onClick={(event) => {
+          if (!position.isCurrent() || references.byPosition.get(entry.position)?.href !== entry.href)
+            event.preventDefault();
+        }}
       >
         {revisions.size > 1 ? `${label} #${number} · ` : null}
         {m.revision_history_open_exact({}, options)}
-      </Button>
+      </a>
     );
   }
 
@@ -276,14 +270,17 @@ export function PostReferenceView({
             value={selected.href}
           />
           <div className="flex max-w-full flex-wrap items-center gap-2">
-            <Button
-              nativeButton={false}
-              variant="outline"
-              className={control}
-              render={<a href={selected.href} rel="noopener noreferrer nofollow ugc" />}
+            <a
+              className={buttonVariants({ variant: 'outline', className: control })}
+              href={selected.href}
+              rel="noopener noreferrer nofollow ugc"
+              onClick={(event) => {
+                if (!position.isCurrent() || references.byPosition.get(selected.position)?.href !== selected.href)
+                  event.preventDefault();
+              }}
             >
               {m.post_references_follow({}, options)}
-            </Button>
+            </a>
             {revisionLink(selected)}
             <Button
               type="button"

@@ -12,7 +12,7 @@ import { useRecentHistory } from '../recent-history-hook';
 import { HeaderSearch } from './header-search';
 import { headerSearchAction } from './authority';
 import { loadScopedHeaderSuggestions } from './suggestions';
-import type { SearchScope } from './types';
+import type { ListSearch, SearchLookup, SearchScope } from './types';
 import { headerSearchSessionKey, currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
 import { useHeaderSearchPreset, useMountedListSearch } from './preset';
 import { isGeneralSearchPath } from '../search-address';
@@ -24,7 +24,14 @@ import { retireSearchResultReturn } from '../search-window/result-return';
 export function ShellSearch({
   scope,
   presentation = 'responsive',
-}: { scope?: SearchScope; presentation?: 'responsive' | 'icon' | 'field' } = {}) {
+  primary,
+  lookups,
+}: {
+  primary?: ListSearch | undefined;
+  lookups?: readonly SearchLookup[];
+  scope?: SearchScope;
+  presentation?: 'responsive' | 'icon' | 'field';
+} = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const router = useRouter();
@@ -86,17 +93,25 @@ export function ShellSearch({
     initialQuery,
     fields,
   ]);
-  const list = !standalone && !scope && presentation === 'responsive' ? preset?.list : undefined;
-  useMountedListSearch(list);
+  const list = !standalone && !scope && presentation === 'responsive' ? (primary ?? preset?.list) : undefined;
+  useMountedListSearch(primary ? undefined : list);
   return (
     <HeaderSearch
-      key={list ? JSON.stringify([location.pathname, generation]) : 'search'}
+      // Retire the input and its private draft together when an admitted lookup disappears.
+      key={
+        lookups
+          ? JSON.stringify([location.pathname, generation, !!list, lookups.map(({ id }) => id)])
+          : list
+            ? JSON.stringify([location.pathname, generation])
+            : 'search'
+      }
+      lookups={lookups}
       list={list}
       keyboardShortcut
       nativeEntry={
         !list && presentation === 'responsive' && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))
       }
-      presentation={list ? 'field' : presentation}
+      presentation={list || lookups?.length ? 'field' : presentation}
       locale={getLocale()}
       history={history}
       loadScopedSuggestions={loadScopedHeaderSuggestions}
@@ -111,7 +126,7 @@ export function ShellSearch({
       fields={list ? undefined : fields}
       pages={preset?.pages}
       isCurrentPreset={
-        list
+        list || lookups
           ? () =>
               preset?.isCurrent?.() !== false &&
               headerSearchSessionKey(readSession()) === headerSearchSessionKey(session)

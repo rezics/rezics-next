@@ -68,7 +68,11 @@ function markdownChapter(name: string, source: string): HostedImportChapter {
   const document = normalizeDocument({ ...admitted.body, profile: 'text', doc: rewriteLinks(admitted.body.doc) });
   if (omittedLinks) notices.add('link', String(omittedLinks));
   const heading = document.doc.content?.find((block) => block.type === 'heading');
-  const headingTitle = heading ? documentText({ ...document, doc: { type: 'doc', content: [heading] } }) : null;
+  // A chapter title also appears in Contents, outside the document's disclosure controls.
+  const headingTitle =
+    heading && !heading.content?.some((inline) => inline.marks?.some((mark) => mark.type === 'spoiler'))
+      ? documentText({ ...document, doc: { type: 'doc', content: [heading] } })
+      : null;
   return {
     source: name,
     title:

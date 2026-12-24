@@ -2,9 +2,10 @@ import type { KernelClient, Loan, LoanPage, LoanWrite } from '@rezics/client';
 import { loanCalendarDay } from '../../library/loans-query';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId, storyViewerId } from './identities';
+import inventory from '../recorded/library-copies.json';
 
 /** Illustrative contracts, not recorded native acceptance or a second loan implementation. */
-export type LoansStoryMode = 'open' | 'history' | 'concealed' | 'uncertain' | 'conflict' | 'copy';
+export type LoansStoryMode = 'open' | 'history' | 'concealed' | 'uncertain' | 'conflict' | 'copy' | 'inventory';
 export const loanStoryBoundary: LoanPage['boundary'] = { calendar: 'gregorian', zone: 'UTC', today: '2026-11-14' };
 const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(12, '0')}`;
 export const exactLoanStoryIds = { overdue: id(1), undated: id(3) };
@@ -35,12 +36,12 @@ export function illustrativeLoan(overrides: Partial<Loan> = {}): Loan {
     ...overrides,
   };
 }
-const item = (loan: Loan, title: string): LoanPage['items'][number] => ({
+const item = (loan: Loan, title: string, revision = 7): LoanPage['items'][number] => ({
   loan,
   copy: {
     state: 'available',
     id: loan.copyId,
-    revision: 7,
+    revision,
     kind: 'physical',
     status: 'owned',
     context: { state: 'available', work: [{ id: id(101), labels: { en: title } }], facts: {} },
@@ -102,6 +103,9 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
           index === 0 ? { state: 'withheld' } : index === 1 ? { state: 'scope' } : { state: 'unsupported', facts: {} },
       },
     }));
+  } else if (mode === 'inventory') {
+    const paperback = inventory.copies[0]!;
+    items = [item(illustrativeLoan({ copyId: paperback.id }), paperback.subject.label, paperback.revision)];
   } else if (mode === 'copy') items = [];
   else if (mode === 'uncertain' || mode === 'conflict') items = items.slice(0, 1);
   return {
@@ -118,6 +122,10 @@ let page: LoanPage | undefined;
 let lost = false;
 let conflicted = false;
 const receipts = new Map<string, { body: string; loan: Loan }>();
+
+export function hasOpenStoryLoan(copyId: string) {
+  return !!page?.items.some(({ loan }) => loan.copyId === copyId && loanIsOpen(loan));
+}
 
 export function setLoansStoryMode(next: LoansStoryMode) {
   mode = next;

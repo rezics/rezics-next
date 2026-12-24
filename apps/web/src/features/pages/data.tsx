@@ -529,6 +529,24 @@ function subjectHeader(
     known.add(key);
     return true;
   });
+  const showCover = !!coverOf(summary);
+  const additionalNames = aliases.length > 0 && (
+    <details
+      data-slot="subject-aliases"
+      className={cn('col-span-full min-w-0 text-sm', !detail && showCover && 'sm:col-start-2 sm:col-span-1')}
+    >
+      <NativeDisclosureSummary className="w-fit text-muted-foreground">
+        {options.messages.aliases}
+      </NativeDisclosureSummary>
+      <div lang={aliasLanguage} className="pt-2 wrap-anywhere">
+        <MetaLine
+          items={aliases.map((alias) => (
+            <bdi key={alias}>{alias}</bdi>
+          ))}
+        />
+      </div>
+    </details>
+  );
   const coverFor = {
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
@@ -744,6 +762,7 @@ function subjectHeader(
         {detail.tags}
         {detail.workPublication}
         {detail.destinations}
+        {(detail.family === 'subject' || detail.family === 'platform') && additionalNames}
         {detail.audience}
       </SubjectDetailLead>
     );
@@ -759,14 +778,17 @@ function subjectHeader(
     >
       <div
         className={cn(
-          'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-6',
+          'grid min-w-0 items-start gap-x-4 gap-y-3 sm:gap-x-6',
+          showCover ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1',
           literary && 'gap-y-5 sm:gap-x-8 lg:gap-x-10',
         )}
       >
-        <div className={cn('shrink-0 sm:row-span-2', literary && 'sm:pt-1')}>
-          <div className="sm:hidden">{cover('sm')}</div>
-          <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
-        </div>
+        {showCover && (
+          <div className={cn('shrink-0 sm:row-span-2', literary && 'sm:pt-1')}>
+            <div className="sm:hidden">{cover('sm')}</div>
+            <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
+          </div>
+        )}
         <div
           data-slot="subject-identity"
           className={cn('min-w-0 space-y-2 in-data-[density=compact]:space-y-1.5', literary && 'space-y-3')}
@@ -809,7 +831,8 @@ function subjectHeader(
         <div
           data-slot="subject-primary-actions"
           className={cn(
-            'col-span-full flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2',
+            'col-span-full flex min-w-0 flex-col gap-3',
+            showCover && 'sm:col-span-1 sm:col-start-2',
             literary && 'items-start border-t border-border/80 pt-4',
           )}
         >
@@ -817,20 +840,7 @@ function subjectHeader(
           {purchase}
           {options.subject === subject.id && <BookPersonalRating />}
         </div>
-        {aliases.length > 0 && !literary && (
-          <details data-slot="subject-aliases" className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1">
-            <NativeDisclosureSummary className="w-fit text-muted-foreground">
-              {options.messages.aliases}
-            </NativeDisclosureSummary>
-            <div lang={aliasLanguage} className="pt-2 wrap-anywhere">
-              <MetaLine
-                items={aliases.map((alias) => (
-                  <bdi key={alias}>{alias}</bdi>
-                ))}
-              />
-            </div>
-          </details>
-        )}
+        {!literary && additionalNames}
       </div>
       {options.subject === subject.id && (
         <CharacterRelationshipsSlot

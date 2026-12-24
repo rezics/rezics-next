@@ -30,11 +30,13 @@ export function BookRatingProvider({
   const recover = useContext(RatingsRecoveryContext);
   const personal = control?.subjectId === subjectId && control.locale === locale ? control : undefined;
   const data = preview === undefined ? native : preview;
+  // A host without a rating source has no request to wait for. Explicit failures still render.
+  if (data === undefined) return <SubjectRatingContext.Provider value={null}>{children}</SubjectRatingContext.Provider>;
   const question = data ? ('figures' in data ? suppliedRatingSources(data) : data).question : undefined;
   const render = (rating: ReactNode) => {
     const stars = rating ?? (
       <BookRatingStars
-        state={{ kind: !question || question.kind === 'idle' ? 'unknown' : 'unavailable' }}
+        state={{ kind: question?.kind === 'idle' ? 'unknown' : 'unavailable' }}
         locale={locale}
         returnTo={returnTo}
       />

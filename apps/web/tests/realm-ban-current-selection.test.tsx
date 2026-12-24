@@ -198,7 +198,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(exactWrites.every(Object.isFrozen)).toBe(true);
     const exactReceipt = host.querySelector('[data-slot="realm-ban-outcome"]')!;
     expect(exactReceipt.querySelector('h3')?.textContent).toBe(m.realm_bans_details_lifted_heading());
-    expect(exactReceipt.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(exactReceipt.textContent).toContain(m.realm_bans_receipt_latest());
 
     const writes: BanWriteInput[] = [];
     let accepted: BanWriteResult = { ok: true, action: 'unban', accountId };
@@ -239,8 +239,10 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     await click(m.realm_bans_unban());
     await click(m.realm_bans_confirm());
     const lifted = host.querySelector('[data-slot="realm-ban-outcome"]')!;
-    await edit('input:nth-of-type(1)[maxlength="36"]', accountId);
-    await click(m.realm_bans_inspect_action());
+    await click(m.realm_bans_receipt_check());
+    const inspected = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
+    expect(inspected.value).toBe(accountId);
+    expect(inspected.closest('details')?.open).toBe(true);
     expect(host.textContent).toContain(m.realm_bans_inspect_absent());
     expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBe(lifted);
     await edit('input[maxlength="2048"]', '@river');
@@ -263,6 +265,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
     expect(lifted.isConnected).toBe(true);
     expect(lifted.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(lifted.previousElementSibling?.textContent).toContain(m.realm_bans_receipt_latest());
     expect(host.querySelector('[data-slot="realm-ban-outcome"] time')?.getAttribute('datetime')).toBe(at);
     expect(host.textContent).toContain(m.realm_bans_removal_pending());
   } finally {

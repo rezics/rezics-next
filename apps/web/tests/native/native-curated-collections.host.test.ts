@@ -122,7 +122,7 @@ async function addSubjectFromSubjectPage(
   for (let index = 0; index < times; index++) {
     await page.goto(new URL(subject.href, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
     await pageReady(page);
-    await page.getByRole('button', { name: 'Collections', exact: true }).click();
+    await page.getByRole('button', { name: /^Collections(?: |$)/ }).click();
     await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
     const prefix = page.getByRole('searchbox', { name: 'Search by title prefix' });
     await browserExpect(page.locator('[data-collection-rows]').or(prefix).first()).toBeVisible();

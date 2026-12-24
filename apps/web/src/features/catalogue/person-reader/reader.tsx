@@ -238,7 +238,6 @@ function PersonFacts(reading: Reading) {
   const { public: read, release, locale } = reading;
   const overview = useContext(OverviewContext);
   const lead = useContext(SubjectDetailContext);
-  const [namesReveal, revealNames] = useState<string>();
   const o = options(locale);
   const groups = personGroups(release, read, locale);
   const label = pickText(read.subject.labels, locale).text;
@@ -348,7 +347,8 @@ function PersonFacts(reading: Reading) {
           ))}
         </div>
       )}
-      <ProfileFactDetails locale={locale} reveal={namesReveal}>
+      <SuppliedNames reading={reading} />
+      <ProfileFactDetails locale={locale}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
           <ProfileDetailsLink locale={locale} />
           <a
@@ -367,7 +367,7 @@ function PersonFacts(reading: Reading) {
         {secondaryFields.length > 0 && (
           <div className="min-w-0 border-t border-border pt-4">{renderScalars(secondaryFields)}</div>
         )}
-        <SuppliedNames reading={reading} onReturnReveal={revealNames} />
+
         <div className="border-t border-border pt-3">
           {/* The bounded visit already carries the Realm and one return. A second frame-level via is invalid. */}
           <a className={control} href={correction}>

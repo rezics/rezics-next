@@ -1,5 +1,6 @@
 import type { SubjectRead } from '@rezics/client';
 import {
+  BOOK_REVIEW_QUESTION_ID,
   PAGE_GLOBAL_CONTEXT,
   profileDigest,
   resolveCatalogueSubjectView,
@@ -116,6 +117,17 @@ export function catalogueExamples(prefix: string, name: string, source: string) 
   };
 }
 
+export function catalogueSummary(item: Item, cover: CatalogueCover): NonNullable<SubjectRead['summary']> {
+  return {
+    id: item.id,
+    type: item.type,
+    types: [item.type, ...definitions.types[item.type]!.bases],
+    label: { language: 'en', value: item.labels.en! },
+    creativeWork: definitions.types[item.type]!.bases.includes('schema:CreativeWork'),
+    cover,
+  };
+}
+
 /** Use one graph for the composed page, its membership pages and native detail requests. */
 function catalogueRoutes(
   { items, cover, conversation, id, active }: CatalogueShowcase,
@@ -123,17 +135,7 @@ function catalogueRoutes(
 ): FakeRoute[] {
   const byId = new Map(items.map((item) => [item.id, item]));
 
-  function summary(item: Item): NonNullable<SubjectRead['summary']> {
-    return {
-      id: item.id,
-      type: item.type,
-      types: [item.type, ...definitions.types[item.type]!.bases],
-      label: { language: 'en', value: item.labels.en! },
-
-      creativeWork: definitions.types[item.type]!.bases.includes('schema:CreativeWork'),
-      cover: cover(item),
-    };
-  }
+  const summary = (item: Item) => catalogueSummary(item, cover(item));
   function relatedTo(rows: Statement[]) {
     const related: SubjectRead['related'] = {};
     for (const statement of rows) {
@@ -236,6 +238,7 @@ function catalogueRoutes(
             title: content.title,
             firstPost: {
               ...base.firstPost,
+              voteCitation: review ? { questionId: BOOK_REVIEW_QUESTION_ID, units: 14, revision: 2 } : null,
               id: id(review ? 310 : 311),
               revisionId: id(review ? 320 : 321),
               threadId,
@@ -317,6 +320,16 @@ function catalogueRoutes(
   }
 
   return [
+    {
+      method: 'GET',
+      path: '/v1/accounts',
+      story: ({ request }) => {
+        if (active && !active()) return;
+        const agent = new URL(request.url).searchParams.get('agent');
+        // The default account recording does not verify any of these catalogue identities.
+        if (agent && byId.has(agent)) return { status: 200, accounts: [], next: null };
+      },
+    },
     {
       method: 'GET',
       path: /^\/v1\/subjects\/([^/]+)\/threads$/,

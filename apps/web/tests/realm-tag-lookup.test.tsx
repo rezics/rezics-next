@@ -13,12 +13,12 @@ const path = '/en/realms/by-address/readers';
 const local = '0192f3a0-6c1e-7b2a-9d4e-000000000051';
 const translation = '0192f3a0-6c1e-7b2a-9d4e-000000000052';
 const other = '0192f3a0-6c1e-7b2a-9d4e-000000000053';
-const address = { tag: local, tagCursor: 'more_tags', threadCursor: 'more_topics' };
+const address = { tagCursor: 'more_tags' };
 const page: RealmThreadTagPage = {
   realmId: '0192f3a0-6c1e-7b2a-9d4e-000000000050',
   tags: [{ id: local, name: 'Travel', minimumTopicCount: 2 }],
   nextTagCursor: null,
-  selection: { id: local, name: 'Travel', discussions: [], nextThreadCursor: null },
+  selection: null,
 };
 const concept = { id: translation, type: 'skos:Concept', labels: { en: 'Translation' }, summary: null };
 const suggestions = (...subjects: unknown[]) =>
@@ -54,11 +54,15 @@ test('a one-tag directory filters locally and looks beyond this page only on exp
   );
   try {
     await ui.show();
-    expect(ui.more().disabled).toBe(true);
+    expect(ui.view.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
     await ui.type(ui.field(), '  TRＡ  ');
-    expect(ui.view.getByRole('link', { name: 'Travel' }).getAttribute('aria-current')).toBe('true');
+    expect(ui.view.getByRole('link', { name: 'Travel' }).getAttribute('href')).toBe(
+      `${path}?view=tags&tag=${local}&tagCursor=more_tags`,
+    );
     expect(transport).not.toHaveBeenCalled();
     await act(async () => ui.user.keyboard('{Enter}'));
+    expect(transport).not.toHaveBeenCalled();
+    await ui.click(ui.more());
     const link = await ui.view.findByRole('link', { name: 'Translation' });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(transport.mock.calls[0]?.[0]).toBe('/api/search/suggestions?q=TR%EF%BC%A1&locale=en');
@@ -88,11 +92,11 @@ test('an empty directory keeps the query through a malformed response, an empty 
     .mockResolvedValueOnce(suggestions({ ...concept, type: 'schema:Book' }))
     .mockResolvedValueOnce(suggestions(concept));
   try {
-    await ui.show({ ...page, tags: [], selection: null });
+    await ui.show({ ...page, tags: [] });
     await ui.type(ui.field(), '   ');
-    expect(ui.more().disabled).toBe(true);
+    expect(ui.view.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
     await ui.type(ui.field(), 'a'.repeat(65));
-    expect(ui.more().disabled).toBe(true);
+    expect(ui.view.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
     expect(ui.view.getByText(m.rwtagfind_limit())).toBeTruthy();
     await ui.clear(ui.field());
     await ui.type(ui.field(), '譯');
@@ -106,7 +110,7 @@ test('an empty directory keeps the query through a malformed response, an empty 
     expect(ui.view.queryByText(m.condition_concept_search_unavailable())).toBeNull();
     await ui.click(ui.more());
     expect(await ui.view.findByRole('link', { name: 'Translation' })).toBeTruthy();
-    await ui.show({ ...page, tags: [], selection: null });
+    await ui.show({ ...page, tags: [] });
     expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
     expect(transport).toHaveBeenCalledTimes(3);
   } finally {
@@ -134,7 +138,7 @@ test('editing, replacing the Realm or losing the reader retires pending and late
     expect(transport.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     await ui.click(ui.more());
     await act(async () => edited.resolve(suggestions(concept)));
-    expect(ui.view.queryByText('Translation')).toBeNull();
+    expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
     expect(ui.view.getByText(m.header_search_loading())).toBeTruthy();
 
     let admitted = true;
@@ -143,12 +147,12 @@ test('editing, replacing the Realm or losing the reader retires pending and late
     expect(transport.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
     expect(ui.field().value).toBe('');
     await act(async () => replaced.resolve(suggestions(concept)));
-    expect(ui.view.queryByText('Translation')).toBeNull();
+    expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
     await ui.type(ui.field(), 'Tran');
     await ui.click(ui.more());
     admitted = false;
     await act(async () => revoked.resolve(suggestions(concept)));
-    expect(ui.view.queryByText('Translation')).toBeNull();
+    expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
     expect(ui.view.queryByText(m.header_search_loading())).toBeNull();
     expect(transport).toHaveBeenCalledTimes(3);
   } finally {

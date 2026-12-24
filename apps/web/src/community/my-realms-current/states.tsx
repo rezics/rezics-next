@@ -129,12 +129,15 @@ export function MyRealmsCurrentRowView({
             {m.my_realms_manage()}
           </Link>
         ) : null}
-        {actions.manage.state !== 'available' ? (
-          <NativeDisclosure label={m.realm_membership_label()} className="text-muted-foreground">
-            <AdviceStatus action="manage" advice={actions.manage} />
+        {actions.manage.state !== 'available' || actions.leave.state !== 'available' || !controller?.ready ? (
+          <NativeDisclosure label={m.realm_membership_label()} className="text-muted-foreground open:basis-full">
+            <div className="max-w-prose space-y-2">
+              <AdviceStatus action="manage" advice={actions.manage} />
+              <AdviceStatus action="leave" advice={actions.leave} />
+              {actions.leave.state === 'available' && !controller?.ready ? <p>{m.my_realms_read_only()}</p> : null}
+            </div>
           </NativeDisclosure>
         ) : null}
-        <AdviceStatus action="leave" advice={actions.leave} />
         {actions.leave.state === 'available' && controller?.ready ? (
           <Button
             type="button"
@@ -149,8 +152,6 @@ export function MyRealmsCurrentRowView({
           >
             {m.realm_leave()}
           </Button>
-        ) : actions.leave.state === 'available' ? (
-          <p className="text-sm text-muted-foreground">{m.my_realms_read_only()}</p>
         ) : null}
         {review}
       </footer>

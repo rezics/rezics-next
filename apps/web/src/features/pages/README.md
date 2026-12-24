@@ -598,7 +598,8 @@ only the writing invitation. Keep public results independent of private rating r
 
 `SubjectCommunityRegion` binds one `WriteReviewLink` to the same Subject, place and reading as the reviews.
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
-navigation and the composer checks current publishing rights. The composer identifies the destination before publication.
+navigation and the [review composer](../../threads/README.md#writing-a-work-review) checks current publishing rights.
+The composer identifies the posting destination separately from the source of an optional rating.
 Show author identity with actual reviews. Keep denial and retry guidance by the list.
 The full Reviews view places the link beside its heading. Both visits open the dedicated composer with
 `subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
@@ -644,6 +645,10 @@ displaying the primary subject’s credited cover or synopsis append its Sources
 reference to another subject never supplies this footer. Keep action-specific warnings with their owning
 component.
 
+When a literary introduction has only the short description and no retrievable document, show the
+description on its own. Keep a selected version’s unavailable notice when there are competing versions.
+Keep recovery for a failed document read even when a short description is available.
+
 The synopsis picker names the language when the reader can switch languages. It numbers only competing
 versions in the same language. All displayed versions have already passed the same rank selection. Keep the
 selected citations and exact return bound to that document in the [Sources footer](../../../../../docs/subject-pages.md#selected-fact-sources).
@@ -653,7 +658,9 @@ switches between English and Japanese and follows the evidence address.
 
 The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, one personal
 rating per Subject and independent public recovery. The Book header shows an admitted public mean. Reviews owns the retry
-for a failed score or distribution. On Overview the personal form owns question recovery. A missing figure stays
+for a failed score or distribution. On Overview the personal form owns question recovery. A host
+without a rating source, including a standalone Zone, omits the personal form. An admitted pending
+request or explicit failure keeps its own state. A missing figure stays
 absent. The [personal rating journey](../../../tests/subject-personal-reader-rating.test.tsx) covers private
 draft preservation and retirement.
 

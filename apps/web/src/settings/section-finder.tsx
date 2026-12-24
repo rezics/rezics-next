@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import type { SettingsSection } from './sections-navigation';
 
 type Section = SettingsSection['id'];
-type Scope = { personal: boolean; shelf: boolean; gameSaves?: boolean };
+type Scope = { personal: boolean; shelf: boolean; gameSaves?: boolean; inventory?: boolean };
 
 /** Match only section names and local control labels. Never index a panel's contents or form values. */
 function topics(id: Section, scope: Scope): string[] {
@@ -46,11 +46,19 @@ function topics(id: Section, scope: Scope): string[] {
     case 'privacy':
       return [
         ...(scope.shelf
-          ? [m.library_record_defaults(), m.favorites_heading(), m.favorites_save(), m.library_collection_new()]
+          ? [
+              m.library_record_defaults(),
+              m.library_dynamic_liked(),
+              m.library_nav_tracked_entries(),
+              m.library_record_ratings(),
+              m.library_nav_following(),
+              m.favorites_heading(),
+              m.favorites_save(),
+              m.library_collection_new(),
+            ]
           : []),
-        m.library_collections_heading(),
         m.settings_privacy_visibility_label(),
-        m.settings_privacy_text(),
+        ...(scope.inventory ? [m.library_collections_heading(), m.settings_privacy_text()] : []),
       ];
     case 'account':
       return scope.personal
@@ -61,6 +69,7 @@ function topics(id: Section, scope: Scope): string[] {
             m.account_developer_console(),
             m.account_sign_out(),
             m.settings_account_rename_heading(),
+            m.settings_account_first_handle(),
             ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),
             m.settings_export_heading(),
             m.settings_export_auth(),

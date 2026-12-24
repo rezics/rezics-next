@@ -620,6 +620,12 @@ export function holdClassicBookReviewPage() {
   return { started: started.promise, release: hold.release };
 }
 
+export function prepareUntrackedClassics() {
+  const release = prepareClassicBookFixture();
+  selectedVisit.libraryEntries.clear();
+  return release;
+}
+
 export function prepareClassicBookFixture() {
   const visit = classicBookVisit();
   selectedVisit = visit;

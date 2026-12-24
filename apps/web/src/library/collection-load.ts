@@ -503,7 +503,10 @@ export async function loadEditableCollectionPage(
   const filterStatus = filterState.status;
   const cursorRestarted = first.stale;
   if (collection.membershipKind === 'dynamic') {
-    const following = authorization ? await readCollectionFollow(client, collection.id, authorization) : null;
+    const following =
+      authorization && viewer !== collection.curatorAccountId && publicMembership
+        ? await readCollectionFollow(client, collection.id, authorization)
+        : null;
     const filterFields = {
       provenance,
       ...(viewer &&
@@ -698,8 +701,7 @@ export async function loadEditableCollectionPage(
     ...(input.filterParams ? { filterParams: input.filterParams } : {}),
     ...(input.filterReleaseKey ? { filterReleaseKey: input.filterReleaseKey } : {}),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-    ...(curatedCollection.visibility === 'public' &&
-    anonymousPublicMembers &&
+    ...(anonymousPublicMembers &&
     memberState === 'ready' &&
     !input.filter &&
     !filterStatus &&

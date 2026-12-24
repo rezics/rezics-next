@@ -1,9 +1,8 @@
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { useHeaderSearchPreset } from '../search/header-search/preset';
+import { ShellSearch } from '../search/header-search/shell-search';
+import type { ListSearch, SearchLookup } from '../search/header-search/types';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
@@ -42,110 +41,56 @@ export default function StaffHeader({ route }: { route: Route }) {
 
 function StaffSearch({ accountPage, reportPage }: { accountPage: boolean; reportPage: boolean }) {
   const router = useRouter();
-  const { permitted, valid, tasks } = useStaffWorkspace();
+  const { permitted, valid, tasks, loading } = useStaffWorkspace();
   const accounts = permitted('accounts');
-  const [scope, setScope] = useState(accountPage ? 'accounts' : reportPage ? 'tasks' : 'content');
-  const input = useRef<HTMLInputElement>(null);
-  const selected = scope === 'accounts' ? accounts : scope === 'tasks' ? tasks : undefined;
-  const unavailable = scope !== 'content' && !selected;
-  const local = accountPage && scope === 'accounts';
-  function focusSearch() {
-    if (unavailable) return;
-    const field = local ? document.querySelector<HTMLInputElement>('#staff-account-query') : input.current;
-    field?.focus();
-    field?.select();
-  }
-  useEffect(() => {
-    function focus(event: KeyboardEvent) {
-      if (
-        unavailable ||
-        event.defaultPrevented ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.key.toLowerCase() !== 'k'
-      )
-        return;
-      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
-      event.preventDefault();
-      focusSearch();
-    }
-    document.addEventListener('keydown', focus);
-    return () => document.removeEventListener('keydown', focus);
-  }, [local, unavailable]);
-  return (
-    <form
-      role="search"
-      aria-label={m.staff_nav_search()}
-      className="flex min-w-0 items-center gap-1 sm:gap-1.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const value = input.current?.value.trim();
-        if (local || !value || unavailable || (selected && !valid(selected))) return;
-        const href =
-          scope === 'accounts'
-            ? staffHref({ view: 'accounts', q: value })
-            : scope === 'tasks'
-              ? staffHref({ view: 'tasks', reportId: value.toLowerCase() })
-              : `/search?${new URLSearchParams({ q: value })}`;
-        void router.navigate({ href: localizeHref(href) });
-      }}
-    >
-      <NativeSelect
-        aria-label={m.staff_nav_scope()}
-        className="max-w-[45%] shrink-0 [&_select]:min-h-10 [&_select]:field-sizing-content"
-        value={scope}
-        onChange={(event) => setScope(event.currentTarget.value)}
+  const accountList = useHeaderSearchPreset()?.list;
+  const reportId = useLocation({ select: (location) => staffAddress(location.search).reportId });
+  // Never substitute a public input while the requested private scope is starting or denied.
+  if ((accountPage && (!accounts || !accountList)) || (reportPage && !tasks)) {
+    if (loading || (accountPage && accounts)) return <div className="h-10" />;
+    return (
+      <ShellPathLink
+        href={localizeHref('/search')}
+        path="/search"
+        search={{}}
+        className="ui-control inline-flex items-center gap-2 text-sm text-muted-foreground"
       >
-        <NativeSelectOption value="content">{m.staff_nav_content()}</NativeSelectOption>
-        {accounts && <NativeSelectOption value="accounts">{m.staff_nav_account()}</NativeSelectOption>}
-        {tasks && <NativeSelectOption value="tasks">{m.staff_nav_case()}</NativeSelectOption>}
-        {unavailable && (
-          <NativeSelectOption disabled value={scope}>
-            {scope === 'accounts' ? m.staff_nav_account() : m.staff_nav_case()}
-          </NativeSelectOption>
-        )}
-      </NativeSelect>
-      {unavailable ? (
-        <span role="status" className="text-xs text-muted-foreground">
-          {m.staff_nav_unavailable()}
-        </span>
-      ) : local ? (
-        <Button
-          type="button"
-          variant="secondary"
-          className="ui-control min-w-0 flex-1"
-          onClick={focusSearch}
-          aria-keyshortcuts="Meta+k Control+k"
-        >
-          <Search aria-hidden /> <span className="truncate">{m.staff_nav_lookup()}</span>
-        </Button>
-      ) : (
-        <>
-          <Input
-            ref={input}
-            key={scope}
-            type="search"
-            required
-            maxLength={scope === 'accounts' ? 65 : 128}
-            autoComplete="off"
-            className="min-h-10 flex-1 px-2 placeholder:text-sm [&:placeholder-shown::-webkit-search-cancel-button]:hidden"
-            aria-label={m.staff_nav_search()}
-            aria-keyshortcuts="Meta+k Control+k"
-            placeholder={
-              scope === 'accounts' ? m.staff_nav_lookup() : scope === 'tasks' ? undefined : m.staff_nav_content_search()
-            }
-            pattern={
-              scope === 'tasks'
-                ? '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}'
-                : undefined
-            }
-          />
-          <Button type="submit" className="ui-touch-target" variant="secondary" size="icon" aria-label={m.nav_search()}>
-            <Search aria-hidden />
-          </Button>
-        </>
-      )}
-    </form>
-  );
+        <Search aria-hidden className="size-4" />
+        {m.header_search_global()}
+      </ShellPathLink>
+    );
+  }
+
+  const lookups: SearchLookup[] = [];
+  if (accounts && !accountPage) {
+    lookups.push({
+      id: 'accounts',
+      label: m.staff_accounts_query(),
+      scopeLabel: m.staff_nav_account(),
+      placeholder: m.staff_nav_lookup(),
+      maxLength: 65,
+      onSubmit(value) {
+        if (!value || !valid(accounts)) return;
+        void router.navigate({ href: localizeHref(staffHref({ view: 'accounts', q: value })) });
+      },
+    });
+  }
+  let primary: ListSearch | undefined;
+  if (tasks) {
+    const report: SearchLookup = {
+      id: 'tasks',
+      label: m.staff_nav_case(),
+      pattern: '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}',
+      maxLength: 128,
+      onSubmit(value) {
+        if (!valid(tasks) || (!value && !reportPage)) return;
+        const id = value.toLowerCase();
+        if (id && !staffAddress({ view: 'tasks', reportId: id }).reportId) return;
+        void router.navigate({ href: localizeHref(staffHref({ view: 'tasks', ...(id ? { reportId: id } : {}) })) });
+      },
+    };
+    if (reportPage) primary = { ...report, query: reportId ?? '', spellCheck: false };
+    else lookups.push(report);
+  }
+  return <ShellSearch primary={primary} lookups={lookups} />;
 }

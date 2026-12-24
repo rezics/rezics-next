@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { PlainLink, type PageLink } from '../../pages/shared';
 import { NamesHandoff, type NamesReturnStatus, type NamesWindow } from '../work-names/navigation';
@@ -15,7 +15,6 @@ type Visit = {
   lifetime: ReturnType<typeof useNamesLifetime>;
   adviceLoader: NamesAdviceLoader;
   address: ReturnType<typeof peopleNamesAddress>;
-  onReturnReveal?: ((token: string | undefined) => void) | undefined;
 };
 
 /** Consume the original handoff; keep native Sources and Terms policy with their destinations. */
@@ -54,15 +53,7 @@ type Restoration = {
   focusTargets: import('../work-names/navigation').NamesFocusTargets;
 };
 function AdvisedVisit(props: Visit & Restoration) {
-  const { lifetime, adviceLoader, onReturnReveal } = props;
-  const intent = useId();
-  const reveal = props.returnStatus !== 'none' && props.names.state === 'ready' ? intent : undefined;
-  // Observe admission here; the navigation owner must wait for the caller's reveal commit before focus.
-  // Keep this intent stable when exact-name recovery changes only its fallback target or advice settles.
-  useLayoutEffect(() => {
-    onReturnReveal?.(lifetime.current() ? reveal : undefined);
-  }, [onReturnReveal, reveal, lifetime]);
-  useLayoutEffect(() => () => onReturnReveal?.(undefined), [onReturnReveal]);
+  const { lifetime, adviceLoader } = props;
   const advice = useNamesAdvice(lifetime.observation, lifetime.current, adviceLoader);
   return <CurrentNames {...props} {...advice} />;
 }
@@ -91,14 +82,6 @@ function CurrentNames({
   );
   return (
     <div ref={host} className="min-w-0 space-y-3">
-      {!lifetime.retired && !address.supported && (
-        <p role="status">{m.people_names_context_unsupported({}, { locale: reading.locale as never })}</p>
-      )}
-      {!lifetime.retired && address.supported && (
-        <p className="text-sm text-muted-foreground">
-          {m.people_names_destination_scope({}, { locale: reading.locale as never })}
-        </p>
-      )}
       <PeopleNamesView
         key={restored ? 'returned' : returnStatus}
         {...{ names, restored, returnStatus, advice, retryAdvice, focusTargets }}
@@ -108,6 +91,11 @@ function CurrentNames({
         sourcesHref={address.sourcesHref}
         termsHref={address.termsHref}
         captureSourcesVisit
+        destinationScope={
+          address.supported
+            ? m.people_names_destination_scope({}, { locale: reading.locale as never })
+            : m.people_names_context_unsupported({}, { locale: reading.locale as never })
+        }
         link={address.supported ? Link : UnavailableLink}
       />
     </div>

@@ -9,7 +9,7 @@ import {
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
-import { DocumentBody } from '@rezics/editor/reader';
+import { DocumentBody } from '../document-body';
 import type {
   EditorEditPositionRestorer,
   ReplyEditorMode,
@@ -73,7 +73,10 @@ const PreferredRichTextEditor = lazy(() =>
   })),
 );
 
-function RichTextEditor({ fallback = null, ...props }: RichTextEditorProps & { fallback?: ReactNode }) {
+function RichTextEditor({
+  fallback = null,
+  ...props
+}: RichTextEditorProps & { fallback?: ReactNode; groupInserts?: boolean }) {
   return (
     <Suspense fallback={fallback}>
       <PreferredRichTextEditor {...props} />
@@ -182,14 +185,7 @@ function WritingRequestRecovery({
               locale={getLocale()}
               className="mx-0! w-full [overflow-wrap:anywhere]"
               labels={{
-                revealSpoiler: m.thread_reveal_spoiler(),
-                hideSpoiler: m.subject_spoiler_hide(),
-                taskStatus: m.document_task_status(),
-                embeddedComponent: m.document_embedded_component(),
                 imageUnavailable: m.thread_inspection_image_unavailable(),
-                goToFootnote: m.document_go_to_footnote(),
-                footnote: m.document_footnote(),
-                footnotes: m.document_footnotes(),
               }}
             />
           </div>
@@ -740,6 +736,7 @@ type PostComposerProps<T, Context> = {
   openingImages?: boolean;
   opening?: {
     review?: boolean;
+    reviewReturn?: string | undefined;
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
     draftChoice?: ReactNode;
@@ -853,6 +850,7 @@ function PostComposerContent<T, Context = undefined>({
   const request = useRef<WritingRequest<WriteResult<T>, T> | null>(null);
   const [acknowledged, setAcknowledged] = useState<{ complete: () => void } | null>(null);
   const [failure, setFailure] = useState<WriteFailure | null>(null);
+  const existingReview = opening?.review ? failure?.existingReviewId : undefined;
   const [uploadNotice, setUploadNotice] = useState<string | null>(() =>
     initialBody && imageSources(initialBody).length > replyImageLimit ? m.thread_image_limit() : null,
   );
@@ -880,6 +878,7 @@ function PostComposerContent<T, Context = undefined>({
   );
   const writingAdmitted = opening?.admitted ?? canSubmit;
   const ready =
+    editorReady &&
     canStart &&
     canSubmit &&
     snapshotPhase === 'ready' &&
@@ -948,10 +947,7 @@ function PostComposerContent<T, Context = undefined>({
       unknown: replyIntent.current.unresolved,
       sending: submittingRef.current,
     }),
-    editor: () =>
-      editorHost.current?.querySelector<HTMLElement>(
-        '.ProseMirror[contenteditable="true"], [role="textbox"][contenteditable="true"]',
-      ) ?? null,
+    editor: () => editorHost.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? null,
     titleEditor: () => titleHost.current,
   });
 
@@ -980,9 +976,7 @@ function PostComposerContent<T, Context = undefined>({
       },
       focus: () => {
         if (!lifetime.current()) return;
-        editorHost.current
-          ?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"], [role="textbox"][contenteditable="true"]')
-          ?.focus();
+        editorHost.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]')?.focus();
       },
     },
     session?.state === 'signed-in' && writingAdmitted,
@@ -1048,7 +1042,6 @@ function PostComposerContent<T, Context = undefined>({
     observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['contenteditable'] });
     return () => observer.disconnect();
   }, []);
-  const plainEditorVisible = !editorReady;
   const appendBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
   const revealCaret = useRef<EditorEditPositionRestorer | null>(null);
   useImperativeHandle(quoteReplyRef, (): ReplyQuoteReceiver => (quote) => {
@@ -1298,26 +1291,6 @@ function PostComposerContent<T, Context = undefined>({
     );
   }
 
-  function captureEditorInput(event: FormEvent<HTMLDivElement>) {
-    if (!lifetime.current()) return;
-    const target = event.target;
-    if (
-      !(target instanceof HTMLElement) ||
-      !event.currentTarget.contains(target) ||
-      target.getAttribute('contenteditable') !== 'true'
-    )
-      return;
-    // The installed snapshot port reports rich input synchronously, then publishes
-    // its admitted snapshot. Never flatten or rewalk that document on every input.
-    if (target.classList.contains('ProseMirror')) return;
-    const next = fromPlainText(target.innerText, bodyRef.current.profile);
-    const hasMedia = target.querySelector('img, [data-media-id], [data-type="image"]') !== null;
-    setBodyCanSend(hasDocumentContent(next) || hasMedia);
-    invalidateWriting();
-    bodyRef.current = next;
-    if (plainEditorVisible) setBody(next);
-  }
-
   function handleUploadState(state: UploadState, count: number, attachments?: number) {
     if (!lifetime.current()) return;
     // Every admitted occurrence, including a failed one, must be resolved or deliberately removed.
@@ -1330,7 +1303,8 @@ function PostComposerContent<T, Context = undefined>({
   async function submit(event?: FormEvent, retryOriginal = false) {
     if (event && event.target !== event.currentTarget) return;
     event?.preventDefault();
-    if (!lifetime.current() || !canSubmit || submittingRef.current || request.current?.acknowledged) return;
+    if (!lifetime.current() || !canSubmit || existingReview || submittingRef.current || request.current?.acknowledged)
+      return;
     let delivery = request.current;
     if (retryOriginal) {
       // Replay never consults the working document, pending media, current parent or replacement props.
@@ -1513,6 +1487,8 @@ function PostComposerContent<T, Context = undefined>({
   const fallbackSize = isReply ? 'thread-reply-fallback' : 'thread-opening-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
   const storageChanged = Boolean(opening && localWriting.draft?.signal.aborted);
+  const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
+  const showWait = retryPosting && !!(openingScope?.placeId || boardId);
   const send = (
     <Button
       type="submit"
@@ -1521,7 +1497,11 @@ function PostComposerContent<T, Context = undefined>({
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
       {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-      {opening?.delivery ?? m.thread_write_send()}
+      {retryPosting
+        ? opening?.accountDraft
+          ? m.own_drafts_retry_save()
+          : m.thread_write_retry()
+        : (opening?.delivery ?? m.thread_write_send())}
     </Button>
   );
   return (
@@ -1531,17 +1511,6 @@ function PostComposerContent<T, Context = undefined>({
     >
       {isReply ? <h2 className="sr-only">{m.conversation_write_reply()}</h2> : null}
       {replyContext}
-      {openingScope?.placeId || boardId ? (
-        <SlowModeEligibility
-          boardId={openingScope?.placeId ?? boardId!}
-          refusal={failure}
-          {...(slowModeScopeKey === undefined ? {} : { scopeKey: slowModeScopeKey })}
-          {...(slowModeCredentialMode === undefined ? {} : { credentialMode: slowModeCredentialMode })}
-          {...(slowModeSource === undefined ? {} : { source: slowModeSource })}
-          {...(slowModeSelection === undefined ? {} : { selection: slowModeSelection })}
-          advice={slowModeAdvice}
-        />
-      ) : null}
       <form
         id={formId}
         className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
@@ -1569,24 +1538,21 @@ function PostComposerContent<T, Context = undefined>({
         ) : null}
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
       </form>
-      <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]" onInputCapture={captureEditorInput}>
+      <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
         <p className={titleRequired ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
         <div ref={editorHost} className="min-w-0">
-          {plainEditorVisible ? (
+          {/* A temporary contentEditable loses its caret and any in-progress composition on handoff. */}
+          {!editorReady ? (
             <div
-              aria-label={bodyLabel}
-              aria-multiline="true"
-              aria-placeholder={titleRequired ? undefined : m.thread_reply_placeholder()}
-              data-placeholder={titleRequired ? undefined : m.thread_reply_placeholder()}
-              className={`${fallbackSize} min-w-0 max-w-full [overflow-wrap:anywhere] rounded-2xl border border-border/60 bg-background px-4 py-3 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] sm:px-6`}
-              contentEditable
-              role="textbox"
-              suppressContentEditableWarning
+              role="status"
+              className={`${fallbackSize} flex min-w-0 items-center justify-center gap-2 rounded-2xl border border-border/60 text-sm text-muted-foreground`}
             >
-              {documentText(body)}
+              <Spinner aria-hidden="true" role="presentation" />
+              {m.curation_loading_editor()}
             </div>
           ) : null}
           <RichTextEditor
+            groupInserts={!!opening}
             key={editorGeneration}
             appendBlocksRef={appendBlocks}
             editPositionRef={revealCaret}
@@ -1610,7 +1576,7 @@ function PostComposerContent<T, Context = undefined>({
               : {})}
             labels={labels}
             lookupMention={lookupPostMention}
-            className={`thread-post-editor ${editorSize}${plainEditorVisible ? ' thread-editor-pending' : ''}`}
+            className={`thread-post-editor ${editorSize}${!editorReady ? ' thread-editor-pending' : ''}`}
             actions={
               opening ? null : (
                 <>
@@ -1626,45 +1592,77 @@ function PostComposerContent<T, Context = undefined>({
         </div>
       </div>
       {opening ? (
-        <>
-          <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
-            {opening.options}
-            {opening.reviewScope &&
-              canStart &&
-              editorReady &&
-              !submitting &&
-              !replyIntent.current.unresolved &&
-              !acknowledged && (
-                <ReviewSources
-                  scope={opening.reviewScope}
-                  disabled={snapshotPhase !== 'ready' || pendingUploads > 0}
-                  reveal={(position) => lifetime.current() && !!revealCaret.current?.(position)}
-                  body={body}
-                  current={() =>
-                    lifetime.current() &&
-                    !submittingRef.current &&
-                    !pendingRef.current &&
-                    snapshotPhaseRef.current === 'ready' &&
-                    body === bodyRef.current
-                  }
-                  append={(blocks) => !!appendBlocks.current?.(body, blocks)}
-                />
-              )}
-            {!submitting && !replyIntent.current.unresolved && !acknowledged
-              ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
-              : null}
-          </div>
-          <div
-            data-slot="publication-actions"
-            className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
-          >
-            {opening.draftChoice}
-            {inspection ? (
-              <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
-            ) : null}
-            {send}
-          </div>
-        </>
+        <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
+          {opening.options}
+          {opening.reviewScope &&
+            canStart &&
+            editorReady &&
+            !submitting &&
+            !replyIntent.current.unresolved &&
+            !acknowledged && (
+              <ReviewSources
+                scope={opening.reviewScope}
+                disabled={snapshotPhase !== 'ready' || pendingUploads > 0}
+                reveal={(position) => lifetime.current() && !!revealCaret.current?.(position)}
+                body={body}
+                current={() =>
+                  lifetime.current() &&
+                  !submittingRef.current &&
+                  !pendingRef.current &&
+                  snapshotPhaseRef.current === 'ready' &&
+                  body === bodyRef.current
+                }
+                append={(blocks) => !!appendBlocks.current?.(body, blocks)}
+              />
+            )}
+          {!submitting && !replyIntent.current.unresolved && !acknowledged
+            ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
+            : null}
+        </div>
+      ) : null}
+      {showWait ? (
+        <p role="alert" className="mt-4 text-sm font-medium">
+          {failure.retryAfter === undefined ? m.thread_write_wait() : m.slow_mode_unsent()}
+        </p>
+      ) : null}
+      {openingScope?.placeId || boardId ? (
+        <SlowModeEligibility
+          boardId={openingScope?.placeId ?? boardId!}
+          refusal={failure}
+          {...(slowModeScopeKey === undefined ? {} : { scopeKey: slowModeScopeKey })}
+          {...(slowModeCredentialMode === undefined ? {} : { credentialMode: slowModeCredentialMode })}
+          {...(slowModeSource === undefined ? {} : { source: slowModeSource })}
+          {...(slowModeSelection === undefined ? {} : { selection: slowModeSelection })}
+          advice={slowModeAdvice}
+        />
+      ) : null}
+      {opening ? (
+        <div
+          data-slot="publication-actions"
+          className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
+        >
+          {existingReview ? (
+            <div role="alert" className="min-w-0 basis-full text-sm">
+              <ExistingReviewNotice
+                reviewId={existingReview}
+                returnTo={opening.reviewReturn}
+                onClose={() => {
+                  if (!lifetime.current()) return;
+                  setFailure(null);
+                  requestComposerFocus(focusRequest);
+                }}
+              />
+            </div>
+          ) : (
+            <>
+              {opening.draftChoice}
+              {inspection ? (
+                <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
+              ) : null}
+              {send}
+            </>
+          )}
+        </div>
       ) : null}
       {foreignPendingRef.current > 0 ? (
         <p
@@ -1675,7 +1673,7 @@ function PostComposerContent<T, Context = undefined>({
           {m.editor_uploading()}
         </p>
       ) : null}
-      {failure ? (
+      {failure && !existingReview && !showWait ? (
         <div className="mt-5 min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
           {failure.existingReviewId ? (
             <ExistingReviewNotice reviewId={failure.existingReviewId} />
@@ -1688,7 +1686,8 @@ function PostComposerContent<T, Context = undefined>({
                     ? m.thread_new_private_denied()
                     : refusalText(failure)}
               </p>
-              {failure.reason !== 'media-unavailable' &&
+              {!retryPosting &&
+              failure.reason !== 'media-unavailable' &&
               failure.reason !== 'thread-locked' &&
               !replyIntent.current.unresolved &&
               lastAccountDraft.current === !!opening?.accountDraft ? (

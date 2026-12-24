@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { runDeployment } from '../scripts/storybook-deploy.ts';
+import { fetchLiveBuild, runDeployment } from '../scripts/storybook-deploy.ts';
 
 test('waits for Cloudflare propagation after activating a version', async () => {
   const temp = resolve(import.meta.dir, '../../../.temp');
@@ -52,4 +52,32 @@ test('waits for Cloudflare propagation after activating a version', async () => 
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+});
+
+test('a matching commit cannot hide a stale child preview, missing runtime or HTML fallback', async () => {
+  const commit = 'a'.repeat(40);
+  const artifactIdentity = 'b'.repeat(64);
+  let stage = 'stale';
+  const observe = () =>
+    fetchLiveBuild(async ({ pathname }) => {
+      if (pathname === '/build.json') return Response.json({ commit, artifactIdentity });
+      if (pathname.endsWith('/iframe')) {
+        const id = pathname === '/ui/iframe' && stage === 'stale' ? 'old' : artifactIdentity;
+        return new Response(`<script data-rezics-preview="${id}"></script>
+      <script type="module" crossorigin src="./assets/iframe-entry.js"></script>
+      <link rel="modulepreload" crossorigin href="./assets/iframe-runtime.js">`);
+      }
+      if (pathname === '/account/assets/iframe-runtime.js') {
+        if (stage === 'missing') return new Response(null, { status: 404 });
+        if (stage === 'fallback') return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+      }
+      return new Response('export {};', { headers: { 'content-type': 'text/javascript' } });
+    });
+  await expect(observe()).rejects.toThrow('Stale preview at /ui/iframe');
+  stage = 'missing';
+  await expect(observe()).rejects.toThrow('HTTP 404 for /account/assets/iframe-runtime.js');
+  stage = 'fallback';
+  await expect(observe()).rejects.toThrow('Invalid preview module at /account/assets/iframe-runtime.js');
+  stage = 'ready';
+  expect(await observe()).toEqual({ commit });
 });

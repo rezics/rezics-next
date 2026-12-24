@@ -368,11 +368,13 @@ function DynamicCollectionPageLifetime({
                   current.visibility === 'public' || current.visibility === 'unlisted' ? current.title : undefined
                 }
               />
-              <FollowTargetControl
-                targetId={current.id}
-                panelTarget={current.title}
-                following={current.following ?? null}
-              />
+              {viewerId && viewerId === current.curatorAccountId ? null : (
+                <FollowTargetControl
+                  targetId={current.id}
+                  panelTarget={current.title}
+                  following={current.following ?? null}
+                />
+              )}
             </>
           }
         />

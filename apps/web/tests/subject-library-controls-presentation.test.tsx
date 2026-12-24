@@ -368,7 +368,8 @@ test('Book reading follows the active role and stays separate from editing the s
   const read = () => host.querySelector<HTMLAnchorElement>('a[data-book-action="read"]');
   await ready(state);
   expect(read()).toBeNull();
-  expect(trigger().textContent).toContain('Started');
+  expect(trigger()).toBeNull();
+  expect(host.querySelector('[data-book-action="collection"]')?.textContent).toContain('Started');
   expect(host.querySelector('[data-library-subject-links], [data-public-collections]')).toBeNull();
 
   let visits = 0;
@@ -409,11 +410,12 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
         { id: 'completed', label: { text: 'Completed', lang: 'en' } },
       ],
     };
-    const result = () => host.querySelector('[data-slot="book-library-save-result"] [role="status"]');
+    const result = () => window.document.querySelector('[data-slot="book-library-save-result"] [role="status"]');
     await ready(start);
+    await openCollections();
     expect(result()).toBeNull();
-    await chooseSelect(selectTrigger(host), 'Planned');
-    expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
+    await chooseSelect(selectTrigger(retained(window.document.body)), 'Planned');
+    expect(window.document.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(entries).toHaveLength(1);
     expect(entries[0]!.data).toMatchObject({ subjectId: subject.id, action: 'save', state: 'planned' });
     expect(result()).toBeNull();
@@ -427,13 +429,13 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
     expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
 
     if (replacement === 'uncertain save') {
-      await chooseSelect(selectTrigger(host), 'Completed');
+      await chooseSelect(selectTrigger(retained(window.document.body)), 'Completed');
       expect(result()).toBeNull();
       const original = entries[1]!.data;
       expect(original).toMatchObject({ action: 'save', state: 'completed', revision: 1, incarnationId: id(10) });
       await act(async () => entries[1]!.resolve({ result: 'unavailable' }));
       expect(result()).toBeNull();
-      expect(selectTrigger(host).disabled).toBe(true);
+      expect(selectTrigger(retained(window.document.body)).disabled).toBe(true);
       await click(m.library_entry_review_retry());
       expect(entries[2]!.data).toEqual(original);
       expect(entries[2]!.csrf).toBe(entries[1]!.csrf);

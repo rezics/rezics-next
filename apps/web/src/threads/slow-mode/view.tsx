@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Clock3 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { WriteFailure } from '../actions';
-import { fullDateTime } from '../byline';
+import { fullDateTime, timeText } from '../byline';
 import {
   deadlineFromRetryAfter,
   remainingSeconds,
@@ -22,7 +23,15 @@ import { rememberSlowModeRead, useSlowModePort, useSlowModeRead, type SlowModeVi
 const actionClass = 'ui-control shrink leading-snug';
 
 function intervalLabel(seconds: SlowModeInterval): string {
-  return seconds === 0 ? m.slow_mode_interval_off() : m.slow_mode_interval_seconds({ seconds });
+  if (!seconds) return m.slow_mode_interval_off();
+  // Preserve nonpreset precision. A 45-second or 90-second setting must not round to a minute.
+  if (seconds % 60 !== 0) return m.slow_mode_interval_seconds({ seconds });
+  const hours = seconds % 3600 === 0;
+  return new Intl.NumberFormat(getLocale(), {
+    style: 'unit',
+    unit: hours ? 'hour' : 'minute',
+    unitDisplay: 'long',
+  }).format(seconds / (hours ? 3600 : 60));
 }
 
 type EligibilityProps = {
@@ -39,10 +48,7 @@ export function SlowModeEligibility(props: EligibilityProps) {
   if ((props.source && !props.source.current()) || (props.selection && !props.selection.current())) return null;
   if (!props.advice) return <PointEligibility {...props} />;
   return (
-    <EligibilityCopy
-      refusal={props.refusal}
-      policy={props.advice.state === 'current' ? props.advice : undefined}
-    />
+    <EligibilityCopy refusal={props.refusal} policy={props.advice.state === 'current' ? props.advice : undefined} />
   );
 }
 
@@ -83,8 +89,17 @@ function EligibilityCopy({
   const showInterval = policy && !policy.exempt && policy.intervalSeconds > 0;
   if (!pending && !showInterval && waitUntil === null) return null;
   return (
-    <div className="mb-4 min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]" data-slot="board-slow-mode" role="status">
-      {showInterval ? <p>{m.slow_mode_interval_label({ label: intervalLabel(policy.intervalSeconds) })}</p> : null}
+    <div
+      className="mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+      data-slot="board-slow-mode"
+      role="status"
+    >
+      {showInterval ? (
+        <p className="flex min-w-0 items-center gap-1.5">
+          <Clock3 aria-hidden="true" className="size-4 shrink-0" />
+          {m.slow_mode_interval_label({ label: intervalLabel(policy.intervalSeconds) })}
+        </p>
+      ) : null}
       {pending ? <p>{m.slow_mode_preparing()}</p> : null}
       {waitUntil !== null ? <Cooldown key={waitUntil} waitUntil={waitUntil} pending={pending} /> : null}
       {reload && pending ? (
@@ -111,14 +126,23 @@ function Cooldown({ waitUntil, pending }: { waitUntil: number; pending: boolean 
     return () => window.clearInterval(timer);
   }, [waitUntil]);
   if (now >= waitUntil) return pending ? null : <p>{m.slow_mode_wait_elapsed()}</p>;
-  const time = fullDateTime(new Date(waitUntil).toISOString(), getLocale());
+  const seconds = remainingSeconds(waitUntil, now);
+  const iso = new Date(waitUntil).toISOString();
+  const time = new Intl.DateTimeFormat(getLocale(), {
+    ...(new Date(waitUntil).toDateString() === new Date(now).toDateString() ? {} : { dateStyle: 'short' }),
+    timeStyle: 'medium',
+  }).format(waitUntil);
   return (
     <>
-      {pending ? null : <p>{m.slow_mode_next_at({ time })}</p>}
-      <p role="timer" aria-live="off" className="tabular-nums">
-        {m.slow_mode_remaining({ seconds: remainingSeconds(waitUntil, now) })}
+      <p role="timer" aria-live="off" className="font-medium tabular-nums text-foreground">
+        {seconds < 60 ? m.slow_mode_remaining({ seconds }) : timeText(iso, new Date(now).toISOString(), getLocale())}
       </p>
-      <p>{m.slow_mode_guidance()}</p>
+      {pending ? null : (
+        <time dateTime={iso} title={fullDateTime(iso, getLocale())}>
+          {m.slow_mode_next_at({ time })}
+        </time>
+      )}
+      <p className="basis-full">{m.slow_mode_guidance()}</p>
     </>
   );
 }

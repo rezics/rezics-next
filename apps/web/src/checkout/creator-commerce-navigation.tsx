@@ -54,7 +54,7 @@ export function CreatorCommerceNavigation({
           );
         })}
         <div className="mt-2 border-t border-sidebar-border pt-2">
-          <a className={linkClass} href={`/${locale}/studio`}>
+          <a className={shellNavigationLinkClass} href={`/${locale}/studio`}>
             {m.studio_title()}
           </a>
         </div>

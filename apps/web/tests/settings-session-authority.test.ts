@@ -57,7 +57,8 @@ test('retirement scrubs retained Collection rows, drafts and attempts and ignore
     settingsAmbient,
   );
   const loading = pager.load();
-  const saving = editor.edit('public');
+  editor.edit('public');
+  const saving = editor.submit();
   expect(editor.snapshot().attempt).toMatchObject({ collectionId: privateRow.id, visibility: 'public' });
 
   pager.dispose();

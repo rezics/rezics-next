@@ -17,6 +17,8 @@ import {
 import { m } from '../paraglide/messages.js';
 import type { PreferenceChange, ReadingPreferences } from './preferences';
 import type { ReadingIO } from './reading-preferences';
+import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 
 /** Save only edited defaults. Publishing previous records always takes a separate action. */
 export function RecordDefaults({
@@ -31,20 +33,24 @@ export function RecordDefaults({
   enabled: boolean;
 }) {
   const client = useQueryClient();
+  const ambient = useSettingsAmbient();
   const [baseline, setBaseline] = useState(initial);
   const [edits, setEdits] = useState<AudienceDefaults>({});
   const [retry, setRetry] = useState<PreferenceChange | null>(null);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'conflict' | 'reload'>('idle');
   const flight = useRef(false);
+  const feedback = useRef<HTMLParagraphElement>(null);
   const options: [RecordAction, string, string?][] = [
     ['state', m.library_nav_tracked_entries()],
-    ['like', m.library_dynamic_liked()],
+    ['like', m.library_dynamic_liked(), m.library_record_like_default_help()],
     ['rating', m.library_record_ratings()],
     ['follow', m.library_nav_following()],
     ['favorite', m.favorites_save(), m.library_record_link_default_help()],
     ['collection', m.library_collection_new(), m.library_record_collection_default_help()],
   ];
   const locked = !enabled || status === 'saving' || !!retry || status === 'reload';
+  const dirty = Object.keys(edits).length > 0;
+  useSettingsNavigationDraft('record-defaults', dirty, () => dirty || flight.current);
   async function save() {
     if (flight.current || !enabled) return;
     flight.current = true;
@@ -52,7 +58,7 @@ export function RecordDefaults({
     const input = retry ?? {
       expectedVersion: baseline.version,
       shelf: { recordAudiences: edits },
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: ambient.id(),
     };
     try {
       const result = status === 'reload' ? null : await io.save(input);
@@ -107,7 +113,9 @@ export function RecordDefaults({
               value={edits[kind] ?? baseline.shelf?.recordAudiences?.[kind] ?? 'private'}
               disabled={locked}
               onChange={(next) => {
-                setEdits({ ...edits, [kind]: next });
+                const changed = { ...edits, [kind]: next };
+                if (next === (baseline.shelf?.recordAudiences?.[kind] ?? 'private')) delete changed[kind];
+                setEdits(changed);
                 setStatus('idle');
               }}
             />
@@ -118,23 +126,45 @@ export function RecordDefaults({
           <Button
             className="ui-control"
             type="button"
-            disabled={!enabled || status === 'saving' || (!Object.keys(edits).length && status !== 'reload' && !retry)}
-            onClick={() => void save()}
+            disabled={!enabled || status === 'saving' || (!dirty && status !== 'reload' && !retry)}
+            onClick={(event) => {
+              if (event.detail === 0) feedback.current?.focus({ preventScroll: true });
+              void save();
+            }}
           >
             {status === 'reload'
               ? m.settings_retry()
               : retry
                 ? m.settings_shelf_retry()
-                : m.settings_privacy_save_choice()}
+                : m.settings_save_visibility_defaults()}
           </Button>
-          <p role="status" className="text-sm text-muted-foreground">
+          {dirty && !locked ? (
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEdits({});
+                setStatus('idle');
+              }}
+            >
+              {m.library_collection_cancel()}
+            </Button>
+          ) : null}
+          <p ref={feedback} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
             {status === 'conflict'
               ? m.library_conflict()
               : status === 'saved'
                 ? m.settings_saved()
-                : status === 'failed' || status === 'reload'
-                  ? m.settings_shelf_failed()
-                  : null}
+                : status === 'saving'
+                  ? m.settings_saving()
+                  : status === 'reload'
+                    ? m.settings_visibility_reload()
+                    : retry
+                      ? m.settings_visibility_retry()
+                      : status === 'failed'
+                        ? m.settings_shelf_failed()
+                        : null}
           </p>
         </div>
       </ContentSectionBody>

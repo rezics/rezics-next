@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
+import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   documentText,
@@ -118,11 +118,28 @@ function withConcept() {
 }
 
 let revision: Revision | undefined;
+let submission: { placeId: string; subjectId: string; voteCitation?: VoteCitation } | undefined;
 
-function installFixture(large = false, themes = false) {
+const standardQuestion = {
+  id: BOOK_REVIEW_QUESTION_ID,
+  label: 'Overall rating',
+  grain: 'work',
+  scale: { min: 0, max: 20, displayStep: 1 },
+  lifecycle: { state: 'active', revision: 1 },
+  revision: 1,
+};
+const recordedRating = { questionId: BOOK_REVIEW_QUESTION_ID, units: 14, revision: 2 };
+const laterRating = { ...recordedRating, units: 17, revision: 3 };
+
+function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = 'default') {
+  const large = scenario === 'large';
+  const themes = scenario === 'themes';
+  const changed = scenario === 'changed';
+  const openingScores = changed ? [recordedRating, citations[1]!] : [...citations];
   let author = themeExamples.slice(0, 2);
   let version = 0;
   revision = undefined;
+  submission = undefined;
   const base = threadRecording.thread as unknown as ReadingPage['thread'];
   if (base.firstPost.availability !== 'available') throw new Error('Expected an available recorded opening post');
   const thread = {
@@ -138,8 +155,8 @@ function installFixture(large = false, themes = false) {
       title: reviewTitle,
       body: themes ? withConcept() : fromPlainText(initialText, 'blocks'),
       subjectIds: [workId],
-      voteCitation: citations[0] as VoteCitation | null,
-      voteCitations: [...citations],
+      voteCitation: openingScores[0] as VoteCitation | null,
+      voteCitations: openingScores,
     },
   };
   const automatic = () =>
@@ -274,9 +291,12 @@ function installFixture(large = false, themes = false) {
       const realm = questions.find((row) => pathname === `/v1/realms/${row.realmId}`);
       if (realm)
         return Response.json({ realm: { ...realmRecording.realm, realmId: realm.realmId, title: realm.realmLabel } });
+      if (changed && pathname === `/v1/rating-questions/${BOOK_REVIEW_QUESTION_ID}`)
+        return Response.json(standardQuestion);
       const question = questions.find((item) => pathname === `/v1/rating-questions/${item.id}`);
       if (question) return Response.json(nativeQuestion(question));
       if (pathname.startsWith(`/v1/subjects/${workId}/ratings/`) && pathname.endsWith('/vote')) {
+        if (changed && pathname.includes(BOOK_REVIEW_QUESTION_ID)) return Response.json(laterRating);
         const vote = citations.find((row) => pathname.includes(row.questionId));
         return vote ? Response.json(vote) : new Response(null, { status: 404 });
       }
@@ -294,7 +314,10 @@ function installFixture(large = false, themes = false) {
           units: vote.units,
           voteRevision: vote.revision,
           metadata: { state: 'unavailable' },
-          currentQuestion: nativeQuestion(questions.find((row) => row.id === vote.questionId)!),
+          currentQuestion:
+            vote.questionId === BOOK_REVIEW_QUESTION_ID
+              ? standardQuestion
+              : nativeQuestion(questions.find((row) => row.id === vote.questionId)!),
         }));
         return Response.json({
           ...page,
@@ -322,6 +345,10 @@ function installFixture(large = false, themes = false) {
         });
       }
     }
+    if (request.method === 'POST' && pathname === '/v1/threads') {
+      submission = (await request.json()) as typeof submission;
+      return Response.json({ existingThreadId: thread.id }, { status: 409 });
+    }
     if (request.method === 'POST' && pathname === `/v1/posts/${thread.firstPost.id}/revisions`) {
       revision = (await request.json()) as Revision;
       thread.firstPost.body = revision.body;
@@ -344,10 +371,14 @@ function installFixture(large = false, themes = false) {
   };
 }
 
-const installLargeFixture = () => installFixture(true);
+const fixtures = {
+  default: installFixture,
+  large: () => installFixture('large'),
+  themes: () => installFixture('themes'),
+  changed: () => installFixture('changed'),
+};
 
-const installThemes = () => installFixture(false, true);
-function ReviewStory({ edit, large = false, themes = false }: { edit?: boolean; large?: boolean; themes?: boolean }) {
+function ReviewStory({ edit, scenario = 'default' }: { edit?: boolean; scenario?: keyof typeof fixtures }) {
   const locale = getLocale();
   const entry = edit
     ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
@@ -358,7 +389,7 @@ function ReviewStory({ edit, large = false, themes = false }: { edit?: boolean; 
       accountId={reviewer}
       credentialMode="session"
       path={entry}
-      prepareFixture={themes ? installThemes : large ? installLargeFixture : installFixture}
+      prepareFixture={fixtures[scenario]}
     />
   );
 }
@@ -384,13 +415,27 @@ export const Create: Story = {
   render: () => <ReviewStory />,
   async play({ canvasElement }) {
     const ui = within(canvasElement);
+    await expect(await ui.findByRole('textbox', { name: m.thread_title_label() })).toHaveValue('');
+    await expect(ui.getByRole('button', { name: m.review_rating_cite_others() })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  },
+};
+
+export const IncludeRealmScores: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory />,
+  async play({ canvasElement }) {
+    const ui = within(canvasElement);
     const title = await ui.findByRole('textbox', { name: m.thread_title_label() });
     await userEvent.type(title, reviewTitle);
     const body = canvasElement.querySelector<HTMLElement>('[contenteditable="true"][role="textbox"]')!;
     await userEvent.click(body);
     await userEvent.keyboard(initialText);
-    await userEvent.click(await ui.findByRole('button', { name: m.review_rating_cite_others() }));
+    const other = await ui.findByRole('button', { name: m.review_rating_cite_others() });
     for (const question of questions) {
+      await userEvent.click(other);
       await ui.findByRole('option', { name: question.realmLabel });
       await userEvent.selectOptions(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmId);
       await ui.findByText(question.label, { exact: true });
@@ -398,18 +443,32 @@ export const Create: Story = {
       const cite = await ui.findByRole('button', { name: m.review_rating_cite({ units: `${question.units}/10` }) });
       await userEvent.click(cite);
       await waitFor(() => expect(selectedRow(canvasElement, question.label).getByRole('button')).toBeEnabled());
+      await expect(ui.queryByRole('combobox', { name: m.review_rating_source() })).toBeNull();
+      await waitFor(() => expect(selectedRow(canvasElement, question.label).getByText(question.label)).toHaveFocus());
     }
     await userEvent.click(selectedRow(canvasElement, questions[0].label).getByRole('button'));
+    await waitFor(() => expect(other).toHaveFocus());
     await expect(ui.getAllByRole('button', { name: m.review_rating_remove() })).toHaveLength(1);
     await expect(selectedRow(canvasElement, questions[1].label).getByRole('button')).toBeEnabled();
-    await expect(ui.queryByText(m.thread_review_vote_none())).not.toBeInTheDocument();
+    await userEvent.click(ui.getByRole('button', { name: m.thread_review_publish() }));
+    const existing = await ui.findByRole('link', { name: m.thread_review_existing() });
+    await expect(existing).toHaveAttribute('target', '_blank');
+    await expect(existing.closest('[data-slot="publication-actions"]')).not.toBeNull();
+    await expect(submission).toMatchObject({
+      placeId: PAGE_GLOBAL_CONTEXT,
+      subjectId: workId,
+      voteCitation: citations[1],
+    });
+    await expect(ui.queryByRole('button', { name: m.thread_review_publish() })).toBeNull();
+    await userEvent.click(ui.getByRole('button', { name: m.thread_portable_close() }));
+    await waitFor(() => expect(ui.getByRole('button', { name: m.thread_review_publish() })).toBeEnabled());
     await expect(title).toHaveValue(reviewTitle);
     await expect(body).toHaveTextContent(initialText);
   },
 };
 
 export const AuthorThemes: Story = {
-  render: () => <ReviewStory edit themes />,
+  render: () => <ReviewStory edit scenario="themes" />,
   parameters: {
     docs: {
       description: {
@@ -418,6 +477,10 @@ export const AuthorThemes: Story = {
       },
     },
   },
+};
+
+export const ChangedAnswer: Story = {
+  render: () => <ReviewStory edit scenario="changed" />,
 };
 
 export const Edit: Story = {
@@ -466,15 +529,15 @@ export const LargeRatingDirectories: Story = {
       },
     },
   },
-  render: () => <ReviewStory large />,
+  render: () => <ReviewStory scenario="large" />,
 };
 
 export const LargeRatingDirectoryPagination: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => <ReviewStory large />,
+  render: () => <ReviewStory scenario="large" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.review_rating_choose() }));
+    await userEvent.click(await view.findByRole('button', { name: m.review_rating_cite_others() }));
     const source = view.getByRole('combobox', { name: m.review_rating_source() });
     const question = view.getByRole('combobox', { name: m.home_question_label() });
     const firstRealm = manyRealms[0]!;

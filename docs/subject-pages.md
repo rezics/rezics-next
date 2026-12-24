@@ -310,17 +310,23 @@ Admitted public containment is independently readable through the [album content
 
 An ordinary `rezics:Platform` Overview uses the current Subject read and its matching released catalogue
 metadata. The native page projection includes the platform’s operator property and incoming listing and client
-relations. The Overview links a publicly readable operator through the selected Context. It omits withheld
-operators and skips the platform section when the release pin differs.
+relations. After the title and available description, show the publicly readable operator as a link in
+the selected Context. Omit withheld operators and skip the platform section when the release pin differs.
+Keep the two public destinations together before Details and community navigation. Give browsing the catalogue
+the primary action and keep client software separate.
 
 **Browse catalogue listings** opens Search with `rezics:distributedOn` set to this platform’s Subject ID.
 **Client apps** uses `rezics:clientOf`. Each link opens an independent catalogue search with its own pagination,
 empty results and recovery. A listing describes availability and makes no ownership claim.
 
-After hydration, the signed-in viewer with `copy.list` access can open My copies for this `platformId`, either
-across all statuses or with `status=owned`. The Overview reads no copies, account labels or inventory counts.
-The current session and operation admission control these links across account changes. Library authorizes
-the destination independently.
+After hydration, show a separate Library row to signed-in viewers with `copy.list` access. They can open
+all their copies for this `platformId` or limit the view to `status=owned`. The Overview reads no copies,
+account labels or inventory counts. The current session and operation admission control these links across
+account changes. Library authorizes the destination independently.
+
+On Back, restore the exact surviving link in the original history entry. A private return also requires the
+same viewer and current admission. Keep the earlier directory opener and let a focus move or scroll during
+loading take priority.
 
 ## Discover and reuse a creative asset
 
@@ -2232,42 +2238,51 @@ The entry remains inside the existing public `renderedActions` and Realm gates. 
 
 ## Statement consent
 
-The relation editor uses the released `disclosure: sourceOrConsent` annotation. For an unsourced assertion,
-contributors explicitly declare that its target is the agent linked to their current account before submitting
-through the ordinary candidate proposal. The native command validates this declaration; no ownership is inferred
-from labels, Source provenance, subject creation or proposal authorship. The returned candidate identity opens
-`/{locale}/subjects/{id}/{slug}/statement-consent` with its exact property and relation-slot address. Existing
-unsourced candidates in that slot offer the same conditional entry without claiming ownership.
+A pen name can identify the person or organization behind it. Before either decision show both names and the
+relationship in reading order. Use the admitted identity labels and the property's name from the statement's
+pinned release. If either name or the relationship cannot be bound to this exact statement, offer a fresh read
+and disable both changes. Public labels cannot fill gaps in the private review.
 
-The consent page prepares its private candidate only after session hydration and an explicit opening. A bounded
-candidate page and the anonymous public subject read start together. Candidate continuation is explicit; absence
-from one page establishes neither ownership nor consent. Empty intermediate pages offer deliberate continuation;
-a failed read retries its exact cursor and session token, while a separate restart returns to the first page. Labels come from the candidate's immutable definition
-release. Cited assertions follow ordinary sourced review and do not offer consent controls. The native candidate
-response supplies no eligibility or disclosed flag: the page says so, separating unsourced/private review from
-presence or absence in the current public result.
+The relation editor follows the released `disclosure: sourceOrConsent` rule.
 
-Decision: only current keyboard Open, continuation, exact-page retry, restart and confirmation transitions orient to their returned assertion, truthful empty, terminal or recovery boundary, or confirmation heading; cancellation restores only its still-meaningful action in the same reading. Pointer and automatic transitions stay quiet, and focus movement (including away and back), pointer use or holder retirement cancels deferred intent. Public refreshes never move focus.
+- Adding a citation submits the relationship for ordinary sourced review. If selected, it can appear publicly
+  without the account's consent. Require the contributor to add or clear a typed citation before proposing.
+- Without a citation, the contributor declares that the target is the identity linked to their account. The
+  native proposal checks this. Proposing keeps that statement private. Show the selected target at confirmation
+  only after the exact participants pass disclosure checks. Offer the returned statement's consent link separately
+  from editorial decisions. An existing unsourced statement in the same slot can offer the same review entry.
+- Authorship, creating the subject and source provenance confer no consent authority. The current linked account
+  must also have the required Global permissions. A readable candidate alone proves neither permission nor consent.
 
-Sharing and retraction require separate explicit confirmations through the generated native
-`POST /v1/statements/{id}/disclose` and `POST /v1/statements/{id}/retract` methods. The existing session BFF retains
-CSRF protection, current credentials, native idempotency keys and session-token continuity. Only the current native
-target-account check grants the action. An uncertain response retains the exact operation, identity and key;
-denial or concealment clears prepared values. Invalid/conflicting requests require fresh review and confirmation.
+Open `/{locale}/subjects/{id}/{slug}/statement-consent` with only the property, candidate and exact relation slot.
+After session hydration, explicit opening starts a bounded private candidate read and a separate anonymous subject
+read. Let the reader continue past a sparse page, retry the same cursor and session token after failure or restart
+from the first page. The exact `GET /v1/statements/{id}/consent` read supplies current operations and the owner's
+disclosure decision for an eligible unsourced statement. Show this decision only when supplied. Report public
+presence independently. Consent given and absent from the current public view can both be true.
 
-A confirmed write triggers an anonymous public reread of the same subject with the native session token. Consent
-sharing is separate from current public selection and availability. Retraction is terminal for this assertion,
-not contribution deletion or Account preferences: there is no undo or 30-day restore. Confirmed retraction clears
-the assertion payload; a lagging public result reports pending removal without returning that value. Public-read
-retry never repeats a confirmed mutation. Private reads and values use no-store responses and component state,
-never public SSR, dehydrated query caches or local-success previews.
+Keep **Leave unchanged** beside the sharing review. Explain that sharing could expose the connection between
+these names to anyone. Retraction is a separate, permanent decision for one statement. It leaves the contribution
+in place and has no undo or 30-day restore. Each decision requires a fresh confirmation of the linked identity
+and its own explicit action. Keyboard review moves focus to the relevant result or confirmation, and cancellation
+restores the initiating action in the same reading. Pointer use, moving focus or retiring the holder cancels
+deferred focus. A public refresh never moves focus or clears a current confirmation.
 
-Refreshing the public result keeps the open confirmation and ownership declaration for the same candidate read.
+The session BFF retains CSRF protection, current credentials, native idempotency keys and session-token continuity
+for `POST /v1/statements/{id}/disclose` and `POST /v1/statements/{id}/retract`. Each write checks current authority.
+An uncertain response retains the exact operation, identity and key for retry. Withhold earlier consent and
+public status until resolved. Denial or concealment of a command clears prepared values. Invalid or conflicting
+requests require fresh review and confirmation.
 
-After review or refusal, Back to subject uses the canonical public Subject address without the consent query.
-Why this value opens the existing Global value explanation only when the anonymous result includes the exact
-property and statement. A pending command, uncertain outcome or terminal retraction withholds that link.
-Neither destination carries the consent slot or uses a private label for the Subject slug.
+After a confirmed write, reread the anonymous public subject using the native session token. Public refresh never
+repeats a write. Confirmed retraction clears the assertion payload, including a lagging public value. Report
+pending removal until the anonymous result no longer includes the statement. Keep private data in component state
+and no-store responses, outside public SSR and dehydrated query caches.
+
+Leave unchanged and Back to subject use the canonical public subject address without the consent query.
+Why this value opens the Global explanation only when the anonymous result includes that exact property and
+statement. Withhold it during a command, an uncertain outcome or a terminal retraction. Neither destination
+carries the consent slot or uses a private label for its slug.
 
 ## Principles
 
@@ -2379,9 +2394,13 @@ The overview answers "what is this, is it for me, and what do I do next" in the 
 order below supplies stable anchors. The [reading-first layouts](#reading-first-overview) arrange the admitted sections
 for Book, Screen, Game and Software. Omit sections that the type does not support.
 
-Decision: render the existing composition-owned header and primary actions once before specialist readers, then render every remaining composition node once in its supplied order.
+Render the composition-owned identity and primary actions once before specialist readers. Both a top-level
+`SubjectHeader` and the `header` slot supply this identity. Keep the remaining nodes in their supplied order.
+Put Atlas and secondary discovery in **Subject views and actions** after the main reading. Start the optional
+map check only when its disclosure is open and the viewer has map access. Its live permission refresh can retire an active reading
+even when the link is hidden.
 
-1. **Identity and next action.** Cover; title in the reader's language with the original title quietly beside it;
+1. **Identity and next action.** Available artwork, title in the reader's language with the original title quietly beside it;
    type and date; principal creators, linked; the headline score with its population and count; the reader's own
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
    beside the title. The primary action area follows that row on phones. The [Collections panel](../apps/web/src/library/subject-collection-journey.md#like)
@@ -2502,9 +2521,8 @@ observation may admit cards again. Mounted regions observe the existing session/
 their cards, media inspection/retry, citations and activity on replacement, and return a removed card's keyboard focus to the surviving heading.
 
 Every preview shows at most twelve items (fewer for reviews, threads and lists) and links to its full view when
-there are more. A subject with only a
-title still renders a complete page: the cover placeholder, the title, an empty-state invitation to add facts, and
-Discussion.
+there are more. When the title is the only known fact, lead with that name, invite contributions and keep
+Discussion available.
 
 Section anchors use their stable composition node IDs. Reader headings and full-view links use familiar localized
 view names, while relation labels still qualify the rows. Subject identity and page/view headings use Manrope;
@@ -2513,11 +2531,12 @@ continuation URLs; Overview performs no extra reads or per-item hydration.
 
 ## Covers on pages
 
-The cover area always renders with a portrait 5:7 default for every subject Type, matching Collection cards and
-lists. Explicit valid released frame ratios remain supported. Wide artwork stays whole inside the reserved frame,
-with the designed placeholder when there is no image. On a subject page, the cover opens a viewer with the original
-image and its credit; credits and notices are collected in Sources at the end of the page, never as a caption. See
-[Cover](../packages/ui/README.md#cover).
+A general Subject identity without artwork uses the full title row. Omit the empty image column and avoid
+printing the title again on a placeholder. Collection cards, list rows and the dedicated Book cover layout
+keep their reserved frames. Use the released frame ratio where supplied, with a portrait 5:7 default.
+Keep wide artwork whole. Preserve placeholders for loading, failed or concealed images within a reserved frame.
+On a Subject page, the cover opens the original image and its credit. Sources collects credits and notices at
+the end of the page. See [Cover](../packages/ui/README.md#cover).
 
 ## Disclosed artwork facts
 

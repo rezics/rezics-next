@@ -288,6 +288,17 @@ export const OwnerEdit: Story = {
     await expect(firstRow(canvasElement)).toHaveTextContent('The Tale of Genji');
     await expect(first).toHaveTextContent(m.collection_workbench_page_position({ position: 4 }));
     await expect(title).toHaveValue('Books I come back to — 冬の読書会');
+    // Metadata would commit before the member changes. Sharing must wait for a separate save.
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-collection-advanced-settings] > summary')!);
+    await userEvent.click(main.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
+    const save = main.getByRole('button', { name: m.library_collection_save() });
+    await expect(save).toBeDisabled();
+    await expect(main.getByText(m.collection_share_separately())).toBeVisible();
+    main.getByRole('button', { name: m.settings_privacy_use_current() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(save).toHaveFocus();
+    await expect(save).toBeEnabled();
+    await expect(firstRow(canvasElement)).toHaveTextContent('The Tale of Genji');
     const review = within(canvasElement.querySelector<HTMLElement>('[data-collection-save-actions-slot]')!).getByRole(
       'button',
       { name: m.rw_collections_review() },

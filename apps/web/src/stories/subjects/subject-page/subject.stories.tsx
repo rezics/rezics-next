@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { collectionButtonName } from '../../support/book-shelf';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
@@ -192,8 +193,7 @@ export const LikeWithoutCollections: Story = {
   play: async (context) => {
     await subjectReady(context);
     const trigger = await within(context.canvasElement).findByRole('button', {
-      name: m.library_subject_add_collection(),
-      exact: true,
+      name: collectionButtonName,
     });
     await userEvent.click(trigger);
     const panel = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
@@ -217,8 +217,7 @@ export const ChangedCollectionVisibility: Story = {
   play: async (context) => {
     await subjectReady(context);
     const trigger = await within(context.canvasElement).findByRole('button', {
-      name: m.library_subject_add_collection(),
-      exact: true,
+      name: collectionButtonName,
     });
     await waitFor(() => expect(trigger).toHaveAttribute('data-add-to-collection'));
     trigger.focus();
@@ -243,8 +242,7 @@ function preparePublishingVisit() {
 async function openCollectionMenu(context: { canvasElement: HTMLElement }, ready = subjectReady) {
   await ready(context);
   const trigger = await within(context.canvasElement).findByRole('button', {
-    name: m.library_subject_add_collection(),
-    exact: true,
+    name: collectionButtonName,
   });
   await waitFor(() => expect(trigger).toHaveAttribute('data-add-to-collection'));
   await userEvent.click(trigger);

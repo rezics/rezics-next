@@ -3,8 +3,9 @@
 ## Personal settings navigation
 
 The guarded route binds one [shell workspace](../shell/README.md#current-workspace-navigation).
-The heading identifies the signed-in reader even when the selected target is an organization. Show a handle
-only when the route supplied it for that exact current reader. Otherwise show the end of the account ID.
+The heading identifies the signed-in reader even when the selected target is an organization. The personal
+Account panel places this identity at its own heading and uses its current profile read. Other panels use the
+route's current viewer. Only show a handle for that exact reader. Otherwise show the end of the account ID.
 The disclosure always makes the full ID selectable. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
@@ -159,8 +160,16 @@ unacknowledged save and a known receipt.
 Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, Reading/Shelf/Collection privacy, managed-account inventory/detail/actions/rename, and HTTP handlers (those bind `createServerSettingsAmbient` / `serverSettingsTimer`). Remaining adapter sites: `settings/adapters/ambient.ts` (clock, UUID, timer) and `settings/adapters/ambient-view.tsx` (route-bound provider).
 
 **Decision:** Collection privacy uses the existing private owner inventory and native `collection:update` advice; logical built-ins remain inspectable and read-only without a command revision.
-Explain the audience with each visibility option before automatic saving. The closed row keeps the title and
-selection. During recovery, show the last confirmed value alongside the request and any newer draft.
+Selecting visibility starts a local choice. Show the confirmed audience, the proposed audience and who can
+see curator notes before the owner saves that row. Returning to the confirmed choice cancels an unsent draft.
+An uncertain request keeps its original input and key. During recovery, show the last confirmed value
+alongside the request and any newer draft. The title opens the collection, and Back can focus the same
+admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
+
+The Privacy section is available when record preferences or the collection inventory are admitted.
+Record defaults have a separate Save and departure decision. A default applies to a future action.
+For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
+does not update any future default. See [Public and private records](../../../../docs/library-and-collections.md#public-and-private-records).
 
 **Decision:** Settings consumes private Collection owner windows, privacy command/readback and Shelf type/default/column preferences through the typed Library port (`ports/library.ts`). Visibility, occurrence, frontier and preference vocabulary live in Library `settings-contract`; transport binds at `settings-adapter` and `adapters/library.ts`, presentation at `adapters/library-view.tsx`, composed from ordinary `/settings`. Exact failed cursors, independent command/read deadlines, drafts and acknowledged-original recovery stay on that port. Fewest tests: keep the existing Collection privacy and Shelf recovery suites and add one port-composition pin rather than a second suite.
 
@@ -543,7 +552,25 @@ coordinates while hidden. Session, credential or client replacement retires that
 the originating admitted row or its feed heading when absent. A newer cross-feed observation retires older
 navigation admission while retaining each feed’s bounded rows and exact recovery coordinates.
 
-The Account card reads the current identity from the managed session and keeps rename advice in its separate native profile and viewer-actions read. Security, rename and deletion handoffs use only fixed Auth-owned paths from trusted issuer configuration; they do not grant a destructive command. An unavailable or denied read stays visible until deliberate reload, and native sign-out keeps ordinary POST/redirect behavior with explicit reload recovery and no automatic replay.
+## Personal Account handoff
+
+Use **Settings → Account** to compare the signed-in website account with the one shown by REZICS Account
+before confirming a change. The website identity appears again beside deletion because the heading may have
+scrolled away. Auth independently establishes the account and confirms the operation. The Security, handle and
+deletion links contain only fixed issuer paths. If the trusted issuer is unavailable, show the failure once
+and keep website sign-out independent.
+
+A first handle uses the same admitted destination as a change. The 30-day redirect applies only to a former
+handle. **Check handle again** refreshes the session and rereads the profile and viewer actions. While checking,
+clear the old handle and destination together. A refusal, failed read or wait leaves the other account actions
+available. Where the session cannot supply a sign-out token, use the single session recovery control before
+requesting handle access. Sign-out remains a website POST with ordinary browser redirect. Reload checks the session
+without repeating the POST.
+
+The [Account handoff story](../stories/account/settings/account-identity.interaction.tsx) uses the installed
+Settings route and fictional current-account responses. The preview shows the handoff destination and returns to
+the triggering control. The [sign-out recovery interaction](../stories/account/settings/installed-settings-recovery.stories.tsx)
+captures the prepared form separately to verify the explicit session check and absence of a second POST.
 
 **Decision:** A retired managed observation may leave its rendered card visible until React removes it, but every Account destination and recovery callback is synchronously fenced by that original observation; only a newly established session context restores actions.
 

@@ -1,4 +1,4 @@
-import { ClassificationId } from './classification-identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
 import { firstStatementControl } from './statement-focus';
 import { CreateSubjectActions } from './create-subject-layout';
@@ -1186,7 +1186,7 @@ function AlbumInitialField({
             )}
           </div>
           {chosen && targetPeers(chosen).length > 0 && (
-            <ClassificationId id={chosen.id} peers={targetPeers(chosen)} locale={locale} />
+            <ResourceIdentifier value={chosen.id} peers={targetPeers(chosen)} locale={locale} />
           )}
           {definition?.datatype === 'url' && statement.value.type === 'value' && (
             <p

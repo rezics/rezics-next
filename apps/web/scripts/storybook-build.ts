@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
 import { cleanupStorybookUiOutput } from './storybook-build-cleanup.ts';
-import { checkStorybookSite, stageStorybookSite } from './storybook-publication.ts';
+import { checkStorybookSite, installPreviewRecovery, stageStorybookSite } from './storybook-publication.ts';
 import { formatBuildOutput } from './storybook-build-output.ts';
 import { routeWebCheck, workspacePath } from './check-placement.ts';
 import { operatorEntry } from './operator-entry.ts';
@@ -176,6 +176,7 @@ async function build(): Promise<void> {
           cpSync(join(destination, 'index.json'), join(destination, 'stories.json'));
           writeFileSync(join(destination, 'metadata.json'), '{}\n');
         }
+        installPreviewRecovery(site, identity);
       } catch (error) {
         buildFailed = true;
         buildError = error;

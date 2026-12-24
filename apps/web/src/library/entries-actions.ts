@@ -1,17 +1,17 @@
+import { nameLibraryPage } from './shelf-page-labels';
 import { validateShelfSearch, type ShelfSearch } from './shelf-params';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { Locale } from '../paraglide/runtime.js';
 import { kernelClient, requestLocale } from '../kernel/client';
-import { nameSubjectTypes, readRelease, typeNames } from '../subject/definitions';
+import { nameSubjectTypes, readRelease } from '../subject/definitions';
 import { m } from '../paraglide/messages.js';
 import type { SessionEnv } from '../session/client';
 import {
   changePersonalLibraryEntry,
   libraryEntryStateWrite,
   loadPersonalLibrary,
-  presentLibraryStateLabels,
   removePersonalLibraryEntry,
   restorePersonalLibraryEntry,
   type LibraryChangeInput,
@@ -27,9 +27,9 @@ import { isLibraryEntryRestoreCredential } from './entry-restore-credential';
 
 async function nameConflict(result: LibraryMutationResult): Promise<LibraryMutationResult> {
   if (!result.ok && result.reason === 'conflict') {
-    await nameSubjectTypes([result.entry.subject]);
     const type = result.entry.subject?.type;
     const locale = requestLocale() ?? 'en';
+    await nameSubjectTypes([result.entry.subject], locale);
     const release = await readRelease().catch(() => undefined);
     if (!release || !type)
       return {
@@ -52,7 +52,7 @@ async function nameConflict(result: LibraryMutationResult): Promise<LibraryMutat
 
 async function nameRestoredEntry(entry: ReloadedLibraryEntry): Promise<ReloadedLibraryEntry> {
   const locale = requestLocale() ?? 'en';
-  await nameSubjectTypes([entry.subject]);
+  await nameSubjectTypes([entry.subject], locale);
   const release = await readRelease().catch(() => undefined);
   const type = entry.subject?.type;
   return {
@@ -138,16 +138,10 @@ export const readPersonalLibrary = createServerFn({ method: 'GET' })
   .validator(validateRead)
   .handler(async ({ data }): Promise<PersonalLibraryView> => {
     setResponseHeader('cache-control', 'private, no-store');
-    let view = await loadPersonalLibrary(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-    if (!view.signedIn) return view;
-    if (view.type) {
-      const label = (await typeNames([view.type], requestLocale() ?? 'en')).get(view.type);
-      if (label) view = { ...view, typeLabel: label };
-    }
-    if (view.readState) return view;
-    await nameSubjectTypes(view.entries.map((entry) => entry.subject));
-    const release = await readRelease().catch(() => undefined);
-    return presentLibraryStateLabels(view, release, requestLocale() ?? 'en');
+    const request = getRequest();
+    const locale = requestLocale(request) ?? 'en';
+    const view = await loadPersonalLibrary(kernelClient(locale), request, env as Partial<SessionEnv>, data);
+    return nameLibraryPage(view, locale);
   });
 
 export const savePersonalLibraryEntry = createServerFn({ method: 'POST' })

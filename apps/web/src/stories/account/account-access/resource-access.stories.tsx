@@ -584,12 +584,13 @@ export const CommunityReviewAndReturn: Story = {
     await userEvent.click(permissions);
     await expect(within(permissions.closest('details')!).getByText('access:grant')).toBeVisible();
     await userEvent.click(permissions);
-    const filter = page.getByRole('searchbox', { name: m.rw_access_filter_grants() });
-    await userEvent.type(filter, 'realm:participate');
+    const filter = await canvas.findByRole('searchbox', { name: m.rw_access_filter_grants() });
+    await userEvent.type(filter, 'realm:participate{Enter}');
     await expect(page.getByRole('heading', { name: m.access_realm_members() })).toBeVisible();
     await expect(page.getByText(m.rw_access_view_only())).toBeVisible();
     await expect(page.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
     await userEvent.clear(filter);
+    await userEvent.type(filter, '{Enter}');
     const reload = page.getByRole('button', { name: m.access_reload() });
     pauseRefresh = true;
     await userEvent.click(reload);

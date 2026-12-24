@@ -1,3 +1,4 @@
+import { useEffect, useRef, type RefObject } from 'react';
 import type { CompositionDocument } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -8,15 +9,15 @@ import { bookOrderLabels } from '../../pages/editor-config';
 import { pageText } from '../../pages/shared';
 import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
-import { bookPageContext } from '../../../zones/book-page';
 import { receiveZonePage } from '../../../zones/receive';
-import { ZoneComposedPage, ZonePageSurface, ZoneShell, zonePageTitle } from '../../../zones/zone-shell';
+import { ZoneComposedPage, ZonePageSurface, zonePageTitle } from '../../../zones/zone-shell';
 import type { ZonePageResponse } from './model';
 import { previewSources } from './preview-sources';
 
 /** Static content uses the saved page appearance without registering a second reader masthead or search scope. */
 export default function SavedPreview({
   page,
+  request,
   route,
   locale,
   scope,
@@ -24,15 +25,24 @@ export default function SavedPreview({
   onEdit,
 }: {
   page: ZonePageResponse;
+  request: RefObject<HTMLElement | null>;
   route: string;
   locale: string;
   scope: readonly string[];
   collections: readonly { id: string; title: string }[];
   onEdit: ((id: string) => void) | undefined;
 }) {
+  const preview = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = preview.current;
+    const active = target?.ownerDocument.activeElement;
+    const trigger = request.current;
+    request.current = null;
+    if (!target || !trigger || (active && active !== target.ownerDocument.body && active !== trigger)) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  }, [page, request]);
   const received = receiveZonePage(page);
-  const books =
-    received && bookPageContext(received, { zoneId: page.zone.id, locale, target: { kind: 'route', route } });
   const saved = page.document as CompositionDocument;
   const sources = previewSources(saved, page.reads);
   const surface = (
@@ -103,12 +113,7 @@ export default function SavedPreview({
                     )}
                   </div>
                   {onEdit && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="ui-control-sm"
-                      onClick={() => onEdit(id)}
-                    >
+                    <Button variant="outline" size="sm" className="ui-control-sm" onClick={() => onEdit(id)}>
                       {m.rwzonehandoff_edit({ name })}
                     </Button>
                   )}
@@ -118,13 +123,19 @@ export default function SavedPreview({
           </ul>
         </NativeDisclosure>
       )}
-      <div className="min-w-0 overflow-hidden rounded-lg bg-muted/40">
-        {books ? (
-          <ZoneComposedPage page={books.page} visit={books.visit} />
-        ) : sources.length || Object.keys(page.reads).length ? (
-          <ZoneShell zone={page.zone} route={route} locale={locale}>
-            {surface}
-          </ZoneShell>
+      <div
+        ref={preview}
+        tabIndex={-1}
+        role="group"
+        aria-label={m.zone_editor_preview()}
+        className="min-w-0 scroll-my-24 overflow-hidden rounded-lg bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {received && (sources.length || Object.keys(page.reads).length) ? (
+          <ZoneComposedPage
+            embedded
+            page={received}
+            visit={{ zoneId: page.zone.id, locale, target: { kind: 'route', route } }}
+          />
         ) : (
           <>
             {surface}

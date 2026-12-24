@@ -100,7 +100,7 @@ export const ActualReady: Story = {
     const basis = canvas.getByText(m.library_rule_review_saved_basis(), { selector: 'summary' });
     await userEvent.click(basis);
     const release = within(basis.closest('details')!).getByText(m.library_rule_release()).closest('div')!;
-    await userEvent.click(within(release).getByTitle(m.classification_id_inspect()));
+    await userEvent.click(within(release).getByTitle(m.resource_id_inspect()));
     await expect(within(release).getByText(active.digest)).toBeVisible();
     await userEvent.click(basis);
   },

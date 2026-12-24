@@ -28,7 +28,7 @@ type VisibilityReceipt = { id: string; revision: number; visibility: CollectionV
 type EditorState = {
   current: OwnedCollection | null;
   desired: CollectionVisibility;
-  /** Only a later deliberate choice; a consumed original never becomes the next draft. */
+  /** A deliberate local choice. A consumed original never becomes the next draft. */
   intent: CollectionVisibility | undefined;
   attempt: VisibilityAttempt | null;
   receipt: VisibilityReceipt | null;
@@ -38,6 +38,7 @@ type EditorState = {
   readRefusal: 'closed' | 'forbidden' | null;
   phase:
     | 'idle'
+    | 'draft'
     | 'saving'
     | 'uncertain'
     | 'readback'
@@ -174,7 +175,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       savedThenChanged: false,
     });
   }
-  async edit(desired: CollectionVisibility) {
+  edit(desired: CollectionVisibility) {
     if (!this.live() || !this.canWrite() || this.state.phase === 'abandoned') return;
     const current = this.state.current;
     if (
@@ -188,11 +189,13 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     this.update({
       desired,
       intent,
-      ...(intent === undefined && ['review', 'conflict', 'refused'].includes(this.state.phase)
+      ...(intent === undefined && ['draft', 'review', 'conflict', 'refused'].includes(this.state.phase)
         ? { phase: 'idle' as const, failure: undefined, nativeFailure: undefined }
         : {}),
+      ...(intent && ['idle', 'saved'].includes(this.state.phase)
+        ? { phase: 'draft' as const, savedThenChanged: false }
+        : {}),
     });
-    if (this.state.phase === 'idle' || this.state.phase === 'saved') await this.submit();
   }
   async submit() {
     if (!this.live() || !this.canWrite() || this.commandWaiting()) return;
@@ -201,7 +204,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       this.state.readRefusal ||
       this.state.attempt ||
       this.state.phase === 'abandoned' ||
-      !['idle', 'saved', 'review'].includes(this.state.phase)
+      !['draft', 'review'].includes(this.state.phase)
     )
       return;
     if (

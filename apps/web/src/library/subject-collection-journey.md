@@ -7,9 +7,10 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-The shared Library slot pairs the work’s primary action with one **Collections** trigger. Keep a genuine
-Read or Resume action accessible to guests. The surrounding overview owns the width and ordering of
-the controls. The panel names the exact Subject, including on compact pages and in a Zone.
+A book has one **Collections** trigger for its shelf state and lists. Include the current state in its
+visible and accessible name when this is the primary action. Keep a genuine Read or Resume action first
+when available, including for guests. Other Subjects retain their direct state selector. The surrounding
+overview owns the width and ordering of the controls. The panel names the exact Subject, including on compact pages and in a Zone.
 
 Open [status management](README.md#manage-one-subjects-status) from the status control for progress and
 copies. Each destination has its own admission. Keep the Subject filter and pass the validated reader
@@ -45,6 +46,9 @@ A valid `next` permits an explicit next request, including on an empty or sparse
 A failed source read is not a successful empty list. Continuation is component-local; it is not stored in the Subject
 URL, history state, metadata or share output. Public Collection return uses canonical Collection and Subject links
 with the existing `subjectSlotReturnTo` selectors (locale, Realm, node, view, cursor, useful `slot=collections`).
+From a Zone, preserve the current locale and exact Zone Subject through sign-in. Accept a single
+`via` when the Zone visit parser admits it as a route inside that same Zone. An unrelated Subject,
+external address or extra parameter falls back to the canonical Subject.
 
 Previous reads only the retained previous cursor through the same native page reader. After page 1 → 2 → 3 →
 Previous 2, that returned visit has no older frontier; Restart rereads page one. Public navigation rejects retired
@@ -69,7 +73,9 @@ eligibility and occurrence IDs are never synthesized.
 The owner request uses FULL, owner management and an ordered three-member preview. Only a ready preview
 with the exact matching disclosed Subject is positive evidence. It supplies no occurrence count. Show an
 exact multiplicity only from the matching public row. Neither a missing match nor a pending preview proves
-absence. A confirmed add is also positive evidence for this visit.
+absence. A confirmed add is also positive evidence for this visit. Retire the destination’s old
+member count in the current chooser and inspection. Suppress its prior public multiplicity on a
+confirmed public add. Each fresh page supplies its own counts. Never increment a received count locally.
 
 Lead with existing placements, then a destination with the present Subject’s Type. Keep mixed and
 unclassified Collections in reach alongside further matches. Any curated destination can accept another

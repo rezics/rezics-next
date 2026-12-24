@@ -105,15 +105,15 @@ test('external saves require a current review through correction, unknown status
     await render();
     await choose('In progress');
     const firstReview = host.querySelector<HTMLElement>('[data-entry-state-review-card]')!;
-    expect(firstReview.textContent).toContain(subject.label);
-    expect(firstReview.textContent).toContain(subject.id);
+    expect(firstReview.textContent).not.toContain(subject.id);
+    expect(firstReview.textContent).toContain(m.library_record_visibility());
     expect(firstReview.textContent).toContain(m.library_entry_review_absent());
     expect(firstReview.textContent).toContain('In progress');
     expect(saves).toHaveLength(0);
     expect(firstReview.getAttribute('aria-labelledby')).toBe(host.querySelector('h3')?.id);
     expect(window.document.activeElement).toBe(firstReview.querySelector('h3'));
 
-    await act(async () => button(host, m.library_entry_review_edit()).click());
+    await act(async () => button(host, 'In progress' + m.library_entry_review_edit()).click());
     expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(host.querySelector('[data-entry-state-editing]')?.textContent).toContain('In progress');
     expect(window.document.activeElement).toBe(selectTrigger(host));

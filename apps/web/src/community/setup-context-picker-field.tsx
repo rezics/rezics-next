@@ -10,7 +10,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { CommunityIdentifier } from './community-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { Check, Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -35,7 +35,7 @@ export function ContextIdentity({ value, peers }: { value: ContextResolution; pe
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2">
-        <CommunityIdentifier value={value.id} peers={peers} />
+        <ResourceIdentifier value={value.id} peers={peers} />
         {showLabel && label.length > 48 && (
           <Button
             type="button"

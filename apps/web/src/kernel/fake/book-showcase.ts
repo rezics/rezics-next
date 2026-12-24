@@ -76,6 +76,7 @@ import collectionRecording from '../recorded/library-collection.json';
 const profile = profileJson as PresentationProfile;
 const { digest, release } = bookShowcaseDefinitions;
 const showcasePlan = createShowcaseSubjectPlan(release, digest);
+export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
   | 'rich'
@@ -970,8 +971,14 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)$/,
-    story: ({ request, match }) =>
-      isBookShowcase(match?.[1]) ? { status: 200, ...bookSubjectRead(match![1]!, language(request)) } : undefined,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (id === mergedEditionId) {
+        const to = bookEditions[2]!.id;
+        return { status: 308, headers: { location: `/v1/subjects/${to}` }, redirect: { from: id, to } };
+      }
+      if (id && isBookShowcase(id)) return { status: 200, ...bookSubjectRead(id, language(request)) };
+    },
   },
   {
     method: 'GET',

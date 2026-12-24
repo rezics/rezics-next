@@ -248,27 +248,6 @@ function ReceivedValue({ entry, label }: { entry: EntryStateBasis; label: string
   return <span data-entry-state-received-value>{entry ? label : m.library_entry_review_absent()}</span>;
 }
 
-function ReviewValues({ draft, receivedLabel }: { draft: ReviewedEntryState; receivedLabel: string }) {
-  return (
-    <dl className="grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
-      <dt className="font-medium text-muted-foreground">{m.library_entry_review_subject()}</dt>
-      <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
-        {draft.subjectLabel}
-      </dd>
-      <dt className="font-medium text-muted-foreground">{m.library_entry_review_reference()}</dt>
-      <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
-        <code>{draft.subjectId}</code>
-      </dd>
-      <dt className="font-medium text-muted-foreground">{m.library_entry_review_received()}</dt>
-      <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
-        <ReceivedValue entry={draft.basis} label={receivedLabel} />
-      </dd>
-      <dt className="font-medium text-muted-foreground">{m.library_entry_review_proposed()}</dt>
-      <dd className="h-auto m-0 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">{draft.stateLabel}</dd>
-    </dl>
-  );
-}
-
 function ConflictReview({
   conflict,
   entry,
@@ -456,7 +435,7 @@ function EntryStateEditor({
     }
     setDraft(choice);
     setReviewing(mode === 'save');
-    if (mode === 'save') focus.current = 'review';
+    if (mode === 'save' && !reviewing) focus.current = 'review';
     else if (currentConflict) focus.current = 'control';
     if (currentConflict) onDismissConflict();
   }
@@ -475,7 +454,7 @@ function EntryStateEditor({
 
   const audienceField = (
     <RecordAudienceField
-      {...((bookLayout || editingVisibility) && mode !== 'manage'
+      {...((bookLayout || editingVisibility) && mode === 'quick'
         ? { label: m.library_subject_entry_visibility() }
         : {})}
       value={draft?.audience ?? savedAudience}
@@ -516,28 +495,45 @@ function EntryStateEditor({
         <section
           aria-labelledby={headingId}
           data-entry-state-review-card
-          className="h-auto min-w-0 max-w-2xl basis-full rounded-md bg-muted/40 p-3 [overflow-wrap:anywhere]"
+          className="min-w-0 max-w-2xl basis-full [overflow-wrap:anywhere]"
         >
-          <h3 ref={heading} id={headingId} tabIndex={-1} className="m-0 text-sm font-semibold">
+          <h3 ref={heading} id={headingId} tabIndex={-1} className="m-0 text-base font-semibold">
             {m.library_entry_review_heading()}
           </h3>
-          <ReviewValues draft={draft} receivedLabel={receivedLabel} />
-          {audienceField}
-          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+          <dl className="my-2 divide-y border-y text-sm">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
+              <dt className="text-muted-foreground">{m.library_entry_review_received()}</dt>
+              <dd className="m-0 min-w-0">
+                <ReceivedValue entry={draft.basis} label={receivedLabel} />
+              </dd>
+            </div>
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
+              <dt className="text-muted-foreground">{m.library_entry_review_proposed()}</dt>
+              <dd className="m-0 min-w-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="ui-control h-auto max-w-full whitespace-normal"
+                  disabled={locked}
+                  onClick={() => {
+                    if (!current()) return;
+                    setReviewing(false);
+                    focus.current = 'control';
+                  }}
+                >
+                  <span lang={draft.stateLabelLanguage}>{draft.stateLabel}</span>
+                  <Pencil aria-hidden />
+                  <span className="sr-only">{m.library_entry_review_edit()}</span>
+                </Button>
+              </dd>
+            </div>
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
+              <dt className="text-muted-foreground">{m.library_record_visibility()}</dt>
+              <dd className="m-0 min-w-0">{audienceField}</dd>
+            </div>
+          </dl>
+          <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
             {saveButton}
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              disabled={locked}
-              onClick={() => {
-                if (!current()) return;
-                setReviewing(false);
-                focus.current = 'control';
-              }}
-            >
-              {m.library_entry_review_edit()}
-            </Button>
             {discardButton}
           </div>
         </section>

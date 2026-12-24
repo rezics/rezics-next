@@ -20,6 +20,8 @@ is never updated in the background.
 board. Review the copy and add fields in a separate editor before saving a private draft. Closing the template
 editor returns to the Post. The portable blank board below remains available independently.
 
+In a new Post on a phone, expand Subjects and more beside the image control to find the Subject, board, map and Atlas tools. Keyboard shortcuts also work while the group is closed.
+
 In a Blocks Post or reply, use Subject, type `[[` or `/subject`, or paste a plain REZICS Subject address.
 Choosing a search result inserts it immediately. Account mentions retain `@`. Text beside an occurrence gives
 a text link, a paragraph with just the reference gives a detail card, and a table gives an inline thumbnail and name.

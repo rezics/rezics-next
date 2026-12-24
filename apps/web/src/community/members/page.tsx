@@ -1,7 +1,7 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItemHeading } from '@rezics/ui/content-item';
-import { CommunityIdentifier } from '../community-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, RefreshCw, Search } from 'lucide-react';
@@ -381,7 +381,7 @@ function MembersView({
                 {m.realm_members_inspection()}
               </h2>
               {(selected.kind === 'failed' || selected.kind === 'unavailable') && read.kind === 'ready' && (
-                <CommunityIdentifier value={selection.address.accountId} peers={peers} />
+                <ResourceIdentifier value={selection.address.accountId} peers={peers} />
               )}
               {selected.kind === 'ready' ? (
                 <div className="min-w-0 space-y-2">
@@ -427,13 +427,13 @@ function MembersView({
                     className="flex flex-wrap items-center justify-between gap-x-2"
                     label={m.realm_bans_details_account()}
                   >
-                    <CommunityIdentifier value={selected.identity.accountId} peers={peers} />
+                    <ResourceIdentifier value={selected.identity.accountId} peers={peers} />
                   </ManagementField>
                   <ManagementField
                     className="flex flex-wrap items-center justify-between gap-x-2"
                     label={m.realm_review_realm()}
                   >
-                    <CommunityIdentifier value={realmId} />
+                    <ResourceIdentifier value={realmId} />
                   </ManagementField>
                 </dl>
               )
@@ -530,7 +530,7 @@ function MembersView({
                       </ContentItemHeading>
                       <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                         {row.identity.reference === row.identity.accountId ? (
-                          <CommunityIdentifier value={row.identity.accountId} peers={peers} />
+                          <ResourceIdentifier value={row.identity.accountId} peers={peers} />
                         ) : (
                           <bdi className="text-foreground">
                             {row.identity.accountKind ? '@' : ''}

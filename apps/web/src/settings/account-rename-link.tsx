@@ -1,4 +1,3 @@
-import { ResourceDetails } from '../resource-details';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -9,6 +8,7 @@ import type { AccountRenameFailure } from './account-rename-data';
 export function AccountRenameLink({
   className,
   context,
+  identityId,
   loading = false,
   failure,
   waiting,
@@ -17,6 +17,7 @@ export function AccountRenameLink({
 }: {
   className: string;
   context?: AccountRenameNavigation | null;
+  identityId: string;
   loading?: boolean;
   failure?: AccountRenameFailure | undefined;
   waiting: boolean;
@@ -26,6 +27,8 @@ export function AccountRenameLink({
   const id = useId();
   const identity = loading ? null : (context ?? null);
   const href = !failure && identity?.available ? (identity.href ?? null) : null;
+  const first = identity?.handle === null && !!href;
+  const heading = first ? m.settings_account_first_handle() : m.settings_account_rename_heading();
   const retry = useRef<HTMLButtonElement>(null);
   const destination = useRef<HTMLAnchorElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
@@ -42,56 +45,39 @@ export function AccountRenameLink({
   const action = 'ui-control w-full min-w-0 text-center';
   return (
     <div className={className} aria-busy={loading || undefined} aria-labelledby={`${id}-heading`}>
-      <h3 id={`${id}-heading`} className="font-semibold">
-        {m.settings_account_rename_heading()}
-      </h3>
-      {identity ? (
-        <div className="flex min-w-0 items-center gap-1">
-          <p
-            id={`${id}-identity`}
-            dir="auto"
-            className="min-w-0 whitespace-normal text-base leading-relaxed font-medium [overflow-wrap:anywhere]"
-          >
-            {identity.handle ? `@${identity.handle}` : m.settings_account_rename_handleless()}
-          </p>
-          <ResourceDetails
-            label={m.settings_account_reference_details()}
-            triggerLabel={m.settings_account_reference_details()}
-          >
-            <p className="max-w-full py-2 [overflow-wrap:anywhere]">
-              {m.settings_account_rename_identity({ account: identity.accountId })}
+      <div className="min-w-0 space-y-1.5">
+        <h3 id={`${id}-heading`} className="font-semibold">
+          {heading}
+        </h3>
+        <div className="space-y-1.5 text-sm text-muted-foreground">
+          {href ? (
+            <>
+              <p id={`${id}-policy`}>{first ? m.settings_account_rename_handleless() : m.rwsafetymenu_forward()}</p>
+              <p id={`${id}-confirmation`}>{m.rwsafetymenu_confirm()}</p>
+            </>
+          ) : (
+            <p
+              ref={status}
+              id={`${id}-status`}
+              role={loading || failure || reload ? 'status' : undefined}
+              tabIndex={-1}
+              aria-describedby={waiting ? `${id}-wait` : undefined}
+            >
+              {loading
+                ? m.rwsafetymenu_loading()
+                : failure?.kind === 'denied'
+                  ? m.settings_account_rename_denied()
+                  : failure?.kind === 'failed'
+                    ? m.settings_account_rename_failed()
+                    : m.settings_account_rename_unavailable()}
             </p>
-          </ResourceDetails>
+          )}
+          {waiting ? (
+            <p id={`${id}-wait`} role="status">
+              {m.settings_retry_wait()}
+            </p>
+          ) : null}
         </div>
-      ) : null}
-      <div className="col-start-1 min-w-0 space-y-1.5 text-sm text-muted-foreground">
-        {href ? (
-          <>
-            <p id={`${id}-policy`}>{m.rwsafetymenu_forward()}</p>
-            <p id={`${id}-confirmation`}>{m.rwsafetymenu_confirm()}</p>
-          </>
-        ) : (
-          <p
-            ref={status}
-            id={`${id}-status`}
-            role={loading || failure || reload ? 'status' : undefined}
-            tabIndex={-1}
-            aria-describedby={waiting ? `${id}-wait` : undefined}
-          >
-            {loading
-              ? m.rwsafetymenu_loading()
-              : failure?.kind === 'denied'
-                ? m.settings_account_rename_denied()
-                : failure?.kind === 'failed'
-                  ? m.settings_account_rename_failed()
-                  : m.settings_account_rename_unavailable()}
-          </p>
-        )}
-        {waiting ? (
-          <p id={`${id}-wait`} role="status">
-            {m.settings_retry_wait()}
-          </p>
-        ) : null}
       </div>
       <div className="min-w-0 space-y-1.5">
         {href ? (
@@ -99,10 +85,10 @@ export function AccountRenameLink({
             ref={destination}
             href={href}
             referrerPolicy="no-referrer"
-            aria-describedby={`${id}-identity ${id}-policy ${id}-confirmation`}
+            aria-describedby={`${identityId} ${id}-policy ${id}-confirmation`}
             className={cn(buttonVariants({ variant: 'outline' }), action)}
           >
-            {m.settings_account_rename_continue()}
+            {first ? m.settings_account_first_handle_continue() : m.settings_account_rename_continue()}
           </a>
         ) : null}
         {reload ? (
@@ -118,9 +104,9 @@ export function AccountRenameLink({
               keyboardReload.current = event.detail === 0;
               reload();
             }}
-            aria-label={`${m.settings_reload()}: ${m.settings_account_rename_heading()}`}
+            aria-label={href ? m.settings_account_rename_refresh() : `${m.settings_reload()}: ${heading}`}
           >
-            {m.settings_reload()}
+            {href ? m.settings_account_rename_refresh() : m.settings_reload()}
           </Button>
         ) : null}
       </div>

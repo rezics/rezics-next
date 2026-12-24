@@ -19,11 +19,9 @@ export type { NamesAdviceLoader } from '../work-names/advice';
 export function PeopleNamesEntry({
   reading,
   adviceLoader = loadNamesAdvice,
-  onReturnReveal,
 }: {
   reading: PeopleNamesReading;
   adviceLoader?: NamesAdviceLoader;
-  onReturnReveal?: ((token: string | undefined) => void) | undefined;
 }) {
   const { subject } = reading.public;
   // Supplied names do not depend on display preferences. PeopleFacts owns their profile disclosure boundary.
@@ -71,10 +69,7 @@ export function PeopleNamesEntry({
         focused.current = event.target;
       }}
     >
-      <PeopleNamesVisit
-        key={lifetime.generation}
-        {...{ names, reading, lifetime, adviceLoader, address, onReturnReveal }}
-      />
+      <PeopleNamesVisit key={lifetime.generation} {...{ names, reading, lifetime, adviceLoader, address }} />
     </div>
   );
 }

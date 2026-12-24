@@ -45,7 +45,7 @@ export function fixtureZone(deleted = false): OwnedZone {
 }
 
 /** Instance-local synthetic native responses. Nothing is installed in a shared fixture or response cache. */
-export function zonesFixture(scenario: Scenario = 'list') {
+export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZoneId) {
   let zones = scenario === 'empty' ? [] : [fixtureZone(['trash', 'expired'].includes(scenario))];
   if (scenario === 'expired') Object.assign(zones[0]!, deletionWindow(Date.now() - 31 * day));
   if (scenario === 'list') zones.push({ ...fixtureZone(), id: otherId, visibility: 'public' });
@@ -128,6 +128,7 @@ export function zonesFixture(scenario: Scenario = 'list') {
       };
       zone = {
         ...fixtureZone(),
+        id: createdId,
         labels: input.configuration.labels,
         navigation: input.configuration.pages.map(({ route }) => ({ route })),
         ...(input.configuration.primaryLanguage ? { primaryLanguage: input.configuration.primaryLanguage } : {}),

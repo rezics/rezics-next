@@ -5,10 +5,17 @@ choices. Closing them keeps the applied scope and reset link visible. The native
 and resets the cursor. Location matching preserves exact text, including an empty string, separately from
 an unassigned location. Private locations and their cursors stay out of Subject return links.
 
-A row distinguishes the holding ID and recorded labels before location, source, dates and notes. A two-line
-preview offers expansion when text overflows or cannot yet be measured. Resizing keeps a focused toggle
-available. Comparison uses the same readers and stays compact until the owner selects holdings or opens it.
-[Loan review](loans-reading.md) owns the direct review and return actions for an exact holding.
+Compare location and notes beside [current loan status](loans-reading.md) to distinguish holdings of
+the same edition. Short ID endings distinguish rows unless they collide on the current page. In that case
+show the full IDs. The editor and exact holding always show the full ID. A two-line preview offers expansion
+when text overflows or cannot yet be measured. Resizing keeps a focused toggle available. Comparison uses
+the same readers and stays compact until the owner selects holdings or opens it.
+
+Manage copy opens the exact holding. A same-tab push binds its history key to the admitted viewer in memory.
+Copies on that visit returns through history. A direct visit uses the plain inventory link. No private filter
+or cursor travels on the exact address. Returning to the inventory rereads the current private page and its
+loans. Focus restoration waits for the matching viewer and holding, and yields to user movement. Discard the
+unmounted inventory query immediately so a former revision cannot claim focus before readback.
 
 Decision: Keep admitted cursor history in the mounted routed CopiesCurrent visit; carry at most eight opaque predecessors, the current coordinate and one staged destination across a deliberate cursor move, and admit the destination only after its exact successful native read.
 
