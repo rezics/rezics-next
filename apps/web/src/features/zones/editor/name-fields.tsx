@@ -56,7 +56,7 @@ export function ZoneNameFields({
       </FieldDescription>
     ) : null;
   const fields = (
-    <fieldset disabled={disabled} className="min-w-0 space-y-4">
+    <fieldset disabled={disabled} className="@container/zone-names min-w-0 space-y-4">
       <legend id="zone-names-heading" className="mb-3 text-lg font-semibold">
         {m.zones_create_names({}, options)}
       </legend>
@@ -64,7 +64,7 @@ export function ZoneNameFields({
         {m.zones_create_names_help({}, options)}
       </p>
       {!primaryLanguage ? <p className="text-sm text-muted-foreground">{m.zone_name_legacy({}, options)}</p> : null}
-      <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]">
+      <div className="grid min-w-0 items-start gap-4 @min-[21rem]/zone-names:grid-cols-[minmax(9.75rem,1fr)_minmax(0,2fr)]">
         <Field data-invalid={!!descriptions?.['zone-primary-language']}>
           <FieldLabel htmlFor="zone-primary-language">{m.zone_name_language({}, options)}</FieldLabel>
           <SharedSelect.Select

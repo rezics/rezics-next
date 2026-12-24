@@ -11,48 +11,19 @@ export const staticZoneHomeFake = {
     root: { props: {} },
     content: [
       {
-        type: 'Heading',
-        props: {
-          id: 'zone-title',
-          level: 1,
-          text: {
-            en: 'Field Notes',
-            'zh-Hant': '田野筆記',
-            'zh-Hans': '田野札记',
-            ja: 'フィールドノート',
-            ko: '현장 노트',
-            de: 'Feldnotizen',
-            fr: 'Notes de terrain',
-            es: 'Notas de campo',
-          },
-        },
-      },
-      {
         type: 'Text',
         props: {
           id: 'zone-copy',
           text: {
-            en: 'A public page from the native Zone configuration.',
-            'zh-Hant': '原生區域頁面內容。',
-            'zh-Hans': '原生区域页面内容。',
-            ja: 'ネイティブなゾーンページです。',
-            ko: '네이티브 구역 페이지입니다.',
-            de: 'Eine native Zone-Seite.',
-            fr: 'Une page Zone native.',
-            es: 'Una página Zone nativa.',
+            en: 'What did the fox teach the little prince about friendship?',
+            'zh-Hant': '狐狸讓小王子明白了什麼是友情？',
+            'zh-Hans': '狐狸让小王子明白了什么是友情？',
+            ja: 'キツネは友情について王子さまに何を教えたでしょうか。',
+            ko: '여우는 어린 왕자에게 우정에 대해 무엇을 가르쳤나요?',
+            de: 'Was hat der Fuchs dem kleinen Prinzen über Freundschaft beigebracht?',
+            fr: 'Que dit le renard au petit prince sur l’amitié ?',
+            es: '¿Qué le enseñó el zorro al principito sobre la amistad?',
           },
-        },
-      },
-      {
-        type: 'LinkGrid',
-        props: {
-          id: 'featured-subject',
-          links: [
-            {
-              href: `/subjects/${subject.subject.id}/${slug(subject.subject.labels.en)}`,
-              label: subject.subject.labels,
-            },
-          ],
         },
       },
       {
@@ -72,6 +43,20 @@ export const staticZoneHomeFake = {
           types: ['schema:Book'],
           sort: 'name',
           limit: 12,
+        },
+      },
+      {
+        type: 'LinkGrid',
+        props: {
+          id: 'featured-subject',
+          links: [
+            {
+              href: `/subjects/${subject.subject.id}/${slug(subject.subject.labels.en)}`,
+              label: Object.fromEntries(
+                Object.entries(subject.subject.labels).map(([locale, value]) => [locale, value + ' · REZICS']),
+              ),
+            },
+          ],
         },
       },
     ],
@@ -139,14 +124,14 @@ export const staticZoneGuideFake = {
         props: {
           id: 'guide-copy',
           text: {
-            en: 'A second declared static page.',
-            'zh-Hant': '另一個已設定的靜態頁面。',
-            'zh-Hans': '另一个已配置的静态页面。',
-            ja: 'もう一つの静的ページです。',
-            ko: '또 다른 정적 페이지입니다.',
-            de: 'Eine weitere statische Seite.',
-            fr: 'Une autre page statique.',
-            es: 'Otra página estática.',
+            en: 'Choose a passage about the fox. Then reread it with the rose in mind. What changes?',
+            'zh-Hant': '挑一段寫狐狸的文字，再想著那朵玫瑰重讀一遍。你有什麼新發現？',
+            'zh-Hans': '挑一段写狐狸的文字，再想着那朵玫瑰重读一遍。你有什么新发现？',
+            ja: 'キツネが出てくる場面を選び、バラのことを考えながらもう一度読んでみましょう。何か変わりましたか。',
+            ko: '여우가 나오는 장면을 골라 장미를 생각하며 다시 읽어 보세요. 무엇이 달라졌나요?',
+            de: 'Wähle eine Stelle über den Fuchs. Lies sie noch einmal und denk dabei an die Rose. Was ändert sich?',
+            fr: 'Choisissez un passage sur le renard. Relisez-le en pensant à la rose. Qu’est-ce qui change ?',
+            es: 'Elige un pasaje sobre el zorro. Vuelve a leerlo pensando en la rosa. ¿Qué cambia?',
           },
         },
       },

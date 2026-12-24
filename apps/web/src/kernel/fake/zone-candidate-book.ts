@@ -61,7 +61,7 @@ async function answer(request: Request, zoneId: string): Promise<KernelRecording
       message: 'The requested page was not found.',
     });
   }
-  const result = readBookCandidatePage(zoneId, target);
+  const result = readBookCandidatePage(zoneId, target, new URL(request.url).searchParams.get('cursor'));
   return result.kind === 'decline' ? undefined : recording(result);
 }
 

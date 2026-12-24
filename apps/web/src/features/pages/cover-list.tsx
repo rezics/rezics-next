@@ -248,6 +248,7 @@ export function CoverList({
   label,
   itemVisit,
   preview = false,
+  fixedDensity = false,
   listPresentationFor,
   memberFacts,
   openExactEditions = false,
@@ -265,6 +266,7 @@ export function CoverList({
     item: Item,
   ) => { link?: RowValue['link']; holder?: string; details?: ReactNode; href?: string } | undefined;
   preview?: boolean;
+  fixedDensity?: boolean;
   /** Optional adapter for a presentation already resolved from the current released Type hierarchy. */
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
   /** Already supplied current-page facts by member ID. No fact producer or per-member read is implied. */
@@ -486,7 +488,9 @@ export function CoverList({
   }
   return (
     <div data-layout="cover-grid" role="list" aria-label={label}>
-      <CoverGrid ratio={ratio}>{cards}</CoverGrid>
+      <CoverGrid ratio={ratio} fixedDensity={fixedDensity}>
+        {cards}
+      </CoverGrid>
     </div>
   );
 }

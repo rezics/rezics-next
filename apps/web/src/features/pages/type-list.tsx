@@ -32,6 +32,7 @@ function typeListLabel(hit: NativeTypeListPage['subjects'][number], locale: stri
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
   full?: string;
+  wrapPreview?: boolean;
   cursor?: string;
   listHref?: (node: string, cursor?: string) => string | undefined;
   memberHref?: (subject: { id: string; label: string }) => string;
@@ -49,7 +50,7 @@ export function TypeList({
   ...props
 }: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
-  const { target, full, cursor, listHref, memberHref } = useContext(TypeListContext);
+  const { target, full, cursor, listHref, memberHref, wrapPreview } = useContext(TypeListContext);
   const zoneGeoCluster = useContext(ZoneGeoClusterContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
@@ -191,7 +192,8 @@ export function TypeList({
           items={items}
           value={value}
           label={title.text}
-          preview={!isFull}
+          preview={!isFull && !wrapPreview && props.paged !== true}
+          fixedDensity={!!wrapPreview}
           nextHref={next}
           nextLabel={m.library_next_page({}, options)}
           mapSourceKey={
@@ -326,7 +328,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
           items={items}
           value={value}
           label={title.text}
-          preview={!full}
+          preview={!full && props.paged !== true}
           nextHref={next}
           mapSourceKey={
             props.geo === undefined ? undefined : JSON.stringify([id, destinations, section?.ok && section.read])
@@ -337,7 +339,10 @@ export function ZoneTypeList(props: Record<string, unknown>) {
   );
 }
 
-type TypeListResultProps = Pick<ComponentProps<typeof CoverList>, 'items' | 'label' | 'preview' | 'itemVisit'> & {
+type TypeListResultProps = Pick<
+  ComponentProps<typeof CoverList>,
+  'items' | 'label' | 'preview' | 'fixedDensity' | 'itemVisit'
+> & {
   value: OverviewValue;
   page: NativeTypeListPage;
   nextHref: string | undefined;

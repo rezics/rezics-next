@@ -9,12 +9,14 @@ const buttonClass = 'ui-control min-w-0';
 /** Read the supplied destination without hydrating or deriving any additional facts. */
 export function ReceivedCollectionDetails({
   row,
+  countStale = false,
   href,
   canChoose,
   onChoose,
   onClose,
 }: {
   row: ChooserCollectionRow;
+  countStale?: boolean;
   href: string;
   canChoose: boolean;
   onChoose: () => void;
@@ -101,7 +103,7 @@ export function ReceivedCollectionDetails({
         <div>
           <dt className="text-muted-foreground">{m.library_destination_members()}</dt>
           <dd>
-            {row.memberCount === undefined ? (
+            {countStale || row.memberCount === undefined ? (
               m.discovery_count_unavailable()
             ) : (
               <>

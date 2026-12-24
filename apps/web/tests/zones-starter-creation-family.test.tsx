@@ -236,13 +236,13 @@ test('independent visits associate only their own localized starter label/help a
     expect(document.activeElement).toBe(b.control);
     expect(b.control.getAttribute('aria-invalid')).toBe('true');
     expect(a.control.getAttribute('aria-invalid')).toBe('false');
-    const preview = within(first.host).getByText(m.rwzonestart_guide()).closest('[aria-live="polite"]')!;
-    expect(preview.getAttribute('aria-atomic')).toBe('true');
     await choose(first.host);
+    const preview = within(first.host).getByText(m.rw_curation_starter_pages()).closest('[aria-live="polite"]')!;
+    expect(preview.getAttribute('aria-atomic')).toBe('true');
     expect([...preview.querySelectorAll('li')].map((page) => page.textContent)).toEqual([
-      m.zone_home(),
-      `${m.subject_editions()}/editions`,
-      `${m.subject_works()}/works`,
+      m.zone_home() + m.zones_create_book_home(),
+      `${m.subject_editions()}/editions` + m.zones_create_book_editions(),
+      `${m.subject_works()}/works` + m.zones_create_book_works(),
     ]);
     expect(preview.querySelector('a')).toBeNull();
     expect(first.host.textContent!.indexOf('/editions')).toBeLessThan(

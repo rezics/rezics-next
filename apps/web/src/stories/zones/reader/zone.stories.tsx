@@ -69,7 +69,7 @@ function mountedBooks(canvasElement: HTMLElement) {
   const member = within(list).getByRole('link', {
     name: `${staticSubject.subject.labels[getLocale()]} — ${m.catalogue_context_new_tab()}`,
   });
-  const more = books.getByRole('link', { name: m.library_more() });
+  const more = books.getByRole('link', { name: m.library_next_page() });
   return { region, member, more };
 }
 
@@ -87,7 +87,7 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   const guide = destinations.queryByRole('link', { name: 'Guide' });
   if (guide) expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
   else await expect(await destinations.findByRole('button', { name: m.zone_navigation() })).toBeVisible();
-  const globalSubject = await view.findByRole('link', { name: staticSubject.subject.labels[getLocale()] });
+  const globalSubject = await view.findByRole('link', { name: staticSubject.subject.labels[getLocale()] + ' · REZICS' });
   expect(globalSubject).toHaveAttribute(
     'href',
     `/${getLocale()}/subjects/${subject}/${slug(staticSubject.subject.labels.en)}`,

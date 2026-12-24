@@ -181,7 +181,13 @@ Use the [native proof](../services/kernel/src/zones/README.md) for the selected 
 population displays zero. Omit missing, partial, stale or withheld observations, including an ordinary
 page of results without aggregate evidence. Never start a scan or add counts from other lists.
 
-The Books starter counts distinct works on Home and Works and counts editions on Editions. The Home count
+The Books starter shows six works in title order on Home. The matching Section and TypeList share
+one linked heading. The full Works and Editions pages wrap each native window of twelve entries,
+with a continuation only when the source supplies it. Opening a title carries the exact page, selection
+and row for the return. An ordinary shell focus on main yields to that row. A reader who has already
+moved to a different control keeps focus there.
+
+The starter counts distinct works on Home and Works and counts editions on Editions. The Home count
 opens the paged Works route when its section, type, stored filter and order match the disclosed destination.
 Preserve that list's selected filters and start at the beginning. Without a confirmed matching route, link to
 the list's own heading on its first page. The destination checks current access again. The statistic does
@@ -277,7 +283,8 @@ When opening the editor from a later Active page, keep its opaque cursor in `lis
 to that page under fresh owner admission. Reader and saved preview links omit the private list position.
 
 Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
-in order. Pair each bundled path with a localized description of the page. These labels are only for choosing a starter. These paths are an outline. Opening saved pages still requires a confirmed creation
+in order. Pair each bundled path with a localized label. Books also explains which works and versions
+each page shows. These labels describe the starting outline. Opening saved pages requires a confirmed creation
 and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
 owned layout keeps its source revision and starts with empty names, without a starter choice.
 
@@ -309,8 +316,10 @@ read key and filter, separately from Zone-wide filters. A shared read can supply
 Returning selects the block by ID in the current page or restores the originating control. Draft content,
 editor selection and preview responses stay out of the reader link.
 
-The linked saved page title opens the reader in a new tab. Inline static preview renders the saved
-content and appearance inside the editor. The reader owns Zone navigation, actions and search scope.
+The linked saved page title opens the reader in a new tab. An inline preview renders the saved content,
+including admitted source windows, and its appearance inside the editor. The editor keeps its own
+navigation and search scope. Show saved filters by localized name and identifier alongside mounted
+Collections. Keep other available filters in the expandable list until the new version is saved.
 When a preview reveals a different revision, withhold the outdated destination and offer a fresh read.
 A static subpage ends with a return to the named Zone only when its navigation discloses Home.
 
