@@ -186,6 +186,19 @@ test('imported request and exact reviewed transfer survive Stay; Leave discards 
   await page.choose('Leave');
   expect(restoreTransferAttempt()).toBeNull();
 });
+test('an invalid replacement clears the local acceptance and leaves the saved request intact', async () => {
+  const page = await setup(source);
+  await page.importText('acceptance', 'valid-reference');
+  expect(page.input('acceptance').value).toBe('valid-reference');
+  await page.importText('acceptance', 'invalid reference');
+  expect(page.input('acceptance').value).toBe('');
+  expect(page.input('confirm').disabled).toBe(true);
+  expect(page.host.querySelector('#transfer-file-feedback')?.textContent).toBe(
+    m.auth_transfer_handoff_invalid_acceptance(),
+  );
+  expect(restoreTransferAttempt()).toEqual(source);
+});
+
 for (const stage of ['relation', 'approval'])
   test(`acceptance and unresolved ${stage} survive Stay; Leave preserves recovery and retires later stages`, async () => {
     const page = await setup(source);
@@ -204,6 +217,7 @@ for (const stage of ['relation', 'approval'])
           }),
         ),
       );
+      expect(document.activeElement).toBe(page.input('confirm'));
       await flush(() => page.input('confirm').click());
       await page.submit('confirm');
       await flush(() =>

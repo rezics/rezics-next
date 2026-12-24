@@ -249,12 +249,15 @@ function fileHelp(host: HTMLElement, kind: 'request' | 'acceptance') {
   expect(visible(help)).toBe(true);
   expect(help.parentElement).toBe(file.parentElement);
   expect(help.textContent).toContain(m.auth_transfer_handoff_file_help());
-  expect(help.textContent).toContain(m.auth_transfer_guide_file_formats());
+  const request = m.auth_transfer_handoff_request_format();
+  const acceptance = m.auth_transfer_handoff_acceptance_format();
+  expect(help.textContent).toContain(kind === 'request' ? request : acceptance);
+  expect(help.textContent).not.toContain(kind === 'request' ? acceptance : request);
 }
 function identities(host: HTMLElement, attempt = source) {
   for (const [label, identity] of [
     [m.auth_transfer_handoff_subject(), attempt.request.previous.subjectAccountId],
-    [m.auth_transfer_source(), attempt.request.previous.operatorAccountId],
+    [m.auth_transfer_handoff_request_operator(), attempt.request.previous.operatorAccountId],
     [m.auth_transfer_handoff_destination(), attempt.request.operatorAccountId],
   ]) {
     const value = [...host.querySelectorAll('dd')].find(
@@ -330,6 +333,8 @@ test('destination review keeps all three identities, responsibility and acceptan
   const host = await mount(destinationSession, destination);
   identities(host, destination);
   before(text(host, m.auth_transfer_imported_request_provenance()), button(host, m.auth_transfer_accept()));
+  before(text(host, m.auth_transfer_handoff_return_response()), host.querySelector('#transfer-confirm')!);
+  expect(host.querySelector('#transfer-confirm')?.getAttribute('aria-describedby')).toBe('transfer-return-response');
   expect(host.querySelector('label[for="transfer-confirm"]')?.textContent).toContain(
     m.auth_transfer_confirm_destination(),
   );
@@ -370,12 +375,14 @@ test('uncertain restored execution retains warning, immutable file and fresh con
   expect(calls).toEqual(['/session', OPERATOR_TRANSFER_PAGE_PATH]);
   await reviewRecovery(host, m.auth_transfer_recovery_source_unknown());
   identities(host, attempt);
-  text(host, m.auth_transfer_reconfirm());
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_transfer_uncertain());
+  expect(host.textContent).not.toContain(m.auth_transfer_reconfirm());
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_transfer_recovery_source_unknown());
   expect(visible(host.querySelector('[role="alert"]')!)).toBe(true);
   expect(document.activeElement?.getAttribute('aria-live')).toBe('polite');
   text(host, m.auth_transfer_handoff_preserved());
-  expect((host.querySelector('#transfer-acceptance-file') as HTMLInputElement).disabled).toBe(true);
+  expect(host.querySelector('#transfer-acceptance-file')).toBeNull();
+  expect(host.querySelector<HTMLTextAreaElement>('#transfer-acceptance')?.readOnly).toBe(true);
+  expect(host.textContent).not.toContain(m.auth_transfer_handoff_manual_acceptance());
   expect((host.querySelector('#transfer-confirm') as HTMLInputElement).checked).toBe(false);
   const retry = button(host, m.auth_transfer_recovery_retry_exact());
   expect(retry.disabled).toBe(true);
@@ -641,7 +648,7 @@ for (const attempt of [
       const confirm = host.querySelector<HTMLInputElement>('#transfer-confirm');
       expect(confirm?.checked ?? false).toBe(false);
       if (attempt.phase === 'accepted') text(host, m.auth_transfer_accepted());
-      if (attempt.phase === 'execute') expect(host.textContent).toContain(m.auth_transfer_uncertain());
+      if (attempt.phase === 'execute') expect(host.textContent).toContain(m.auth_transfer_recovery_source_unknown());
       if (attempt.phase === 'readback') {
         text(host, m.auth_transfer_recovery_readback_changed());
         expect(host.textContent).not.toContain(m.auth_transfer_observed());

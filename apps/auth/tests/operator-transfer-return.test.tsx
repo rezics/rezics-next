@@ -112,8 +112,8 @@ test('an earlier unknown survives later acknowledgement and dismissal never rele
   await page.resolve(2, reply({ kind: 'readiness' }));
   await page.resolve(3, matching());
   const summary = page.host.querySelector('section[aria-labelledby="transfer-return-heading"]')!;
-  expect(summary.textContent).toContain(m.auth_transfer_recovery_source_unknown());
-  expect(summary.textContent).toContain(m.auth_transfer_recovery_acknowledged());
+  expect(summary.textContent).toContain(m.auth_transfer_return_unknown());
+  expect(summary.textContent).toContain(m.auth_transfer_return_acknowledged());
   await page.choose(m.auth_transfer_return_dismiss());
   expect(page.host.querySelector('#transfer-return-heading')).toBeNull();
   expect(document.activeElement).toBe(page.host.querySelector('#transfer-notice'));
@@ -138,7 +138,7 @@ test('late relation completion cannot cross a return generation or overwrite rep
   privateHidden(page.host);
   expect(restoreTransferAttempt()).toEqual(replacement);
   expect(page.host.textContent).not.toContain(m.auth_transfer_recovery_observed());
-  expect(page.host.textContent).toContain(m.auth_transfer_recovery_acknowledged());
+  expect(page.host.textContent).toContain(m.auth_transfer_return_acknowledged());
   expect(page.calls.some(({ path }) => path.startsWith('/account-operations/'))).toBe(false);
 });
 
@@ -152,7 +152,7 @@ test('known acknowledgement survives missing, invalid and replacement descriptor
     await settle(show);
     if (page.calls[before]) await page.resolve(before, reply({ kind: 'readiness' }));
     privateHidden(page.host);
-    expect(page.host.textContent).toContain(m.auth_transfer_recovery_acknowledged());
+    expect(page.host.textContent).toContain(m.auth_transfer_return_acknowledged());
     expect(window.sessionStorage.getItem('rezics.operator-transfer.attempt')).toBe(storage);
   }
   expect(page.calls.some(({ path }) => path.startsWith('/account-operations/'))).toBe(false);
@@ -185,7 +185,7 @@ test('retirement invalidates an imported file before caching and a missing unkno
   await page.resolve(3, reply({ kind: 'readiness' }));
   expect(page.host.querySelector('#transfer-subject')).toBeNull();
   expect(page.host.querySelector('#transfer-request-file')).toBeNull();
-  expect(page.host.textContent).toContain(m.auth_transfer_recovery_source_unknown());
+  expect(page.host.textContent).toContain(m.auth_transfer_return_unknown());
 });
 
 test('a released source reply after retirement cannot publish acknowledgement, read private state or replay execution', async () => {
@@ -240,8 +240,8 @@ test('a valid replacement unknown descriptor cannot downgrade an already known a
   await page.resolve(1, reply({ kind: 'readiness' }));
   await page.resolve(2, matching());
   const summary = page.host.querySelector('section[aria-labelledby="transfer-return-heading"]')!;
-  expect(summary.textContent).toContain(m.auth_transfer_recovery_acknowledged());
-  expect(summary.textContent).toContain(m.auth_transfer_recovery_source_unknown());
+  expect(summary.textContent).toContain(m.auth_transfer_return_acknowledged());
+  expect(summary.textContent).toContain(m.auth_transfer_return_unknown());
   expect(restoreTransferAttempt()).toEqual(replacement);
   expect(page.calls.some(({ path }) => path.startsWith('/account-operations/'))).toBe(false);
 });

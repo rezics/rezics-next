@@ -1,3 +1,4 @@
+import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { OperatorTransferPage } from '../../../routes/operators.transfer';
 import { AuthShell } from '../../../frame';
@@ -21,7 +22,7 @@ const session = {
   kind: 'ready' as const,
   accountId: 'story-human',
   clientId: OPERATOR_MANAGEMENT_PROFILE.client_id,
-  scopes: ['account:manage'],
+  scopes: [...OPERATOR_MANAGEMENT_PROFILE.scope],
 };
 const source: TransferAttempt = {
   accountId: session.accountId,
@@ -30,12 +31,12 @@ const source: TransferAttempt = {
   request: {
     version: 1,
     previous: {
-      operatorAccountId: 'current-operator',
+      operatorAccountId: '00000000-0000-7000-8000-000000000002',
       subjectAccountId: '00000000-0000-7000-8000-000000000001',
-      reservationId: 'current-reservation',
+      reservationId: '00000000-0000-7000-8000-000000000003',
     },
     expectedVersion: '12',
-    operatorAccountId: 'destination-operator',
+    operatorAccountId: '00000000-0000-7000-8000-000000000004',
     sourceOperationKey: 'original-source-key',
   },
 };
@@ -47,40 +48,57 @@ function Fixture({
 }: {
   children: ReactNode;
   attempt?: TransferAttempt;
-  mode?: 'ready' | 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'refused';
+  mode?: 'ready' | 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'refused' | 'proof' | 'signed-out';
 }) {
   const [fixtureReady, setFixtureReady] = useState(false);
   useLayoutEffect(() => {
+    const release = preparePrivateAuthStoryRequest('/operators/transfer');
     const saved = sessionStorage.getItem('rezics.operator-transfer.attempt');
     const original = globalThis.fetch;
     sessionStorage.removeItem('rezics.operator-transfer.attempt');
     if (attempt) storeTransferAttempt(structuredClone(attempt));
-    let transferred = false;
+    let transferred: Pick<TransferAttempt['request'], 'previous' | 'operatorAccountId'> | undefined;
     globalThis.fetch = (async (input, init) => {
       const path = String(input);
-      if (path === '/session')
-        return Response.json({ account_id: session.accountId, client_id: session.clientId, scope: session.scopes });
+      if (path === '/session' || path === window.location.origin + '/session')
+        return Response.json({
+          account_id: attempt?.accountId ?? session.accountId,
+          client_id: session.clientId,
+          scope: session.scopes,
+        });
       if (path === OPERATOR_TRANSFER_PAGE_PATH) {
         const input = JSON.parse(String(init?.body));
+        if (input.kind === 'readiness' && (mode === 'proof' || mode === 'signed-out'))
+          return Response.json({
+            viewer:
+              mode === 'proof'
+                ? { kind: 'authentication-required', continuation: 'operator-transfer' }
+                : { kind: 'signed-out' },
+            review: { kind: 'unavailable' },
+          });
         if (input.kind === 'readiness')
           return Response.json({
             viewer: { kind: mode === 'refused' ? 'refused' : 'ready' },
-            review: { kind: 'readiness' },
+            review: { kind: mode === 'refused' ? 'refused' : 'readiness' },
           });
         if (mode === 'unavailable') return new Response(null, { status: 503 });
         if (input.kind === 'source') {
           if (mode === 'denied') return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'refused' } });
           if (mode === 'conflict') return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'changed' } });
+          const request = transferred ?? attempt?.request ?? source.request;
           const relation = transferred
             ? {
                 previous: {
-                  ...source.request.previous,
-                  operatorAccountId: source.request.operatorAccountId,
-                  reservationId: 'new-reservation',
+                  ...request.previous,
+                  operatorAccountId: request.operatorAccountId,
+                  reservationId: '00000000-0000-7000-8000-000000000005',
                 },
                 expectedVersion: '13',
               }
-            : { previous: source.request.previous, expectedVersion: source.request.expectedVersion };
+            : {
+                previous: { ...request.previous, subjectAccountId: input.subjectAccountId },
+                expectedVersion: attempt?.request.expectedVersion ?? source.request.expectedVersion,
+              };
           return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'source', relation, action: 'allowed' } });
         }
         if (input.kind === 'destination') {
@@ -112,14 +130,16 @@ function Fixture({
       if (path === '/account-operations/execute') {
         if (mode === 'uncertain') throw new TypeError('Story: response lost');
         if (mode === 'ready') {
-          transferred = true;
-          return Response.json({ accountId: source.request.previous.subjectAccountId });
+          const { operation } = JSON.parse(String(init?.body));
+          transferred = operation;
+          return Response.json({ accountId: operation.previous.subjectAccountId });
         }
       }
-      return original(input, init);
+      throw new Error('Unexpected transfer story request');
     }) as typeof fetch;
     setFixtureReady(true);
     return () => {
+      release();
       globalThis.fetch = original;
       if (saved === null) sessionStorage.removeItem('rezics.operator-transfer.attempt');
       else sessionStorage.setItem('rezics.operator-transfer.attempt', saved);
@@ -129,10 +149,10 @@ function Fixture({
 }
 const page = (
   attempt?: TransferAttempt,
-  mode?: 'ready' | 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'refused',
+  mode?: 'ready' | 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'refused' | 'proof' | 'signed-out',
 ) => (
   <Fixture {...(attempt ? { attempt } : {})} {...(mode ? { mode } : {})}>
-    <OperatorTransferPage initial={session} />
+    <OperatorTransferPage initial={attempt ? { ...session, accountId: attempt.accountId } : session} />
   </Fixture>
 );
 async function submit(canvas: HTMLElement) {
@@ -149,6 +169,7 @@ async function hierarchy(canvas: HTMLElement, selector: string) {
   const guide = summary?.parentElement as HTMLDetailsElement | undefined;
   if (!guide || guide.open || !(action.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING))
     throw new Error('The participant entry must precede the closed handoff guide.');
+  const priorFocus = document.activeElement;
   const controls = [...canvas.querySelectorAll('input, textarea, button, a, summary')];
   for (let repeat = 0; repeat < 3; repeat++) {
     summary!.focus();
@@ -165,6 +186,9 @@ async function hierarchy(canvas: HTMLElement, selector: string) {
     )
       throw new Error('Opening the guide must preserve the participant controls.');
   }
+  if (priorFocus instanceof HTMLElement && priorFocus !== document.body) priorFocus.focus();
+  else summary!.blur();
+  window.scrollTo(0, 0);
   for (const file of canvas.querySelectorAll('input[type="file"]')) {
     for (const id of file.getAttribute('aria-describedby')!.split(' ')) {
       const target = canvas.querySelectorAll(`[id="${id}"]`);
@@ -188,6 +212,11 @@ export const DestinationReview = {
   render: () => page({ ...source, side: 'destination' }, 'ready'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => hierarchy(canvasElement, '#transfer-confirm'),
 };
+async function reviewSaved(canvas: HTMLElement) {
+  const review = await waitFor(() => button(canvas, m.auth_transfer_recovery_review()));
+  await waitFor(() => !review.disabled);
+  review.click();
+}
 export const UncertainRestore = {
   render: () =>
     page({ ...source, phase: 'execute', acceptance: 'opaque-acceptance', reference: 'original-approval' }, 'ready'),
@@ -195,10 +224,7 @@ export const UncertainRestore = {
     await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_recovery_source_unknown()));
     if (canvasElement.textContent?.includes(source.request.previous.subjectAccountId))
       throw new Error('A restored operation must stay private until current advice is reviewed.');
-    const review = [...canvasElement.querySelectorAll('button')].find(
-      (entry) => entry.textContent?.trim() === m.auth_transfer_recovery_review(),
-    );
-    review?.click();
+    await reviewSaved(canvasElement);
     await hierarchy(canvasElement, '#transfer-confirm');
     if (!canvasElement.textContent?.includes(m.auth_transfer_recovery_source_unknown()))
       throw new Error('Reviewing current state must keep the unknown source outcome visible.');
@@ -212,10 +238,7 @@ export const AcknowledgedReadbackRecovery = {
     ),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_recovery_acknowledged()));
-    const review = [...canvasElement.querySelectorAll('button')].find(
-      (entry) => entry.textContent?.trim() === m.auth_transfer_recovery_review(),
-    );
-    review?.click();
+    await reviewSaved(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_recovery_unavailable()));
   },
 };
@@ -236,31 +259,22 @@ export const RetiredAuthority = {
   },
 };
 export const LongIdentifiers = {
-  render: () =>
-    page(
-      {
-        ...source,
-        request: {
-          ...source.request,
-          previous: {
-            ...source.request.previous,
-            subjectAccountId: 'subject-' + 'a'.repeat(120),
-            operatorAccountId: 'source-' + 'b'.repeat(120),
-          },
-          operatorAccountId: 'destination-' + 'c'.repeat(116),
-        },
-      },
-      'ready',
-    ),
+  // Native relation IDs are UUIDs. Only the saved actor can span 128 characters.
+  render: () => page({ ...source, accountId: 'actor-' + 'a'.repeat(122) }, 'ready'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => hierarchy(canvasElement, '#transfer-confirm'),
 };
 export const DestinationAccepted = {
-  render: () => page({ ...source, side: 'destination', phase: 'accepted', reference: 'opaque-destination-acceptance' }),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await reviewSaved(canvasElement);
+    await waitFor(() => button(canvasElement, m.auth_transfer_handoff_download_acceptance()));
+  },
+  render: () =>
+    page({ ...source, side: 'destination', phase: 'accepted', reference: 'opaque-destination-acceptance' }, 'ready'),
 };
 export const SameAccountReconfirmation = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => hierarchy(canvasElement, '#transfer-email'),
   render: () => (
-    <Fixture attempt={source}>
+    <Fixture attempt={source} mode="proof">
       <OperatorTransferPage initial={{ kind: 'ready', accountId: session.accountId, clientId: 'login', scopes: [] }} />
     </Fixture>
   ),
@@ -287,12 +301,12 @@ export const LostResponse = {
   render: () => page({ ...source, acceptance: 'opaque-acceptance' }, 'uncertain'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_uncertain()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_recovery_source_unknown()));
   },
 };
 export const SignedOut = {
   render: () => (
-    <Fixture>
+    <Fixture mode="signed-out">
       <OperatorTransferPage initial={{ kind: 'signed-out' }} />
     </Fixture>
   ),
