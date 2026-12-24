@@ -114,6 +114,8 @@ function studio(scenario: Scenario): View {
         kind: 'login',
         title: mailbox.title,
         username: 'client-deliveries-and-production@studio.example.invalid',
+        url: 'https://mail.example.invalid/sign-in',
+        secret: 'fictional-deliveries',
       }),
       revision(14, id(20), { kind: 'login', title: mailbox.title, url: 'https://accounts.example.invalid' }),
     );
