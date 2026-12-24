@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { AuthButton as Button } from './button';
+import { AuthButton as Button, authLinkClass } from './button';
 import { ErrorAlert } from './alert';
 import { AuthPage } from './frame';
-import { AuthActions, AuthHelp, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
+import { AuthActions, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
 import { m } from './paraglide/messages.js';
 import { signInTarget } from './sign-in';
 import type { RegistrationPage } from './registration-page';
@@ -47,7 +47,7 @@ export function SignupReturnView({
           <h2
             ref={heading}
             tabIndex={-1}
-            className="max-w-prose text-base font-medium tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="max-w-prose text-base font-medium tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-4"
           >
             {title}
           </h2>
@@ -67,42 +67,39 @@ export function SignupReturnView({
             </AuthNotice>
           ) : null}
           {summary ? (
-            <AuthNotice className={summary.kind === 'created' ? 'max-w-prose' : 'max-w-prose'} role="status">
+            <AuthNotice className="max-w-prose" role="status">
               {summary.kind === 'created' ? m.auth_signup_return_created_body() : m.auth_signup_return_unknown_body()}
             </AuthNotice>
           ) : null}
-          {!checking ? (
-            unavailable ? (
-              <AuthActions>
-                <Button type="button" onClick={retry}>
-                  {m.auth_signup_return_retry_read()}
-                </Button>
-              </AuthActions>
-            ) : (
-              <>
-                {currentSession ? (
-                  <AuthHelp aria-label={m.auth_signup_continue()}>
-                    <a href={signInTarget(query, window.location.origin)}>{m.auth_signup_return_continue_current()}</a>
-                  </AuthHelp>
-                ) : null}
-                {currentSession || (page.kind === 'registration' && page.actions.register) ? (
-                  <AuthActions>
-                    <Button type="button" onClick={acknowledge}>
-                      {m.auth_signup_return_acknowledge()}
-                    </Button>
-                  </AuthActions>
-                ) : null}
-              </>
-            )
+          {!checking && unavailable ? (
+            <AuthActions>
+              <Button onClick={retry}>{m.auth_signup_return_retry_read()}</Button>
+            </AuthActions>
           ) : null}
-          <AuthHelp aria-label={m.auth_signup_sign_in()}>
-            <a href={`/login${query}`} onClick={follow}>
+          <nav aria-label={m.auth_signup_sign_in()} className="grid gap-2 sm:flex sm:flex-wrap">
+            {!checking && !unavailable && currentSession ? (
+              <a className={authLinkClass('default')} href={signInTarget(query, window.location.origin)}>
+                {m.auth_signup_return_continue_current()}
+              </a>
+            ) : null}
+            <a
+              className={authLinkClass(currentSession || unavailable || checking ? 'outline' : 'default')}
+              href={`/login${query}`}
+              onClick={follow}
+            >
               {m.auth_signup_sign_in()}
             </a>
-            <a href={`/recovery${query}`} onClick={follow}>
+            <a className={authLinkClass('outline')} href={`/recovery${query}`} onClick={follow}>
               {m.auth_signup_recovery()}
             </a>
-          </AuthHelp>
+          </nav>
+          {!checking && !unavailable && (currentSession || (page.kind === 'registration' && page.actions.register)) ? (
+            <div className="border-t pt-3">
+              <Button variant="ghost" className="w-full sm:w-auto" onClick={acknowledge}>
+                {currentSession ? m.auth_signup_return_acknowledge() : m.auth_signup_return_restart()}
+              </Button>
+            </div>
+          ) : null}
         </AuthTaskSection>
       </AuthTask>
     </AuthPage>

@@ -536,7 +536,7 @@ function SignupActivePageState({
         <AuthTask>
           <AuthTaskSection>
             {phase.kind === 'uncertain' ? (
-              <SignupUncertainty phase={phase} query={journey.query} follow={follow} unavailable />
+              <SignupUncertainty phase={phase} unavailable />
             ) : phase.kind === 'dispatched' ? (
               <ErrorAlert className="max-w-prose">
                 <p role="status">{m.auth_signup_creating()}</p>
@@ -555,9 +555,7 @@ function SignupActivePageState({
                 {m.auth_signup_retry()}
               </Button>
             </AuthActions>
-            {phase.kind !== 'uncertain' && phase.kind !== 'dispatched' ? (
-              <SignupAuthLinks query={journey.query} follow={follow} />
-            ) : null}
+            {phase.kind !== 'dispatched' ? <SignupAuthLinks query={journey.query} follow={follow} /> : null}
           </AuthTaskSection>
         </AuthTask>
       </AuthPage>
@@ -662,24 +660,18 @@ function SignupRefusal({
 
 function SignupUncertainty({
   phase,
-  query,
-  follow,
   unavailable = false,
-  onRetry,
-  retryDisabled = false,
 }: {
   phase: Extract<SignupAttemptPhase, { kind: 'uncertain' }>;
-  query: string;
-  follow: (event: MouseEvent<HTMLAnchorElement>) => void;
   unavailable?: boolean;
-  onRetry?: () => void;
-  retryDisabled?: boolean;
 }) {
   return (
-    <div id={uncertainPanelId} className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
-      <ErrorAlert tabIndex={-1} className="max-w-prose">
-        <h2 className="text-lg font-semibold tracking-tight">{m.auth_signup_uncertain_title()}</h2>
-        <p className="max-w-prose">{m.auth_signup_uncertain_body()}</p>
+    <div id={uncertainPanelId} tabIndex={-1} className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
+      <div role="alert" className="grid gap-2">
+        <h2>{m.auth_signup_uncertain_title()}</h2>
+        <p className="text-sm leading-relaxed">{m.auth_signup_uncertain_body()}</p>
+      </div>
+      <AuthNotice>
         <dl className="grid min-w-0 gap-3 [&_dt]:text-sm [&_dd]:min-w-0 [&_dd]:font-medium [&_dd]:[overflow-wrap:anywhere]">
           <div>
             <dt>{m.auth_signup_handle()}</dt>
@@ -690,23 +682,15 @@ function SignupUncertainty({
             <dd>{phase.attempt.email}</dd>
           </div>
         </dl>
-        {phase.verificationFailed ? (
-          <p>{m.auth_signup_retry_verification_failed()}</p>
-        ) : phase.failure.kind === 'conflict' || phase.failure.kind === 'handle-unavailable' ? (
-          <p>{m.auth_signup_retry_refused()}</p>
-        ) : (
-          <p>{phase.failure.message}</p>
-        )}
-        {unavailable ? <p>{m.auth_signup_page_unavailable()}</p> : null}
-        {onRetry ? (
-          <AuthActions>
-            <Button type="button" disabled={retryDisabled} onClick={onRetry}>
-              {m.auth_signup_retry_original()}
-            </Button>
-          </AuthActions>
-        ) : null}
-      </ErrorAlert>
-      <SignupAuthLinks query={query} follow={follow} />
+      </AuthNotice>
+      {phase.verificationFailed ? (
+        <p>{m.auth_signup_retry_verification_failed()}</p>
+      ) : phase.failure.kind === 'conflict' || phase.failure.kind === 'handle-unavailable' ? (
+        <p>{m.auth_signup_retry_refused()}</p>
+      ) : phase.failure.kind !== 'uncertain' ? (
+        <p>{phase.failure.message}</p>
+      ) : null}
+      {unavailable ? <p>{m.auth_signup_page_unavailable()}</p> : null}
     </div>
   );
 }
@@ -983,15 +967,9 @@ function SignupForm({
           <div
             ref={alert}
             tabIndex={-1}
-            className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-4"
           >
-            <SignupUncertainty
-              phase={phase}
-              query={query}
-              follow={follow}
-              onRetry={() => void sendAttempt(true)}
-              retryDisabled={retryWait}
-            />
+            <SignupUncertainty phase={phase} />
           </div>
         ) : null}
         <section aria-label={m.auth_signup_turnstile_required()} className="grid min-w-0 gap-3">
@@ -1048,6 +1026,12 @@ function SignupForm({
           <p role="status" aria-busy="true">
             {m.auth_signup_creating()}
           </p>
+        ) : phase.kind === 'uncertain' ? (
+          <AuthActions>
+            <Button size="lg" disabled={retryWait} onClick={() => void sendAttempt(true)}>
+              {m.auth_signup_retry_original()}
+            </Button>
+          </AuthActions>
         ) : phase.kind === 'draft' ? (
           <AuthActions>
             <Button type="submit" size="lg" aria-busy={starting} disabled={starting}>
@@ -1069,6 +1053,7 @@ function SignupForm({
           </AuthActions>
         ) : null}
       </form>
+      {phase.kind === 'uncertain' ? <SignupAuthLinks query={query} follow={follow} /> : null}
       {phase.kind === 'draft' || phase.kind === 'handle-unavailable' ? (
         <AuthHelp aria-label={m.auth_signup_sign_in()}>
           <a href={`/login${query}`} onClick={follow}>

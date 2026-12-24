@@ -932,6 +932,7 @@
   "auth_signup_return_current_session_heading": "サインイン状態",
   "auth_signup_return_new_attempt": "これは新しい登録です。このページを確認しても、以前のアカウントが作成されたかどうかは分かりません。",
   "auth_signup_return_new_attempt_created": "これは新しい登録です。以前のアカウントは作成されています。この確認では、サインインしていることは確認できませんでした。",
+  "auth_signup_return_restart": "内容を確認し、新規登録を始める",
   "auth_signup_return_retry_read": "アカウントの選択肢をもう一度確認",
   "auth_signup_return_unavailable_body": "アカウントの選択肢を読み込めませんでした。以前の結果は引き続き有効です。もう一度確認するか、サインインするか、アクセスを復旧してください。",
   "auth_signup_return_unavailable_heading": "アカウントの選択肢を利用できません",

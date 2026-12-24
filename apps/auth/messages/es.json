@@ -932,6 +932,7 @@
   "auth_signup_return_current_session_heading": "Estado del inicio de sesión",
   "auth_signup_return_new_attempt": "Este es un nuevo registro. Revisar esta página no muestra si se creó la cuenta anterior.",
   "auth_signup_return_new_attempt_created": "Este es un nuevo registro. Se creó la cuenta anterior. Esta revisión no confirmó que tengas la sesión iniciada.",
+  "auth_signup_return_restart": "Entiendo. Iniciar un nuevo registro",
   "auth_signup_return_retry_read": "Volver a comprobar las opciones de la cuenta",
   "auth_signup_return_unavailable_body": "No se pudieron cargar las opciones de la cuenta. El resultado anterior se mantiene. Vuelve a comprobar, inicia sesión o recupera el acceso.",
   "auth_signup_return_unavailable_heading": "Las opciones de la cuenta no están disponibles",

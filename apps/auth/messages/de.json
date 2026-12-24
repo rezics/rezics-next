@@ -932,6 +932,7 @@
   "auth_signup_return_current_session_heading": "Anmeldestatus",
   "auth_signup_return_new_attempt": "Dies ist eine neue Registrierung. Diese Seite zu prüfen zeigt nicht, ob das frühere Konto erstellt wurde.",
   "auth_signup_return_new_attempt_created": "Dies ist eine neue Registrierung. Das frühere Konto wurde erstellt. Diese Prüfung hat nicht bestätigt, dass du angemeldet bist.",
+  "auth_signup_return_restart": "Verstanden. Neue Registrierung beginnen",
   "auth_signup_return_retry_read": "Kontooptionen erneut prüfen",
   "auth_signup_return_unavailable_body": "Kontooptionen konnten nicht geladen werden. Das frühere Ergebnis bleibt bestehen. Prüfe erneut, melde dich an oder stelle den Zugriff wieder her.",
   "auth_signup_return_unavailable_heading": "Kontooptionen sind nicht verfügbar",

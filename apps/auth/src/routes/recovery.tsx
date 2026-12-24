@@ -3,6 +3,7 @@ import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { AuthNotice, AuthTask, AuthTaskSection, AuthHelp } from '../auth-task-view';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import {
   createContext,
@@ -80,7 +81,15 @@ function useRecoveryFocus() {
       if (intent.current && event.target !== intent.current.trigger) cancel();
     };
     const blurred = (event: FocusEvent) => {
-      if (event.target === intent.current?.trigger) cancel();
+      const owned = intent.current;
+      if (!owned || event.target !== owned.trigger) return;
+      // Chromium fires focusout while React removes the requesting control.
+      // Allow that commit to settle focus, but cancel a blur on a retained control.
+      if (event.relatedTarget) cancel();
+      else
+        queueMicrotask(() => {
+          if (intent.current === owned && owned.trigger.isConnected) cancel();
+        });
     };
     const acted = (event: MouseEvent | KeyboardEvent) => {
       if (!intent.current) return;
@@ -482,74 +491,86 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     );
   }
 
+  const feedback = message ? (
+    unknown ? (
+      <AuthNotice role="alert" tabIndex={-1} ref={alert} className="border-s-2 border-s-foreground">
+        {message}
+      </AuthNotice>
+    ) : (
+      <ErrorAlert tabIndex={-1} ref={alert}>
+        {message}
+      </ErrorAlert>
+    )
+  ) : null;
+
   if (hasFragment) {
     return (
       <AuthPage heading={m.auth_recovery_heading()}>
         {readAdvice}
-        <p>{m.auth_recovery_consequences()}</p>
-        <form
-          ref={form}
-          className="auth-login-form"
-          method="post"
-          action="/recovery/complete"
-          noValidate
-          onSubmit={submitComplete}
-        >
-          <Field data-invalid={Boolean(passwordFieldError)}>
-            <FieldLabel htmlFor={passwordId}>{m.auth_recovery_password()}</FieldLabel>
-            <PasswordInput
-              name="new_password"
-              autoComplete="new-password"
-              required
-              readOnly={pending || unknown}
-              id={passwordId}
-              value={password}
-              onChange={(event) => {
-                if (unknown) return;
-                const value = event.target.value;
-                unsent.current = value.length > 0;
-                setPassword(value);
-                setPasswordFieldError('');
-                setMessage('');
-              }}
-              aria-invalid={passwordFieldError ? true : undefined}
-              aria-describedby={passwordFieldError ? passwordErrorId : passwordHintId}
-            />
-            {passwordFieldError ? (
-              <FieldError id={passwordErrorId} role="alert">
-                {passwordFieldError}
-              </FieldError>
-            ) : (
-              <p id={passwordHintId} className="text-sm text-muted-foreground">
-                {m.auth_signup_password_requirement({
-                  minimum: String(page.requirements.password_min_length),
-                  maximum: String(page.requirements.password_max_length),
-                })}
-              </p>
-            )}
-          </Field>
-          {message ? (
-            <ErrorAlert tabIndex={-1} ref={alert}>
-              {message}
-            </ErrorAlert>
-          ) : null}
-          {unknown || message === failureMessage(401, 'invalid_recovery', null) ? (
-            <a
-              className="inline-flex min-h-11 items-center underline underline-offset-4"
-              href={recoveryRestartHref(continuation)}
-            >
-              {m.auth_recovery_new_link()}
-            </a>
-          ) : null}
-          <Button
-            type="submit"
-            disabled={pending || !page?.actions.complete || !page.methods.password}
-            aria-busy={pending}
+        <AuthTask>
+          <p>{m.auth_recovery_consequences()}</p>
+          <form
+            ref={form}
+            className="grid min-w-0 gap-4"
+            method="post"
+            action="/recovery/complete"
+            noValidate
+            onSubmit={submitComplete}
           >
-            {unknown ? m.auth_recovery_retry_exact() : m.auth_recovery_complete_submit()}
-          </Button>
-        </form>
-        <a href="/login">{m.auth_login_heading()}</a>
+            <Field data-invalid={Boolean(passwordFieldError)}>
+              <FieldLabel htmlFor={passwordId}>{m.auth_recovery_password()}</FieldLabel>
+              <PasswordInput
+                name="new_password"
+                autoComplete="new-password"
+                required
+                readOnly={pending || unknown}
+                id={passwordId}
+                value={password}
+                onChange={(event) => {
+                  if (unknown) return;
+                  const value = event.target.value;
+                  unsent.current = value.length > 0;
+                  setPassword(value);
+                  setPasswordFieldError('');
+                  setMessage('');
+                }}
+                aria-invalid={passwordFieldError ? true : undefined}
+                aria-describedby={passwordFieldError ? passwordErrorId : passwordHintId}
+              />
+              {passwordFieldError ? (
+                <FieldError id={passwordErrorId} role="alert">
+                  {passwordFieldError}
+                </FieldError>
+              ) : (
+                <p id={passwordHintId} className="text-sm text-muted-foreground">
+                  {m.auth_signup_password_requirement({
+                    minimum: String(page.requirements.password_min_length),
+                    maximum: String(page.requirements.password_max_length),
+                  })}
+                </p>
+              )}
+            </Field>
+            {feedback}
+            {unknown || message === failureMessage(401, 'invalid_recovery', null) ? (
+              <a
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+                href={recoveryRestartHref(continuation)}
+              >
+                {m.auth_recovery_new_link()}
+              </a>
+            ) : null}
+            <Button
+              type="submit"
+              disabled={pending || !page?.actions.complete || !page.methods.password}
+              aria-busy={pending}
+            >
+              {unknown ? m.auth_recovery_retry_exact() : m.auth_recovery_complete_submit()}
+            </Button>
+          </form>
+          <AuthHelp>
+            <a href="/login">{m.auth_login_heading()}</a>
+          </AuthHelp>
+        </AuthTask>
         <RecoveryDeparture
           shouldWarn={shouldWarn}
           leave={clearSecrets}
@@ -571,77 +592,92 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   return (
     <AuthPage heading={m.auth_kit_recovery()}>
       {readAdvice}
-      <p>{m.auth_kit_prefer()}</p>
-      <Button disabled={pending || unknown} onClick={() => setRecoverPasskey(true)}>
-        {m.auth_kit_recover()}
-      </Button>
-      <h2>{m.auth_recovery_heading()}</h2>
-      {historical ? <RecoveryHistory summary={attempt.returned} /> : null}
-      <form
-        ref={form}
-        className="auth-login-form"
-        method="post"
-        action="/recovery/start"
-        noValidate
-        onSubmit={submitStart}
-      >
-        <Field data-invalid={Boolean(emailError)}>
-          <FieldLabel htmlFor={emailId}>{m.auth_recovery_email()}</FieldLabel>
-          <Input
-            ref={emailInput}
-            id={emailId}
-            name="email"
-            type="email"
-            maxLength={page?.requirements.email_max_length}
-            autoComplete="email"
-            value={email}
-            onChange={(event) => {
-              const value = event.target.value;
-              unsent.current = Boolean(value.trim());
-              setEmail(value);
-              setNotice('');
-              setEmailError('');
-              setConfirmResend(false);
-            }}
-            aria-invalid={emailError ? true : undefined}
-            aria-describedby={emailError ? emailErrorId : undefined}
-            readOnly={pending}
-            required
-          />
-          {emailError ? <FieldError id={emailErrorId}>{emailError}</FieldError> : null}
-        </Field>
-        {notice ? (
-          <div className="auth-login-alert" role="status">
-            {notice}
-          </div>
-        ) : null}
-        {message ? (
-          <ErrorAlert tabIndex={-1} ref={alert}>
-            {message}
-          </ErrorAlert>
-        ) : null}
-        {unknown && !confirmResend ? (
+      <AuthTask>
+        <AuthTaskSection>
+          <p>{m.auth_kit_prefer()}</p>
           <Button
-            type="button"
-            disabled={pending || !page.actions.start || !page.methods.email}
-            onClick={(event) => {
-              if (!attempt.available) return;
-              setConfirmResend(true);
-              retryAdvice(event);
-            }}
+            variant="outline"
+            size="lg"
+            className="sm:justify-self-start"
+            disabled={pending || unknown}
+            onClick={() => setRecoverPasskey(true)}
           >
-            {m.auth_recovery_new_link()}
+            {m.auth_kit_recover()}
           </Button>
-        ) : (
-          <>
-            {confirmResend ? <p>{m.auth_recovery_resend_confirmation()}</p> : null}
-            <Button type="submit" disabled={pending || !page.actions.start || !page.methods.email} aria-busy={pending}>
-              {confirmResend ? m.auth_recovery_resend_submit() : m.auth_recovery_start_submit()}
-            </Button>
-          </>
-        )}
-      </form>
-      <a href="/login">{m.auth_login_heading()}</a>
+        </AuthTaskSection>
+        <AuthTaskSection className="border-t pt-4">
+          <h2>{m.auth_recovery_heading()}</h2>
+          {historical ? <RecoveryHistory summary={attempt.returned} /> : null}
+          <form
+            ref={form}
+            className="grid min-w-0 gap-4"
+            method="post"
+            action="/recovery/start"
+            noValidate
+            onSubmit={submitStart}
+          >
+            <Field data-invalid={Boolean(emailError)}>
+              <FieldLabel htmlFor={emailId}>{m.auth_recovery_email()}</FieldLabel>
+              <Input
+                ref={emailInput}
+                id={emailId}
+                name="email"
+                type="email"
+                maxLength={page?.requirements.email_max_length}
+                autoComplete="email"
+                value={email}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  unsent.current = Boolean(value.trim());
+                  setEmail(value);
+                  setNotice('');
+                  setEmailError('');
+                  setConfirmResend(false);
+                }}
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? emailErrorId : undefined}
+                readOnly={pending}
+                required
+              />
+              {emailError ? <FieldError id={emailErrorId}>{emailError}</FieldError> : null}
+            </Field>
+            {notice ? (
+              <div className="auth-login-alert" role="status">
+                {notice}
+              </div>
+            ) : null}
+            {feedback}
+            {unknown && !confirmResend ? (
+              <Button
+                type="button"
+                disabled={pending || !page.actions.start || !page.methods.email}
+                onClick={(event) => {
+                  if (!attempt.available) return;
+                  setConfirmResend(true);
+                  retryAdvice(event);
+                }}
+              >
+                {m.auth_recovery_new_link()}
+              </Button>
+            ) : (
+              <>
+                {confirmResend ? <p>{m.auth_recovery_resend_confirmation()}</p> : null}
+                <Button
+                  size="lg"
+                  type="submit"
+                  disabled={pending || !page.actions.start || !page.methods.email}
+                  aria-busy={pending}
+                >
+                  {confirmResend ? m.auth_recovery_resend_submit() : m.auth_recovery_start_submit()}
+                </Button>
+              </>
+            )}
+          </form>
+        </AuthTaskSection>
+        <AuthHelp>
+          <a href="/login">{m.auth_login_heading()}</a>
+        </AuthHelp>
+      </AuthTask>
       <RecoveryDeparture shouldWarn={shouldWarn} leave={clearSecrets} focus={() => emailInput.current?.focus()} />
     </AuthPage>
   );

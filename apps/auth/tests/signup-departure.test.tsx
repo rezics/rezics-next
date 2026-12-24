@@ -197,7 +197,7 @@ test('Stay retains a pending creation and retry key; Leave fences late creation 
   expect(p.calls).toHaveLength(2); // Leave retired the old callback, so late 201 cannot start sign-in.
   expect(p.host.querySelector('input[name="password"]')).toBeNull();
   expect(p.unload()).toBe(false);
-  await p.choose('I have reviewed this');
+  await p.choose('I understand. Start a new registration');
   expect(p.host.querySelector('input[name=password]')).toBeNull();
 });
 

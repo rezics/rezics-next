@@ -2,7 +2,13 @@ import { prepareStoryServerRequests, requestForStory } from '../../../../../../s
 import { readTurnstileConfig } from '../../../turnstile.ts';
 import { requirements } from './fixtures';
 
-export type SignupScenario = 'ready' | 'pending' | 'verification-failure' | 'advice-retry' | 'already-signed-in';
+export type SignupScenario =
+  | 'ready'
+  | 'lost'
+  | 'pending'
+  | 'verification-failure'
+  | 'advice-retry'
+  | 'already-signed-in';
 
 export const syntheticSignup = {
   handle: 'story_reader',
@@ -115,6 +121,7 @@ function installIssuer(scenario: SignupScenario, observation: SignupObservation)
         body.turnstile_token === syntheticToken;
       observation.registrations.push(matchesFixture);
       if (!matchesFixture) return Response.json({ error: 'registration_denied' }, { status: 400 });
+      if (scenario === 'lost') throw new TypeError('Story: registration acknowledgement unavailable');
       if (scenario === 'pending') {
         return new Promise<Response>((_, reject) => {
           if (request.signal.aborted) reject(request.signal.reason);

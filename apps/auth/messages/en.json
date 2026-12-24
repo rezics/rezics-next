@@ -932,6 +932,7 @@
   "auth_signup_return_current_session_heading": "Sign-in status",
   "auth_signup_return_new_attempt": "This is a new registration. Reviewing this page does not show whether the earlier account was created.",
   "auth_signup_return_new_attempt_created": "This is a new registration. The earlier account was created. This review did not confirm that you are signed in.",
+  "auth_signup_return_restart": "I understand. Start a new registration",
   "auth_signup_return_retry_read": "Check account options again",
   "auth_signup_return_unavailable_body": "Account options could not be loaded. The earlier result still stands. Check again, sign in, or recover access.",
   "auth_signup_return_unavailable_heading": "Account options are unavailable",

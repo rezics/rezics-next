@@ -210,3 +210,16 @@ export const AdviceRetry = {
       throw new Error('Recovery must read fresh advice without submitting registration.');
   },
 };
+
+export const CreationUnknown = {
+  render: () => <SignupEntry scenario="lost" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await beginRegistration(canvasElement);
+    const panel = await waitFor(() => canvasElement.querySelector('#signup-uncertain-panel'));
+    if (!panel.textContent?.includes(syntheticSignup.email) || panel.textContent.includes(syntheticSignup.password))
+      throw new Error('Review should identify the attempted account without exposing the password.');
+    const { registrations, signIns } = observed(canvasElement);
+    if (registrations.length !== 1 || signIns !== 0)
+      throw new Error('A lost response must not start sign-in or replay registration.');
+  },
+};
