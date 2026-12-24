@@ -87,20 +87,42 @@ function Overlay() {
   return (
     <main className="panel" aria-labelledby="game-title">
       <header className="panel-header">
-        <h1 id="game-title" ref={heading} tabIndex={-1}>
+        <h1 id="game-title" title={session.title} ref={heading} tabIndex={-1}>
           {session.title}
         </h1>
-        <Button variant="outline" size="lg" onClick={() => post({ type: 'hide', ...panel })}>
-          Return to game <Kbd>Esc</Kbd>
-        </Button>
+        <div className="panel-actions">
+          <Button size="lg" className="ui-control-lg" onClick={() => post({ type: 'hide', ...panel })}>
+            Return to game <Kbd>Esc</Kbd>
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            className="ui-control-lg"
+            aria-describedby="pin-help"
+            onClick={() => post({ type: 'hud', ...panel })}
+          >
+            Pin compact view
+          </Button>
+        </div>
+        <p id="pin-help">
+          Clicks pass through the pinned view. <br />
+          Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
+        </p>
       </header>
 
       {(session.destinations.length > 0 || !!session.panels?.length) && (
         <div className="panel-scroll" role="region" aria-label="Overlay content" tabIndex={0}>
           {session.destinations.length > 0 && (
-            <nav aria-label="REZICS" className="game-links">
+            <nav aria-label="Open in browser" className="game-links">
+              <h2>Open in browser</h2>
               {session.destinations.map((link) => (
-                <Button key={link.id} variant="secondary" size="lg" onClick={() => open(link.id)}>
+                <Button
+                  key={link.id}
+                  variant="secondary"
+                  size="lg"
+                  className="ui-control-lg"
+                  onClick={() => open(link.id)}
+                >
                   {link.label}
                 </Button>
               ))}
@@ -114,8 +136,14 @@ function Overlay() {
                 <h2>{panel.title}</h2>
                 <p>{panel.text}</p>
                 {link && (
-                  <Button variant="secondary" size="lg" onClick={() => open(link.id)}>
-                    {link.label}
+                  <Button
+                    variant="link"
+                    size="lg"
+                    className="ui-control-lg"
+                    aria-description="Opens in browser"
+                    onClick={() => open(link.id)}
+                  >
+                    {link.label} <span aria-hidden="true">↗</span>
                   </Button>
                 )}
               </section>
@@ -123,11 +151,6 @@ function Overlay() {
           })}
         </div>
       )}
-      <footer className="panel-footer">
-        <Button variant="outline" size="lg" onClick={() => post({ type: 'hud', ...panel })}>
-          Pin compact view
-        </Button>
-      </footer>
     </main>
   );
 }

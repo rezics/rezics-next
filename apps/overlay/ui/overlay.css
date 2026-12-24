@@ -26,6 +26,7 @@ body {
 .panel,
 .hud {
   @apply rounded-xl bg-card text-card-foreground shadow-xl;
+  border: 1px solid var(--border);
   position: fixed;
   inset-block-start: 1rem;
   inset-inline-end: 1rem;
@@ -41,13 +42,9 @@ body {
   overflow-wrap: anywhere;
 }
 
-.panel-header,
-.panel-footer {
+.panel-header {
   flex: none;
   padding: 0.75rem 1rem;
-}
-
-.panel-header {
   display: grid;
   justify-items: start;
   gap: 0.5rem;
@@ -63,8 +60,9 @@ h1 {
   line-height: 1.3;
 }
 
-h1:focus-visible {
-  outline: 2px solid var(--ring);
+h1:focus-visible,
+.panel button:focus-visible {
+  outline: 2px solid var(--card-foreground);
   outline-offset: 2px;
 }
 
@@ -77,7 +75,7 @@ h1:focus-visible {
 }
 
 .panel-scroll:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--card-foreground);
   outline-offset: -2px;
 }
 
@@ -90,11 +88,7 @@ h1:focus-visible {
 
 .game-links button,
 .extension button {
-  height: auto;
-  min-height: 1.85rem;
-  max-inline-size: 100%;
-  padding-block: 0.25rem;
-  white-space: normal;
+  scroll-margin-block: 0.5rem;
   text-align: start;
 }
 
@@ -106,8 +100,7 @@ h1:focus-visible {
 }
 
 .extension + .extension,
-.game-links + .extension,
-.panel-footer {
+.game-links + .extension {
   border-block-start: 1px solid var(--border);
 }
 
@@ -117,7 +110,6 @@ h2 {
 }
 
 .extension p {
-  color: var(--muted-foreground);
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -128,7 +120,7 @@ h2 {
   align-items: center;
   gap: 0.75rem;
   inline-size: max-content;
-  max-inline-size: min(26rem, calc(100% - 2rem));
+  max-inline-size: min(21rem, calc(100% - 2rem));
   padding: 0.45rem 0.7rem;
   font-size: 0.85rem;
   pointer-events: none;
@@ -143,16 +135,75 @@ h2 {
 
 .hud kbd {
   flex-shrink: 0;
-  white-space: nowrap;
 }
 
 @media (max-height: 440px) {
-  .panel-header,
-  .panel-footer {
+  .panel-header {
     padding-block: 0.5rem;
   }
   h1 {
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 1;
     font-size: 1rem;
+  }
+}
+
+.panel-actions {
+  display: flex;
+  inline-size: 100%;
+  gap: 0.5rem;
+}
+
+.panel-actions button {
+  padding-inline: 0.625rem;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  line-height: 1.2;
+}
+
+#pin-help {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+kbd {
+  white-space: nowrap;
+}
+
+.game-links h2 {
+  width: 100%;
+}
+
+.extension button {
+  padding-inline: 0;
+  border-radius: var(--radius-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 400px) {
+  .panel {
+    inset-inline-end: 0.5rem;
+    max-inline-size: calc(100% - 1rem);
+  }
+  .panel-header,
+  .panel-scroll {
+    padding-inline: 0.75rem;
+  }
+  .panel-actions button {
+    padding-inline: 0.375rem;
+    min-height: 2.75rem;
+  }
+  .game-links button {
+    flex: 1 1 40%;
+  }
+}
+
+@media (max-height: 360px) {
+  .panel {
+    overflow-y: auto;
+  }
+  .panel-scroll {
+    overflow: visible;
+    flex: none;
   }
 }
