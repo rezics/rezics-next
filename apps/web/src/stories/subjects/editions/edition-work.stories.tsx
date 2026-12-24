@@ -18,7 +18,7 @@ function Journey({ scenario, view = 'overview' }: { scenario: TraversalScenario;
     /^\/en/,
     '',
   );
-  return <PageStory visitor="Signed Out" path={path} />;
+  return <PageStory previewNewTabs visitor="Signed Out" path={path} />;
 }
 function identifyWork(scenario: 'edition' | 'namesake'): NonNullable<Story['play']> {
   return async (context) => {
@@ -39,6 +39,10 @@ export const SameTitle: Story = {
   name: 'Distinguish a long edition title from the identically named work',
   render: () => <Journey scenario="namesake" />,
   play: identifyWork('namesake'),
+};
+export const SameTitleEditions: Story = {
+  name: 'One edition with the same title and no release card',
+  render: () => <Journey scenario="original" view="editions" />,
 };
 export const Edition: Story = {
   play: identifyWork('edition'),

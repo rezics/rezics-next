@@ -219,6 +219,8 @@ these values. Keep filtered and total counts scoped to this page, preserve nativ
 the filters. A missing or stale card leaves the membership readable. A filter never scans a continuation.
 Software release history keeps its dedicated reader.
 
+On the literary list, show the editions under one visible heading. Keep page filters in a disclosure with
+the matching count, and keep original assertion inspection with the row’s sources when available.
 Select two or three distinct literary editions from the visible list to compare. Fetch exact edition facts
 only after the reader requests comparison. Keep the edition identity and available language, format, date,
 publisher, translator, ISBN and page count in each column. Changing the filter retires the comparison.
@@ -509,8 +511,9 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
-Identify an Edition above its title. Place the supplied Work relation with the byline before saving and
-buying. When both titles match, show Open Work and keep the full title in the accessible name.
+Identify an Edition above its title. Keep its disclosed language, format, ISBN and publication date with
+the byline and supplied Work relation before saving and buying. When both titles match, mark the shared
+title beside Open Work and keep the full title in the accessible name.
 Keep withheld or missing context explicit. Keep the original statement and its Realm when following the link. Titles
 and covers can coincide, so neither determines the parent. Keep inverse edition lists in Details.
 

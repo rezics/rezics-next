@@ -591,6 +591,7 @@ function LinkSection(
             {sameTitle ? (
               <>
                 <span className="underline underline-offset-4">{m.library_entry_reading_open_work({}, options)}</span>
+                <span className="text-sm text-muted-foreground"> · {m.thread_related_same_title({}, options)}</span>
                 <bdi className="sr-only" lang={parent.label.lang}>
                   {' '}
                   {parent.label.text}
@@ -601,7 +602,6 @@ function LinkSection(
                 {parent.label.text}
               </bdi>
             )}
-            <ChevronRight aria-hidden="true" className="ms-1 inline size-4 text-muted-foreground rtl:rotate-180" />
           </value.link>
         </div>
       </section>

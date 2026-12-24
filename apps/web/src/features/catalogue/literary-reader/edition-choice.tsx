@@ -9,6 +9,8 @@ import { ChevronDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Reader } from '../../../subject/reader';
 import { ExactEditionLink } from '../../pages/cover-list';
+import { workQuantity } from '../../pages/work-quantity';
+import { ReadingDate } from '../../pages/reading-date';
 import { CandidateValue } from '../../pages/scalar-value';
 import { fieldLabel, pageText } from '../../pages/shared';
 import { subjectPageQuery } from '../../pages/subject-queries';
@@ -127,7 +129,11 @@ function EditionColumn({
       <div className="min-w-0">
         <h4 lang={row.label.lang} className="break-words font-medium">
           {current ? (
-            <ExactEditionLink href={href} className={literaryStyle.link}>
+            <ExactEditionLink
+              aria-description={m.books_catalogue_new_tab({}, o)}
+              href={href}
+              className={literaryStyle.link}
+            >
               {editionTitle(row, locale)}
             </ExactEditionLink>
           ) : (
@@ -164,7 +170,12 @@ function EditionColumn({
                 )
               : [];
             return (
-              <div key={property} data-property={property} style={{ gridRow: index + 1 }} className="min-w-0 border-t pt-2">
+              <div
+                key={property}
+                data-property={property}
+                style={{ gridRow: index + 1 }}
+                className="min-w-0 border-t pt-2"
+              >
                 <dt className="text-xs text-muted-foreground" lang={label.lang}>
                   {label.text || fallbackLabels[property]}
                 </dt>
@@ -181,13 +192,19 @@ function EditionColumn({
                               locale={locale}
                               link={ExactEditionLink}
                             />
+                          ) : property === 'schema:datePublished' &&
+                            statement.property.data_type === 'time' &&
+                            statement.value.type === 'value' ? (
+                            <ReadingDate value={statement.value.content} locale={locale} />
                           ) : (
-                            <CandidateValue
-                              snak={statement}
-                              locale={locale}
-                              related={body.related}
-                              link={ExactEditionLink}
-                            />
+                            workQuantity(statement, locale) ?? (
+                              <CandidateValue
+                                snak={statement}
+                                locale={locale}
+                                related={body.related}
+                                link={ExactEditionLink}
+                              />
+                            )
                           )}
                         </div>
                       ))

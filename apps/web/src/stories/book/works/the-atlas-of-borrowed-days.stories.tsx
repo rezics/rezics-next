@@ -426,6 +426,9 @@ async function editionWorkLink(context: Context) {
   const edition = bookSummary(bookEditions[2]!.id, getLocale());
   await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
   const workTitle = bookSummary(book.id, getLocale()).label.value;
+  const publication = context.canvasElement.querySelector('[data-slot="book-publication"]')!;
+  await expect(publication).toHaveTextContent(editionSpecs[2][4]);
+  await expect(publication.querySelector('time')).toHaveAttribute('datetime', editionSpecs[2][2]);
   const workLink = await canvas.findByRole('link', { name: workTitle });
   await expect(workLink).toBeVisible();
   const address = new URL(linkHref(workLink), window.location.origin);
@@ -544,6 +547,7 @@ export const EditionsComparisonInteraction: Story = {
 
     const editions = [bookEditions[12]!, bookEditions[13]!, staleComparisonEdition];
     await canvas.findByRole('link', { name: editions[0]!.labels.en! });
+    await userEvent.click(canvas.getByText(m.favorites_filter_page(), { selector: 'summary' }));
     const filters = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="edition-page-filters"]')!);
     await selectSharedOption(filters.getByRole('combobox', { name: m.correction_year() }), '2024');
     await expect(canvas.queryByRole('link', { name: staleComparisonEdition.labels.en! })).toBeNull();

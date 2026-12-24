@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Cover } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -92,6 +93,7 @@ export function LiteraryAssertionView({
   focusId?: string | undefined;
 }) {
   const { statement, related } = assertion;
+  const groupInspection = statement.property.id === 'schema:exampleOfWork' && statement.references.length > 0;
   const o = { locale: locale as never };
   const propertyLabel = (snak: Snak) => pageText(definitions.properties[snak.property.id]?.labels, locale);
   const part = (snak: Snak, index: number) => {
@@ -103,6 +105,15 @@ export function LiteraryAssertionView({
       </li>
     );
   };
+  const inspect = inspection && (
+    <LiteraryAssertionInspection
+      locale={locale}
+      holder={inspection.holder}
+      candidate={inspection.candidate}
+      property={propertyLabel(statement).text || m.subject_value_unlabelled({}, o)}
+      statement={statement.id}
+    />
+  );
   return (
     <div
       id={focusId ? literaryFocusId(focusId) : undefined}
@@ -130,17 +141,10 @@ export function LiteraryAssertionView({
               </li>
             ))}
           </ol>
+          {groupInspection && inspect}
         </details>
       )}
-      {inspection && (
-        <LiteraryAssertionInspection
-          locale={locale}
-          holder={inspection.holder}
-          candidate={inspection.candidate}
-          property={propertyLabel(statement).text || m.subject_value_unlabelled({}, o)}
-          statement={statement.id}
-        />
-      )}
+      {!groupInspection && inspect}
     </div>
   );
 }
@@ -211,6 +215,9 @@ export function LiteraryNativeWindow({
     locale,
     reader.spoilerLevel,
   );
+  const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
+  const showNextNotice = native.next && (!editionList || !rows.length || state !== 'ready');
+  const showRestart = restartHref && state !== 'empty' && (!editionList || continued || state !== 'ready');
   const visible = comparison ? rows.filter(({ row }) => filter.matches(row)) : rows;
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
@@ -218,12 +225,25 @@ export function LiteraryNativeWindow({
       data-slot="literary-window"
       data-node={native.node}
       data-direction={native.direction}
-      className="min-w-0 space-y-4"
+      className={editionList ? 'min-w-0 space-y-2' : 'min-w-0 space-y-4'}
     >
-      <h3 lang={title.lang} className={compact ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}>
-        {title.text || m.subject_relations({}, o)}
-      </h3>
-      {filter.controls}
+      {(!editionList || title.text !== m.subject_editions({}, o)) && (
+        <h3 lang={title.lang} className={compact ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}>
+          {title.text || m.subject_relations({}, o)}
+        </h3>
+      )}
+      {filter.controls && (
+        <details className="group/filter min-w-0 open:space-y-2">
+          <NativeDisclosureSummary className={literaryStyle.disclosure}>
+            {m.favorites_filter_page({}, o)}
+            <span className="font-normal text-muted-foreground group-open/filter:hidden">
+              {' · '}
+              {m.favorites_filter_count({ shown: visible.length, total: rows.length }, o)}
+            </span>
+          </NativeDisclosureSummary>
+          {filter.controls}
+        </details>
+      )}
       {comparison && (
         <Fragment key={filter.selectionKey}>
           {comparison(
@@ -232,7 +252,8 @@ export function LiteraryNativeWindow({
           )}
         </Fragment>
       )}
-      {((state !== 'ready' && (!rows.length || state === 'preparing')) || (!inline && (continued || native.next))) && (
+      {((state !== 'ready' && (!rows.length || state === 'preparing')) ||
+        (!inline && (continued || showNextNotice))) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
           {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
           {!inline && continued && (
@@ -240,7 +261,7 @@ export function LiteraryNativeWindow({
               {m.literary_grain_stream_continued({}, o)}
             </p>
           )}
-          {!inline && native.next && (
+          {!inline && showNextNotice && (
             <p role="status" className="text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {m.literary_grain_stream_truncated({}, o)}
             </p>
@@ -267,7 +288,7 @@ export function LiteraryNativeWindow({
                   ({ property, quantity }) => !quantity && (property === 'schema:position' || property === 'wdt:P1545'),
                 )
               : [];
-            const edition = comparison && literaryGrain(row.type, definitions) === 'edition';
+            const edition = editionList && literaryGrain(row.type, definitions) === 'edition';
             const notes = edition ? filter.notes(row) : [];
             const evidence = !compact && (
               <>
@@ -323,12 +344,17 @@ export function LiteraryNativeWindow({
                         <a
                           id={literaryFocusId(rowFocus)}
                           href={href}
+                          aria-description={m.books_catalogue_new_tab({}, o)}
                           lang={row.label.lang}
                           className="block font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
                           {label}
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="ms-1 inline size-4 text-muted-foreground rtl:-rotate-90"
+                          />
                         </a>
                         {notes.length > 0 && (
                           <MetaLine className="block text-sm text-muted-foreground wrap-anywhere" items={notes} />
@@ -375,33 +401,35 @@ export function LiteraryNativeWindow({
           <LiteraryStatus state="withheld" locale={locale} />
         </div>
       )}
-      {!inline && (!compact || state === 'unavailable' || continued || native.next) && (
-        <nav
-          aria-label={title.text || m.subject_relations({}, o)}
-          className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3"
-        >
-          {previousHref && (
-            <a href={previousHref} className={action}>
-              {m.literary_visit_previous({}, o)}
-            </a>
-          )}
-          {retryHref && state === 'unavailable' && (
-            <a href={retryHref} className={action}>
-              {m.subject_section_retry({}, o)}
-            </a>
-          )}
-          {nextHref && native.status === 200 && canRead && (
-            <a href={nextHref} className={action}>
-              {m.subject_section_more({ label: title.text }, o)}
-            </a>
-          )}
-          {restartHref && state !== 'empty' && (
-            <a href={restartHref} className={action}>
-              {m.subject_relation_restart({}, o)}
-            </a>
-          )}
-        </nav>
-      )}
+      {!inline &&
+        (!compact || state === 'unavailable' || continued || native.next) &&
+        (previousHref || retryHref || nextHref || showRestart) && (
+          <nav
+            aria-label={title.text || m.subject_relations({}, o)}
+            className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3"
+          >
+            {previousHref && (
+              <a href={previousHref} className={action}>
+                {m.literary_visit_previous({}, o)}
+              </a>
+            )}
+            {retryHref && state === 'unavailable' && (
+              <a href={retryHref} className={action}>
+                {m.subject_section_retry({}, o)}
+              </a>
+            )}
+            {nextHref && native.status === 200 && canRead && (
+              <a href={nextHref} className={action}>
+                {m.subject_section_more({ label: title.text }, o)}
+              </a>
+            )}
+            {showRestart && (
+              <a href={restartHref} className={action}>
+                {m.subject_relation_restart({}, o)}
+              </a>
+            )}
+          </nav>
+        )}
     </section>
   );
 }
