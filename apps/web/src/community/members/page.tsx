@@ -1,3 +1,8 @@
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { ContentItemHeading } from '@rezics/ui/content-item';
+import { CommunityIdentifier } from '../community-identifier';
+import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, RefreshCw, Search } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -15,14 +20,7 @@ import { MemberAddition } from './addition';
 import { MemberRemoval } from './removal';
 import { MemberRefreshBlocks, SelectedRealmMemberContext } from './selected-account';
 import { RealmBansPanel } from '../realm-bans-panel';
-import {
-  ManagementField,
-  ManagementIdentity,
-  ManagementNotice,
-  ManagementReference,
-  ManagementReferences,
-  ManagementRow,
-} from './management-ui';
+import { ManagementField, ManagementIdentity, ManagementNotice, ManagementReference } from './management-ui';
 
 const addWithAccountsWorkflow: NonNullable<RealmMembersSource['addMember']> = async (intent) =>
   (await import('./commands')).addSelectedRealmMember(intent);
@@ -33,12 +31,48 @@ export type MembersCaller = {
 };
 const standalone: MembersCaller = { current: () => true };
 
+function MemberName({ identity }: { identity: MemberIdentity }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {identity.accountKind && (
+        <AccountAvatar
+          accountId={identity.accountId}
+          organization={identity.accountKind === 'organization'}
+          size="default"
+        >
+          {initials(identity.label)}
+        </AccountAvatar>
+      )}
+      <bdi className="min-w-0 line-clamp-2">{identity.label}</bdi>
+    </span>
+  );
+}
+
 function Identity({ identity }: { identity: MemberIdentity }) {
-  return <ManagementIdentity label={<bdi>{identity.label}</bdi>} reference={identity.reference} />;
+  return (
+    <ManagementIdentity
+      label={<bdi>{identity.label}</bdi>}
+      reference={
+        identity.reference === identity.accountId
+          ? ''
+          : identity.accountKind
+            ? '@' + identity.reference
+            : identity.reference
+      }
+    />
+  );
 }
 
 /** Renders one producer-backed page and one explicit selected observation at a time. */
-export function RealmMembersPage({
+export function RealmMembersPage(props: Parameters<typeof MembersView>[0]) {
+  return (
+    <AuthoringDepartureBoundary>
+      <MembersView {...props} />
+    </AuthoringDepartureBoundary>
+  );
+}
+
+function MembersView({
   realmId,
   source = boundedRealmMemberPage,
   caller = standalone,
@@ -122,7 +156,17 @@ export function RealmMembersPage({
     heading.current?.focus();
   }, [snapshot, visit]);
 
+  const departure = useAuthoringDeparture(false, false, realmId);
   function close() {
+    const selection = snapshot.selection;
+    if (refreshBlocks)
+      departure.requestNavigation(() => {
+        if (visit.isCurrent() && visit.snapshot().selection === selection) closeSelection();
+      });
+    else closeSelection();
+  }
+
+  function closeSelection() {
     readbackFocus.current = null;
     const address = snapshot.selection?.address;
     if (address) returnFocus.current = { visit, accountId: address.accountId, from: document.activeElement };
@@ -137,12 +181,22 @@ export function RealmMembersPage({
   }
 
   const { read, selection, removal } = snapshot;
+  const peers =
+    read.kind === 'ready'
+      ? read.page.rows.flatMap((row) => (row.kind === 'disclosed' ? [row.identity.accountId] : []))
+      : [];
   const checkingRemoval = removal?.kind === 'accepted' && removal.status === 'checking';
   const removalResult = removal?.kind === 'accepted' ? removal.receipt.workflowId : removal?.kind;
   useLayoutEffect(() => {
     if (removalResult && document.activeElement === document.body && visit.isCurrent()) removalNotice.current?.focus();
   }, [removalResult, visit]);
   const selected = selection?.read;
+  const canRemove = Boolean(
+    source.removeMember &&
+    selected?.kind === 'ready' &&
+    selected.membership === 'current' &&
+    selected.advice.remove === 'available',
+  );
   const refreshBlocked =
     refreshBlocks > 0 || snapshot.removing || (removal?.kind === 'accepted' && removal.status !== 'ended');
 
@@ -326,6 +380,9 @@ export function RealmMembersPage({
               <h2 id={`${id}-inspection`} ref={inspection} tabIndex={-1} className="scroll-mt-20 text-lg font-semibold">
                 {m.realm_members_inspection()}
               </h2>
+              {(selected.kind === 'failed' || selected.kind === 'unavailable') && read.kind === 'ready' && (
+                <CommunityIdentifier value={selection.address.accountId} peers={peers} />
+              )}
               {selected.kind === 'ready' ? (
                 <div className="min-w-0 space-y-2">
                   <Identity identity={selected.identity} />
@@ -343,7 +400,12 @@ export function RealmMembersPage({
             </div>
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
               {selected.kind === 'ready' ? (
-                <Button variant="outline" className="ui-control text-start" disabled={refreshBlocked} onClick={readAccountAgain}>
+                <Button
+                  variant="outline"
+                  className="ui-control text-start"
+                  disabled={refreshBlocked}
+                  onClick={readAccountAgain}
+                >
                   <RefreshCw aria-hidden="true" className="size-4" />
                   {m.rm_review_refresh_account()}
                 </Button>
@@ -359,14 +421,22 @@ export function RealmMembersPage({
           </header>
           <div className="min-w-0 space-y-5">
             {selected.kind === 'ready' ? (
-              <ManagementReferences>
-                <ManagementField label={m.realm_bans_details_account()}>
-                  <ManagementReference>{selected.identity.accountId}</ManagementReference>
-                </ManagementField>
-                <ManagementField label={m.realm_review_realm()}>
-                  <ManagementReference>{realmId}</ManagementReference>
-                </ManagementField>
-              </ManagementReferences>
+              !refreshBlocks && (
+                <dl className="grid min-w-0 gap-x-3 text-sm sm:grid-cols-2">
+                  <ManagementField
+                    className="flex flex-wrap items-center justify-between gap-x-2"
+                    label={m.realm_bans_details_account()}
+                  >
+                    <CommunityIdentifier value={selected.identity.accountId} peers={peers} />
+                  </ManagementField>
+                  <ManagementField
+                    className="flex flex-wrap items-center justify-between gap-x-2"
+                    label={m.realm_review_realm()}
+                  >
+                    <CommunityIdentifier value={realmId} />
+                  </ManagementField>
+                </dl>
+              )
             ) : (
               <ManagementNotice>
                 {selected.kind === 'loading'
@@ -409,9 +479,7 @@ export function RealmMembersPage({
                 {read.kind === 'ready' && selected.kind === 'ready' ? (
                   <SelectedRealmMemberContext.Provider value={selectedMember}>
                     <div className="min-w-0 space-y-4">
-                      {source.removeMember &&
-                      selected.membership === 'current' &&
-                      selected.advice.remove === 'available' ? (
+                      {canRemove ? (
                         <MemberRemoval
                           key={JSON.stringify([selection.address, selected.membershipEpisode])}
                           address={selection.address}
@@ -422,7 +490,10 @@ export function RealmMembersPage({
                       ) : null}
                       {selected.advice.ban === 'available' || selected.advice.unban === 'available' ? (
                         <RealmBansPanel realmId={realmId} />
-                      ) : selected.advice.ban === 'unknown' || selected.advice.unban === 'unknown' ? (
+                      ) : !canRemove &&
+                        (selected.membership === 'current' ||
+                          selected.advice.ban === 'unknown' ||
+                          selected.advice.unban === 'unknown') ? (
                         <p role="status" className="text-sm text-muted-foreground">
                           {m.realm_members_actions_unavailable()}
                         </p>
@@ -442,46 +513,52 @@ export function RealmMembersPage({
             </p>
           ) : null}
           {read.page.rows.length ? (
-            <ul role="list" className="min-w-0">
-              {read.page.rows.map((row, index) => (
-                <ManagementRow
-                  headingLevel={2}
-                  key={row.kind === 'concealed' ? `concealed-${index}` : row.identity.accountId}
-                  title={row.kind === 'concealed' ? m.realm_members_concealed() : <bdi className="line-clamp-3">{row.identity.label}</bdi>}
-                  metadata={
-                    row.kind === 'disclosed' ? (
-                      <p className="text-muted-foreground">
-                        <ManagementReference>{row.identity.reference}</ManagementReference>
-                      </p>
-                    ) : undefined
-                  }
-                  state={
-                    row.kind === 'disclosed' ? (
-                      <span className="max-w-48 text-sm leading-5 text-muted-foreground">
-                        {row.membership === 'current' ? m.realm_members_current() : m.realm_members_pending()}
-                      </span>
-                    ) : undefined
-                  }
-                  actions={
-                    row.kind === 'disclosed' ? (
-                      <Button
-                        ref={(node) => {
-                          if (node) rowButtons.current.set(row.identity.accountId, node);
-                          else rowButtons.current.delete(row.identity.accountId);
-                        }}
-                        variant="outline"
-                        className="ui-control text-start"
-                        aria-disabled={snapshot.moving}
-                        aria-label={m.realm_members_inspect_account({ account: row.identity.reference })}
-                        onClick={() => void visit.select(row.identity.accountId)}
-                      >
-                        {m.realm_members_inspect()}
-                        <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              ))}
+            <ul role="list" className="min-w-0 divide-y divide-border">
+              {read.page.rows.map((row, index) =>
+                row.kind === 'concealed' ? (
+                  <li key={`concealed-${index}`} className="py-4 text-muted-foreground">
+                    <ContentItemHeading level={2}>{m.realm_members_concealed()}</ContentItemHeading>
+                  </li>
+                ) : (
+                  <li
+                    key={row.identity.accountId}
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 wrap-anywhere"
+                  >
+                    <div className="min-w-0 flex-1 basis-44">
+                      <ContentItemHeading level={2} className="font-semibold">
+                        <MemberName identity={row.identity} />
+                      </ContentItemHeading>
+                      <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                        {row.identity.reference === row.identity.accountId ? (
+                          <CommunityIdentifier value={row.identity.accountId} peers={peers} />
+                        ) : (
+                          <bdi className="text-foreground">
+                            {row.identity.accountKind ? '@' : ''}
+                            {row.identity.reference}
+                          </bdi>
+                        )}
+                        <span>
+                          {row.membership === 'current' ? m.realm_members_current() : m.realm_members_pending()}
+                        </span>
+                      </div>
+                    </div>
+                    <Button
+                      ref={(node) => {
+                        if (node) rowButtons.current.set(row.identity.accountId, node);
+                        else rowButtons.current.delete(row.identity.accountId);
+                      }}
+                      variant="outline"
+                      className="ui-control text-start"
+                      aria-disabled={snapshot.moving}
+                      aria-label={m.realm_members_inspect_account({ account: row.identity.reference })}
+                      onClick={() => void visit.select(row.identity.accountId)}
+                    >
+                      {m.realm_members_inspect()}
+                      <ChevronRight aria-hidden="true" className="hidden size-4 sm:block rtl:rotate-180" />
+                    </Button>
+                  </li>
+                ),
+              )}
             </ul>
           ) : (
             <p role="status">{read.page.next !== null ? m.realm_members_sparse() : m.realm_members_empty()}</p>

@@ -1,6 +1,7 @@
+import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useMemberRefreshBlock } from './selected-account';
+import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
 import type { MemberRemovalIntent, MemberRemovalResult, MemberSelectionAddress, MemberSelectionRead } from './source';
@@ -26,6 +27,16 @@ export function MemberRemoval({
   const [state, setState] = useState<State>({ kind: 'idle' });
   const review = state.kind === 'review' || state.kind === 'submitting' || state.kind === 'unknown';
   useMemberRefreshBlock(review);
+  const unresolved = state.kind === 'submitting' || state.kind === 'unknown';
+  useAuthoringDeparture(
+    unresolved,
+    unresolved,
+    JSON.stringify([address, state.kind]),
+    undefined,
+    undefined,
+    undefined,
+    memberDepartureMessages(),
+  );
   useLayoutEffect(() => {
     if (state.kind === 'review') heading.current?.focus();
     if (state.kind === 'idle' && restoreFocus.current) {
@@ -105,6 +116,12 @@ export function MemberRemoval({
       <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
         <ManagementField label={m.realm_bans_details_account()}>
           <bdi>{selected.identity.label}</bdi>
+          {selected.identity.reference !== address.accountId && (
+            <bdi className="ms-2 text-muted-foreground">
+              {selected.identity.accountKind ? '@' : ''}
+              {selected.identity.reference}
+            </bdi>
+          )}
           <br />
           <ManagementReference>{address.accountId}</ManagementReference>
         </ManagementField>
