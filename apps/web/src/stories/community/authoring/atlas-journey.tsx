@@ -1,0 +1,150 @@
+import { useEffect } from 'react';
+import { bindPreviewNavigation } from '../../support/preview-navigation';
+import { atlasView, type AtlasCard, type AtlasDetail } from '@rezics/document/atlas';
+import { AtlasReader } from '../../../atlas/reader';
+import { AtlasSourcePreview } from '../../../atlas/sources';
+import type { AtlasDrawing } from '../../../atlas/source-model';
+import { useProgressSession } from '../../../atlas/progress-session';
+import { ExplorationGroup } from '../../../atlas/exploration-library';
+import { deLocalizeUrl } from '../../../paraglide/runtime.js';
+import { useLocation, useRouter } from '@tanstack/react-router';
+import { gallerySearch } from '../../../atlas/address';
+import { GalleryContent } from '../../../atlas/gallery';
+import { m } from '../../../paraglide/messages.js';
+import { PageHeading } from '../../../shell/page-heading';
+import { SearchVisit } from '../../../search/search-visit';
+import { AppShell } from '../../../shell/shell';
+
+const titles = [
+  'The last train',
+  'West Hill',
+  'Old Town',
+  'The ferry crossing',
+  'Night service',
+  'The market gates',
+  'Platform six',
+];
+function editions(atlas: AtlasDetail): AtlasDetail[] {
+  return Array.from({ length: 21 }, (_, i) =>
+    i === 0
+      ? atlas
+      : {
+          ...atlas,
+          id: '0193f000-0000-7000-8000-' + String(100 + i).padStart(12, '0'),
+          title:
+            'Lantern Bay · ' + titles[i % 7] + (i < 7 ? '' : i < 14 ? ' — Winter timetable' : ' — Summer timetable'),
+          description: '',
+        },
+  );
+}
+
+function Results({ items }: { items: AtlasCard[] }) {
+  const query = gallerySearch(useLocation().search);
+  if ('invalid' in query) return null;
+  const matches = items.filter(
+    (item) =>
+      (!query.subjectId || item.subjectIds.includes(query.subjectId)) &&
+      (item.title + ' ' + item.description).toLowerCase().includes(query.q?.toLowerCase() ?? ''),
+  );
+  const start = query.cursor ? 20 : 0;
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-3 py-6 sm:px-6">
+      <PageHeading>{query.realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title()}</PageHeading>
+      <GalleryContent
+        query={query}
+        session={{ reader: items[0]!.ownerId, writable: true }}
+        remote={{
+          status: 'ready',
+          data: {
+            items: matches.slice(start, start + 20),
+            next: matches.length > start + 20 ? 'more' : null,
+            canManageRealm: false,
+          },
+          retry: () => {},
+        }}
+      />
+    </div>
+  );
+}
+export function AtlasJourney({
+  atlas: original,
+  drawings,
+  unavailable,
+}: {
+  unavailable: boolean;
+  atlas: AtlasDetail;
+  drawings: AtlasDrawing[];
+}) {
+  const router = useRouter();
+  useEffect(
+    () => bindPreviewNavigation({ router, document, deLocalizeUrl, onLocation: () => {}, onLimitation: () => {} }),
+    [router],
+  );
+  const { pathname, search } = useLocation();
+  const session = useProgressSession();
+  const items = editions(original);
+  const atlas = items.find((item) => pathname.endsWith('/' + item.id)) ?? original;
+  const library = pathname.endsWith('/library/exploration');
+  const view = pathname.endsWith('/' + atlas.id) ? atlasView(atlas.id, search) : null;
+  return (
+    <AppShell>
+      <div
+        onClick={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey ||
+            !(event.target instanceof Element)
+          )
+            return;
+          const link = event.target.closest('a');
+          if (!link) return;
+          const url = new URL(link.href);
+          if (
+            !['/atlases', '/library/exploration', ...items.map((item) => '/atlases/' + item.id)].some((path) =>
+              url.pathname.endsWith(path),
+            )
+          )
+            return;
+          event.preventDefault();
+          void router.navigate({ href: url.pathname + url.search });
+        }}
+      >
+        {pathname.endsWith('/search') ? (
+          <SearchVisit />
+        ) : library ? (
+          <article className="mx-auto max-w-4xl space-y-5 px-4 py-8">
+            <PageHeading>{m.atlas_entry_exploration()}</PageHeading>
+            {!session?.book.local.runs.length && <p>{m.atlas_progress_empty()}</p>}
+            {session &&
+              items
+                .filter((item) => session.book.local.runs.some((run) => run.atlasId === item.id))
+                .map((atlas) => (
+                  <ExplorationGroup
+                    key={atlas.id}
+                    atlasId={atlas.id}
+                    runs={session.book.local.runs.filter((run) => run.atlasId === atlas.id)}
+                    session={session}
+                    detail={unavailable ? null : atlas}
+                    map={null}
+                    current={{ status: unavailable ? 'unavailable' : 'ready', retry: () => {} }}
+                  />
+                ))}
+          </article>
+        ) : view ? (
+          <article className="mx-auto max-w-5xl space-y-3 px-3 py-6">
+            <PageHeading>{atlas.title}</PageHeading>
+            <p>{atlas.description}</p>
+            <AtlasSourcePreview value={drawings}>
+              <AtlasReader atlas={atlas} view={view} />
+            </AtlasSourcePreview>
+          </article>
+        ) : (
+          <Results items={items} />
+        )}
+      </div>
+    </AppShell>
+  );
+}

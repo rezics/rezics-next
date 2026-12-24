@@ -3,8 +3,9 @@
 The public gallery shows personal releases. **My atlases** opens the signed-in author's personal
 workspace. Open **Realm atlases** from a Realm to see its own selection. Members see releases.
 Managers can also create atlases, open drafts and restore retired work there. Opening a Subject
-filter keeps the current gallery. Searching titles and descriptions, changing the Subject or
-clearing filters starts on the first page. The address records the filters and page for browser
+filter keeps the current gallery. The header searches titles and descriptions in that gallery. Clearing
+text keeps the exact Subject. Switching to global search opens a blank query. Submitting text, changing
+the Subject or clearing filters starts on the first page. The address records the filters and page for browser
 history. Each page requests up to 20 summaries and previews at most two Subjects per result.
 
 ## Read a version

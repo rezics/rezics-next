@@ -10,7 +10,7 @@ import {
   fieldLabel,
   PrivateNote,
   RunEditor,
-  runName,
+  runLabel,
   summary,
   type RunProps,
 } from './progress-fields';
@@ -91,7 +91,7 @@ export function RunRow({ run, session, href }: RunProps & { href: string | null 
     <li className="min-w-0 space-y-1 py-3 text-sm">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <strong className="me-auto min-w-0 wrap-anywhere">
-          <bdi>{runName(run)}</bdi>
+          <bdi>{runLabel(run, book.local.runs)}</bdi>
         </strong>
         {href ? (
           <a
@@ -104,33 +104,38 @@ export function RunRow({ run, session, href }: RunProps & { href: string | null 
             {m.atlas_progress_resume()}
           </a>
         ) : null}
-        <RunEditor run={run} session={session} />
-        <DeleteRun run={run} session={session} />
       </div>
       <dl className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
         {fields.map((field) =>
           field !== 'label' && run[field] ? (
             <div key={field} className="flex min-w-0 flex-wrap gap-x-1">
               <dt>{fieldLabel(field)}</dt>
-              <dd className="font-medium text-foreground">
+              <dd className="font-medium text-foreground wrap-anywhere">
                 <bdi>{run[field]}</bdi>
               </dd>
             </div>
           ) : null,
         )}
       </dl>
-      {run.targets.length ? (
-        <NativeDisclosure
-          label={summary(run)}
-          onToggle={(event) => {
-            if (event.currentTarget.open) inspect(true);
-          }}
-        >
-          {inspected ? <Marks run={run} session={session} /> : null}
-        </NativeDisclosure>
-      ) : (
-        <p className="text-muted-foreground">{summary(run)}</p>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3">
+        {run.targets.length ? (
+          <NativeDisclosure
+            className="open:w-full"
+            label={summary(run)}
+            onToggle={(event) => {
+              if (event.currentTarget.open) inspect(true);
+            }}
+          >
+            {inspected ? <Marks run={run} session={session} /> : null}
+          </NativeDisclosure>
+        ) : (
+          <p className="text-muted-foreground">{summary(run)}</p>
+        )}
+        <div className="ms-auto flex flex-wrap gap-1">
+          <RunEditor run={run} session={session} />
+          <DeleteRun run={run} session={session} />
+        </div>
+      </div>
     </li>
   );
 }

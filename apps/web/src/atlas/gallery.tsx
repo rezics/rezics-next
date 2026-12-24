@@ -4,11 +4,12 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
@@ -20,44 +21,50 @@ type GalleryProps = { query: AtlasQuery };
 type Change = (next: AtlasQuery, resetScroll?: boolean) => void;
 
 function Filters({ query, change }: GalleryProps & { change: Change }) {
+  const scopeLabel =
+    query.scope === 'mine' ? m.atlas_gallery_mine() : query.realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title();
+  const preset = useMemo(
+    () => ({
+      list: {
+        label: m.atlas_gallery_search(),
+        scopeLabel,
+        query: query.q ?? '',
+        maxLength: 200,
+        onSubmit: (text: string) => change(firstPage(query, text), true),
+      },
+    }),
+    [change, query, scopeLabel],
+  );
+  const inHeader = useRegisterHeaderSearchPreset(preset);
   const [search, setSearch] = useState(query.q ?? '');
   useEffect(() => setSearch(query.q ?? ''), [query.q]);
   return (
-    <div role="search" aria-label={m.atlas_gallery_title()} className="min-w-0 space-y-3">
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          change(firstPage(query, search));
-        }}
-      >
-        <Input
-          type="search"
-          className="w-auto min-w-32 flex-1"
-          value={search}
-          maxLength={200}
-          placeholder={m.atlas_gallery_search()}
-          aria-label={m.atlas_gallery_search()}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-        />
-        <Button type="submit" className={control}>
-          <Search aria-hidden />
-          {m.search_submit()}
-        </Button>
-        {query.q || query.subjectId ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className={control}
-            onClick={() => {
-              setSearch('');
-              change(firstPage(query, '', ''));
-            }}
-          >
-            {m.tpl_gallery_reset()}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      {!inHeader ? (
+        <form
+          role="search"
+          aria-label={scopeLabel}
+          className="flex w-full flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            change(firstPage(query, search));
+          }}
+        >
+          <Input
+            type="search"
+            className="w-auto min-w-32 flex-1"
+            value={search}
+            maxLength={200}
+            placeholder={m.atlas_gallery_search()}
+            aria-label={m.atlas_gallery_search()}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          <Button type="submit" className={control}>
+            <Search aria-hidden />
+            {m.search_submit()}
           </Button>
-        ) : null}
-      </form>
+        </form>
+      ) : null}
       {query.subjectId ? (
         <div className="flex min-w-0 items-center gap-2">
           <span className="text-sm font-medium">{m.home_card_kind_subject()}</span>
@@ -68,19 +75,32 @@ function Filters({ query, change }: GalleryProps & { change: Change }) {
             size="icon"
             aria-label={m.library_remove()}
             className="ui-touch-target shrink-0"
-            onClick={() => change(firstPage(query, search, ''))}
+            onClick={() => change(firstPage(query, query.q, ''))}
           >
             <X aria-hidden />
           </Button>
         </div>
       ) : (
-        <details className="max-w-md space-y-2">
-          <NativeDisclosureSummary className="w-fit cursor-pointer py-1 text-sm font-medium">
+        <details className="min-w-0 max-w-md space-y-2 open:w-full">
+          <NativeDisclosureSummary className="ui-touch-target inline-flex w-fit cursor-pointer items-center py-1 text-sm font-medium">
             {m.atlas_gallery_filter()}
           </NativeDisclosureSummary>
-          <PickSubject choose={(id) => change(firstPage(query, search, id))} />
+          <PickSubject choose={(id) => change(firstPage(query, query.q, id))} />
         </details>
       )}
+      {query.q || query.subjectId ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className={control}
+          onClick={() => {
+            setSearch('');
+            change(firstPage(query, '', ''));
+          }}
+        >
+          {m.tpl_gallery_reset()}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -114,19 +134,32 @@ function emptyMessage(query: AtlasQuery) {
   return m.atlas_gallery_empty();
 }
 
-function Gallery({ query, session }: GalleryProps & { session: ReturnType<typeof useAtlasSession> }) {
+type GallerySession = Pick<ReturnType<typeof useAtlasSession>, 'reader' | 'writable'>;
+
+function Gallery({ query, session }: GalleryProps & { session: GallerySession }) {
+  const remote = useAtlasList(!session.reader && (query.scope ?? 'public') !== 'public' ? null : query);
+  return <GalleryContent query={query} session={session} remote={remote} />;
+}
+
+export function GalleryContent({
+  query,
+  session,
+  remote,
+}: GalleryProps & { session: GallerySession; remote: ReturnType<typeof useAtlasList> }) {
   const router = useRouter();
   const scope = query.scope ?? 'public';
   const signedOut = !session.reader;
   const needsLogin = signedOut && scope !== 'public';
-  const remote = useAtlasList(needsLogin ? null : query);
+
   const result = useMemo(() => remote.data && { query, list: remote.data }, [query, remote.data]);
   const { page } = usePageWindow(remote.status, result);
   const pending = remote.status === 'loading';
   const failed = remote.status === 'error' || remote.status === 'unavailable';
   const canCreate = session.writable && (scope !== 'realm' || (remote.status === 'ready' && page?.list.canManageRealm));
-  const change: Change = (next, resetScroll = false) =>
-    void router.navigate({ href: atlasListHref(next), resetScroll });
+  const change = useCallback<Change>(
+    (next, resetScroll = false) => void router.navigate({ href: atlasListHref(next), resetScroll }),
+    [router],
+  );
   const scopes: { label: string; destination: AtlasQuery }[] = [
     { label: m.library_visibility_public(), destination: { scope: 'public' } },
     { label: m.atlas_gallery_mine(), destination: { scope: 'mine' } },

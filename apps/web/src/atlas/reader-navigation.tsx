@@ -283,7 +283,7 @@ export function AtlasCalendar({
               min={start}
               max={end}
               defaultValue={at}
-              className="w-36 max-w-full tabular-nums"
+              className="w-28 max-w-full tabular-nums"
               aria-labelledby={id}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -297,7 +297,7 @@ export function AtlasCalendar({
                 input.value = String(at);
               }}
             />
-            <div className="flex min-w-0 basis-44 grow items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            <div className="flex min-w-0 basis-36 grow items-center gap-2 text-xs text-muted-foreground tabular-nums">
               {start}
               <Slider
                 className="min-w-12 flex-1 py-3"
@@ -312,6 +312,8 @@ export function AtlasCalendar({
             </div>
           </>
         )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3">
         {index.events.length ? (
           <div className="flex gap-1">
             <Button
@@ -340,12 +342,16 @@ export function AtlasCalendar({
             </Button>
           </div>
         ) : null}
+        {definition.events.length || definition.sheets.length > 1 ? (
+          <NativeDisclosure
+            className="open:basis-full"
+            label={m.atlas_reader_timeline()}
+            onToggle={(e) => setShowTimeline(e.currentTarget.open)}
+          >
+            {showTimeline ? <Timeline {...navigation} /> : null}
+          </NativeDisclosure>
+        ) : null}
       </div>
-      {definition.events.length || definition.sheets.length > 1 ? (
-        <NativeDisclosure label={m.atlas_reader_timeline()} onToggle={(e) => setShowTimeline(e.currentTarget.open)}>
-          {showTimeline ? <Timeline {...navigation} /> : null}
-        </NativeDisclosure>
-      ) : null}
     </div>
   );
 }

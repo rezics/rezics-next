@@ -126,6 +126,7 @@ function ReadAtlas({ atlas, view, embedded, preview }: ReaderProps) {
                 {m.atlas_reader_hide()}
               </Button>
             ) : null}
+            {!preview ? progress.controls : null}
             <div
               ref={destination}
               tabIndex={-1}
@@ -178,7 +179,6 @@ function ReadAtlas({ atlas, view, embedded, preview }: ReaderProps) {
                 </div>
               )}
             </div>
-            {!preview ? progress.controls : null}
           </div>
         )}
       </MapFrame>
@@ -223,18 +223,18 @@ function Drawing({
         {embedded && index.sheets.size === 1 ? <strong>{sheetName(sheet)}</strong> : null}
         <a
           href={exactRevisionHref(sheet.source, getLocale())}
-          className="me-auto min-w-0 text-muted-foreground underline underline-offset-4"
+          className="min-w-0 flex-1 basis-28 wrap-anywhere text-muted-foreground underline underline-offset-4"
         >
           <bdi>{map.title}</bdi>
         </a>
         {href ? (
-          <>
+          <div className="flex flex-wrap items-center gap-1">
             <a href={href} className="inline-flex min-h-9 items-center gap-1 font-medium hover:underline">
               <Link2 className="size-4" aria-hidden />
               {m.atlas_reader_link()}
             </a>
             <CopyDiscussionLink href={href} copyOnly />
-          </>
+          </div>
         ) : null}
       </div>
       {event?.marker && !closed && !missing ? <EventDetails event={event} linked={!!progress} /> : null}
