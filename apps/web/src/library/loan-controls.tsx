@@ -32,6 +32,7 @@ export function LoanControls({
   onRefresh,
   readVersion = 0,
   onLockChange,
+  onCreated,
   exactRefresh,
 }: {
   loan?: Loan;
@@ -42,6 +43,7 @@ export function LoanControls({
   onRefresh: (trigger: HTMLButtonElement) => void;
   readVersion?: number;
   onLockChange?: (locked: boolean) => void;
+  onCreated?: ((open: true) => void) | undefined;
   exactRefresh?: { label: string; receiptHelp: string };
 }) {
   const [machine, setMachine] = useState(() => new LoanCommandIntent(originating, dispatchLoan));
@@ -75,6 +77,10 @@ export function LoanControls({
       setOperation(null);
     }
   }, [machine, originating, readVersion, state.phase]);
+  useLayoutEffect(() => {
+    // A receipt blocks disposal immediately. Only a fresh loan lookup can clear that advice.
+    if (state.phase === 'saved' && state.intent.operation === 'create') onCreated?.(true);
+  }, [state, onCreated]);
   useLayoutEffect(() => {
     onLockChange?.(locked);
   }, [locked, onLockChange]);
@@ -137,7 +143,12 @@ export function LoanControls({
 
   if (state.phase === 'saved')
     return (
-      <div ref={controls} data-slot="loan-receipt" data-operation={operation} className="min-w-0 space-y-3 rounded-lg bg-muted/50 p-4">
+      <div
+        ref={controls}
+        data-slot="loan-receipt"
+        data-operation={operation}
+        className="min-w-0 space-y-3 rounded-lg bg-muted/50 p-4"
+      >
         <p
           ref={receipt}
           tabIndex={-1}
@@ -283,12 +294,7 @@ export function LoanControls({
                 {m.library_loans_calendar_link_help()}
               </p>
             </div>
-            <Button
-              type="submit"
-              variant="outline"
-              className="ui-control"
-              disabled={disabled}
-            >
+            <Button type="submit" variant="outline" className="ui-control" disabled={disabled}>
               {m.library_loans_calendar_download()}
             </Button>
           </form>
@@ -417,12 +423,7 @@ export function LoanControls({
             <div role="alert" className="space-y-3">
               <p>{loanFailure(state.result.reason)}</p>
               {state.result.reason === 'invalid' ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control"
-                  onClick={() => machine.correct()}
-                >
+                <Button type="button" variant="outline" className="ui-control" onClick={() => machine.correct()}>
                   {m.library_loans_correct()}
                 </Button>
               ) : null}
@@ -452,12 +453,7 @@ export function LoanControls({
               </Button>
             ) : null}
             {!locked ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={back}
-              >
+              <Button type="button" variant="outline" className="ui-control" onClick={back}>
                 {m.library_loans_back()}
               </Button>
             ) : null}

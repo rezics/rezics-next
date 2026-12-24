@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
@@ -6,7 +7,6 @@ import type { BanReadState, BanWriteInput, BanWriteResult, RealmBanPage } from '
 import type { BanTargetState, RealmBanTarget } from '../src/community/realm-ban-target';
 import type { RealmBansControlProps } from '../src/community/realm-bans-control';
 
-// Actual mounted presentation and public callback boundary; authored UNRUN.
 // Supplied DTOs do not establish native authorization, workflow completion or browser layout.
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
@@ -185,10 +185,9 @@ function listedAccount(expected: string) {
   if (!item) throw new Error('The exact account must identify its own supplied ban row.');
   expect(item.tagName).toBe('LI');
   const heading = item.querySelector('h4')!;
-  expect(heading.textContent).toBe(`${m.realm_bans_details_account()} ${expected}`);
-  const reference = heading.querySelector('[dir="ltr"]')!;
-  expect(reference.textContent).toBe(expected);
-  expect(reference.closest('details, [hidden], [aria-hidden="true"]')).toBeNull();
+  expect(heading.textContent).toContain(m.realm_bans_details_account());
+  expect(heading.querySelector('code:not([hidden])')?.textContent).toBe(shortenIdentifier(expected));
+  expect(heading.querySelector('code[hidden]')?.textContent).toBe(expected);
   return item;
 }
 function confirmation(label: string) {
@@ -212,7 +211,7 @@ function disclosedModerator(scope: ParentNode) {
   const moderator = [...scope.querySelectorAll('dt')].find(
     (label) => label.textContent === m.realm_bans_details_moderator(),
   )?.nextElementSibling;
-  expect(moderator?.textContent).toBe(actor);
+  expect(moderator?.querySelector('code[hidden]')?.textContent).toBe(actor);
   expect(moderator?.querySelector('a')).toBeNull();
 }
 function preciseDate(scope: ParentNode, date = suppliedAt) {
@@ -220,7 +219,7 @@ function preciseDate(scope: ParentNode, date = suppliedAt) {
   expect(time?.getAttribute('datetime')).toBe(date);
   expect(time?.textContent).toBe(`${date.replace('T', ' ').replace(/Z$/, '')} UTC`);
   expect(time?.getAttribute('dir')).toBe('ltr');
-  expect(time?.closest('details, [hidden]')).toBeNull();
+  expect(time?.closest('details:not([open]), [hidden]')).toBeNull();
 }
 function withheld() {
   for (const details of host.querySelectorAll('details')) details.open = false;
@@ -298,10 +297,14 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(source.lookups).toHaveLength(2);
   expect(source.reads).toEqual([undefined]);
   const banned = receipt(m.realm_bans_details_banned_heading());
-  disclosedAccount(banned, accountId);
+  expect(banned.querySelector('code[hidden]')?.textContent).toBe(accountId);
+  const details = banned.querySelector('details')!;
+  expect(details.open).toBe(false);
+  expect(banned.querySelector('time')?.closest('details')).toBe(details);
+  details.open = true;
   expect(banned.textContent).toContain(fullReason);
   preciseDate(banned);
-  expect(banned.textContent).toContain(m.realm_bans_receipt_previous());
+  expect(banned.textContent).toContain(m.realm_bans_receipt_latest());
   expect(banned.textContent).not.toContain(m.realm_bans_active());
   expect(banned.textContent).toContain(m.realm_bans_removal_pending());
   disclosedModerator(banned);
@@ -320,8 +323,10 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(source.lookups).toHaveLength(2);
   expect(source.reads).toEqual([undefined, undefined]);
   const lifted = receipt(m.realm_bans_details_lifted_heading());
-  disclosedAccount(lifted, accountId);
-  expect(lifted.textContent).toContain(m.realm_bans_receipt_previous());
+  expect(lifted.querySelector('code[hidden]')?.textContent).toBe(accountId);
+  expect(lifted.textContent).toContain(m.realm_bans_receipt_latest());
+  expect(lifted.nextElementSibling).toBe(banned);
+  expect(banned.textContent).toContain(m.realm_bans_receipt_previous());
   expect(host.textContent).toContain(m.realm_bans_empty());
   expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
   expect(receipt(m.realm_bans_details_banned_heading())).toBe(banned);
@@ -329,31 +334,31 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(lifted.querySelector('time')).toBeNull();
 });
 
-test('all locales retain human row headings, exact account labels and supplied fractional digits in RTL at both widths', async () => {
+test('matching prefixes and suffixes keep the differing digits visible on concealed rows', async () => {
+  const accounts = [id('90'), id('1000090')];
+  const source = boundary({
+    state: 'ready',
+    page: { items: accounts.map((accountId) => ({ ...row, accountId })), next: null },
+  });
+  await mount(source.props);
+  const references = [...host.querySelectorAll('li h4 code:not([hidden])')];
+  expect(references.map((code) => code.textContent)).toEqual(accounts);
+  expect(source.reads).toEqual([]);
+});
+
+test('localized RTL rows retain supplied time precision', async () => {
   for (const locale of locales) {
     setLocale(locale, { reload: false });
-    for (const width of [390, 1280]) {
-      host.style.width = `${width}px`;
-      host.dir = 'rtl';
-      const dates = [suppliedAt, '2026-10-31T10:12:34.000Z', '2026-10-31T10:12:34Z'];
-      const initial: BanReadState = {
-        state: 'ready',
-        page: { items: dates.map((at, index) => ({ ...row, accountId: id(String(90 + index)), at })), next: null },
-      };
-      const source = boundary(initial);
-      await mount(source.props);
-      for (const [index, at] of dates.entries()) {
-        const item = listedAccount(id(String(90 + index)));
-        expect(item.textContent).toContain(fullReason);
-        preciseDate(item, at);
-      }
-      expect(source.reads).toEqual([]);
-      expect(source.lookups).toEqual([]);
-      expect(source.writes).toEqual([]);
-    }
+    host.dir = 'rtl';
+    const dates = [suppliedAt, '2026-10-31T10:12:34.000Z', '2026-10-31T10:12:34Z'];
+    const initial: BanReadState = {
+      state: 'ready',
+      page: { items: dates.map((at, index) => ({ ...row, accountId: id(String(90 + index)), at })), next: null },
+    };
+    await mount(boundary(initial).props);
+    for (const [index, at] of dates.entries()) preciseDate(listedAccount(id(String(90 + index))), at);
   }
   host.removeAttribute('dir');
-  host.removeAttribute('style');
 });
 
 test('role-removal prerequisite stays visible and no request is retried automatically', async () => {

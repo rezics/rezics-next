@@ -677,6 +677,8 @@ test('selected ban and unban review the exact identity and use the existing nati
     });
   };
   const textarea = host.querySelector('textarea')!;
+  expect(textarea.closest('details')).toBeNull();
+  expect(host.querySelector('input[maxlength="2048"]')).toBeNull();
   const setReason = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
   await act(async () => {
     setReason.call(textarea, 'Selected moderation reason');

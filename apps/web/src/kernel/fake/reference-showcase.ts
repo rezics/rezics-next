@@ -1,4 +1,6 @@
-import { catalogueExamples } from './catalogue-showcase';
+import { game, gameSparse, gameSummary } from '../fixtures/game-showcase';
+import { platformSearch } from './platform-search';
+import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
 
 const {
   id,
@@ -22,11 +24,18 @@ const event = item(
   [date('2026-12-18', 'schema:startDate'), date('2026-12-20', 'schema:endDate'), fact('schema:location', place.id)],
   'For three evenings in December, neighbours light paper lanterns along the pier. The lantern makers open their workshops each afternoon before the procession.',
 );
+export const referenceOperator = item(
+  9,
+  'schema:Organization',
+  'Lantern Cooperative',
+  [],
+  'A developer-owned cooperative that runs Lantern Arcade and hosts local multiplayer events.',
+);
 const platform = item(
   3,
   'rezics:Platform',
   'Lantern Arcade',
-  [fact('rezics:operatedBy', id(9))],
+  [fact('rezics:operatedBy', referenceOperator.id)],
   'A distribution platform for independent games with short runs and local multiplayer.',
 );
 const concept = item(
@@ -64,13 +73,21 @@ const generic = item(
   'A small portable radio designed for listening to the local harbour broadcast.',
 );
 export const referenceSubjects = { place, event, platform, concept, recipe, sparse, generic };
+const client = item(
+  12,
+  'schema:SoftwareApplication',
+  'Lantern Desktop',
+  [fact('rezics:clientOf', platform.id)],
+  'The desktop client for browsing and launching games on Lantern Arcade.',
+);
 export const routes = examples({
   items: [
     ...Object.values(referenceSubjects),
     item(8, 'schema:Place', 'North Quay'),
-    item(9, 'schema:Organization', 'Lantern Cooperative'),
+    referenceOperator,
     item(10, 'skos:Concept', 'Folklore'),
     item(11, 'schema:Person', 'Ena Lin'),
+    client,
   ],
   cover: () => null,
   conversation: (subject, kind) =>
@@ -78,3 +95,11 @@ export const routes = examples({
       ? { title: 'Where does the lantern walk start?', body: 'Is the first stop the customs shed this year?' }
       : undefined,
 });
+
+routes.push(
+  ...platformSearch([platform], (property, _id, locale) =>
+    property === 'rezics:clientOf'
+      ? [{ summary: catalogueSummary(client, null), descriptions: client.descriptions }]
+      : [game, gameSparse].map(({ id }) => ({ summary: gameSummary(id, locale) })),
+  ).routes,
+);

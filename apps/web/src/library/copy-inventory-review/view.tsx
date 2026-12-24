@@ -7,6 +7,7 @@ import { displayLibraryTitle } from '../title';
 import { subjectHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { CopyReadingContextView } from '../copy-reading-context/view';
+import { InventoryLoan, type useInventoryLoans } from '../copy-inventory-loans';
 import { CopyInventoryHistory } from './history';
 import { CopyTextReader, dateText } from './text-reader';
 import type { CopyInventorySelection, RetiredCopy } from './selection';
@@ -48,6 +49,7 @@ function ReceivedCopy({
   position,
   selected,
   editorOpen,
+  loanFor,
   returnTo,
   onEdit,
   onRemove,
@@ -56,6 +58,7 @@ function ReceivedCopy({
   position: number;
   selected: CopyItem[];
   editorOpen: boolean;
+  loanFor?: ReturnType<typeof useInventoryLoans>['forCopy'] | undefined;
   returnTo: string | undefined;
   onEdit: () => void;
   onRemove: () => void;
@@ -123,6 +126,7 @@ function ReceivedCopy({
             m.library_subject_unavailable()
           )}
         </h3>
+        <InventoryLoan loan={loanFor?.(copy.id)} />
         {copy.subject?.typeLabel ? <p className="text-sm">{copy.subject.typeLabel}</p> : null}
       </header>
       <dl className="min-w-0">
@@ -297,6 +301,7 @@ export function CopyInventoryReview({
   copies,
   returnTo,
   editorOpen,
+  loanFor,
   onEdit,
   onReturnToEditor,
 }: {
@@ -305,6 +310,7 @@ export function CopyInventoryReview({
   copies: CopyItem[];
   returnTo: string | undefined;
   editorOpen: boolean;
+  loanFor?: ReturnType<typeof useInventoryLoans>['forCopy'] | undefined;
   onEdit: (row: CopyItem, trigger: HTMLButtonElement | null) => void;
   onReturnToEditor: () => void;
 }) {
@@ -326,7 +332,11 @@ export function CopyInventoryReview({
           ? 'lg:grid-cols-2'
           : 'lg:grid-cols-1';
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 border-t border-border pt-2">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className={compact ? 'sr-only focus-within:not-sr-only' : 'min-w-0 space-y-4 border-t border-border pt-2'}
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h2
@@ -350,6 +360,7 @@ export function CopyInventoryReview({
             type="button"
             variant="outline"
             className={control}
+            hidden={compact}
             onClick={selection.open ? selection.close : selection.show}
             aria-expanded={selection.open}
             aria-controls={`${id}-body`}
@@ -414,6 +425,7 @@ export function CopyInventoryReview({
                 position={copies.indexOf(copy) + 1}
                 selected={selection.copies}
                 editorOpen={editorOpen}
+                loanFor={loanFor}
                 returnTo={returnTo}
                 onRemove={() => {
                   selection.remove(copy);

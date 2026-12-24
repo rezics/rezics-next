@@ -179,8 +179,12 @@ export function CopyOptionalFields({
   showErrors,
   onExpandedChange,
   onChange,
+  platform,
+  showPlatform,
   condition,
 }: {
+  platform?: React.ReactNode;
+  showPlatform?: boolean;
   draft: CopyDraft;
   prefix: string;
   expanded: boolean;
@@ -198,11 +202,19 @@ export function CopyOptionalFields({
 }) {
   return (
     <section className="min-w-0 space-y-4">
+      <CopyTextInput
+        field="location"
+        value={draft.location}
+        prefix={prefix}
+        showErrors={showErrors}
+        onChange={(value) => onChange('location', value)}
+      />
+      {showPlatform ? platform : null}
       <Button
         type="button"
         variant="link"
         size="sm"
-        className="ui-control-sm justify-start px-0 text-left"
+        className="ui-control-sm min-w-8 justify-start px-0 text-left"
         aria-controls={`${prefix}-optional`}
         aria-expanded={expanded}
         onClick={() => onExpandedChange(!expanded)}
@@ -211,13 +223,7 @@ export function CopyOptionalFields({
       </Button>
       <div id={`${prefix}-optional`} hidden={!expanded} className="min-w-0 space-y-5">
         <h3 className="font-medium">{m.library_copy_editor_optional_title()}</h3>
-        <CopyTextInput
-          field="location"
-          value={draft.location}
-          prefix={prefix}
-          showErrors={showErrors}
-          onChange={(value) => onChange('location', value)}
-        />
+        {!showPlatform ? platform : null}
         <CopyTextInput
           field="source"
           value={draft.source}

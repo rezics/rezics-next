@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { platformRegistry } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import type { PageDocument } from './render';
@@ -111,13 +111,30 @@ export function ReadingOverviewSections({ children }: { children?: ReactNode }) 
 }
 
 /** Secondary controls remain mounted so currentness, focus and native command ownership survive disclosure. */
-export function ReadingOverviewTools({ children, locale }: { children?: ReactNode; locale: string }) {
+export function ReadingOverviewTools({
+  children,
+  locale,
+  discovery,
+}: {
+  children?: ReactNode;
+  locale: string;
+  discovery: (open: boolean) => ReactNode;
+}) {
+  // A hidden map link must not refresh viewer admission while someone is reading the Subject.
+  const [open, setOpen] = useState(false);
   return (
-    <details data-slot="reading-overview-tools" className="group min-w-0 border-t border-border pt-5">
+    <details
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      data-slot="reading-overview-tools"
+      className="group min-w-0 border-t border-border pt-5"
+    >
       <NativeDisclosureSummary className="no-underline flex cursor-pointer items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.rw_subject_nav_tools({}, { locale: locale as never })}
       </NativeDisclosureSummary>
-      <div className="min-w-0 space-y-6 pt-5 [overflow-wrap:anywhere]">{children}</div>
+      <div className="min-w-0 space-y-6 pt-5 [overflow-wrap:anywhere]">
+        {discovery(open)}
+        {children}
+      </div>
     </details>
   );
 }

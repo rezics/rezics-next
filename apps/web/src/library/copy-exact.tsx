@@ -1,5 +1,6 @@
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
+import { returnToCopies } from './copy-inventory-return';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -38,6 +39,7 @@ export function ExactCopyCurrent({
     () => false,
   );
   const session = useSession();
+  const router = useRouter({ warn: false });
   const { value } = useLibraryWorkspaceAdmission(operations);
   const subject = value.subject;
   const copyId = copiesSubjectId(id)?.toLowerCase();
@@ -50,7 +52,14 @@ export function ExactCopyCurrent({
   return (
     <section className="min-w-0 max-w-4xl space-y-3 [overflow-wrap:anywhere]">
       <nav className="flex flex-wrap items-center gap-x-4 border-b border-border">
-        <Link to="/library/copies" className={backClass} preload={false}>
+        <Link
+          to="/library/copies"
+          className={backClass}
+          preload={false}
+          onClick={(event) => {
+            if (router && subject && origin.isCurrent()) returnToCopies(router, subject, event);
+          }}
+        >
           {m.library_copy_heading()}
         </Link>
         {loanSearch ? (
@@ -75,7 +84,9 @@ export function ExactCopyCurrent({
         <LibrarySignInLink pathname={`/${locale}/library/copies/${copyId}`} />
       ) : (
         <p role="status">
-          {!hydrated || session.state === 'unknown' ? m.library_copy_detail_loading() : m.library_copy_detail_forbidden()}
+          {!hydrated || session.state === 'unknown'
+            ? m.library_copy_detail_loading()
+            : m.library_copy_detail_forbidden()}
         </p>
       )}
     </section>
@@ -146,7 +157,12 @@ function ExactCopyRead({
   return (
     <div className="space-y-3">
       <p role="alert">{m.library_copy_exact_unavailable()}</p>
-      <Button className="ui-control" type="button" variant="outline" onClick={() => origin.isCurrent() && void query.refetch()}>
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        onClick={() => origin.isCurrent() && void query.refetch()}
+      >
         {m.subject_view_retry()}
       </Button>
     </div>
@@ -175,6 +191,7 @@ function ExactCopyDetails({
   const panelId = useId();
   const [review, setReview] = useState<'idle' | 'open' | 'closed'>('idle');
   const [locked, setLocked] = useState(false);
+  const [openLoan, setOpenLoan] = useState<boolean>();
   const canReview = guard.isCurrent('copy.list');
   const reviewing = canReview && review !== 'idle';
   function closeReview() {
@@ -262,6 +279,7 @@ function ExactCopyDetails({
             originating={guard}
             viewer={viewer}
             disabled={editing}
+            onLoanChange={setOpenLoan}
             standalone={{ open: review === 'open', onClose: closeReview, onLockChange: setLocked }}
           />
         ) : null}
@@ -273,6 +291,7 @@ function ExactCopyDetails({
           addKey={copy.idempotencyKey}
           originating={originating}
           showLoans={!reviewing}
+          openLoan={reviewing ? openLoan : undefined}
           finalFocus={() => editControl.current ?? false}
           onClose={() => setEditing(false)}
           onCreated={() => {}}

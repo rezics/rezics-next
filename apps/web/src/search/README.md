@@ -222,9 +222,12 @@ Filters offers its fields immediately and reads values on demand in the existing
 type predicate belongs to the refinement key so switching types retires the old options. Mixed results require
 their own applicability metadata, even when every visible row is a Book.
 
-Selected kind, property and value labels use human unavailable wording when the label is missing; the exact
-selection, URL and constraint remain intact and inspectable in labelled technical details. Clear-one and Clear-all,
-the existing local header authority, closed result rows, one bounded native request and SSR fences remain unchanged.
+Reserve the existing language and type positions in the bounded value preview, then request released fields
+with selected values before optional choices. For example, a platform's **Client apps** link needs the
+selected platform name even when the relationship falls late in definition order. If a kind, property or
+value has no label, say that its name is unavailable. Keep the exact selection, URL and constraint in
+labelled technical details. Clear-one and Clear-all, the existing local header authority, closed result rows,
+one bounded native request and SSR fences remain unchanged.
 Selected-label presentation belongs to `search.tsx`, preserving the delivered `results.tsx` contract, and adds no
 per-chip fetch, substitute constraint or broadened query. New locale keys for this presentation stay within
 `search_constraint_identity_*`; Search retains native scope without a competing writer.

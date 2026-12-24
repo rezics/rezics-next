@@ -135,6 +135,9 @@ const meta = {
       await expect(row.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
       const membership = row.getByText(m.realm_membership_label(), { selector: 'summary' });
       await expect(membership.closest('details')).not.toHaveAttribute('open');
+      if (realm.current.actions.leave.state !== 'available') {
+        await expect(membership.closest('details')).toContainElement(row.getByText(m.realm_leave_owner_required()));
+      }
       await userEvent.click(membership);
       await waitFor(() =>
         expect(row.getByText(m.my_realms_action_prohibited({ action: m.my_realms_manage() }))).toBeVisible(),

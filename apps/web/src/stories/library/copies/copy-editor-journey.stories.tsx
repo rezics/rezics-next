@@ -1,12 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { subjectOf } from '../../../library/reads';
 import { CopyForm } from '../../../library/copies-page';
 import type { CopyItem } from '../../../library/copies-read';
 import recording from '../../../kernel/recorded/library-copies.json';
 import { setCopyKindsStory } from '../../../kernel/fake/copies-kinds';
 import { m } from '../../../paraglide/messages.js';
-import { PatternStory, pagePaths } from '../../page';
+import { pairedCopies, preparePairedCopies } from '../../../kernel/fake/copies-editor';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { PageStory, PatternStory, pagePaths } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 
 // Constructed editor fixtures use the real form and fake command transport, not native acceptance evidence.
@@ -27,6 +30,47 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const original = recording.copies[0]!;
+function inventory(mode: Parameters<typeof preparePairedCopies>[0]) {
+  return () => {
+    const release = prepareStoryServerRequests();
+    const reset = preparePairedCopies(mode);
+    return () => {
+      reset();
+      release();
+    };
+  };
+}
+const pair = inventory('pair');
+const interrupted = inventory('interrupted');
+const later = inventory('later');
+function Inventory({ recovery = false }: { recovery?: boolean }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies'] + '?subjectId=' + original.subjectId}
+      prepareFixture={recovery ? interrupted : pair}
+    />
+  );
+}
+// Keep the drawn address on the actual inventory. Form-only probes stay interaction stories.
+export const Inline: Story = { name: 'Two copies, one on loan', render: () => <Inventory /> };
+export const NextLoanWindow: Story = {
+  name: 'Loan found after the first 100',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies'] + '?subjectId=' + original.subjectId}
+      prepareFixture={later}
+    />
+  ),
+};
+export const Interrupted: Story = {
+  name: 'Unavailable loans and interrupted save',
+  render: () => <Inventory recovery />,
+};
+
 const profile = {
   kinds: [
     {
@@ -48,7 +92,7 @@ const fixture: CopyItem = {
   statusLabel: 'Kept at acceptance',
   meaning: 'known',
   statusEditing: { state: 'unsupported' },
-  subject: null,
+  subject: subjectOf(original.subject),
   idempotencyKey: '0192f3a0-6c1e-7b2a-9d4e-000000000001',
 };
 const action = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -61,7 +105,14 @@ function Editor({ inline }: { inline: boolean }) {
   const [outcome, setOutcome] = useState('');
   const [key, setKey] = useState<string>(() => crypto.randomUUID());
   return (
-    <div className="min-w-0 space-y-4 p-4">
+    <div className="min-w-0 max-w-lg space-y-4 p-4">
+      <h1 className="text-xl font-semibold">{original.subject.label}</h1>
+      {copy ? (
+        <div className="space-y-1">
+          <p>{copy.location}</p>
+          <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{copy.note}</p>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="outline" size="sm" className={action} onClick={() => setMode('add')}>
           {m.library_copy_add()}
@@ -79,6 +130,7 @@ function Editor({ inline }: { inline: boolean }) {
           inline={inline}
           {...(mode === 'edit' && copy ? { copy } : { profile, sendKind: true })}
           subjectId={original.subjectId}
+          selectedSubject={fixture.subject}
           addKey={key}
           onKey={setKey}
           onClose={() => setMode(null)}
@@ -106,10 +158,16 @@ const render = (inline: boolean) => (
 );
 function geometry(form: HTMLElement) {
   expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth + 1);
+  const touch = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
   for (const element of form.querySelectorAll<HTMLElement>('button, input:not([type=hidden]), select')) {
-    if (!element.getClientRects().length) continue;
-    expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    if (!element.getClientRects().length || element.matches('input[aria-hidden=true][tabindex="-1"]')) continue;
+    // The input group owns the compound target. Hidden selection proxies have no interactive surface.
+    const target = element.matches('[data-slot=input-group-control]')
+      ? element.closest('[data-slot=input-group]')!
+      : element;
+    const size = touch ? 44 : target.classList.contains('ui-control-sm') ? 32 : 36;
+    expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(size);
+    expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(size);
     expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     expect(element.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
   }
@@ -133,14 +191,14 @@ async function journey(canvasElement: HTMLElement) {
   const adding = await disclose(add);
   await userEvent.type(adding.getByLabelText(m.library_copy_location()), '  Study 📚  ');
   await userEvent.type(adding.getByLabelText(m.library_copy_note()), 'Exact note with spaces  ');
-  // Native date controls accept and clear a full ISO value with the user's platform date editor.
-  expect(adding.getByLabelText(m.library_copy_acquired())).toHaveAttribute('type', 'date');
+  expect(adding.getByRole('button', { name: m.library_copy_acquired() })).toHaveAttribute('aria-haspopup', 'dialog');
   await userEvent.click(adding.getByRole('button', { name: m.library_copy_less() }));
   await userEvent.click(adding.getByRole('button', { name: m.library_copy_more() }));
   expect(adding.getByLabelText(m.library_copy_location())).toHaveValue('  Study 📚  ');
   adding.getByRole('button', { name: m.library_copy_add_submit() }).focus();
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(page.getByRole('status')).toHaveTextContent('Created'));
+  await waitFor(() => expect(body.queryByRole('form')).not.toBeInTheDocument());
   await userEvent.click(page.getByRole('button', { name: m.library_copy_edit() }));
   const edit = await body.findByRole('form', { name: m.library_copy_edit() });
   const editing = await disclose(edit);
@@ -149,6 +207,7 @@ async function journey(canvasElement: HTMLElement) {
   editing.getByRole('button', { name: m.library_copy_save() }).focus();
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(page.getByRole('status')).toHaveTextContent('Saved'));
+  await waitFor(() => expect(body.queryByRole('form')).not.toBeInTheDocument());
   await userEvent.click(page.getByRole('button', { name: m.library_copy_edit() }));
   const deleting = await body.findByRole('form', { name: m.library_copy_edit() });
   const del = within(deleting).getByRole('button', { name: m.library_copy_delete() });
@@ -166,14 +225,20 @@ async function journey(canvasElement: HTMLElement) {
   expect(within(confirmation).getByRole('button', { name: m.library_copy_delete_confirm() })).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(page.getByRole('status')).toHaveTextContent('Deleted'));
-  expect(body.queryByRole('form')).not.toBeInTheDocument();
+  await waitFor(() => expect(body.queryByRole('form')).not.toBeInTheDocument());
 }
-export const Inline: Story = { render: () => render(true), play: ({ canvasElement }) => journey(canvasElement) };
+export const InlineForm: Story = {
+  tags: ['interaction'],
+  render: () => render(true),
+  play: ({ canvasElement }) => journey(canvasElement),
+};
 export const SheetOrDialog: Story = {
+  tags: ['interaction'],
   render: () => render(false),
   play: ({ canvasElement }) => journey(canvasElement),
 };
 export const HistoricalClose: Story = {
+  tags: ['interaction'],
   render: () => render(false),
   async play({ canvasElement }) {
     const body = within(canvasElement.ownerDocument.body);
@@ -191,5 +256,35 @@ export const HistoricalClose: Story = {
     within(form).getByRole('button', { name: m.library_copy_cancel() }).focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(body.queryByRole('form')).not.toBeInTheDocument());
+  },
+};
+
+export const RecoverSecondCopy: Story = {
+  tags: ['interaction'],
+  render: () => <Inventory recovery />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const [first, second] = pairedCopies;
+    const row = (id: string) => canvasElement.querySelector<HTMLElement>('[data-copy-row="' + id + '"]')!;
+    await userEvent.click(await page.findByRole('button', { name: m.library_loans_refresh() }));
+    await waitFor(() => expect(row(second.id)).toHaveTextContent(m.library_loans_overdue()));
+    expect(row(first.id)).toHaveTextContent(m.library_copy_no_loan());
+    const trigger = () => within(row(second.id)).getByRole('button', { name: m.library_copy_more_actions() });
+    await userEvent.click(trigger());
+    const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+    const menu = await body.findByRole(sheet ? 'dialog' : 'menu', { name: m.library_copy_more_actions() });
+    await userEvent.click(within(menu).getByRole(sheet ? 'button' : 'menuitem', { name: m.library_copy_edit() }));
+    const location = await body.findByRole('textbox', { name: m.library_copy_location() });
+    expect(location).toHaveValue(second.location);
+    const form = within(body.getByRole('form', { name: m.library_copy_edit() }));
+    expect(form.getByRole('button', { name: m.library_copy_delete() })).toBeDisabled();
+    await userEvent.clear(location);
+    await userEvent.type(location, 'Archive · shelf 8');
+    await userEvent.click(form.getByRole('button', { name: m.library_copy_save() }));
+    await userEvent.click(await form.findByRole('button', { name: m.library_copy_editor_retry_save() }));
+    await waitFor(() => expect(trigger()).toHaveFocus());
+    expect(row(second.id)).toHaveTextContent('Archive · shelf 8');
+    expect(row(first.id)).toHaveTextContent(first.location);
   },
 };

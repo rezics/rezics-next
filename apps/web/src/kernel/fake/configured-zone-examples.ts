@@ -13,8 +13,7 @@ import { catalogueIndexZoneConfiguration } from '../../zones/examples/catalogue-
 import { seriesSpecialZoneConfiguration } from '../../zones/examples/series-special';
 import { topicEncyclopediaConfiguration } from '../../zones/examples/topic-encyclopedia';
 import { series } from '../../zones/examples/rainfall-station';
-import type { DiscoveryPage } from '../../search/discovery';
-import { isRecord, languageList } from './languages';
+import { platformSearch } from './platform-search';
 import type { FakeRoute } from '../fake-modules';
 import {
   catalogue,
@@ -197,70 +196,19 @@ export function readExample(id: string, input: ZonePageRequest) {
   };
 }
 
-// The two links on the Platform page submit a single public facet. Keep every other Search request independent.
-export function platformDiscovery(input: unknown): DiscoveryPage | undefined {
-  if (
-    !isRecord(input) ||
-    input.representation !== 'discovery-v1' ||
-    input.text ||
-    input.cursor ||
-    input.scope ||
-    input.geo ||
-    input.sort ||
-    (isRecord(input.kindPage) && (input.kindPage.cursor || input.kindPage.metadataOnly)) ||
-    !isRecord(input.filter) ||
-    !Array.isArray(input.filter.and) ||
-    input.filter.and.length !== 1
-  )
-    return;
-  const [leaf] = input.filter.and;
-  if (!isRecord(leaf) || !isRecord(leaf.statement)) return;
-  const term = leaf.statement;
-  const property = term.property;
-  if (
-    (property !== 'rezics:distributedOn' && property !== 'rezics:clientOf') ||
-    !Array.isArray(term.in) ||
-    term.in.length !== 1 ||
-    Object.keys(term).length !== 2
-  )
-    return;
-  const [id] = term.in;
-  if (!stores.some((store) => store.id === id)) return;
-  const locale = languageList(input.languages)[0] ?? 'en';
-  const selected = catalogue.filter((entry) => matches(entry, { statement: { property, in: [id] } }));
-  if (typeof input.limit === 'number' && selected.length > input.limit) return;
-  const types: Record<string, { labels: Record<string, string> }> = release.release.types;
-  return {
-    hits: selected.map((entry) => ({
-      key: { owner: 'semantic', kind: entry.type, route: Number.parseInt(entry.id.slice(24, 28), 16), id: entry.id },
-      matchEvidence: { state: 'unavailable' },
-      summary: { kind: 'subject', value: searchHit(entry, locale).summary },
+const searches = platformSearch(stores, (property, id, locale) =>
+  catalogue
+    .filter((entry) => matches(entry, { statement: { property, in: [id] } }))
+    .map((entry) => ({
       labels: entry.labels,
       descriptions: entry.descriptions,
+      summary: searchHit(entry, locale).summary,
     })),
-    kinds: {
-      values: [...new Set(selected.map((entry) => entry.type))].map((id) => ({
-        id,
-        labels: types[id]!.labels,
-        icon: 'catalogue',
-      })),
-      next: null,
-    },
-    applicability: { type: 'all', statement: 'all' },
-    next: null,
-    as_of: '2026-12-01T00:00:00.000Z',
-  };
-}
+);
+export const platformDiscovery = searches.discover;
 
 export const routes: FakeRoute[] = [
-  {
-    method: 'POST',
-    path: '/v1/subjects:search',
-    story: async ({ request }) => {
-      const results = platformDiscovery(await request.json());
-      if (results) return { status: 200, ...results };
-    },
-  },
+  ...searches.routes,
   ...Array.from(examples.keys(), (id): FakeRoute => ({
     method: 'POST',
     path: '/v1/zones/' + id + ':readPage',
