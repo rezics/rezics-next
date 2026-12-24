@@ -38,10 +38,16 @@ reported day, with undated records under Date unknown. Show the disclosed Subjec
 where available. A withheld target has no link or edit action. Keep the owner's delete confirmation beside
 the record, including when the target is unavailable. Cancel keeps the record and returns focus to Delete.
 
+Use the recording timestamp in UTC to distinguish day-only and undated entries. It does not determine
+occurrence order. Put recorded totals beside filters in a disclosure. When some durations are unknown,
+show how many entries contributed a duration. A failed totals read leaves the timeline usable.
+
 Show applied roles and time bounds even when the filter form is closed. Clearing filters also leaves the
 selected progress session. Keep all-time totals labelled as such when only one date bound is supplied.
 A write restarts only the changed list. Check that a platform update preserves the timeline cursor and a
-record correction preserves the platform cursor, including after an exact retry.
+record correction preserves the platform cursor, including after an exact retry. Wait for the refreshed
+timeline before locating a correction. Return focus to the corrected row or, if it left the page, to
+the timeline heading. After removal, focus the changed list's heading even across a cursor restart.
 
 ## Local game capture
 

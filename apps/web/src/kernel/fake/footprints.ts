@@ -7,13 +7,18 @@ type ReadyPage = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = ReadyPage['page']['entries'][number];
 type Totals = NonNullable<ReadyPage['totals']>;
 type ProviderPage = NonNullable<ReadyPage['providers']>;
-type Scenario = 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
+type Scenario = 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
 
 const book = storySubjects[2];
 const game = storySubjects[7];
 export const footprintStoryBookId = book.id;
 const bookEntryId = '019b37c0-182e-7000-8000-000000000401';
-const titles = { [book.id]: book.labels.en, [game.id]: game.labels.en };
+const novel = '019b37c0-182e-7000-8000-000000000410';
+const titles = {
+  [novel]: 'The Life and Opinions of Tristram Shandy, Gentleman',
+  [book.id]: book.labels.en,
+  [game.id]: game.labels.en,
+};
 
 const initialEntries: Entry[] = [
   {
@@ -36,7 +41,36 @@ const initialEntries: Entry[] = [
     measurement: 'process_elapsed',
   },
   {
+    id: '019b37c0-182e-7000-8000-000000000404',
+    targetId: game.id,
+    day: '2026-11-23',
+    recordedAt: '2026-11-24T11:00:00Z',
+    revision: 1,
+    measurement: 'reported',
+  },
+  {
+    id: '019b37c0-182e-7000-8000-000000000405',
+    day: '2026-11-22',
+    recordedAt: '2026-11-22T18:00:00Z',
+    revision: 1,
+    measurement: 'reported',
+    durationSeconds: 0,
+  },
+  ...Array.from({ length: 16 }, (_, i): Entry => {
+    const day = '2026-11-' + String(21 - i).padStart(2, '0');
+    return {
+      id: '019b37c0-182e-7000-8000-000000000' + (500 + i),
+      targetId: i % 3 ? game.id : novel,
+      day,
+      recordedAt: day + 'T19:00:00Z',
+      revision: 1,
+      measurement: 'reported',
+      durationSeconds: 900 + i * 120,
+    };
+  }),
+  {
     id: '019b37c0-182e-7000-8000-000000000403',
+    durationSeconds: 600,
     targetId: game.id,
     recordedAt: '2026-11-22T18:00:00Z',
     revision: 1,
@@ -119,13 +153,22 @@ export const routes: FakeRoute[] = [
         return unavailable;
       }
       const query = new URL(request.url).searchParams;
-      const entries = scopedEntries(fixture, query);
+      const time = (entry: Entry) => entry.startedAt ?? (entry.day ? entry.day + 'T00:00:00Z' : '');
+      const all = scopedEntries(fixture, query).sort(
+        (a, b) => time(b).localeCompare(time(a)) || b.id.localeCompare(a.id),
+      );
+      const offset = query.get('cursor') === 'earlier' ? 20 : 0;
+      const entries = all.slice(offset, offset + 20);
       const visibleTitles = Object.fromEntries(
         Object.entries(titles).filter(
           ([id]) => id === query.get('targetId') || entries.some((entry) => entry.targetId === id),
         ),
       );
-      const page: ReadyPage['page'] = { entries, titles: visibleTitles, next: null };
+      const page: ReadyPage['page'] = {
+        entries,
+        titles: visibleTitles,
+        next: all.length > offset + 20 ? 'earlier' : null,
+      };
       return { status: 200, ...page, headers };
     },
   },
@@ -135,6 +178,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const fixture = storyFixture(request);
       if (!fixture) return;
+      if (fixture.scenario === 'partial') return unavailable;
       return {
         status: 200,
         __responseBody: summarize(scopedEntries(fixture, new URL(request.url).searchParams)),
@@ -147,6 +191,19 @@ export const routes: FakeRoute[] = [
     path: '/v1/footprintProviderTotals',
     story: ({ request }) => {
       if (storyFixture(request)) return { status: 200, ...providers, headers };
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/footprints\/([^/]+):retire$/,
+    story: async ({ request, match }) => {
+      const fixture = storyFixture(request);
+      if (!fixture) return;
+      const entry = fixture.entries.find((item) => item.id === match?.[1]);
+      const { revision } = (await request.json()) as { revision: number };
+      if (!entry || entry.revision !== revision) return conflict;
+      fixture.entries = fixture.entries.filter((item) => item !== entry);
+      return { status: 200, id: entry.id, revision: entry.revision + 1, headers };
     },
   },
   {
