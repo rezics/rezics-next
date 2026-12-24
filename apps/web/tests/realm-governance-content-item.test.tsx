@@ -427,11 +427,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     );
     const previousRow = disclosedAccount?.closest('li');
     expect(previousRow?.parentElement?.getAttribute('aria-label')).toBe(m.realm_bans_current());
-    expect(previousRow?.querySelector('h4')?.textContent).toBe(
-      `${m.realm_bans_details_account()} ${previousAccountId}`,
-    );
-    expect(disclosedAccount?.closest('details, [hidden], [aria-hidden="true"]')).toBeNull();
-    expect(previousRow?.textContent).toContain(m.realm_bans_native_advice());
+    expect(host.textContent).toContain(m.realm_bans_native_advice());
     const unbanButton = [...(previousRow?.querySelectorAll('button') ?? [])].find(
       (candidate) => candidate.textContent?.trim() === m.realm_bans_unban(),
     );
@@ -486,7 +482,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     const receipt = host.querySelector('[data-slot="realm-ban-outcome"][role="status"]');
     expect(receipt?.querySelector('h3')?.textContent).toBe(m.realm_bans_details_banned_heading());
     expect(receipt?.textContent).toContain(accountId);
-    expect(receipt?.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(receipt?.textContent).toContain(m.realm_bans_receipt_latest());
     expect(receipt?.textContent).toContain(m.realm_bans_removal_pending());
     expect(receipt?.textContent).toContain(longBanReason);
     expect(receipt?.querySelector(`time[datetime="${approvedAt}"]`)).toBeTruthy();

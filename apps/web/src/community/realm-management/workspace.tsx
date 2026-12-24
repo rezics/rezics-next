@@ -160,7 +160,8 @@ export function RealmManagement({
             ? shellNavigationLinkClass
             : cn(
                 overviewLink,
-                asReturn && 'w-fit gap-2 px-0 text-muted-foreground hover:text-foreground hover:underline',
+                asReturn &&
+                  'hidden md:flex w-fit gap-2 px-0 text-muted-foreground hover:text-foreground hover:underline',
                 current && 'bg-sidebar-accent text-sidebar-accent-foreground',
                 detail && 'gap-4 px-0 py-3 text-base',
               )

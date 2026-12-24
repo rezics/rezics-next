@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type Ref, useImperativeHandle, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -27,6 +27,8 @@ import {
 export function RealmBanCurrentControl({
   realmId,
   inspect,
+  inspectAccount,
+  peers = [],
   cursor,
   gate,
   disabled,
@@ -34,6 +36,8 @@ export function RealmBanCurrentControl({
 }: {
   realmId: string;
   inspect: InspectRealmBanCurrent;
+  inspectAccount?: Ref<(accountId: string) => void>;
+  peers?: readonly string[];
   cursor?: string | undefined;
   gate: RealmBanLifetime;
   disabled: boolean;
@@ -77,7 +81,19 @@ export function RealmBanCurrentControl({
     'realm-ban',
   );
 
-  async function review(accountId: string, source: HTMLButtonElement) {
+  useImperativeHandle(inspectAccount, () => (accountId) => {
+    if (!gate.current() || disabled || working.current || !active.current) return;
+    const disclosure = field.current?.closest('details');
+    const key = currentBanAccountKey(accountId);
+    if (!disclosure || !key) return;
+    disclosure.open = true;
+    draftNow.current = key;
+    setDraft(key);
+    selectedNow.current = null;
+    void review(key);
+  });
+
+  async function review(accountId: string) {
     if (!gate.current() || disabled || working.current || active.current === false) return;
     working.current = true;
     const current = ++sequence.current;
@@ -101,24 +117,30 @@ export function RealmBanCurrentControl({
     setResult(next);
     working.current = false;
     setPending(false);
-    // Keep keyboard position when the submitted action is replaced by retry.
-    if (document.activeElement === source) {
-      queueMicrotask(() => {
-        if (owns() && (document.activeElement === source || document.activeElement === document.body))
-          status.current?.focus();
-      });
-    }
   }
+
+  // Hand off at dispatch so a late observation cannot steal focus after the operator moves on.
+  useLayoutEffect(() => {
+    if (pending && gate.current()) status.current?.focus();
+  }, [gate, pending]);
 
   return (
     <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 rounded-xl bg-muted/40 p-4 wrap-anywhere">
-      <h3 id={`${id}-heading`} className="font-semibold">
+      <h3 id={`${id}-heading`} className="sr-only">
         {m.realm_bans_inspect_heading()}
       </h3>
       <Field>
         <FieldLabel htmlFor={`${id}-account`}>{m.realm_bans_inspect_account()}</FieldLabel>
         <Input
           ref={field}
+          dir="ltr"
+          className="font-mono text-sm"
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            const key = currentBanAccountKey(draft);
+            if (key && !event.repeat) void review(key);
+          }}
           id={`${id}-account`}
           autoComplete="off"
           spellCheck={false}
@@ -143,9 +165,9 @@ export function RealmBanCurrentControl({
           variant="outline"
           className={realmBanActionClass}
           disabled={disabled || pending || !currentBanAccountKey(draft)}
-          onClick={(event) => {
+          onClick={() => {
             const key = currentBanAccountKey(draft);
-            if (key) void review(key, event.currentTarget);
+            if (key) void review(key);
           }}
         >
           {selection ? m.realm_bans_inspect_retry() : m.realm_bans_inspect_action()}
@@ -178,11 +200,11 @@ export function RealmBanCurrentControl({
         </p>
       ) : null}
       {pending || result ? (
-        <div ref={status} role="status" tabIndex={-1} className="text-sm text-muted-foreground">
+        <div ref={status} role="status" tabIndex={-1} className="scroll-my-24 text-sm">
           {pending ? (
             m.realm_bans_loading()
           ) : result?.state === 'current' || result?.state === 'absent' ? (
-            <RealmBanCurrentObservationView observation={result} />
+            <RealmBanCurrentObservationView observation={result} peers={peers} />
           ) : result?.state === 'forbidden' ? (
             m.realm_bans_forbidden()
           ) : result?.state === 'signed-out' ? (
@@ -213,7 +235,7 @@ export function RealmBanCurrentControl({
               <h4 id={`${id}-unban`} className="font-medium">
                 {m.realm_bans_unban_confirm()}
               </h4>
-              <RealmBanEpisodeView ban={confirmation.ban} />
+              <RealmBanEpisodeView ban={confirmation.ban} review />
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -250,21 +272,28 @@ export function RealmBanCurrentControl({
 }
 
 /** Operational facts stay separate from the writer's definitive command receipt. */
-export function RealmBanCurrentObservationView({ observation }: { observation: RealmBanCurrentObservation }) {
+export function RealmBanCurrentObservationView({
+  observation,
+  peers = [],
+}: {
+  observation: RealmBanCurrentObservation;
+  peers?: readonly string[];
+}) {
   if (observation.state === 'absent')
     return (
       <div className="space-y-3">
-        <RealmBanIdentity accountId={observation.input.accountId} identity={observation.account} />
+        <RealmBanIdentity accountId={observation.input.accountId} identity={observation.account} peers={peers} />
         <p>{m.realm_bans_inspect_absent()}</p>
       </div>
     );
   const { ban } = observation;
+  const compared = [...peers, ban.accountId, ...(ban.actor ? [ban.actor] : [])];
   return (
     <div className="space-y-3">
       <div className="font-semibold leading-6">
-        <RealmBanEpisodeIdentity ban={ban} />
+        <RealmBanEpisodeIdentity ban={ban} peers={compared} />
       </div>
-      <RealmBanEpisodeView ban={ban} includeAccount={false} />
+      <RealmBanEpisodeView ban={ban} peers={compared} />
       <RealmBanNativeAdvice ban={ban} realmId={observation.input.realmId} />
       <p>{m.realm_bans_active()}</p>
     </div>
