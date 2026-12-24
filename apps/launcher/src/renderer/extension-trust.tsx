@@ -9,7 +9,7 @@ import {
 } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 function Origin({ source }: { source: ExtensionOrigin }) {
   return (
@@ -49,10 +49,10 @@ function Origin({ source }: { source: ExtensionOrigin }) {
           )}
         </>
       ) : (
-        <p>Local file · Only install files from authors you trust.</p>
+        <p>Local file · Compare this SHA-256 with the value from a trusted author.</p>
       )}
       <p className="muted">
-        SHA-256 · <code>{source.sha256}</code>
+        SHA-256 <code className="block select-all">{source.sha256}</code>
       </p>
     </div>
   );
@@ -229,23 +229,44 @@ function Permissions({ review, comparing }: { review: ExtensionPermissionReview;
   );
 }
 
-export function ExtensionTrust({ review, installed = false }: { review: ExtensionReview; installed?: boolean }) {
+export function ExtensionTrust({
+  review,
+  installed = false,
+  previous,
+}: {
+  review: ExtensionReview;
+  installed?: boolean;
+  previous?: ExtensionOrigin | undefined;
+}) {
   const { manifest, source, permissions } = review;
   return (
-    <div className="grid gap-3 text-sm wrap-anywhere">
-      {manifest.description && (
-        <p className="whitespace-pre-wrap">
-          <bdi>{manifest.description}</bdi>
-        </p>
-      )}
-      {(source.kind !== 'github' || !source.catalogue) && (
-        <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
-      )}
-      <Origin source={source} />
-      <Permissions
-        review={installed || !permissions ? reviewExtensionPermissions(manifest) : permissions}
-        comparing={!installed && !!review.replaces}
-      />
+    <div className="@container grid gap-3 text-sm wrap-anywhere">
+      <div className="grid gap-4 @2xl:grid-cols-[2fr_3fr]">
+        <div className="grid content-start gap-2">
+          {manifest.description && (
+            <p className="whitespace-pre-wrap">
+              <bdi>{manifest.description}</bdi>
+            </p>
+          )}
+          {(source.kind !== 'github' || !source.catalogue) && (
+            <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
+          )}
+          <Origin source={source} />
+          {review.replaces &&
+            previous &&
+            (previous.sha256 === source.sha256 ? (
+              <p>Same SHA-256 as the installed copy.</p>
+            ) : (
+              <NativeDisclosure label="Compare installed SHA-256">
+                <code className="select-all">{previous.sha256}</code>
+              </NativeDisclosure>
+            ))}
+        </div>
+        <Permissions
+          review={installed || !permissions ? reviewExtensionPermissions(manifest) : permissions}
+          comparing={!installed && !!review.replaces}
+        />
+      </div>
     </div>
   );
 }
@@ -261,6 +282,7 @@ export function ExtensionRollbackAction({
 }) {
   const [reviewing, setReviewing] = useState<string>();
   const details = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const { manifest, revision, rollback } = extension;
   if (!rollback) return null;
   const open = reviewing === revision;
@@ -270,11 +292,12 @@ export function ExtensionRollbackAction({
         variant="outline"
         size="sm"
         disabled={disabled}
+        ref={trigger}
         aria-expanded={open}
         aria-controls={open ? details : undefined}
         onClick={() => setReviewing(open ? undefined : revision)}
       >
-        {open ? 'Cancel rollback' : 'Review rollback to ' + rollback.version}
+        {'Review rollback to ' + rollback.version}
       </Button>
       {open && (
         <section
@@ -283,23 +306,35 @@ export function ExtensionRollbackAction({
           aria-label="Review rollback"
         >
           <h4 className="font-semibold">
-            Restore {manifest.name} {rollback.version} from this device?
+            Restore <bdi>{manifest.name}</bdi> {rollback.version} in this Launcher profile?
           </h4>
           <p>
-            This replaces {manifest.version} and its settings with the saved copy. It keeps the extension
+            This replaces {manifest.id} {manifest.version} and its settings with the saved copy. It keeps the extension
             {extension.enabled ? ' enabled' : ' disabled'} and leaves games and mods alone. This uses the only saved
             copy.
           </p>
           <Origin source={rollback.source} />
           <Permissions review={rollback.permissions} comparing />
-          <Button
-            className="justify-self-start"
-            size="sm"
-            disabled={disabled}
-            onClick={() => edit({ action: 'rollback', id: manifest.id, revision })}
-          >
-            Roll back to {rollback.version}
-          </Button>
+          <div className="actions">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => {
+                setReviewing(undefined);
+                trigger.current?.focus();
+              }}
+            >
+              Cancel rollback
+            </Button>
+            <Button
+              size="sm"
+              disabled={disabled}
+              onClick={() => edit({ action: 'rollback', id: manifest.id, revision })}
+            >
+              Roll back to {rollback.version}
+            </Button>
+          </div>
         </section>
       )}
     </div>

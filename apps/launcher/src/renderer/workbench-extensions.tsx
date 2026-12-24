@@ -75,11 +75,11 @@ function Review({
   return (
     <section className="stack border-y border-border py-4" aria-label="Review extension">
       <h3 tabIndex={-1} ref={heading} className="wrap-anywhere">
-        Review {review.manifest.name} · {review.manifest.version}
+        Review <bdi>{review.manifest.name}</bdi> · {review.replaces && <>{review.replaces} → </>}
+        {review.manifest.version}
       </h3>
       <p className="muted wrap-anywhere">
-        {review.manifest.id}
-        {review.replaces && <> · Replaces version {review.replaces}</>}
+        <bdi>{review.manifest.id}</bdi> · This Launcher profile
       </p>
       {review.example && <Badge variant="secondary">Included example</Badge>}
       {review.requested && (
@@ -102,7 +102,7 @@ function Review({
           </p>
         )}
       <DependencyReview plan={review.dependencyPlan} />
-      <ExtensionTrust review={review} />
+      <ExtensionTrust review={review} previous={previous} />
       {state && <TargetNotice manifest={review.manifest} state={state} />}
       <ShareExtension source={review.source} copy={copy} />
       {disconnected && (
@@ -266,14 +266,14 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
   const [hint, setHint] = useState<ExtensionDependency>();
   const usingHint = !!hint;
   const [focus, setFocus] = useState<string>();
+  const state = useRemote(api.listWorkbenchExtensions);
   useEffect(() => {
-    if (!focus) return;
+    if (!focus || state.pending) return;
     document.getElementById(focus)?.focus();
     setFocus(undefined);
-  }, [focus]);
+  }, [focus, state.pending]);
   const [filter, setFilter] = useState(allExtensions);
   const [notice, setNotice] = useState('');
-  const state = useRemote(api.listWorkbenchExtensions);
   const reload = state.reload;
   const generation = useRef(0);
   useEffect(
@@ -359,6 +359,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
         setUrl('');
         setSha('');
         setFilter(allExtensions);
+        setFocus('provider-' + manifest.id);
       } finally {
         setReview(undefined);
         reload();
@@ -377,6 +378,13 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
   function edit(edit: ExtensionEdit) {
     void action.run(async () => {
       const result = await change(edit);
+      if (edit.action === 'rollback') {
+        const restored = result.extensions.find((item) => item.manifest.id === edit.id);
+        if (restored) {
+          setNotice('Restored ' + restored.manifest.name + ' ' + restored.manifest.version + ' and its settings.');
+          setFocus('provider-' + edit.id);
+        }
+      }
       if (edit.action === 'safe-mode' && !edit.enabled && result.safeMode) {
         setNotice('Safe mode is still active. Check your Launcher startup settings.');
       }
@@ -427,13 +435,14 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
         <Button
           variant="outline"
           disabled={locked}
+          id={fields + '-file'}
           onClick={() => preview(api.chooseWorkbenchExtension, hint ? { requested: hint } : {})}
         >
           <FileUp aria-hidden="true" /> Open .rezext file
         </Button>
       </div>
       <form
-        className="grid gap-2"
+        className={review ? 'hidden' : 'grid gap-2'}
         onSubmit={(event) => {
           event.preventDefault();
           if (!locked && url.trim() && online) {
@@ -527,7 +536,10 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
           online={online}
           pending={action.pending}
           install={() => install(review.revision)}
-          cancel={() => setReview(undefined)}
+          cancel={() => {
+            setReview(undefined);
+            setFocus(fields + (review.source.kind === 'file' ? '-file' : '-github'));
+          }}
         />
       )}
       {action.pending && <Pending>Working on the extension…</Pending>}
