@@ -18,7 +18,7 @@ import { ConsentDepartureView } from '../consent-recovery-view';
 import { createConsentRequestReturn, type ConsentNotices, type ConsentOutcome } from '../consent-request-return';
 import { ConsentRequestReturnView } from '../consent-request-return-view';
 import { ErrorAlert } from '../alert';
-import { Permission, PermissionLimits, RequestedPermission } from '../permission-view';
+import { ConsentPermissions, ConsentReviewGroups } from '../consent-permissions-view';
 
 export const Route = createFileRoute('/consent')({
   head: () => ({ meta: [{ title: `${m.auth_consent_heading()} · REZICS` }] }),
@@ -180,9 +180,13 @@ function ConsentRequest({
 
   return (
     <>
-      <div className="auth-login-form" ref={summary} tabIndex={-1} aria-label={m.auth_consent_heading()}>
-        <h2 className="font-semibold">{m.auth_consent_current_request()}</h2>
-        {pending ? <p role="status">{m.auth_consent_sending()}</p> : null}
+      <div
+        className="auth-login-form outline-offset-4"
+        ref={summary}
+        tabIndex={-1}
+        aria-label={m.auth_consent_heading()}
+      >
+        {history !== 'none' ? <h2 className="font-semibold">{m.auth_consent_current_request()}</h2> : null}
         {!invalid &&
         !pending &&
         state !== 'loading' &&
@@ -206,60 +210,57 @@ function ConsentRequest({
           </>
         ) : null}
         {state === 'not-found' ? <p>{m.auth_consent_not_found()}</p> : null}
-        {state === 'approved' && consent ? (
-          <div role="status">
-            <p>{m.auth_consent_approved()}</p>
-            {approved?.length ? (
-              <>
-                <p>{m.auth_consent_approved_permissions()}</p>
-                <ul className="m-0 grid min-w-0 list-none gap-4 p-0">
-                  {approved.map((id) => (
-                    <li key={id} className="grid min-w-0 gap-1 wrap-anywhere">
-                      <Permission scope={id} />
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p>{m.auth_consent_approved_none()}</p>
-            )}
-          </div>
-        ) : null}
-        {state === 'declined' ? (
-          <p role="status">
-            {uncertain || history === 'unknown' || unattributedUncertain
-              ? m.auth_consent_declined_after_submission()
-              : m.auth_consent_declined()}
-          </p>
-        ) : null}
-        {(state === 'ready' || state === 'approved' || state === 'declined') && consent ? (
+        {consent && (state === 'ready' || state === 'approved' || state === 'declined') ? (
           <>
-            <div>
-              <p>{m.auth_consent_request()}</p>
-              <p className="font-semibold wrap-anywhere">{consent.display_name ?? consent.client_id}</p>
+            <div className="grid gap-1 wrap-anywhere">
+              <h2 className="text-xl font-semibold">
+                <bdi>{consent.display_name?.trim() || consent.client_id}</bdi>
+              </h2>
+              {consent.display_name?.trim() ? (
+                <p className="text-sm text-muted-foreground">
+                  {m.auth_owned_identifier()}{' '}
+                  <code>
+                    <bdi>{consent.client_id}</bdi>
+                  </code>
+                </p>
+              ) : null}
+              <p>
+                {m.auth_login_current_account({
+                  account: consent.acting_account.email ?? m.auth_security_rezics_account(),
+                })}
+              </p>
+              {!consent.acting_account.email ? (
+                <p className="text-sm">
+                  {m.auth_account_identity_account_id({ accountId: consent.acting_account.account_id })}
+                </p>
+              ) : null}
+              {state === 'ready' && consent.decisions.switch_account ? (
+                <a className="w-fit py-2 text-sm underline underline-offset-4" href={signIn} onClick={navigate}>
+                  {m.auth_login_switch_account()}
+                </a>
+              ) : null}
             </div>
-            <p>
-              {m.auth_login_current_account({
-                account: consent.acting_account.email ?? m.auth_security_rezics_account(),
-              })}
-            </p>
-            {consent.pending_reduction ? <p role="status">{m.auth_inventory_consent_pending()}</p> : null}
-            {consent.requested.length ? (
-              <>
-                <PermissionLimits />
-                <ul className="m-0 grid min-w-0 list-none gap-4 p-0">
-                  {consent.requested.map((id) => (
-                    <li key={id} className="grid min-w-0 gap-1 wrap-anywhere">
-                      <RequestedPermission scope={id} consent={consent} />
-                    </li>
-                  ))}
-                </ul>
-              </>
+            {state === 'approved' ? (
+              <div role="status" className="grid gap-4">
+                <p>{m.auth_consent_approved()}</p>
+                {approved?.length ? (
+                  <ConsentPermissions heading={m.auth_consent_approved_permissions()} scopes={approved} />
+                ) : (
+                  <p>{m.auth_consent_approved_none()}</p>
+                )}
+              </div>
+            ) : state === 'declined' ? (
+              <p role="status">
+                {uncertain || history === 'unknown' || unattributedUncertain
+                  ? m.auth_consent_declined_after_submission()
+                  : m.auth_consent_declined()}
+              </p>
             ) : (
-              <p>{m.auth_consent_empty()}</p>
+              <ConsentReviewGroups consent={consent} />
             )}
             {state === 'ready' ? (
               <>
+                {pending ? <p role="status">{m.auth_consent_sending()}</p> : null}
                 {consent.decisions.allow ? (
                   <Button
                     type="button"
@@ -280,11 +281,6 @@ function ConsentRequest({
                     {m.auth_consent_decline()}
                   </Button>
                 ) : null}
-                {consent.decisions.switch_account ? (
-                  <a href={signIn} onClick={navigate}>
-                    {m.auth_login_switch_account()}
-                  </a>
-                ) : null}
               </>
             ) : null}
           </>
@@ -294,7 +290,7 @@ function ConsentRequest({
             {message}
           </ErrorAlert>
         ) : null}
-        <a href="/security" onClick={navigate}>
+        <a className="w-fit py-2 underline underline-offset-4" href="/security" onClick={navigate}>
           {m.auth_security_heading()}
         </a>
       </div>

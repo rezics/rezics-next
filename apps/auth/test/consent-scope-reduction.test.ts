@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { approvedScopes, type Consent } from '../src/consent';
 import { permissionDescription, permissionRemovalLabel } from '../src/permission-description';
 import { ConnectedPermissions } from '../src/connected-permissions';
-import { Permission, RequestedPermission } from '../src/permission-view';
+import { ConsentReviewGroups } from '../src/consent-permissions-view';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import {
   createConsentReduction,
@@ -224,29 +224,26 @@ test('Approval and removal explain exact native capabilities without changing re
       'account:read',
       'library:read',
     ];
-    const expectedStates = [
-      'New access',
-      'New access',
-      'New access',
-      'Not available',
-      'Already granted',
-      'Already granted',
-      'New access',
-      'Not available',
-    ];
-    for (const [index, scope] of requested.entries()) {
-      const approval = renderToStaticMarkup(
-        createElement('li', null, createElement(RequestedPermission, { scope, consent: nativeConsent })),
-      );
-      const review = renderToStaticMarkup(createElement('li', null, createElement(Permission, { scope })));
-      const { label, detail } = permissionDescription(scope);
-      expect(approval).toContain(review.slice(4, -5));
-      expect(approval).toContain(expectedStates[index]!);
-      expect(approval).toContain(label);
-      expect(approval).toContain(detail);
-      expect(approval.indexOf(label)).toBeLessThan(approval.indexOf('<code'));
-      expect(review).toContain(renderToStaticMarkup(createElement('code', null, scope)).replace('<code>', '>'));
-      expect(approval).not.toContain('<input');
+    const approval = renderToStaticMarkup(
+      createElement(ConsentReviewGroups, { consent: { ...nativeConsent, requested } }),
+    );
+    expect(approval).not.toContain('<input');
+    const groups = approval.split('<section').slice(1);
+    for (const [heading, scopes] of [
+      ['New access', ['subject:read', unknown, otherUnknown, 'account:read']],
+      ['Already granted', ['openid', 'offline_access']],
+      ['Not available', ['account:update', 'library:read']],
+    ] as const) {
+      const group = groups.find((section) => section.includes(`>${heading}</h3>`));
+      for (const scope of scopes) {
+        const token = renderToStaticMarkup(createElement('code', null, scope)).replace('<code>', '>');
+        expect(group).toContain(token);
+        const description = permissionDescription(scope);
+        if (!description.unknown) {
+          expect(group).toContain(description.label);
+          expect(group).toContain(description.detail);
+        }
+      }
     }
     expect(permissionDescription('subject:read').label).toBe('Read catalogue entries');
     expect(permissionDescription('openid').detail).toContain('identify your REZICS account');

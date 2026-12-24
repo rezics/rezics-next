@@ -97,6 +97,14 @@ test('consent reviews and decisions belong to the current visit and survive sign
     await answer(1);
     expect(host.textContent).toContain(body.display_name);
     expect(host.textContent).toContain('REZICS account');
+    expect(host.textContent).toContain(body.client_id);
+    expect(host.textContent).toContain('person-1');
+    const group = (label: string) =>
+      [...host.querySelectorAll('h3')].find((heading) => heading.textContent === label)?.parentElement;
+    expect(group('Existing access outside this request')?.textContent).toContain('library:write');
+    expect(group('Already granted')?.textContent).toContain('openid');
+    expect(group('New access')?.textContent).toContain('offline_access');
+    expect(group('Not available')?.textContent).toContain('unknown');
     await flush(() => button('Approve')!.click());
     expect(JSON.parse(String(calls[2]!.init?.body))).toEqual({
       client_id: body.client_id,
