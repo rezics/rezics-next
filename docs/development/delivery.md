@@ -23,9 +23,9 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Parallel ownership
 
-Give one owner the user’s goal, the real constraints and a starting point. Distinguish requirements from
-design suggestions. Leave the owner room to discover a better approach as they follow the decision through
-its effect and return. They own affected callers, fixtures, stories and guidance through integration.
+Give one owner the user's goal, the real constraints and a starting point. Distinguish requirements from
+suggestions. The owner can replace the proposed design, remove steps or supply a missing capability when
+the user's path calls for it. They own affected callers, fixtures, stories and guidance through integration.
 
 - Split when another owner can finish a distinct outcome independently. Where several routes share a cause,
   assign the shared contract and its integration to one person. Agree on the interface before callers diverge.
@@ -64,7 +64,7 @@ Include this paragraph in every worker brief. Fill in both fields with the actua
 
 > You are a delegated worker. Send questions, approval requests and blockers to **{dispatching manager}**.
 > Do not ask the user directly in chat, in a final reply or with a user-input, notification or takeover tool.
-> Decide routine details within scope. If the manager is unreachable, record the open decision in
+> Choose the approach and act within the assigned goal. If the manager is unreachable, record the open decision in
 > **{return path}** and continue independent work. Wait for required approval before the affected action.
 
 For a native chat, provide the manager's host and thread for `send_message_to_thread`. For a subagent,
