@@ -57,7 +57,9 @@ task screenshots -- --origin http://127.0.0.1:6010 --story pages-account-account
 task design-review -- connected-apps
 ```
 
-Open `review.html` locally. Switch viewports and rounds, then open images at full size. Capture notices
+Open `review.html` locally. Switch viewports and rounds, then open images at full size.
+Send a second reader the local `review.html#blind` link. The viewer hides round names and may reverse
+the pair. It keeps that order across widths. Reveal the names after recording the observation. Capture notices
 include failures, missing files and overflow leads. Inspect diagnostics and rerun the affected case once its
 cause is understood. Use direct image viewing for interaction crops and prototypes, record them separately
 in the journal and identify simulated behavior. Never count a failed render, a generated gallery or a story
@@ -83,3 +85,21 @@ rendering, review or integration is behind. Resolve shared issues once at their 
 5. **Hand off.** Record the revision, story IDs, context, images, interactions actually performed, open limits
    and next owner. Keep Storybook, mounted native evidence and [release qualification](release.md) distinct.
    Put lasting decisions and representative states at their product owners. Leave temporary evidence local.
+
+## Resume across journeys
+
+Run `task design-review` without arguments to list the local dispatches and journals in
+`.temp/design/reviews.generated.md`. Each journey starts without a finding. A reviewer records a concrete
+observation and the next action or limit against a real commit. Name any additional local edits in the journal.
+Use `revisit` for a specific unresolved problem. Use `observed` for the part you saw after correction.
+For example, in a checkout serving the named revision, run the appropriate command after each observation.
+
+```sh
+task design-review -- connected-apps revisit "$(git rev-parse HEAD)"   "Cancel moved focus to the top." "Return to the review button for the second app."
+task design-review -- connected-apps observed "$(git rev-parse HEAD)"   "Escape returned to the second app at 390 and 1280." "Storybook only. Native account changes remain unverified."
+```
+
+Each entry appends to the local journey's `findings.jsonl`. A changed journal returns to the top group
+on refresh. Add observations to the journal whenever replacing images or changing source. The index tracks
+journal content only. Open the evidence and check its source before recording a finding. A finding describes
+one observation. It grants no release status and does not cover adjacent journeys.

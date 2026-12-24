@@ -133,7 +133,7 @@
       <select id="size" aria-label="Viewport"></select>
       <select id="first" aria-label="First round"></select
       ><select id="second" aria-label="Compare with"></select>
-      <label><input type="checkbox" id="blind" /> Hide round labels</label>
+      <label><input type="checkbox" id="hide-rounds" /> Blind comparison</label>
     </section>
   </header>
   <details id="warnings">
@@ -142,61 +142,117 @@
   </details>
   <p id="empty">Add a round with a capture.json receipt and refresh this review.</p>
   <main aria-live="polite"></main>
+  <script type="application/json" id="data"><!-- REVIEW_DATA --></script>
   <script>
-const {name:journey,frames,issues}=/* REVIEW_DATA */;
-const $=id=>document.getElementById(id);
-const scene=$('frame'), first=$('first'), second=$('second'), main=document.querySelector('main');
-$('heading').textContent=' / '+journey;
-$('warnings').hidden=!issues.length;
-document.querySelector('summary').textContent=issues.length+' capture notices';
-for(const issue of issues){const li=document.createElement('li');li.textContent=issue;document.querySelector('ul').append(li)}
-const scenes=Map.groupBy(frames,f=>f.key);
-const size=$('size');
-const widths=[...new Set(frames.map(f=>f.viewport))].sort((a,b)=>a-b);
-for(const width of widths)size.add(new Option(width+'px',width));
-function filter(){
-  const prior=scene.value.split('|').slice(0,3).join('|');
-  scene.replaceChildren();
-  for(const [key,group] of [...scenes].sort(([a],[b])=>a.localeCompare(b))){
-    if(group[0].viewport!==Number(size.value))continue;
-    scene.add(new Option(group[0].label,key));
-    if(key.startsWith(prior+'|'))scene.value=key;
-  }
-  change();
-}
-size.onchange=filter;
-$('empty').hidden=!!frames.length;
-$('controls').hidden=!frames.length;
-function display(){
-  const rounds=scenes.get(scene.value);
-  main.replaceChildren();
-  for(const [index,select] of [first,second].entries()){
-    const f=rounds.find(r=>r.round===select.value);
-    if(!f)continue;
-    const figure=document.createElement('figure'),caption=document.createElement('figcaption'),link=document.createElement('a'),img=new Image();
-    figure.style.maxWidth=f.width+'px';
-    caption.textContent=($('blind').checked?['A','B'][index]:f.round)+' · '+f.width+' × '+f.height;
-    img.alt=f.label+' · open at original size';img.src=f.src;link.href=f.src;link.target='_blank';link.rel='noopener';
-    link.append(img);figure.append(caption,link);main.append(figure);
-  }
-}
-function change(){
-  const rounds=scenes.get(scene.value);
-  first.replaceChildren();second.replaceChildren(new Option('Single view',''));
-  for(const f of rounds){first.add(new Option(f.round));second.add(new Option(f.round))}
-  if(rounds.length>1)second.selectedIndex=rounds.length;
-  first.hidden=second.hidden=rounds.length<2||$('blind').checked;
-  display();
-}
-for(const select of [first,second])select.onchange=display;
-scene.onchange=change;
-$('blind').onchange=()=>{first.hidden=second.hidden=$('blind').checked||first.length<2;display()};
-for(const [id,delta] of [['previous',-1],['next',1]])$(id).onclick=()=>{
-  scene.selectedIndex=(scene.selectedIndex+delta+scene.length)%scene.length;change();window.scrollTo(0,0);
-};
-if(frames.length){
-  size.value=widths.reduce((a,b)=>Math.abs(a-innerWidth)<Math.abs(b-innerWidth)?a:b);
-  filter();
-}
-</script>
+    const { name: journey, frames, issues } = JSON.parse(document.getElementById('data').textContent);
+    const $ = (id) => document.getElementById(id);
+    const scene = $('frame'),
+      first = $('first'),
+      second = $('second'),
+      main = document.querySelector('main');
+    $('heading').textContent = ' / ' + journey;
+    $('warnings').hidden = !issues.length;
+    document.querySelector('summary').textContent = issues.length + ' capture notices';
+    for (const issue of issues) {
+      const li = document.createElement('li');
+      li.textContent = issue;
+      document.querySelector('ul').append(li);
+    }
+    const scenes = Map.groupBy(frames, (f) => f.key);
+    const size = $('size');
+    const widths = [...new Set(frames.map((f) => f.viewport))].sort((a, b) => a - b);
+    for (const width of widths) size.add(new Option(width + 'px', width));
+    function filter() {
+      const prior = scene.value.split('|').slice(0, 3).join('|');
+      scene.replaceChildren();
+      for (const [key, group] of [...scenes].sort(([a], [b]) => a.localeCompare(b))) {
+        if (group[0].viewport !== Number(size.value)) continue;
+        scene.add(new Option(group[0].label, key));
+        if (key.startsWith(prior + '|')) scene.value = key;
+      }
+      change();
+    }
+    size.onchange = filter;
+    $('empty').hidden = !!frames.length;
+    $('controls').hidden = !frames.length;
+    let flipped = false;
+    function display() {
+      const rounds = scenes.get(scene.value);
+      main.replaceChildren();
+      const pair = flipped && second.value ? [second, first] : [first, second];
+      for (const [index, select] of pair.entries()) {
+        const f = rounds.find((r) => r.round === select.value);
+        if (!f) continue;
+        const figure = document.createElement('figure'),
+          caption = document.createElement('figcaption'),
+          link = document.createElement('a'),
+          img = new Image();
+        figure.style.maxWidth = f.width + 'px';
+        caption.textContent = ($('hide-rounds').checked ? ['A', 'B'][index] : f.round) + ' · ' + f.width + ' × ' + f.height;
+        img.alt = f.label + ' · open at original size';
+        img.src = f.src;
+        link.href = f.src;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.append(img);
+        figure.append(caption, link);
+        main.append(figure);
+      }
+    }
+    function change() {
+      const rounds = scenes.get(scene.value);
+      const previous = [first.value, second.value];
+      const preserve = first.length > 1;
+      first.replaceChildren();
+      second.replaceChildren(new Option('Single view', ''));
+      for (const f of rounds) {
+        first.add(new Option(f.round));
+        second.add(new Option(f.round));
+      }
+      if (rounds.length > 1) second.selectedIndex = rounds.length;
+      if (
+        preserve &&
+        rounds.some((f) => f.round === previous[0]) &&
+        (!previous[1] || rounds.some((f) => f.round === previous[1]))
+      ) {
+        first.value = previous[0];
+        second.value = previous[1];
+      }
+      first.hidden = second.hidden = rounds.length < 2 || $('hide-rounds').checked;
+      display();
+    }
+    for (const select of [first, second])
+      select.onchange = () => {
+        if (first.value === second.value) second.value = '';
+        display();
+      };
+    scene.onchange = change;
+    $('hide-rounds').onchange = () => {
+      const blind = $('hide-rounds').checked;
+      if (blind) flipped = Math.random() < 0.5;
+      else if (flipped && second.value) [first.value, second.value] = [second.value, first.value];
+      if (!blind) flipped = false;
+      $('warnings').hidden = blind || !issues.length;
+      first.hidden = second.hidden = blind || first.length < 2;
+      display();
+    };
+    for (const [id, delta] of [
+      ['previous', -1],
+      ['next', 1],
+    ])
+      $(id).onclick = () => {
+        scene.selectedIndex = (scene.selectedIndex + delta + scene.length) % scene.length;
+        change();
+        window.scrollTo(0, 0);
+      };
+    if (location.hash === '#blind') {
+      $('hide-rounds').checked = true;
+      flipped = Math.random() < 0.5;
+      $('warnings').hidden = true;
+    }
+    if (frames.length) {
+      size.value = widths.reduce((a, b) => (Math.abs(a - innerWidth) < Math.abs(b - innerWidth) ? a : b));
+      filter();
+    }
+  </script>
 </html>

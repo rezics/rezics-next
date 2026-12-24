@@ -1,19 +1,38 @@
-/** Read-only comparison of screenshot receipts. The journey journal survives worktree cleanup. */
+/** Compare screenshot receipts and record independent observations. The journey journal survives worktree cleanup. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-const [name, ...extra] = process.argv.slice(2);
-if (!name || extra.length || !/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
-  throw new Error('Usage: task design-review -- <journey-name>');
-}
+import { recordFinding, reviewIndex } from './design-findings';
+
+const [name, action, source, observation, next, ...extra] = process.argv.slice(2);
 const git = (...args: string[]) => execFileSync('git', args, { cwd: import.meta.dir, encoding: 'utf8' }).trim();
-const directory = join(
-  dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir')),
-  '.temp',
-  'design',
-  name,
-);
+const root = join(dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir')), '.temp', 'design');
+if (name === undefined) {
+  reviewIndex(root);
+  process.exit(0);
+}
+if (!/^[a-z0-9][a-z0-9_-]*$/.test(name)) throw new Error('Expected a journey name.');
+const directory = join(root, name);
+if (action !== undefined) {
+  if (
+    (action !== 'revisit' && action !== 'observed') ||
+    !source ||
+    !/^[a-f0-9]{7,40}$/.test(source) ||
+    !observation?.trim() ||
+    !next?.trim() ||
+    extra.length
+  ) {
+    throw new Error(
+      'Usage: task design-review -- <journey> <revisit|observed> <commit> "<observation>" "<next step or limit>"',
+    );
+  }
+  if (!lstatSync(directory).isDirectory()) throw new Error('Choose an existing local journey.');
+  const revision = git('rev-parse', '--verify', source + '^{commit}').slice(0, 13);
+  recordFinding(directory, { action, revision, observation, next });
+  reviewIndex(root);
+  process.exit(0);
+}
 mkdirSync(directory, { recursive: true });
 if (lstatSync(directory).isSymbolicLink()) throw new Error('Choose a local journey directory.');
 const journal = join(directory, 'task.md');
@@ -133,6 +152,6 @@ const data = JSON.stringify({ name, frames, issues }).replaceAll('<', '\\u003c')
 const report = join(directory, 'review.html');
 writeFileSync(
   report,
-  template.replace('/* REVIEW_DATA */', () => data),
+  template.replace('<!-- REVIEW_DATA -->', () => data),
 );
-console.log([journal, report, `${frames.length} frames · ${issues.length} observations to investigate`].join('\n'));
+console.log([journal, report, `${frames.length} frames · ${issues.length} capture notices`].join('\n'));

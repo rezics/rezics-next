@@ -136,7 +136,7 @@ tasks:
     cmds: ['bun scripts/design-inventory.ts {{.CLI_ARGS}}']
 
   design-review:
-    desc: Start or refresh a local interface review from Storybook capture receipts (pass a journey name after --)
+    desc: List pending interface reviews, compare a journey or record an observation (see docs/development/interface-review.md)
     cmds: ['bun apps/web/scripts/design-review.ts {{.CLI_ARGS}}']
 
   screenshots:
