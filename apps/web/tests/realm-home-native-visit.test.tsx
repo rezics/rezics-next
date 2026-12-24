@@ -1447,7 +1447,7 @@ test('native discussion ordering, public counts and scoped links survive the nam
   });
   await paint(page, operations, undefined, true);
   const feed = host.querySelector('[data-slot="realm-discussion-feed"]')!;
-  const links = [...feed.querySelectorAll<HTMLAnchorElement>('[data-content-item-link="realm-discussion-link"]')];
+  const links = [...feed.querySelectorAll<HTMLAnchorElement>('[data-content-item-link]')];
   expect(links.map((link) => link.textContent)).toEqual(recent.threads.map((item) => item.thread.title));
   expect(feed.textContent).toContain(m.board_pin_badge());
   const home = `/en/realms/${input.realmId}`;
@@ -1497,7 +1497,7 @@ test('anonymous Home retains its public discussion when the initial browser sess
   const original = captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
   const admission = bindRealmPageResult(page, original, { kind: 'anonymous' })!;
   await paint(page, operations, admission, true);
-  const link = () => host.querySelector('[data-content-item-link="realm-discussion-link"]');
+  const link = () => host.querySelector('[data-slot="realm-discussion-feed"] [data-content-item-link]');
   expect(link()?.textContent).toBe(recent.threads[0]!.thread.title);
   expect(controls()).not.toContain(m.board_start_thread());
   await settle(() => {

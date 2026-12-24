@@ -4,7 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronDown, ListFilter } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { type ReactNode, useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { MixedDiscussion, MixedSource } from './mixed-reader';
 
@@ -92,10 +92,12 @@ function SourceFilter({ source, rule, change }: { source: Source; rule: Rule; ch
 
 export function MixedFilterPanel({
   value,
+  orderControl,
   sources,
   change,
 }: {
   value: MixedFilters;
+  orderControl: ReactNode;
   sources: Source[];
   change: (next: MixedFilters) => void;
 }) {
@@ -105,7 +107,7 @@ export function MixedFilterPanel({
   if (!sources.length && !active) return null;
   return (
     <Collapsible>
-      <div className="flex flex-wrap items-center gap-x-3">
+      <div className="flex flex-wrap items-center gap-x-2">
         <CollapsibleTrigger
           ref={trigger}
           className="ui-control group inline-flex items-center gap-2 py-1 font-medium hover:underline"
@@ -114,6 +116,7 @@ export function MixedFilterPanel({
           {m.following_mix_filter()}
           <ChevronDown aria-hidden="true" className="size-4 group-aria-expanded:rotate-180" />
         </CollapsibleTrigger>
+        {orderControl && <div className="ms-auto min-w-0">{orderControl}</div>}
         {active && (
           <Button
             type="button"

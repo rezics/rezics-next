@@ -664,8 +664,10 @@ function ShellContent({
     let directoryReturnKey: string | undefined;
     let historyReturn: ReturnType<typeof beginHistoryReturnFocus>;
     const before = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-      historyReturn?.dispose();
-      historyReturn = beginHistoryReturnFocus(router, toLocation, document);
+      if (!historyReturn?.awaitingRealm(toLocation)) {
+        historyReturn?.dispose();
+        historyReturn = beginHistoryReturnFocus(router, toLocation, document);
+      }
       directoryReturnKey = isRealmDirectoryReturnEntry(router, toLocation) ? toLocation.state.__TSR_key : undefined;
     });
     const resolved = router.subscribe('onResolved', () => {

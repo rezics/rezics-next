@@ -4940,7 +4940,7 @@
   "gapmixpages_history": "Vous pouvez revenir jusqu’à huit étapes en arrière. Choisissez « Les plus récentes » pour recharger la première page de chaque Realm.",
   "gapmixpages_latest": "Les plus récentes",
   "gapmixpages_older": "Discussions plus anciennes",
-  "gapmixpages_order": "Chaque Realm avance séparément. Cette page affiche les discussions les plus récentes en premier. Les dates peuvent se chevaucher d’une page à l’autre. Les liens s’ouvrent dans un nouvel onglet.",
+  "gapmixpages_order": "Chaque Realm avance séparément. Les dates peuvent se chevaucher d’une page à l’autre. Les liens s’ouvrent dans un nouvel onglet.",
   "gapmixpages_previous": "Page précédente",
   "gapmixpages_unavailable": "Cette page est indisponible. Une nouvelle tentative reprendra au même endroit.",
   "gapmoddesk_count": "{count} signalements de cette page concernent la même cible",

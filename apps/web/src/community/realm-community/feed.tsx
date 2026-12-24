@@ -1,5 +1,3 @@
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
@@ -17,7 +15,7 @@ import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
 import type { RealmBoardRecentThread } from './recent';
 import { realmViewHref } from './views';
-import { realmDiscussionsHref } from './discussion-address';
+import { PreviewHeading } from './preview-heading';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { realmDiscussionPinProducer } from './publication-controls';
 
@@ -56,7 +54,7 @@ export function realmDiscussionRow({
     href,
     metadata: context,
     'data-thread-id': thread.id,
-    primaryLinkDataSlot: compact ? 'realm-board-recent-link' : 'realm-discussion-link',
+    primaryLinkDataSlot: compact ? 'realm-board-recent-link' : thread.id,
     ...(compact ? { density: 'compact' as const } : {}),
     onClickCapture: guardLink,
     onAuxClickCapture: guardLink,
@@ -189,11 +187,16 @@ export function RealmDiscussionFeed({
   }
 
   return (
-    <div ref={navigation.root} data-slot="realm-discussion-feed" className="min-w-0 space-y-3">
+    <div
+      ref={navigation.root}
+      onClick={navigation.visit}
+      onAuxClick={navigation.guard}
+      onContextMenu={navigation.guard}
+      data-slot="realm-discussion-feed"
+      className="min-w-0 space-y-3 [&_a[data-content-item-link]]:scroll-my-24"
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 border-b border-border pb-1">
-        <h2 tabIndex={-1} data-history-return-heading className="text-lg font-semibold">
-          {heading}
-        </h2>
+        <PreviewHeading className="text-lg" title={heading} locale={locale} realmId={realm.id} available={!!preview} />
         {empty ? null : discovery}
       </div>
       <FeedResults
@@ -227,20 +230,6 @@ export function RealmDiscussionFeed({
         getItemKey={(thread) => thread.id}
         itemPresentation={itemPresentation}
         emptyActions={empty ? discovery : undefined}
-        nextControl={
-          partial ? (
-            <a
-              href={realmDiscussionsHref(locale, realm.id)}
-              data-history-return-key="all-discussions"
-              onClick={navigation.visit}
-              onAuxClick={navigation.guard}
-              onContextMenu={navigation.guard}
-              className={cn(buttonVariants({ variant: 'outline' }), 'ui-control w-full')}
-            >
-              {m.rw_discover_all()}
-            </a>
-          ) : undefined
-        }
       />
     </div>
   );

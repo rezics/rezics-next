@@ -63,8 +63,8 @@ The sources run concurrently with a five-second deadline each. Each contributes 
 page of up to five discussions. The first page also includes its visible pins. An opening must have an available
 thread and post in the requested place. Only the title, safe document excerpt, creation time, pin status and
 identifying links reach the list. Repeated pins appear once. Within the current window the panel orders
-openings by descending creation time with thread and Realm IDs as stable tie breakers. Different windows
-can overlap in time. The panel derives no totals or global cursor.
+openings by creation time (newest first by default, or oldest first) with thread and Realm IDs as stable tie breakers. Different windows
+can overlap in time. Order follows the same selection lifetime as the shared phrase and never changes the source cursors. The panel derives no totals or global cursor.
 
 **Older discussions** uses each readable source's own next cursor. A sparse or empty page with a continuation
 can still advance. A source at the end only refreshes its FULL follow and current Realm for the directory

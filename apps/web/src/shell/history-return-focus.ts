@@ -140,6 +140,10 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
 
   return {
     dispose,
+    // Realm admission can refresh the same entry before its discussion links mount.
+    awaitingRealm(current: Location) {
+      return origin.scope === 'realm-discovery' && arrivals.get(router) === arrival && matches(origin, current);
+    },
     preservesFocus(current: Location) {
       return matches(origin, current) && (moved || !resting(document.activeElement));
     },

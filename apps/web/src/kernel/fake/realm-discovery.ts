@@ -135,16 +135,21 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const params = new URL(request.url).searchParams;
       if (params.get('kind') !== 'discussion') return;
-      const hot = params.get('sort') === 'hot';
+      const sort = params.get('sort');
+      const hot = sort === 'hot';
       const cursor = params.get('cursor');
       if (cursor && !['sparse', 'older'].includes(cursor)) return expired;
-      const rows = hot ? interfaceRealmDiscussionThreads : newestRealmDiscussions;
+      const rows = hot
+        ? interfaceRealmDiscussionThreads
+        : sort === 'oldest'
+          ? newestRealmDiscussions.toReversed()
+          : newestRealmDiscussions;
       const page = {
         placeId: interfaceRealmId,
         pinnedThreads: [],
         threads: cursor === 'sparse' ? [] : cursor === 'older' ? rows.slice(-1) : rows,
         next: cursor === 'sparse' ? 'older' : null,
-        rankRefreshedAt: hot ? '2026-11-02T12:00:00.000Z' : null,
+        rankRefreshedAt: hot || sort === 'active' ? '2026-11-02T12:00:00.000Z' : null,
       } satisfies PublicationThreadsResponse;
       return { status: 200, ...page };
     },

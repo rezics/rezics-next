@@ -4940,7 +4940,7 @@
   "gapmixpages_history": "戻れるのは最大8回です。「最新に戻る」を選ぶと、各レルムの最初のページを読み込み直します。",
   "gapmixpages_latest": "最新に戻る",
   "gapmixpages_older": "以前の議論を読む",
-  "gapmixpages_order": "レルムごとにページが進みます。このページでは議論を新しい順に表示します。ページ間で日付が重なることがあります。リンクは新しいタブで開きます。",
+  "gapmixpages_order": "レルムごとにページが進みます。ページ間で日付が重なることがあります。リンクは新しいタブで開きます。",
   "gapmixpages_previous": "前のページ",
   "gapmixpages_unavailable": "このページを読み込めません。再試行すると同じ位置から読み込みます。",
   "gapmoddesk_count": "このページで同じ対象への通報は{count}件",

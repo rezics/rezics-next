@@ -1,14 +1,12 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { ContentSection } from '@rezics/ui/content-section';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
-import { realmDiscussionsHref } from './discussion-address';
+import { PreviewHeading } from './preview-heading';
 
 /** The Home snapshot is Realm-wide. Changing the category window never changes these rows. */
 export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: string }) {
@@ -18,14 +16,15 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
   const numbers = new Intl.NumberFormat(locale);
   const title = m.rw_discover_latest();
   return (
-    <ContentSection
-      data-slot="realm-latest"
-      aria-labelledby={heading}
-      className="min-w-0 space-y-3 pt-6 sm:pt-8"
-    >
-      <h2 id={heading} tabIndex={-1} data-history-return-heading className="text-2xl font-semibold">
-        {title}
-      </h2>
+    <ContentSection data-slot="realm-latest" aria-labelledby={heading} className="min-w-0 space-y-3 pt-6 sm:pt-8">
+      <PreviewHeading
+        className="text-2xl"
+        id={heading}
+        title={title}
+        locale={locale}
+        realmId={realm.id}
+        available={!!page}
+      />
       {page?.threads.length ? (
         <FeedRows aria-label={title}>
           {page.threads.map((thread) => {
@@ -70,16 +69,6 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
               : m.board_threads_page_empty()}
         </p>
       )}
-      {page && !page.complete ? (
-        <a
-          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-          data-history-return-key="all-discussions"
-          href={realmDiscussionsHref(locale, realm.id)}
-        >
-          {m.rw_discover_all()}
-          <ArrowRight aria-hidden="true" />
-        </a>
-      ) : null}
     </ContentSection>
   );
 }

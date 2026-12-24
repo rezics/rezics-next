@@ -44,8 +44,9 @@ allowlist and cursor.
 
 ## Realm discussions and categories
 
-Both Realm home addresses offer **All discussions** when the admitted preview is incomplete, including a
-sparse preview. The link opens `/realms/{id}/discussions` in the same locale. A complete, empty public home
+On Home and Categories the heading of every current discussion preview links to
+`/realms/{id}/discussions` in the same locale. The adjacent order menu opens that full list in the chosen
+order even when the preview fits. The preview keeps its recent snapshot and disclosed pins. A complete, empty public home
 can still suggest Categories when the Realm has a catalogue. An unavailable preview makes no claim about the list.
 
 The discussion page waits for the browser reader. It reads the active Realm identity and
@@ -94,6 +95,9 @@ The flat directory preserves native order across each row. It uses at most two c
 a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
 up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching
 openings here. Show the selected discussions first, with the directory beside them or below on a phone.
+Use the supplied order or sort the admitted page by title, with missing titles last and ties in native order.
+The private tag trail keeps that choice for the selected Concept. The title filter belongs to the discussion
+window and clears on discussion paging. Back restores both on the exact entry under current admission.
 A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
 A reader without the grant sees neither a tag label nor any matching discussions.
 

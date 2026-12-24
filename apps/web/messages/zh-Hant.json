@@ -4940,7 +4940,7 @@
   "gapmixpages_history": "最多可往回八步。選擇「回到最新」會重新載入所有社群的第一頁。",
   "gapmixpages_latest": "回到最新",
   "gapmixpages_older": "更早的討論",
-  "gapmixpages_order": "各社群獨立翻頁。本頁按發文時間由新到舊排列，不同頁的時間範圍可能重疊。連結會在新分頁開啟。",
+  "gapmixpages_order": "各社群獨立翻頁。不同頁的時間範圍可能重疊。連結會在新分頁開啟。",
   "gapmixpages_previous": "上一頁",
   "gapmixpages_unavailable": "暫時無法載入本頁。重試時會從原位置繼續。",
   "gapmoddesk_count": "本頁有 {count} 筆檢舉指向同一對象",

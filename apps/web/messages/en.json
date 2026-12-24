@@ -4940,7 +4940,7 @@
   "gapmixpages_history": "You can go back up to eight steps. Choose Latest to reload the first page of every Realm.",
   "gapmixpages_latest": "Latest",
   "gapmixpages_older": "Older discussions",
-  "gapmixpages_order": "Each Realm advances separately. Discussions on this page appear newest first. Dates can overlap across pages. Links open in a new tab.",
+  "gapmixpages_order": "Each Realm advances separately. Dates can overlap across pages. Links open in a new tab.",
   "gapmixpages_previous": "Previous page",
   "gapmixpages_unavailable": "This page is unavailable. Retry starts at the same position.",
   "gapmoddesk_count": "{count} reports on this page share this target",
