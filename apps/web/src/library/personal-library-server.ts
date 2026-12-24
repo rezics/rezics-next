@@ -1,3 +1,4 @@
+import { nameLibraryPage } from './shelf-page-labels';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -5,11 +6,9 @@ import type { KernelClient } from '@rezics/client';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { nameSubjectTypes, readRelease, typeNames } from '../subject/definitions';
 import {
   PERSONAL_SHELF_PAGE_LIMIT,
   loadPersonalLibrary,
-  presentLibraryStateLabels,
   readEntryPage,
   type PersonalLibraryView,
 } from './entries-read';
@@ -176,23 +175,14 @@ export async function loadPersonalLibraryCurrent(
   return { sessionSubject: origin.subject, requested, page, continueEntries, navigation };
 }
 
-async function namePage(view: PersonalLibraryView, locale: string): Promise<PersonalLibraryView> {
-  if (!view.signedIn) return view;
-  if (view.type) {
-    const label = (await typeNames([view.type], locale)).get(view.type);
-    if (label) view = { ...view, typeLabel: label };
-  }
-  if (view.readState) return view;
-  await nameSubjectTypes(view.entries.map((entry) => entry.subject));
-  return presentLibraryStateLabels(view, await readRelease().catch(() => undefined), locale);
-}
-
 export const readPersonalLibraryCurrent = createServerFn({ method: 'GET' })
   .validator(validateInput)
   .handler(async ({ data }): Promise<PersonalLibraryCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
     const result = await loadPersonalLibraryCurrent(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-    return result.sessionSubject ? { ...result, page: await namePage(result.page, result.requested.locale) } : result;
+    return result.sessionSubject
+      ? { ...result, page: await nameLibraryPage(result.page, result.requested.locale) }
+      : result;
   });
 
 /** Refresh the exact Shelf window for label review without restarting a rejected cursor. */
