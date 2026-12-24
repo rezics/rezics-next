@@ -2,6 +2,7 @@ import { answerFakeRoute, type FakeRoute } from '../fake-modules';
 import collection from '../recorded/library-collection.json';
 import members from '../recorded/library-collection-members.json';
 import { collectionStoryEditorOperations } from './collection-page-stories';
+import { storyAccountId } from './identities';
 
 export const collectionReadStoryIds = {
   mixed: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be1',
@@ -33,7 +34,7 @@ export const routes: FakeRoute[] = [
           const owner =
             request.headers.has('authorization') &&
             'curatorAccountId' in result.collection &&
-            result.collection.curatorAccountId === 'story-viewer';
+            result.collection.curatorAccountId === storyAccountId();
           const dynamic = 'membershipKind' in result.collection && result.collection.membershipKind === 'dynamic';
           const savedRule = dynamic && !('builtinKind' in result.collection) && id === 'dynamic-saved';
           return {

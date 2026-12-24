@@ -474,6 +474,7 @@ export const StaleVisibility: Story = {
     if (!row) throw new Error('Collection row missing');
     const select = within(row).getByRole('combobox');
     await chooseVisibility(select, m.settings_privacy_private());
+    await userEvent.click(within(row).getByRole('button', { name: m.settings_privacy_save_choice() }));
     await view.findByText(m.settings_privacy_conflict_text());
     await view.findByRole('button', { name: m.settings_privacy_reload_row() });
     await expect(select).toHaveAccessibleDescription(
@@ -498,6 +499,7 @@ export const SavedVisibility: Story = {
     if (!firstRow) throw new Error('Collection row missing');
     const select = within(firstRow).getByRole('combobox');
     await chooseVisibility(select, m.settings_privacy_unlisted());
+    await userEvent.click(within(firstRow).getByRole('button', { name: m.settings_privacy_save_choice() }));
     await within(firstRow).findByText(m.settings_saved());
     await within(firstRow).findByText(m.settings_privacy_unlisted_text());
   },
@@ -528,8 +530,9 @@ export const CollectionsClosed: Story = {
       'href',
       '#display',
     );
-    await expect(navigation.queryByRole('link', { name: m.settings_privacy_heading() })).toBeNull();
-    await userEvent.keyboard('{Escape}');
+    await userEvent.click(navigation.getByRole('link', { name: m.settings_privacy_heading() }));
+    await view.findByRole('heading', { level: 2, name: m.library_record_defaults() });
+    await expect(view.queryByRole('heading', { level: 2, name: m.library_collections_heading() })).toBeNull();
   },
   render: () => <PageStory visitor="Signed In" path="/settings" />,
 };

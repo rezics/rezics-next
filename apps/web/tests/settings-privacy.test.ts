@@ -384,9 +384,10 @@ test('native row read refusal withholds presentation without resolving or replac
         },
         settingsAmbient,
       );
-      await editor.edit('public');
+      editor.edit('public');
+      await editor.submit();
       const attempt = editor.snapshot().attempt!;
-      await editor.edit('unlisted');
+      editor.edit('unlisted');
       if (recovery === 'reload') await editor.reload();
       else await editor.retry();
       expect(editor.snapshot()).toMatchObject({
@@ -398,7 +399,7 @@ test('native row read refusal withholds presentation without resolving or replac
       });
       expect(editor.snapshot().attempt).toBe(attempt);
       expect(Object.isFrozen(attempt)).toBe(true);
-      await editor.edit('private');
+      editor.edit('private');
       await editor.submit();
       await editor.retry();
       expect(commands).toHaveLength(recovery === 'reload' ? 1 : 2);
@@ -466,7 +467,8 @@ test('actor teardown rejects late pages and row reads, and a successful explicit
     settingsAmbient,
   );
   const loading = previousPager.load();
-  await previousEditor.edit('public');
+  previousEditor.edit('public');
+  await previousEditor.submit();
   const reloading = previousEditor.reload();
   const before = previousEditor.snapshot();
   previousPager.dispose();
@@ -498,7 +500,8 @@ test('actor teardown rejects late pages and row reads, and a successful explicit
     },
     settingsAmbient,
   );
-  await departing.edit('public');
+  departing.edit('public');
+  await departing.submit();
   const retry = departing.retry();
   departing.dispose();
   replay.resolve({ ok: true, collection: { ...original, visibility: 'public', revision: 8 } });
@@ -514,9 +517,10 @@ test('actor teardown rejects late pages and row reads, and a successful explicit
     },
     settingsAmbient,
   );
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   const refresh = editor.reload();
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   fresh.resolve({ ok: true, value: { ...original, visibility: 'public', revision: 9 } });
   await refresh;
   expect(editor.snapshot()).toMatchObject({
@@ -683,11 +687,13 @@ test('Respect native retry delays during Collection privacy recovery without wea
       : { ok: true, value: { collections: [], next: null } };
   }, settingsAmbient);
   await pager.load();
-  await editor.edit('private');
+  editor.edit('private');
+  await editor.submit();
   const attempt = editor.snapshot().attempt!;
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   await pager.load();
-  await other.edit('private');
+  other.edit('private');
+  await other.submit();
   expect(editor.snapshot().nativeFailure).toBe(originalFailure); // Draft edits preserve the hook's deadline anchor.
   expect(pager.snapshot()).toMatchObject({
     nativeFailure: pageFailure,
@@ -712,7 +718,8 @@ test('Respect native retry delays during Collection privacy recovery without wea
   expect(editor.snapshot().attempt).toBe(attempt);
   expect(commands[1]).toBe(attempt);
   expect(pager.snapshot().nativeFailure).toBe(pageFailure);
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   expect(editor.snapshot().nativeFailure).toBe(readbackFailure);
   expect(commands).toHaveLength(2);
   await editor.retry();

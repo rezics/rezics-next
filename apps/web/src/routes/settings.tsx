@@ -10,7 +10,8 @@ import { loadPrivatePage } from '../session/private-page';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { sessionQuery } from '../session';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from '../settings/adapters/library-view.tsx';
 import { SettingsPageView } from '../settings/settings-page';
 import { settingsContent } from '../settings/adapters/presentation';
@@ -54,6 +55,24 @@ function SettingsWorkspace({ current, children }: SettingsWorkspaceProps) {
   );
 }
 
+function RoutedCollectionPrivacy() {
+  const router = useRouter();
+  return (
+    <BoundCollectionPrivacySection
+      navigation={{
+        open(event, viewer) {
+          if (!rememberHistoryReturnFocus(router, 'settings-collections', event, viewer)) return;
+          event.preventDefault();
+          void router.navigate({ href: event.currentTarget.getAttribute('href')! });
+        },
+        restore(region, viewer) {
+          restoreHistoryReturnFocus(router, 'settings-collections', region, viewer);
+        },
+      }}
+    />
+  );
+}
+
 function SettingsRoute() {
   const data = Route.useLoaderData();
   const { page, requestSession } = data;
@@ -66,7 +85,7 @@ function SettingsRoute() {
           csrfToken={requestSession?.csrfToken ?? null}
           requestSession={requestSession}
           ShelfCard={BoundShelfPreferencesCard}
-          PrivacySection={BoundCollectionPrivacySection}
+          PrivacySection={RoutedCollectionPrivacy}
           content={settingsContent}
         />
       </NativeVerificationProvider>

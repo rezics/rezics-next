@@ -266,9 +266,10 @@ test('Collection row decisions retain unknown originals through denied reads and
     needsDecision: () => collectionPrivacyNeedsNavigationDecision(editor.snapshot()),
   });
   expect(navigation.needsDecision()).toBe(false);
-  await editor.edit('public');
+  editor.edit('public');
+  await editor.submit();
   const original = editor.snapshot().attempt;
-  await editor.edit('unlisted');
+  editor.edit('unlisted');
   expect(editor.snapshot().desired).toBe('unlisted');
   const leaving = navigation.block('/settings', '/collections/collection');
   navigation.stay();
@@ -290,7 +291,8 @@ test('Collection row decisions retain unknown originals through denied reads and
     },
     settingsAmbient,
   );
-  await saved.edit('public');
+  saved.edit('public');
+  await saved.submit();
   expect(collectionPrivacyNeedsNavigationDecision(saved.snapshot())).toBe(false);
 
   const pager = new CollectionPrivacyPager(

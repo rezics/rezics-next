@@ -60,8 +60,16 @@ the Like. To edit its audience, open **Record visibility → Liked** and choose 
 Private button. Right-click, hold or press Shift+F10 on the original heart for the same choices there.
 If confirmation is lost, refresh the record before deciding whether to retry.
 
-Editing a curated Collection's visibility belongs to its Collection editor. Changing an individual record
-does not edit the Collection, its publication or its membership rules.
+In **Settings → Privacy → My collections**, open the title to check items and curator notes. Select an
+audience and save the choice on that collection's row. **Use current visibility** discards an unsent
+choice. The collection editor offers the same audiences under **Visibility and history**. Save item
+removals and note edits before opening the collection to more people.
+
+Anyone with a link can read an Unlisted collection. A Public collection can also appear in search.
+On either page, **Visitor view** shows the items and curator notes available without signing in on
+the current unfiltered page. **Back to collection** returns to the owner's view. A private collection
+has no visitor view. Individual record choices leave the collection, its publication and membership rules
+unchanged.
 
 New records default to private. Web lets people set separate starting choices in Settings under Privacy.
 Preferences apply to new interactive choices. Omitted audiences on creation, automatic state-triggered follows

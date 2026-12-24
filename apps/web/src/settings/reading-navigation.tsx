@@ -23,6 +23,7 @@ export type DraftKind =
   | 'public-activity'
   | 'notifications'
   | 'collection-privacy'
+  | 'record-defaults'
   | 'verification'
   | 'shelf';
 type Draft = { kind: DraftKind; needsDecision: () => boolean };
@@ -175,6 +176,7 @@ const leaveTitles = {
   watches: m.settings_watches_leave_title,
   notifications: m.settings_notifications_leave_title,
   'collection-privacy': m.settings_privacy_leave_title,
+  'record-defaults': m.settings_all_drafts_leave_title,
   shelf: m.settings_shelf_leave_title,
   verification: m.settings_verification_leave_title,
 } satisfies Record<DraftKind, () => string>;
