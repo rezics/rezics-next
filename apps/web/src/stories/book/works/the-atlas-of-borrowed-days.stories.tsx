@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { collectionButtonName } from '../../support/book-shelf';
 import {
   atlasIntroduction,
   book,
@@ -143,16 +144,16 @@ export const CreditsAndReviewActions: Story = {
   play: async (context) => {
     await bookReady(context);
     const { canvasElement } = context;
-    const lead = canvasElement.querySelector('[data-book-lead]')!;
     const canvas = within(canvasElement);
-    const tags = lead.querySelector<HTMLElement>('[data-slot="book-tags"]')!;
-    await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(6);
-    const toggle = within(tags).getByRole('button');
-    await userEvent.click(toggle);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(8);
-    await userEvent.click(toggle);
-    await expect(tags.querySelectorAll('[data-tag-action="browse"]')).toHaveLength(6);
+    const tags = () => canvasElement.querySelector<HTMLElement>('[data-slot="book-tags"]')!;
+    const tagCount = () => tags().querySelectorAll('[data-tag-action="browse"]').length;
+    await expect(tagCount()).toBe(6);
+    await userEvent.click(within(tags()).getByRole('button'));
+    await waitFor(() => expect(within(tags()).getByRole('button')).toHaveAttribute('aria-expanded', 'true'));
+    await expect(tagCount()).toBe(8);
+    await userEvent.click(within(tags()).getByRole('button'));
+    await waitFor(() => expect(tagCount()).toBe(6));
+    const lead = canvasElement.querySelector('[data-book-lead]')!;
     await expect(lead.querySelector('[data-slot="subject-creators"] > a')).toHaveAttribute(
       'href',
       expect.stringContaining('/credits'),
@@ -180,13 +181,8 @@ export const CreditsAndReviewActions: Story = {
     await expect(byline.getByText('(Illustrator)')).toBeVisible();
     await expect(byline.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
     const actions = within(lead.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!);
-    const state = await actions.findByRole('combobox', { name: m.library_subject_entry() }, { timeout: 8000 });
-    const collection = await actions.findByRole(
-      'button',
-      { name: m.library_subject_add_collection() },
-      { timeout: 8000 },
-    );
-    await expect(state).toBeEnabled();
+    await expect(actions.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    const collection = await actions.findByRole('button', { name: collectionButtonName }, { timeout: 8000 });
     await expect(collection).toBeEnabled();
     await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
@@ -260,7 +256,7 @@ export const CreditsAndReviewActions: Story = {
         expect(button.contains(hit)).toBe(true);
       });
     }
-    state.focus({ preventScroll: true });
+    collection.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
     const short = within(rows[4]!);
     await waitFor(() => expect(short.getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());

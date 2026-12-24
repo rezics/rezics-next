@@ -1417,13 +1417,12 @@ function SummaryContent({
           });
       }
     : undefined;
-  const selectedUnavailable =
-    !!selectedChoice && choiceSet.kind !== 'not-admitted' && !summaryRetryReference(selectedChoice);
+  const selectedUnavailable = !!selectedChoice && choiceSet.kind !== 'not-admitted' && !reference;
   const failed = activeRetry?.status === 'failed';
   const workAdmitted = choiceSet.kind !== 'not-admitted';
   const legacyUnavailable =
     choiceSet.kind === 'not-admitted' &&
-    ((!!selectedChoice && !selectedDocument && !summaryRetryReference(selectedChoice)) ||
+    ((!!selectedChoice && !selectedDocument && !reference) ||
       (!legacyCandidate &&
         (read.subject.statements[SUMMARY_PROPERTY] ?? []).some(
           (statement) => statement.rank !== 'deprecated' && statement.value.type === 'value',
@@ -1435,6 +1434,9 @@ function SummaryContent({
     ? undefined
     : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
   const descriptionText = description?.text;
+  // A single literary fallback is the introduction. If versions compete, explain
+  // why the particular choice has no text. A retryable document keeps its own recovery.
+  const descriptionOnly = literary && descriptionText && candidateChoices.length === 1;
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1604,7 +1606,7 @@ function SummaryContent({
       {noSynopsis && !literary && <p role="status">{m.subject_synopsis_none({}, options)}</p>}
       <div id="subject-summary-reading" tabIndex={-1} className="scroll-mt-32 focus-visible:outline-2">
         {legacyUnavailable && <SubjectReadingState locale={value.locale} href={documentFallbackHref} />}
-        {selectedUnavailable && (
+        {selectedUnavailable && !descriptionOnly && (
           <p role="status" className="text-sm text-muted-foreground">
             {m.subject_synopsis_unavailable({}, options)}
           </p>

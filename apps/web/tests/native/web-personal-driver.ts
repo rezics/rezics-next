@@ -443,10 +443,16 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                       )
                     : undefined;
                   if (!state?.labels.en) throw new Error(`No released ${type} state ${action.state}`);
+                  if (type === 'schema:Book') {
+                    const library = page.getByRole('region', { name: 'Library', exact: true });
+                    await library.getByRole('button', { name: /^Collections(?: |$)/ }).click();
+                  }
                   await page.getByRole('combobox', { name: 'Library state', exact: true }).click();
-                  return await submit(page, () =>
+                  const result = await submit(page, () =>
                     page.getByRole('option', { name: state.labels.en, exact: true }).click(),
                   );
+                  if (type === 'schema:Book') await page.keyboard.press('Escape');
+                  return result;
                 }
                 case 'label':
                   await page.getByRole('button', { name: /add.*label/i }).click();

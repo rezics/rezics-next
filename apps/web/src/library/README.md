@@ -17,9 +17,10 @@ always start private.
 
 ## Manage one Subject’s status
 
-On a book with hosted reading, open **Collections** to find the shelf state. Read and Continue
-use the current state and reading position without changing the shelf. Other books show the state
-selector directly. Saving a status tracks the work independently of recording progress or owning a copy.
+On a book, open **Collections** to choose the shelf state. With no hosted chapters, show the saved
+state on that button. With hosted chapters, keep **Read** or **Continue reading** first. Opening the
+reader uses the current state and position without changing the shelf. Keep the selector on the page
+if the panel is unavailable. Saving a status tracks the work independently of recording progress or owning a copy.
 After a confirmed quick save, keep the receipt for the current state and offer **Open Library** while the
 shelf is admitted. Returning to Library reads its own list and counts. Keep the selected audience intact.
 

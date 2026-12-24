@@ -1853,8 +1853,10 @@ function SubjectLibrarySlotView({
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const showPanel = quick && (showChooser || allowLike);
-  // Hosted reading owns the primary row. The same shelf editor remains available inside Collections.
-  const stateInCollections = !!reading && showPanel;
+  // A book keeps one Library entry whether or not a readable chapter is available.
+  const stateInCollections = showPanel && (!!reading || presentation === 'book');
+  const primaryCollection = stateInCollections && !reading;
+  const showEntryState = primaryCollection && data.entryAvailable && !!entry;
   const hasManagement = canChooseState || (data.entryAvailable && !!entry);
   const progress = useOperation('progress_session.create');
   const copies = useOperation('copy.list');
@@ -1939,14 +1941,20 @@ function SubjectLibrarySlotView({
           data-add-to-collection={showChooser ? '' : undefined}
           data-book-action={bookLayout ? 'collection' : undefined}
           type="button"
-          variant="outline"
+          variant={primaryCollection ? 'default' : 'outline'}
           className={cn(
             bookLayout && 'w-full',
-            'h-auto min-h-11 min-w-0 justify-center gap-2 border-border bg-background px-3 py-2 text-center whitespace-normal',
+            !primaryCollection && 'border-border bg-background',
+            'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
           )}
         >
           <Library aria-hidden className="size-4" />
           <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
+          {showEntryState && (
+            <span className="min-w-0 border-s border-current/40 ps-2 text-sm font-normal wrap-anywhere">
+              {entryStateLabel}
+            </span>
+          )}
         </Button>
       }
       content={
@@ -2381,7 +2389,7 @@ function SubjectLibrarySlotView({
             data-slot="library-primary-actions"
             className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
           >
-            {readAction ?? stateControl(false)}
+            {readAction ?? (!stateInCollections && stateControl(false))}
             {reading && !showPanel && canChooseState && manageLink}
             {!stateInCollections && !canChooseState && entry && data.entryAvailable && (
               <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
