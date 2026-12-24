@@ -228,8 +228,21 @@ export const CreditsAndReviewActions: Story = {
     const portal = within(canvasElement.ownerDocument.body);
     // Both reviews have personal actions. Only the first supplies current reporting advice.
     for (const [index, row] of rows.slice(0, 2).entries()) {
-      const trigger = await within(row).findByRole('button', { name: m.report_more() });
-      await expect(trigger.closest('[data-slot="feed-action-bar"]')).toContainElement(trigger);
+      const actions = within(row.querySelector<HTMLElement>('[data-slot="feed-action-bar"]')!);
+      const save = await actions.findByRole('button', { name: m.favorites_save() });
+      await expect(save).toBeEnabled();
+      if (index === 0) {
+        save.focus();
+        await userEvent.keyboard('{Enter}');
+        const picker = await portal.findByRole('dialog', { name: m.favorites_save_to() });
+        await expect(await within(picker).findByRole('radio', { name: m.favorites_heading() })).toBeChecked();
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(picker).not.toBeInTheDocument();
+          expect(actions.getByRole('button', { name: m.favorites_save() })).toHaveFocus();
+        });
+      }
+      const trigger = actions.getByRole('button', { name: m.report_more() });
       trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
       await userEvent.click(trigger);
       const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
@@ -237,7 +250,7 @@ export const CreditsAndReviewActions: Story = {
       const items = within(menu);
       const role = sheet ? 'button' : 'menuitem';
       await waitFor(() => {
-        for (const name of [m.report_copy(), m.favorites_save(), m.thread_watch_watch()])
+        for (const name of [m.report_copy(), m.thread_reading_share(), m.thread_watch_watch()])
           expect(items.getByRole(role, { name })).toBeVisible();
         if (index === 0) {
           const report = items.getByRole(role, { name: m.report_action() });
@@ -268,10 +281,11 @@ export const CreditsAndReviewActions: Story = {
     await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
     await expect(within(author).queryByRole('link', { name: bookCoauthor.label })).toBeNull();
     await expect(within(author).queryByRole('link', { name: bookIllustrator.label })).toBeNull();
-    await expect(community.querySelector('[data-slot="work-rating-distribution"]')).toBeNull();
-    await userEvent.click(community.querySelector<HTMLElement>('[data-slot="work-ratings"]')!);
+    await expect(more).toHaveAttribute('href', subjectViewHref(work, getLocale(), 'reviews'));
+    more.focus();
+    await userEvent.keyboard('{Enter}');
     await atView(context, 'reviews');
-    await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
+    await expect(await canvas.findByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
     const distribution = await waitFor(
       () => {
         const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');
