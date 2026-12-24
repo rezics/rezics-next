@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react';
+import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { pickText } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
@@ -22,6 +24,8 @@ export function WorkIdentity({
   href,
   name,
   help,
+  heading: Heading = 'h2',
+  actions,
   children,
 }: {
   subject: SubjectRead['subject'];
@@ -30,37 +34,49 @@ export function WorkIdentity({
   href: string;
   name: string;
   help: ReactNode;
+  heading?: 'h1' | 'h2';
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const o = { locale: locales.find((value) => value === locale) ?? 'en' };
   const title = pickText(subject.labels, locale);
   const type = pickText(release.types[subject.type]?.labels ?? {}, locale);
   return (
-    <header className="min-w-0 space-y-3 wrap-anywhere">
-      <section aria-label={name} className="min-w-0 space-y-1">
-        <p className="text-sm font-medium text-muted-foreground">{m.specialist_identity_scope({}, o)}</p>
-        <h2 className="min-w-0 font-serif text-2xl font-semibold leading-tight sm:text-3xl">
-          <a className={workLink} href={href} lang={title.lang ?? undefined}>
-            {title.text || m.subject_value_unlabelled({}, o)}
-          </a>
-        </h2>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span lang={type.lang ?? undefined}>{type.text || m.guide_missing({}, o)}</span>
+    <header className="min-w-0 wrap-anywhere">
+      <section aria-label={name} className="min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <Heading className="min-w-0 font-serif text-2xl font-semibold leading-tight sm:text-3xl">
+            <ContentItemTitleLink
+              stretch={false}
+              className="ui-touch-target inline-flex max-w-full items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              href={href}
+              lang={title.lang ?? undefined}
+            >
+              <span className="min-w-0">{title.text || m.subject_value_unlabelled({}, o)}</span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+            </ContentItemTitleLink>
+          </Heading>
+          <CorrectionIdentityDetails subject={subject} locale={locale} />
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
+          <span lang={type.lang ?? undefined} className="text-muted-foreground">
+            {type.text || m.guide_missing({}, o)}
+          </span>
           <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} className={workLink} />
+          {actions}
         </div>
       </section>
-      <nav
-        aria-label={m.facts_other_editors({}, o)}
-        className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-sm [&_a]:h-auto [&_a]:min-h-11 md:pointer-fine:[&_a]:min-h-8 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere"
-      >
-        {children}
-      </nav>
-      <div className="grid min-w-0 gap-x-5 text-sm sm:grid-cols-2 [&>details]:border-0 [&>details]:pt-0 [&_summary]:min-h-11 md:pointer-fine:[&_summary]:min-h-8 [&_summary]:content-center [&_summary]:font-medium">
-        <CorrectionIdentityDetails subject={subject} locale={locale} />
+      <div className="flex flex-wrap items-center gap-x-5">
+        <nav
+          aria-label={m.facts_other_editors({}, o)}
+          className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm [&_a]:h-auto [&_a]:min-h-11 md:pointer-fine:[&_a]:min-h-8 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere"
+        >
+          {children}
+        </nav>
+        <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full">
+          <div className="max-w-prose space-y-2 text-muted-foreground">{help}</div>
+        </NativeDisclosure>
       </div>
-      <NativeDisclosure label={m.rw_works_scope({}, o)}>
-        <div className="max-w-prose space-y-2 text-muted-foreground">{help}</div>
-      </NativeDisclosure>
     </header>
   );
 }

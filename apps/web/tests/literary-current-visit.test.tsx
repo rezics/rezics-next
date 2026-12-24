@@ -355,6 +355,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
       (button) => button.textContent?.trim() === m.literary_bibliography({}, { locale: 'en' }),
     )!;
     const requests = profileRequests.length;
+    await act(async () => bibliography.closest('details')!.querySelector('summary')!.click());
     await act(async () => bibliography.click());
     expect(window.document.activeElement?.id).toBe(bibliography.getAttribute('aria-controls'));
     expect(profileRequests).toHaveLength(requests);

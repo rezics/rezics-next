@@ -246,13 +246,17 @@ export function LiteraryCurrentAssertionInspection({
       </p>
     );
 
+  if (!statements.length) return null;
   const items = statements.map(({ locator, label, index }) => ({
     value: locatorKey(locator),
     label: (label || locator.property) + ' · ' + m.facts_selected_value({ number: index + 1 }, o),
   }));
   return (
-    <section data-literary-assertion-inspection="" className="min-w-0 space-y-3 border-t border-border pt-4">
-      <div className="flex min-w-0 flex-wrap items-end gap-3">
+    <details open={!!visit} data-literary-assertion-inspection="" className="min-w-0 open:w-full open:pb-3">
+      <NativeDisclosureSummary className="flex min-h-8 w-fit items-center text-sm font-medium">
+        {m.literary_visit_inspect({}, o)}
+      </NativeDisclosureSummary>
+      <div className="mb-3 flex min-w-0 flex-wrap items-end gap-3">
         <Field className="min-w-0 flex-1 basis-56">
           <FieldLabel htmlFor={selectId}>{m.literary_visit_statement({}, o)}</FieldLabel>
           <Select
@@ -281,6 +285,7 @@ export function LiteraryCurrentAssertionInspection({
           variant="outline"
           className="ui-control"
           disabled={!currentChoice || busy}
+          focusableWhenDisabled={busy}
           onClick={(event) => void inspect(event.currentTarget, event.detail)}
         >
           {m.literary_visit_inspect({}, o)}
@@ -327,6 +332,6 @@ export function LiteraryCurrentAssertionInspection({
           )}
         </article>
       )}
-    </section>
+    </details>
   );
 }

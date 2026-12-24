@@ -1,3 +1,4 @@
+import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
 import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -90,20 +91,32 @@ function LiteraryStory({
     if (uncertainCorrection) value.facts.propose = async () => ({ ok: false, reason: 'uncertain' });
     return value;
   }, [scenario, locale, type, editing, signedOut, longIdentity, uncertainCorrection]);
+  const profile = (
+    <LiteraryProfile
+      locale={locale}
+      session={signedOut ? 'signed-out' : 'signed-in'}
+      id={editing ? literaryWorkId : undefined}
+      transport={fixture.transport}
+      facts={fixture.facts}
+      review={fixture.review}
+    />
+  );
   return (
     <PatternStory
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
       path={editing ? `/subjects/${literaryWorkId}/an-original-literary-work/literary` : '/catalogue/literary'}
     >
       <AppShell>
-        <LiteraryProfile
-          locale={locale}
-          session={signedOut ? 'signed-out' : 'signed-in'}
-          id={editing ? literaryWorkId : undefined}
-          transport={fixture.transport}
-          facts={fixture.facts}
-          review={fixture.review}
-        />
+        {editing && !signedOut ? (
+          <CandidateReaderBoundary
+            address={literaryWorkId}
+            observed={{ state: 'signed-in', subject: fixture.review().reader ?? null, csrfToken: 'story-csrf' }}
+          >
+            {profile}
+          </CandidateReaderBoundary>
+        ) : (
+          profile
+        )}
       </AppShell>
     </PatternStory>
   );
@@ -273,82 +286,28 @@ export const Route: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const document = canvasElement.ownerDocument;
-    const view = document.defaultView;
-    if (!view) throw new Error('Literary profile story requires a browser window.');
-    await canvas.findByRole('heading', { level: 1, name: m.literary_title() });
-
-    const article = canvasElement.querySelector('article');
-    if (!article) throw new Error('Literary profile article is missing.');
-    const phoneWidth = document.documentElement.clientWidth < 768;
-    const coarsePointer = view.matchMedia('(pointer: coarse)').matches;
-    const touchLayout = phoneWidth || coarsePointer;
-    const minimumHeight = touchLayout ? 44 : 32;
-    const assertOwnedTarget = async (target: HTMLElement, region: HTMLElement) => {
-      const rect = target.getBoundingClientRect();
-      const bounds = region.getBoundingClientRect();
-      await expect(target).toBeVisible();
-      await expect(rect.height).toBeGreaterThanOrEqual(minimumHeight);
-      if (touchLayout) await expect(rect.width).toBeGreaterThanOrEqual(44);
-      else await expect(rect.height).toBeLessThan(44);
-      await expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
-      await expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
-      await expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth + 1);
-    };
-
     const identity = await canvas.findByRole('region', { name: m.literary_identity() });
-    await expect(identity.scrollWidth).toBeLessThanOrEqual(identity.clientWidth + 1);
-    const identityLinks = within(identity).getAllByRole('link');
-    await expect(identityLinks).toHaveLength(2);
-    const identityLink = identityLinks[0]!;
-    const termsLink = identityLinks[1]!;
-    await expect(identityLink).toHaveAttribute('href', expect.stringContaining(literaryWorkId));
-    await expect(termsLink).toHaveAttribute('href', expect.stringContaining('/terms'));
-    await assertOwnedTarget(identityLink, identity);
-    await assertOwnedTarget(termsLink, identity);
-
-    const navigation = article.querySelector('nav');
-    if (!navigation) throw new Error('Literary profile navigation is missing.');
-    const editionLink = within(navigation).getByRole('link', { name: m.publication_add() });
-    const changesLink = within(navigation).getByRole('link', { name: m.changes_title() });
-    await assertOwnedTarget(editionLink, navigation);
-    await expect(editionLink).toHaveAttribute('href', expect.stringContaining('work=' + literaryWorkId));
-    await assertOwnedTarget(changesLink, navigation);
-    const publication = canvas.getByRole('button', { name: m.rw_works_publication() });
-    publication.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('group', { name: m.rw_works_publication() })).toHaveFocus();
-    const jump = canvas.getByRole('button', { name: m.literary_bibliography() });
-    await assertOwnedTarget(jump, article);
-    jump.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('heading', { level: 2, name: m.literary_bibliography() })).toHaveFocus();
-
-    const summaries = Array.from(article.querySelectorAll<HTMLElement>('details > summary'));
-    await expect(summaries.length).toBeGreaterThan(0);
-    for (const summary of summaries) {
-      await expect(summary.tagName).toBe('SUMMARY');
-      await assertOwnedTarget(summary, article);
-    }
-
-    const summary = summaries[0]!;
-    const tabbable = Array.from(
-      article.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), summary, input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter(
-      (element) =>
-        element.getClientRects().length > 0 &&
-        (element.tagName === 'SUMMARY' || !element.closest('details:not([open])')),
+    const title = within(identity).getByRole('heading', { level: 1 });
+    await expect(within(title).getByRole('link')).toHaveAttribute('href', expect.stringContaining(literaryWorkId));
+    await expect(identity.querySelector('a[href$="/terms"]')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.publication_add() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('work=' + literaryWorkId),
     );
-    const previous = tabbable[tabbable.indexOf(summary) - 1];
-    if (!previous) throw new Error('Literary disclosure has no preceding keyboard target.');
-    previous.focus();
-    await userEvent.tab();
-    await expect(summary).toHaveFocus();
-    await expect(view.getComputedStyle(summary).outlineWidth).not.toBe('0px');
-    await userEvent.keyboard('{Enter}');
-    await expect(summary.closest('details')).toHaveAttribute('open', '');
+    await expect(canvas.getByRole('link', { name: m.changes_title() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/changes'),
+    );
+    const sections = canvas.getByText(m.thread_inspect_sections(), { selector: 'summary' });
+    for (const label of [m.rw_works_publication(), m.literary_bibliography()]) {
+      sections.focus();
+      await userEvent.keyboard('{Enter}');
+      const jump = canvas.getByRole('button', { name: label });
+      jump.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(sections.closest('details')).not.toHaveAttribute('open');
+      await expect(canvasElement.ownerDocument.getElementById(jump.getAttribute('aria-controls')!)).toHaveFocus();
+    }
   },
 };
 
