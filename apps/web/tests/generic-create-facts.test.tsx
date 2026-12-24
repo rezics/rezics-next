@@ -162,8 +162,7 @@ test('the Type directory opens current shortcuts, preserves terms through handof
     await user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() }));
     const review = await canvas().findByRole('region', { name: m.catalogue_create_review_title() });
     expect(review.textContent).toContain('https://food.example/item');
-    const openButtons = within(review).getAllByRole('button', { name: m.people_profile_review_open(), exact: true });
-    await user.click(openButtons[1]!);
+    await user.click(within(review).getByRole('button', { name: `${m.people_profile_review_open()} · URL` }));
     expect((window.document.activeElement as Element).closest('fieldset[id^="generic-fact-"]')?.id).toBe(urlFact.id);
     const itemUrl = within(urlFact).getAllByRole('textbox', { name: m.correction_url() })[0]!;
     await user.clear(itemUrl);
