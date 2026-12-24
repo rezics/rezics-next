@@ -1410,6 +1410,7 @@ function StudioWorkbenchVisit({
               </section>
               {canvas === 'document' && view === 'preview' && !historyOpen ? (
                 <div
+                  className="outline-offset-4"
                   ref={previewCanvas}
                   tabIndex={-1}
                   onKeyDown={(event) => {

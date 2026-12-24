@@ -14984,7 +14984,7 @@
   "studio_workspace_ended": "This Studio visit has ended. Reopen the workspace to continue.",
   "studio_workspace_failure_denied": "Your current role cannot perform this operation. Reopen Studio with an authorized account.",
   "studio_workspace_failure_invalid": "The response did not match the selected document or exact version. Refresh before continuing.",
-  "studio_workspace_failure_stale": "The saved state has changed. Your working draft is retained. Copy your text before discarding and reopening the current draft; review again before publishing.",
+  "studio_workspace_failure_stale": "The saved version changed. Unsaved edits are still in this editor and may be lost on reload. Copy your text before reopening the draft. Review it again before publishing.",
   "studio_workspace_failure_unavailable": "This operation is unavailable. Retry the pending operation, or reopen the saved draft when no command is pending.",
   "studio_workspace_failure_uncertain": "The result is unknown. Retry the same operation to recover its result. Keep this visit open; do not start a replacement command.",
   "studio_workspace_failure_withdrawn": "This document has been withdrawn. Reopen Studio to check your current access.",

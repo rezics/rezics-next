@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hasDocumentContent } from '@rezics/document';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -43,6 +44,7 @@ import { workbenchCopy } from './workbench-copy';
 import { workspaceEditorLabels } from './workspace-language';
 
 type Props = {
+  fromChapterList?: boolean;
   binding: ManuscriptBinding;
   bookHref?: string | undefined;
   owner: HostedOwnedBook | undefined;
@@ -105,7 +107,7 @@ function BookLinks({ owner, locale, bookHref, created }: {
   );
 }
 
-function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & { visit: ManuscriptEditorVisit }) {
+function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, onBack }: Props & { visit: ManuscriptEditorVisit }) {
   const { locale } = binding;
   const options = { locale };
   const copy = manuscriptCopy[locale];
@@ -238,7 +240,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
     setPreview(!previewing);
   }
   if (phase === 'ended') return <ManuscriptEnded locale={locale} />;
-  const heading =
+  const documentHeading =
     selection.kind === 'create'
       ? copy.newBook
       : opening
@@ -246,6 +248,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
         : saved
           ? workbenchCopy[locale].chapter
           : copy.newChapter;
+  const heading = fromChapterList && owner?.item.title?.trim() ? owner.item.title : documentHeading;
   const loading = phase === 'opening' || (phase === 'confirming' && !state.acknowledged);
   const done = phase === 'created' || phase === 'placed';
   const editable = !published && !done && !loading && phase !== 'failed-read';
@@ -278,11 +281,16 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
           </a>
         ) : (
           <Button className="ui-control" type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
-            {placement ? (bookHref ? copy.openBook : m.studio_point_back_draft({}, options)) : copy.close}
+            {fromChapterList ? (
+              <>
+                <ArrowLeft aria-hidden="true" />
+                {copy.chapters}
+              </>
+            ) : placement ? (bookHref ? copy.openBook : m.studio_point_back_draft({}, options)) : copy.close}
           </Button>
         )}
       </div>
-      {selection.kind === 'chapter' && owner?.item.threadId === null ? (
+      {!fromChapterList && selection.kind === 'chapter' && owner?.item.threadId === null ? (
         <dl className="studio-help flex min-w-0 flex-wrap items-baseline gap-x-2 wrap-anywhere">
           {owner.item.title?.trim() ? (
             <>
@@ -491,6 +499,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
           </div>
           {previewing ? (
             <div
+              className="outline-offset-4"
               ref={previewPanel}
               tabIndex={-1}
               onKeyDown={(event) => {
@@ -500,7 +509,7 @@ function Editor({ visit, binding, selection, owner, bookHref, onBack }: Props & 
                 }
               }}
             >
-              <StudioDraftPreview heading="h3" title={working.title.trim() || heading} unsaved={dirty} locale={locale}>
+              <StudioDraftPreview heading="h3" title={working.title.trim() || documentHeading} unsaved={dirty} locale={locale}>
                 <DocumentBody
                   renderExtension={previewBookAtlas}
                   document={working.body}

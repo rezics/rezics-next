@@ -14984,7 +14984,7 @@
   "studio_workspace_ended": "Dieser Studio-Besuch ist beendet. Öffne den Arbeitsbereich erneut, um fortzufahren.",
   "studio_workspace_failure_denied": "Deine aktuelle Rolle darf diesen Vorgang nicht ausführen. Öffne Studio mit einem berechtigten Konto erneut.",
   "studio_workspace_failure_invalid": "Die Antwort stimmt nicht mit dem ausgewählten Dokument oder der exakten Version überein. Aktualisiere vor dem Fortfahren.",
-  "studio_workspace_failure_stale": "Der gespeicherte Stand hat sich geändert. Dein Arbeitsentwurf bleibt erhalten. Kopiere deinen Text, bevor du ihn verwirfst und den aktuellen Entwurf öffnest; prüfe vor dem Veröffentlichen erneut.",
+  "studio_workspace_failure_stale": "Die gespeicherte Version hat sich geändert. Ungespeicherte Änderungen sind noch im Editor und können beim Neuladen verloren gehen. Kopiere den Text vor dem erneuten Öffnen des Entwurfs. Prüfe ihn vor der Veröffentlichung noch einmal.",
   "studio_workspace_failure_unavailable": "Dieser Vorgang ist nicht verfügbar. Versuche den ausstehenden Vorgang erneut oder öffne den gespeicherten Entwurf, wenn kein Befehl aussteht.",
   "studio_workspace_failure_uncertain": "Das Ergebnis ist unbekannt. Wiederhole denselben Vorgang, um sein Ergebnis abzurufen. Halte diesen Besuch offen und starte keinen Ersatzbefehl.",
   "studio_workspace_failure_withdrawn": "Dieses Dokument wurde zurückgezogen. Öffne Studio erneut, um deinen aktuellen Zugriff zu prüfen.",

@@ -23,7 +23,7 @@ can open them after the chapter.
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
 of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
 offer a continuation. Open a draft by title to edit its current saved version.
-Closing the editor reloads the page you came from and finds the same document, even if another
+Choose **Chapter drafts** in the editor to return to the same page and document, even if another
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 
@@ -62,7 +62,7 @@ Confirming removes just that occurrence from the draft. Earlier releases keep th
 ## Reuse an earlier version
 
 Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
-finish any uploads and save your current edits first, or discard them through **Close editor** and reopen the
+finish any uploads and save your current edits first, or discard them when leaving the editor and reopen the
 document. A published opening must be withdrawn before it can be edited.
 
 Expand the comparison to see changes to the title, blocks, licence and Subject references since the
