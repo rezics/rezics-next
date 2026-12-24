@@ -118,6 +118,8 @@ test('received destination: exact supplied facts, missing projections and delibe
   const first = await inspect();
   expect(details().textContent).toContain(m.library_destination_curator_unavailable());
   expect(details().textContent).toContain(m.library_destination_visibility_unknown());
+  expect(button(m.library_destination_choose(), details()).disabled).toBe(true);
+  expect(host.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')?.disabled).toBe(true);
   expect(details().textContent).toContain(m.library_collection_item_count({ count: 0 }));
   expect(details().textContent).not.toContain('owner');
   expect(window.document.activeElement?.textContent).toBe('Same name');
@@ -165,6 +167,7 @@ test('received destination: exact supplied facts, missing projections and delibe
 });
 
 test('lifetime: page-local inspection retires while captured add target survives paging and detached callbacks fail', async () => {
+  await paint({ collections: [row('one', { visibility: 'private' }), row('two', { visibility: 'public' })] });
   await inspect();
   await click(button(m.library_destination_choose(), details()));
   await inspect(1);

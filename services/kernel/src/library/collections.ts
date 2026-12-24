@@ -122,6 +122,7 @@ type CollectionPatch = PresentationSelection & {
 };
 
 type MemberDraft = {
+  expectedVisibility?: CollectionVisibility;
   subjectId: string;
   note?: string | null;
   after?: string | null;
@@ -1176,6 +1177,7 @@ export function createCollectionCommands(config: {
       note,
       after: draft.after ?? null,
       position: position.kind,
+      ...(draft.expectedVisibility === undefined ? {} : { expectedVisibility: draft.expectedVisibility }),
       ...(draft.privateCollectionRevision === undefined
         ? {}
         : { privateCollectionRevision: draft.privateCollectionRevision }),
@@ -1191,6 +1193,8 @@ export function createCollectionCommands(config: {
           input,
           async (tx, command) => {
             const current = await activeCollection(tx, route, collectionId);
+            if (draft.expectedVisibility !== undefined && current.visibility !== draft.expectedVisibility)
+              throw new ProblemError('conflict');
             if (
               draft.privateCollectionRevision !== undefined &&
               (current.revision !== draft.privateCollectionRevision ||

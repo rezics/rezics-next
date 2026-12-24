@@ -70,6 +70,16 @@ function validateMutation(input: unknown): SubjectLibraryMutation {
     (typeof input.collectionId !== 'string' || !input.collectionId || input.collectionId.length > 128)
   )
     throw new Error('Invalid subject library action');
+  if (
+    input.intent === 'member' &&
+    (!('collectionId' in input && input.collectionId) ||
+      !('expectedVisibility' in input) ||
+      (input.expectedVisibility !== 'private' &&
+        input.expectedVisibility !== 'public' &&
+        input.expectedVisibility !== 'unlisted') ||
+      !validExpectedReader(input))
+  )
+    throw new Error('Invalid Collection destination');
   if (('expectedReader' in input || 'expectedCredential' in input) && !validExpectedReader(input))
     throw new Error('Invalid subject library reader');
   return input as SubjectLibraryMutation;

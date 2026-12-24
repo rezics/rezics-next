@@ -1,3 +1,5 @@
+import { useSecondaryAction } from '@rezics/ui/secondary-action';
+import { useRecordDefault } from '../../library/record-audience';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Pencil } from 'lucide-react';
@@ -10,9 +12,10 @@ import type { RatingControlState } from './rating-control';
 import { ReadingDomainContext } from './reading-overview';
 import { displayRating, validRatingUnits, type RatingQuestion } from './subject-ratings';
 
-/** Only the cover collapses the editor. The invitation shares its command and recovery. */
+/** Both placements of the star action share one command and recovery, with independent drafts. */
 export function CoverRating({
   saved,
+  bookStars,
   state,
   question,
   locale,
@@ -24,6 +27,7 @@ export function CoverRating({
   fallback,
 }: {
   saved: number;
+  bookStars: boolean;
   state: RatingControlState;
   question: RatingQuestion;
   locale: string;
@@ -34,6 +38,8 @@ export function CoverRating({
   children: ReactNode;
   fallback: ReactNode;
 }) {
+  // Request the preference before a new rating draft is opened.
+  useRecordDefault('rating');
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const open = openedAt === saved;
   const trigger = useRef<HTMLButtonElement>(null);
@@ -42,7 +48,9 @@ export function CoverRating({
   const book = useContext(ReadingDomainContext) === 'book';
   const options = { locale: locale as never };
   const label = book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options);
-  if (!cover) return children;
+  const edit = () => setOpenedAt(saved);
+  const secondary = useSecondaryAction(edit, pending);
+  if (!cover && (!bookStars || (state.kind !== 'ready' && !recovering))) return children;
   if (state.kind === 'signed-out')
     return (
       <div data-slot="rating-control-reserved">
@@ -75,13 +83,15 @@ export function CoverRating({
     <div data-slot="rating-control-reserved" aria-busy={pending}>
       <Button
         ref={trigger}
+        {...secondary}
+        aria-keyshortcuts="Shift+F10"
         type="button"
         variant="ghost"
         data-slot="personal-rating-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
         className="h-auto min-h-11 w-full gap-1 rounded-lg px-0.5 text-sm tabular-nums whitespace-normal wrap-anywhere"
-        onClick={() => setOpenedAt(saved)}
+        onClick={edit}
       >
         <span>{text}</span>
         <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

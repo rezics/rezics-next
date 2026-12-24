@@ -326,6 +326,9 @@ test('changing just the audience preserves the entry and later state selections 
     });
     await render({ entry: { ...entry, audience: 'public', revision: 4 } });
     await choose('Completed');
+    expect(saves).toHaveLength(1);
+    const review = window.document.querySelector('[role=dialog]') as unknown as HTMLElement;
+    await act(async () => button(review, m.library_subject_entry_save_public()).click());
     expect(saves[1]).toMatchObject({ state: 'completed', audience: 'public', basis: { revision: 4 } });
   } finally {
     await close();

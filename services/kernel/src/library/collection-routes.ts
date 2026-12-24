@@ -1500,6 +1500,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           t.Object(
             {
               subjectId: id,
+              expectedVisibility: t.Optional(visibility),
               note: t.Optional(nullableString),
               after: t.Optional(nullableString),
             },

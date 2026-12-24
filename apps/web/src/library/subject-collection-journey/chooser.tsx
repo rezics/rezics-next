@@ -82,6 +82,7 @@ export function CollectionChooserPanel({
   receipt,
   publicRows,
   notice,
+  destinationChanged = false,
   csrfToken,
   admitted,
   hydrated,
@@ -104,6 +105,7 @@ export function CollectionChooserPanel({
   receipt?: CapturedChooserTarget | null;
   publicRows?: PublicCollectionRow[] | null;
   notice?: string | null;
+  destinationChanged?: boolean;
   csrfToken: string | null;
   admitted: boolean;
   hydrated: boolean;
@@ -361,6 +363,7 @@ export function CollectionChooserPanel({
     if (
       !rowCurrent(source, row, episode) ||
       !isCuratedWriteDestination(row) ||
+      !row.visibility ||
       !admission.hydrated ||
       !admission.csrfToken ||
       retry ||
@@ -453,7 +456,7 @@ export function CollectionChooserPanel({
                     className={rowClass}
                     type="button"
                     aria-pressed={!addedId && selected?.id === collection.id}
-                    disabled={!canChoose}
+                    disabled={!canChoose || !collection.visibility}
                     // Effect replay can advance the episode without replacing the received page.
                     onClick={(event) => {
                       selectionTrigger.current = event.currentTarget;
@@ -499,7 +502,7 @@ export function CollectionChooserPanel({
           {inspected ? (
             <ReceivedCollectionDetails
               row={inspected.row}
-              canChoose={canChoose}
+              canChoose={canChoose && !!inspected.row.visibility}
               onClose={() => closeInspection(inspected)}
               onChoose={() => {
                 if (inspectionRef.current !== inspected) return;
@@ -568,8 +571,18 @@ export function CollectionChooserPanel({
             <span className="block max-h-20 overflow-y-auto font-medium">
               {subject.label} → {selected.title}
             </span>
-            <span className="font-medium">{audience(selected.visibility)}</span>
-            <span className="text-muted-foreground"> · {m.library_subject_add_occurrence()}</span>
+            {!destinationChanged && (
+              <>
+                <span className="font-medium">{audience(selected.visibility)}</span>
+                <span className="text-muted-foreground"> · {m.library_subject_add_occurrence()}</span>
+                {selected.visibility === 'public' && (
+                  <span className="block">{m.library_visibility_public_note()}</span>
+                )}
+                {selected.visibility === 'unlisted' && (
+                  <span className="block">{m.library_visibility_unlisted_note()}</span>
+                )}
+              </>
+            )}
           </p>
           {notice && (
             <p role="alert" className="w-full text-sm">
@@ -595,7 +608,7 @@ export function CollectionChooserPanel({
           <Button
             className="ui-control min-h-11"
             type="button"
-            disabled={!hydrated || !csrfToken || !admitted || pending}
+            disabled={!hydrated || !csrfToken || !admitted || pending || !selected.visibility || destinationChanged}
             aria-busy={pending || undefined}
             onClick={() => {
               if (!callbacks.current.current() || !live.current || pending || addedId) return;
@@ -615,6 +628,7 @@ export function CollectionChooserPanel({
         <nav className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.library_subject_heading()}>
           <p role="status" className="w-full">
             {m.library_subject_collection_added()}
+            {receipt?.id === addedId && receipt.visibility && <> · {audience(receipt.visibility)}</>}
           </p>
           <a
             className={buttonVariants({

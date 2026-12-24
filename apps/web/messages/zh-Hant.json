@@ -9421,6 +9421,7 @@
   "library_subject_add": "加入書架",
   "library_subject_add_collection": "收藏集",
   "library_subject_add_confirm": "加入此收藏集",
+  "library_subject_add_destination_changed": "收藏集已變更。請確認可見範圍後重新選取。",
   "library_subject_add_occurrence": "每次加入都會新增一筆，同一條目可重複加入。",
   "library_subject_chooser_empty_page": "本頁沒有策展收藏集。請繼續或從頭開始。",
   "library_subject_chooser_heading": "你的收藏集",

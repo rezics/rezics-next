@@ -9421,6 +9421,7 @@
   "library_subject_add": "라이브러리에 추가",
   "library_subject_add_collection": "컬렉션",
   "library_subject_add_confirm": "이 컬렉션에 추가",
+  "library_subject_add_destination_changed": "컬렉션이 변경되었습니다. 공개 범위를 확인하고 다시 선택하세요.",
   "library_subject_add_occurrence": "같은 항목도 추가할 때마다 새로 등록됩니다.",
   "library_subject_chooser_empty_page": "이 페이지에 큐레이션 컬렉션이 없습니다. 계속하거나 처음부터 다시 시작하세요.",
   "library_subject_chooser_heading": "내 컬렉션",

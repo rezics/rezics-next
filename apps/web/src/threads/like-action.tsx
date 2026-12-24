@@ -1,3 +1,4 @@
+import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -89,6 +90,24 @@ function LikePopover({
   const pending = useRef<{ audience: RecordAudience | null; key: string } | null>(null);
   const active = saved === undefined ? selected : saved !== null;
   const label = active ? m.library_dynamic_liked() : m.reaction_like();
+  const preference = useRecordDefault('like');
+  function toggle(next: boolean) {
+    if (writing.current || !current()) return;
+    if (next) {
+      setSaved(undefined);
+      setFailure(undefined);
+    }
+    setOpen(next);
+  }
+  const secondary = useSecondaryAction(
+    () => {
+      if (!current() || writing.current) return;
+      if (collectionPanel) {
+        if (saved !== undefined) setEditing(true);
+      } else if (!open) toggle(true);
+    },
+    busy || (!!collectionPanel && saved === undefined),
+  );
   const recovered = useEffectEvent(() => onChange?.());
   useEffect(() => {
     if (!open || writing.current) return;
@@ -114,7 +133,7 @@ function LikePopover({
   }, [open, subject, target.id, target.kind, reload]);
 
   async function change(audience: RecordAudience | null) {
-    if (writing.current || !current()) return;
+    if (writing.current || !current() || saved === undefined || saved === audience) return;
     writing.current = true;
     setBusy(true);
     setFailure(undefined);
@@ -148,7 +167,14 @@ function LikePopover({
   const editor = (
     <>
       {saved !== undefined ? (
-        <LikeEditor key={saved ?? 'new'} saved={saved} busy={busy} change={change} cancel={cancel} />
+        <LikeEditor
+          key={saved ?? 'new'}
+          saved={saved}
+          busy={busy}
+          change={change}
+          preference={preference}
+          cancel={cancel}
+        />
       ) : failure ? (
         <>
           <p role="alert">{failure === 'uncertain' ? m.like_unconfirmed() : m.subject_reaction_recovery_failure()}</p>
@@ -200,6 +226,8 @@ function LikePopover({
           type="button"
           variant="ghost"
           ref={trigger}
+          {...secondary}
+          aria-keyshortcuts="Shift+F10"
           className="h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal"
           aria-expanded={expanded}
           aria-busy={busy || undefined}
@@ -234,18 +262,12 @@ function LikePopover({
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (busy || !current()) return;
-        if (next) {
-          setSaved(undefined);
-          setFailure(undefined);
-        }
-        setOpen(next);
-      }}
-    >
-      <PopoverTrigger render={<Button type="button" className="ui-control-sm" size="sm" variant="ghost" />}>
+    <Popover open={open} onOpenChange={toggle}>
+      <PopoverTrigger
+        {...secondary}
+        aria-keyshortcuts="Shift+F10"
+        render={<Button type="button" className="ui-control-sm" size="sm" variant="ghost" />}
+      >
         <HeartIcon aria-hidden="true" className={active ? 'fill-current' : undefined} />
         {label}
         {count !== undefined && <span>{count}</span>}
@@ -270,16 +292,16 @@ function LikeEditor({
   saved,
   busy,
   change,
+  preference,
   cancel,
 }: {
   saved: RecordAudience | null;
   busy: boolean;
   cancel: () => void;
+  preference: RecordAudience;
   change: (audience: RecordAudience | null) => Promise<void>;
 }) {
-  const preference = useRecordDefault('like');
-  const [choice, setChoice] = useState<RecordAudience>();
-  const value = choice ?? saved ?? preference;
+  const [value, setChoice] = useState<RecordAudience>(saved ?? preference);
   return (
     <>
       <RadioGroup

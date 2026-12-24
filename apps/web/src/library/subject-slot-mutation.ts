@@ -1,7 +1,7 @@
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, viewerCredential } from '../session/request';
+import { prepareExpectedReader, validExpectedReader } from '../session/expected-reader';
 import { kernelHeaders } from './collection-records';
 import { changePersonalLibraryEntry, libraryEntryStateWrite, removePersonalLibraryEntry } from './entries-read';
 import type { SubjectLibraryMutation, SubjectLibraryMutationResponse, SubjectSlotEntry } from './subject-slot';
@@ -75,20 +75,19 @@ export async function applySubjectLibraryMutation(
       if (saved.reason === 'unsupported_library_profile') return { result: 'unsupported_library_profile' };
       return { result: saved.reason === 'closed' ? 'closed' : 'unavailable' };
     }
-    if (await prepareSession(request, sessionEnv)) return { result: 'unavailable' };
-    const authorization = viewerCredential(request);
+    if (!input.collectionId || !input.expectedVisibility || !validExpectedReader(input))
+      return { result: 'unavailable' };
+    const authorization = await prepareExpectedReader(request, sessionEnv, input);
     if (!authorization) return { result: 'unavailable' };
     const client = kernelClient();
-    if (!input.collectionId) return { result: 'unavailable' };
-    const added = await client.collections({ collectionId: input.collectionId }).members.post(
-      { subjectId: input.subjectId },
-      {
-        headers: kernelHeaders(authorization, input.idempotencyKey),
-        fetch: { cache: 'no-store', redirect: 'manual' },
-      },
-    );
+    const body = { subjectId: input.subjectId, expectedVisibility: input.expectedVisibility };
+    const added = await client.collections({ collectionId: input.collectionId }).members.post(body, {
+      headers: kernelHeaders(authorization, input.idempotencyKey),
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
     if (added.error) {
       if (isPlatformClosedProblem(added.status, added.error.value)) return { result: 'closed' };
+      if (added.status === 409 && problemCode(added.error) === 'conflict') return { result: 'destination-changed' };
       if (added.status === 409 && problemCode(added.error) === 'collection_full') return { result: 'collection-full' };
       if (added.status === 409 && problemCode(added.error) === 'dynamic_membership_immutable')
         return { result: 'dynamic' };

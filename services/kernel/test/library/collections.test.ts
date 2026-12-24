@@ -291,6 +291,19 @@ test('creating a public collection emits a listing change and other visibilities
   ]);
 });
 
+test('a private selection cannot append after publication and a retry cannot change its reviewed visibility', async () => {
+  const created = await commands.createCollection(owner, { title: 'Reading', visibility: 'private' }, key());
+  const id = created.value.id;
+  await commands.updateCollection(owner, id, { revision: created.value.revision, visibility: 'public' }, key());
+  const draft = { subjectId: subjectA, expectedVisibility: 'private' as const };
+  await expect(commands.addMember(owner, id, draft, key())).rejects.toMatchObject({ code: 'conflict' });
+  expect(await membersOf(id)).toHaveLength(0);
+  const request = key();
+  await commands.addMember(owner, id, { ...draft, expectedVisibility: 'public' }, request);
+  await expect(commands.addMember(owner, id, draft, request)).rejects.toBeInstanceOf(IdempotencyConflictError);
+  expect(await membersOf(id)).toHaveLength(1);
+});
+
 test('members keep first, after and last placement for repeated subjects', async () => {
   const created = await commands.createCollection(owner, { title: 'Order', visibility: 'private' }, key());
   const id = created.value.id;

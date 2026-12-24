@@ -1,3 +1,4 @@
+import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
@@ -255,7 +256,11 @@ export function SubjectLibrarySlot(props: SubjectSlotProps) {
     if (provenance) observed.seen.add(provenance.readId);
     ready[family] = accepted;
   }
-  const memberResult = data.result === 'added' || data.result === 'collection-full' || data.result === 'dynamic';
+  const memberResult =
+    data.result === 'added' ||
+    data.result === 'collection-full' ||
+    data.result === 'dynamic' ||
+    data.result === 'destination-changed';
   const current: SubjectLibrarySlotData = !browser
     ? data
     : {
@@ -861,7 +866,9 @@ function SubjectLibrarySlotView({
                     ? m.library_conflict()
                     : result === 'unavailable'
                       ? m.library_subject_unavailable()
-                      : null;
+                      : result === 'destination-changed'
+                        ? m.library_subject_add_destination_changed()
+                        : null;
   const entryRemovalMessage =
     uncertainEntry.current?.input.action === 'clear'
       ? m.library_entry_removal_unconfirmed()
@@ -1270,17 +1277,23 @@ function SubjectLibrarySlotView({
   }
 
   function addToCollection(collectionId: string) {
+    const target = chooserTargetRef.current;
     if (
       !collectionLifetime.current('collection.list', 'collection_member.create') ||
-      (uncertainMember.current
-        ? uncertainMember.current.input.collectionId !== collectionId
-        : chooserTargetRef.current?.id !== collectionId)
+      uncertainMember.current ||
+      !data.provenance?.viewer ||
+      !data.csrfToken ||
+      target?.id !== collectionId ||
+      !target.visibility
     )
       return;
     return mutate({
       subjectId: subject.id,
       intent: 'member',
       collectionId,
+      expectedVisibility: target.visibility,
+      expectedReader: data.provenance.viewer,
+      expectedCredential: data.csrfToken,
       idempotencyKey: crypto.randomUUID(),
     });
   }
@@ -1891,6 +1904,9 @@ function SubjectLibrarySlotView({
       ) : null}
     </>
   );
+  const openCollections = useSecondaryAction((button) => {
+    if (!panelOpen && !button.disabled) button.click();
+  }, !showPanel);
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
       title={m.library_subject_add_collection()}
@@ -1914,6 +1930,8 @@ function SubjectLibrarySlotView({
       }}
       trigger={
         <Button
+          {...openCollections}
+          aria-keyshortcuts="Shift+F10"
           data-add-to-collection={showChooser ? '' : undefined}
           data-book-action={bookLayout ? 'collection' : undefined}
           type="button"
@@ -1952,6 +1970,7 @@ function SubjectLibrarySlotView({
                   addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
                   receipt={chooserTarget}
                   publicRows={data.publicCollections}
+                  destinationChanged={memberResult === 'destination-changed'}
                   notice={memberResult && memberResult !== 'added' ? resultText : null}
                   current={() => panelOpen && collectionLifetime.current('collection.list')}
                   readPage={readChooserPage}

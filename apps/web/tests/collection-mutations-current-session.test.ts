@@ -6,7 +6,15 @@ const origin = 'https://site.test';
 const csrfToken = 'A'.repeat(22);
 const idempotencyKey = '10203040-5060-4070-8090-102030405060';
 const pin = { collectionId: 'collection', revision: 37, idempotencyKey };
-const member = { intent: 'member' as const, subjectId: 'subject', collectionId: pin.collectionId, idempotencyKey };
+const member = {
+  intent: 'member' as const,
+  subjectId: 'subject',
+  collectionId: pin.collectionId,
+  expectedReader: 'owner',
+  expectedCredential: csrfToken,
+  expectedVisibility: 'private' as const,
+  idempotencyKey,
+};
 let preparation: 'active' | 'absent' | 'unavailable' = 'active';
 let accessToken = 'cached-viewer';
 let credentialReads = 0;
@@ -154,14 +162,14 @@ test('admitted requests preserve exact revision and idempotency inputs, placemen
         'POST',
         '/v1/collections/collection/members',
         {},
-        JSON.stringify({ subjectId: 'subject' }),
+        JSON.stringify({ subjectId: 'subject', expectedVisibility: 'private' }),
         JSON.stringify(idempotencyKey),
       ],
     ]);
 
     for (const [nativeStatus, nativeCode, pinReason, memberResult] of [
       [409, 'collection_full', 'full', 'collection-full'],
-      [409, 'conflict', 'conflict', 'unavailable'],
+      [409, 'conflict', 'conflict', 'destination-changed'],
       [401, 'invalid_credentials', 'signed-out', 'unavailable'],
       [403, 'insufficient_scope', 'denied', 'unavailable'],
       [403, 'platform_closed', 'closed', 'closed'],

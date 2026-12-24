@@ -1,3 +1,4 @@
+import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -124,9 +125,20 @@ function LibraryStateSelect({
   stateOptions: readonly LibraryStateChoice[];
   manageLabel: string | undefined;
   audience?: RecordAudience | undefined;
-  onChoose: (value: string) => void;
+  onChoose: (value: string, audience?: RecordAudience) => void;
   control: Ref<HTMLButtonElement>;
 }) {
+  const [open, setOpen] = useState(false);
+  // Keep the audience shown when the quick menu opened, even if defaults finish loading meanwhile.
+  const [openedAudience, setOpenedAudience] = useState(audience);
+  const shownAudience = open ? openedAudience : audience;
+  function show(next: boolean) {
+    if (next) setOpenedAudience(audience);
+    setOpen(next);
+  }
+  const secondary = useSecondaryAction(() => {
+    if (!open) onChoose(visibilityValue, audience);
+  }, disabled || !audience);
   const selectedState = draft?.state ?? entry?.state;
   const knownState = stateOptions.find(({ id }) => id === selectedState);
   const value = selectedState ? (knownState ? selectedState : unknownStateValue) : null;
@@ -144,14 +156,27 @@ function LibraryStateSelect({
       <Select
         disabled={disabled}
         items={choices}
+        open={open}
+        onOpenChange={show}
         onValueChange={(next, details) => {
           // Closed-trigger typeahead can also change a Select value. Only commit an activated option.
-          if (next && details.reason === 'item-press') onChoose(next);
+          if (next && details.reason === 'item-press') onChoose(next, shownAudience);
         }}
         value={value}
       >
         <SelectTrigger
           ref={control}
+          {...(audience && secondary)}
+          aria-keyshortcuts={audience ? 'Shift+F10' : undefined}
+          // The default mouse-down opening lets a held press release on a state option.
+          onMouseDown={(event) => {
+            if (audience) event.preventBaseUIHandler();
+          }}
+          onClick={(event) => {
+            if (!audience || disabled) return;
+            event.preventBaseUIHandler();
+            show(!open);
+          }}
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
           title={readAction ? (knownState?.label.text ?? (entry ? receivedLabel : m.library_subject_add())) : undefined}
@@ -183,15 +208,15 @@ function LibraryStateSelect({
             audience && 'p-1 [&_[data-slot=select-item]]:min-h-11',
           )}
         >
-          {audience && (
+          {shownAudience && (
             <>
               <SelectItem
                 value={visibilityValue}
                 className="sticky top-0 z-10 rounded-lg bg-popover pe-3 text-muted-foreground"
               >
-                {audience === 'public' ? <GlobeIcon aria-hidden /> : <LockKeyholeIcon aria-hidden />}
+                {shownAudience === 'public' ? <GlobeIcon aria-hidden /> : <LockKeyholeIcon aria-hidden />}
                 <span className="min-w-0 whitespace-normal wrap-anywhere">{m.library_subject_entry_visibility()}</span>
-                <span className="ms-auto font-medium text-foreground">{audienceLabel(audience)}</span>
+                <span className="ms-auto font-medium text-foreground">{audienceLabel(shownAudience)}</span>
                 <Pencil aria-hidden />
               </SelectItem>
               <SelectSeparator />
@@ -203,7 +228,7 @@ function LibraryStateSelect({
               disabled={choice.value === unknownStateValue}
               value={choice.value}
               aria-description={
-                audience ? m.library_subject_entry_visibility() + ' · ' + audienceLabel(audience) : undefined
+                shownAudience ? m.library_subject_entry_visibility() + ' · ' + audienceLabel(shownAudience) : undefined
               }
             >
               <span className="min-w-0 whitespace-normal wrap-anywhere">{choice.label}</span>
@@ -384,9 +409,7 @@ function EntryStateEditor({
       if (savingFlight.current !== choice) return;
       // The slot owns the exact command and its retry once a write is uncertain.
       if (editingVisibility || !response || ['saved', 'conflict', 'closed', 'unavailable'].includes(response.result)) {
-        setEditingVisibility(false);
-        setFirstAudience(null);
-        setDraft(null);
+        closeEditor();
         setReviewing(false);
         focus.current = 'return';
       }
@@ -401,6 +424,7 @@ function EntryStateEditor({
   function choose(value: string, audience: RecordAudience = draft?.audience ?? savedAudience) {
     if (!current()) return;
     if (mode === 'quick' && value === visibilityValue) {
+      if (!entry) setFirstAudience(audience);
       setEditingVisibility(true);
       return;
     }
@@ -429,14 +453,23 @@ function EntryStateEditor({
       lifetime,
     };
     if (mode === 'quick' && !editingVisibility) {
-      void save(choice);
-      return;
+      if (audience === 'private') {
+        void save(choice);
+        return;
+      }
+      setEditingVisibility(true);
     }
     setDraft(choice);
     setReviewing(mode === 'save');
     if (mode === 'save') focus.current = 'review';
     else if (currentConflict) focus.current = 'control';
     if (currentConflict) onDismissConflict();
+  }
+
+  function closeEditor() {
+    setEditingVisibility(false);
+    setFirstAudience(null);
+    setDraft(null);
   }
 
   function discard() {
@@ -471,10 +504,10 @@ function EntryStateEditor({
   const saveButton = (mode !== 'quick' || editingVisibility) && (
     <Button type="button" className="ui-control" disabled={!draft || locked} onClick={() => draft && void save(draft)}>
       {busy || saving ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
-      {mode === 'save'
-        ? m.library_entry_review_save()
-        : editingVisibility && (draft?.audience ?? savedAudience) === 'public'
-          ? m.library_subject_entry_save_public()
+      {(draft?.audience ?? savedAudience) === 'public'
+        ? m.library_subject_entry_save_public()
+        : mode === 'save'
+          ? m.library_entry_review_save()
           : m.library_entry_management_save()}
     </Button>
   );
@@ -535,11 +568,7 @@ function EntryStateEditor({
             <ResponsiveDialog
               open={editingVisibility}
               onOpenChange={(open) => {
-                setEditingVisibility(open);
-                if (!open) {
-                  setFirstAudience(null);
-                  setDraft(null);
-                }
+                if (!open) closeEditor();
               }}
               title={m.library_subject_entry()}
               description={subject.label}
@@ -568,18 +597,24 @@ function EntryStateEditor({
                     {m.library_subject_entry_visibility()}
                     {audienceField}
                   </div>
-                  {saveButton}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11"
+                      disabled={saving || busy}
+                      onClick={closeEditor}
+                    >
+                      {m.action_cancel()}
+                    </Button>
+                    {saveButton}
+                  </div>
                 </div>
               )}
             </ResponsiveDialog>
-          ) : bookLayout && mode !== 'manage' ? (
-            <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              {m.library_subject_entry_visibility()}
-              {audienceField}
-            </div>
-          ) : (
+          ) : mode === 'manage' ? (
             audienceField
-          )}
+          ) : null}
           {mode === 'manage' ? (
             <>
               {saveButton}
