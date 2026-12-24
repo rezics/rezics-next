@@ -7,7 +7,6 @@ import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { OverviewSection } from '../../pages/overview-section';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
-import { ScreenDetailDestination } from '../screen-overview-presentation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { fieldLabel, PlainLink, type PageLink, type Snak, type Stmt, spoilerLevel } from '../../pages/shared';
 import { ValueExplanationEntry } from '../value-explanation-entry';
@@ -203,22 +202,22 @@ export function ScreenEpisodeList({
       id="screen-episode-list"
       headingId="screen-episode-list-title"
       title={title}
+      href={contentsHref}
+      link={Link}
       action={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {compact && entries.length > 0 && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="text-muted-foreground"
-              aria-pressed={selection.evidence}
-              onClick={() => setSelection({ ...initial, selected: undefined, evidence: !selection.evidence })}
-            >
-              {m.subject_sources({}, o)}
-            </Button>
-          )}
-          {contentsHref && <ScreenDetailDestination href={contentsHref} label={title} locale={locale} link={Link} />}
-        </div>
+        compact &&
+        entries.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-muted-foreground"
+            aria-pressed={selection.evidence}
+            onClick={() => setSelection({ ...initial, selected: undefined, evidence: !selection.evidence })}
+          >
+            {m.subject_sources({}, o)}
+          </Button>
+        )
       }
       tabIndex={-1}
       data-screen-episode-list

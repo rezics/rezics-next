@@ -11,7 +11,7 @@ import type { RelationDefinition } from '../../../subject/relations';
 import { PlainLink, spoilerLevel, type PageLink } from '../shared';
 import { SpoilerBlur } from '../values';
 import { connectionReturnHref, withSubjectVisitReturn } from '../subject-visit-navigation';
-import { OverviewSectionCount } from '../overview-section';
+import { OverviewSectionCount, OverviewTitle } from '../overview-section';
 import { OverviewContext, holderItems, statementItems, type Section } from '../overview';
 import type { ProfileRelationWindow } from '../views';
 import { kindLabel, WorkRelation } from './relation';
@@ -139,6 +139,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
           const gated = group.relations.some((relation) => spoilerLevel(relation.statement) > readerSpoiler);
           const streamReturn = journey.returnToFor({ stream, node: window.node });
           const href = withSubjectVisitReturn(connections, streamReturn, locale);
+          const preview = group.state === 'ready' && group.more && !page && group.label;
           const section: Section = {
             ok: true,
             read: {
@@ -164,7 +165,11 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
             >
               <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h3 ref={journey.streamFocusFor(stream, window.node)} tabIndex={-1} className="text-lg font-semibold">
-                  {group.label || m.work_franchise_relation_label_unavailable({}, options)}
+                  <OverviewTitle
+                    title={group.label || m.work_franchise_relation_label_unavailable({}, options)}
+                    href={preview ? href : undefined}
+                    link={Link}
+                  />
                 </h3>
                 {items && !group.unavailable && !gated && <OverviewSectionCount count={window.count} locale={locale} />}
                 <span className="text-sm text-muted-foreground">
@@ -263,11 +268,11 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                     next
                   );
                 })()}
-              <Link href={href} className={`${workLink} ui-touch-target text-sm font-medium`}>
-                {group.state === 'ready' && group.more && !page && group.label
-                  ? m.subject_view_all({ label: group.label }, options)
-                  : m.subject_connections_title({}, options)}
-              </Link>
+              {!preview && (
+                <Link href={href} className={`${workLink} ui-touch-target text-sm font-medium`}>
+                  {m.subject_connections_title({}, options)}
+                </Link>
+              )}
             </section>
           );
         })}
@@ -385,7 +390,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
       className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
     >
       <h2 id={heading} ref={journey.heading} tabIndex={-1} className="text-xl font-semibold">
-        {m.work_franchise_title({}, options)}
+        <OverviewTitle title={m.work_franchise_title({}, options)} href={relationsHref} link={Link} />
       </h2>
       <ul className="min-w-0 divide-y divide-border">
         {destinations.map(({ id, property, statement, relation, target, kind }) => {
@@ -430,16 +435,6 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
           );
         })}
       </ul>
-      {relationsHref ? (
-        <p>
-          <Link
-            href={relationsHref}
-            className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {m.subject_view_all({ label: m.subject_relations({}, options) }, options)}
-          </Link>
-        </p>
-      ) : null}
     </section>
   );
 }

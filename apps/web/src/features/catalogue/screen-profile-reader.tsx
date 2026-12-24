@@ -1,6 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import {
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { ContentItemHeading } from '@rezics/ui/content-item';
@@ -54,7 +63,7 @@ import { relationPreviewCount } from '../pages/subject-relations-preview';
 import { defaultReader } from '../../subject/reader';
 import { workQuantity } from '../pages/work-quantity';
 import { useWorkPublicationStatements } from '../pages/work-publication';
-import { ScreenDetailDestination, ScreenFactRows } from './screen-overview-presentation';
+import { ScreenFactRows } from './screen-overview-presentation';
 
 const castPreviewLimit = 6;
 const castProperties = new Set<string>(CAST_PROPERTIES);
@@ -479,7 +488,8 @@ function ScreenGalleryPreview({
       headingId="screen-gallery-preview-title"
       title={messages.label}
       count={<OverviewSectionCount count={{ value: entries.length, relation: 'exact' }} locale={locale} />}
-      action={href && <ScreenDetailDestination href={href} label={messages.label} locale={locale} link={link} />}
+      href={href}
+      link={link}
     >
       <SubjectGallery {...props} messages={messages} previewSelectedImage />
     </OverviewSection>
@@ -801,8 +811,12 @@ export function ScreenProfileReader({
                   headingId="screen-cast-title"
                   title={m.subject_cast({}, o)}
                   count={<OverviewSectionCount count={castCount} locale={locale} />}
+                  href={creditsHref}
+                  link={link}
                   action={
-                    creditsHref && (creditHref && castRoles.length ? (
+                    creditsHref &&
+                    creditHref &&
+                    castRoles.length > 0 && (
                       <div className="flex min-w-0 flex-wrap gap-x-4">
                         {castRoles.map(({ field }) => (
                           <Link
@@ -815,14 +829,7 @@ export function ScreenProfileReader({
                           </Link>
                         ))}
                       </div>
-                    ) : (
-                      <ScreenDetailDestination
-                        href={creditsHref}
-                        label={m.subject_cast({}, o)}
-                        locale={locale}
-                        link={link}
-                      />
-                    ))
+                    )
                   }
                 >
                   <SubjectListPreview
@@ -863,16 +870,8 @@ export function ScreenProfileReader({
                   data-slot="profile-group-credits"
                   headingId="screen-credits-title"
                   title={m.subject_credits({}, o)}
-                  action={
-                    creditsHref && (
-                      <ScreenDetailDestination
-                        href={creditsHref}
-                        label={m.subject_credits({}, o)}
-                        locale={locale}
-                        link={link}
-                      />
-                    )
-                  }
+                  href={creditsHref}
+                  link={link}
                 >
                   <ScreenFactRows
                     fields={principalCredits.slice(0, creditsHref ? creditPreviewLimit : undefined)}
@@ -886,16 +885,8 @@ export function ScreenProfileReader({
                   data-slot="screen-metadata"
                   headingId="screen-metadata-title"
                   title={m.subject_details({}, o)}
-                  action={
-                    detailsHref && (
-                      <ScreenDetailDestination
-                        href={detailsHref}
-                        label={m.subject_details({}, o)}
-                        locale={locale}
-                        link={link}
-                      />
-                    )
-                  }
+                  href={detailsHref}
+                  link={link}
                 >
                   <ScreenFactRows
                     fields={facts.slice(0, detailsHref ? detailPreviewLimit : undefined)}

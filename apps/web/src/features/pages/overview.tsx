@@ -211,7 +211,7 @@ export function OverviewRoot({
   );
 }
 
-import { OverviewSection, OverviewSectionCount, useOverview, Preview, Failed } from './overview-section';
+import { OverviewTitle, OverviewSection, OverviewSectionCount, useOverview, Preview, Failed } from './overview-section';
 import { selectedRelationEvidence, type RelationEvidenceSlot } from './relation-evidence';
 export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
 const anchorClass = 'scroll-mt-32';
@@ -823,6 +823,7 @@ export function RelationGroups(props: Record<string, unknown>) {
     return members.length ? [{ group, members }] : [];
   });
   const total = sumCounts(totalParts);
+  const single = entries.length === 1 && entries[0]!.more && !failed;
   return (
     <OverviewSection
       id={id}
@@ -830,6 +831,7 @@ export function RelationGroups(props: Record<string, unknown>) {
       headingId={`${id}-title`}
       title={heading}
       titleLang={headingLanguage}
+      href={single ? viewHref(value, 'relations', entries[0]!.property) : null}
       count={<OverviewSectionCount count={total} locale={value.locale} />}
       className={anchorClass}
     >
@@ -841,34 +843,42 @@ export function RelationGroups(props: Record<string, unknown>) {
           }),
         );
         const count = sumCounts(groupParts.get(group) ?? []);
-        const more = members.filter((entry) => entry.more);
+        const groupHref =
+          groups.length > 1 && members.length === 1 && members[0]!.more
+            ? viewHref(value, 'relations', members[0]!.property)
+            : null;
+        const more = single || groupHref ? [] : members.filter((entry) => entry.more);
         return (
           <div key={group} data-slot="relation-group" data-group={group} className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                {groups.length > 1 && (
-                  <h3 className="text-lg font-semibold tracking-tight">{GROUP_TITLES[group](options)}</h3>
-                )}
-                {groups.length > 1 && <OverviewSectionCount count={count} locale={value.locale} />}
+            {(groups.length > 1 || more.length > 0) && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                  {groups.length > 1 && (
+                    <h3 className="text-lg font-semibold tracking-tight">
+                      <OverviewTitle title={GROUP_TITLES[group](options)} href={groupHref} />
+                    </h3>
+                  )}
+                  {groups.length > 1 && <OverviewSectionCount count={count} locale={value.locale} />}
+                </div>
+                {more.map((entry) => {
+                  const href = viewHref(value, 'relations', entry.property);
+                  return (
+                    href && (
+                      <a
+                        key={entry.property}
+                        data-slot="see-all"
+                        href={href}
+                        className={`${linkClass} ${linkColor} text-sm font-medium hover:underline`}
+                      >
+                        {entry.label
+                          ? m.subject_relation_see_all({ label: entry.label }, options)
+                          : m.home_see_all({}, options)}
+                      </a>
+                    )
+                  );
+                })}
               </div>
-              {more.map((entry) => {
-                const href = viewHref(value, 'relations', entry.property);
-                return (
-                  href && (
-                    <a
-                      key={entry.property}
-                      data-slot="see-all"
-                      href={href}
-                      className={`${linkClass} ${linkColor} text-sm font-medium hover:underline`}
-                    >
-                      {entry.label
-                        ? m.subject_relation_see_all({ label: entry.label }, options)
-                        : m.home_see_all({}, options)}
-                    </a>
-                  )
-                );
-              })}
-            </div>
+            )}
             <CoverList
               items={items}
               value={value}
@@ -1888,16 +1898,8 @@ export function SourcesSection({
       headingId={`${id}-title`}
       title={value.sources}
       headingClassName="text-xl font-semibold tracking-tight in-data-[heading-scale=lg]:text-2xl"
-      action={
-        full && (
-          <Link
-            href={references ? `${full}#references` : full}
-            className="ui-touch-target text-sm font-medium underline-offset-4 hover:underline"
-          >
-            {m.sources_open_detail({}, options)}
-          </Link>
-        )
-      }
+      href={full && references ? `${full}#references` : full}
+      link={Link}
       className={`space-y-5 border-t border-border/60 pt-5 ${anchorClass}`}
     >
       {reading && (

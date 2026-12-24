@@ -131,7 +131,9 @@ qualifiers, partial dates, citations, withheld targets and native continuation/c
 Overview previews, summaries, scores, sources, connections and People profile readers use the shared
 [`OverviewSection`](../apps/web/src/features/pages/overview-section.tsx). Each region takes its accessible name
 from its visible heading. Counts retain native exactness or a lower bound and stay omitted when unknown.
-Headings and destination actions wrap within the available width. A supplied heading retains its language,
+When the section opens a full view, link its title and directional chevron as one target. Keep the
+count beside it. Leave a complete bounded list or unavailable destination plain. Keep role filters,
+other destinations and actions such as retry separate from the title. Let long headings and actions wrap. A supplied heading retains its language,
 including during recovery. Each reader owns its data, destinations, retry and focus restoration.
 
 ## Details and editions

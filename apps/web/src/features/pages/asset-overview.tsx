@@ -261,17 +261,7 @@ export function AssetOverview({
   return (
     <div data-slot="asset-overview" className="min-w-0 space-y-8">
       {preview.length > 0 && (
-        <OverviewSection
-          title={m.subject_gallery({}, options)}
-          headingId="asset-gallery"
-          action={
-            galleryHref && (
-              <a className={action} href={galleryHref}>
-                {m.subject_view_all({ label: m.subject_gallery({}, options) }, options)}
-              </a>
-            )
-          }
-        >
+        <OverviewSection title={m.subject_gallery({}, options)} headingId="asset-gallery" href={galleryHref}>
           <SubjectGallery
             subject={subject}
             definitions={definitions}

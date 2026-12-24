@@ -2,9 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { SubjectPage, type SubjectPageData } from '../../../features/pages/subject';
-import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
-import { subjectTabs } from '../../../features/pages/views';
+import type { SubjectPageData } from '../../../features/pages/subject';
+import { subjectPageMessages } from '../../../features/pages/route-support';
+import { PageData } from '../../../features/pages/data';
+import { SubjectList, CollectionList } from '../../../features/pages/overview';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import recording from '../../../kernel/recorded/subject-page.json';
@@ -22,7 +23,7 @@ const titles = {
   'zh-Hant': '以其他語言及形式出版的版本、譯本與相關出版品完整列表',
 };
 
-function overviewPage(failed: boolean, unknownCount: boolean): SubjectPageData {
+function overviewPage(failed: boolean, unknownCount: boolean) {
   const page = structuredClone(recording) as unknown as SubjectPageData;
   const document = page.document as CompositionDocument;
   const editions = document.content.find((node) => node.props.id === 'editions')!;
@@ -30,9 +31,11 @@ function overviewPage(failed: boolean, unknownCount: boolean): SubjectPageData {
   editions.props = { ...editions.props, title: titles, limit: 1 };
   const plan = planReads(platformRegistry, document, { subject: page.subject });
   const key = plan.nodes.editions!;
+  // The recording predates additional planned reads before Lists.
+  page.reads[plan.nodes.lists!] = Object.values(recording.reads).find(({ body }) => 'collections' in body)!;
   if (failed) page.reads[key] = { status: 503, body: { code: 'unavailable' } };
   else if (unknownCount) delete (page.reads[key]!.body as Record<string, unknown>).count;
-  return page;
+  return { page, editions, lists: document.content.find((node) => node.props.id === 'lists')! };
 }
 
 function OverviewJourney({
@@ -50,7 +53,7 @@ function OverviewJourney({
 }) {
   const [recovered, setRecovered] = useState(false);
   const locale = getLocale();
-  const page = overviewPage(failed && !recovered, unknownCount);
+  const { page, editions, lists } = overviewPage(failed && !recovered, unknownCount);
   useEffect(() => {
     if (!enlarged) return;
     const root = document.documentElement;
@@ -79,13 +82,16 @@ function OverviewJourney({
             setRecovered(true);
           }}
         >
-          <SubjectPage
-            page={page}
+          <PageData
+            document={page.document}
+            subject={page.subject}
+            reads={page.reads}
             locale={locale}
             messages={subjectPageMessages()}
-            tabs={subjectTabs(page)}
-            tabLabels={viewTabLabels()}
-          />
+          >
+            <SubjectList {...editions.props} />
+            <CollectionList {...lists.props} />
+          </PageData>
         </div>
       </AppShell>
     </PatternStory>
@@ -101,7 +107,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Default Subject Overview with the recorded native composition, finite long localized section labels and a one-row preview. Recovery replaces a supplied failed response after keyboard activation of the native reload link. Phone stories use a 320px content width and 200% root text. Browser, visual and native execution are deferred.',
+          'Subject Overview sections from the recorded composition, finite long localized section labels and a one-row preview. Recovery replaces a supplied failed response after keyboard activation of the native reload link. Phone stories use a 320px content width and 200% root text.',
       },
     },
   },
@@ -111,7 +117,7 @@ type Story = StoryObj<typeof meta>;
 
 function section(canvasElement: HTMLElement): HTMLElement {
   const section = canvasElement.querySelector<HTMLElement>('section#editions');
-  if (!section) throw new Error('The default Overview editions section did not render.');
+  if (!section) throw new Error('The recorded Overview editions section did not render.');
   return section;
 }
 
@@ -121,9 +127,7 @@ async function readableAction(canvasElement: HTMLElement, slot: 'see-all' | 'ret
   const link = region.querySelector<HTMLAnchorElement>(`[data-slot="${slot}"]`)!;
   const heading = within(region).getByRole('heading', { level: 2 });
   await expect(region).toHaveAccessibleName(heading.textContent!);
-  await expect(link).toHaveAccessibleName(
-    slot === 'retry' ? m.subject_section_retry() : m.subject_view_all({ label: heading.textContent! }),
-  );
+  await expect(link).toHaveAccessibleName(slot === 'retry' ? m.subject_section_retry() : heading.textContent!);
   const bounds = region.getBoundingClientRect();
   for (const element of [heading, link, ...region.querySelectorAll<HTMLElement>('[data-slot="count"]')]) {
     const box = element.getBoundingClientRect();
@@ -142,7 +146,7 @@ async function previewJourney({ canvasElement }: { canvasElement: HTMLElement })
   const region = section(canvasElement);
   await expect(region.querySelector('[data-slot="count"]')).toHaveTextContent('2');
   await expect(link.getAttribute('href')).toContain('/editions');
-  await expect(link).toHaveAttribute('aria-describedby', 'editions-title');
+  await expect(region.querySelector('h2 a')).toBe(link);
   const rows = region.querySelectorAll('h3');
   // The existing cover adapter has phone and desktop presentations of the same bounded row.
   await expect(new Set(Array.from(rows, (row) => row.textContent)).size).toBe(1);
@@ -191,14 +195,13 @@ export const FailedSectionRecovery: Story = {
     await expect(sibling).not.toBeNull();
     await expect(failed.querySelector('[data-slot="count"], [data-slot="see-all"]')).toBeNull();
     await expect(retry).toHaveAttribute('href', '');
-    await expect(retry).toHaveAttribute('aria-describedby', 'editions-title editions-status');
-    await expect(retry).toHaveAccessibleDescription(
-      `${within(failed).getByRole('heading', { level: 2 }).textContent} ${m.subject_section_failed()}`,
-    );
+    await expect(retry).toHaveAccessibleDescription(within(failed).getByRole('heading', { level: 2 }).textContent!);
+    await expect(within(failed).getByRole('alert')).toHaveTextContent(m.subject_section_failed());
+    await expect(sibling!.querySelector('h2 a, [data-slot="retry"]')).toBeNull();
     retry.focus();
     await userEvent.keyboard('{Enter}');
     await readableAction(canvasElement, 'see-all');
-    await expect(section(canvasElement).querySelector('[data-slot="retry"], [role="status"]')).toBeNull();
+    await expect(section(canvasElement).querySelector('[data-slot="retry"], [role="alert"]')).toBeNull();
     await expect(canvasElement.querySelector('section#lists')).toBe(sibling);
   },
 };

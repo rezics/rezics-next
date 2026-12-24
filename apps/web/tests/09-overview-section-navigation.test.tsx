@@ -57,7 +57,7 @@ test('Overview previews keep bounded native rows, truthful counts and independen
   const document = { root: { props: {} }, content: nodes } satisfies CompositionDocument;
   const plan = planReads(platformRegistry, document, { subject: recording.subject });
   const supplied = readsByKey[sourcePlan.nodes.editions!]!.body as { links: { label: string }[] };
-  const collection = readsByKey[sourcePlan.nodes.lists!]!;
+  const collection = Object.values(recording.reads).find(({ body }) => 'collections' in body)!;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   client.setQueryData(['exposure', 'anonymous'], ['collections']);
@@ -138,8 +138,8 @@ test('Overview previews keep bounded native rows, truthful counts and independen
     expect(editions.textContent).not.toContain(supplied.links[1]!.label);
     const expected = `${address}/editions?${query}`;
     expect(more('editions').getAttribute('href')).toBe(expected);
-    expect(more('editions').textContent).toBe(m.subject_view_all({ label: title }, { locale: 'fr' }));
-    expect(more('editions').getAttribute('aria-describedby')).toBe('editions-title');
+    expect(more('editions').textContent).toBe(title);
+    expect(editions.querySelector('h2 a')).toBe(more('editions'));
     expect(more('related').getAttribute('href')).toBe(
       `${address}/relations?property=local%3Arelated%20%2F%2B%3F&${query}`,
     );

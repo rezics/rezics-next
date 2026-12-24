@@ -206,6 +206,10 @@ export const detailDestinations: Partial<Record<DetailTopic, readonly View[]>> =
   gallery: ['gallery'],
 };
 
+export function editionView(type: string) {
+  return literary.includes(type) ? 'editions' : 'releases';
+}
+
 export function detailTitle(topic: DetailTopic, type: string, locale: string): string {
   const o = { locale: locale as never };
   switch (topic) {
@@ -243,7 +247,7 @@ export function detailTitle(topic: DetailTopic, type: string, locale: string): s
     case 'contents':
       return m.subject_contents({}, o);
     case 'editions':
-      return literary.includes(type) ? m.subject_editions({}, o) : m.subject_releases({}, o);
+      return editionView(type) === 'editions' ? m.subject_editions({}, o) : m.subject_releases({}, o);
     case 'relations':
       return m.subject_relations({}, o);
     case 'requirements':

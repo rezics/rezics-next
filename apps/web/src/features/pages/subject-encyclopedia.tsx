@@ -4,7 +4,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { originalTitle } from '../../subject/language';
-import { detailDestinations, detailSections, detailTitle, type DetailTopic } from './detail-sections';
+import { detailDestinations, editionView, detailSections, detailTitle, type DetailTopic } from './detail-sections';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { OverviewSection } from './overview-section';
 import type { SubjectPageData } from './page-model';
@@ -143,22 +143,27 @@ export function SubjectEncyclopedia({
       destinations.set(
         view,
         <a key={view} href={viewNavigationHref(navigation, view)} className={linkStyle}>
-          {m.subject_view_all({ label: navigation.labels.names[view] }, o)}
+          {navigation.labels.names[view]}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
         </a>,
       );
     }
   }
-  function actions(topic: DetailTopic) {
+  function sectionLinks(topic: DetailTopic) {
+    let href: string | undefined;
     const links: ReactNode[] = [];
     for (const view of detailDestinations[topic] ?? []) {
       if (topic === 'creation' && sections.some((section) => section.topic === 'credits')) continue;
-      if (destinations.has(view)) links.push(destinations.get(view));
+      if (!navigation || !destinations.has(view)) continue;
+      if ((topic === 'editions' ? editionView(subject.type) : topic) === view) {
+        href = viewNavigationHref(navigation, view);
+      } else links.push(destinations.get(view));
       destinations.delete(view);
     }
-    return links.length ? (
+    const action = links.length ? (
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2">{links}</div>
     ) : undefined;
+    return { href, action };
   }
   const body = sections.map(({ topic, content }, i) => {
     const { id, title } = items[i]!;
@@ -168,7 +173,7 @@ export function SubjectEncyclopedia({
         id={id}
         headingId={`${id}-heading`}
         title={title}
-        action={actions(topic)}
+        {...sectionLinks(topic)}
         className="scroll-mt-32 space-y-2"
         data-slot="detail-section"
         headingClassName="text-xl font-semibold tracking-tight"

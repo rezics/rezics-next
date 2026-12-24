@@ -152,7 +152,7 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   expect(about.querySelector('a[href*="/sources"]')).toBeNull();
   expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'details')}"]`)).toBeNull();
   expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'sources')}#references"]`)?.textContent).toBe(
-    m.sources_open_detail(),
+    m.subject_sources(),
   );
 });
 

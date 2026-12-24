@@ -135,8 +135,8 @@ test('Subject Collection previews preserve localized attribution, navigation and
     expect(titles()).toEqual(expectedTitles.slice(0, 6));
     expect(countText()).toBe('23');
     expect(seeAll()?.getAttribute('href')).toBe(fullHref);
-    expect(seeAll()?.textContent).toBe(m.subject_view_all({ label: 'Collections' }, options));
-    expect(seeAll()?.getAttribute('aria-describedby')).toBe(host.querySelector('h2')?.id);
+    expect(seeAll()?.textContent).toBe('Collections');
+    expect(host.querySelector('h2 a')).toBe(seeAll());
 
     for (const [index, row] of rows().entries()) {
       const heading = row.querySelector('h3')!;
