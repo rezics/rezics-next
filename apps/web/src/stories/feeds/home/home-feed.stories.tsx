@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { ReadingHome } from './reading-home';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
@@ -74,14 +75,7 @@ async function advanceHome(canvasElement: HTMLElement) {
 }
 
 function memberHome() {
-  return (
-    <PageStory
-      visitor="Signed In"
-      path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
-    />
-  );
+  return <ReadingHome visitor="Signed In" path={pagePaths.home} />;
 }
 
 export const SignedIn: Story = {
@@ -95,11 +89,9 @@ export const DiscoverReturn: Story = {
   name: 'Interaction · browse by type, open a discussion and return',
   tags: ['!dev', 'interaction'],
   render: () => (
-    <PageStory
+    <ReadingHome
       visitor="Signed In"
       path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
       onReady={(visit) => {
         discoveryVisit = visit;
         return () => {
@@ -248,14 +240,7 @@ export const ContinuationInteraction: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed out',
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
-    />
-  ),
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -291,14 +276,7 @@ export const LongTitle: Story = {
 export const GuestLibrary: Story = {
   name: 'Sign in to save a work or return to Home',
   tags: ['interaction'],
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
-    />
-  ),
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
   play: async (context) => {
     await pageReady(context);
     const title = bookSummary(book.id, getLocale()).label.value;

@@ -1,3 +1,4 @@
+import { expect, within } from 'storybook/test';
 import { useState, useSyncExternalStore } from 'react';
 import { SiteLogins as Panel } from '../autofill';
 import { SiteExceptions } from '../site-exceptions';
@@ -24,8 +25,8 @@ export const SimilarLogins: Story = {
   args: { scenario: 'similar' },
 };
 
-function Website({ damaged = false }: { damaged?: boolean }) {
-  const [client] = useState(() => previewClient(damaged ? 'damagedSites' : 'similar'));
+function Website({ damaged = false, many = false }: { damaged?: boolean; many?: boolean }) {
+  const [client] = useState(() => previewClient(many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar'));
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [result, finish] = useState('');
   return (
@@ -52,3 +53,19 @@ function Website({ damaged = false }: { damaged?: boolean }) {
 export const SiteLogins: Story = { name: 'Website logins', render: () => <Website /> };
 
 export const UnreadableSites: Story = { name: 'Unavailable site exceptions', render: () => <Website damaged /> };
+
+export const BusySite: Story = { name: 'Multiple vaults on one site', render: () => <Website many /> };
+
+export const SharedSiteLogin: Story = {
+  name: 'Same account in a read-only vault',
+  render: () => <Website many />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
+    const panel = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.type(await panel.findByRole('searchbox'), 'north quay');
+    await userEvent.click(await panel.findByRole('button', { name: /mina@example\.invalid.*Read-only/ }));
+    await expect(await panel.findByRole('button', { name: 'Fill login' })).toBeEnabled();
+    await expect(panel.queryByRole('button', { name: 'Edit login' })).toBeNull();
+    await expect(panel.getByText(/Read-only · You can fill/)).toBeVisible();
+  },
+};

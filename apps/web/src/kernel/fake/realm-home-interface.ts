@@ -9,6 +9,7 @@ import type { FakeRoute } from '../fake-modules';
 import searchRecording from '../recorded/search-typed.json';
 import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
+import { discussionAuthors } from './board-conversation';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import { classicBook, classicFixtureId, classicSummary } from '../fixtures/classic-books';
@@ -133,14 +134,17 @@ type DiscussionCard = Extract<NativeRealmHomePage['discussions'], { state: 'curr
 const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
-const commentTexts = [
-  'I liked the one that kept the fox’s lines short.',
-  'The older edition felt more direct to me.',
-  'The notes changed how I read the opening.',
-  'I want to read both translations side by side.',
-];
-const fixtureReplies = commentTexts.map((text, index) => ({
+const { mira, jonas } = discussionAuthors;
+const fixtureReplies = [
+  { writer: mira, text: 'I liked the one that kept the fox’s lines short.' },
+  { writer: jonas, text: 'The older edition felt more direct to me.' },
+  { writer: mira, text: 'The notes changed how I read the opening.' },
+  { writer: author, text: 'I want to read both translations side by side.' },
+].map(({ writer, text }, index) => ({
   ...thread.firstPost,
+  authorId: writer.id,
+  route: index + 2,
+  createdAt: new Date(Date.parse(createdAt) + (index + 1) * 300_000).toISOString(),
   id: id(70 + index),
   revisionId: id(74 + index),
   parentId: thread.firstPost.id,
@@ -148,7 +152,11 @@ const fixtureReplies = commentTexts.map((text, index) => ({
 }));
 function discussionComments(threadId: string) {
   return threadId === thread.id
-    ? { ...emptyComments, count: { kind: 'exact' as const, value: fixtureReplies.length }, lastActivityAt: createdAt }
+    ? {
+        ...emptyComments,
+        count: { kind: 'exact' as const, value: fixtureReplies.length },
+        lastActivityAt: fixtureReplies.at(-1)!.createdAt,
+      }
     : emptyComments;
 }
 
@@ -664,7 +672,7 @@ export const routes: FakeRoute[] = [
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
       const replies = selected.id === thread.id ? fixtureReplies : [];
-      const page = authoredReadingPage(countedThread, replies, [author]);
+      const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
       const comments = discussionComments(selected.id);
       page.conversationActivity = {
         state: 'current',

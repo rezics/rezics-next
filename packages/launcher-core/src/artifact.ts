@@ -4,13 +4,19 @@ import {
   type ArtifactSource,
   type PublishedArtifact,
 } from '@rezics/distribution/artifacts';
-import { minecraftLoaderNames, type MinecraftLoader, type OverlayPanel } from '@rezics/launcher-contract';
+import {
+  minecraftLoaderNames,
+  type FabricModInfo,
+  type MinecraftLoader,
+  type OverlayPanel,
+} from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { parse as parseToml } from 'smol-toml';
 import * as v from 'valibot';
+import { fabricDeclarations } from './fabric-mods.ts';
 import { readZipEntry, withZipFile } from './zip-read.ts';
 
 export type ArtifactFingerprint = { size: number; digest: string; algorithm: 'sha256' | 'sha512' };
@@ -206,7 +212,7 @@ const forgeModEntry = v.object({
 });
 const forgeMods = v.pipe(v.tupleWithRest([forgeModEntry], forgeModEntry), v.maxLength(128));
 
-type ModMetadata = { id: string; ids: string[]; title: string; version: string };
+type ModMetadata = { fabric?: FabricModInfo; id: string; ids: string[]; title: string; version: string };
 
 function javaImplementationVersion(manifest: string | undefined): string {
   if (!manifest) return '0.0NONE';
@@ -236,8 +242,16 @@ export async function readMinecraftMod(
     if (manifest === undefined) throw new Error(`The JAR does not contain a ${loaderName} mod manifest.`);
     try {
       if (loader === 'fabric') {
-        const data = v.parse(fabricMod, JSON.parse(manifest));
-        return { id: data.id, ids: [data.id], title: data.name ?? data.id, version: data.version };
+        const raw = JSON.parse(manifest);
+        const data = v.parse(fabricMod, raw);
+        const fabric = fabricDeclarations(raw);
+        return {
+          ...(fabric && { fabric }),
+          id: data.id,
+          ids: [data.id],
+          title: data.name ?? data.id,
+          version: data.version,
+        };
       }
       const data = parseToml(manifest, { maxDepth: 24 });
       if (loader === 'forge') v.parse(v.object({ modLoader: displayText, loaderVersion: displayText }), data);

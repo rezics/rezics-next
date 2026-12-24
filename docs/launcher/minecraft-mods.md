@@ -59,6 +59,25 @@ even when a filter hides a row. **Refresh** reloads the installed records and fo
   be toggled here.
 - **Modpack files** appear in the inventory under their pack owner. The manual toggle cannot change them.
 
+### Trace a local Fabric requirement
+
+**Needs attention** also shows active files requesting an ID without an active match, along with the
+first disabled candidate for each such ID. Search for a required ID to find both sides. Check the
+declared version alternatives against the file version. Review **Requested by** before disabling a
+file. To reverse a manual change, clear filters and toggle the file again. Use **Rescan files** after
+outside edits. If you cannot find an ID, check the publisher's instructions before adding anything.
+
+The folder and local import review use [Fabric manifest](https://docs.fabricmc.net/develop/loader/fabric-mod-json)
+schema 1 client and universal declarations. The scan compares required `depends` IDs with top-level
+IDs and `provides` aliases. An active match takes precedence over a disabled file. Runtime IDs
+(`minecraft`, `java`, `fabricloader`), optional dependencies and server-only manifests are excluded.
+Diagnostics consider the first 128 entries per field, up to 16 version alternatives of 128 characters
+each and up to eight active requesters. Invalid or oversized entries can be omitted.
+
+These hints do not evaluate version ranges, nested JARs or loader overrides. They cannot determine
+compatibility, install prerequisites or prevent play. Managed provider requirements retain their own
+review and enforcement. Other loaders retain their existing inventory and provider checks.
+
 ## Review a local JAR
 
 1. Choose **Import JAR** and **Choose JAR**. The native picker selects one local file. The host

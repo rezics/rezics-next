@@ -1,11 +1,12 @@
 /// <reference types="chrome" />
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Entry, State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { SiteLoginPicker } from './site-login-picker';
+import { folderPath } from './folders';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
-import { group, writable } from './model';
+import { group, itemAudience, writable } from './model';
 import { Prompt, useClient } from './ui';
 
 type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
@@ -77,9 +78,14 @@ function origin(value?: string) {
 }
 
 function logins(state: State, site: string) {
-  if (state.locked || blocked(state, site)) return [];
-  return state.vaults.flatMap((view) =>
-    Array.from(group(view.heads).values()).flatMap((versions) => {
+  const profile = state.profileId;
+  if (state.locked || !profile || blocked(state, site)) return [];
+  const counts = new Map<string, number>();
+  const prefixes = new Map<string, number>();
+  const items = new Map<string, number>();
+  const matches = state.vaults.flatMap((view) => {
+    const groups = group(view.heads);
+    return Array.from(groups.values()).flatMap((versions) => {
       const current = versions[0];
       if (
         !current ||
@@ -90,23 +96,45 @@ function logins(state: State, site: string) {
         current.invalid
       )
         return [];
-      const { kind, title, username, url } = current.value;
+      const { kind, title, username, url, folder } = current.value;
       if (kind !== 'login' || typeof username !== 'string' || !username || !current.hasSecret || origin(url) !== site)
         return [];
+      const path = folderPath(groups, folder)
+        .map((row) => row.value.title)
+        .join(' / ');
+      const audience = itemAudience(view, profile, current.item);
+      const readOnly = !!state.delegation || !writable(view, profile, current.item);
+      const label = JSON.stringify([title, username, view.name, path, audience.readers, readOnly]);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+      const prefix = current.item.slice(0, 8);
+      prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
+      items.set(current.item, (items.get(current.item) ?? 0) + 1);
       return [
         {
-          id: view.directory.id + '/' + current.id,
+          // A change to the reviewed location or audience also invalidates the choice.
+          id: JSON.stringify([current.id, current.item, view.directory.epoch, audience.key, label]),
           item: current.item,
           epoch: view.directory.epoch,
           title,
           username,
+          path,
+          audience,
+          readOnly,
+          label,
+          prefix,
           revision: current.id,
           vaultId: view.directory.id,
           vault: view.name,
         },
       ];
-    }),
-  );
+    });
+  });
+  return matches.map(({ label, prefix, ...login }) => ({
+    ...login,
+    duplicate: counts.get(label)! > 1,
+    shortId: prefixes.get(prefix) === 1 ? prefix : login.item,
+    repeatedItem: items.get(login.item)! > 1,
+  }));
 }
 
 // Chrome serializes this function into the isolated world of the original document.
@@ -181,7 +209,7 @@ function fill(target: Target, username: string, password: string) {
   return true;
 }
 
-type Login = ReturnType<typeof logins>[number];
+export type Login = ReturnType<typeof logins>[number];
 
 function matchesLogin(
   entry: Entry | undefined,
@@ -230,28 +258,26 @@ function Choose({
   useEffect(() => {
     if (!restore) return;
     // Wait until the closing dialog has restored its own focus.
-    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('select, button')?.focus());
+    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('button')?.focus());
     return () => cancelAnimationFrame(frame);
   }, [restore]);
-  const [choice, setChoice] = useState('');
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const denied = blocked(state, site);
+  const matches = useMemo(() => logins(state, site), [state, site]);
   useEffect(() => {
-    if (denied) setChoice('');
-  }, [denied]);
-  const matches = logins(state, site);
-  const selected = matches.find((login) => login.id === choice);
-  const canEdit = selected && editable(state, selected);
+    if (!matches.length) setOpen(false);
+  }, [matches.length]);
 
-  async function run(action: () => Promise<void>) {
+  async function run(login: Login, action: () => Promise<void>) {
     if (busy || document.hidden || !active()) return;
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
       await action();
     } catch {
-      setFailed(true);
+      setFailed(login.id);
     } finally {
       setBusy(false);
     }
@@ -269,7 +295,7 @@ function Choose({
       !active() ||
       !matchesLogin(entry, login, site)
     ) {
-      setFailed(true);
+      setFailed(login.id);
       return;
     }
     edit({
@@ -300,23 +326,17 @@ function Choose({
         )}
       </div>
       {!!matches.length && (
-        <NativeSelect
-          className="max-w-full"
-          aria-label="Choose a login"
-          value={selected?.id ?? ''}
+        <Button
           disabled={busy}
-          onChange={(event) => {
-            setFailed(false);
-            setChoice(event.target.value);
+          onClick={() => {
+            if (active()) {
+              setFailed(undefined);
+              setOpen(true);
+            }
           }}
         >
-          <option value="">Choose a login</option>
-          {matches.map((login) => (
-            <option key={login.id} value={login.id}>
-              {login.title} · {login.username} · {login.vault}
-            </option>
-          ))}
-        </NativeSelect>
+          {matches.length === 1 ? 'Review login' : 'Choose a login (' + matches.length + ')'}
+        </Button>
       )}
       {!denied && create && (
         <Button variant="outline" disabled={busy} onClick={create}>
@@ -329,47 +349,16 @@ function Choose({
       <Button variant="ghost" disabled={busy} onClick={dismiss}>
         Dismiss
       </Button>
-      {selected && (
-        <Prompt
-          title="Review login"
-          description="The site can read both fields once filled. Review the form before you submit it."
-          close={() => {
-            if (!busy) setChoice('');
-          }}
-        >
-          <div className="grid gap-4">
-            <div className="rounded-lg bg-muted p-3">
-              <p className="font-semibold">
-                <bdi>{site}</bdi>
-              </p>
-              <p>
-                <bdi>{selected.title}</bdi> · <bdi>{selected.vault}</bdi>
-              </p>
-              <p className="font-mono">
-                <bdi>{selected.username}</bdi>
-              </p>
-            </div>
-            {failed && <p role="alert">Could not open this login. Try again or check your access in Vault.</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              {canEdit && (
-                <Button
-                  className="mr-auto"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void run(() => update(selected))}
-                >
-                  Edit login
-                </Button>
-              )}
-              <Button variant="outline" disabled={busy} onClick={() => setChoice('')}>
-                Cancel
-              </Button>
-              <Button disabled={busy} onClick={() => void run(() => confirm(selected))}>
-                Fill login
-              </Button>
-            </div>
-          </div>
-        </Prompt>
+      {open && !!matches.length && (
+        <SiteLoginPicker
+          site={site}
+          matches={matches}
+          busy={busy}
+          failed={failed}
+          close={() => setOpen(false)}
+          edit={(login) => void run(login, () => update(login))}
+          fill={(login) => void run(login, () => confirm(login))}
+        />
       )}
     </div>
   );
