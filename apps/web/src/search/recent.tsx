@@ -5,7 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
 import { PageHeading } from '../shell/page-heading';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { RecentHistory, RecentHistoryOwner, RecentEntry as HistoryEntry } from './recent-history';
 import { useRecentHistory, useRecentSearches } from './recent-history-hook';
 import { useHistoryRemovalFocus } from './history-removal-focus';
@@ -24,6 +24,7 @@ import { recentItemAction } from './recent-response';
 import { admitRecentCursor, admitRecentWrite } from './recent-request';
 import {
   RECENT_LIFETIME_MS,
+  RECENT_NATIVE_QUERY_TEXT_LIMIT,
   type RecentChange,
   type RecentNativeEntry,
   type RecentNativeItem,
@@ -195,6 +196,20 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
   const history = props.history ?? false,
     onMore = native?.onMore,
     next = native?.next;
+  const account = local?.account ?? (local ? local.sync !== 'local-only' : status !== 'local');
+  const [confirmation, setConfirmation] = useState<{ owner: RecentHistoryOwner | undefined; account: boolean }>();
+  const clearButton = useRef<HTMLButtonElement>(null);
+  const confirming =
+    status !== 'conflict' &&
+    confirmation &&
+    confirmation.owner === props.owner &&
+    confirmation.account === account &&
+    entries.length > 0;
+  if (confirmation && !confirming) setConfirmation(undefined);
+  const cancel = () => {
+    setConfirmation(undefined);
+    clearButton.current?.focus();
+  };
   const locale = getLocale();
   const [announcement, setAnnouncement] = useState('');
   const announce = useCallback((message: string) => setAnnouncement(message), []);
@@ -205,38 +220,81 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
     <section
       ref={focus.regionRef}
       tabIndex={-1}
-      className={history ? 'min-w-0 space-y-4' : 'space-y-2 px-3 py-3'}
+      className={history ? 'mx-auto min-w-0 max-w-3xl space-y-4' : 'space-y-2 px-3 py-3'}
       aria-label={history ? m.search_history() : m.search_recent()}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         {history ? (
-          <PageHeading>{m.search_history()}</PageHeading>
+          <>
+            <div>
+              <PageHeading>{m.search_history()}</PageHeading>
+              {local?.persistence !== 'unavailable' && (
+                <p className="text-sm text-muted-foreground">
+                  {account
+                    ? m.search_history_account()
+                    : local?.persistence === 'memory'
+                      ? m.search_history_temporary()
+                      : m.search_history_browser()}
+                </p>
+              )}
+            </div>
+            <Button
+              ref={clearButton}
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ui-touch-target"
+              aria-expanded={Boolean(confirming)}
+              onClick={() => (confirming ? cancel() : setConfirmation({ owner: props.owner, account }))}
+              disabled={!entries.length || !onClear || status === 'conflict'}
+            >
+              {m.search_history_clear()}
+            </Button>
+          </>
         ) : (
-          <h2 className="text-sm font-semibold">{m.search_recent()}</h2>
-        )}
-        {history ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-touch-target"
-            onClick={(event) => {
-              if (!onClear) return;
-              focus.requestClear(event.currentTarget, m.search_history_management_cleared());
-              onClear();
-            }}
-            disabled={!entries.length || !onClear}
-          >
-            {m.search_history_clear()}
-          </Button>
-        ) : (
-          <a href={`/${locale}/search/history`} className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-touch-target' })}>
-            {m.search_history()}
-            <ChevronRight aria-hidden="true" />
-          </a>
+          <h2 className="text-sm font-semibold">
+            <a
+              href={`/${locale}/search/history`}
+              className="ui-touch-target inline-flex items-center gap-1 hover:underline"
+            >
+              {m.search_recent()}
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </a>
+          </h2>
         )}
       </div>
-      {status === 'loading' && <p role="status">{m.header_search_loading()}</p>}
+      {confirming && onClear && (
+        <div
+          role="group"
+          aria-label={account ? m.search_history_confirm_account() : m.search_history_confirm_browser()}
+          className="flex flex-wrap items-center gap-2 rounded-xl bg-muted p-3 text-sm"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') cancel();
+          }}
+        >
+          <p className="w-full sm:w-auto sm:flex-1">
+            {account ? m.search_history_confirm_account() : m.search_history_confirm_browser()}
+          </p>
+          <div className="ms-auto flex flex-wrap justify-end gap-2">
+            <Button autoFocus type="button" variant="outline" onClick={cancel}>
+              {m.action_cancel()}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={(event) => {
+                if (props.owner?.() === false) return;
+                focus.requestClear(event.currentTarget, m.search_history_management_cleared());
+                setConfirmation(undefined);
+                onClear();
+              }}
+            >
+              {m.search_history_clear()}
+            </Button>
+          </div>
+        </div>
+      )}
+      {status === 'loading' && <p role="status">{local ? m.search_history_syncing() : m.header_search_loading()}</p>}
       {(status === 'unavailable' || status === 'conflict') && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span>{status === 'conflict' ? m.search_history_conflict() : m.search_history_offline()}</span>
@@ -258,7 +316,9 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
         </p>
       )}
       {local?.persistence === 'unavailable' && !local.failure && (
-        <p role="status" className="text-sm text-muted-foreground">{m.shell_account_unavailable()}</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.shell_account_unavailable()}
+        </p>
       )}
       {!entries.length && (status === 'ready' || status === 'local') && local?.persistence !== 'unavailable' && (
         <div className="space-y-2">
@@ -284,15 +344,24 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
           const action = recentItemAction(item);
           const href = action ? recentBrowserHref(locale, action) : undefined;
           const Tag = href ? 'a' : 'span';
-          const context = item.entry.kind === 'query'
-            ? [
-                item.entry.scope && (item.display?.name || m.search_history_unavailable()),
-                history && item.entry.languages?.map((tag) => languageDisplayName(tag, locale)).join(' → '),
-                history && item.entry.syntax === 'advanced' && m.search_text_operators(),
-              ].filter(Boolean).join(' · ')
-            : '';
+          const context =
+            item.entry.kind === 'query'
+              ? [
+                  item.entry.scope && (item.display?.name || m.search_history_unavailable()),
+                  account &&
+                    item.entry.text.length > RECENT_NATIVE_QUERY_TEXT_LIMIT &&
+                    (local?.persistence === 'memory' ? m.search_history_temporary() : m.search_history_browser()),
+                  item.entry.languages?.map((tag) => languageDisplayName(tag, locale)).join(' → '),
+                  item.entry.syntax === 'advanced' && m.search_text_operators(),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : '';
           return (
-            <li key={item.id} className={`flex min-w-0 items-center gap-1 ${href ? 'rounded-xl hover:bg-accent' : 'text-muted-foreground'}`}>
+            <li
+              key={item.id}
+              className={`flex min-w-0 items-center gap-1 ${href ? 'rounded-xl hover:bg-accent' : 'text-muted-foreground'}`}
+            >
               <Tag
                 href={href}
                 onClick={(event) => {
@@ -324,7 +393,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
                 size="icon"
                 className="ui-touch-target"
                 variant="ghost"
-                aria-label={m.search_history_remove({ name })}
+                aria-label={m.search_history_remove({ name: context ? `${name} · ${context}` : name })}
                 data-history-action=""
                 data-history-id={item.id}
                 onClick={(event) => {
@@ -353,9 +422,5 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
 }
 export function SearchHistoryPage() {
   const recent = useRecentSearches();
-  return (
-    <div className="mx-auto max-w-3xl">
-      <RecentHistoryView {...recent} history />
-    </div>
-  );
+  return <RecentHistoryView {...recent} history />;
 }

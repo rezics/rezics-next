@@ -39,16 +39,16 @@ test('default header Recent and Trending copy follows the supplied language agai
       const opposite = copy(ambient);
       const empty = recent(language, { history: history({ entries: [] }) });
       expect(empty).toContain(`aria-label="${m.header_search_recent({}, options)}"`);
-      expect(empty).toContain(m.header_search_history({}, options));
+      expect(empty).toContain(`href="/${language}/search/history"`);
       expect(empty).toContain(m.header_search_recent_empty({}, options));
       expect(empty).not.toContain(m.header_search_recent({}, opposite));
       expect(empty).not.toContain(m.header_search_recent_empty({}, opposite));
 
       const pending = recent(language, { history: history({ persistence: 'memory', sync: 'pending' }) });
-      expect(pending).toContain(m.header_search_history_pending({}, options));
+      expect(pending).toContain(m.search_history_syncing({}, options));
       expect(pending).toContain(query);
       expect(pending).toContain(m.header_search_remove_recent({ name: query }, options));
-      expect(pending).not.toContain(m.header_search_history_pending({}, opposite));
+      expect(pending).not.toContain(m.search_history_syncing({}, opposite));
       expect(pending).not.toContain(m.header_search_remove_recent({ name: query }, opposite));
 
       for (const failure of ['conflict', 'unavailable'] as const) {

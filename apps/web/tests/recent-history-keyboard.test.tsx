@@ -129,6 +129,11 @@ test('history removals and clear keep focus useful, announce completion, and lea
       clear.focus();
       clear.click();
     });
+    await act(async () => {
+      const confirm = host.querySelector<HTMLButtonElement>('[role="group"] button:last-child')!;
+      confirm.focus();
+      confirm.click();
+    });
     expect(active()).toBe(host.querySelector('section'));
     expect(status()).toBe(m.search_history_management_cleared());
 

@@ -80,7 +80,7 @@ test('History replays the original query and languages on the localized Search p
     ['language', 'en'],
   ]);
   const remove = link.closest('li')!.querySelector('button')!;
-  expect(remove.getAttribute('aria-label')).toBe(m.search_history_remove({ name: query }));
+  expect(remove.getAttribute('aria-label')).toBe(m.search_history_remove({ name: `${query} · Japanese → English` }));
   expect(remove.closest('a')).toBeNull();
 });
 
@@ -377,8 +377,10 @@ test('offline visits keep query and supported scope references, replay the same 
   await adapter.sync([], signal());
   expect(writes.at(-1)!.pending.change.kind).toBe('clear');
   expect(writes.at(-1)!.expectedRevision).toBe(9);
+  const privateScope = { kind: 'Zone', id: collectionId, name: 'Zone' } as const;
+  expect(rememberRecent([], 'local', privateScope)).toEqual([]);
   expect(
-    nativeRecentEntry(rememberRecent([], 'local', { kind: 'Zone', id: collectionId, name: 'Zone' })[0]!),
+    nativeRecentEntry({ id: 'local', query: 'local', visitedAt: Date.now(), scope: privateScope }),
   ).toBeUndefined();
   expect(
     nativeRecentEntry(rememberRecent([], 'realm', { kind: 'Realm', id: collectionId, name: 'Realm' })[0]!),

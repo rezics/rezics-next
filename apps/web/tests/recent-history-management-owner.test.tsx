@@ -217,6 +217,11 @@ test('installed readers alone manage Recent and History through native settlemen
       clear.focus();
       clear.click();
     });
+    await act(async () => {
+      const confirm = surface(1).querySelector<HTMLButtonElement>('[role="group"] button:last-child')!;
+      confirm.focus();
+      confirm.click();
+    });
     expect(announcement(1)).toBe(m.search_history_management_cleared());
     expect(window.document.activeElement).toBe(surface(1).querySelector('section'));
     expect(rows).toEqual([]);

@@ -2,6 +2,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { cn } from '@rezics/ui/utils';
 import { recentBrowserHref, recentHistoryDestination } from './recent-replay';
+import { languageDisplayName } from './language-display-name';
 import { locales } from '../paraglide/runtime.js';
 import { CurrentTrendingSearches } from './trending-section';
 import { ChevronRight, Clock, UserRound, X } from 'lucide-react';
@@ -46,12 +47,11 @@ export function RecentPanel({
   onQuery?: ((query: string) => void) | undefined;
 }) {
   const [shown, setShown] = useState(expanded);
-  const [all, setAll] = useState(false);
   const entries = history?.entries ?? [];
-  const visibleEntries = entries.slice(0, all ? 32 : 5);
+  const visibleEntries = entries.slice(0, 5);
   const [announcement, setAnnouncement] = useState('');
   const announce = useCallback((message: string) => setAnnouncement(message), []);
-  const focusCandidates = entries.slice(0, (all ? 32 : 5) + 1);
+  const focusCandidates = entries.slice(0, 6);
   const focus = useHistoryRemovalFocus(entries, focusCandidates, announce, history?.owner);
   const retry = useHistoryRetryFocus(
     focus.regionRef,
@@ -68,7 +68,7 @@ export function RecentPanel({
         : history?.persistence === 'unavailable'
           ? m.shell_account_unavailable({}, options)
           : history?.sync === 'pending'
-            ? m.header_search_history_pending({}, options)
+            ? m.search_history_syncing({}, options)
             : undefined;
   // Keep rendered discovery through the exit animation. A chunk arriving during dismissal cannot start it.
   if (expanded && !shown) setShown(true);
@@ -79,32 +79,18 @@ export function RecentPanel({
         <section
           ref={focus.regionRef}
           tabIndex={-1}
-          aria-label={all ? m.header_search_history({}, options) : m.header_search_recent({}, options)}
+          aria-label={m.header_search_recent({}, options)}
           className="space-y-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 ps-3">
-            <h2 className="font-semibold wrap-anywhere">
-              {all ? m.header_search_history({}, options) : m.header_search_recent({}, options)}
-            </h2>
-            {all && (
-              <a
-                href={`/${locales.find((locale) => locale === language) ?? 'en'}/search/history`}
-                className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-touch-target' })}
-              >
-                {m.search_history_manage({}, options)}
-              </a>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
+          <h2 className="ps-3 font-semibold wrap-anywhere">
+            <a
+              href={`/${locales.find((locale) => locale === language) ?? 'en'}/search/history`}
+              className="ui-touch-target inline-flex items-center gap-1 hover:underline"
             >
-              {all ? m.header_search_recent({}, options) : m.header_search_history({}, options)}
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
+              {m.header_search_recent({}, options)}
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </a>
+          </h2>
           {status && <p className="px-3 text-xs text-muted-foreground">{status}</p>}
           {history?.failure && history.retry && (
             <Button
@@ -124,7 +110,14 @@ export function RecentPanel({
           {entries.length ? (
             <ul ref={focus.listRef}>
               {visibleEntries.map((entry, index) => {
-                const name = entry.query || entry.scope?.name || '';
+                const name = entry.query || entry.scope?.name || m.search_history_unavailable({}, options);
+                const context = [
+                  entry.query && entry.scope && (entry.scope.name || m.search_history_unavailable({}, options)),
+                  entry.languages?.map((tag) => languageDisplayName(tag, language)).join(' → '),
+                  entry.syntax && m.search_text_operators({}, options),
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
                 const destination = recentHistoryDestination(entry, locales);
                 const scoped = Boolean(entry.scope);
                 const Tag = scoped && destination ? 'a' : 'button';
@@ -135,7 +128,7 @@ export function RecentPanel({
                       type={Tag === 'button' ? 'button' : undefined}
                       href={href}
                       disabled={Tag === 'button' && scoped}
-                      className={cn(rowClass, entry.query && entry.scope ? 'min-h-14' : 'ui-touch-target min-h-9')}
+                      className={cn(rowClass, context ? 'min-h-14' : 'ui-touch-target min-h-9')}
                       onClick={(event) => {
                         if (history?.owner && !history.owner()) {
                           event.preventDefault();
@@ -170,13 +163,11 @@ export function RecentPanel({
                         <Clock aria-hidden="true" className="mx-2 shrink-0 text-muted-foreground" />
                       )}
                       <span className="min-w-0">
-                        <span className="block truncate">
-                          {entry.query || entry.scope?.name || m.search_history_unavailable({}, options)}
+                        <span className="block truncate whitespace-pre">
+                          <bdi>{name}</bdi>
                         </span>
-                        {entry.query && entry.scope ? (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {entry.scope.name || m.search_history_unavailable({}, options)}
-                          </span>
+                        {context ? (
+                          <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">{context}</span>
                         ) : null}
                       </span>
                     </Tag>
@@ -185,7 +176,10 @@ export function RecentPanel({
                       variant="ghost"
                       size="icon"
                       className="ui-touch-target"
-                      aria-label={m.header_search_remove_recent({ name }, options)}
+                      aria-label={m.header_search_remove_recent(
+                        { name: context ? `${name} · ${context}` : name },
+                        options,
+                      )}
                       data-history-action=""
                       data-history-id={entry.id}
                       onClick={(event) => {
