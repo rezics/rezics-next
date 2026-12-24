@@ -29,11 +29,20 @@ export function AccountIdentitySummary({
         </p>
       )}
       <p id="auth-account-identity-description" className={accountId ? 'auth-account-identity-value' : undefined}>
-        {accountId
-          ? action === 'delete'
-            ? m.auth_account_identity_delete_target({ account: email ?? accountId })
-            : m.auth_account_identity_security_target({ account: email ?? accountId })
-          : m.auth_account_identity_checking()}
+        {accountId ? (
+          action === 'delete' ? (
+            m.auth_account_identity_delete_target({ account: email ?? accountId })
+          ) : (
+            <>
+              <bdi dir="auto">{email ?? accountId}</bdi>{' '}
+              <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                {m.auth_account_identity_security_target()}
+              </span>
+            </>
+          )
+        ) : (
+          m.auth_account_identity_checking()
+        )}
       </p>
       {email ? (
         <details>

@@ -635,10 +635,11 @@ test('Default Security and deletion flows show a genuine recognizable current si
     }
     const identity = page.getByRole('region', { name: copy.auth_account_identity_heading, exact: true });
     async function assertIdentity(email: string, action: 'security' | 'delete') {
-      const target = copy[
-        action === 'security' ? 'auth_account_identity_security_target' : 'auth_account_identity_delete_target'
-      ].replace('{account}', email);
-      await identity.getByText(target, { exact: true }).waitFor();
+      const target =
+        action === 'security'
+          ? `${email} ${copy.auth_account_identity_security_target}`
+          : copy.auth_account_identity_delete_target.replace('{account}', email);
+      await identity.getByText(action === 'security' ? email : target, { exact: true }).waitFor();
       const heading = page.getByRole('heading', { level: 1 });
       expect(
         await heading.evaluate((node) =>
@@ -663,6 +664,13 @@ test('Default Security and deletion flows show a genuine recognizable current si
       await visit('/security');
       await assertIdentity(firstEmail, 'security');
       await page.locator('#security-password-heading').waitFor();
+      const connectedApps = page.locator('#checkup a[href="#connections"]');
+      await connectedApps.press('Enter');
+      await page.waitForURL('**/security#connections');
+      await page.goBack();
+      await page.locator('#checkup a[href="#connections"]:focus').waitFor();
+      await page.keyboard.press('Tab');
+      expect(await page.locator('#checkup :focus').count()).toBe(1);
       await visit('/account/delete');
       await assertIdentity(firstEmail, 'delete');
       const confirmation = page.locator('#account-delete-input');

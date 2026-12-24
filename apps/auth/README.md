@@ -161,7 +161,8 @@ present and its ID behind a disclosure. Neither establishes permissions, human k
 visitor can switch accounts through the existing sign-in chooser. Signed-out, refused and unavailable reads stay
 distinct. The unavailable state offers Retry, sign-in and recovery without assuming sign-out.
 
-Task groups stay available in every read state. Links open [Security](#security) at the requested section,
+The checkup, devices, connected apps and activity come first. Sign-in methods, apps, profile and account
+management stay available in every read state. Links open [Security](#security) at the requested section,
 `/device` for a device code, the [developer console](developers.md), handle rename, privacy contact and
 organization or automated-account creation. Account deletion has a separate review link with a permanence
 warning. The destination checks current sign-in and permission requirements before any change.
@@ -759,7 +760,10 @@ complete, available inventories outside an active operation. It distinguishes an
 partial or unavailable list. It makes no claim about account safety or the outcome of a previous request.
 The sign-in, device and access links focus the selected section after the initial private read. A fragment
 selects no account, client, credential or action. Moving within the page preserves drafts. Refresh and
-cached return do not repeat the initial focus jump.
+cached return do not repeat the initial focus jump. The desktop checkup stays beside the tasks. Narrow screens
+provide a return link while reviewing a section. On Back to the unqualified page, keyboard focus returns to
+the corresponding checkup link. Review access granted to other applications separately from applications
+the account owns.
 
 | Destination               | Task                                                        |
 | ------------------------- | ----------------------------------------------------------- |

@@ -3,7 +3,18 @@ import { appDirectoryMessages } from './app-directory-messages';
 import { sharingMessages } from './sharing-messages';
 import { accountDataMessages } from './account-data-messages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronDown, MonitorSmartphone, ShieldCheck, Trash2, UserRound, UsersRound } from 'lucide-react';
+import {
+  ChevronDown,
+  History,
+  KeyRound,
+  Laptop,
+  Link2,
+  MonitorSmartphone,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+  UsersRound,
+} from 'lucide-react';
 import { AccountTaskLink } from './account-task-link';
 import { m } from './paraglide/messages.js';
 import type { Locale } from './paraglide/runtime.js';
@@ -16,17 +27,17 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
   const website = origin && `${origin}/${locale}`;
   return (
     <div className="auth-home-guide">
+      <nav className="auth-home-review" aria-label={m.auth_security_heading()}>
+        <AccountTaskLink href="/security#checkup" icon={ShieldCheck} title={m.auth_security_checkup()} />
+        <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
+        <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />
+        <AccountTaskLink href="/activity" icon={History} title={activityMessages(locale).heading} />
+      </nav>
       <nav className="auth-home-guide-group" aria-labelledby="auth-home-security-heading">
         <h2 id="auth-home-security-heading">
-          <ShieldCheck size={20} aria-hidden="true" />
+          <KeyRound size={20} aria-hidden="true" />
           {m.auth_home_security()}
         </h2>
-        <AccountTaskLink
-          href="/security#checkup"
-          title={m.auth_security_checkup()}
-          description={m.auth_home_security_description()}
-        />
-        <AccountTaskLink href="/activity" title={activityMessages(locale).heading} />
         <AccountTaskLink href="/security#email" title={m.auth_security_email_change_heading()} />
         <AccountTaskLink href="/security#password" title={m.auth_security_change_password()} />
         <AccountTaskLink href="/security#passkeys" title={m.auth_security_passkeys_heading()} />
@@ -38,9 +49,7 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
           <MonitorSmartphone size={20} aria-hidden="true" />
           {m.auth_home_apps_group()}
         </h2>
-        <AccountTaskLink href="/security#devices" title={m.auth_security_devices()} />
         <AccountTaskLink href="/device" title={m.auth_device_heading()} />
-        <AccountTaskLink href="/security#connections" title={m.auth_security_connections()} />
         <AccountTaskLink href="/sharing" title={sharingMessages(locale).heading} />
         <AccountTaskLink href="/apps" title={appDirectoryMessages(locale).heading} />
         <AccountTaskLink href="/security#applications" title={m.auth_inventory_clients_heading()} />

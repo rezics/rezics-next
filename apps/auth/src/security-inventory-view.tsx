@@ -20,7 +20,6 @@ export function SecurityInventory({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <OwnedApplicationReview source={source} preflight={preflight} {...(lifetime ? { lifetime } : {})} />
       <ConnectedApplicationReview
         source={source}
         preflight={preflight}
@@ -28,6 +27,7 @@ export function SecurityInventory({
         {...(onSessionEnded ? { onSessionEnded } : {})}
         {...(lifetime ? { lifetime } : {})}
       />
+      <OwnedApplicationReview source={source} preflight={preflight} {...(lifetime ? { lifetime } : {})} />
     </div>
   );
 }

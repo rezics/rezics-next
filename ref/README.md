@@ -26,3 +26,5 @@ This library is research and design evidence; production behavior remains in the
   [REZICS design](zone/software/rezics-structure.md).
 - [Web navigation study](web/reference-structure.md) and [rebuild proposal](web/rezics-structure.md)
   (Accounts, Realm discovery and operations, Studio and the wider route review).
+
+- [Account access review](web/account-access.md) (Apple, Google and GitHub).

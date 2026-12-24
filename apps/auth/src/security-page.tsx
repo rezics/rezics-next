@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObjec
 import { flushSync } from 'react-dom';
 import { m } from './paraglide/messages.js';
 import { SecurityDeviceGrant } from './security-device-grant';
-import { SecurityCheckup, useSecurityEntry } from './security-checkup';
+import { SecurityCheckup, SecurityCheckupReturn, useSecurityEntry } from './security-checkup';
 import { SecurityDepartureDialog } from './security-departure-dialog';
 import { AuthPage } from './frame';
 import { useAccountIdentity, type AccountIdentitySource } from './account-identity';
@@ -1569,86 +1569,280 @@ function SecurityPageView({
                 finish={finishRegistrationReview}
               />
               {passkeyError ? <ErrorAlert>{passkeyError}</ErrorAlert> : null}
-              {page ? (
-                <SecurityCheckup
-                  page={page}
-                  reviewing={operationBlocked}
-                  email={showEmail}
-                  password={showPasswordForm}
-                  authenticator={showAuthenticator}
-                  passkeys={passkeysLoad.kind !== 'hidden'}
-                />
-              ) : null}
-              {page && !initial ? (
-                <DeviceSettings
-                  key={page.viewer.session_id}
-                  accountId={accountId}
-                  disabled={operationBlocked}
-                  onProtectedOwner={setProtectedOwner}
-                />
-              ) : null}
-              {page && showEmail ? (
-                <SecurityEmailChangeView
-                  protectedAccount={protectedAccount}
-                  key={`email-change:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
-                  target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
-                  disabled={operationBlocked}
-                  begin={(target) => beginPrivateSecurityAction(target, 'email-change')}
-                  stepUp={() => {
-                    if (departure) departure.current.allow = true;
-                    window.location.assign(STEP_UP_URL);
-                  }}
-                  sessionEnded={(notice) => clearPrivateData('signed-out', notice)}
-                  {...(securitySource?.emailChange ? { source: securitySource.emailChange } : {})}
-                  locale={locale}
-                />
-              ) : null}
-              {showPasswordForm ? (
-                <PasswordChangeForm
-                  accountId={accountId}
-                  accountLabel={
-                    identity.state.kind === 'ready' && identity.state.email ? identity.state.email : accountId
-                  }
-                  passwordLimits={passwordLimits}
-                  advice={page?.actions.change_password}
-                  review={passwordReview}
-                  operation={passwordOperation}
-                  blocked={operation !== null && operation.kind !== 'password-review' && operation.kind !== 'password'}
-                  error={passwordError}
-                  newPasswordRef={passwordInput}
-                  errorRef={passwordAlert}
-                  onDraftPresenceChange={setPasswordDraftPresent}
-                  onRequestReview={requestPasswordReview}
-                  onRetireReview={retirePasswordReview}
-                  onConfirm={confirmPasswordChange}
-                  onRetry={retryPasswordChange}
-                  onDismissError={() => setPasswordError('')}
-                />
-              ) : null}
+              <div className="auth-security-layout">
+                {page ? (
+                  <SecurityCheckup
+                    protection={!initial}
+                    page={page}
+                    reviewing={operationBlocked}
+                    email={showEmail}
+                    password={showPasswordForm}
+                    authenticator={showAuthenticator}
+                    passkeys={passkeysLoad.kind !== 'hidden'}
+                  />
+                ) : null}
+                <div className="auth-security-tasks">
+                  {page ? <SecurityCheckupReturn /> : null}
+                  {page && !initial ? (
+                    <DeviceSettings
+                      key={page.viewer.session_id}
+                      accountId={accountId}
+                      disabled={operationBlocked}
+                      onProtectedOwner={setProtectedOwner}
+                    />
+                  ) : null}
+                  {page && showEmail ? (
+                    <SecurityEmailChangeView
+                      protectedAccount={protectedAccount}
+                      key={`email-change:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                      target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
+                      disabled={operationBlocked}
+                      begin={(target) => beginPrivateSecurityAction(target, 'email-change')}
+                      stepUp={() => {
+                        if (departure) departure.current.allow = true;
+                        window.location.assign(STEP_UP_URL);
+                      }}
+                      sessionEnded={(notice) => clearPrivateData('signed-out', notice)}
+                      {...(securitySource?.emailChange ? { source: securitySource.emailChange } : {})}
+                      locale={locale}
+                    />
+                  ) : null}
+                  {showPasswordForm ? (
+                    <PasswordChangeForm
+                      accountId={accountId}
+                      accountLabel={
+                        identity.state.kind === 'ready' && identity.state.email ? identity.state.email : accountId
+                      }
+                      passwordLimits={passwordLimits}
+                      advice={page?.actions.change_password}
+                      review={passwordReview}
+                      operation={passwordOperation}
+                      blocked={
+                        operation !== null && operation.kind !== 'password-review' && operation.kind !== 'password'
+                      }
+                      error={passwordError}
+                      newPasswordRef={passwordInput}
+                      errorRef={passwordAlert}
+                      onDraftPresenceChange={setPasswordDraftPresent}
+                      onRequestReview={requestPasswordReview}
+                      onRetireReview={retirePasswordReview}
+                      onConfirm={confirmPasswordChange}
+                      onRetry={retryPasswordChange}
+                      onDismissError={() => setPasswordError('')}
+                    />
+                  ) : null}
 
-              {page && showAuthenticator ? (
-                <SecurityAuthenticatorView
-                  key={`authenticator:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
-                  target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
-                  disabled={operationBlocked}
-                  begin={(target) => beginPrivateSecurityAction(target, 'authenticator')}
-                  {...(securitySource?.authenticator ? { source: securitySource.authenticator } : {})}
-                  stepUp={() => {
-                    if (departure) departure.current.allow = true;
-                    window.location.assign(STEP_UP_URL);
-                  }}
-                  sessionEnded={(notice) => clearPrivateData('signed-out', notice)}
-                />
-              ) : null}
+                  {page && showAuthenticator ? (
+                    <SecurityAuthenticatorView
+                      key={`authenticator:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                      target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
+                      disabled={operationBlocked}
+                      begin={(target) => beginPrivateSecurityAction(target, 'authenticator')}
+                      {...(securitySource?.authenticator ? { source: securitySource.authenticator } : {})}
+                      stepUp={() => {
+                        if (departure) departure.current.allow = true;
+                        window.location.assign(STEP_UP_URL);
+                      }}
+                      sessionEnded={(notice) => clearPrivateData('signed-out', notice)}
+                    />
+                  ) : null}
 
-              {passkeysLoad.kind === 'hidden' ? null : (
-                <section id="passkeys" tabIndex={-1} aria-labelledby="security-passkeys-heading">
-                  <h2 id="security-passkeys-heading" tabIndex={-1}>
-                    {m.auth_security_passkeys_heading()}
-                  </h2>
-                  {passkeysLoad.kind === 'failure' ? (
-                    <>
-                      <ErrorAlert>{passkeysLoad.message}</ErrorAlert>
+                  {passkeysLoad.kind === 'hidden' ? null : (
+                    <section id="passkeys" tabIndex={-1} aria-labelledby="security-passkeys-heading">
+                      <h2 id="security-passkeys-heading" tabIndex={-1}>
+                        {m.auth_security_passkeys_heading()}
+                      </h2>
+                      {passkeysLoad.kind === 'failure' ? (
+                        <>
+                          <ErrorAlert>{passkeysLoad.message}</ErrorAlert>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={operationBlocked}
+                            onClick={() => retryLoad.current?.()}
+                          >
+                            {m.auth_inventory_reload()}
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <p className="auth-security-hint">{m.auth_security_passkeys_description()}</p>
+                          {passkeyNotice ? (
+                            <div className="auth-login-alert" role="status">
+                              {passkeyNotice}
+                            </div>
+                          ) : null}
+                          {passkeys.length ? (
+                            <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_passkeys_heading()}>
+                              {passkeys.map((passkey) => (
+                                <Item key={passkey.id} render={<li />}>
+                                  <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
+                                    <ItemContent className="min-w-0 w-full sm:w-auto">
+                                      <ItemTitle className="line-clamp-none wrap-anywhere">
+                                        <h3>{passkey.name.trim() || m.auth_security_passkey_unnamed()}</h3>
+                                      </ItemTitle>
+                                      <ItemDescription className="line-clamp-none wrap-anywhere">
+                                        {historicalTarget('passkey', passkey.id) ? (
+                                          <span className="block">{m.auth_security_target_historical()}</span>
+                                        ) : null}
+                                        {m.auth_security_created_at()}{' '}
+                                        <time dateTime={passkey.created_at}>
+                                          {formatSecurityDate(passkey.created_at, locale)}
+                                        </time>
+                                        {' · '}
+                                        {passkey.last_used_at ? (
+                                          <>
+                                            {m.auth_security_passkey_last_used()}{' '}
+                                            <time dateTime={passkey.last_used_at}>
+                                              {formatSecurityDate(passkey.last_used_at, locale)}
+                                            </time>
+                                          </>
+                                        ) : (
+                                          m.auth_security_passkey_never_used()
+                                        )}
+                                      </ItemDescription>
+                                    </ItemContent>
+                                    <ItemActions className="max-w-full flex-col items-start">
+                                      <PasskeyRenameView
+                                        accountId={accountId}
+                                        passkey={passkey}
+                                        disabled={operationBlocked}
+                                        begin={beginPasskeyRename}
+                                        onDraftPresenceChange={updatePasskeyRenameDraft}
+                                        observe={(id, name) =>
+                                          setPasskeys((rows) =>
+                                            name === null
+                                              ? rows.filter((row) => row.id !== id)
+                                              : rows.map((row) => (row.id === id ? { ...row, name } : row)),
+                                          )
+                                        }
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => void removeOnePasskey(passkey)}
+                                        disabled={operationBlocked || !canAct(passkey.remove)}
+                                        aria-busy={passkeyRemoving === passkey.id}
+                                        aria-label={m.auth_security_passkey_remove_named({
+                                          name: passkey.name.trim() || m.auth_security_passkey_unnamed(),
+                                        })}
+                                      >
+                                        {m.auth_security_passkey_remove()}
+                                      </Button>
+                                      <AdviceHint advice={passkey.remove} />
+                                    </ItemActions>
+                                  </article>
+                                </Item>
+                              ))}
+                            </ItemGroup>
+                          ) : (page?.passkeys.kind === 'ready' && !page.passkeys.truncated) ||
+                            (registrationRecovery?.phase === 'reviewed' && !registrationRecovery.truncated) ? (
+                            <p>{m.auth_security_passkeys_empty()}</p>
+                          ) : null}
+                          {page?.passkeys.kind === 'ready' && page.passkeys.truncated ? (
+                            <p>{m.auth_security_inventory_truncated()}</p>
+                          ) : null}
+                          {registrationRecovery ? null : !passkeysSupported() ? (
+                            <p>{m.auth_security_passkeys_browser_unavailable()}</p>
+                          ) : (
+                            <form className="auth-login-form" noValidate onSubmit={submitPasskey}>
+                              <Field>
+                                <FieldLabel htmlFor="security-passkey-name">
+                                  {m.auth_security_passkey_name()}
+                                </FieldLabel>
+                                <Input
+                                  id="security-passkey-name"
+                                  name="passkey-name"
+                                  autoComplete="off"
+                                  maxLength={64}
+                                  value={passkeyName}
+                                  onChange={(event) => setPasskeyName(event.target.value)}
+                                  readOnly={operationBlocked}
+                                />
+                                <p className="auth-security-hint">{m.auth_security_passkey_name_help()}</p>
+                              </Field>
+                              <Button
+                                type="submit"
+                                disabled={operationBlocked || !canAct(page?.actions.register_passkey)}
+                                aria-busy={passkeyAdding}
+                                className="w-full"
+                              >
+                                {m.auth_security_passkey_add()}
+                              </Button>
+                            </form>
+                          )}
+                          {registrationRecovery ? null : <AdviceHint advice={page?.actions.register_passkey} />}
+                        </>
+                      )}
+                    </section>
+                  )}
+
+                  <section id="devices" tabIndex={-1} aria-labelledby="security-sessions-heading">
+                    <h2 id="security-sessions-heading" tabIndex={-1}>
+                      {m.auth_security_sessions_heading()}
+                    </h2>
+                    {sessionNotice ? (
+                      <div className="auth-login-alert" role="status" tabIndex={-1} ref={sessionStatus}>
+                        {sessionNotice}
+                      </div>
+                    ) : null}
+                    {sessionError ? <ErrorAlert>{sessionError}</ErrorAlert> : null}
+                    {otherSessions?.phase === 'review' ? (
+                      <SecurityActionReview
+                        title={
+                          otherSessionsRequireStepUp
+                            ? m.auth_step_up_heading()
+                            : otherSessions.all
+                              ? m.auth_security_all_sessions()
+                              : m.auth_security_other_sessions_review()
+                        }
+                        consequence={
+                          <p>
+                            {otherSessionsRequireStepUp
+                              ? m.auth_security_other_sessions_step_up_consequence()
+                              : otherSessions.all
+                                ? m.auth_security_all_sessions_help()
+                                : m.auth_security_other_sessions_consequence()}
+                          </p>
+                        }
+                        confirmLabel={
+                          otherSessionsRequireStepUp
+                            ? m.auth_security_other_sessions_step_up_action()
+                            : m.auth_security_other_sessions_confirm()
+                        }
+                        confirm={() => void confirmOtherSessions(otherSessions)}
+                        cancel={() => cancelOtherSessions(otherSessions)}
+                      />
+                    ) : null}
+                    {otherSessions?.phase === 'dispatch' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
+                    {otherSessions?.phase === 'readback' ? (
+                      <div className="auth-login-form rounded-lg bg-muted/40 p-4">
+                        <div role="status" tabIndex={-1} ref={sessionNotice ? undefined : sessionStatus}>
+                          {otherSessions.reading
+                            ? m.auth_security_target_checking()
+                            : otherSessions.unavailable
+                              ? otherSessions.outcome === 'unknown'
+                                ? m.auth_security_readback_unavailable()
+                                : m.auth_security_sessions_failed()
+                              : m.auth_security_session_unknown()}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={otherSessions.reading}
+                          onClick={() => void checkOtherSessions()}
+                        >
+                          {m.auth_security_check_current()}
+                        </Button>
+                      </div>
+                    ) : null}
+                    {page?.sessions.kind === 'unavailable' || !page ? (
+                      <ErrorAlert>{m.auth_security_sessions_failed()}</ErrorAlert>
+                    ) : null}
+                    {page?.sessions.kind === 'ready' && page.sessions.truncated ? (
+                      <p>{m.auth_security_inventory_truncated()}</p>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
@@ -1657,359 +1851,183 @@ function SecurityPageView({
                       >
                         {m.auth_inventory_reload()}
                       </Button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="auth-security-hint">{m.auth_security_passkeys_description()}</p>
-                      {passkeyNotice ? (
-                        <div className="auth-login-alert" role="status">
-                          {passkeyNotice}
-                        </div>
-                      ) : null}
-                      {passkeys.length ? (
-                        <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_passkeys_heading()}>
-                          {passkeys.map((passkey) => (
-                            <Item key={passkey.id} render={<li />}>
-                              <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
-                                <ItemContent className="min-w-0 w-full sm:w-auto">
-                                  <ItemTitle className="line-clamp-none wrap-anywhere">
-                                    <h3>{passkey.name.trim() || m.auth_security_passkey_unnamed()}</h3>
-                                  </ItemTitle>
-                                  <ItemDescription className="line-clamp-none wrap-anywhere">
-                                    {historicalTarget('passkey', passkey.id) ? (
-                                      <span className="block">{m.auth_security_target_historical()}</span>
-                                    ) : null}
-                                    {m.auth_security_created_at()}{' '}
-                                    <time dateTime={passkey.created_at}>
-                                      {formatSecurityDate(passkey.created_at, locale)}
-                                    </time>
-                                    {' · '}
-                                    {passkey.last_used_at ? (
-                                      <>
-                                        {m.auth_security_passkey_last_used()}{' '}
-                                        <time dateTime={passkey.last_used_at}>
-                                          {formatSecurityDate(passkey.last_used_at, locale)}
-                                        </time>
-                                      </>
-                                    ) : (
-                                      m.auth_security_passkey_never_used()
-                                    )}
-                                  </ItemDescription>
-                                </ItemContent>
-                                <ItemActions className="max-w-full flex-col items-start">
-                                  <PasskeyRenameView
-                                    accountId={accountId}
-                                    passkey={passkey}
-                                    disabled={operationBlocked}
-                                    begin={beginPasskeyRename}
-                                    onDraftPresenceChange={updatePasskeyRenameDraft}
-                                    observe={(id, name) =>
-                                      setPasskeys((rows) =>
-                                        name === null
-                                          ? rows.filter((row) => row.id !== id)
-                                          : rows.map((row) => (row.id === id ? { ...row, name } : row)),
-                                      )
-                                    }
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => void removeOnePasskey(passkey)}
-                                    disabled={operationBlocked || !canAct(passkey.remove)}
-                                    aria-busy={passkeyRemoving === passkey.id}
-                                    aria-label={m.auth_security_passkey_remove_named({
-                                      name: passkey.name.trim() || m.auth_security_passkey_unnamed(),
-                                    })}
-                                  >
-                                    {m.auth_security_passkey_remove()}
-                                  </Button>
-                                  <AdviceHint advice={passkey.remove} />
-                                </ItemActions>
-                              </article>
-                            </Item>
-                          ))}
-                        </ItemGroup>
-                      ) : (page?.passkeys.kind === 'ready' && !page.passkeys.truncated) ||
-                        (registrationRecovery?.phase === 'reviewed' && !registrationRecovery.truncated) ? (
-                        <p>{m.auth_security_passkeys_empty()}</p>
-                      ) : null}
-                      {page?.passkeys.kind === 'ready' && page.passkeys.truncated ? (
-                        <p>{m.auth_security_inventory_truncated()}</p>
-                      ) : null}
-                      {registrationRecovery ? null : !passkeysSupported() ? (
-                        <p>{m.auth_security_passkeys_browser_unavailable()}</p>
-                      ) : (
-                        <form className="auth-login-form" noValidate onSubmit={submitPasskey}>
-                          <Field>
-                            <FieldLabel htmlFor="security-passkey-name">{m.auth_security_passkey_name()}</FieldLabel>
-                            <Input
-                              id="security-passkey-name"
-                              name="passkey-name"
-                              autoComplete="off"
-                              maxLength={64}
-                              value={passkeyName}
-                              onChange={(event) => setPasskeyName(event.target.value)}
-                              readOnly={operationBlocked}
-                            />
-                            <p className="auth-security-hint">{m.auth_security_passkey_name_help()}</p>
-                          </Field>
-                          <Button
-                            type="submit"
-                            disabled={operationBlocked || !canAct(page?.actions.register_passkey)}
-                            aria-busy={passkeyAdding}
-                            className="w-full"
-                          >
-                            {m.auth_security_passkey_add()}
-                          </Button>
-                        </form>
-                      )}
-                      {registrationRecovery ? null : <AdviceHint advice={page?.actions.register_passkey} />}
-                    </>
-                  )}
-                </section>
-              )}
-
-              <section id="devices" tabIndex={-1} aria-labelledby="security-sessions-heading">
-                <h2 id="security-sessions-heading" tabIndex={-1}>
-                  {m.auth_security_sessions_heading()}
-                </h2>
-                {sessionNotice ? (
-                  <div className="auth-login-alert" role="status" tabIndex={-1} ref={sessionStatus}>
-                    {sessionNotice}
-                  </div>
-                ) : null}
-                {sessionError ? <ErrorAlert>{sessionError}</ErrorAlert> : null}
-                {otherSessions?.phase === 'review' ? (
-                  <SecurityActionReview
-                    title={
-                      otherSessionsRequireStepUp
-                        ? m.auth_step_up_heading()
-                        : otherSessions.all
-                          ? m.auth_security_all_sessions()
-                          : m.auth_security_other_sessions_review()
-                    }
-                    consequence={
-                      <p>
-                        {otherSessionsRequireStepUp
-                          ? m.auth_security_other_sessions_step_up_consequence()
-                          : otherSessions.all
-                            ? m.auth_security_all_sessions_help()
-                            : m.auth_security_other_sessions_consequence()}
-                      </p>
-                    }
-                    confirmLabel={
-                      otherSessionsRequireStepUp
-                        ? m.auth_security_other_sessions_step_up_action()
-                        : m.auth_security_other_sessions_confirm()
-                    }
-                    confirm={() => void confirmOtherSessions(otherSessions)}
-                    cancel={() => cancelOtherSessions(otherSessions)}
-                  />
-                ) : null}
-                {otherSessions?.phase === 'dispatch' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
-                {otherSessions?.phase === 'readback' ? (
-                  <div className="auth-login-form rounded-lg bg-muted/40 p-4">
-                    <div role="status" tabIndex={-1} ref={sessionNotice ? undefined : sessionStatus}>
-                      {otherSessions.reading
-                        ? m.auth_security_target_checking()
-                        : otherSessions.unavailable
-                          ? otherSessions.outcome === 'unknown'
-                            ? m.auth_security_readback_unavailable()
-                            : m.auth_security_sessions_failed()
-                          : m.auth_security_session_unknown()}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={otherSessions.reading}
-                      onClick={() => void checkOtherSessions()}
-                    >
-                      {m.auth_security_check_current()}
-                    </Button>
-                  </div>
-                ) : null}
-                {page?.sessions.kind === 'unavailable' || !page ? (
-                  <ErrorAlert>{m.auth_security_sessions_failed()}</ErrorAlert>
-                ) : null}
-                {page?.sessions.kind === 'ready' && page.sessions.truncated ? (
-                  <p>{m.auth_security_inventory_truncated()}</p>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={operationBlocked}
-                    onClick={() => retryLoad.current?.()}
-                  >
-                    {m.auth_inventory_reload()}
-                  </Button>
-                  {page?.sessions.kind === 'ready' ? (
-                    <>
-                      {!initial && !securitySource && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={
-                            operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                          }
-                          onClick={() => reviewOtherSessions(true)}
-                        >
-                          {m.auth_security_all_sessions()}
-                        </Button>
-                      )}
-                      {orderedSessions.some((session) => !session.current) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-describedby={
-                            page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
-                          }
-                          disabled={
-                            operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                          }
-                          onClick={() => reviewOtherSessions()}
-                        >
-                          {m.auth_security_other_sessions_action()}
-                        </Button>
-                      )}
-                      <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
-                    </>
-                  ) : null}
-                </div>
-                {page?.sessions.kind === 'ready' && !orderedSessions.length ? (
-                  <p>{m.auth_security_sessions_empty()}</p>
-                ) : null}
-                <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
-                  {orderedSessions.map((session) => {
-                    const parsedDevice = securityDevice(session.user_agent);
-                    const device =
-                      session.device?.name ??
-                      (parsedDevice ? m.auth_security_device(parsedDevice) : m.auth_security_unknown_device());
-                    const clientName =
-                      session.client_display_name?.trim() ||
-                      (session.client_id === 'login'
-                        ? m.auth_security_rezics_account()
-                        : session.client_id === 'rezics-website'
-                          ? m.auth_security_rezics()
-                          : session.client_id);
-                    const rawClientId =
-                      !session.client_display_name?.trim() && !['login', 'rezics-website'].includes(session.client_id);
-                    return (
-                      <Item key={session.id} render={<li />}>
-                        <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
-                          <ItemContent className="min-w-0 w-full sm:w-auto">
-                            <ItemTitle className="line-clamp-none wrap-anywhere">
-                              <h3>
-                                <bdi>{device}</bdi>
-                                {session.current ? (
-                                  <Badge variant="secondary">{m.auth_security_this_device()}</Badge>
-                                ) : null}
-                              </h3>
-                            </ItemTitle>
-                            <ItemDescription className="line-clamp-none wrap-anywhere">
-                              {historicalTarget('session', session.id) ? (
-                                <span className="block">{m.auth_security_target_historical()}</span>
-                              ) : null}
-                              <span className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</span>
-                              {' · '}
-                              <span>
-                                {m.auth_security_created_at()}{' '}
-                                <time dateTime={session.created_at}>
-                                  {formatSecurityDate(session.created_at, locale)}
-                                </time>
-                                {' · '}
-                                {m.auth_security_expires_at()}{' '}
-                                <time dateTime={session.expires_at}>
-                                  {formatSecurityDate(session.expires_at, locale)}
-                                </time>
-                              </span>
-                            </ItemDescription>
-                            {session.device && page ? (
-                              <SecurityDeviceGrant
-                                key={page.viewer.session_id}
-                                sessionId={session.id}
-                                device={session.device}
-                                viewerId={page.viewer.session_id}
-                                disabled={operationBlocked}
-                                begin={() =>
-                                  beginPrivateSecurityAction(
-                                    { accountId, sessionId: page.viewer.session_id },
-                                    'device-reduction',
-                                  )
-                                }
-                                signedOut={() => clearPrivateData('signed-out')}
-                                reduced={(scopes) => {
-                                  const narrow = <T extends SecuritySession>(row: T) =>
-                                    row.id === session.id && row.device
-                                      ? { ...row, device: { name: row.device.name, scopes } }
-                                      : row;
-                                  setSessions((rows) => rows.map(narrow));
-                                  setPage((current) =>
-                                    current?.sessions.kind === 'ready'
-                                      ? {
-                                          ...current,
-                                          sessions: { ...current.sessions, rows: current.sessions.rows.map(narrow) },
-                                        }
-                                      : current,
-                                  );
-                                  setSessionError('');
-                                  setSessionNotice(m.auth_device_reduced());
-                                }}
-                              />
-                            ) : null}
-                          </ItemContent>
-                          <ItemActions className="flex-col items-start">
+                      {page?.sessions.kind === 'ready' ? (
+                        <>
+                          {!initial && !securitySource && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={
+                                operationBlocked ||
+                                page.sessions.truncated ||
+                                !canAct(page.actions.revoke_other_sessions)
+                              }
+                              onClick={() => reviewOtherSessions(true)}
+                            >
+                              {m.auth_security_all_sessions()}
+                            </Button>
+                          )}
+                          {orderedSessions.some((session) => !session.current) && (
                             <Button
                               type="button"
                               variant="outline"
                               aria-describedby={
-                                session.revoke === 'allowed' ? undefined : `session-advice-${session.id}`
+                                page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
                               }
-                              onClick={() => void revoke(session)}
-                              disabled={operationBlocked || !canAct(session.revoke)}
-                              aria-busy={sessionPending === session.id}
-                              aria-label={m.auth_security_sign_out_session({ device })}
+                              disabled={
+                                operationBlocked ||
+                                page.sessions.truncated ||
+                                !canAct(page.actions.revoke_other_sessions)
+                              }
+                              onClick={() => reviewOtherSessions()}
                             >
-                              {m.auth_security_sign_out()}
+                              {m.auth_security_other_sessions_action()}
                             </Button>
-                            <AdviceHint id={`session-advice-${session.id}`} advice={session.revoke} />
-                          </ItemActions>
-                        </article>
-                      </Item>
-                    );
-                  })}
-                </ItemGroup>
-              </section>
+                          )}
+                          <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
+                        </>
+                      ) : null}
+                    </div>
+                    {page?.sessions.kind === 'ready' && !orderedSessions.length ? (
+                      <p>{m.auth_security_sessions_empty()}</p>
+                    ) : null}
+                    <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
+                      {orderedSessions.map((session) => {
+                        const parsedDevice = securityDevice(session.user_agent);
+                        const device =
+                          session.device?.name ??
+                          (parsedDevice ? m.auth_security_device(parsedDevice) : m.auth_security_unknown_device());
+                        const clientName =
+                          session.client_display_name?.trim() ||
+                          (session.client_id === 'login'
+                            ? m.auth_security_rezics_account()
+                            : session.client_id === 'rezics-website'
+                              ? m.auth_security_rezics()
+                              : session.client_id);
+                        const rawClientId =
+                          !session.client_display_name?.trim() &&
+                          !['login', 'rezics-website'].includes(session.client_id);
+                        return (
+                          <Item key={session.id} render={<li />}>
+                            <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
+                              <ItemContent className="min-w-0 w-full sm:w-auto">
+                                <ItemTitle className="line-clamp-none wrap-anywhere">
+                                  <h3>
+                                    <bdi>{device}</bdi>
+                                    {session.current ? (
+                                      <Badge variant="secondary">{m.auth_security_this_device()}</Badge>
+                                    ) : null}
+                                  </h3>
+                                </ItemTitle>
+                                <ItemDescription className="line-clamp-none wrap-anywhere">
+                                  {historicalTarget('session', session.id) ? (
+                                    <span className="block">{m.auth_security_target_historical()}</span>
+                                  ) : null}
+                                  <span className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</span>
+                                  {' · '}
+                                  <span>
+                                    {m.auth_security_created_at()}{' '}
+                                    <time dateTime={session.created_at}>
+                                      {formatSecurityDate(session.created_at, locale)}
+                                    </time>
+                                    {' · '}
+                                    {m.auth_security_expires_at()}{' '}
+                                    <time dateTime={session.expires_at}>
+                                      {formatSecurityDate(session.expires_at, locale)}
+                                    </time>
+                                  </span>
+                                </ItemDescription>
+                                {session.device && page ? (
+                                  <SecurityDeviceGrant
+                                    key={page.viewer.session_id}
+                                    sessionId={session.id}
+                                    device={session.device}
+                                    viewerId={page.viewer.session_id}
+                                    disabled={operationBlocked}
+                                    begin={() =>
+                                      beginPrivateSecurityAction(
+                                        { accountId, sessionId: page.viewer.session_id },
+                                        'device-reduction',
+                                      )
+                                    }
+                                    signedOut={() => clearPrivateData('signed-out')}
+                                    reduced={(scopes) => {
+                                      const narrow = <T extends SecuritySession>(row: T) =>
+                                        row.id === session.id && row.device
+                                          ? { ...row, device: { name: row.device.name, scopes } }
+                                          : row;
+                                      setSessions((rows) => rows.map(narrow));
+                                      setPage((current) =>
+                                        current?.sessions.kind === 'ready'
+                                          ? {
+                                              ...current,
+                                              sessions: {
+                                                ...current.sessions,
+                                                rows: current.sessions.rows.map(narrow),
+                                              },
+                                            }
+                                          : current,
+                                      );
+                                      setSessionError('');
+                                      setSessionNotice(m.auth_device_reduced());
+                                    }}
+                                  />
+                                ) : null}
+                              </ItemContent>
+                              <ItemActions className="flex-col items-start">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  aria-describedby={
+                                    session.revoke === 'allowed' ? undefined : `session-advice-${session.id}`
+                                  }
+                                  onClick={() => void revoke(session)}
+                                  disabled={operationBlocked || !canAct(session.revoke)}
+                                  aria-busy={sessionPending === session.id}
+                                  aria-label={m.auth_security_sign_out_session({ device })}
+                                >
+                                  {m.auth_security_sign_out()}
+                                </Button>
+                                <AdviceHint id={`session-advice-${session.id}`} advice={session.revoke} />
+                              </ItemActions>
+                            </article>
+                          </Item>
+                        );
+                      })}
+                    </ItemGroup>
+                  </section>
 
-              <SecurityInventory
-                lifetime={lifetime.current.signal}
-                {...(inventorySource ? { source: inventorySource } : {})}
-                operation={{ blocked: operationBlocked, begin: beginConsentReview }}
-                onSessionEnded={() => clearPrivateData('signed-out')}
-              />
+                  <SecurityInventory
+                    lifetime={lifetime.current.signal}
+                    {...(inventorySource ? { source: inventorySource } : {})}
+                    operation={{ blocked: operationBlocked, begin: beginConsentReview }}
+                    onSessionEnded={() => clearPrivateData('signed-out')}
+                  />
 
-              <section id="organizations" aria-labelledby="security-organizations-heading">
-                <h2 id="security-organizations-heading">{m.auth_organization_security_heading()}</h2>
-                <nav aria-labelledby="security-organizations-heading">
-                  <a className={buttonVariants({ variant: 'outline' })} href="/organizations/new">
-                    {m.auth_organization_security_create()}
-                  </a>
-                </nav>
-              </section>
+                  <section id="organizations" aria-labelledby="security-organizations-heading">
+                    <h2 id="security-organizations-heading">{m.auth_organization_security_heading()}</h2>
+                    <nav aria-labelledby="security-organizations-heading">
+                      <a className={buttonVariants({ variant: 'outline' })} href="/organizations/new">
+                        {m.auth_organization_security_create()}
+                      </a>
+                    </nav>
+                  </section>
 
-              <section id="delete-account" aria-labelledby="security-delete-account-heading">
-                <h2 id="security-delete-account-heading">{m.auth_account_delete_submit()}</h2>
-                <p>{m.auth_account_delete_security_description()}</p>
-                <nav aria-labelledby="security-delete-account-heading">
-                  <a
-                    className={`${buttonVariants({ variant: 'outline' })} border-destructive/50 hover:border-destructive/70`}
-                    href="/account/delete"
-                  >
-                    <Trash2 aria-hidden="true" className="text-destructive" />
-                    {m.auth_account_delete_submit()}
-                  </a>
-                </nav>
-              </section>
+                  <section id="delete-account" aria-labelledby="security-delete-account-heading">
+                    <h2 id="security-delete-account-heading">{m.auth_account_delete_submit()}</h2>
+                    <p>{m.auth_account_delete_security_description()}</p>
+                    <nav aria-labelledby="security-delete-account-heading">
+                      <a
+                        className={`${buttonVariants({ variant: 'outline' })} border-destructive/50 hover:border-destructive/70`}
+                        href="/account/delete"
+                      >
+                        <Trash2 aria-hidden="true" className="text-destructive" />
+                        {m.auth_account_delete_submit()}
+                      </a>
+                    </nav>
+                  </section>
+                </div>
+              </div>
             </>
           )}
         </div>

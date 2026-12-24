@@ -266,6 +266,9 @@ export function ConnectedApplicationReviewView({
       aria-labelledby="inventory-consents-heading"
       className="flex min-w-0 flex-col gap-4 text-start"
     >
+      {!preflight ? (
+        <p className="-mb-3 text-sm font-medium text-muted-foreground">{m.auth_security_connections()}</p>
+      ) : null}
       <h2 id="inventory-consents-heading" ref={headingRef} tabIndex={-1} className="font-semibold">
         {m.auth_inventory_consents_heading()}
       </h2>

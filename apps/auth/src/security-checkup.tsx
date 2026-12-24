@@ -1,6 +1,7 @@
 import { activityMessages } from './activity-messages';
 import {
   ArrowLeft,
+  ArrowUp,
   Fingerprint,
   History,
   KeyRound,
@@ -20,6 +21,20 @@ import type { SecurityPageEnvelope } from './security-inventory';
 export function useSecurityEntry(ready: boolean) {
   const entered = useRef(false);
   useLayoutEffect(() => {
+    if (!ready) return;
+    // Native Back restores scroll but leaves keyboard focus in the previous fragment.
+    function restoreCheckupLink(event: HashChangeEvent) {
+      if (window.location.hash) return;
+      const previous = new URL(event.oldURL).hash;
+      const links = document.querySelectorAll<HTMLAnchorElement>('.auth-security-page #checkup a[href^="#"]');
+      Array.from(links)
+        .find((link) => link.hash === previous)
+        ?.focus({ preventScroll: true });
+    }
+    window.addEventListener('hashchange', restoreCheckupLink);
+    return () => window.removeEventListener('hashchange', restoreCheckupLink);
+  }, [ready]);
+  useLayoutEffect(() => {
     if (!ready || entered.current) return;
     entered.current = true;
     if (!window.location.hash || (document.activeElement && document.activeElement !== document.body)) return;
@@ -28,6 +43,15 @@ export function useSecurityEntry(ready: boolean) {
     target.focus({ preventScroll: true });
     target.scrollIntoView?.({ block: 'start' });
   }, [ready]);
+}
+
+export function SecurityCheckupReturn() {
+  return (
+    <a href="#checkup" className="auth-checkup-return">
+      <ArrowUp aria-hidden="true" size={16} />
+      {m.auth_security_checkup()}
+    </a>
+  );
 }
 
 function passkeySummary(inventory: SecurityPageEnvelope['passkeys']) {
@@ -48,6 +72,7 @@ export function SecurityCheckup({
   reviewing,
   email,
   password,
+  protection,
   authenticator,
   passkeys,
 }: {
@@ -55,6 +80,7 @@ export function SecurityCheckup({
   reviewing: boolean;
   email: boolean;
   password: boolean;
+  protection: boolean;
   authenticator: boolean;
   passkeys: boolean;
 }) {
@@ -67,8 +93,10 @@ export function SecurityCheckup({
           {m.auth_security_rezics_account()}
         </a>
       </div>
-      <nav aria-labelledby="security-checkup-heading" className="grid gap-x-5 rounded-xl border px-2 sm:grid-cols-2">
-        <AccountTaskLink href="#account-protection" icon={ShieldCheck} title={m.auth_device_settings()} />
+      <nav aria-labelledby="security-checkup-heading" className="grid gap-x-5 sm:grid-cols-2">
+        {protection ? (
+          <AccountTaskLink href="#account-protection" icon={ShieldCheck} title={m.auth_device_settings()} />
+        ) : null}
         <AccountTaskLink href="/activity" icon={History} title={activityMessages().heading} />
         <AccountTaskLink
           href="#devices"

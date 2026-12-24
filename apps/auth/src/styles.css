@@ -214,7 +214,7 @@ body {
 }
 
 .auth-card:has(.auth-security-page) {
-  width: min(100%, 64rem);
+  width: min(100%, 68rem);
 }
 
 .auth-security-page {
@@ -295,32 +295,71 @@ body {
   scroll-margin-block-start: 1rem;
 }
 
-.auth-security-page #checkup nav > a + a {
-  border-block-start-color: var(--border);
-  border-radius: 0;
+.auth-security-layout,
+.auth-security-tasks {
+  display: grid;
+  align-content: start;
+  gap: 2rem;
 }
 
-@media (min-width: 40rem) {
-  .auth-security-page #checkup nav > a:nth-child(2) {
-    border-block-start-color: transparent;
-  }
+.auth-security-page #checkup nav {
+  margin-inline: -0.625rem;
 }
 
-.auth-security-page section[id]:not(#checkup) {
-  margin-block-start: 0;
-  padding-block-start: 1.5rem;
+.auth-checkup-return {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-bottom: -2rem;
+  background: var(--background);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.auth-security-page section[id]:not(:where(#checkup)) {
+  padding-block-start: 1.75rem;
   border-block-start: 1px solid var(--border);
 }
 
-@media (min-width: 56rem) {
-  .auth-security-page section[id]:not(#checkup) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-    column-gap: 2rem;
+@media (min-width: 60rem) {
+  .auth-security-layout:has(> #checkup) {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.25fr);
+    gap: clamp(2rem, 5vw, 4rem);
     align-items: start;
   }
 
-  .auth-security-page section[id]:not(#checkup) > :not(:first-child) {
-    grid-column: 2;
+  .auth-security-page #checkup {
+    align-self: start;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    padding: 0.25rem;
+    margin: -0.25rem;
+  }
+
+  .auth-security-page #checkup nav {
+    grid-template-columns: 1fr;
+    margin-inline: 0;
+  }
+
+  .auth-checkup-return {
+    display: none;
+  }
+
+  .auth-security-page .auth-security-tasks > section[id]:first-of-type {
+    border-block-start: 0;
+    padding-block-start: 0.4375rem;
+  }
+}
+
+@media (width < 60rem) {
+  .auth-security-tasks :is(section[id], :focus) {
+    scroll-margin-block-start: 3.5rem;
   }
 }
 
@@ -329,7 +368,7 @@ body {
   outline-offset: 4px;
 }
 
-.auth-security-page section .auth-login-form {
+.auth-security-page .auth-login-form {
   margin-top: 0;
 }
 

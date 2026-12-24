@@ -74,22 +74,25 @@ export function AccountHomeView({
                 <code dir="ltr">{state.accountId}</code>
               </details>
               {state.unreviewed === true ? (
-                <AuthNotice role="alert" className="gap-2 border border-primary/30 bg-primary/5">
-                  <p className="flex items-start gap-2 font-medium">
-                    <Bell size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                    {activity.unreviewed}
-                  </p>
-                  <a href="/activity" className={authFocusClass + ' w-fit underline underline-offset-4'}>
-                    {activity.reviewActivity}
+                <AuthNotice role="alert" className="mb-2 border border-primary/30 bg-primary/5 p-0">
+                  <a
+                    href="/activity"
+                    className={authFocusClass + ' grid min-h-11 gap-2 rounded-lg px-3 py-3 hover:bg-muted'}
+                  >
+                    <span className="flex items-start gap-2 font-medium">
+                      <Bell size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      {activity.unreviewed}
+                    </span>
+                    <span className="underline underline-offset-4">{activity.reviewActivity}</span>
                   </a>
                 </AuthNotice>
               ) : null}
               {state.governor ? (
-                <a className={authLinkClass('outline', 'w-full')} href="/admin">
+                <a className={authLinkClass('outline')} href="/admin">
                   {m.auth_admin_heading()}
                 </a>
               ) : null}
-              <a className={authLinkClass('outline', 'w-full')} href="/login">
+              <a className={authLinkClass('outline')} href="/login">
                 {m.auth_login_switch_account()}
               </a>
             </>

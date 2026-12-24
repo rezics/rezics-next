@@ -1,29 +1,21 @@
 .auth-card:has(.auth-account-home) {
-  width: min(100%, 72rem);
-}
-
-.auth-card:has(.auth-account-home) h1 {
-  margin-bottom: 1.5rem;
+  width: min(100%, 68rem);
 }
 
 .auth-account-home,
 .auth-home-guide {
   display: grid;
-  gap: 1.5rem;
   min-width: 0;
+  gap: 1.75rem;
   text-align: start;
   overflow-wrap: anywhere;
 }
 
 .auth-account-home .auth-account-identity {
-  justify-items: start;
-  min-width: 0;
   margin: 0;
-  gap: 0.625rem;
   align-content: start;
-  padding: 1.25rem;
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  justify-items: start;
+  gap: 0.5rem;
 }
 
 .auth-account-home-status {
@@ -42,47 +34,54 @@
   overflow-wrap: anywhere;
 }
 
-.auth-home-guide-group {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
+.auth-home-guide-group,
+.auth-home-review {
+  display: grid;
+  align-content: start;
+  align-self: start;
+}
+
+.auth-home-review {
+  grid-column: 1 / -1;
+  padding: 0.5rem;
   border-radius: var(--radius-xl);
-  background: var(--card);
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.auth-home-review > a [data-slot='item-title'] {
+  font-weight: 600;
+  font-size: 1rem;
 }
 
 .auth-home-guide-group > h2 {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  margin: 0;
-  padding: 1.125rem;
+  margin: 0 0 0.5rem;
   font-size: 1.125rem;
   line-height: 1.35;
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: -0.02em;
 }
 
-.auth-home-guide-group svg {
+.auth-home-guide svg {
   flex-shrink: 0;
 }
 
 .auth-home-guide-group > a {
-  padding: 0.875rem 1.125rem;
-  border-radius: 0;
-  border-block-start-color: var(--border);
+  padding-block: 0.5rem;
+  margin-inline: -0.625rem;
 }
 
-.auth-home-guide-group > a:last-child {
-  border-end-start-radius: var(--radius-xl);
-  border-end-end-radius: var(--radius-xl);
+.auth-home-guide-group > a [data-slot='item-title'] {
+  font-size: 0.9375rem;
 }
 
 .auth-home-guide > a {
   grid-column: 1 / -1;
-  padding: 1rem 1.125rem;
-  border-color: var(--border);
-  border-radius: var(--radius-xl);
+  padding: 1.25rem 0;
+  border-block-start-color: var(--border);
+  border-radius: 0;
 }
 
 .auth-home-entries {
@@ -92,8 +91,6 @@
 }
 
 .auth-home-preparation {
-  padding-inline: 1.125rem;
-  border-block-start: 1px solid var(--border);
   font-size: 0.875rem;
 }
 
@@ -153,30 +150,31 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 40rem) and (max-width: 59.999rem) {
-  .auth-home-entries {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 40rem) {
+@media (min-width: 42rem) {
   .auth-home-guide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 3rem;
   }
 
-  .auth-home-guide-group > a {
-    flex-grow: 1;
-  }
-
-  .auth-home-guide-group:has(+ nav .auth-home-preparation[open]) {
-    align-self: start;
+  .auth-home-review {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 1rem;
+    align-items: start;
   }
 }
 
-@media (min-width: 60rem) {
+@media (min-width: 62rem) {
   .auth-account-home {
-    grid-template-columns: 18rem minmax(0, 1fr);
-    gap: 2rem;
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.75fr);
+    gap: 3rem;
     align-items: start;
+  }
+
+  .auth-account-home .auth-account-identity {
+    padding-block-start: 1rem;
+  }
+
+  .auth-account-home .auth-account-identity > a {
+    margin-block-start: 0.5rem;
   }
 }
