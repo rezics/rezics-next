@@ -3,6 +3,8 @@ import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { ChevronRight, KeyRound, Laptop, Mail } from 'lucide-react';
+import { AccountTaskLink } from '../account-task-link';
 import { AuthNotice, AuthTask, AuthTaskSection, AuthHelp } from '../auth-task-view';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import {
@@ -127,7 +129,7 @@ function useRecoveryFocus() {
 }
 
 export const Route = createFileRoute('/recovery')({
-  head: () => ({ meta: [{ title: `${m.auth_recovery_heading()} · REZICS` }] }),
+  head: () => ({ meta: [{ title: `${m.auth_kit_recovery()} · REZICS` }] }),
   component: RecoveryPage,
 });
 
@@ -136,7 +138,7 @@ function RecoveryPage() {
   return journey ? (
     <RecoveryForm key={journey.key} attempt={journey.attempt} />
   ) : (
-    <AuthPage heading={m.auth_recovery_heading()} />
+    <AuthPage heading={m.auth_kit_recovery()} />
   );
 }
 
@@ -145,6 +147,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const signInNavigation = useContext(RecoverySignInNavigation);
   const [hasFragment, setHasFragment] = useState<boolean | null>(null);
   const [continuation, setContinuation] = useState<RecoveryContinuation>();
+  const signInHref = recoverySignInHref(continuation, signInNavigation.websiteOrigin);
   const [fresh, setFresh] = useState(false);
   const historical = !hasFragment && hasRecoveryHistory(attempt.returned);
   const advice = useRecoveryPage(
@@ -159,6 +162,23 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const [credentials, setCredentials] = useState<{ accountId: string; token: string } | null>(null);
   const [email, setEmail] = useState('');
   const [recoverPasskey, setRecoverPasskey] = useState(false);
+  const keyWork = useRef(false);
+  const noteKeyWork = useCallback((active: boolean) => {
+    keyWork.current = active;
+  }, []);
+  const keyHeading = useRef<HTMLHeadingElement>(null);
+  const keyButton = useRef<HTMLButtonElement>(null);
+  const changingMethod = useRef(false);
+  function chooseKey(useKey: boolean) {
+    changingMethod.current = true;
+    setRecoverPasskey(useKey);
+  }
+  useLayoutEffect(() => {
+    if (recoverPasskey && page && !page.methods.passkey) setRecoverPasskey(false);
+    if (!changingMethod.current) return;
+    changingMethod.current = false;
+    (recoverPasskey ? keyHeading.current : keyButton.current)?.focus();
+  }, [page, recoverPasskey]);
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
@@ -180,7 +200,9 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const alert = useRef<HTMLDivElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const shouldWarn = useCallback(
-    () => !retiring.current && (unsent.current || unresolved.current || unresolvedRecoveryHistory(attempt.returned)),
+    () =>
+      !retiring.current &&
+      (keyWork.current || unsent.current || unresolved.current || unresolvedRecoveryHistory(attempt.returned)),
     [attempt],
   );
   const retryAdvice = (event: RecoveryControlEvent) => {
@@ -203,6 +225,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
       input.defaultValue = '';
     }
     attempt.retire();
+    setRecoverPasskey(false);
     unsent.current = false;
     unresolved.current = false;
     submission.current = null;
@@ -235,6 +258,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     focusIntent.settle((destination) => {
       if (destination === 'return') return document.getElementById('recovery-return-heading');
       if (!page) return readStatus.current;
+      if (recoverPasskey) return keyHeading.current;
       if (hasFragment && !credentials) return alert.current;
       return emailInput.current ?? document.getElementById(passwordId);
     });
@@ -400,7 +424,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
       } catch {
         // The optional notice must not prevent navigation after native completion.
       }
-      signInNavigation.assign(recoverySignInHref(continuation, signInNavigation.websiteOrigin));
+      signInNavigation.assign(signInHref);
       return;
     }
     // A later refusal cannot resolve an earlier unknown effect. Keep the exact
@@ -416,7 +440,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     }
   }
 
-  if (hasFragment === null) return <AuthPage heading={m.auth_recovery_heading()} />;
+  if (hasFragment === null) return <AuthPage heading={m.auth_kit_recovery()} />;
 
   const readAdvice = (
     <>
@@ -434,6 +458,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     return (
       <AuthPage heading={m.auth_recovery_heading()}>
         <RecoveryReturnView
+          signInHref={signInHref}
           summary={attempt.returned}
           status={advice.state.kind}
           retry={retryAdvice}
@@ -473,19 +498,45 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
         >
           {m.auth_recovery_new_link()}
         </a>
-        <a href="/login">{m.auth_login_heading()}</a>
+        <a href={signInHref}>{m.auth_login_heading()}</a>
       </AuthPage>
     );
   }
 
+  if (recoverPasskey && !hasFragment && (!page || page.methods.passkey)) {
+    // A trip to the inbox refreshes advice. Keep the proof in this mounted
+    // attempt, unavailable until the new read succeeds.
+    return (
+      <AuthPage heading={m.auth_kit_key()} headingRef={keyHeading} headingTabIndex={-1}>
+        <AuthTask>
+          <div ref={readStatus} tabIndex={-1} className="empty:hidden">
+            {readAdvice}
+          </div>
+          <fieldset hidden={!page} disabled={!page}>
+            <PasskeyBootstrap login={signInHref} cancel={() => chooseKey(false)} onWorkChange={noteKeyWork} />
+          </fieldset>
+          {advice.state.kind === 'unavailable' && (
+            <AuthHelp>
+              <a href={signInHref}>{m.auth_login_heading()}</a>
+            </AuthHelp>
+          )}
+        </AuthTask>
+        <RecoveryDeparture
+          shouldWarn={shouldWarn}
+          leave={clearSecrets}
+          focus={() => (page ? keyHeading.current : readStatus.current)?.focus()}
+        />
+      </AuthPage>
+    );
+  }
   if (!page) {
     return (
-      <AuthPage heading={m.auth_recovery_heading()}>
+      <AuthPage heading={hasFragment ? m.auth_recovery_heading() : m.auth_kit_recovery()}>
         <div ref={readStatus} tabIndex={-1}>
           {readAdvice}
         </div>
         {hasRecoveryHistory(attempt.returned) ? <RecoveryHistory summary={attempt.returned} /> : null}
-        <a href="/login">{m.auth_login_heading()}</a>
+        <a href={signInHref}>{m.auth_login_heading()}</a>
         <RecoveryDeparture shouldWarn={shouldWarn} leave={clearSecrets} focus={() => readStatus.current?.focus()} />
       </AuthPage>
     );
@@ -568,7 +619,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
             </Button>
           </form>
           <AuthHelp>
-            <a href="/login">{m.auth_login_heading()}</a>
+            <a href={signInHref}>{m.auth_login_heading()}</a>
           </AuthHelp>
         </AuthTask>
         <RecoveryDeparture
@@ -580,33 +631,48 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
     );
   }
 
-  if (recoverPasskey)
-    return (
-      <AuthPage heading={m.auth_kit_recovery()}>
-        <PasskeyBootstrap
-          login={recoverySignInHref(continuation, signInNavigation.websiteOrigin)}
-          cancel={() => setRecoverPasskey(false)}
-        />
-      </AuthPage>
-    );
   return (
     <AuthPage heading={m.auth_kit_recovery()}>
       {readAdvice}
       <AuthTask>
-        <AuthTaskSection>
-          <p>{m.auth_kit_prefer()}</p>
-          <Button
-            variant="outline"
-            size="lg"
-            className="sm:justify-self-start"
-            disabled={pending || unknown}
-            onClick={() => setRecoverPasskey(true)}
-          >
-            {m.auth_kit_recover()}
-          </Button>
-        </AuthTaskSection>
+        <div className="grid gap-1">
+          <AccountTaskLink
+            href={signInHref}
+            title={m.auth_login_heading()}
+            description={m.auth_kit_prefer()}
+            icon={Laptop}
+          />
+          {page.methods.passkey && (
+            <Button
+              ref={keyButton}
+              variant="ghost"
+              className="h-auto w-full justify-start rounded-lg border border-transparent px-2.5 py-2.5 text-start [&>span]:w-full"
+              disabled={pending || unknown}
+              onClick={() => chooseKey(true)}
+              aria-label={m.auth_kit_recover()}
+              aria-describedby="recovery-key-hint"
+            >
+              <span className="flex min-w-0 items-start gap-3">
+                <KeyRound aria-hidden="true" className="mt-0.5 size-[18px] text-muted-foreground" />
+                <span className="grid min-w-0 flex-1 gap-1 leading-snug">
+                  {m.auth_kit_recover()}
+                  <span
+                    id="recovery-key-hint"
+                    className="font-normal leading-relaxed text-balance text-muted-foreground"
+                  >
+                    {m.auth_kit_when_lost()}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-4 self-center text-muted-foreground" />
+              </span>
+            </Button>
+          )}
+        </div>
         <AuthTaskSection className="border-t pt-4">
-          <h2>{m.auth_recovery_heading()}</h2>
+          <div className="grid gap-1">
+            <h2>{m.auth_recovery_heading()}</h2>
+            <p className="text-sm text-muted-foreground">{m.auth_recovery_standard()}</p>
+          </div>
           {historical ? <RecoveryHistory summary={attempt.returned} /> : null}
           <form
             ref={form}
@@ -668,15 +734,13 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
                   disabled={pending || !page.actions.start || !page.methods.email}
                   aria-busy={pending}
                 >
+                  <Mail aria-hidden="true" />
                   {confirmResend ? m.auth_recovery_resend_submit() : m.auth_recovery_start_submit()}
                 </Button>
               </>
             )}
           </form>
         </AuthTaskSection>
-        <AuthHelp>
-          <a href="/login">{m.auth_login_heading()}</a>
-        </AuthHelp>
       </AuthTask>
       <RecoveryDeparture shouldWarn={shouldWarn} leave={clearSecrets} focus={() => emailInput.current?.focus()} />
     </AuthPage>

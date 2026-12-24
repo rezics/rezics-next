@@ -1,9 +1,9 @@
 import { ReviewDevice } from '../device-sign-in';
-import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import { AuthButton as Button } from '../button';
 import { KeyRound } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
@@ -45,7 +45,7 @@ import {
 import { LoginAccountChoiceView } from '../login-account-choice-view';
 import { selectAccountOperationStepUp } from '../account-operation-step-up';
 import { selectOrganizationDeleteStepUp } from '../organization-delete-step-up';
-import { recoveryEntryHref } from '../recovery-navigation';
+import { RecoveryLink, useEntryNavigation } from '../recovery-link';
 
 const emailId = 'login-email';
 const passwordId = 'login-password';
@@ -159,7 +159,7 @@ function LoginDeparture({
 }
 
 function LoginForm({ query, attempt, restored }: { query: string; attempt: LoginAttempt; restored: boolean }) {
-  const { history } = useRouter();
+  const navigate = useEntryNavigation();
   const released = useRef(false);
   const unfinished = useRef(false);
   const [email, setEmail] = useState('');
@@ -228,21 +228,6 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   function complete(target: string) {
     leave();
     window.location.assign(target);
-  }
-
-  function navigate(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    // Push the original href so repeated, empty and signed query parameters keep their exact encoding.
-    history.push(event.currentTarget.getAttribute('href')!);
   }
 
   useLayoutEffect(() => {
@@ -579,15 +564,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     if (completion.finish()) finishPasswordOrFactor(result);
   }
 
-  const recoveryLink = (
-    <a
-      href={recoveryEntryHref(query, import.meta.env.PUBLIC_ORIGIN)}
-      onClick={navigate}
-      className="inline-flex min-h-11 w-fit items-center text-sm underline underline-offset-4"
-    >
-      {m.auth_login_recovery()}
-    </a>
-  );
+  const recoveryLink = <RecoveryLink query={query} />;
   return (
     <>
       <LoginDeparture

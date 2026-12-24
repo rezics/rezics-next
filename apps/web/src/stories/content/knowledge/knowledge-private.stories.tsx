@@ -1,3 +1,4 @@
+import { targetSize } from './knowledge-target';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
@@ -197,14 +198,6 @@ async function revealExact(canvasElement: HTMLElement, value: string) {
 async function tabTo(element: HTMLElement) {
   for (let step = 0; step < 40 && document.activeElement !== element; step++) await userEvent.tab();
   await expect(element).toHaveFocus();
-}
-
-function targetSize(element: HTMLElement) {
-  const box = element.getBoundingClientRect();
-  expect(box.width).toBeGreaterThanOrEqual(44);
-  expect(box.height).toBeGreaterThanOrEqual(44);
-  expect(getComputedStyle(element).whiteSpace).toBe('normal');
-  expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
 }
 
 export const SignedOutEntry: Story = {

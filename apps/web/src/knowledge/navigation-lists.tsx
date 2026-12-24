@@ -1,4 +1,4 @@
-import { ResourceDetails } from '../resource-details';
+import { NotebookInformation, notebookChoices } from './notebook-identity';
 import { knowledgeControl } from './workspace';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -115,18 +115,30 @@ export function KnowledgeOwnedNotebookList({
       ) : null}
       {opened ? (
         <ul className="min-w-0 space-y-3">
-          {page.notebooks.map((row) => {
+          {notebookChoices(page.notebooks, locale).map(({ row, date, reference }) => {
             const selected = selectedId === row.notebookId;
             return (
               <li
                 key={row.notebookId}
                 className="flex min-w-0 flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-start sm:justify-between"
               >
-                <div className="min-w-0 space-y-1">
-                  <p className="min-w-0 break-words font-medium">{row.title}</p>
-                  <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
-                    <p className="text-sm [overflow-wrap:anywhere]">{row.notebookId}</p>
-                  </ResourceDetails>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <p className="min-w-0 wrap-anywhere font-medium" dir="auto">
+                      {row.title}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {m.knowledge_organization_notebook_created({}, options)} ·{' '}
+                      <time dateTime={row.createdAt}>{date}</time>
+                      {reference ? (
+                        <>
+                          {' '}
+                          · <bdi>{reference}</bdi>
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <NotebookInformation notebookId={row.notebookId} locale={locale} />
                 </div>
                 <Button
                   type="button"
@@ -145,12 +157,7 @@ export function KnowledgeOwnedNotebookList({
           })}
         </ul>
       ) : null}
-      <Continuation
-        locale={locale}
-        next={failed ? null : page?.next ?? null}
-        busy={busy}
-        onMore={onMore}
-      />
+      <Continuation locale={locale} next={failed ? null : (page?.next ?? null)} busy={busy} onMore={onMore} />
     </section>
   );
 }
@@ -243,12 +250,7 @@ export function KnowledgeOutlineList({
         </ul>
       ) : null}
       <div className="flex min-w-0 flex-wrap gap-3">
-        <Continuation
-          locale={locale}
-          next={failed ? null : page?.next ?? null}
-          busy={busy}
-          onMore={onMore}
-        />
+        <Continuation locale={locale} next={failed ? null : (page?.next ?? null)} busy={busy} onMore={onMore} />
         {opened ? (
           <Button type="button" className={controlClass} disabled={busy} onClick={onPlaceHere}>
             {m.knowledge_private_place_here({}, options)}
