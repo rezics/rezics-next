@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { Website } from './website';
 
 const meta = {
@@ -54,7 +54,7 @@ export const SteamEditions: Story = {
 export const PublicDiscussion: Story = {
   args: { visit: 'discussion' },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByText(/^Open linked Subject/));
+    await userEvent.click(canvas.getByText(/^Linked Subject/));
     await userEvent.click(canvas.getByText('Discuss this Subject'));
     await userEvent.click(canvas.getByRole('button', { name: 'Read public discussions' }));
     const passage = await canvas.findByRole('button', { name: 'Find quoted passage' });
@@ -91,7 +91,32 @@ export const ChangedPassage: Story = {
 export const MissingSelection: Story = {
   args: { visit: 'missing' },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Preview clip' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Selected passage / }));
     await canvas.findByText('Select a passage in the page body first.');
+  },
+};
+
+// Both the game and the geography Subject are named Tides.
+export const LinkAndReopen: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Selected passage / }));
+    await userEvent.click(await canvas.findByText('Link a Subject'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Look up' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Link Tides · Game/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save on device' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Saved clips' }));
+    const search = await canvas.findByRole('searchbox', { name: 'Search saved clips' });
+    await userEvent.type(search, 'Breakwater Studio');
+    await waitFor(() =>
+      expect(canvas.queryByRole('button', { name: /Two ports.*Coastal geography/ })).not.toBeInTheDocument(),
+    );
+    const entry = await canvas.findByRole('button', { name: /Two ports.*Breakwater Studio/ });
+    await waitFor(() => expect(entry).toBeEnabled());
+    await userEvent.click(entry);
+    await userEvent.click(await canvas.findByText('Linked Subject'));
+    await expect(canvas.getByRole('link', { name: 'Open Subject' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/subjects\/019ab702-a446-7000-8000-d0c14ec93c61$/),
+    );
   },
 };

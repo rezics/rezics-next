@@ -1,6 +1,7 @@
 import { Discussions } from '../discussions';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowUpRight, Search } from 'lucide-react';
 import type { SavedClip } from './saved';
@@ -52,14 +53,13 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
   const subject = origin + '/en/subjects/' + id;
   return (
     <section className="stack">
-      <div className="row">
-        <Open href={subject}>Subject</Open>
-        <Open href={subject + '?slot=save'}>Save to Library</Open>
-        <Open href={origin + '/en/library/entries/' + id}>Library entry</Open>
+      <div className="clip-destinations">
+        <Open href={subject}>Open Subject</Open>
         <Open href={origin + '/en/knowledge/new?subjectId=' + id}>New Knowledge note</Open>
+        <Open href={subject + '?slot=save'}>Add to Library</Open>
+        <Open href={origin + '/en/library/entries/' + id}>Open Library entry</Open>
       </div>
-      <details>
-        <summary>Discuss this Subject</summary>
+      <NativeDisclosure label="Discuss this Subject">
         <div className="stack">
           <label className="field">
             Realm link or ID
@@ -86,9 +86,11 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
             <Discussions key={id + place} web={origin} subject={id} place={place} clip={clip} />
           )}
         </div>
-      </details>
+      </NativeDisclosure>
       <p className="clip-subtle">
-        Only the IDs go into these links. Copy the citation or Markdown and paste it in the editor to include it.
+        {clip
+          ? 'These links open REZICS without your clip. Paste a citation or Markdown to include it.'
+          : 'These links open REZICS in a new tab.'}
       </p>
     </section>
   );
@@ -97,23 +99,42 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
 export function Subjects({
   webOrigin,
   clip,
+  pendingLink,
   setId,
 }: {
   webOrigin: string;
   clip?: SavedClip;
-  setId?: (id: string) => void;
+  pendingLink?: boolean;
+  setId?: (id: string, hint?: string) => void;
 }) {
   const { readPage, search } = useCapture();
   const [query, setQuery] = useState<string>();
   const [input, setInput] = useState(() => (clip ? (resource(clip.url, webOrigin, 'subjects') ?? '') : ''));
-  const [selected, select] = useState('');
+  const [selected, select] = useState<{ id: string; hint?: string }>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   const [matches, setMatches] = useState<Candidate[]>([]);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
-  const chosen = clip?.subjectId ?? selected;
-  const assign = setId ?? select;
+  const chosen = clip?.subjectId ?? selected?.id ?? '';
+  const hint = clip?.subjectHint ?? selected?.hint;
+  const previous = useRef(chosen);
+  useLayoutEffect(() => {
+    if (previous.current === chosen) return;
+    previous.current = chosen;
+    const next = chosen ? heading.current : searchBox.current;
+    next?.focus();
+    next?.scrollIntoView({ block: 'center' });
+  }, [chosen]);
+
+  function assign(id: string, hint?: string) {
+    pending.current?.abort();
+    setBusy(false);
+    if (setId) setId(id, hint);
+    else select({ id, hint });
+  }
   const [page, setPage] = useState<Clipping>();
   const source = clip ?? page;
   const text = query ?? (source && searchTerm(new URL(source.url))) ?? source?.title ?? '';
@@ -129,16 +150,21 @@ export function Subjects({
   }
 
   async function readCurrentPage() {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     setBusy(true);
     setNotice('');
     try {
       const reading = await readPage({ kind: 'citation' });
+      if (controller.signal.aborted) return;
       setPage(reading);
       changeQuery(searchTerm(new URL(reading.url)) ?? reading.identifiers[0]?.value ?? reading.title);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not read this page.');
-    } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) {
+        setBusy(false);
+        setNotice(error instanceof Error ? error.message : 'Could not read this page.');
+      }
     }
   }
 
@@ -164,16 +190,25 @@ export function Subjects({
     }
   }
 
+  function description(item: Candidate) {
+    const ambiguous = matches.some(
+      (other) => other.id !== item.id && other.label === item.label && other.details === item.details,
+    );
+    return [item.details, (!item.details || ambiguous) && item.id].filter(Boolean).join(' · ');
+  }
+
   if (uuid.test(chosen))
     return (
       <section className="stack">
         <div className="row justify-between">
-          <h3>Linked Subject</h3>
+          <h3 className="min-w-0 flex-1" ref={heading} tabIndex={-1} dir="auto">
+            {hint || chosen}
+          </h3>
           <Button variant="ghost" size="sm" onClick={() => assign('')}>
-            Unlink
+            {clip ? 'Unlink' : 'Change'}
           </Button>
         </div>
-        <p className="clip-subtle">{matches.find((item) => item.id === chosen)?.label ?? chosen}</p>
+        {pendingLink && <p className="clip-subtle">Save the clip to keep this link on your device.</p>}
         <Destinations origin={webOrigin} id={chosen} clip={clip} />
       </section>
     );
@@ -222,6 +257,7 @@ export function Subjects({
           Subject search
           <Input
             type="search"
+            ref={searchBox}
             value={text}
             maxLength={512}
             placeholder="Name or identifier"
@@ -231,7 +267,7 @@ export function Subjects({
         <p className="clip-subtle">
           {term && !valid
             ? 'Shorten the query to 64 characters for suggestions.'
-            : 'Only the query above goes to your chosen search service.'}
+            : 'Look up sends only this search to REZICS.'}
         </p>
         <div className="row">
           <Button type="submit" size="sm" disabled={!valid || busy}>
@@ -246,28 +282,30 @@ export function Subjects({
           )}
         </div>
       </form>
-      {term && <Related key={term} term={term} />}
       {notice && <p role="status">{notice}</p>}
       {!!matches.length && (
         <div className="stack">
-          <p className="clip-subtle">
-            Suggestions can include other editions or works. Open a Subject to verify it before linking.
-          </p>
+          <p className="clip-subtle">Open a title to verify the work and edition.</p>
           {matches.map((item) => (
             <div className="clip-choice" key={item.id}>
               <a href={webOrigin + '/en/subjects/' + item.id} target="_blank" rel="noreferrer noopener">
                 <strong>{item.label}</strong>
-                <span>{item.details || 'Open Subject'} ↗</span>
+                <span>{description(item)} ↗</span>
               </a>
-              <Button size="sm" variant="outline" onClick={() => assign(item.id)}>
-                Link
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={(clip ? 'Link ' : 'Choose ') + item.label + ' · ' + description(item)}
+                onClick={() => assign(item.id, item.label + ' · ' + description(item))}
+              >
+                {clip ? 'Link' : 'Choose'}
               </Button>
             </div>
           ))}
         </div>
       )}
-      <details>
-        <summary>Use a Subject link or ID</summary>
+      {term && <Related key={term} term={term} />}
+      <NativeDisclosure label="Use a Subject link or ID">
         <div className="stack">
           <Input
             aria-label="Subject link or ID"
@@ -280,14 +318,14 @@ export function Subjects({
             <div className="row">
               <Open href={webOrigin + '/en/subjects/' + pasted}>Verify</Open>
               <Button size="sm" onClick={() => assign(pasted)}>
-                Link Subject
+                {clip ? 'Link Subject' : 'Choose Subject'}
               </Button>
             </div>
           ) : (
             input && <p role="status">Check the Subject address or ID.</p>
           )}
         </div>
-      </details>
+      </NativeDisclosure>
     </section>
   );
 }
