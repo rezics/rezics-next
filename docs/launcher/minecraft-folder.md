@@ -64,6 +64,6 @@ path, 4 MiB per metadata, settings, world JSON or level file, 512 MiB per other 
 and copied. Once publication begins the final move determines the result.
 
 [Core fixtures](../../packages/launcher-core/test/minecraft-folder.test.ts) and
-[desktop interaction tests](../../apps/launcher/src/plugins/minecraft-folder.test.tsx) use synthetic folders,
+[desktop interaction tests](../../apps/launcher/src/plugins/minecraft/folder.test.tsx) use synthetic folders,
 metadata and file contents. They check review, isolation, cancellation, replay and failure recovery.
 Real game compatibility and world entry remain part of [Minecraft verification](minecraft-evidence.md).

@@ -35,7 +35,7 @@ reorders the Overview controls and adds a reminder to Packs.
 
 Run `extension-context` with `{"instanceId":"<local ID>"}` to inspect `surfaceSlots`,
 `surfaceWidgets` and active `surfaces`. Use `{}` for Downloads and REZICS online. An installed panel becomes
-available only when its game and slot are available. Game slots are `overview`, `mods`, `packs`,
+available only when its game and slot are available. Game slots are `overview`, `version`, `mods`, `packs`,
 `content`, `models`, `journal`, `catalog`, `presets`, `settings`, `saves` and `logs`. Supply `game` for each of these. Both global slots, `downloads` and `online`,
 reject `game`. The launcher reserves Play, stop, permission reviews and recovery navigation.
 
@@ -67,6 +67,7 @@ Use 1 to 12 blocks in display order. Repeat text freely. Use each other control 
 | `minecraft.installation`    | `overview` | Minecraft Java preparation, verification, cancellation and retry                 |
 | `minecraft.accounts`        | `overview` | Minecraft Java account controls                                                  |
 | `minecraft.mod-files`       | `mods`     | Minecraft Java mod folder and manual files, with the loader requirement enforced |
+| `visual-novel.progress` | `overview` | Saved status, route counts, rating and a link to the edition journal. No notes or route names. |
 | `visual-novel.installation` | `overview` | Detected visual novel metadata and save locations                                |
 | `saves.history`             | `saves`    | Up to five recent local backups, read only                                       |
 

@@ -17,7 +17,6 @@ import { Contributions, WorkbenchCommand, useContributions, type ContributionsAp
 
 type Section = { id: string; label: string; content: ReactNode };
 type GameHost = WidgetHost & {
-  selectPanel: (panel: string, focusId: string) => void;
   focusId?: string | undefined;
 };
 type SurfaceProps = {

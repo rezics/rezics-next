@@ -79,6 +79,7 @@ its unpublished copy or import so the operation can be retried. Linux reuses the
 operation as world import.
 [Minecraft instance commands](../../apps/launcher/README.md#minecraft-instance-management-without-a-window)
 
+Open **Version** on the instance to change the release or loader. Mod compatibility links and interrupted upgrades open this page even when a custom view replaces it.
 A version change prepares and verifies the exact requested selection before publication. Failed or cancelled
 work leaves the previous instance available. Applying the selection to the same instance requires an instance
 without installed mods, a modpack or unmanaged mod files. The version picker checks the instance when the

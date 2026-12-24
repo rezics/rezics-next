@@ -36,7 +36,7 @@ import {
   bundledInstancePresentation,
   bundledLibraryPanels,
 } from '../plugins/builtin-plugins';
-import { MinecraftPreparationActivity, useMinecraftPreparations } from '../plugins/minecraft-preparation';
+import { MinecraftPreparationActivity, useMinecraftPreparations } from '../plugins/minecraft/preparation';
 import { Failure, Pending, useAction } from './actions';
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
@@ -196,7 +196,7 @@ function Launcher({ account }: { account: ReactNode }) {
   function openPreparation(instance: Instance, mode: MinecraftPreparationMode) {
     const navigation =
       mode === 'upgrade'
-        ? { panel: 'settings', focusId: 'minecraft-version-change-heading' }
+        ? { panel: 'version', focusId: 'minecraft-version-change-heading' }
         : { panel: 'overview', focusId: 'minecraft-preparation-heading' };
     setView({ type: 'game', instance, navigation });
   }
@@ -651,6 +651,7 @@ function Game({
     }
   }, [launchFinishedAt, preparation, resolveLaunchIssue]);
   const panelProps = {
+    journals: library.index.journals,
     api,
     instance,
     instances: library.index.all,

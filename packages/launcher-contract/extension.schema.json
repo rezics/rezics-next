@@ -457,6 +457,7 @@
         "slot": {
           "enum": [
             "overview",
+            "version",
             "mods",
             "models",
             "packs",
@@ -582,6 +583,7 @@
             "slot": {
               "enum": [
                 "overview",
+                "version",
                 "mods",
                 "models",
                 "packs",
@@ -633,6 +635,7 @@
                 "minecraft.installation",
                 "minecraft.accounts",
                 "minecraft.mod-files",
+                "visual-novel.progress",
                 "visual-novel.installation",
                 "saves.history"
               ],
