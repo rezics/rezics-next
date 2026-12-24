@@ -1,18 +1,16 @@
 import type { Meta } from '@storybook/react-vite';
 import { VaultPreview, openItem, type Story } from './preview';
 
-export default { title: 'Sync', component: VaultPreview } satisfies Meta<typeof VaultPreview>;
+export default { title: 'Devices/Sync', id: 'sync', component: VaultPreview } satisfies Meta<typeof VaultPreview>;
 
-export const PairedDevices: Story = { args: { page: 'settings' } };
-export const OfflineEdits: Story = { args: { scenario: 'offline' } };
-export const FirstDownload: Story = { args: { scenario: 'downloading' } };
-export const InterruptedDownload: Story = { args: { scenario: 'interrupted' } };
+export const PairedDevices: Story = { name: 'Paired devices', args: { page: 'settings' } };
+export const OfflineEdits: Story = { name: 'Offline edits', args: { scenario: 'offline' } };
+export const FirstDownload: Story = { name: 'First download', args: { scenario: 'downloading' } };
+export const InterruptedDownload: Story = { name: 'Interrupted download', args: { scenario: 'interrupted' } };
 export const TwoConflictingEdits: Story = {
+  name: 'Two conflicting edits',
   args: { scenario: 'conflict', page: 'conflicts' },
   play: openItem(/^Studio mail/),
 };
-export const PasswordReview: Story = { args: { scenario: 'password' } };
-export const RevokedDevice: Story = { args: { scenario: 'revoked', page: 'settings' } };
-export const AutomaticBackups: Story = { args: { page: 'settings', backups: 'scheduled' } };
-export const LostFolderAccess: Story = { args: { page: 'settings', backups: 'permission' } };
-export const ManualBackupOnly: Story = { args: { page: 'settings', backups: 'unavailable' } };
+export const PasswordReview: Story = { name: 'Password review', args: { scenario: 'password' } };
+export const RevokedDevice: Story = { name: 'Revoked device', args: { scenario: 'revoked', page: 'settings' } };
