@@ -9,7 +9,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { LibrarySignInLink } from './page-status';
 import { recordHref } from './record-links';
-import { RecordAudienceField, type RecordAudience } from './record-audience';
+import { audienceLabel, RecordAudienceField, type RecordAudience } from './record-audience';
 import { changeSavedAudience, readSavedRecords, type SavedTarget } from './saved-record-actions';
 
 type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience: 'all' | RecordAudience };
@@ -49,7 +49,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const [pages, setPages] = useState<string[]>([]);
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState<RecordAudience | 'failed' | null>(null);
   const cursor = pages.at(-1);
   const query = useQuery({
     queryKey: ['saved-records', getLocale(), reader?.id, kind, accountId, audience, cursor],
@@ -73,7 +73,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       return;
     flight.current = true;
     setSaving(true);
-    setFailed(false);
+    setOutcome(null);
     try {
       const saved = await changeSavedAudience({
         headers: { 'x-csrf-token': reader.csrfToken },
@@ -87,9 +87,9 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           expectedCredential: reader.csrfToken,
         },
       });
-      if (reader.current()) setFailed(!saved);
+      if (reader.current()) setOutcome(saved ? next : 'failed');
     } catch {
-      if (reader.current()) setFailed(true);
+      if (reader.current()) setOutcome('failed');
     } finally {
       // A lost response can still have changed this record or moved it out of the current filter.
       if (reader.current()) await query.refetch();
@@ -119,10 +119,18 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const { entries, next } = query.data;
   return (
     <div className="min-w-0 space-y-3" aria-busy={busy}>
-      {failed && <p role="alert">{m.favorites_action_failed()}</p>}
+      {outcome === 'failed' ? (
+        <p role="alert">{m.favorites_action_failed()}</p>
+      ) : (
+        outcome && (
+          <p role="status">
+            {m.settings_saved()} · {audienceLabel(outcome)}
+          </p>
+        )
+      )}
       {!entries.length && (
         <p role="status" className="text-muted-foreground">
-          {m.saved_page_empty()}
+          {kind === 'following' ? m.library_following_page_empty() : m.saved_page_empty()}
         </p>
       )}
       <ul className="divide-y">
@@ -132,7 +140,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
             <li key={id ?? index} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
               {link ? (
                 <a
-                  className="ui-control min-w-0 flex-1 basis-44 font-medium wrap-anywhere hover:underline"
+                  className="ui-control flex min-w-0 flex-1 basis-36 items-center font-medium wrap-anywhere hover:underline"
                   href={link.href}
                   dir="auto"
                 >
@@ -145,7 +153,13 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                 <RecordAudienceField
                   value={value}
                   label={[link?.title, m.library_record_visibility()].filter(Boolean).join(' · ')}
-                  disabled={busy || !reader?.csrfToken || canEdit !== 'available' || (!link && value === 'private')}
+                  disabled={
+                    busy ||
+                    !reader?.csrfToken ||
+                    canEdit !== 'available' ||
+                    (!link && value === 'private') ||
+                    (kind === 'following' && !transactionId)
+                  }
                   onChange={(selected) => {
                     if (selected !== value) void change(id, selected, transactionId);
                   }}
@@ -158,7 +172,14 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       {(cursor || next) && (
         <div className="flex flex-wrap justify-between gap-2">
           {cursor && (
-            <Button variant="outline" disabled={busy} onClick={() => setPages([])}>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setOutcome(null);
+                setPages([]);
+              }}
+            >
               {m.library_entries_first_page()}
             </Button>
           )}
@@ -168,7 +189,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               variant="outline"
               disabled={busy}
               onClick={() => {
-                setFailed(false);
+                setOutcome(null);
                 setPages(pages.slice(0, -1));
               }}
             >
@@ -181,7 +202,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               variant="outline"
               disabled={busy}
               onClick={() => {
-                setFailed(false);
+                setOutcome(null);
                 setPages([...pages.slice(-7), next]);
               }}
             >

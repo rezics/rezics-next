@@ -5979,6 +5979,7 @@
   "library_record_ratings": "Bewertungen",
   "library_record_visibility": "Wer kann diesen Eintrag sehen?",
   "library_records": "Bibliotheksaktivität",
+  "library_records_immediate": "Änderungen der Sichtbarkeit neben einem Eintrag werden sofort gespeichert.",
   "library_records_help": "Private Einträge siehst nur du. Öffentliche Einträge sind sichtbar, wenn du Sammlungen im Profil zeigst. Lesepositionen und Notizen bleiben privat.",
   "library_rule_geo_private": "Ortsfilter und ihre Ergebnisse bleiben privat.",
   "library_rule_catalogue_scope": "Die Suche im Katalog umfasst auch Einträge außerhalb deiner Bibliothek.",

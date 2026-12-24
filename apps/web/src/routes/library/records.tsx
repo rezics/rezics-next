@@ -4,13 +4,7 @@ import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { accountHref } from '../../subject/subject-href';
 import { accountPattern, loadRecordOwner } from '../../library/record-entries-server';
 import { RecordEntries } from '../../library/record-entries';
-import {
-  recordHref,
-  recordKinds,
-  RecordKinds,
-  RecordAudienceLinks,
-  type RecordSelection,
-} from '../../library/record-links';
+import { recordHref, recordKinds, RecordKinds, RecordFilters, type RecordSelection } from '../../library/record-links';
 import { LibrarySignInLink } from '../../library/page-status';
 import { libraryEntryStateWrite } from '../../library/shelf-params';
 import { m } from '../../paraglide/messages.js';
@@ -63,7 +57,7 @@ function ProfileLink({ accountId }: { accountId: string }) {
   if (!handle.isSuccess || handle.isFetching || !handle.data) return null;
   return (
     <a
-      className="ui-control inline-flex items-center text-sm font-medium text-primary hover:underline"
+      className="ui-control inline-flex max-w-full items-center wrap-anywhere text-sm font-medium text-primary hover:underline"
       href={accountHref(getLocale(), handle.data)}
     >
       @{handle.data}
@@ -91,9 +85,8 @@ function RecordsPage() {
     <section className="mx-auto w-full min-w-0 max-w-4xl space-y-4">
       <PageHeading>{accountId ? m.library_public_records() : m.library_records()}</PageHeading>
       {accountId && kind !== 'ratings' && <ProfileLink accountId={accountId} />}
-      {!accountId && <p className="text-sm text-muted-foreground">{m.library_records_help()}</p>}
       <RecordKinds selection={selection} />
-      <RecordAudienceLinks selection={selection} />
+      {kind !== 'tracked' && kind !== 'everything' && <RecordFilters selection={selection} />}
       <Suspense fallback={pending} key={JSON.stringify([selection, owner?.id, locale])}>
         {kind === 'likes' ? (
           <LikeRecords {...props} />

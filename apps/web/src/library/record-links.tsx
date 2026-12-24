@@ -1,7 +1,11 @@
+import { Menu } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronDownIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { RecordAudience } from './record-audience';
+import { audienceLabel, type RecordAudience } from './record-audience';
 
 export const recordKinds = ['everything', 'tracked', 'likes', 'ratings', 'following', 'favorites'] as const;
 export type RecordKind = (typeof recordKinds)[number];
@@ -51,7 +55,10 @@ export function RecordAudienceLinks({
 }) {
   if (selection.accountId) return null;
   return (
-    <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={m.library_record_visibility()}>
+    <nav
+      className={embedded ? 'flex flex-wrap items-center gap-1 text-sm' : 'grid p-1 text-sm'}
+      aria-label={m.library_collection_visibility()}
+    >
       {(['all', 'public', 'private'] as const).map((audience) => (
         <a
           key={audience}
@@ -67,6 +74,51 @@ export function RecordAudienceLinks({
         </a>
       ))}
     </nav>
+  );
+}
+
+export function RecordFilter({ title, value, children }: { title: string; value: string; children: ReactNode }) {
+  return (
+    <Menu
+      title={title}
+      closeOnNavigation
+      trigger={
+        <Button variant="outline" className="ui-control max-w-full">
+          <span className="text-muted-foreground">{title}</span>
+          <span className="min-w-0 whitespace-normal wrap-anywhere">{value}</span>
+          <ChevronDownIcon aria-hidden />
+        </Button>
+      }
+      content={children}
+    />
+  );
+}
+
+export function RecordFilters({ selection, children }: { selection: RecordSelection; children?: ReactNode }) {
+  const { accountId, audience, kind } = selection;
+  if (accountId && !children) return null;
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {!accountId && (
+          <RecordFilter
+            title={m.library_collection_visibility()}
+            value={audience === 'all' ? m.library_state_all() : audienceLabel(audience)}
+          >
+            <RecordAudienceLinks selection={selection} />
+          </RecordFilter>
+        )}
+        {children}
+      </div>
+      {!accountId && (
+        <p className="text-sm text-muted-foreground">
+          {m.library_records_help()}{' '}
+          {kind !== 'likes' && kind !== 'ratings' && (
+            <strong className="font-medium text-foreground">{m.library_records_immediate()}</strong>
+          )}
+        </p>
+      )}
+    </>
   );
 }
 

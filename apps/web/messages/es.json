@@ -5979,6 +5979,7 @@
   "library_record_ratings": "Puntuaciones",
   "library_record_visibility": "¿Quién puede ver esta actividad?",
   "library_records": "Actividad de la biblioteca",
+  "library_records_immediate": "Los cambios de visibilidad junto a cada registro se guardan al instante.",
   "library_records_help": "Solo tú ves los registros privados. Los públicos aparecen al mostrar las colecciones en tu perfil. Las posiciones de lectura y las notas siguen siendo privadas.",
   "library_rule_geo_private": "Los filtros de ubicación y sus resultados son privados.",
   "library_rule_catalogue_scope": "Los resultados incluyen elementos del catálogo que no tienes en tu biblioteca.",
