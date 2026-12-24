@@ -2,7 +2,15 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
-type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity' | 'realm-discovery' | 'home-feed';
+type ReturnScope =
+  | 'home-explore'
+  | 'browse-by-type'
+  | 'global-discussions'
+  | 'zone-directory'
+  | 'my-realms'
+  | 'profile-activity'
+  | 'realm-discovery'
+  | 'home-feed';
 type Origin = {
   key: string;
   href: string;
@@ -14,6 +22,11 @@ type Origin = {
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
+// A public shortcut can lead to another directory with its own opener before Back reaches Home.
+const shortcuts = {
+  'home-explore': new WeakMap<AnyRouter, Origin>(),
+  'browse-by-type': new WeakMap<AnyRouter, Origin>(),
+};
 const arrivals = new WeakMap<
   AnyRouter,
   { origin: Origin; restore: (page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) => void }
@@ -51,23 +64,29 @@ export function rememberHistoryReturnFocus(
   // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
   const key = scope === 'home-feed' ? history.state.__TSR_key : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
-  origins.set(router, {
+  const pending = scope === 'home-explore' || scope === 'browse-by-type' ? shortcuts[scope] : origins;
+  pending.set(router, {
     key,
     href: current.publicHref,
     linkKey,
     scope,
     owner,
-    ...(scope === 'home-feed' && { viewportTop: link.getBoundingClientRect().top }),
+    ...((scope === 'home-feed' || scope === 'global-discussions') && {
+      viewportTop: link.getBoundingClientRect().top,
+    }),
   });
   return true;
 }
 
 /** Track deliberate focus changes while a returning page loads its current data. */
 export function beginHistoryReturnFocus(router: AnyRouter, location: Location, document: Document) {
-  const candidate = origins.get(router);
-  if (!candidate || !matches(candidate, location)) return;
-  const origin = candidate;
-  origins.delete(router);
+  const pending = [origins, ...Object.values(shortcuts)].find((entries) => {
+    const entry = entries.get(router);
+    return entry && matches(entry, location);
+  });
+  if (!pending) return;
+  const origin = pending.get(router)!;
+  pending.delete(router);
 
   const resting = (node: EventTarget | null) =>
     !node ||

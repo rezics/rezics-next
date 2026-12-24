@@ -1,5 +1,16 @@
-import { ArrowDownRight, BookOpen, ChevronRight, LibraryBig, MessagesSquare, Rss, Users } from 'lucide-react';
-import type { RefObject } from 'react';
+import {
+  ArrowDownRight,
+  BookOpen,
+  ChevronRight,
+  LayoutGrid,
+  LibraryBig,
+  MessagesSquare,
+  Rss,
+  Users,
+} from 'lucide-react';
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -20,12 +31,18 @@ export function HomeExplore({
   following?: boolean;
 }) {
   const options = { locale: locale as Locale };
+  const router = useRouter({ warn: false });
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (router && nav.current?.getClientRects().length) restoreHistoryReturnFocus(router, 'home-explore', nav.current);
+  }, [router, following]);
   const links = following
     ? [
         { href: `/${locale}/library/following`, label: m.home_manage_follows({}, options), Icon: Users },
         { href: `/${locale}/feeds`, label: m.feeds_title({}, options), Icon: Rss },
       ]
     : [
+        { href: `/${locale}/discover`, label: m.discover_by_type({}, options), Icon: LayoutGrid },
         { href: `/${locale}/books`, label: m.rw_home_books({}, options), Icon: BookOpen },
         { href: publicCollectionDirectoryHref(locale), label: m.library_collections({}, options), Icon: LibraryBig },
         { href: `/${locale}/discussions`, label: m.board_directory_discussion({}, options), Icon: MessagesSquare },
@@ -34,17 +51,30 @@ export function HomeExplore({
   return (
     <nav
       aria-label={heading}
+      ref={nav}
       data-home-explore={compact ? 'compact' : 'wide'}
       className={compact ? 'pt-1 @min-[40rem]/community-feed:hidden' : 'hidden @min-[40rem]/community-feed:block'}
     >
       {!compact && <h2 className="flex min-h-11 items-center px-3 text-base font-semibold">{heading}</h2>}
-      <ul className={compact ? 'flex min-w-0 flex-wrap items-center justify-between gap-x-1' : 'grid min-w-0 gap-1'}>
+      <ul
+        className={
+          compact
+            ? cn('grid min-w-0 grid-cols-2 gap-x-2', !following && '@min-[32rem]/community-feed:grid-cols-4')
+            : 'grid min-w-0 gap-1'
+        }
+      >
         {links.map(({ href, label, Icon }) => (
           <li key={href} className="min-w-0">
             <a
               href={href}
+              data-history-return-key={href}
+              onClick={(event) => {
+                if (!router || !rememberHistoryReturnFocus(router, 'home-explore', event)) return;
+                event.preventDefault();
+                void router.navigate({ href });
+              }}
               className={cn(
-                'flex min-h-10 min-w-0 items-center rounded-md text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                'flex min-h-11 min-w-0 items-center rounded-md text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
                 compact ? 'gap-1 px-1' : 'gap-3 px-3 py-1',
               )}
             >
@@ -109,7 +139,7 @@ export function HomePageOutline({
                       ? m.home_continue_heading({}, options)
                       : feedCardKindLabel(feedCardKind(item), locale)}
                   </span>
-                  <bdi className="line-clamp-2 leading-snug" lang={language}>
+                  <bdi className="leading-snug" lang={language}>
                     {title}
                   </bdi>
                 </span>

@@ -1,7 +1,8 @@
-import { useNavigate } from '@tanstack/react-router';
-import type { MouseEvent } from 'react';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import {
   AppWindow,
+  ArrowRight,
   AudioLines,
   Box,
   BrainCircuit,
@@ -30,6 +31,7 @@ import {
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
 
 import type { Occupations, Role } from './occupations';
@@ -38,31 +40,28 @@ export { occupationIds } from './occupations';
 type Destination = { title: string; href: string; icon: LucideIcon; all?: { label: string; href: string } };
 
 function Group({ heading, items }: { heading: string; items: Destination[] }) {
+  const router = useRouter();
   const navigate = useNavigate();
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
       return;
     const href = event.currentTarget.getAttribute('href');
     if (!href) return;
+    rememberHistoryReturnFocus(router, 'browse-by-type', event);
     event.preventDefault();
     void navigate({ href });
   };
   return (
     <section className="min-w-0">
       <h2 className="mb-2 text-xl font-semibold tracking-tight">{heading}</h2>
-      <ul
-        className={
-          items.length > 1 && !items.some((item) => item.all)
-            ? 'grid grid-cols-2 gap-x-4 border-y @min-[40rem]:grid-cols-1 @min-[40rem]:divide-y'
-            : 'divide-y border-y'
-        }
-      >
+      <ul className="grid grid-cols-2 gap-x-3 border-y py-1">
         {items.map(({ title, href, icon: Icon, all }) => (
-          <li key={href} className="flex flex-wrap items-center justify-between gap-x-3">
+          <li key={href} className={all ? 'col-span-full grid grid-cols-2 items-center gap-x-3' : 'flex min-w-0'}>
             <a
               href={href}
+              data-history-return-key={href}
               onClick={open}
-              className="inline-flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 font-medium wrap-anywhere underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2 font-medium wrap-anywhere rounded-md px-1 hover:bg-muted focus-visible:outline-2 underline-offset-4 hover:underline"
             >
               <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
               {title}
@@ -70,9 +69,11 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
             {all && (
               <a
                 href={all.href}
+                data-history-return-key={all.href}
                 onClick={open}
-                className="inline-flex ui-touch-target min-h-9 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className="inline-flex min-h-11 min-w-0 wrap-anywhere items-center gap-2 text-sm font-medium rounded-md px-1 hover:bg-muted focus-visible:outline-2 underline-offset-4 hover:underline"
               >
+                <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 {all.label}
               </a>
             )}
@@ -84,6 +85,11 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
 }
 
 export function BrowseByType({ occupations, heading }: { occupations: Occupations; heading?: string }) {
+  const router = useRouter();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (rootRef.current) restoreHistoryReturnFocus(router, 'browse-by-type', rootRef.current);
+  }, [router]);
   const locale = getLocale();
   const root = '/' + locale;
   const search = (type: string, query?: Record<string, string>) =>
@@ -100,9 +106,9 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
     return search('schema:Person', concept ? { 'f.wdt:P106': concept } : { q: keyword });
   };
   return (
-    <div className="@container mx-auto max-w-6xl py-3">
+    <div ref={rootRef} className="@container mx-auto max-w-6xl py-3">
       <PageHeading>{heading ?? m.discover_by_type()}</PageHeading>
-      <div className="mt-4 grid items-start gap-x-10 gap-y-6 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
+      <div className="mt-4 grid items-start gap-x-10 gap-y-6 @min-[44rem]:grid-cols-2">
         <Group
           heading={m.discover_works()}
           items={[
@@ -125,6 +131,26 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
             { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },
             { title: m.discover_tv(), icon: Clapperboard, href: search('schema:TVSeries') },
+          ]}
+        />
+        <Group
+          heading={m.literary_reader_explore()}
+          items={[
+            {
+              title: m.following_kind_zone(),
+              icon: Compass,
+              href: root + '/zones',
+              all: { label: m.zone_directory_heading(), href: root + '/zones?view=all' },
+            },
+            {
+              title: m.following_kind_realm(),
+              icon: Boxes,
+              href: root + '/realms/directory',
+              all: { label: m.realm_directory_heading(), href: root + '/realms/directory?view=all' },
+            },
+            { title: m.board_directory_discussion(), icon: MessagesSquare, href: root + '/discussions' },
+            { title: m.following_kind_collection(), icon: Folders, href: root + '/collections' },
+            { title: m.wikidesk_title(), icon: LibraryBig, href: root + '/catalogue' },
           ]}
         />
         <div className="space-y-6">
@@ -160,26 +186,6 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
               href: search('rezics:Package'),
               all: { label: m.rw_catalogue_package_release(), href: search('rezics:PackageRelease') },
             },
-          ]}
-        />
-        <Group
-          heading={m.literary_reader_explore()}
-          items={[
-            {
-              title: m.following_kind_zone(),
-              icon: Compass,
-              href: root + '/zones',
-              all: { label: m.zone_directory_heading(), href: root + '/zones?view=all' },
-            },
-            {
-              title: m.following_kind_realm(),
-              icon: Boxes,
-              href: root + '/realms/directory',
-              all: { label: m.realm_directory_heading(), href: root + '/realms/directory?view=all' },
-            },
-            { title: m.board_directory_discussion(), icon: MessagesSquare, href: root + '/discussions' },
-            { title: m.following_kind_collection(), icon: Folders, href: root + '/collections' },
-            { title: m.wikidesk_title(), icon: LibraryBig, href: root + '/catalogue' },
           ]}
         />
       </div>

@@ -4,7 +4,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
+import { createFileRoute, Link, useLinkProps, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon } from 'lucide-react';
@@ -14,6 +14,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, browserSessionOwner, readerSessionSource, useReaderVisit } from '../reader/lifetime';
 import { reportVerificationConfig } from '../report/verification-config';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { PageHeading } from '../shell/page-heading';
@@ -118,6 +119,7 @@ function GlobalWindow() {
   const state = isError ? 'unavailable' : page.state;
   const retrying = isFetching && state === 'unavailable';
   useLoadingFeedback(retrying);
+  const router = useRouter();
   const location = useLocation();
   const hash = location.hash.replace(/^#/, '');
   const region = useRef<HTMLElement>(null);
@@ -169,13 +171,19 @@ function GlobalWindow() {
     if (updating || !region.current) return;
     const cursorChanged = trail.takeFocus();
     const returning = hash.startsWith('discussion-');
-    if (!returning && !cursorChanged) return;
+    if (!returning && !cursorChanged) {
+      restoreHistoryReturnFocus(router, 'global-discussions', region.current, undefined, (id) => {
+        const rows = region.current?.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
+        return rows && Array.from(rows).find((link) => link.closest('li')?.id === id);
+      });
+      return;
+    }
     const rows = region.current.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
     const target = returning ? [...rows].find((link) => link.closest('li')?.id === hash) : undefined;
     const destination = target ?? region.current;
     (target?.closest('li') ?? destination).scrollIntoView?.({ block: 'start' });
     destination.focus({ preventScroll: true });
-  }, [hash, returnHref, updating]);
+  }, [hash, returnHref, updating, router]);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl py-3 text-foreground [overflow-wrap:anywhere]">
@@ -187,9 +195,7 @@ function GlobalWindow() {
           </p>
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
-        {state !== 'closed' ? (
-          <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
-        ) : null}
+        {state !== 'closed' ? <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} /> : null}
         {state !== 'closed' ? (
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
             {state === 'ready' && !updating ? (
@@ -252,6 +258,21 @@ function GlobalWindow() {
       ) : null}
       <section
         ref={region}
+        onClick={(event) => {
+          if (updating || !(event.target instanceof Element)) return;
+          const link = event.target.closest<HTMLAnchorElement>('a[data-content-item-link="discussion"]');
+          const id = link?.closest('li')?.id;
+          const href = link?.getAttribute('href');
+          if (
+            !link ||
+            !id ||
+            !href ||
+            !rememberHistoryReturnFocus(router, 'global-discussions', event, undefined, { link, key: id })
+          )
+            return;
+          event.preventDefault();
+          void router.navigate({ href });
+        }}
         tabIndex={-1}
         aria-busy={updating || retrying}
         aria-labelledby="global-discussions-title"
