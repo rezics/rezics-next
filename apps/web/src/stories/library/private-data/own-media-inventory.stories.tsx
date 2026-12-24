@@ -156,7 +156,7 @@ export const MixedLifecycle: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const rows = canvas.getAllByRole('listitem');
+    const rows = await canvas.findAllByRole('listitem');
     const processing = within(rows[1]!);
     expect(processing.getByRole('button')).toHaveAccessibleName(
       `${m.rw_copies_knowledge_image()} ${m.own_media_state_uploaded()}`,
@@ -186,7 +186,7 @@ export const WithheldAndLongText: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button'));
+    await userEvent.click(await canvas.findByRole('button'));
     expect(canvas.getByText(/image\/vnd\.example/)).toBeVisible();
     expect(canvas.queryByRole('link')).toBeNull();
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
@@ -197,12 +197,15 @@ export const UnknownRemovalKeyboard: Story = {
   render: () => <StoryRouter inventory={read('ready', page([entry(mediaIds[2]!, 'available')]))} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const ready = await canvas.findByRole('button', {
+      name: `${m.own_media_kind_post_image()} ${m.own_media_state_available()}`,
+    });
     await userEvent.tab();
-    await expect(canvas.getByRole('button', { name: /post image.*ready/i })).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: /post image.*ready/i }));
-    await userEvent.click(canvas.getByRole('button', { name: /remove this media/i }));
-    await userEvent.click(canvas.getByRole('button', { name: /confirm removal/i }));
-    await expect(canvas.getByRole('alert')).toHaveTextContent(/removal is not confirmed/i);
+    await expect(ready).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(canvas.getByRole('button', { name: m.own_media_remove() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.own_media_confirm_remove() }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.own_media_removal_uncertain());
     await expect(canvas.getByRole('button', { name: m.own_media_retry_removal() })).toBeVisible();
   },
 };
@@ -221,10 +224,14 @@ export const UnresolvedRemoval: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /post image.*ready/i }));
-    await userEvent.click(canvas.getByRole('button', { name: /remove this media/i }));
-    await userEvent.click(canvas.getByRole('button', { name: /confirm removal/i }));
-    await userEvent.click(canvas.getByRole('button', { name: /post image.*uploaded/i }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: `${m.own_media_kind_post_image()} ${m.own_media_state_available()}` }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.own_media_remove() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.own_media_confirm_remove() }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: `${m.own_media_kind_post_image()} ${m.own_media_state_uploaded()}` }),
+    );
     await expect(canvas.getByRole('alert')).toHaveTextContent(mediaIds[0]!);
     await expect(canvas.getByRole('button', { name: m.own_media_retry_removal() })).toBeEnabled();
   },
