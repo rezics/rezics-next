@@ -7,10 +7,9 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { Route } from '../../../routes/login';
-import { AuthPage, AuthShell } from '../../../frame';
-import { AuthTask } from '../../../auth-task-view';
-import { LoginReturnView } from '../../../login-return-view';
+import { Route, SignInPage } from '../../../routes/login';
+import { AuthShell } from '../../../frame';
+import type { LoginReturnHistory } from '../../../login-return';
 import { m } from '../../../paraglide/messages.js';
 import { button, fill, waitFor } from '../../support/auth-story';
 
@@ -21,7 +20,7 @@ export default {
 
 type Mode = 'dispatched' | 'read-failure' | 'keyboard';
 // Mounted route fixtures. They demonstrate presentation; browser/native acceptance is deferred.
-function Page({ mode }: { mode: Mode }) {
+function Page({ mode, records }: { mode: Mode; records?: LoginReturnHistory }) {
   const [installed, setInstalled] = useState(false);
   const router = useMemo(() => {
     const parent = createRootRoute({
@@ -31,12 +30,16 @@ function Page({ mode }: { mode: Mode }) {
         </AuthShell>
       ),
     });
-    const login = createRoute({ getParentRoute: () => parent, path: '/login', component: Route.options.component! });
+    const login = createRoute({
+      getParentRoute: () => parent,
+      path: '/login',
+      component: records ? () => <SignInPage initialHistory={records} /> : Route.options.component!,
+    });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/login?return_to=%2Fsecurity'] }),
       routeTree: parent.addChildren([login]),
     });
-  }, []);
+  }, [records]);
   useLayoutEffect(() => {
     const original = globalThis.fetch;
     let reads = 0;
@@ -53,6 +56,7 @@ function Page({ mode }: { mode: Mode }) {
         });
       }
       if (input === '/signin') {
+        if (records) return Response.json({ error: 'invalid_credentials' }, { status: 401 });
         queueMicrotask(() => window.dispatchEvent(new Event('pagehide')));
         return new Promise<Response>(() => {});
       }
@@ -62,7 +66,7 @@ function Page({ mode }: { mode: Mode }) {
     return () => {
       globalThis.fetch = original;
     };
-  }, [mode]);
+  }, [mode, records]);
   return installed ? <RouterProvider router={router} /> : null;
 }
 const interrupt = async (canvas: HTMLElement) => {
@@ -99,41 +103,14 @@ export const KeyboardMethodSwitching = {
     button(canvasElement, m.auth_login_heading())!.focus();
   },
 };
-// These exact nonsecret states use the production return view without browser ceremony simulation.
-const Historical = ({
-  method,
-  phase,
-}: {
-  method: 'passkey' | 'autofill';
-  phase: 'options' | 'prompt' | 'acknowledged';
-}) => (
-  <AuthShell>
-    <AuthPage heading={m.auth_login_heading()}>
-      <AuthTask>
-        <LoginReturnView records={[{ method, phase }]} onDismiss={() => {}} />
-      </AuthTask>
-    </AuthPage>
-  </AuthShell>
-);
-export const ExplicitButtonBeforeDispatch = { render: () => <Historical method="passkey" phase="options" /> };
-export const BrowserAutofillBeforeDispatch = { render: () => <Historical method="autofill" phase="prompt" /> };
-export const SuccessBeforeReadRetirement = { render: () => <Historical method="passkey" phase="acknowledged" /> };
 
+function historical(...records: LoginReturnHistory) {
+  return { render: () => <Page mode="dispatched" records={records} /> };
+}
+export const ExplicitButtonBeforeDispatch = historical({ method: 'passkey', phase: 'options' });
+export const BrowserAutofillBeforeDispatch = historical({ method: 'autofill', phase: 'prompt' });
+export const SuccessBeforeReadRetirement = historical({ method: 'passkey', phase: 'acknowledged' });
 export const LongLocaleUnresolvedHistory = {
   name: 'Unknown password outcome and refused passkey',
-  render: () => (
-    <AuthShell>
-      <AuthPage heading={m.auth_login_heading()}>
-        <AuthTask>
-          <LoginReturnView
-            records={[
-              { method: 'password', phase: 'unknown' },
-              { method: 'passkey', phase: 'refused' },
-            ]}
-            onDismiss={() => {}}
-          />
-        </AuthTask>
-      </AuthPage>
-    </AuthShell>
-  ),
+  ...historical({ method: 'password', phase: 'unknown' }, { method: 'passkey', phase: 'refused' }),
 };
