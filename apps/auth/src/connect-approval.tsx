@@ -2,12 +2,12 @@ import { developerClaims, type ConnectClaimPreview, type DeveloperClaim } from '
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import { useId, useState } from 'react';
 import { appDirectoryMessages } from './app-directory-messages';
 import { AppPublisher } from './app-directory-publisher';
 import { AuthActions, authFocusClass, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
-import { AuthButton, authLinkClass } from './button';
+import { AuthButton } from './button';
 import { connectClaimMessages } from './connect-claim-messages';
 import { ReadingDetails } from './connect-reading';
 import type { ConnectReview } from './connect-review';
@@ -30,7 +30,7 @@ function Details({ claim, claims }: { claim: 'profile' | 'email'; claims: Connec
   const { profile, email } = claims;
   if (claim === 'profile' && profile)
     return (
-      <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+      <dl className="grid gap-x-3 gap-y-1 grid-cols-[fit-content(40%)_minmax(0,1fr)]">
         <dt className="text-muted-foreground">{t.name}</dt>
         <dd>
           <bdi className="select-all whitespace-pre-wrap">{profile.name ?? m.auth_consent_not_available()}</bdi>
@@ -78,34 +78,31 @@ export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Pro
       <AuthTaskSection className="gap-1">
         <span className="text-sm text-muted-foreground">{m.auth_consent_request()}</span>
         <h2>
-          <bdi className="wrap-anywhere">{review.name}</bdi>
+          <span className="text-xl font-semibold">
+            <bdi className="wrap-anywhere">{review.name}</bdi>
+          </span>
         </h2>
         <AppPublisher organization={review.organization} locale={locale} />
+        <bdi dir="ltr" className="wrap-anywhere text-sm font-semibold">
+          {new URL(review.redirect_uri).origin}
+        </bdi>
         {publication ? (
-          <>
-            <bdi dir="ltr" className="wrap-anywhere text-sm font-semibold">
-              {new URL(publication.homepage).host}
-            </bdi>
-            <div className="flex flex-wrap gap-x-4">
-              {(['homepage', 'privacy', 'support'] as const).map((key) => (
-                <a
-                  key={key}
-                  className={linkClass}
-                  href={publication[key]}
-                  referrerPolicy="no-referrer"
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {labels[key]}
-                  <ArrowUpRight aria-hidden="true" size={14} />
-                </a>
-              ))}
-            </div>
-          </>
+          <div className="flex flex-wrap gap-x-4">
+            {(['homepage', 'privacy', 'support'] as const).map((key) => (
+              <a
+                key={key}
+                className={linkClass}
+                href={publication[key]}
+                referrerPolicy="no-referrer"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {labels[key]}
+                <ArrowUpRight aria-hidden="true" size={14} />
+              </a>
+            ))}
+          </div>
         ) : null}
-        <p dir="ltr" className="wrap-anywhere font-mono text-sm">
-          {review.redirect_uri}
-        </p>
         {review.testing ? (
           <p className="text-sm font-medium">{review.organization ? t.organizationTest : t.test}</p>
         ) : null}
@@ -117,6 +114,11 @@ export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Pro
           <bdi dir="ltr" className="font-semibold">
             {review.email ?? review.account_id}
           </bdi>
+          {!busy ? (
+            <a referrerPolicy="no-referrer" href={login + '&prompt=select_account'} className={linkClass}>
+              {m.auth_login_switch_account()}
+            </a>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{m.auth_home_sign_in()}</span>
@@ -129,7 +131,7 @@ export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Pro
       </AuthNotice>
 
       {requested.length ? (
-        <fieldset disabled={busy} className="grid gap-3" aria-describedby={id + '-terms'}>
+        <fieldset disabled={busy} className="grid min-w-0 gap-3" aria-describedby={id + '-terms'}>
           <legend className="pb-1 font-semibold">{t.optional}</legend>
           <div id={id + '-terms'} className="grid gap-1 text-sm/relaxed">
             <p>{t.risk}</p>
@@ -167,9 +169,6 @@ export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Pro
               </Field>
             );
           })}
-          <p id={id + '-replace'} className="text-sm/relaxed font-medium">
-            {t.replace}
-          </p>
         </fieldset>
       ) : null}
 
@@ -188,23 +187,42 @@ export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Pro
           </a>
         </div>
       ) : null}
-      <AuthActions>
-        <AuthButton
-          disabled={busy}
-          aria-describedby={requested.length ? id + '-replace' : undefined}
-          onClick={() => decide(true, choices)}
-        >
-          {choices.length ? t.share : requested.length ? t.only : m.auth_home_sign_in()}
-        </AuthButton>
-        <AuthButton disabled={busy} variant="outline" onClick={() => decide(false, [])}>
-          {m.auth_consent_decline()}
-        </AuthButton>
-      </AuthActions>
-      {!busy ? (
-        <a href={login + '&prompt=select_account'} className={authLinkClass('link')}>
-          {m.auth_login_switch_account()}
-        </a>
-      ) : null}
+      <AuthTaskSection className="gap-2 border-t pt-4 text-sm/relaxed">
+        <div id={id + '-decision'} className="grid gap-2">
+          {requested.length ? <p className="font-medium">{t.replace}</p> : null}
+          {choices.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {choices.map((claim) => (
+                <li key={claim}>
+                  <Badge variant="secondary" className="h-auto">
+                    <Check aria-hidden="true" />
+                    {titles[claim]}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div id={id + '-destination'} className="grid gap-1">
+            <p>{t.destination}</p>
+            <p dir="ltr" className="wrap-anywhere font-mono text-sm">
+              {review.redirect_uri}
+            </p>
+          </div>
+        </div>
+        <AuthActions>
+          <AuthButton disabled={busy} aria-describedby={id + '-decision'} onClick={() => decide(true, choices)}>
+            {choices.length ? t.share : requested.length ? t.only : m.auth_home_sign_in()}
+          </AuthButton>
+          <AuthButton
+            disabled={busy}
+            aria-describedby={id + '-destination'}
+            variant="outline"
+            onClick={() => decide(false, [])}
+          >
+            {m.auth_consent_decline()}
+          </AuthButton>
+        </AuthActions>
+      </AuthTaskSection>
     </AuthTask>
   );
 }

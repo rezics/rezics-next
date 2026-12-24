@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { AuthTask } from '../../../auth-task-view';
 import { AuthButton } from '../../../button';
 import { ConnectApproval } from '../../../connect-approval';
+import { ConnectRequestStatus } from '../../../connect-request';
 import type { ConnectReview } from '../../../connect-review';
 import { AuthPage, AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
@@ -32,22 +33,47 @@ const published: ConnectReview = {
 };
 
 const subject_id = '6abc226c-994e-4ff0-896c-3f5dc895ecd2';
-const stepUpHref = readingStepUpTarget(
-  new URLSearchParams({
-    client_id: published.client_id,
-    redirect_uri: published.redirect_uri,
-    scope: 'openid reading_status',
-    subject_id,
-    response_type: 'code',
-    state: 's'.repeat(32),
-    nonce: 'n'.repeat(32),
-    code_challenge: 'a'.repeat(43),
-    code_challenge_method: 'S256',
-  }).toString(),
-);
+const params = new URLSearchParams({
+  client_id: published.client_id,
+  redirect_uri: published.redirect_uri,
+  scope: 'openid reading_status',
+  subject_id,
+  response_type: 'code',
+  state: 's'.repeat(32),
+  nonce: 'n'.repeat(32),
+  code_challenge: 'a'.repeat(43),
+  code_challenge_method: 'S256',
+});
+const stepUpHref = readingStepUpTarget(params.toString());
+
+function loginFor(review: ConnectReview) {
+  const query = new URLSearchParams(params);
+  query.set('redirect_uri', review.redirect_uri);
+  query.set('scope', ['openid', ...Object.keys(review.claims)].join(' '));
+  if (!review.reading) query.delete('subject_id');
+  return '/login?' + new URLSearchParams({ return_to: '/connect/authorize?' + query });
+}
+const longEmail = 'alexandra.martinez+reading-circle@international-library.example.com';
 
 const scenarios = {
   both: published,
+  dense: {
+    ...published,
+    name: 'International Library Exchange — Reading Companion for University Collections',
+    redirect_uri: 'https://reader.example.com/institutions/international-library-exchange/reading-companion/callback',
+    email: longEmail,
+    reading: { subject_id, step_up: false },
+    claims: {
+      profile: { name: 'ليلى عادل', preferred_username: 'leila-reads' },
+      email: { email: longEmail, email_verified: false },
+      reading_status: {
+        subject_id,
+        subject_type: 'bf:Instance',
+        title: 'The Wind in the Willows — An Annotated Edition for the Centenary of the First Publication',
+        state: 'reading',
+      },
+    },
+  },
   reading: {
     ...published,
     reading: { subject_id, step_up: false },
@@ -84,12 +110,23 @@ const scenarios = {
   },
 } satisfies Record<string, ConnectReview>;
 
-function Example({ scenario }: { scenario: keyof typeof scenarios }) {
+function Example({ scenario }: { scenario: keyof typeof scenarios | 'invalid' | 'unavailableReview' | 'unknown' }) {
   const [choice, setChoice] = useState<{ allow: boolean; claims: DeveloperClaim[] } | null>(null);
+  const [retried, setRetried] = useState(false);
+  const review =
+    scenario === 'unavailableReview'
+      ? retried
+        ? published
+        : 'unavailable'
+      : scenario === 'invalid' || scenario === 'unknown'
+        ? scenario
+        : scenarios[scenario];
   return (
     <AuthShell>
       <AuthPage heading={m.auth_consent_heading()}>
-        {choice ? (
+        {typeof review === 'string' ? (
+          <ConnectRequestStatus state={review} login={loginFor(published)} retry={() => setRetried(true)} />
+        ) : choice ? (
           <AuthTask>
             <code dir="ltr">{JSON.stringify(choice)}</code>
             <AuthButton variant="outline" onClick={() => setChoice(null)}>
@@ -99,10 +136,10 @@ function Example({ scenario }: { scenario: keyof typeof scenarios }) {
         ) : (
           <ConnectApproval
             key={scenario}
-            review={scenarios[scenario]}
+            review={review}
             busy={false}
             stepUpHref={scenario === 'verify' ? stepUpHref : undefined}
-            login="/login?return_to=%2Fdevelopers"
+            login={loginFor(review)}
             decide={(allow, claims) => setChoice({ allow, claims })}
           />
         )}
@@ -134,3 +171,8 @@ export const SignInOnly = { args: { scenario: 'plain' } };
 export const UnavailableProfile = { args: { scenario: 'unavailable' } };
 export const OwnerTesting = { args: { scenario: 'testing' } };
 export const OrganizationTesting = { args: { scenario: 'organizationTesting' } };
+
+export const LongIdentityAndDestination = { args: { scenario: 'dense' } };
+export const RejectedScope = { args: { scenario: 'invalid' } };
+export const UnnamedReviewRejected = { args: { scenario: 'unavailableReview' } };
+export const ApprovalOutcomeUnknown = { args: { scenario: 'unknown' } };
