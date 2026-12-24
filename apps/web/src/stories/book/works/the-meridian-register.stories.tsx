@@ -133,10 +133,9 @@ export const WebChapterOneThousand: Story = {
     await expect(last).toBeVisible();
     await userEvent.click(last);
     await expect(
-      await canvas.findByText(
-        'This is generated chapter 1000 of The Meridian Register, a catalogue stress-test fixture.',
-      ),
+      await canvas.findByRole('heading', { level: 1, name: catalogueStressChapterTitle(novelCatalogueStress, 1000) }),
     ).toBeVisible();
+    await expect(await canvas.findByRole('article')).toBeVisible();
   },
 };
 
@@ -250,11 +249,9 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
     await expect(part).toHaveFocus();
     await userEvent.click(chapter);
     await expect(
-      await canvas.findByText(
-        'This is generated chapter 561 of The Meridian Register, a catalogue stress-test fixture.',
-        { exact: true },
-      ),
+      await canvas.findByRole('heading', { level: 1, name: catalogueStressChapterTitle(novelCatalogueStress, 561) }),
     ).toBeVisible();
+    await expect(await canvas.findByRole('article')).toBeVisible();
     const returnLabel = m.publication_back();
     const navigation = within(await canvas.findByRole('navigation', { name: returnLabel }));
     const readerReturn = navigation.getByRole('link', { name: returnLabel });

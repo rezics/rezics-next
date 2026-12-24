@@ -83,17 +83,25 @@ const dawnReview = [
   '## Before leaving',
   'By the time the town began to wake, the measurements were finished. She left a clean cup beside the instruments for the afternoon keeper, closed only the lower shutters, and carried the book of questions down the stair.',
 ];
-const harborReview = [
+const harborOpening = [
   '## The harbor at low water / 退潮後的港口',
   'By noon the mud below the quay had emerged in ridges. Ropes hung slack from the boats, and each hull rested at a slightly different angle. The keeper sat on the lowest dry step and opened the notebook she had brought from the observatory.',
   'The boatbuilder had promised to explain the marks on the sea wall. They were too regular to be accidental and too uneven to be a ruler. Some had dates beside them. Others carried only a small drawing of a door.',
   '### Reading the marks',
   '“That one was the winter the water reached the bakery,” he said. “And that one was the morning we moved the school uphill.” He traced the marks without touching them, as if they were lines in a borrowed book.',
   '港口的刻痕並不是整齊的年表。有些記錄潮水，有些記錄人們做出的決定。她在筆記本上留了一整頁，沒有急著替它們編號。',
-  '| Mark | What the town remembered |\n| --- | --- |\n| A narrow line | The winter tide |\n| A small door | The bakery moved upstairs |\n| Two circles | The boats returned together |',
+];
+const harborInstruments = [
   '## A different kind of instrument',
   'At the observatory, a mark meant a measurement. Here, a mark might mean a warning, an absence, or a promise that someone had kept. Neither system was complete. She drew the wall in the notebook and left room beside every line.',
-  'When the tide began to turn, the lowest mark disappeared first. The boatbuilder went back to his work. She stayed until the water reached the step below her feet, then walked home by the longer road.',
+];
+const harborEnding =
+  'When the tide began to turn, the lowest mark disappeared first. The boatbuilder went back to his work. She stayed until the water reached the step below her feet, then walked home by the longer road.';
+const harborReview = [
+  ...harborOpening,
+  '| Mark | What the town remembered |\n| --- | --- |\n| A narrow line | The winter tide |\n| A small door | The bakery moved upstairs |\n| Two circles | The boats returned together |',
+  ...harborInstruments,
+  harborEnding,
 ];
 const nightReview = [
   '## Returning after dark / 夜の帰り道',
@@ -108,6 +116,28 @@ const nightReview = [
   '## The window left open',
   'At the top of the stair, the afternoon keeper had left the eastern shutter open. A cup stood beside the instruments. Under it was a note: “The horizon was clear for eleven minutes. I thought you would want to know.”',
   'She put the note between the two notebooks. In the morning, she would decide where it belonged. For now she turned the lamp low, sat beside the open window, and watched the place where the sea met the sky.',
+];
+
+export const registerChapters = [
+  dawnReview,
+  [
+    ...harborOpening,
+    'A narrow line for the winter tide. A small door for the day the bakery moved upstairs. Two circles for the boats that came back together.',
+    ...harborInstruments,
+    'At the far end of the wall a single name had been cut into the stone. She knew the hand. Her father had made his capital R like that, the leg curving back under the next letter as if to catch it on the way down.',
+    '“Was Rose a boat?” she asked.',
+    'The boatbuilder set down his plane. “She was the girl who used to take the readings. There was a ring here for the rope, just above your head. She tied a yardstick to it and read the water every hour for a year.”',
+    'She looked up. Two rusted ends of iron stood out from the stone. She had passed between them on her way down to the steps without seeing either one.',
+    '### The missing year',
+    'In the register at the observatory there was a year of empty pages. Her father had ruled them in blue ink, one line for each day, and written a name in the margin of the first. She had always taken it for the name of the firm that supplied the paper.',
+    '“Where did she keep the figures?”',
+    '“On the backs of the bills we sent out with the boats. We used to get them back when people paid. I suppose there are still a few outstanding.”',
+    'He smiled at the look she gave him and went inside. When he came out he was carrying a shallow wooden tray. Under a layer of brass screws lay a little stack of paper folded twice and tied with sail thread.',
+    'She untied the bundle on her knee. The first bill was for a new rudder. On the back, in a small round hand, twelve pairs of figures ran down the left side. Beside each pair was a word for the weather.',
+    'She copied the first line into the book of questions. Then she turned back a page and drew a ring above the marks on the wall.',
+    harborEnding,
+  ],
+  nightReview,
 ];
 
 export async function createIllustrativeBookBody(document: DocumentSnapshot, postId: string, revisionId: string) {

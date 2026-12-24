@@ -36,7 +36,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'The installed hosted reader using a synthetic publication and an optional private checkpoint.',
+        component: 'Choose a publication as a guest or resume a saved passage in The Meridian Register.',
       },
     },
   },
@@ -46,12 +46,15 @@ type Story = StoryObj<typeof meta>;
 
 const entry = hostedBookSubjectHref(novelCatalogueStress.id, 'en').slice('/en'.length);
 const chapterTitle = (chapter: number) => catalogueStressChapterTitle(novelCatalogueStress, chapter);
-const chapterText = (chapter: number) =>
-  `This is generated chapter ${chapter} of ${novelCatalogueStress.label}, a catalogue stress-test fixture.`;
 const contentsButton = (title: string) => `${m.book_reader_contents()} · ${title}`;
 
 export const PublicationSelection: Story = {
   render: () => <PageStory visitor="Signed Out" path={entry} />,
+};
+
+export const GuestTraversal: Story = {
+  ...PublicationSelection,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvas, userEvent }) => {
     await expect(
       await canvas.findByRole('heading', { level: 1, name: m.book_reader_catalogues_heading() }),
@@ -72,7 +75,7 @@ export const PublicationSelection: Story = {
         catalogueStressVolume(1),
         catalogueStressPartLabel(1),
       ]);
-      await expect(await canvas.findByText(chapterText(number))).toBeVisible();
+      await expect(await canvas.findByRole('article')).toBeVisible();
     };
     await chapterReady(1);
 
@@ -118,7 +121,10 @@ export const ContinueReading: Story = {
     await expect(target.searchParams.get('view')).toBe('chapter');
     await expect(target.searchParams.get('bodySha256')).toMatch(/^[0-9a-f]{64}$/);
     await userEvent.click(resume);
-    await expect(await canvas.findByText(chapterText(stressCheckpointChapter))).toBeVisible();
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: chapterTitle(stressCheckpointChapter) }),
+    ).toBeVisible();
+    await expect(await canvas.findByRole('article')).toBeVisible();
   },
 };
 

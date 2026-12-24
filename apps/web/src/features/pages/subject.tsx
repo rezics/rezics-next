@@ -1474,11 +1474,15 @@ export function SubjectPage({
         page.requestedReader,
         page.requestedBoard,
         geographyZone,
-        reader?.spoilerLevel ?? defaultReader.spoilerLevel,
-        reader?.suitability ?? defaultReader.suitability,
         readingAdmission,
       ])
     : '';
+  // Late reader preferences refresh the panels without undoing a tab or Read selection.
+  const panelScope = JSON.stringify([
+    detailScope,
+    reader?.spoilerLevel ?? defaultReader.spoilerLevel,
+    reader?.suitability ?? defaultReader.suitability,
+  ]);
   const [selection, setSelection] = useState<{ scope: string; value: DetailSelection; request: number }>();
   if (selection && selection.scope !== detailScope) setSelection(undefined);
   const selected =
@@ -1991,7 +1995,7 @@ export function SubjectPage({
   function renderDetailPanels(gameBody?: ReactNode, gameTools?: ReactNode): ReactNode {
     return (
       <SubjectDetailTabs
-        key={detailScope}
+        key={panelScope}
         overview={page}
         navigation={detailTop ? viewNavigation : undefined}
         bar={bar}

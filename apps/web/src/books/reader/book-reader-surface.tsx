@@ -285,7 +285,7 @@ function BookReaderView({
     selectedRelease !== page.currentReleaseRevisionId;
   const pinTools = page?.kind === 'chapter' && pinNavigation;
   const isPageCurrent = useCallback(
-    () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
+    () => reader.canShow() && reader.getSnapshot() === state && state.state === 'ready',
     [reader, state],
   );
   const { hidden: mobileToolsHidden, ...bodyTouches } = useMobileReaderTools(
