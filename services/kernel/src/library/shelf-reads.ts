@@ -1,3 +1,4 @@
+import { presentProgressDiscovery, PROGRESS_DISCOVERY_BATCH } from './progress-discovery-presentation.ts';
 import { createHash } from 'node:crypto';
 import { shareAccount } from './access-port.ts';
 import { resourceAuthorization, readAccount, deadlineClient } from './access-port.ts';
@@ -31,6 +32,7 @@ import {
   type ShelfOrder,
   type ShelfReadDependencies,
   type ShelfReads,
+  type ShelfRows,
   type ShelfSeek,
 } from './shelf-contract.ts';
 import { shelfScoreBinding, validShelfScoreKey } from './shelf-score.ts';
@@ -104,6 +106,23 @@ function timestamp(value: string): boolean {
   );
 }
 
+/** The owner snapshot is closed. Load only retained releases, never current subject profiles. */
+async function presentShelfProgress(
+  pool: ShelfReadDependencies['pool'],
+  { entries, sessionPins }: ShelfRows,
+  deadline: number,
+) {
+  if (entries.length > MAX_SHELF_PAGE_SIZE) throw new RangeError('Shelf page exceeds the session presentation bound');
+  const facts = entries.flatMap(({ activeProgressSession: session }) =>
+    session ? [{ session, profilePin: sessionPins?.get(session.id) ?? null }] : [],
+  );
+  for (let offset = 0; offset < facts.length; offset += PROGRESS_DISCOVERY_BATCH) {
+    const batch = facts.slice(offset, offset + PROGRESS_DISCOVERY_BATCH);
+    const meanings = await presentProgressDiscovery(pool, batch, deadline);
+    for (const { session } of batch) session.presentation = meanings.get(session.id)!.presentation;
+  }
+}
+
 export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
   async function snapshot<T>(
     actor: Actor,
@@ -116,7 +135,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
       generationBinding: { generationId: string; ownerEpoch: string },
     ) => Promise<T>,
     requestDeadline = deadlineFor(WORK_STEP_DEADLINE_MS),
-    afterRelease?: () => Promise<void>,
+    afterRelease?: (value: T) => Promise<void>,
   ): Promise<T> {
     const account = owner(actor, progress);
     const route = routeOf(account.accountId)!;
@@ -235,7 +254,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
         deadline,
       );
       // Foreign source checks and current admission must follow the source COMMIT and release.
-      await afterRelease?.();
+      await afterRelease?.(captured.value);
       if (progress) await admitShelfRead(deps, actor, deadline);
       await withBoundedReadConnection(
         deps.pool,
@@ -307,7 +326,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
         value.orderBy === 'title'
           ? await currentShelfTitleBasis(deps.titleSource, titleOwner, languages, account, deadline)
           : null;
-      return snapshot(
+      const { page: shelfPage } = await snapshot(
         actor,
         true,
         async (client, route, accountId, epoch, generation) => {
@@ -386,16 +405,25 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
                         ? last.createdAt
                         : (last.finishedAt ?? ''));
           return {
-            entries: result.entries,
-            ...(score ? { scoreQuestion: score.question } : {}),
-            next:
-              result.more && last && key !== undefined
-                ? await deps.cursors.encode(deps.tokens, binding, { epoch, after: [key, last.subjectId] }, deps.clock())
-                : null,
+            rows: result,
+            page: {
+              entries: result.entries,
+              ...(score ? { scoreQuestion: score.question } : {}),
+              next:
+                result.more && last && key !== undefined
+                  ? await deps.cursors.encode(
+                      deps.tokens,
+                      binding,
+                      { epoch, after: [key, last.subjectId] },
+                      deps.clock(),
+                    )
+                  : null,
+            },
           };
         },
         deadline,
-        async () => {
+        async ({ rows }) => {
+          await presentShelfProgress(deps.pool, rows, deadline);
           if (
             titleBasis !== null &&
             titleBasis !== (await currentShelfTitleBasis(deps.titleSource, titleOwner, languages, account, deadline))
@@ -403,6 +431,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
             throw new (ShelfReadUnavailableError())('unchanged current title/disclosure basis');
         },
       );
+      return shelfPage;
     },
     async summary(actor, raw) {
       owner(actor, false);

@@ -1,3 +1,4 @@
+import type { LibraryProfilePin } from './profile.ts';
 import { isShelfEntryState, MAX_SHELF_PAGE_SIZE } from './contract/index.ts';
 import { type ShelfDateReader, type ShelfDateRows, type ShelfPageReader } from './shelf-contract.ts';
 import { routeOf } from '../route/route.ts';
@@ -85,13 +86,16 @@ export function createShelfPageReader(): ShelfPageReader {
               ? priority[query.direction]
               : readers[query.orderBy][query.direction];
       const page: ShelfDateRows = await reader.page(client, route, accountId, query, after);
+      const sessionPins = new Map<string, LibraryProfilePin>();
       const sessions = await active.sessions(
         client,
         route,
         accountId,
         page.entries.map((row) => row.subjectId),
+        sessionPins,
       );
       return {
+        sessionPins,
         entries: page.entries.map((row) => ({ ...row, activeProgressSession: sessions.get(row.subjectId) ?? null })),
         more: page.more,
         ...(page.after ? { after: page.after } : {}),

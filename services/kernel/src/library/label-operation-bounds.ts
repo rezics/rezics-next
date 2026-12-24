@@ -1,3 +1,4 @@
+import { profilePinBytes } from './entry-operation-bounds.ts';
 import { declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentCommandWorkAssociation, currentLibraryOperationAccounting } from '../command/work-context.ts';
@@ -147,6 +148,7 @@ const entryTileRow = Object.freeze({
 // Definition unit identifiers are 64 ASCII characters; profile decimals are 12+6 digits.
 const numericText = `${'9'.repeat(12)}.${'9'.repeat(6)}`;
 const activeSessionRow = Object.freeze({
+  libraryProfilePin: null,
   id: uuid,
   subjectId: uuid,
   versionSubjectId: uuid,
@@ -179,6 +181,7 @@ function sqlBound<I>(
     witnesses?: number;
     output: object;
     outputRows: number;
+    extraRowBytes?: number;
   }>,
   extraBindBytes = 0,
 ): Bound {
@@ -193,6 +196,7 @@ function sqlBound<I>(
     }),
     bytes(Buffer.byteLength(sql) + encoded(input) + extraBindBytes),
     projectionBytes(rows.output, rows.outputRows),
+    repeatBound(bytes(rows.extraRowBytes ?? 0), rows.outputRows),
     bytes(2),
   );
 }
@@ -237,6 +241,7 @@ export function labelSqlPlan<I>(
     witnesses?: number;
     output: object;
     outputRows: number;
+    extraRowBytes?: number;
   }>,
 ): LabelSqlPlan<I> {
   const frozen = detached(input);
@@ -625,14 +630,25 @@ export function labelEntryTilesPlan(input: { route: number; accountId: string; s
   });
 }
 
-export function labelActiveSessionsPlan(input: { route: number; accountId: string; subjectIds: readonly string[] }) {
-  const params = { route: input.route, account_id: input.accountId, subject_ids: [...input.subjectIds] };
+export function labelActiveSessionsPlan(input: {
+  route: number;
+  accountId: string;
+  subjectIds: readonly string[];
+  includePin: boolean;
+}) {
+  const params = {
+    include_pin: input.includePin,
+    route: input.route,
+    account_id: input.accountId,
+    subject_ids: [...input.subjectIds],
+  };
   return labelSqlPlan('assignment.full.active-sessions', activeSessions.sql, params, {
     candidateKeys: params.subject_ids.length,
     nativeRows: params.subject_ids.length,
     points: params.subject_ids.length,
     emptySeeks: params.subject_ids.length,
     output: activeSessionRow,
+    extraRowBytes: input.includePin ? profilePinBytes() : 0,
     outputRows: params.subject_ids.length,
   });
 }
@@ -922,7 +938,12 @@ export function labelAssignmentPagePlan(input: {
         sqlBound(entryTiles.sql, tileInput, tileShape, encoded(subjects) - encoded(tileInput.subject_ids)),
       ),
     );
-    const sessionInput = { route: input.route, account_id: input.accountId, subject_ids: [] as string[] };
+    const sessionInput = {
+      include_pin: false,
+      route: input.route,
+      account_id: input.accountId,
+      subject_ids: [] as string[],
+    };
     extras.push(
       component(
         'assignment.full.active-sessions',

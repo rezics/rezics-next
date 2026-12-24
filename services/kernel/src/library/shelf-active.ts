@@ -1,3 +1,4 @@
+import { decodeLibraryProfilePin } from './profile-pin.ts';
 import { MAX_SHELF_PAGE_SIZE } from './contract/index.ts';
 import { type ShelfActiveReader, type ShelfSession } from './shelf-contract.ts';
 import activeSessions from './shelf-active.sql';
@@ -12,7 +13,7 @@ function member<T extends string>(value: string, values: readonly T[]): T {
 /** Enrich only the emitted page, using the caller's admitted owning-account snapshot. */
 export function createShelfActiveReader(): ShelfActiveReader {
   return {
-    async sessions(client, route, accountId, subjectIds) {
+    async sessions(client, route, accountId, subjectIds, sessionPins) {
       const distinct = new Set<string>();
       for (const subjectId of subjectIds) {
         distinct.add(subjectId);
@@ -22,7 +23,12 @@ export function createShelfActiveReader(): ShelfActiveReader {
       if (distinct.size === 0) return result;
 
       const orderedSubjectIds = [...distinct];
-      const plan = labelActiveSessionsPlan({ route, accountId, subjectIds: orderedSubjectIds });
+      const plan = labelActiveSessionsPlan({
+        route,
+        accountId,
+        subjectIds: orderedSubjectIds,
+        includePin: !!sessionPins,
+      });
       const rows = await executeLabelSql(plan, (operands) => activeSessions.run(client, operands));
       const sessionsBySubject = new Map(rows.map((row) => [row.subjectId, row]));
       for (const subjectId of orderedSubjectIds) {
@@ -30,8 +36,11 @@ export function createShelfActiveReader(): ShelfActiveReader {
         if (!row) continue;
         if (row.startedAt === null) throw new Error('Progress session start timestamp is missing');
         // Match progress-store's BASIC serialization, including numeric text and millisecond ISO timestamps.
+        const { libraryProfilePin, ...basic } = row;
+        const pin = decodeLibraryProfilePin(libraryProfilePin);
+        if (pin) sessionPins?.set(row.id, pin);
         result.set(row.subjectId, {
-          ...row,
+          ...basic,
           mode: member(row.mode, ['scalar_amount', 'cursor_position', 'completed_units']),
           unit: row.unit,
           state: member(row.state, ['active']),

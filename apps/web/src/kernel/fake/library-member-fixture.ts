@@ -23,6 +23,7 @@ const preparing = {
 
 /** Constructed responses for manual page review. Counts, filters and labels share this exact population. */
 function memberEntries() {
+  const historical = { structure: 'unverified', recording: { state: 'unavailable' } } as const;
   const books = entriesRecording.libraryEntries.map((row, index) => {
     const session = sessionsRecording.progressSessions.find((value) => value.subjectId === row.subjectId);
     const active = row.state === 'in_progress' || row.state === 'paused';
@@ -44,6 +45,16 @@ function memberEntries() {
               versionSubjectId: session.versionSubjectId,
               mode: session.mode,
               unit: session.unit,
+              presentation:
+                session.id === '01a17a3b-70a2-712a-bae6-f4cc72cd9182'
+                  ? {
+                      ...historical,
+                      meaning: 'known',
+                      unitLabel: 'chapter',
+                      unitLabelLanguage: 'en',
+                      unitCountForms: { one: 'chapter', other: 'chapters' },
+                    }
+                  : { ...historical, meaning: 'unavailable' },
               amount: session.amount,
               total: session.total,
               locator: session.locator,
@@ -80,6 +91,13 @@ function memberEntries() {
         versionSubjectId: null,
         mode: 'scalar_amount',
         unit: 'episode',
+        presentation: {
+          ...historical,
+          meaning: 'known',
+          unitLabel: 'episode',
+          unitLabelLanguage: 'en',
+          unitCountForms: { one: 'episode', other: 'episodes' },
+        },
         amount: '4',
         total: '12',
         locator: null,

@@ -1018,6 +1018,7 @@ function shelfEntryView(entry: ShelfEntry) {
             versionSubjectId: session.versionSubjectId,
             mode: session.mode,
             unit: session.unit,
+            presentation: session.presentation,
             total: session.total,
             amount: session.amount,
             locator: session.locator,

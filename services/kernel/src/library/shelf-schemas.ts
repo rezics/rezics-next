@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { FactSchema } from '../search/http/routes.ts';
-import { SHELF_DIRECTIONS, SHELF_ORDERS } from './contract/index.ts';
+import { progressPresentationSchema, SHELF_DIRECTIONS, SHELF_ORDERS } from './contract/index.ts';
 import { embedded, subjectFields, viewQuery } from './views.ts';
 import { libraryStoredVocabularySchema } from './profile-schemas.ts';
 
@@ -47,6 +47,7 @@ export function shelfSessionSchema() {
         versionSubjectId: t.Union([uuid, t.Null()]),
         mode: t.Union([t.Literal('scalar_amount'), t.Literal('cursor_position'), t.Literal('completed_units')]),
         unit: libraryStoredVocabularySchema,
+        presentation: t.Optional(progressPresentationSchema),
         total: nullable,
         amount: nullable,
         locator: nullable,
