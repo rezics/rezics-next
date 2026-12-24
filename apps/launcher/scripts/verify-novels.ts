@@ -259,6 +259,9 @@ async function verify(output: string, sandbox: string) {
     await tab('Launch presets');
     await click('New preset');
     await field('presetName').fill('Windowed');
+    await field('preset-language').fill('English');
+    await field('preset-patch').fill('Harbor 1.4');
+    const setup = 'Windowed · English · Patch Harbor 1.4';
     if (alternate) {
       // A discovered script cannot be a preset. Supply an inert native header in the same
       // installation after discovery, then use the real picker pathway for this choice.
@@ -271,8 +274,10 @@ async function verify(output: string, sandbox: string) {
     await field('presetArguments').fill('--windowed');
     await click('Review preset');
     await heading('Review launch preset');
+    await heading(setup);
     await click('Save and use');
     await button('Switch to direct').waitFor();
+    await button('Change setup · ' + setup).waitFor();
     assert.ok(!(await main.innerText()).includes('--windowed'));
     await checkpoint('novels-presets');
     await click('Switch to direct');
@@ -314,7 +319,7 @@ async function verify(output: string, sandbox: string) {
     await checkCatalog(true);
     await tab('Launch presets');
     await button('Select preset').waitFor();
-    await heading('Windowed');
+    await heading(setup);
     assert.equal(await button('Switch to direct').count(), 0);
 
     await collection('Visual novels');

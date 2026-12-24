@@ -29,6 +29,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import {
   type LaunchSetup,
@@ -134,8 +135,9 @@ function Launcher({ account }: { account: ReactNode }) {
         !document.querySelector('[role="dialog"]')
       ) {
         event.preventDefault();
-        if (window.matchMedia('(width < 680px)').matches) setRailOpen(true);
-        requestAnimationFrame(() => document.getElementById('library-search')?.focus());
+        // The next keystroke can arrive before the next animation frame.
+        if (window.matchMedia('(width < 680px)').matches) flushSync(() => setRailOpen(true));
+        document.getElementById('library-search')?.focus();
       }
     };
     document.addEventListener('keydown', search);

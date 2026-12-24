@@ -321,6 +321,7 @@ async function verify(output: string, sandbox: string) {
     await click('Library');
     await page.keyboard.press('Control+f');
     await page.keyboard.type('Aurora');
+    assert.equal(await page.locator('#library-search').inputValue(), 'Aurora');
     await page.waitForFunction(() => document.querySelectorAll('.game-tile').length === 1);
     await game('Aurora II').click({ button: 'right' });
     await dialog.getByLabel('Local cover image').setInputFiles(join(root, '.temp/app/launcher.png'));
@@ -345,6 +346,11 @@ async function verify(output: string, sandbox: string) {
     await capture('marketplace');
     await click('Install extension');
     await byButton('Open Starlight collection').waitFor();
+    await click('Game support');
+    await heading('Game support');
+    await byButton('Browse Starlight').waitFor();
+    await capture('installed-support');
+    await click('Manage example.starlight-workspace');
     await click('Task Hub');
     await page.getByText('Before going offline', { exact: true }).waitFor();
     // Simulated connectivity only. The desktop and renderer continue denying every HTTP request.
@@ -377,6 +383,10 @@ async function verify(output: string, sandbox: string) {
     await click('Extensions');
     await click('Disable');
     await byButton('Open Starlight collection').waitFor({ state: 'detached' });
+    await click('Game support');
+    await byButton('Browse Minecraft Java').waitFor();
+    assert.equal(await byButton('Browse Starlight').count(), 0);
+    await capture('disabled-support');
     await click('Task Hub');
     await page.getByText('No tasks yet.').waitFor();
     assert.equal(await page.getByText('Before going offline').count(), 0);
