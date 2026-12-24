@@ -51,7 +51,7 @@ export const Eligible: Story = {
     await expect(global.queryByRole('button', { name: m.checkin_claim() })).toBeNull();
 
     await userEvent.click(attend);
-    await expect(await global.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();
+    await expect(await global.findByText(m.checkin_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_xp({ level: 1, xp: 0 }))).toBeVisible();
     await expect(global.getByRole('button', { name: m.checkin_claim() })).toBeDisabled();
     await userEvent.type(global.getByRole('textbox', { name: m.checkin_subject() }), `/subjects/${checkInSubject}`);
@@ -66,7 +66,7 @@ export const CheckedIn: Story = {
   render: route(prepareCheckInFixture('checked-in')),
   play: async ({ canvas }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
-    await expect(await global.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();
+    await expect(await global.findByText(m.checkin_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_task_complete())).toBeVisible();
     await expect(global.queryByRole('button', { name: m.checkin_claim() })).toBeNull();
   },
@@ -109,7 +109,7 @@ export const SiteAndSpace: Story = {
     );
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     await userEvent.click(await space.findByRole('button', { name: m.checkin_action() }));
-    await expect(await space.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();
+    await expect(await space.findByText(m.checkin_complete())).toBeVisible();
     await expect(global.getByRole('button', { name: m.checkin_action() })).toBeEnabled();
     await userEvent.type(space.getByRole('textbox', { name: m.checkin_subject() }), ineligibleCheckInSubject);
     await userEvent.click(space.getByRole('button', { name: m.checkin_claim() }));
@@ -231,11 +231,11 @@ export const Retry: Story = {
     await userEvent.click(global.getByRole('button', { name: m.checkin_retry() }));
     await userEvent.click(await global.findByRole('button', { name: m.checkin_action() }));
     await expect(await global.findByText(m.checkin_unavailable())).toBeVisible();
-    await expect(global.queryByRole('button', { name: m.checkin_complete() })).toBeNull();
+    await expect(global.queryByText(m.checkin_complete())).toBeNull();
 
     const retryAttendance = await global.findByRole('button', { name: m.checkin_action() });
     await waitFor(() => expect(retryAttendance).toBeEnabled());
     await userEvent.click(retryAttendance);
-    await expect(await global.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();
+    await expect(await global.findByText(m.checkin_complete())).toBeVisible();
   },
 };

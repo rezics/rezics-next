@@ -9,6 +9,13 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { BrowserReader } from '../../session/observation';
 import { readCheckInXpHistory, type CheckInScope } from './server';
 
+export function creditDay(day: string) {
+  const date = new Date(day + 'T00:00:00Z');
+  return m.checkin_day({
+    day: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(date),
+  });
+}
+
 type HistoryViewer = { observation: BrowserReader; current: () => boolean };
 
 export function checkInXpHistoryKey({ observation }: HistoryViewer, scope: CheckInScope) {
@@ -52,30 +59,33 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
 
   const delta = new Intl.NumberFormat(getLocale(), { signDisplay: 'exceptZero' });
   return (
-    <ol role="list" className="divide-y">
-      {data.rows.map((row, index) => (
-        <li key={`${row.day}:${row.kind}:${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
-          {data.rows[index - 1]?.day !== row.day && (
-            <time dateTime={row.day} className="basis-full pt-2 text-xs font-medium text-muted-foreground">
-              {m.checkin_day({ day: row.day })}
-            </time>
-          )}
-          <div className="min-w-0">
-            <p className="font-medium">
-              {row.kind === 'award' ? m.checkin_history_award() : m.checkin_history_correction()}
-            </p>
-            {row.kind === 'correction' && (
-              <p className="text-muted-foreground">
-                {row.reason === 'source_withdrawn'
-                  ? m.checkin_history_source_withdrawn()
-                  : m.checkin_history_eligibility_corrected()}
-              </p>
+    <>
+      <p className="text-sm text-muted-foreground">{m.checkin_history_scope()}</p>
+      <ol role="list" className="divide-y">
+        {data.rows.map((row, index) => (
+          <li key={`${row.day}:${row.kind}:${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+            {data.rows[index - 1]?.day !== row.day && (
+              <time dateTime={row.day} className="basis-full pt-2 text-xs font-medium text-muted-foreground">
+                {creditDay(row.day)}
+              </time>
             )}
-          </div>
-          <p className="font-medium tabular-nums">{m.checkin_history_delta({ xp: delta.format(row.xpDelta) })}</p>
-        </li>
-      ))}
-    </ol>
+            <div className="min-w-0">
+              <p className="font-medium">
+                {row.kind === 'award' ? m.checkin_history_award() : m.checkin_history_correction()}
+              </p>
+              {row.kind === 'correction' && (
+                <p className="text-muted-foreground">
+                  {row.reason === 'source_withdrawn'
+                    ? m.checkin_history_source_withdrawn()
+                    : m.checkin_history_eligibility_corrected()}
+                </p>
+              )}
+            </div>
+            <p className="font-medium tabular-nums">{m.checkin_history_delta({ xp: delta.format(row.xpDelta) })}</p>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 

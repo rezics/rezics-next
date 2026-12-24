@@ -69,6 +69,26 @@ destination. Payment methods and contribution progress keep their own access che
 [withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private
 page as the encyclopedia. Settings never loads the author's proposal list.
 
+## Contribution progress and daily activity
+
+**Settings → Account → Contribution progress** shows the current recipient’s private first-post track.
+The Check-in shortcut to `/settings#contribution-progress` opens Account and waits for the admitted
+summary. Keep the link’s focus separate from ordinary Settings visits and from a returning reader’s
+choice. A zero balance alone says nothing about earlier posts. The summary can report a correction,
+a pending reward or a confirmed result independently. A source link needs current Content authority.
+
+Use **Check-in** for today’s Global or Realm attendance and its own eligible claim. The
+[check-in rules](../../../../services/kernel/src/incentive/README.md#global-and-realm-check-in)
+define both the UTC day and claim eligibility. Re-read the current scope at UTC rollover and after
+an interrupted claim. The signed balance and completion state come from that read. A recent-activity
+window can be empty or contain a correction without its original award. Never sum it into a balance.
+
+**All achievements** opens the member’s separate inventory. A selected Inbox notice opens the
+[original award proof](../../../../services/kernel/src/achievement/README.md), including its UTC day.
+Expand an individual contribution for the exact time and private reference. Keep repeated references
+in order and unlinked. Back to inbox can return to the original filter and notice on the same visit.
+A direct proof link has no such origin and opens the full Inbox on return.
+
 ## Download my data
 
 Open **Settings → Account → Download my data** on your personal account. Choose any combination of

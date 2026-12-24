@@ -13,7 +13,6 @@ const progressed = {
   explanation: {
     kind: 'approved_opening_post',
     deltaXp: 100,
-    source: { title: 'First reading thread', href: '/en/threads/first-reading-thread' },
   },
   achievement: { name: 'First contribution', status: 'complete' },
   testCredit: { status: 'pending' },
@@ -25,7 +24,7 @@ function render(data: ProgressionEarnedSummaryData) {
   return within(window.document.body as unknown as HTMLElement);
 }
 
-test('shows exact level progress and the source while only the unfinished reward is pending', () => {
+test('shows exact level progress without inferring a source while only the unfinished reward is pending', () => {
   const view = render(progressed);
   expect(
     view.getByRole('region', { name: 'Contribution progress', description: 'Only you can see this summary.' }),
@@ -34,17 +33,14 @@ test('shows exact level progress and the source while only the unfinished reward
   expect(bar.getAttribute('aria-valuemin')).toBe('100');
   expect(bar.getAttribute('aria-valuemax')).toBe('250');
   expect(bar.getAttribute('aria-valuenow')).toBe('110');
-  expect(bar.getAttribute('aria-valuetext')).toBe('140 XP to level 3 at 250 XP');
+  expect(bar.getAttribute('aria-valuetext')).toBe('140 XP to level 3');
   expect(view.getByText('Level 2')).toBeTruthy();
   expect(view.getByText('Opening post approved')).toBeTruthy();
   expect(view.getByText('+100 XP')).toBeTruthy();
-  expect(view.getByRole('link', { name: 'First reading thread' }).getAttribute('href')).toBe(
-    '/en/threads/first-reading-thread',
-  );
+  expect(view.queryByRole('link')).toBeNull();
   const rewards = within(view.getByRole('region', { name: 'Rewards' }));
   const [achievement, credit] = rewards.getAllByRole('listitem');
-  const pendingReason =
-    'Your original post is recorded. Refresh contribution progress to check for a confirmed reward result.';
+  const pendingReason = 'Your post is recorded. Refresh contribution progress to check the reward.';
   expect(within(achievement!).getByText('Unlocked')).toBeTruthy();
   expect(within(achievement!).queryByText(pendingReason)).toBeNull();
   expect(within(credit!).getByText('Pending')).toBeTruthy();
@@ -81,7 +77,7 @@ test('reads a correction without a hidden source and preserves independent final
   expect(view.getByText('-100 XP')).toBeTruthy();
   expect(view.queryByRole('link')).toBeNull();
   const [achievement, credit] = within(view.getByRole('region', { name: 'Rewards' })).getAllByRole('listitem');
-  const refusedReason = 'This request was ineligible under the rules for this reward.';
+  const refusedReason = 'This request did not meet the reward criteria.';
   expect(within(achievement!).getByText('Unlocked')).toBeTruthy();
   expect(within(achievement!).queryByText(refusedReason)).toBeNull();
   expect(within(credit!).getByText('Not awarded')).toBeTruthy();

@@ -31,7 +31,7 @@ function InboxRoutePage() {
         historyKey={historyKey}
         initialAddress={initialAddress}
         content={inboxContent}
-        additionalNotices={<InboxAchievementNotices />}
+        additionalNotices={(rememberOrigin) => <InboxAchievementNotices rememberOrigin={rememberOrigin} />}
       />
     </InboxShellProvider>
   );

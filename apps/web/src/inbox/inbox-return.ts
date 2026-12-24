@@ -18,14 +18,15 @@ export type InboxReturnOwner = {
 export type InboxReturnReceipt = Readonly<{
   id: string;
   historyKey: string;
+  achievementEntry?: string | null;
   selection: InboxSelection;
   kind?: InboxKindFilter;
   cursor: string | undefined;
-  /** The general settings link has no originating row. */
+  /** Settings and separate achievement notices have no originating Inbox row. */
   noticeId: string | null;
   /** A viewport coordinate on this tab only, without retaining the departed row. */
   rowTop?: number;
-  source?: 'preferences' | 'detail' | 'settings';
+  source?: 'preferences' | 'detail' | 'settings' | 'achievements';
   phase: 'armed' | 'departed' | 'arrived';
   intentVersion: number;
   owner: InboxReturnOwner;
@@ -119,16 +120,32 @@ export function armInboxReturn(
         historyKey(fromLocation) === current.historyKey &&
         routePath(toLocation.pathname) !== '/inbox' &&
         (current.source !== 'detail' || routePath(toLocation.pathname) === '/inbox/notice') &&
+        (current.source !== 'achievements' || routePath(toLocation.pathname) === '/achievements') &&
         (current.source !== 'settings' || routePath(toLocation.pathname) === '/settings') &&
         current.owner.admitDeparture()
       ) {
-        publish(slot, Object.freeze({ ...current, phase: 'departed' }));
+        publish(
+          slot,
+          Object.freeze({
+            ...current,
+            phase: 'departed',
+            ...(current.source === 'achievements' && { achievementEntry: entryKey(toLocation) }),
+          }),
+        );
       } else {
         clear(slot, current.id);
       }
       return;
     }
     if (current.phase === 'departed') {
+      // A reader can open the inventory from a proof and come back to that same proof.
+      if (
+        current.source === 'achievements' &&
+        current.owner.isCurrent() &&
+        routePath(fromLocation?.pathname ?? '') === '/achievements' &&
+        routePath(toLocation.pathname) === '/achievements'
+      )
+        return;
       if (current.source === 'detail' && current.owner.isCurrent()) {
         if (detailKey !== null) {
           if (routePath(toLocation.pathname) !== '/inbox/notice' || entryKey(toLocation) !== detailKey)
@@ -158,6 +175,17 @@ export function armInboxReturn(
     }
     clear(slot, current.id);
   });
+}
+
+export function canReturnFromAchievement(router: object, key: string | undefined) {
+  const receipt = slots.get(router)?.receipt;
+  return (
+    !!key &&
+    receipt?.phase === 'departed' &&
+    receipt.source === 'achievements' &&
+    receipt.achievementEntry === key &&
+    receipt.owner.isCurrent()
+  );
 }
 
 /** Only an uninterrupted visit from this exact Inbox window can use its private history entry. */

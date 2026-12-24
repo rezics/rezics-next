@@ -1,7 +1,12 @@
 import { Progress } from '@rezics/ui/shadcn/progress';
-import { achievementSourceLabel, type AchievementRequirement } from './contracts';
+import { m } from '../../paraglide/messages.js';
+import type { AchievementRequirement } from './contracts';
 
 export function AchievementRequirements({ requirements }: { requirements: readonly AchievementRequirement[] }) {
+  const achievementSourceLabel = {
+    'approved-post': m.rwproofreturn_post(),
+    'adopted-catalogue-correction': m.rwproofreturn_correction(),
+  };
   return (
     <ul className="grid gap-2 text-sm">
       {requirements.map(({ source, count, required }) => (

@@ -7,14 +7,16 @@ import { Check } from 'lucide-react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ActivityLinks } from '../engagement/activity-links';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { personalRead } from '../../kernel/query';
 import { m } from '../../paraglide/messages.js';
 import { cachedBrowserSession } from '../../session/browser-state';
 import { browserObservation, type BrowserReader } from '../../session/observation';
 import { PageHeading } from '../../shell/page-heading';
 import { checkInSubjectFromInput, checkInSubjectInputLimit } from './address';
-import { CheckInXpHistory, checkInXpHistoryKey } from './history';
+import { CheckInXpHistory, checkInXpHistoryKey, creditDay } from './history';
 import {
   readCheckIn,
   readCheckInRealm,
@@ -23,6 +25,9 @@ import {
   type CheckInAction,
   type CheckInScope,
 } from './server';
+
+// Both version 1 daily tracks advance every 100 XP. Never derive a balance from the visible history.
+const levelSpan = { 1: 100 } as const;
 
 type Viewer = { observation: BrowserReader; csrfToken: string | null; current: () => boolean };
 
@@ -75,6 +80,21 @@ function ScopePanel({
   useLayoutEffect(() => {
     if (historyOpen && !readingScope && !data?.xp) onHistoryChange(false);
   }, [historyOpen, readingScope, data?.xp, onHistoryChange]);
+  // Re-read from the owner at rollover. A local clock cannot itself advance the recorded UTC day.
+  const day = data?.day;
+  const refresh = read.refetch;
+  useEffect(() => {
+    setResult(null);
+  }, [day, data?.xp?.task.completed, data?.checkedIn]);
+  useEffect(() => {
+    if (!day || busy) return;
+    const remaining = Date.parse(day + 'T00:00:00Z') + 86_400_000 - Date.now();
+    if (!(remaining > 0 && remaining <= 86_400_000)) return;
+    const timer = window.setTimeout(() => {
+      if (mounted.current && viewer.current()) void refresh();
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [day, refresh, busy, viewer]);
   const canSubmit = viewer.csrfToken !== null && !busy && !read.isFetching;
   const subjectId = checkInSubjectFromInput(
     subjectAddress,
@@ -100,20 +120,20 @@ function ScopePanel({
       const outcome = await submitCheckIn({
         data: { scope, subject: viewer.observation.subject, action },
         headers: { 'X-CSRF-Token': viewer.csrfToken },
-      });
+      }).catch(() => ({ kind: 'unavailable' as const }));
       if (!current()) return;
-      if (outcome.kind !== 'complete') setResult(outcome.kind);
-      else if (action.kind === 'claim') setSubjectAddress('');
-      const claimed = outcome.kind === 'complete' && action.kind === 'claim';
-      const refreshed = await read.refetch({ cancelRefetch: claimed });
-      if (claimed && current() && !refreshed.isError && refreshed.data?.kind === 'ready' && refreshed.data.xp) {
-        // Only an expanded, still-admitted history can read again. Never synthesize an award from the command.
-        void queryClient.resetQueries({ queryKey: checkInXpHistoryKey(viewer, scope), exact: true });
+      // A response can be lost after commit. Only the independent read settles today's display.
+      const refreshed = await read.refetch({ cancelRefetch: true });
+      if (!current()) return;
+      const observed = !refreshed.isError && refreshed.data?.kind === 'ready' ? refreshed.data : null;
+      if (outcome.kind !== 'complete' && observed && observed.day === day) {
+        const unconfirmed = action.kind === 'claim' ? observed.xp?.task.completed === false : !observed.checkedIn;
+        if (unconfirmed) setResult(outcome.kind);
       }
-    } catch {
-      if (current()) {
-        setResult('unavailable');
-        await read.refetch({ cancelRefetch: false });
+      if (action.kind === 'claim' && observed?.xp?.task.completed) {
+        setSubjectAddress('');
+        // Only a previously expanded activity list can be read again.
+        void queryClient.resetQueries({ queryKey: checkInXpHistoryKey(viewer, scope), exact: true });
       }
     } finally {
       inFlight.current = false;
@@ -166,18 +186,23 @@ function ScopePanel({
       ) : data ? (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button
-              type="button"
-              className="ui-control"
-              variant={data.checkedIn ? 'secondary' : 'default'}
-              disabled={!canSubmit || data.checkedIn}
-              onClick={(event) => void run({ kind: 'check-in' }, event.detail === 0)}
-            >
-              {data.checkedIn && <Check aria-hidden="true" className="size-4" />}
-              {data.checkedIn ? m.checkin_complete() : m.checkin_action()}
-            </Button>
+            {data.checkedIn ? (
+              <p role="status" className="flex items-center gap-2 font-medium">
+                <Check aria-hidden="true" className="size-4" />
+                {m.checkin_complete()}
+              </p>
+            ) : (
+              <Button
+                type="button"
+                className="ui-control"
+                disabled={!canSubmit}
+                onClick={(event) => void run({ kind: 'check-in' }, event.detail === 0)}
+              >
+                {m.checkin_action()}
+              </Button>
+            )}
             <time dateTime={data.day} className="text-sm text-muted-foreground">
-              {m.checkin_day({ day: data.day })}
+              {creditDay(data.day)}
             </time>
           </div>
           {data.xp ? (
@@ -204,14 +229,18 @@ function ScopePanel({
                       level: data.xp.progress.level + 1,
                       remaining: data.xp.progress.nextLevelXp - data.xp.progress.totalXp,
                     })}
+                    min={data.xp.progress.nextLevelXp - levelSpan[data.xp.progress.version]}
                     max={data.xp.progress.nextLevelXp}
                     value={data.xp.progress.totalXp}
                   />
                 )}
               </div>
-              <h3 className="font-medium leading-snug">
-                {data.xp.task.id === 'catalogue_adoption' ? m.checkin_task_catalogue() : m.rw_personal_realm_task()}
-              </h3>
+              <div className="space-y-1">
+                <h3 className="font-medium leading-snug">
+                  {data.xp.task.id === 'catalogue_adoption' ? m.checkin_task_catalogue() : m.rw_personal_realm_task()}
+                </h3>
+                <p className="text-sm text-muted-foreground">{m.checkin_award_rule()}</p>
+              </div>
               {data.xp.task.completed ? (
                 <p className="flex items-center gap-2 text-sm" role="status">
                   <Check aria-hidden="true" className="size-4" />
@@ -239,7 +268,10 @@ function ScopePanel({
                       aria-describedby={subjectHint}
                       aria-invalid={!!subjectAddress.trim() && !subjectId}
                       value={subjectAddress}
-                      onChange={(event) => setSubjectAddress(event.currentTarget.value)}
+                      onChange={(event) => {
+                        setResult(null);
+                        setSubjectAddress(event.currentTarget.value);
+                      }}
                       maxLength={checkInSubjectInputLimit}
                       autoCapitalize="none"
                       autoCorrect="off"
@@ -251,6 +283,11 @@ function ScopePanel({
                       {m.checkin_claim()}
                     </Button>
                   </div>
+                  {subjectAddress.trim() && !subjectId && (
+                    <p role="status" className="text-sm text-destructive">
+                      {m.checkin_invalid_subject()}
+                    </p>
+                  )}
                 </form>
               ) : (
                 <p className="text-sm text-muted-foreground">{m.checkin_task_gate()}</p>
@@ -578,10 +615,24 @@ export function CheckInCurrent({ preselectedRealmId, onSelectRealm, changingReal
   const session = cachedBrowserSession(queryClient);
   const observation =
     snapshot.state === 'signed-in' && snapshot.observation.subject === session.subject ? snapshot.observation : null;
+  const exposure = useQuery(viewerExposureQuery(observation ?? undefined));
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl space-y-5 pb-6 wrap-anywhere">
       <header className="space-y-2">
-        <PageHeading>{m.checkin_title()}</PageHeading>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5">
+          <PageHeading>{m.checkin_title()}</PageHeading>
+          {observation &&
+            !exposure.isFetching &&
+            !exposure.isError &&
+            exposure.data?.state === 'ready' &&
+            exposure.data.subject === observation.subject && (
+              <ActivityLinks
+                owner={JSON.stringify([observation.subject, observation.id])}
+                from="check-in"
+                admitted={exposure.data.admitted}
+              />
+            )}
+        </div>
         <p className="text-sm text-muted-foreground">{m.checkin_intro()}</p>
       </header>
       {observation ? (

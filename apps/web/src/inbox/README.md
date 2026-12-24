@@ -23,6 +23,9 @@ when an older page fails. Retry stays in the same keyboard position as Next.
 In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
 Keep the definition, contribution references and exact times on the proof page. The link to all achievements
 remains available on an admitted empty notice list. Denied and failed reads expose neither notices nor links.
+A departure to proof or inventory retains the same viewer-bound Inbox filter and cursor as a notice return.
+The separate achievement read restores focus to the original proof link or to All achievements if that notice
+has disappeared. Back to inbox uses history only from the captured proof entry with a current receipt.
 
 The browser performs no actor or target hydration for an Inbox page. It uses owner summaries instead of fetching post
 bodies. Withheld actors are shown neutrally and withheld target titles or IDs are not rendered. A reporter outcome may

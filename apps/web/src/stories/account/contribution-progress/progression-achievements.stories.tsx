@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { m } from '../../../paraglide/messages.js';
 import { expect } from 'storybook/test';
 import {
   ProgressionEarnedSummary,
@@ -27,11 +28,10 @@ type Story = StoryObj<typeof meta>;
 
 const opening: Extract<ProgressionEarnedSummaryData, { admission: 'admitted' }> = {
   admission: 'admitted',
-  progress: { level: 2, totalXp: 100, levelStartXp: 100, nextLevelXp: 250 },
+  progress: { level: 2, totalXp: 100, levelStartXp: 100, nextLevelXp: null },
   explanation: {
     kind: 'approved_opening_post',
     deltaXp: 100,
-    source: { title: 'What are you reading this month?', href: '/en/threads/illustrative-opening-post' },
   },
   achievement: { name: 'First contribution', status: 'complete' },
 };
@@ -45,16 +45,19 @@ export const BeforeThreshold: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '100 XP to level 2 at 100 XP');
-    await expect(canvas.queryByRole('region', { name: 'Rewards' })).toBeNull();
+    await expect(canvas.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      m.checkin_xp_to_level({ remaining: 100, level: 2 }),
+    );
+    await expect(canvas.queryByRole('region', { name: m.contribution_track_rewards() })).toBeNull();
   },
 };
 
 export const Interrupted: Story = {
   args: { data: { ...opening, testCredit: { status: 'pending' } } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Unlocked')).toBeVisible();
-    await expect(canvas.getByText('Pending')).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_unlocked())).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_waiting())).toBeVisible();
   },
 };
 
@@ -66,16 +69,16 @@ export const Completed: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Unlocked')).toBeVisible();
-    await expect(canvas.getByText('Issued')).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_unlocked())).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_issued())).toBeVisible();
     await expect(canvas.getByText('4.25')).toBeVisible();
   },
 };
 
 export const Maximum: Story = {
-  args: { data: { ...opening, progress: { level: 2, totalXp: 100, levelStartXp: 100, nextLevelXp: null } } },
+  args: { data: opening },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Maximum level reached')).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_max())).toBeVisible();
     await expect(canvas.queryByRole('progressbar')).toBeNull();
   },
 };
@@ -90,9 +93,9 @@ export const Corrected: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Contribution corrected')).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_correction())).toBeVisible();
     await expect(canvas.getByText('-100 XP')).toBeVisible();
-    await expect(canvas.getByText('Not awarded')).toBeVisible();
+    await expect(canvas.getByText(m.contribution_track_refused())).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };

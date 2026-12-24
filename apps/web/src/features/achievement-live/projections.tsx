@@ -1,9 +1,9 @@
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useContext } from 'react';
+import { Link, useRouter } from '@tanstack/react-router';
+import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { AchievementUnlockNotices, ProfileAchievements } from '../achievements';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { readAchievementBadges, readAchievementUnlockNotices } from './actions';
 import { useAchievementViewer, type AchievementViewer } from './viewer';
 
@@ -28,22 +28,35 @@ export function ProfileAchievementBadges({ accountId }: { accountId: string }) {
   return client ? <ActiveProfileBadges accountId={accountId} /> : null;
 }
 
-function InboxNotices({ viewer }: { viewer: AchievementViewer }) {
+type InboxOrigin = { rememberOrigin?: (() => void) | undefined };
+
+function InboxNotices({ viewer, rememberOrigin }: { viewer: AchievementViewer } & InboxOrigin) {
   const { data, isError } = useQuery({
     queryKey: [...viewer.prefix, 'inbox'],
     queryFn: ({ signal }) => viewer.read(() => readAchievementUnlockNotices({ signal })),
     gcTime: 0,
     retry: false,
   });
+  const router = useRouter();
+  const notices = useRef<HTMLElement>(null);
+  const owner = JSON.stringify(viewer.prefix);
+  useLayoutEffect(() => {
+    if (notices.current) restoreHistoryReturnFocus(router, 'account-activity', notices.current, owner);
+  }, [data, isError, owner, router]);
   if (!data || isError) return null;
+  function onOpen(event: MouseEvent<HTMLAnchorElement>) {
+    if (rememberHistoryReturnFocus(router, 'account-activity', event, owner)) rememberOrigin?.();
+  }
   return (
-    <section className="mx-auto grid w-full min-w-0 max-w-3xl gap-3 px-4 pb-8 sm:px-6">
+    <section ref={notices} className="mx-auto grid w-full min-w-0 max-w-3xl gap-3 px-4 pb-8 sm:px-6">
       <AchievementUnlockNotices
         notices={data}
         renderProofLink={({ key, version, proofId, title }) => (
           <Link
             aria-label={`${title} · ${m.rwproofreturn_heading()}`}
             className="inline-flex ui-control min-w-0 items-center font-medium text-primary underline underline-offset-4"
+            data-history-return-key={proofId}
+            onClick={onOpen}
             search={{ key, version: String(version), proofId }}
             to="/achievements"
             preload={false}
@@ -52,17 +65,22 @@ function InboxNotices({ viewer }: { viewer: AchievementViewer }) {
           </Link>
         )}
       />
-      <a
+      <Link
         className="inline-flex ui-control w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
-        href={localizeHref('/achievements')}
+        to="/achievements"
+        search={{}}
+        preload={false}
+        data-history-return-heading=""
+        data-history-return-key="all"
+        onClick={onOpen}
       >
         {m.rwproofreturn_all()}
-      </a>
+      </Link>
     </section>
   );
 }
 
-export function InboxAchievementNotices() {
+export function InboxAchievementNotices({ rememberOrigin }: InboxOrigin) {
   const viewer = useAchievementViewer();
-  return viewer ? <InboxNotices viewer={viewer} /> : null;
+  return viewer ? <InboxNotices viewer={viewer} rememberOrigin={rememberOrigin} /> : null;
 }
