@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export const BOOK_REVIEW_QUESTION_ID = '00000000-0000-7000-8000-000000000001';
-export const BOOK_REVIEW_STAR_BANDS = [5, 4, 3, 2, 1] as const;
+export const BOOK_REVIEW_STAR_BANDS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const;
 export type BookReviewStarBand = (typeof BOOK_REVIEW_STAR_BANDS)[number];
 export type SubjectReviewQuery = Readonly<{
   q?: string;
@@ -20,10 +20,10 @@ export function standardBookReviewRating(citation: { questionId: string; units: 
     citation.units >= 0 &&
     citation.units <= 20
   )
-    return citation.units / 4;
+    return citation.units / 2;
 }
 
-/** The displayed bands end at each whole star. Include zero in the first band. */
+/** The displayed bands end at each whole point. Include zero in the first band. */
 export function bookReviewStarBand(rating: number): BookReviewStarBand {
   return Math.max(1, Math.ceil(rating)) as BookReviewStarBand;
 }
@@ -58,7 +58,7 @@ export function parseSubjectReviewQuery(input: unknown): SubjectReviewQuery | un
     throw new TypeError('Invalid review rating question');
   let band: BookReviewStarBand | undefined;
   if (stars !== undefined) {
-    const value = typeof stars === 'string' && /^[1-5]$/u.test(stars) ? Number(stars) : stars;
+    const value = typeof stars === 'string' && /^(?:[1-9]|10)$/u.test(stars) ? Number(stars) : stars;
     band = BOOK_REVIEW_STAR_BANDS.find((candidate) => candidate === value);
     if (band === undefined || (ratingQuestionId !== undefined && ratingQuestionId !== BOOK_REVIEW_QUESTION_ID))
       throw new TypeError('Invalid review star band');

@@ -337,7 +337,6 @@ function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, over
         headline={headline}
         population={GLOBAL}
         locale={locale}
-        display="stars"
         starFilter={question.id === BOOK_REVIEW_QUESTION_ID ? starFilter : undefined}
       />
     ) : null;
@@ -347,9 +346,9 @@ function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, over
       id="work-ratings"
       data-slot="work-ratings"
       data-presentation="book-community"
-      className="flex max-w-3xl scroll-mt-24 flex-wrap items-center gap-3 sm:gap-8 [&>[data-source=global]]:min-w-0 [&>[data-source=global]]:flex-[1_1_11rem]"
+      className="flex w-full scroll-mt-24 flex-wrap items-center gap-3 sm:gap-8 [&>[data-source=global]]:min-w-0 [&>[data-source=global]]:flex-[1_1_32rem]"
     >
-      <div className="flex max-w-24 flex-col items-start gap-1 sm:max-w-56">
+      <div className="flex max-w-full flex-col items-start gap-1 sm:max-w-56">
         <BookRatingAverage single mean={headline.mean} locale={locale} />
         <p className="text-xs wrap-anywhere text-muted-foreground tabular-nums sm:text-sm">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}
@@ -514,7 +513,7 @@ function hasStarLinks(sources: ReviewRatingSourcesProps['sources']) {
   const question = sources.question.value;
   return (
     question.id === BOOK_REVIEW_QUESTION_ID &&
-    workRatingBands(question, sources.global.value, GLOBAL, sources.figure.value, 'stars')?.length ===
+    workRatingBands(question, sources.global.value, GLOBAL, sources.figure.value)?.length ===
       BOOK_REVIEW_STAR_BANDS.length
   );
 }
@@ -785,7 +784,7 @@ function ReviewSearch({
             href={queryHref(clearStars)}
             onClick={followFilter}
           >
-            <span className="sr-only">{m.subject_book_review_all_stars({}, options)}</span>
+            <span className="sr-only">{m.subject_ratings_distribution({}, options)}</span>
             {bookReviewBandLabel(active.stars, locale)}
             <X aria-hidden="true" className="size-4 shrink-0" />
           </a>

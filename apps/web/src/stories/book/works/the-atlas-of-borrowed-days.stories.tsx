@@ -190,7 +190,7 @@ export const CreditsAndReviewActions: Story = {
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
     const marks = rows[0]!.querySelector('[data-slot="review-score"]');
     const formatCount = new Intl.NumberFormat(getLocale());
-    await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(3.5)} / ${formatCount.format(5)}`));
+    await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(7)} / ${formatCount.format(10)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
     profile.scrollIntoView({ block: 'center' });
@@ -258,8 +258,8 @@ export const CreditsAndReviewActions: Story = {
       { timeout: 8_000 },
     );
     const buckets = within(distribution).getAllByRole('listitem');
-    await expect(buckets).toHaveLength(5);
-    for (const [index, count] of [18, 47, 131, 346, 380].entries())
+    await expect(buckets).toHaveLength(10);
+    for (const [index, count] of [5, 7, 19, 21, 47, 63, 84, 88, 208, 380].entries())
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
   },
 };

@@ -205,11 +205,13 @@ nativeTest(
     await expectNativeContinue('alice', aliceBook);
 
     const rating = page.locator('[data-slot="subject-primary-actions"] [data-slot="rating-control-reserved"]');
-    const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
-    const ownRating = rating.getByText('Your rating: 4.00', { exact: true });
+    const editor = page.getByRole('dialog');
+    const star = editor.getByRole('button', { name: '8', exact: true });
+    const ownRating = rating.getByText('Your rating: 8.00 / 10', { exact: true });
+    await rating.locator('[data-slot="personal-rating-trigger"]').click();
     await star.click();
     await check(star).toHaveAttribute('aria-pressed', 'true');
-    await check(rating).toHaveAttribute('aria-busy', 'false');
+    await editor.getByRole('button', { name: 'Save rating', exact: true }).click();
     await check(ownRating).toBeVisible();
     const saved = await stack.kernel(votePath, {}, 'alice');
     expect(saved.status).toBe(200);
@@ -242,8 +244,8 @@ nativeTest(
     await page.goto(subjectAddress(aliceBook), { waitUntil: 'domcontentloaded' });
     await check(page.getByRole('heading', { level: 1, name: aliceBook.label, exact: true })).toBeVisible();
     await check(entryControl(page)).toContainText('Add to library');
-    await check(star).toHaveAttribute('aria-pressed', 'false');
-    await check(page.getByText('Your rating: 4.00', { exact: true })).toHaveCount(0);
+    await check(rating.getByRole('button', { name: 'Rate this book', exact: true })).toBeVisible();
+    await check(page.getByText('Your rating: 8.00 / 10', { exact: true })).toHaveCount(0);
 
     await signOutOnPage(page);
     await signInOnPage(page, 'alice');
@@ -262,8 +264,8 @@ nativeTest(
     await check(
       rating.getByRole('link', { name: 'Sign in to read or change your rating.', exact: true }),
     ).toBeVisible();
-    await check(page.getByText('Your rating: 4.00', { exact: true })).toHaveCount(0);
-    await check(star).toHaveCount(0);
+    await check(page.getByText('Your rating: 8.00 / 10', { exact: true })).toHaveCount(0);
+    await check(rating.locator('[data-slot="personal-rating-trigger"]')).toHaveCount(0);
   },
   lifecycle,
 );

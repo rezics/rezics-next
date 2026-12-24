@@ -26,7 +26,6 @@ import {
 import {
   GLOBAL,
   QUESTION,
-  PUBLIC_RATING_SCALE,
   displayRating,
   hasPublicMean,
   suppliedRatingSources,
@@ -35,6 +34,8 @@ import {
 } from './subject-ratings';
 import { RatingDistribution } from './rating-distribution';
 import { OverviewContext } from './overview-context';
+import { useRouter } from '@tanstack/react-router';
+import { placedReviewsHref, followReviewLink } from './subject-community-navigation';
 import { WorkReviewLink } from './work-review-link';
 import { OverviewSection } from './overview-section';
 
@@ -78,6 +79,7 @@ export function WorkRatings({
   /** The adjacent feed heading already opens this place. */
   linkedReviewPlace?: string | undefined;
 }) {
+  const router = useRouter({ warn: false });
   const native = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
   const control = useContext(RatingControlContext);
@@ -126,12 +128,10 @@ export function WorkRatings({
   const figure = chosen?.figure ?? publicAggregate;
   const count = active.count;
   const mean = active.mean;
-  const stars = domain !== 'asset';
   const updating = chosen
     ? figure?.freshness?.updating
     : headline?.state === 'updating' || (!headline && figure?.freshness?.updating);
   const caption = active.label;
-  const maximum = PUBLIC_RATING_SCALE.max;
   const measured = figure?.freshness?.asOf;
   const date =
     measured && Number.isFinite(Date.parse(measured))
@@ -173,11 +173,7 @@ export function WorkRatings({
               >
                 <span className="min-w-0 max-w-full flex-1 wrap-anywhere">{label}</span>
                 <span className="text-xl font-semibold tabular-nums">
-                  {choiceMean === undefined
-                    ? '—'
-                    : stars
-                      ? formatBookRating(choiceMean, locale) + '/5'
-                      : number.format(choiceMean) + '/10'}
+                  {choiceMean === undefined ? '—' : formatBookRating(choiceMean, locale) + '/10'}
                 </span>
                 {votes !== undefined && (
                   <span className="text-xs font-normal tabular-nums">
@@ -197,7 +193,7 @@ export function WorkRatings({
           data-source={active.key}
           className="flex min-w-0 flex-col gap-3"
         >
-          <div className="flex w-full max-w-3xl min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @xl/ratings:gap-x-8">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @xl/ratings:gap-x-8">
             <div
               key={active.key}
               className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @xl/ratings:max-w-60 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
@@ -205,33 +201,16 @@ export function WorkRatings({
               {chosen && chosen.id === press?.id && (
                 <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
               )}
-              <h3 className={stars && !comparison && !realm ? 'sr-only' : 'text-sm font-semibold'}>{caption}</h3>
+              <h3 className={domain !== 'asset' && !comparison && !realm ? 'sr-only' : 'text-sm font-semibold'}>
+                {caption}
+              </h3>
               {(mean !== undefined || count !== undefined) && (
                 <div className="flex max-w-full flex-col gap-1">
-                  {mean !== undefined &&
-                    (stars ? (
-                      <div data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}>
-                        <BookRatingAverage single mean={mean} locale={locale} />
-                      </div>
-                    ) : (
-                      <div
-                        data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}
-                        aria-label={m.rating_public_mean(
-                          { mean: number.format(mean), maximum: number.format(maximum) },
-                          options,
-                        )}
-                        className="flex items-baseline gap-2"
-                      >
-                        <Star
-                          aria-hidden="true"
-                          className="size-7 shrink-0 self-center fill-current text-brand sm:size-8"
-                        />
-                        <strong className="text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-5xl">
-                          {number.format(mean)}
-                        </strong>
-                        <span className="text-lg text-muted-foreground">/ {number.format(maximum)}</span>
-                      </div>
-                    ))}
+                  {mean !== undefined && (
+                    <div data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}>
+                      <BookRatingAverage single mean={mean} locale={locale} />
+                    </div>
+                  )}
                   {count !== undefined && (
                     <p className="text-xs text-muted-foreground tabular-nums sm:text-sm">
                       {count === 0
@@ -261,7 +240,21 @@ export function WorkRatings({
             </div>
             {activeQuestion && figure && (
               <WorkRatingDistribution
-                display={stars ? 'stars' : 'points'}
+                starFilter={
+                  reviewsHref && activeQuestion.id === QUESTION
+                    ? {
+                        href: (band) => {
+                          const url = new URL(
+                            placedReviewsHref(reviewsHref, chosen?.id ?? GLOBAL),
+                            'https://rezics.invalid',
+                          );
+                          url.searchParams.set('stars', String(band));
+                          return url.pathname + url.search;
+                        },
+                        onClick: (event) => followReviewLink(router, true, event),
+                      }
+                    : undefined
+                }
                 figure={figure}
                 question={activeQuestion}
                 population={chosen?.id ?? GLOBAL}

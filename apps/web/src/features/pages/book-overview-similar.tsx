@@ -113,7 +113,7 @@ function SimilarBook({ item, value, visible }: { item: Item; value: OverviewValu
             {figure && (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Star className="size-3.5 fill-current text-brand" aria-hidden="true" />
-                <span className="font-medium text-foreground">{formatBookRating(figure.mean, value.locale)}</span>
+                <span className="font-medium text-foreground">{formatBookRating(figure.mean, value.locale)}/10</span>
                 <span aria-hidden="true" className="hidden lg:inline">
                   ·
                 </span>

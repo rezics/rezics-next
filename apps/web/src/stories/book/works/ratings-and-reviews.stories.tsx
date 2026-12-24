@@ -126,7 +126,7 @@ export const ReviewInvitation: Story = {
     const canvas = within(context.canvasElement);
     const { editor } = await openRating(context, true);
     const stars = await editor.findByRole('group', { name: m.subject_book_rate_label() });
-    await expect(within(stars).getAllByRole('button', { pressed: false })).toHaveLength(5);
+    await expect(within(stars).getAllByRole('button', { pressed: true })).toHaveLength(1);
     await userEvent.keyboard('{Escape}');
     const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
     await expect(await within(section).findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
@@ -218,18 +218,16 @@ export const RateBook: Story = {
       });
     const number = new Intl.NumberFormat(getLocale());
     const { trigger, editor } = await openRating(context);
-    await userEvent.click(
-      await editor.findByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(4) }) }),
-    );
+    await userEvent.click(await editor.findByRole('button', { name: number.format(8), exact: true }));
     await expect(editor.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
       m.library_visibility_private(),
     );
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await waitFor(() => expect(trigger).toHaveFocus());
-    const saved = (stars: number) => expectBothRatings(bookRatingText(stars * 2, getLocale()));
-    await saved(4);
+    const saved = (score: number) => expectBothRatings(bookRatingText(score, getLocale()));
+    await saved(8);
     const review = await openRating(context, true);
-    const two = review.editor.getByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(2) }) });
+    const two = review.editor.getByRole('button', { name: number.format(2), exact: true });
     two.focus();
     await userEvent.keyboard('{Enter}');
     await expect(two).toHaveAttribute('aria-pressed', 'true');
@@ -347,7 +345,7 @@ export const CommunityReviewFilter: Story = {
     const controls = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
     const region = context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
-    await waitFor(() => expect(region.querySelectorAll('[data-star-band]')).toHaveLength(5));
+    await waitFor(() => expect(region.querySelectorAll('[data-star-band]')).toHaveLength(10));
     await userEvent.click(await controls().findByText(m.rating_population_source_question(), { exact: true }));
     await expect(region.querySelector('details a[href*="stars="]')).toBeNull();
     const pacing = reviewQuestions[1];
@@ -451,7 +449,8 @@ export const PermissionLimitedInteraction: Story = {
     const canvas = within(context.canvasElement);
     const { editor } = await openRating(context);
     const rating = await editor.findByRole('button', {
-      name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),
+      name: new Intl.NumberFormat(getLocale()).format(8),
+      exact: true,
     });
     rating.focus();
     await userEvent.keyboard('{Enter}');
@@ -489,7 +488,8 @@ export const MemberReadbackInteraction: Story = {
       m.library_visibility_private(),
     );
     const rating = await editor.findByRole('button', {
-      name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),
+      name: new Intl.NumberFormat(getLocale()).format(8),
+      exact: true,
     });
     rating.focus();
     await userEvent.keyboard('{Enter}');

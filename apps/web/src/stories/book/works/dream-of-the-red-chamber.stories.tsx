@@ -245,7 +245,7 @@ export const SaveBookState: Story = {
 };
 
 export const CommunityReviewStars: Story = {
-  name: 'Interaction · filter book reviews by star band',
+  name: 'Interaction · filter book reviews by score range',
   tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
@@ -256,11 +256,10 @@ export const CommunityReviewStars: Story = {
     await userEvent.click(context.canvasElement.querySelector<HTMLElement>('[data-slot="work-rating-headline"]')!);
     await atView(context, 'reviews');
     const band = (stars: number) => list().querySelector<HTMLElement>(`[data-star-band="${stars}"]`)!;
-    await waitFor(() => expect(band(4)).toBeVisible());
-    await expect(list().querySelectorAll('[data-star-band]')).toHaveLength(5);
+    await waitFor(() => expect(band(7)).toBeVisible());
+    await expect(list().querySelectorAll('[data-star-band]')).toHaveLength(10);
     const leading = within(list()).getByRole('link', { name: openingReview }).closest('article')!;
-    await expect(leading.querySelector('[data-slot="review-score"]')).toHaveAttribute('title', '4.25 / 5');
-    await expect(leading.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
+    await expect(leading.querySelector('[data-slot="review-score"]')).toHaveTextContent('8.5 / 10');
     await expect(leading.querySelector('[data-slot="subject-community-preview"]')).toBeNull();
 
     const progress = { name: m.route_loading_page() };
@@ -290,31 +289,31 @@ export const CommunityReviewStars: Story = {
       await waitFor(() => expect(canvas.queryByRole('progressbar', progress)).toBeNull());
     };
 
-    await whileReviewsLoad(() => userEvent.click(band(4)));
+    await whileReviewsLoad(() => userEvent.click(band(7)));
     await atView(context, 'reviews');
     const short = await canvas.findByRole('link', { name: 'A slower second reading helped' });
     await expect(short).toBeVisible();
     await expect(canvas.queryByRole('link', { name: openingReview })).toBeNull();
-    await waitFor(() => expect(band(4)).toHaveAttribute('aria-current', 'true'));
-    expect(new URL((band(4) as HTMLAnchorElement).href).searchParams.has('stars')).toBe(false);
+    await waitFor(() => expect(band(7)).toHaveAttribute('aria-current', 'true'));
+    expect(new URL((band(7) as HTMLAnchorElement).href).searchParams.has('stars')).toBe(false);
     const search = canvas.getByRole('searchbox', { name: m.subject_book_review_search() });
     await userEvent.type(search, 'slower second reading');
     await whileReviewsLoad(() => userEvent.keyboard('{Enter}'));
     await waitFor(() => expect(within(list()).getAllByRole('article')).toHaveLength(1));
-    await expect(band(4)).toHaveAttribute('aria-current', 'true');
-    const selectedBand = band(4);
+    await expect(band(7)).toHaveAttribute('aria-current', 'true');
+    const selectedBand = band(7);
     expect(new URL((selectedBand as HTMLAnchorElement).href).searchParams.get('q')).toBe('slower second reading');
     await whileReviewsLoad(() => userEvent.click(selectedBand));
-    await waitFor(() => expect(band(4)).not.toHaveAttribute('aria-current'));
-    await expect(band(4)).toBe(selectedBand);
+    await waitFor(() => expect(band(7)).not.toHaveAttribute('aria-current'));
+    await expect(band(7)).toBe(selectedBand);
     await expect(selectedBand).toHaveFocus();
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue(
       'slower second reading',
     );
     window.history.back();
-    await waitFor(() => expect(band(4)).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(band(7)).toHaveAttribute('aria-current', 'true'));
     window.history.forward();
-    await waitFor(() => expect(band(4)).not.toHaveAttribute('aria-current'));
+    await waitFor(() => expect(band(7)).not.toHaveAttribute('aria-current'));
   },
 };
 
@@ -609,7 +608,7 @@ export const ExpandReview: Story = {
       origin!,
     );
     await expect(header.querySelector('[data-slot="thread-reader-actions"]')).toBeNull();
-    await expect(header.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
+    await expect(header.querySelector('[data-slot="review-score"]')).toHaveTextContent('8.5 / 10');
     const opening = context.canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"]')!;
     const body = opening.querySelector<HTMLElement>('.post-reading-document > p')!;
     const comments = context.canvasElement.querySelector('[data-slot="conversation-comments"]')!;

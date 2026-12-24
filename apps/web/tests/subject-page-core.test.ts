@@ -609,7 +609,7 @@ test('Book Overview preserves the admitted rating, reading action, synopsis and 
   );
   expect(html).toContain('data-slot="book-overview"');
   expect(html).toContain('Antoine de Saint-Exupéry');
-  expect(html).toContain('4.20');
+  expect(html).toContain('8.40');
   expect(html).toContain('12');
   expect(html).toContain('data-slot="work-rating-headline"');
   expect(html).toContain('href="/en/library"');

@@ -155,7 +155,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const heroRating = read.querySelector(`[data-slot="subject-primary-actions"] ${action}`);
     if (domain === 'game') expect(heroRating).toBeNull();
     else expect(heroRating?.getAttribute('href')).toBe(signIn);
-    const expectedScore = '4.20';
+    const expectedScore = '8.40';
     const publicScore =
       domain === 'book'
         ? '[data-slot="review-list"] #work-ratings'

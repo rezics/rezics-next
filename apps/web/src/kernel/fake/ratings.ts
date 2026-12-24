@@ -89,11 +89,20 @@ const globalScore = {
 } satisfies AggregateResponse['figures'][number];
 
 const bookScoreHistogram = histogram([
-  [4, 18],
-  [8, 47],
-  [12, 131],
-  [16, 346],
-  [20, 380],
+  [0, 1],
+  [2, 4],
+  [4, 7],
+  [6, 19],
+  [8, 21],
+  [10, 47],
+  [12, 63],
+  [14, 84],
+  [15, 70],
+  [16, 18],
+  [17, 158],
+  [18, 50],
+  [19, 88],
+  [20, 292],
 ]);
 const bookScoreCount = bookScoreHistogram.reduce((sum, count) => sum + count, 0);
 const bookScoreMean = bookScoreHistogram.reduce((sum, count, units) => sum + count * units, 0) / bookScoreCount;

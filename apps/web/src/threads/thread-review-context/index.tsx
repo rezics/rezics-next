@@ -1,7 +1,7 @@
 import type { ReadingPageResponse } from '@rezics/client';
 import { BOOK_REVIEW_QUESTION_ID, standardBookReviewRating } from '@rezics/composition';
 import { Star } from 'lucide-react';
-import { BookRatingMarks } from '../../features/pages/book-rating-stars';
+import { ReviewScore } from '../../features/pages/book-rating-stars';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import type { ThreadPost } from '../thread-page';
@@ -74,8 +74,7 @@ export function ThreadReviewContext({
         >
           {scores.map((citation) => {
             const question = citation.currentQuestion?.id === citation.questionId ? citation.currentQuestion : null;
-            const stars =
-              subject?.kind === 'schema:Book' || subject?.kind === 'book' ? standardBookReviewRating(citation) : undefined;
+            const stars = standardBookReviewRating(citation);
             const units = format(citation.units);
             return (
               <li
@@ -84,16 +83,13 @@ export function ThreadReviewContext({
                 className="inline-flex min-w-0 items-center gap-1.5 tabular-nums"
               >
                 {stars !== undefined ? (
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    <BookRatingMarks value={stars} />
-                    <span className="font-medium tabular-nums">
-                      {format(stars)} / {format(5)}
-                    </span>
-                  </span>
+                  <ReviewScore value={stars} locale={locale} />
                 ) : (
                   <>
                     <Star aria-hidden="true" className="size-3.5 shrink-0 fill-current text-brand" />
-                    <strong className="shrink-0">{m.discussion_provenance_details_rating_units({ units }, options)}</strong>
+                    <strong className="shrink-0">
+                      {m.discussion_provenance_details_rating_units({ units }, options)}
+                    </strong>
                     {question ? (
                       <span className="min-w-0 text-muted-foreground">
                         <span className="sr-only">{m.thread_review_current_question({}, options)} </span>

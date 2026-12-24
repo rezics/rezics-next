@@ -37,7 +37,7 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
   expect(schema).toMatchObject({
     additionalProperties: false,
     properties: {
-      reviewQuery: { properties: { stars: { type: 'integer', minimum: 1, maximum: 5 } } },
+      reviewQuery: { properties: { stars: { type: 'integer', minimum: 1, maximum: 10 } } },
       context: { additionalProperties: false },
       threads: {
         items: {

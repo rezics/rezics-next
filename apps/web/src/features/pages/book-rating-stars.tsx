@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext } from 'react';
 import { ReadingDomainContext } from './reading-overview';
 import { CircleX, Star } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,25 +10,18 @@ import { displayRating, PUBLIC_RATING_SCALE, QUESTION, validRatingUnits, type Ra
 
 export const CoverRatingContext = createContext(false);
 
-const stars = [1, 2, 3, 4, 5] as const;
-
 export function bookStarUnits(question: RatingQuestion): number[] | undefined {
-  const { min, max } = question.scale;
-  if (question.id !== QUESTION || max <= min) return;
-  const choices = stars.map((star) => min + ((max - min) * star) / stars.length);
-  if (choices.every((units) => validRatingUnits(units, question.scale))) return choices;
-}
-
-function bookStars(score: number) {
-  return (score * stars.length) / PUBLIC_RATING_SCALE.max;
+  const { min, max, displayStep } = question.scale;
+  if (question.id !== QUESTION || min !== 0 || max !== 20 || displayStep !== 1) return;
+  return Array.from({ length: max + 1 }, (_, units) => units);
 }
 
 export function formatBookRating(score: number, locale: string) {
-  return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bookStars(score));
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(score);
 }
 
 export function bookRatingText(score: number, locale: string) {
-  return m.subject_ratings_yours({ score: formatBookRating(score, locale) }, { locale: locale as never });
+  return m.subject_ratings_yours({ score: formatBookRating(score, locale) + ' / 10' }, { locale: locale as never });
 }
 
 export function BookRatingAverage({
@@ -47,7 +40,7 @@ export function BookRatingAverage({
     <span
       role="img"
       aria-label={m.rating_public_mean(
-        { mean: score, maximum: new Intl.NumberFormat(locale).format(stars.length) },
+        { mean: score, maximum: new Intl.NumberFormat(locale).format(PUBLIC_RATING_SCALE.max) },
         { locale: locale as never },
       )}
       className={cn(
@@ -55,17 +48,7 @@ export function BookRatingAverage({
         single && compact ? 'gap-1.5' : single ? 'gap-1 sm:gap-2' : compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]',
       )}
     >
-      {single ? (
-        <Star
-          aria-hidden="true"
-          className={cn('shrink-0 fill-current text-brand', compact ? 'size-4 sm:size-5' : 'size-5 sm:size-7')}
-        />
-      ) : (
-        <BookRatingMarks
-          value={bookStars(mean)}
-          className={compact ? 'text-base' : 'gap-1.5 text-xl sm:gap-3 sm:text-[1.625rem]'}
-        />
-      )}
+      <Star aria-hidden className={cn('shrink-0 fill-current text-brand', compact ? 'size-4' : 'size-5 sm:size-7')} />
       <strong
         className={cn(
           'font-semibold',
@@ -77,37 +60,19 @@ export function BookRatingAverage({
         )}
       >
         {score}
+        <span className="ms-1 text-sm font-medium text-muted-foreground">/10</span>
       </strong>
     </span>
   );
 }
 
-const starPoints = '50,2 62,36 98,36 69,58 80,94 50,73 20,94 31,58 2,36 38,36';
-
-function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {
+export function ReviewScore({ value, locale }: { value: number; locale: string }) {
+  const number = new Intl.NumberFormat(locale);
   return (
-    <svg data-slot="book-rating-mark" aria-hidden="true" className="block size-[1em]" viewBox="0 0 100 100">
-      <polygon
-        points={starPoints}
-        className={filledBase ? 'fill-foreground/20' : 'fill-none stroke-current'}
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <polygon
-        points={starPoints}
-        className="fill-current"
-        style={{ clipPath: 'inset(0 ' + (1 - portion) * 100 + '% 0 0)' }}
-      />
-    </svg>
-  );
-}
-
-export function BookRatingMarks({ value, className }: { value: number; className?: string }) {
-  return (
-    <span aria-hidden="true" className={cn('inline-flex shrink-0 gap-[0.18em] text-brand', className)}>
-      {stars.map((star) => (
-        <StarMark key={star} portion={Math.max(0, Math.min(1, value - star + 1))} filledBase />
-      ))}
+    <span data-slot="review-score" className="inline-flex items-center gap-1 text-sm font-medium tabular-nums">
+      <Star aria-hidden className="size-4 fill-current text-brand" />
+      <span className="sr-only">{m.thread_provenance_rating({}, { locale: locale as never })} </span>
+      {number.format(value)} / {number.format(PUBLIC_RATING_SCALE.max)}
     </span>
   );
 }
@@ -135,12 +100,10 @@ export function BookRatingStars({
   onSet?: (units: number) => void;
   onClear?: () => void;
 }) {
-  const [preview, setPreview] = useState<number | null>(null);
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const units = state.kind === 'ready' ? state.units : null;
   const score = units !== null && scale && validRatingUnits(units, scale) ? displayRating(units, scale) : null;
-  const rated = score === null ? 0 : bookStars(score);
   const label =
     useContext(ReadingDomainContext) === 'book'
       ? m.subject_book_rate_label({}, options)
@@ -155,58 +118,30 @@ export function BookRatingStars({
       </p>
     );
   }
-  const marks = stars.map((star) => {
-    const choice = choices?.[star - 1];
-    const displayed = locked ? rated : (preview ?? rated);
-    const portion = Math.max(0, Math.min(1, displayed - star + 1));
-    const mark = (
-      <span className="block text-[1.75rem] sm:text-[2.375rem]">
-        <StarMark portion={portion} />
-      </span>
-    );
-    if (state.kind !== 'ready' || !onSet || choice === undefined)
+  const marks =
+    state.kind === 'ready' &&
+    onSet &&
+    scale &&
+    choices?.map((choice) => {
+      const point = number.format(displayRating(choice, scale));
       return (
-        <span
-          key={star}
+        <Button
+          key={choice}
+          type="button"
+          variant={units === choice ? 'default' : 'ghost'}
           data-slot="book-rating-star"
-          className={cn(
-            'flex aspect-square w-11 min-w-0 shrink items-center justify-center',
-            portion > 0 && 'text-brand',
-          )}
-          aria-hidden="true"
+          disabled={locked}
+          focusableWhenDisabled
+          aria-pressed={units === choice}
+          className="h-11 min-w-0 rounded-lg px-0 tabular-nums"
+          onClick={() => {
+            if (!locked && choice !== units) onSet(choice);
+          }}
         >
-          {mark}
-        </span>
+          {point}
+        </Button>
       );
-    return (
-      <Button
-        key={star}
-        type="button"
-        variant="ghost"
-        size="icon"
-        data-slot="book-rating-star"
-        disabled={locked}
-        focusableWhenDisabled
-        aria-pressed={units === choice}
-        aria-label={m.subject_book_rate_stars({ stars: number.format(star) }, options)}
-        className={cn(
-          'h-11 w-11 min-w-0 shrink p-0 text-muted-foreground hover:bg-transparent sm:w-12',
-          portion > 0 && 'text-brand hover:text-brand',
-        )}
-        onPointerEnter={(event) => {
-          if (!locked && event.pointerType === 'mouse') setPreview(star);
-        }}
-        onClick={() => {
-          if (!locked && choice !== units) {
-            setPreview(null);
-            onSet(choice);
-          }
-        }}
-      >
-        {mark}
-      </Button>
-    );
-  });
+    });
   return (
     <div
       data-slot="book-rating-stars"
@@ -218,17 +153,11 @@ export function BookRatingStars({
           className="flex w-full max-w-full flex-col items-center gap-1.5 rounded-md text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           href={websiteSignInHref(returnTo)}
         >
-          <span className="flex w-full max-w-full justify-center">{marks}</span>
           <span className="text-sm wrap-anywhere">{m.subject_rating_control_signed_out({}, options)}</span>
         </a>
       ) : (
         <>
-          <div
-            role="group"
-            aria-label={label}
-            onPointerLeave={() => setPreview(null)}
-            className="flex w-full max-w-full justify-center text-muted-foreground"
-          >
+          <div role="group" aria-label={label} hidden={!marks} className="grid w-full grid-cols-7 gap-1">
             {marks}
           </div>
           <div className="flex items-center justify-center gap-1">
