@@ -22,13 +22,11 @@ import { ReadingUpdateContext } from '../shell/reading-continuity';
 import { fullDateTime, timeText } from '../threads/byline-time';
 import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
-import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
+import { DiscussionActions } from '../threads/discussion-actions';
 import { DiscussionReplySearch } from '../threads/discussion-reply-search';
 import { DiscussionRows } from '../threads/discussion-rows';
 import { SavedDiscussions } from '../threads/saved-discussions';
-import { StartDiscussion } from '../threads/discussion-start';
 import { useDiscussionRestoration, useDiscussionTrail } from '../threads/discussion-trail';
-import { DiscussionWatchEntry } from '../threads/discussion-watch-entry';
 import {
   discussionSearch,
   discussionWindowHref,
@@ -195,12 +193,8 @@ function GlobalWindow() {
           </p>
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
-        {state !== 'closed' ? <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} /> : null}
         {state !== 'closed' ? (
-          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
-            {state === 'ready' && !updating ? (
-              <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
-            ) : null}
+          <DiscussionActions placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} ready={state === 'ready' && !updating}>
             <SavedDiscussions
               returnFor={(id) =>
                 state === 'ready' &&
@@ -210,10 +204,7 @@ function GlobalWindow() {
                   : undefined
               }
             />
-            {state === 'ready' && !updating ? (
-              <DiscussionWatchEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
-            ) : null}
-          </div>
+          </DiscussionActions>
         ) : null}
       </header>
       {state !== 'closed' ? (
@@ -247,6 +238,7 @@ function GlobalWindow() {
           />
           {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
             <DiscussionReplySearch
+              label={m.thread_search_replies()}
               key={rowOrigin.key}
               threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
               viewerId={viewer?.subject ?? null}

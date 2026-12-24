@@ -17,13 +17,11 @@ import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
-import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
+import { DiscussionActions } from '../../threads/discussion-actions';
 import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
 import { ConversationKind } from '../../threads/conversation-presentation';
-import { StartDiscussion } from '../../threads/discussion-start';
 import { useDiscussionRestoration, useDiscussionTrail } from '../../threads/discussion-trail';
-import { DiscussionWatchEntry } from '../../threads/discussion-watch-entry';
 import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
@@ -204,15 +202,9 @@ function RealmWindow({ realmId, search }: RealmList) {
             {heading}
           </PageHeading>
           {page.state === 'ready' ? (
-            <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
+            <DiscussionActions placeId={realmId} returnTo={returnHref} current={resultCurrent} ready />
           ) : null}
         </div>
-        {page.state === 'ready' ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <DiscussionQuestionEntry placeId={realmId} returnTo={returnHref} />
-            <DiscussionWatchEntry placeId={realmId} returnTo={returnHref} />
-          </div>
-        ) : null}
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
           {page.state === 'ready' || page.state === 'expired' ? (
             <DiscussionSort order={sort}>
@@ -248,6 +240,7 @@ function RealmWindow({ realmId, search }: RealmList) {
           page.state === 'ready' &&
           (page.pinnedThreads.length || page.threads.length) ? (
             <DiscussionReplySearch
+              label={m.thread_search_replies()}
               key={rowOrigin.key}
               threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
               viewerId={viewer?.subject ?? null}

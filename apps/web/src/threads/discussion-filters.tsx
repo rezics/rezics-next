@@ -148,14 +148,27 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
   return (
     <>
       {mounted && value.query && (
-        <p className="line-clamp-2 min-w-0 basis-full wrap-anywhere text-sm text-muted-foreground sm:hidden">
+        <p className="order-last line-clamp-2 min-w-0 basis-full wrap-anywhere text-sm text-muted-foreground sm:hidden">
           {label} · <bdi className="font-medium text-foreground">{value.query}</bdi>
         </p>
       )}
-      {active ? (
+      {active && !mounted ? (
         form
       ) : (
-        <NativeDisclosure label={mounted ? m.search_filters({}, options) : m.board_discussion_find({}, options)}>
+        <NativeDisclosure
+          key={JSON.stringify([clear, value.questionsOnly, value.questionStatus])}
+          label={
+            mounted ? (
+              <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
+                {m.search_filters({}, options)}
+                {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
+                {value.questionStatus && <QuestionStatus status={value.questionStatus} />}
+              </span>
+            ) : (
+              m.board_discussion_find({}, options)
+            )
+          }
+        >
           {form}
         </NativeDisclosure>
       )}
