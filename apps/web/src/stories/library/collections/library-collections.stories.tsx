@@ -105,11 +105,18 @@ export const OneCollection: Story = {
 
 export const ManyCollections: Story = {
   name: 'Many collections',
-  render: () => render('many'),
+  render: () =>
+    render('many', pagePaths['library-collections'], {
+      pinCount: 0,
+      builtins: 'none',
+      collectionCount: 2,
+      directoryPages: true,
+      previews: 'recorded',
+    }),
   play: async (context) => {
     await collectionsReady(context);
     const main = within(context.canvasElement).getByRole('main');
-    await expect(within(collectionCard(main, 'Books I come back to')).getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(within(main).getAllByRole('heading', { level: 2, name: 'Books I come back to' })).toHaveLength(2);
     await expect(within(collectionCard(main, 'To read this winter')).getByRole('heading', { level: 2 })).toBeVisible();
   },
 };

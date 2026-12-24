@@ -9,6 +9,7 @@ import { admitMineCollectionsAddress, type MineCollectionsAddressError } from '.
 import { preparedPinsOrigin, readPreparedLibraryPins, type LibraryPinsRead } from './pins-read';
 
 export type MineCollectionsAddress = {
+  title?: string;
   cursor: string | null;
   layout: 'rows' | 'previews';
   addressError?: MineCollectionsAddressError;
@@ -34,6 +35,7 @@ export const readMineCollectionsViewerPage = createServerFn({ method: 'GET' })
     setResponseHeader('cache-control', 'private, no-store');
     const requested: MineCollectionsAddress = {
       cursor: data.cursor ?? null,
+      ...(data.title ? { title: data.title } : {}),
       layout: data.layout,
       ...(data.addressError ? { addressError: data.addressError } : {}),
     };

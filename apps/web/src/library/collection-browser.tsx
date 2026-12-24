@@ -1,3 +1,4 @@
+import { RelativeTime } from '@rezics/ui/relative-time';
 import { Cover } from '@rezics/ui/cover';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -83,10 +84,18 @@ function CollectionCover({ collection, subject }: { collection: MineCollection; 
   );
 }
 
-function CollectionFacts({ collection, empty = false }: { collection: MineCollection; empty?: boolean }) {
+function CollectionFacts({
+  collection,
+  empty = false,
+  directory = false,
+}: {
+  collection: MineCollection;
+  empty?: boolean;
+  directory?: boolean;
+}) {
   if (!collection.visibility && collection.memberCount === undefined) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
       {collection.visibility === 'private' ? (
         <span className="inline-flex items-center gap-1" data-collection-visibility="private">
           <LockKeyholeIcon aria-hidden="true" className="size-3.5" />
@@ -104,6 +113,12 @@ function CollectionFacts({ collection, empty = false }: { collection: MineCollec
       {collection.memberCount !== undefined ? (
         <span data-collection-member-count={collection.memberCount}>
           {empty ? m.library_collection_empty() : m.library_collection_item_count({ count: collection.memberCount })}
+        </span>
+      ) : null}
+      {directory && collection.updatedAt && Number.isFinite(Date.parse(collection.updatedAt)) ? (
+        <span>
+          <span className="sr-only">{m.library_collection_updated()} </span>
+          <RelativeTime value={collection.updatedAt} locale={getLocale()} />
         </span>
       ) : null}
     </div>
@@ -129,6 +144,7 @@ export function CollectionDirectoryRow({
   destination,
   actions,
   signIn = false,
+  directory = false,
   summary = true,
   headingLevel = 2,
 }: {
@@ -136,6 +152,7 @@ export function CollectionDirectoryRow({
   destination?: string | undefined;
   actions?: ReactNode;
   signIn?: boolean;
+  directory?: boolean;
   summary?: boolean;
   headingLevel?: 2 | 3;
 }) {
@@ -149,14 +166,15 @@ export function CollectionDirectoryRow({
       headingLevel={headingLevel}
       {...(destination === undefined ? {} : { href: destination })}
       data-collection-row={collection.id}
+      railPlacement={directory ? 'beside' : 'responsive'}
       visual={
-        summary ? (
-          <div className="w-[72px] sm:w-24">
+        summary && (!directory || collection.cover || collection.coverSource === 'pending') ? (
+          <div className={directory ? 'w-12 sm:w-16' : 'w-[72px] sm:w-24'}>
             <CollectionCover collection={collection} subject={firstMember ?? null} />
           </div>
         ) : null
       }
-      metadata={summary ? <CollectionFacts collection={collection} /> : null}
+      metadata={summary ? <CollectionFacts directory={directory} collection={collection} /> : null}
       actions={actions}
       trailing={
         signIn ? (
@@ -180,10 +198,12 @@ function useCollectionDestination({ id, returnTo }: CollectionBrowseRecord) {
 /** Resolve the ordinary browse destination and provide the applicable sign-in or open action. */
 export function CollectionBrowseRow({
   collection,
+  directory = false,
   readable = true,
   menu,
 }: {
   collection: CollectionBrowseRecord;
+  directory?: boolean;
   readable?: boolean;
   menu?: ReactNode;
 }) {
@@ -195,6 +215,7 @@ export function CollectionBrowseRow({
       destination={readable ? href : signInHref}
       actions={menu}
       signIn={!readable}
+      directory={directory}
       summary={readable}
     />
   );
@@ -238,7 +259,7 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
       {...(href !== undefined ? { href } : {})}
       data-collection-preview={collection.id}
       className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
-      metadata={<CollectionFacts collection={collection} empty={empty} />}
+      metadata={<CollectionFacts directory collection={collection} empty={empty} />}
       actions={menu}
       railPlacement="beside"
       trailing={<ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />}
@@ -299,6 +320,7 @@ export function CollectionBrowseList({
       {collections.map((collection) => (
         <CollectionBrowseRow
           key={collection.id}
+          directory
           collection={collection}
           readable={readable}
           menu={menuFor?.(collection)}

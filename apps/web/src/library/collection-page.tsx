@@ -2613,6 +2613,7 @@ function CollectionPageLifetime({
         {ownerCurrent && !editing ? (
           <CollectionApplicationFilter
             collectionId={page.id}
+            positions={new Map(page.members.map((member, index) => [member.id, index + 1]))}
             titles={
               new Map(
                 page.members.flatMap((member) =>

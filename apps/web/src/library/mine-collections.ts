@@ -56,11 +56,13 @@ async function readPage(
   authorization: string,
   cursor?: string,
   previews = false,
+  title?: string,
 ): Promise<CollectionRead> {
   const query = {
     ...libraryListQuery(cursor, previews ? COLLECTION_PREVIEW_PAGE_LIMIT : LIBRARY_PAGE_LIMIT),
     curatorAccountId: accountId,
     ownerManagement: true,
+    ...(title ? { title } : {}),
     ...(previews ? { preview: 3 as const } : {}),
   };
   let result: Awaited<ReturnType<KernelClient['collections']['get']>>;
@@ -164,7 +166,7 @@ export async function loadMineCollectionsPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { cursor?: string; layout?: 'rows' | 'previews'; addressError?: MineCollectionsAddressError },
+  input: { title?: string; cursor?: string; layout?: 'rows' | 'previews'; addressError?: MineCollectionsAddressError },
 ): Promise<MineCollectionsPage> {
   if (await prepareSession(request, sessionEnv)) return { signedIn: false, collections: [], next: null };
   const authorization = viewerCredential(request);
@@ -186,11 +188,18 @@ export async function loadMineCollectionsPage(
     let page: CollectionRead;
     let navigationPage: CollectionRead | undefined;
     try {
-      page = await readPage(client, accountId, authorization, address.cursor, address.layout === 'previews');
+      page = await readPage(
+        client,
+        accountId,
+        authorization,
+        address.cursor,
+        address.layout === 'previews',
+        address.title,
+      );
     } catch (error) {
       if (!(error instanceof StaleCursorError) || !address.cursor) throw error;
       cursorReset = true;
-      page = await readPage(client, accountId, authorization, undefined, input.layout === 'previews');
+      page = await readPage(client, accountId, authorization, undefined, input.layout === 'previews', address.title);
       navigationPage = page;
     }
     // Preview navigation shares the returned page's budget, including on later cursor pages.

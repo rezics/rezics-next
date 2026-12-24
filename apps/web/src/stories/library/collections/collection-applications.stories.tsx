@@ -23,7 +23,7 @@ const members = [first, second].map((item) => ({ ...item, subject: subjectOf(boo
 const titles = new Map([[book.subjectId, title]]);
 const applied = {
   id: '01a17a3b-6bc3-764f-8727-7872d197bd95',
-  title: 'Winter',
+  title: 'Winter · 冬の旅と雪国の物語 — Stories from the northern railway',
   typeLabel: 'Book',
   types: ['schema:Book'],
   year: 2017,
@@ -41,13 +41,17 @@ function AppliedMembers({ layout }: { layout: 'list' | 'grid' }) {
       </section>
       <CollectionApplicationFilter
         collectionId={recorded.collection.id}
+        positions={new Map(members.map((member, index) => [member.id, index + 1]))}
         titles={titles}
         search={async () => [applied, other]}
         readPage={async ({ collectionId, appliedSubjectId, cursor }) => {
           if (collectionId !== recorded.collection.id) return null;
           if (appliedSubjectId === other.id && !cursor) return { members: [], next: null };
           if (appliedSubjectId !== applied.id) return null;
-          if (!cursor) return { members: [first], next: 'sparse' };
+          if (!cursor) {
+            failedOnce.current = false;
+            return { members: [first], next: 'sparse' };
+          }
           if (cursor === 'sparse') return { members: [], next: 'continued' };
           if (cursor !== 'continued') return null;
           if (!failedOnce.current) {
@@ -104,12 +108,11 @@ export const ContinuedMatches = {
       await expect(link).toHaveAttribute('href', subjectHref({ id: book.subjectId, label: title }, getLocale()).href);
       await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
     }
-    const [locate, unavailable] = results.getAllByRole('button', { name: m.rwappdetails_find() });
+    const locate = results.getByRole('button', { name: m.rwappdetails_find() });
     await expect(locate).toHaveAccessibleDescription(m.rwappdetails_occurrence({ id: second.id }));
-    await userEvent.click(unavailable!);
     await expect(results.getByText(m.library_collection_return_missing_occurrence())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rwappdetails_back() })).toBeNull();
-    locate!.focus();
+    locate.focus();
     await userEvent.keyboard('{Enter}');
     const row = canvasElement.querySelector<HTMLElement>(`[data-collection-member-id="${second.id}"]`)!;
     await expect(row).toHaveFocus();

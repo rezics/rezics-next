@@ -438,6 +438,20 @@ test('a curator lists every active Collection and everyone else lists only publi
   });
   expect(explicit.collections).toEqual(first.collections);
 
+  // The only match is the oldest row. Nonmatches still advance the native cursor.
+  const search = { curatorAccountId: curatorId, ownerManagement: true, title: 'ＦILLER 0' };
+  const sparse = await reads.listCollections(curator, search);
+  expect(sparse.collections).toEqual(firstLogical);
+  expect(sparse.next).toBeTruthy();
+  expect(await refusal(reads.listCollections(curator, { ...search, title: 'Tie', cursor: sparse.next }))).toMatchObject(
+    {
+      code: 'invalid_cursor',
+    },
+  );
+  const last = await reads.listCollections(curator, { ...search, cursor: sparse.next });
+  expect(last.collections.map(({ id }) => id)).toEqual([created[0]!.id]);
+  expect(last.next).toBeNull();
+
   const ownerBinding = {
     operation: 'library.collection.list',
     parameters: { curatorAccountId: curatorId, fullView: true, ownerManagement: true },
