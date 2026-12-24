@@ -14,7 +14,7 @@ const en = {
   edition: 'Edition',
   readingState: 'Reading status',
   snapshot:
-    'If you share, the app can read a snapshot of this one book’s ID, type and reading status for five minutes. REZICS won’t send the title or later changes.',
+    'If you share, the app can read a snapshot of this one book’s ID, type and reading status for up to five minutes. REZICS won’t send the title or later changes.',
   verifyHelp: 'Verify your identity to preview this book’s status. Verification alone shares nothing.',
   verifyPreview: 'Verify to see preview',
   plain: 'This sign-in leaves earlier optional access unchanged.',
@@ -24,7 +24,7 @@ const en = {
   verified: 'Verified email',
   unverified: 'Unverified email',
   risk: 'These details could identify you across services.',
-  access: 'The app can read selected details only through UserInfo for five minutes after approval.',
+  access: 'The app can read the details you select for up to five minutes after you approve.',
   replace:
     'Continuing replaces all earlier optional access for this client with your choices. Leave all boxes unchecked to remove that access.',
   revoke: 'You can revoke optional access. You can’t recall copies the app already saved.',
@@ -52,7 +52,7 @@ const messages: Record<Locale, typeof en> = {
     edition: 'Ausgabe',
     readingState: 'Lesestatus',
     snapshot:
-      'Mit deiner Freigabe kann die App fünf Minuten lang die ID, den Typ und den aktuellen Lesestatus dieses einen Buchs abrufen. REZICS übermittelt weder den Titel noch spätere Änderungen.',
+      'Mit deiner Freigabe kann die App bis zu fünf Minuten lang die ID, den Typ und den aktuellen Lesestatus dieses einen Buchs abrufen. REZICS übermittelt weder den Titel noch spätere Änderungen.',
     verifyHelp:
       'Bestätige deine Identität, um den Lesestatus dieses Buchs zu sehen. Die Bestätigung allein gibt keine Daten frei.',
     verifyPreview: 'Für Vorschau bestätigen',
@@ -63,8 +63,7 @@ const messages: Record<Locale, typeof en> = {
     verified: 'Bestätigte E-Mail-Adresse',
     unverified: 'Unbestätigte E-Mail-Adresse',
     risk: 'Anhand dieser Angaben könntest du über mehrere Dienste hinweg erkannt werden.',
-    access:
-      'Nach deiner Zustimmung kann die App die ausgewählten Angaben fünf Minuten lang ausschließlich über UserInfo abrufen.',
+    access: 'Nach deiner Zustimmung kann die App die ausgewählten Angaben bis zu fünf Minuten lang abrufen.',
     replace:
       'Wenn du fortfährst, ersetzt deine Auswahl alle bisherigen freiwilligen Freigaben für diesen Client. Lass alle Kästchen leer, um diese Freigaben aufzuheben.',
     revoke:
@@ -89,7 +88,7 @@ const messages: Record<Locale, typeof en> = {
     edition: 'Edición',
     readingState: 'Estado de lectura',
     snapshot:
-      'Si lo autorizas, la aplicación podrá consultar durante cinco minutos el ID, el tipo y el estado de lectura actual de este único libro. REZICS no enviará el título ni los cambios posteriores.',
+      'Si lo autorizas, la aplicación podrá consultar durante un máximo de cinco minutos el ID, el tipo y el estado de lectura actual de este único libro. REZICS no enviará el título ni los cambios posteriores.',
     verifyHelp:
       'Verifica tu identidad para ver el estado de lectura de este libro. La verificación por sí sola no comparte datos.',
     verifyPreview: 'Verificar para ver la vista previa',
@@ -100,8 +99,7 @@ const messages: Record<Locale, typeof en> = {
     verified: 'Correo verificado',
     unverified: 'Correo sin verificar',
     risk: 'Estos datos podrían identificarte en distintos servicios.',
-    access:
-      'La aplicación solo podrá consultar los datos seleccionados mediante UserInfo durante los cinco minutos posteriores a tu aprobación.',
+    access: 'La aplicación podrá consultar los datos que elijas durante un máximo de cinco minutos tras tu aprobación.',
     replace:
       'Al continuar, tu selección sustituye todos los permisos opcionales anteriores de este cliente. Deja todas las casillas sin marcar para retirarlos.',
     revoke: 'Puedes impedir nuevos accesos. No puedes recuperar las copias que la aplicación ya haya guardado.',
@@ -125,7 +123,7 @@ const messages: Record<Locale, typeof en> = {
     edition: 'Édition',
     readingState: 'État de lecture',
     snapshot:
-      'Avec votre accord, l’application pourra lire pendant cinq minutes l’identifiant, le type et l’état de lecture actuel de ce seul livre. REZICS ne transmettra ni le titre ni les changements ultérieurs.',
+      'Avec votre accord, l’application pourra lire pendant cinq minutes au maximum l’identifiant, le type et l’état de lecture actuel de ce seul livre. REZICS ne transmettra ni le titre ni les changements ultérieurs.',
     verifyHelp:
       'Vérifiez votre identité pour voir l’état de lecture de ce livre. La vérification seule ne partage aucune donnée.',
     verifyPreview: 'Vérifier pour voir l’aperçu',
@@ -137,7 +135,7 @@ const messages: Record<Locale, typeof en> = {
     unverified: 'Adresse e-mail non vérifiée',
     risk: 'Ces informations pourraient permettre de vous identifier sur plusieurs services.',
     access:
-      'L’application pourra lire votre sélection uniquement via UserInfo pendant les cinq minutes qui suivent votre accord.',
+      'L’application pourra lire les informations sélectionnées pendant cinq minutes au maximum après votre accord.',
     replace:
       'En continuant, vous remplacez toutes les autorisations facultatives précédentes de ce client par votre sélection. Laissez toutes les cases vides pour retirer ces autorisations.',
     revoke:
@@ -161,7 +159,7 @@ const messages: Record<Locale, typeof en> = {
     edition: '版',
     readingState: '読書状況',
     snapshot:
-      '共有を許可すると、アプリはこの 1 冊の ID、種類、承認時の読書状況を 5 分間取得できます。書名やその後の変更は共有されません。',
+      '共有を許可すると、アプリはこの 1 冊の ID、種類、承認時の読書状況を最大 5 分間取得できます。書名やその後の変更は共有されません。',
     verifyHelp: '本人確認を行うと、この本の読書状況を確認できます。本人確認だけで情報が共有されることはありません。',
     verifyPreview: '本人確認をしてプレビューを表示',
     plain: '今回のログインでは、以前に許可した任意のアクセス権は変わりません。',
@@ -171,7 +169,7 @@ const messages: Record<Locale, typeof en> = {
     verified: '確認済みのメールアドレス',
     unverified: '未確認のメールアドレス',
     risk: 'これらの情報から、複数のサービスで同一人物だと特定される可能性があります。',
-    access: '承認後 5 分間、アプリは UserInfo からのみ選択した情報を取得できます。',
+    access: '承認後、アプリは選択した情報を最大 5 分間取得できます。',
     replace:
       '続行すると、このクライアントに以前許可した任意のアクセス権はすべて今回の選択に置き換わります。すべてのチェックを外して続行すると、以前の許可は取り消されます。',
     revoke: '今後のアクセスは停止できます。アプリがすでに保存したコピーは回収できません。',
@@ -193,7 +191,7 @@ const messages: Record<Locale, typeof en> = {
     edition: '판본',
     readingState: '독서 상태',
     snapshot:
-      '공유를 허용하면 앱은 5분 동안 이 책 한 권의 ID, 유형, 승인 시점의 독서 상태를 확인할 수 있습니다. 제목과 이후 변경 사항은 공유되지 않습니다.',
+      '공유를 허용하면 앱은 최대 5분 동안 이 책 한 권의 ID, 유형, 승인 시점의 독서 상태를 확인할 수 있습니다. 제목과 이후 변경 사항은 공유되지 않습니다.',
     verifyHelp: '본인 인증을 하면 이 책의 독서 상태를 미리 볼 수 있습니다. 인증만으로는 정보가 공유되지 않습니다.',
     verifyPreview: '인증하고 미리 보기',
     plain: '이번 로그인으로 기존의 선택 정보 접근 권한은 변경되지 않습니다.',
@@ -203,7 +201,7 @@ const messages: Record<Locale, typeof en> = {
     verified: '인증된 이메일',
     unverified: '인증되지 않은 이메일',
     risk: '이 정보를 통해 여러 서비스에서 동일한 사용자임을 알아볼 수 있습니다.',
-    access: '앱은 승인 후 5분 동안 UserInfo를 통해서만 선택한 정보를 읽을 수 있습니다.',
+    access: '앱은 승인 후 최대 5분 동안 선택한 정보를 읽을 수 있습니다.',
     replace:
       '계속하면 이 클라이언트에 이전에 허용한 모든 선택 권한이 이번 선택으로 대체됩니다. 모든 항목을 선택 해제한 채 계속하면 기존 선택 권한이 취소됩니다.',
     revoke: '추가 접근은 차단할 수 있습니다. 앱이 이미 저장한 사본은 회수할 수 없습니다.',
@@ -224,7 +222,8 @@ const messages: Record<Locale, typeof en> = {
     book: '图书',
     edition: '版本',
     readingState: '阅读状态',
-    snapshot: '如果你同意共享，应用可在 5 分钟内读取这一本书的 ID、类型和批准时的阅读状态。书名和之后的更改不会共享。',
+    snapshot:
+      '如果你同意共享，应用最多可在批准后的 5 分钟内读取这一本书的 ID、类型和批准时的阅读状态。书名和之后的更改不会共享。',
     verifyHelp: '验证身份后即可预览这本书的阅读状态。仅验证身份不会共享任何信息。',
     verifyPreview: '验证身份并预览',
     plain: '此次登录不会更改之前授予的可选权限。',
@@ -234,7 +233,7 @@ const messages: Record<Locale, typeof en> = {
     verified: '邮箱已验证',
     unverified: '邮箱未验证',
     risk: '这些信息可能让不同服务识别出你是同一人。',
-    access: '批准后的 5 分钟内，应用只能通过 UserInfo 读取你选择的信息。',
+    access: '批准后，应用最多可在 5 分钟内读取你选择的信息。',
     replace: '继续后，此客户端之前获得的所有可选权限将由本次选择取代。保持全部未勾选并继续，即可撤销之前的可选权限。',
     revoke: '你可以停止后续访问，但无法收回应用已保存的副本。',
     sharing: '管理共享',
@@ -255,7 +254,7 @@ const messages: Record<Locale, typeof en> = {
     edition: '版本',
     readingState: '閱讀狀態',
     snapshot:
-      '如果你同意分享，應用程式可在 5 分鐘內讀取這一本書的 ID、類型和核准時的閱讀狀態。書名和後續變更不會分享。',
+      '如果你同意分享，應用程式最多可在核准後的 5 分鐘內讀取這一本書的 ID、類型和核准時的閱讀狀態。書名和後續變更不會分享。',
     verifyHelp: '驗證身分後即可預覽這本書的閱讀狀態。單純驗證身分不會分享任何資訊。',
     verifyPreview: '驗證身分並預覽',
     plain: '這次登入不會變更先前授予的選用權限。',
@@ -265,7 +264,7 @@ const messages: Record<Locale, typeof en> = {
     verified: '電子郵件已驗證',
     unverified: '電子郵件尚未驗證',
     risk: '這些資訊可能讓不同服務辨識出你是同一人。',
-    access: '核准後的 5 分鐘內，應用程式只能透過 UserInfo 讀取你選取的資訊。',
+    access: '核准後，應用程式最多可在 5 分鐘內讀取你選取的資訊。',
     replace: '繼續後，本次選擇會取代此用戶端先前獲得的所有選用權限。保持全部未勾選並繼續，即可撤銷先前的選用權限。',
     revoke: '你可以停止後續存取，但無法收回應用程式已儲存的副本。',
     sharing: '管理分享',
