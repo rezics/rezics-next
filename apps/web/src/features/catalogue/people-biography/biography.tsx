@@ -111,9 +111,6 @@ export function PeopleBiographyDocuments({
           authoredAction
         )
       ) : null}
-      <a className={cn(buttonVariants({ variant: 'link' }), actionClass, 'underline')} href={fallbackReturn}>
-        {m.people_biography_return({}, o)}
-      </a>
     </ContentItemFrame>
   );
 }

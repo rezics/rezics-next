@@ -119,6 +119,12 @@ export function characterRelationshipsFixture(
     role('wd:Q95074'),
     ...(scenario === 'age' ? [age('+18')] : []),
   ]);
+  const voice = {
+    ...first,
+    ...snak('wdt:P725', voicePersonId, 'wikibase-item'),
+    id: '00000000-0000-4000-8000-000000000c14',
+    qualifiers: [snak('wdt:P453', characterRelationshipsId, 'wikibase-item')],
+  };
   const relatedProperty = scenario === 'identity' || scenario === 'withheld' ? identityProperty : relationshipProperty;
   const relatedStatement: Candidate['statement'] = {
     ...snak(relatedProperty, relatedCharacterId, 'wikibase-item'),
@@ -151,7 +157,7 @@ export function characterRelationshipsFixture(
     type,
     types: [type],
     label: { value: title, language: 'en' },
-    creativeWork: type !== characterType,
+    creativeWork: type === 'schema:VideoGame',
     cover: null,
   });
   const related = {
@@ -242,8 +248,8 @@ export function characterRelationshipsFixture(
       });
       if (scenario === 'denied') return json({ code: 'forbidden' }, 403);
       if (scenario === 'unavailable') return json({ code: 'semantic_not_ready' }, 503);
-      if (url.pathname.startsWith('/v1/definition-types/')) {
-        const typeId = decodeURIComponent(url.pathname.replace('/v1/definition-types/', ''));
+      if (url.pathname.startsWith('/v1/definitionTypes/')) {
+        const typeId = decodeURIComponent(url.pathname.replace('/v1/definitionTypes/', ''));
         const definition = release.types[typeId];
         if (!definition) return json({ code: 'not_found' }, 404);
         return json({
@@ -266,9 +272,58 @@ export function characterRelationshipsFixture(
       }
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${characterRelationshipsId}`)
         return json(character);
+      if (
+        request.method === 'GET' &&
+        (url.pathname === `/v1/subjects/${appearanceWorkA}` || url.pathname === `/v1/subjects/${appearanceWorkB}`)
+      ) {
+        const spring = url.pathname.endsWith(appearanceWorkA);
+        return json({
+          ...character,
+          subject: {
+            ...character.subject,
+            id: spring ? appearanceWorkA : appearanceWorkB,
+            type: 'schema:VideoGame',
+            labels: { en: spring ? 'Spring work' : 'Autumn work' },
+            statements: {
+              [appearanceProperty]: [spring ? first : second],
+              ...(spring ? { [voice.property.id]: [voice] } : {}),
+            },
+          },
+          related: {
+            [characterRelationshipsId]: { type: characterType, labels: { en: 'The traveler' } },
+            ...(spring ? { [voicePersonId]: { type: 'schema:Person', labels: { en: 'Mika Voice' } } } : {}),
+          },
+        });
+      }
       if (url.pathname.endsWith('/links')) {
         if (scenario === 'unreadable' && url.searchParams.get('property') === appearanceProperty)
           return json({ code: 'semantic_not_ready' }, 503);
+        if (
+          url.searchParams.get('property') === 'wdt:P725' &&
+          url.searchParams.get('qualifier') === 'wdt:P453' &&
+          url.searchParams.get('filter') === characterRelationshipsId
+        ) {
+          return json({
+            links: [
+              {
+                subject: appearanceWorkA,
+                property: voice.property.id,
+                statement: voice.id,
+                assertion: voice,
+                related: {
+                  [characterRelationshipsId]: related[characterRelationshipsId],
+                  [voicePersonId]: summary(voicePersonId, 'Mika Voice', 'schema:Person'),
+                },
+                summary: summary(appearanceWorkA, 'Spring work', 'schema:VideoGame'),
+                type: 'schema:VideoGame',
+                label: 'Spring work',
+              },
+            ],
+            next: null,
+            count: { value: 1, exact: true },
+            freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+          });
+        }
         if (url.searchParams.get('property') !== appearanceProperty) {
           return json({
             links: [],

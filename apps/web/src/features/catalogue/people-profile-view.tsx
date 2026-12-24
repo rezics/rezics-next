@@ -19,10 +19,11 @@ import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { peopleBiographyGroups, peopleScalarFields, type PeopleRead, type PeopleTransport } from './people-profile';
 import type { PeopleCurrentVisitOrigin } from './people-current-visit';
 import { PeopleCreate } from './people-create';
-import { SubjectTermsEntry } from './subject-terms-entry';
+import { WorkIdentity, workLink } from './work-identity';
+import { WorkSections } from './work-sections';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { correctionProposalAvailability } from './statement-editor';
-import { ProfileSections, profileTarget } from './profile-sections';
+import { profileTarget } from './profile-sections';
 import { groupTitle, PeopleBiographyGroups } from './people-biography/groups';
 import {
   beginCreditTargetReturn,
@@ -89,7 +90,7 @@ function ProfileIntro({
   return (
     <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
       {!subject && <p>{m.people_profile_intro({}, o)}</p>}
-      {subject && (
+      {subject && !correction && (
         <>
           <a
             className={peopleLinkTarget + ' min-h-10 underline underline-offset-4'}
@@ -139,13 +140,12 @@ function ProfileIntro({
             </dl>
             {profile && <p lang={profile.descriptionLang ?? undefined}>{profile.description}</p>}
             <p className="my-2 text-muted-foreground">{m.people_profile_terms({}, o)}</p>
-            {correction && (
-              <SubjectTermsEntry id={subject.id} locale={locale} label={definitionText(subject.labels, locale).text} />
-            )}
           </details>
         </>
       )}
-      <p className="max-w-prose leading-6 text-muted-foreground">{m.people_profile_disclosure({}, o)}</p>
+      {!correction && (
+        <p className="max-w-prose leading-6 text-muted-foreground">{m.people_profile_disclosure({}, o)}</p>
+      )}
       {work && (
         <section className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <h2 className="font-semibold">{m.people_profile_credit({}, o)}</h2>
@@ -278,7 +278,14 @@ function PeopleProfileEditorLive({
       if (!returningToCreditDraft.current) discardCreditTargetHandoff(creditHandoffToken);
     };
   }, [creditHandoffToken, handoffReader, handoffReaderLive, work]);
+  const correctionHeader = useRef<HTMLDivElement>(null);
   const retryHeading = useRef<HTMLHeadingElement>(null);
+  function focusCurrentHeading() {
+    const heading = correctionHeader.current?.querySelector('h1') ?? retryHeading.current;
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  }
   const retryButton = useRef<HTMLButtonElement>(null);
   const correctionRetryButton = useRef<HTMLButtonElement>(null);
   const nextRetryOrigin = useRef(0);
@@ -438,7 +445,7 @@ function PeopleProfileEditorLive({
   }
   useEffect(() => {
     if (!retryOrigin || retryCompleted !== retryOrigin || query.isFetching || !lifetime.active()) return;
-    if (read?.ok) retryHeading.current?.focus();
+    if (read?.ok) focusCurrentHeading();
     else retryButton.current?.focus();
     setRetryOrigin((currentOrigin) => (currentOrigin === retryOrigin ? 0 : currentOrigin));
   }, [lifetime, query.dataUpdatedAt, query.errorUpdatedAt, query.isFetching, read?.ok, retryCompleted, retryOrigin]);
@@ -460,14 +467,18 @@ function PeopleProfileEditorLive({
       return;
     }
     correctionIntent.current = undefined;
-    (current && read?.ok ? retryHeading.current : correctionRetryButton.current)?.focus();
+    if (current && read?.ok) focusCurrentHeading();
+    else correctionRetryButton.current?.focus();
   }, [correctionScope, current, lifetime, query.isFetching, read?.ok, refreshing]);
   if (id && session === 'signed-in' && retained.current?.public) {
     const privateRead = retained.current;
     const visible = current;
     const subject = privateRead.public!.subject;
     const title = definitionText(subject.labels, locale);
-    const description = definitionText(subject.descriptions, locale);
+    const publicHref =
+      subjectHref({ id, label: title.text }, locale).href +
+      (subject.type === 'schema:Person' ? '#person-biography' : '');
+    const profile = privateRead.profiles.find((entry) => entry.id === subject.type);
     const groups = peopleBiographyGroups(privateRead.release, subject.type, locale);
     const availability = correctionProposalAvailability(privateRead.actions);
     const factsRead = {
@@ -522,37 +533,53 @@ function PeopleProfileEditorLive({
         >
           {visible && (
             <>
-              <header className="min-w-0 space-y-3 pb-5">
-                <p className="text-sm font-medium text-muted-foreground">{m.people_profile_title({}, o)}</p>
-                <h1
-                  ref={retryHeading}
-                  tabIndex={-1}
-                  lang={title.lang ?? undefined}
-                  dir="auto"
-                  className={profileTarget + ' text-2xl font-semibold tracking-tight sm:text-3xl'}
+              <div ref={correctionHeader} className="space-y-2 border-b border-border pb-2">
+                <WorkIdentity
+                  heading="h1"
+                  subject={subject}
+                  release={privateRead.release}
+                  locale={locale}
+                  name={m.people_profile_title({}, o)}
+                  href={publicHref}
+                  help={
+                    <>
+                      <p>{m.people_profile_disclosure({}, o)}</p>
+                      <p>{m.people_profile_terms({}, o)}</p>
+                      {profile && <p lang={profile.descriptionLang ?? undefined}>{profile.description}</p>}
+                    </>
+                  }
                 >
-                  {title.text || m.subject_value_unlabelled({}, o)}
-                </h1>
-                {description.text && (
-                  <p lang={description.lang ?? undefined} dir="auto">
-                    {description.text}
-                  </p>
-                )}
-                <ProfileIntro correction read={privateRead} locale={locale} {...(returnHref ? { returnHref } : {})} />
+                  <DefinitionGuideLink
+                    locale={locale}
+                    address={{
+                      type: subject.type,
+                      returnTo: subjectHref({ id, label: title.text }, locale).href + '/people',
+                    }}
+                  />
+                  {returnHref && returnHref !== publicHref && (
+                    <a className={workLink} href={returnHref}>
+                      {m.people_current_visit_return({}, o)}
+                    </a>
+                  )}
+                </WorkIdentity>
                 <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
-              </header>
-              <ProfileSections
-                title={m.people_profile_title({}, o)}
-                locale={locale}
-                sections={[
-                  ...groups.map(({ kind }) => ({ id: `people-group-${kind}`, label: groupTitle(kind, locale) })),
-                  ...(subject.type === 'schema:Organization'
-                    ? [{ id: 'people-group-history', label: m.producer_history_title({}, o) }]
-                    : []),
-                  { id: sectionId + '-facts', label: m.facts_title({}, o) },
-                  ...(relations ? [{ id: sectionId + '-relations', label: m.relation_title({}, o) }] : []),
-                ]}
-              />
+                {privateRead.work && <ProfileIntro correction read={privateRead} locale={locale} />}
+                <div data-slot="profile-sections">
+                  <WorkSections
+                    compact
+                    title={m.people_profile_title({}, o)}
+                    locale={locale}
+                    sections={[
+                      ...groups.map(({ kind }) => ({ id: `people-group-${kind}`, label: groupTitle(kind, locale) })),
+                      ...(subject.type === 'schema:Organization'
+                        ? [{ id: 'people-group-history', label: m.producer_history_title({}, o) }]
+                        : []),
+                      { id: sectionId + '-facts', label: m.facts_title({}, o) },
+                      ...(relations ? [{ id: sectionId + '-relations', label: m.relation_title({}, o) }] : []),
+                    ]}
+                  />
+                </div>
+              </div>
             </>
           )}
           <PeopleBiographyGroups
@@ -573,13 +600,6 @@ function PeopleProfileEditorLive({
               <>
                 <h2 className="text-xl font-semibold tracking-tight">{m.facts_title({}, o)}</h2>
                 <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.facts_intro({}, o)}</p>
-                <DefinitionGuideLink
-                  locale={locale}
-                  address={{
-                    type: subject.type,
-                    returnTo: subjectHref({ id, label: title.text }, locale).href + '/people',
-                  }}
-                />
                 {availability !== 'allowed' && (
                   <p role="status">
                     {availability === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}

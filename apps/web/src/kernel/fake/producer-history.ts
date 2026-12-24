@@ -68,7 +68,14 @@ export function producerHistoryFixture(scenario: ProducerHistoryScenario = 'curr
     qualifiers: [
       {
         property: { id: 'schema:startDate', data_type: 'time' as const },
-        value: { type: 'value' as const, content: '1999' },
+        value: {
+          type: 'value' as const,
+          content: {
+            time: '+1999-00-00T00:00:00Z',
+            precision: 9,
+            calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+          },
+        },
       },
     ],
     references: [

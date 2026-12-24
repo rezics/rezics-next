@@ -286,12 +286,16 @@ test('labelled People groups show admitted occupations, unreleased fields and re
     const authored = [...host.querySelectorAll('a')].find((link) => link.getAttribute('href')?.includes('/authored'));
     expect(authored?.getAttribute('href')).toContain('property=schema%3Aabstract');
     expect(authored?.getAttribute('href')).toContain('context=');
-    expect(authored?.getAttribute('href')).toContain('via=');
+    const via = new URL(authored!.href).searchParams.get('via')!;
+    expect(personBiographyReturn(new URL(via, authored!.href).hash)).toMatchObject({
+      context: fixture.person.subject.context,
+      field: 'schema:abstract',
+      window: 'biography',
+    });
     const target = [...host.querySelectorAll('a')].find((link) => link.textContent === 'Director');
     expect(target?.getAttribute('href')).toContain('context=');
     expect(target?.getAttribute('href')).toContain('via=');
     expect(target?.getAttribute('lang')).toBe('en');
-    expect([...host.querySelectorAll('a')].some((link) => link.textContent === m.people_biography_return())).toBe(true);
     for (const related of [undefined, { labels: { en: 'Director' } }]) {
       const withheld = structuredClone(fixture.person);
       if (related) withheld.related[occupation] = related;

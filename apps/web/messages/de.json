@@ -2019,7 +2019,7 @@
   "classification_create_blocked_unadmitted": "Diese Veröffentlichung lässt diesen Type für das Feld nicht mehr zu. Eingegebene Qualifikatoren und Belege bleiben erhalten.",
   "classification_create_cancel": "Ohne Anlegen zurückkehren",
   "classification_create_cancel_confirm": "Ohne dieses Konzept anzulegen zurückkehren? Hier eingegebene Bezeichnungen werden verworfen. Der Klassifikationsentwurf bleibt erhalten.",
-  "classification_create_cancel_return": "Weiter anlegen",
+  "classification_create_cancel_return": "Dieses Konzept überspringen",
   "classification_create_choose": "Dieses Konzept wählen",
   "classification_create_context": "Vorgesehene Klassifikation: {relation}. Quelle: {source}. Nur Kontext, nicht in das neue Konzept kopiert.",
   "classification_create_created_identity": "{label} ({type}) angelegt. Wähle es, um das offene Ziel zu füllen.",

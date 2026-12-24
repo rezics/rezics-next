@@ -75,6 +75,7 @@ test('People correction focus stays current and profile creation keeps authority
     await settle();
     const address = window.location.href;
     const sections = host.querySelector<HTMLElement>('[data-slot="profile-sections"]')!;
+    await act(async () => user.click(within(sections).getByText(m.thread_inspect_sections())));
     const facts = within(sections).getByRole('button', { name: m.facts_title() });
     facts.focus();
     await act(async () => user.keyboard('{Enter}'));

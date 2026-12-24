@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -371,6 +372,7 @@ async function jumpToSection(canvasElement: HTMLElement, name: string) {
     if (!nav) throw new Error('Waiting for the profile');
     return nav;
   });
+  await userEvent.click(within(sections).getByText(m.thread_inspect_sections()));
   const control = within(sections).getByRole('button', { name });
   const address = canvasElement.ownerDocument.location.href;
   control.focus();
@@ -418,7 +420,6 @@ export const ProposalUnavailable: Story = {
   },
 };
 
-// UNRUN: production-composed presentation fixtures, including browser geometry and keyboard assertions.
 export const LongWorkReference: Story = {
   args: { reference: 'long' },
   play: async ({ canvasElement }) => {
@@ -442,15 +443,13 @@ export const LongWorkReference: Story = {
     await userEvent.tab();
     await expect(correction).toHaveFocus();
     await userEvent.tab();
-    const summary = frame.querySelector('summary')!;
-    await expect(summary).toHaveFocus();
-    await assertPeopleTarget(summary, frame, canvasElement);
-    await userEvent.keyboard('{Enter}');
-    const code = frame.querySelector('code')!;
+    await expect(frame.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
+    const details = await openResourceDetails(frame, m.profile_work_reference_details());
+    const code = details.getByText(peopleWorkId);
     await expect(code).toBeVisible();
-    await expect(code.textContent).toBe(peopleWorkId);
     await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth + 1);
-    await expect(canvas.getByRole('main').scrollWidth).toBeLessThanOrEqual(canvas.getByRole('main').clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };
 export const LongPersonReference: Story = { args: { mode: 'person', reference: 'long' } };

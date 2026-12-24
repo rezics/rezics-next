@@ -313,7 +313,9 @@ test('People credit and Addon base references share installed parts without chan
       const field = () =>
         within(host).getByRole('region', { name: currentRead.release.properties['schema:url']!.labels.en! });
       const value = () => {
-        const replacement = within(field()).getByRole('heading', { name: m.correction_replacement() }).closest('section');
+        const replacement = within(field())
+          .getByRole('heading', { name: m.correction_replacement() })
+          .closest('section');
         if (!replacement) throw new Error('Missing URL replacement section');
         return within(replacement).getByRole('textbox', { name: m.correction_url() });
       };
@@ -401,8 +403,11 @@ test('People credit and Addon base references share installed parts without chan
       personNext = recovered;
       await click(m.candidate_reload());
       await waitFor(() => expect(host.textContent).toContain('Fresh Person'));
-      for (const text of ['新しい名前', '新しい説明', '新しい別名', 'Fresh Work'])
-        expect(host.textContent).toContain(text);
+      const identityDetails = await openResourceDetails(host, m.specialist_identity_reference());
+      for (const text of ['新しい名前', '新しい説明', '新しい別名'])
+        expect(identityDetails.textContent).toContain(text);
+      await closeResourceDetails(identityDetails);
+      expect(frame().textContent).toContain('Fresh Work');
       expect(host.innerHTML).not.toContain(personTitle);
       expect(host.innerHTML).not.toContain('retired-candidate');
       expect(frame().querySelector('a')?.getAttribute('href')).toBe(

@@ -137,7 +137,7 @@ test('a missing classification concept returns to the exact unsent holder and re
     const target = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     expect(target().value).toBe('');
     await act(async () => button(host, m.classification_create_choose()).click());
-    expect(target().value).toBe(m.subject_value_unlabelled());
+    expect(target().value).toBe(identity.label);
     expect(
       [...host.querySelectorAll('button')].some((node) => node.textContent === m.classification_create_choose()),
     ).toBe(false);

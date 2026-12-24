@@ -208,38 +208,39 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     await act(async () => oldWorkPicker([{ id: 'retired-work' }]));
     expect(loads.at(-1)?.work).toBe(fixture.work.id);
 
-    const reload = canvas
-      .getAllByRole('button', { name: m.correction_reload() })
-      .find((button) => button.getAttribute('aria-busy') !== null)!;
+    const reload = () =>
+      canvas
+        .getAllByRole('button', { name: m.correction_reload() })
+        .find((button) => button.getAttribute('aria-busy') !== null)!;
     const pointerTarget = window.document.createElement('button');
     host.append(pointerTarget);
     loadCount = loads.length;
     deferNextLoad = true;
     await act(async () => {
-      reload.focus();
+      reload().focus();
       await user.keyboard('{Enter}');
     });
     await waitFor(() => expect(loads).toHaveLength(loadCount + 1));
     loadCount += 1;
-    expect(reload.getAttribute('aria-busy')).toBe('true');
+    expect(reload().getAttribute('aria-busy')).toBe('true');
     expect(canvas.getByRole('status').textContent).toBe(m.candidate_loading());
     await act(async () => user.keyboard('{Enter}'));
     expect(loads).toHaveLength(loadCount);
     await act(async () => finishLoad({ ok: false, reason: 'unavailable' }));
-    await waitFor(() => expect(reload.getAttribute('aria-busy')).toBe('false'));
-    expect(window.document.activeElement).toBe(reload);
+    await waitFor(() => expect(reload().getAttribute('aria-busy')).toBe('false'));
+    expect(window.document.activeElement).toBe(reload());
 
     deferNextLoad = true;
     await act(async () => user.keyboard('{Enter}'));
     await waitFor(() => expect(loads).toHaveLength(loadCount + 1));
     loadCount += 1;
-    expect(reload.getAttribute('aria-busy')).toBe('true');
+    expect(reload().getAttribute('aria-busy')).toBe('true');
     expect(canvas.getByRole('status').textContent).toBe(m.candidate_loading());
     await act(async () => user.keyboard('{Enter}'));
     expect(loads).toHaveLength(loadCount);
     await act(async () => finishLoad(await fixture.transport.load(loads.at(-1)!)));
-    await waitFor(() => expect(reload.getAttribute('aria-busy')).toBe('false'));
-    expect(window.document.activeElement).toBe(reload);
+    await waitFor(() => expect(reload().getAttribute('aria-busy')).toBe('false'));
+    expect(window.document.activeElement).toBe(reload());
 
     deferNextLoad = true;
     await act(async () => user.keyboard('{Enter}'));
@@ -247,12 +248,12 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     loadCount += 1;
     await act(async () => user.click(pointerTarget));
     await act(async () => finishLoad(await fixture.transport.load(loads.at(-1)!)));
-    await waitFor(() => expect(reload.getAttribute('aria-busy')).toBe('false'));
+    await waitFor(() => expect(reload().getAttribute('aria-busy')).toBe('false'));
     expect(window.document.activeElement).toBe(pointerTarget);
 
     deferNextLoad = true;
     await act(async () => {
-      reload.focus();
+      reload().focus();
       await user.keyboard('{Enter}');
     });
     await waitFor(() => expect(loads).toHaveLength(loadCount + 1));

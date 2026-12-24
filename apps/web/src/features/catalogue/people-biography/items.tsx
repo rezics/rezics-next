@@ -204,7 +204,7 @@ export function PeopleSelectedItems({
       href={peopleRelationHref(subject.id, title, locale, subject.context, returnHref)}
       onClick={(event) => preserveReturnForBack(event, returnHref)}
     >
-      {m.people_biography_edit({}, o)}
+      {m.relation_title({}, o)}
     </a>
   );
   if (!visible) return null;
@@ -279,9 +279,6 @@ export function PeopleSelectedItems({
         ) : (
           relationAction
         )}
-        <a className={cn(buttonVariants({ variant: 'link' }), actionClass, 'underline')} href={returnHref}>
-          {m.people_biography_return({}, o)}
-        </a>
       </ContentItemFrame>
     );
   }
@@ -455,9 +452,6 @@ export function PeopleSelectedItems({
       ) : (
         controls
       )}
-      <a className={cn(buttonVariants({ variant: 'link' }), actionClass, 'underline')} href={returnHref}>
-        {m.people_biography_return({}, o)}
-      </a>
     </ContentItemFrame>
   );
 }

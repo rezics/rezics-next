@@ -1,5 +1,4 @@
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { ListRowLink } from '@rezics/ui/list-row';
+import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ProducerHistoryRead, ProducerHistoryRow, ProducerHistoryStream } from '../../catalogue/producer-history';
 import { producerHistoryCorrection } from '../../catalogue/producer-history';
@@ -33,29 +32,45 @@ export function HistoryRow({
   correct: (button: HTMLButtonElement) => void;
 }) {
   const o = { locale: locale as never };
+  const target = row.summary;
+  const name = target?.label?.value;
+  const ambiguous =
+    target &&
+    (!name ||
+      Object.values(read.public.subject.labels).includes(name) ||
+      read.rows.some(
+        (other) => other.summary && other.summary.id !== target.id && other.summary.label?.value === name,
+      ));
   return (
     <li data-slot="list-row" aria-current={selected ? 'true' : undefined}>
       <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
-        {row.summary && (
-          <ListRowLink
-            href={`${subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href}/producer`}
-            lang={row.summary.label?.language}
-            aria-labelledby={headingId}
-          >
-            {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
-          </ListRowLink>
-        )}
         <ContentItemHeading
+          level={3}
           id={headingId}
           lang={row.summary?.label?.language}
           tabIndex={-1}
           className={`font-sans text-lg font-semibold ${focusClass}`}
         >
-          {row.summary
-            ? row.summary.label?.value || m.subject_value_unlabelled({}, o)
-            : m.producer_history_concealed({}, o)}
+          {row.summary ? (
+            <ContentItemTitleLink
+              href={`${subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href}/producer`}
+              className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
+            </ContentItemTitleLink>
+          ) : (
+            m.producer_history_concealed({}, o)
+          )}
         </ContentItemHeading>
-        <div className="flex flex-wrap gap-2">
+        {ambiguous && (
+          <p className="relative z-10 w-fit max-w-full text-sm text-muted-foreground">
+            {m.specialist_identity_subject_id({}, o)}{' '}
+            <code dir="ltr" className="select-text wrap-anywhere">
+              {target.id}
+            </code>
+          </p>
+        )}
+        <div className="relative z-10 flex flex-wrap gap-2">
           <Button
             variant={selected ? 'secondary' : 'outline'}
             className={actionClass}
@@ -78,7 +93,7 @@ export function HistoryRow({
           )}
         </div>
         {selected && (
-          <section id={`${headingId}-detail`} aria-labelledby={headingId} className="space-y-3 text-sm">
+          <section id={`${headingId}-detail`} aria-labelledby={headingId} className="relative z-10 space-y-3 text-sm">
             {row.statement ? (
               <>
                 {/* Missing summary is a concealed target, not permission to turn its ID into a link. */}

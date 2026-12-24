@@ -2019,7 +2019,7 @@
   "classification_create_blocked_unadmitted": "이 릴리스는 이 칸에 이 Type를 더 이상 허용하지 않습니다. 입력한 한정자와 근거는 유지됩니다.",
   "classification_create_cancel": "만들지 않고 돌아가기",
   "classification_create_cancel_confirm": "이 개념을 만들지 않고 돌아갈까요? 여기에 입력한 용어는 폐기됩니다. 분류 초안은 유지됩니다.",
-  "classification_create_cancel_return": "계속 만들기",
+  "classification_create_cancel_return": "이 개념 건너뛰기",
   "classification_create_choose": "이 개념 선택",
   "classification_create_context": "의도한 분류: {relation}. 출처: {source}. 맥락일 뿐이며 새 개념에는 복사되지 않습니다.",
   "classification_create_created_identity": "{label}({type})을(를) 만들었습니다. 열려 있는 대상을 채우려면 이 개념을 선택하세요.",

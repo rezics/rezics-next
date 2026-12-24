@@ -88,8 +88,7 @@ export function classificationFields(
   );
 }
 
-const actionClassName =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const actionClassName = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type CharacterClassificationProps = {
   onHold?: (property: string, holding: boolean) => void;
@@ -191,6 +190,7 @@ function CharacterClassificationSetLive({
   reviewLive.current = review;
   const draftsLive = useRef(drafts);
   draftsLive.current = drafts;
+  const [chosen, setChosen] = useState<CreatedClassificationIdentity>();
   const [offered, setOffered] = useState<CreatedClassificationIdentity>();
   const [offeredHolder, setOfferedHolder] = useState<string>();
   const [offeredProperty, setOfferedProperty] = useState<string>();
@@ -208,6 +208,7 @@ function CharacterClassificationSetLive({
     setOverlay(null);
     setOperation(null);
     running.current = false;
+    setChosen(undefined);
     setOffered(undefined);
     setOfferedHolder(undefined);
     setOfferedProperty(undefined);
@@ -282,6 +283,14 @@ function CharacterClassificationSetLive({
   function assign(property: string, next: FactDraft | undefined) {
     if (!lifetime.active()) return;
     const original = drafts.find((draft) => draft.property === property);
+    if (
+      original &&
+      chosen &&
+      original.statement.value.type === 'value' &&
+      original.statement.value.content === chosen.id &&
+      (next?.statement.value.type !== 'value' || next.statement.value.content !== chosen.id)
+    )
+      setChosen(undefined);
     if (original && next === undefined) setOrphans((items) => retainOrphanedClassificationDiagnostic(original, items));
     setDrafts((previous) =>
       next
@@ -408,6 +417,7 @@ function CharacterClassificationSetLive({
       current.public.subject.id !== subjectId
     )
       return;
+    setChosen(offered);
     assign(property, {
       ...draft,
       statement: { ...draft.statement, value: { type: 'value', content: offered.id } },
@@ -426,6 +436,23 @@ function CharacterClassificationSetLive({
   }
   if (!visible) return null;
   const labels = classificationFieldLabels(current, fields, locale);
+  // A newly created target is absent from the source reading. Use its returned name only
+  // while displaying a draft that still points to it. Admission and commands use current.
+  const display =
+    chosen &&
+    !current.public.related[chosen.id] &&
+    drafts.some(({ statement }) => statement.value.type === 'value' && statement.value.content === chosen.id)
+      ? {
+          ...current,
+          public: {
+            ...current.public,
+            related: {
+              ...current.public.related,
+              [chosen.id]: { type: chosen.type, labels: { [locale]: chosen.label } },
+            },
+          },
+        }
+      : current;
   return (
     <div ref={surface} className="min-w-0 space-y-4">
       {fields.map((property) => {
@@ -434,7 +461,7 @@ function CharacterClassificationSetLive({
           <CharacterClassification
             key={property}
             property={property}
-            read={current}
+            read={display}
             locale={locale}
             search={search}
             transport={transport}
@@ -511,7 +538,7 @@ function CharacterClassificationSetLive({
         drafts={drafts}
         labels={labels}
         proposalBlocked={blocked ? proposal : undefined}
-        read={current}
+        read={display}
         locale={locale}
         changedReview={changedReview}
         busy={busy}
@@ -642,6 +669,18 @@ function CharacterClassificationLive({
   }
   const chooser = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLFieldSetElement>(null);
+  const offer = useRef<HTMLDivElement>(null);
+  function focusPicker() {
+    editor.current?.querySelector<HTMLInputElement>('input[role="combobox"]:not(:disabled)')?.focus();
+  }
+  useLayoutEffect(() => {
+    const node = offer.current;
+    if (!missingCreate?.identity || !node || node.closest('[hidden], [inert]')) return;
+    const doc = node.ownerDocument;
+    if (doc.activeElement !== doc.body && doc.activeElement !== doc.documentElement) return;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView?.({ block: 'center' });
+  }, [missingCreate?.identity]);
   const openingFocus = useRef<
     | {
         draft: FactDraft;
@@ -889,7 +928,10 @@ function CharacterClassificationLive({
         >
           {label.text || property}
           {distinguishProperty && label.text && label.text !== property ? (
-            <code dir="ltr" className="ms-2 inline-block max-w-full break-all text-xs font-normal text-muted-foreground">
+            <code
+              dir="ltr"
+              className="ms-2 inline-block max-w-full break-all text-xs font-normal text-muted-foreground"
+            >
               {property}
             </code>
           ) : null}
@@ -981,91 +1023,121 @@ function CharacterClassificationLive({
                     reuse={onReuse && !factLocked(draft) ? { disabled: busy, onReuse } : undefined}
                     focusReference={focusReference}
                     valueControl={
-                      <EntityPicker
-                        label={label.text}
-                        disabled={busy || factLocked(draft)}
-                        src={coverSrc}
-                        value={
-                          picked[0]?.id === target
-                            ? picked
-                            : target
-                              ? [
-                                  {
-                                    id: target,
-                                    title:
-                                      pageText(read.public.related[target]?.labels, locale).text ||
-                                      m.subject_value_unlabelled({}, o),
-                                    types: [],
-                                    typeLabel: '',
-                                    cover: null,
-                                  },
-                                ]
-                              : []
-                        }
-                        search={async (text, signal) =>
-                          (await search(text, signal)).filter((entry) =>
-                            entry.types.some((type) =>
-                              definition?.targets?.some(
-                                (base) => type === base || read.release.types[type]?.bases.includes(base),
+                      <>
+                        {(missingCreate?.identity || missingCreate?.blocked) && (
+                          <div
+                            ref={offer}
+                            tabIndex={-1}
+                            className="min-w-0 space-y-2 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {missingCreate?.identity && (
+                              <p role="status" className="text-sm wrap-anywhere">
+                                {m.classification_create_created_identity(
+                                  { label: missingCreate.identity.label, type: missingCreate.identity.type },
+                                  o,
+                                )}{' '}
+                                <code className="block text-xs text-muted-foreground break-all">
+                                  {missingCreate.identity.id}
+                                </code>
+                              </p>
+                            )}
+                            {missingCreate?.blocked === 'sealed' && (
+                              <p role="status" className="text-sm wrap-anywhere">
+                                {m.classification_create_blocked_sealed({}, o)}
+                              </p>
+                            )}
+                            {missingCreate?.blocked === 'edited' && (
+                              <p role="status" className="text-sm wrap-anywhere">
+                                {m.classification_create_blocked_edited({}, o)}
+                              </p>
+                            )}
+                            {missingCreate?.blocked === 'unadmitted' && (
+                              <p role="status" className="text-sm wrap-anywhere">
+                                {m.classification_create_blocked_unadmitted({}, o)}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                              {missingCreate?.onChoose && (
+                                <Button
+                                  className={actionClassName}
+                                  type="button"
+                                  onClick={() => {
+                                    missingCreate.onChoose?.();
+                                    focusPicker();
+                                  }}
+                                >
+                                  {m.classification_create_choose({}, o)}
+                                </Button>
+                              )}
+                              {missingCreate?.onCancel && (
+                                <Button
+                                  className={actionClassName}
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => {
+                                    missingCreate.onCancel?.();
+                                    focusPicker();
+                                  }}
+                                >
+                                  {m.classification_create_cancel_return({}, o)}
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        <EntityPicker
+                          label={label.text}
+                          disabled={busy || factLocked(draft)}
+                          src={coverSrc}
+                          value={
+                            picked[0]?.id === target
+                              ? picked
+                              : target
+                                ? [
+                                    {
+                                      id: target,
+                                      title:
+                                        pageText(read.public.related[target]?.labels, locale).text ||
+                                        m.subject_value_unlabelled({}, o),
+                                      types: [],
+                                      typeLabel: '',
+                                      cover: null,
+                                    },
+                                  ]
+                                : []
+                          }
+                          search={async (text, signal) =>
+                            (await search(text, signal)).filter((entry) =>
+                              entry.types.some((type) =>
+                                definition?.targets?.some(
+                                  (base) => type === base || read.release.types[type]?.bases.includes(base),
+                                ),
                               ),
-                            ),
-                          )
-                        }
-                        onValueChange={(items) => {
-                          if (
-                            change({
-                              ...draft.statement,
-                              value: { type: 'value', content: items[0]?.id ?? '' },
-                            })
-                          )
-                            setPicked(items);
-                        }}
-                      />
+                            )
+                          }
+                          onValueChange={(items) => {
+                            if (
+                              change({
+                                ...draft.statement,
+                                value: { type: 'value', content: items[0]?.id ?? '' },
+                              })
+                            )
+                              setPicked(items);
+                          }}
+                        />
+                        {missingCreate?.onCreate && !missingCreate.identity && (
+                          <Button
+                            className={actionClassName}
+                            type="button"
+                            variant="outline"
+                            onClick={() => missingCreate.onCreate?.()}
+                          >
+                            {m.classification_create_missing({}, o)}
+                          </Button>
+                        )}
+                      </>
                     }
                   />
-                  {missingCreate?.identity && (
-                    <p role="status">
-                      {m.classification_create_created_identity(
-                        { label: missingCreate.identity.label, type: missingCreate.identity.type },
-                        o,
-                      )}{' '}
-                      <code className="break-all">{missingCreate.identity.id}</code>
-                    </p>
-                  )}
-                  {missingCreate?.blocked === 'sealed' && (
-                    <p role="status">{m.classification_create_blocked_sealed({}, o)}</p>
-                  )}
-                  {missingCreate?.blocked === 'edited' && (
-                    <p role="status">{m.classification_create_blocked_edited({}, o)}</p>
-                  )}
-                  {missingCreate?.blocked === 'unadmitted' && (
-                    <p role="status">{m.classification_create_blocked_unadmitted({}, o)}</p>
-                  )}
-                  {missingCreate?.onChoose && (
-                    <Button className={actionClassName} type="button" onClick={() => missingCreate.onChoose?.()}>
-                      {m.classification_create_choose({}, o)}
-                    </Button>
-                  )}
-                  {missingCreate?.onCreate && !missingCreate.identity && (
-                    <Button
-                      className={actionClassName}
-                      type="button"
-                      variant="outline"
-                      onClick={() => missingCreate.onCreate?.()}
-                    >
-                      {m.classification_create_missing({}, o)}
-                    </Button>
-                  )}
-                  {missingCreate?.onCancel && (
-                    <Button
-                      className={actionClassName}
-                      type="button"
-                      variant="outline"
-                      onClick={() => missingCreate.onCancel?.()}
-                    >
-                      {m.classification_create_cancel_return({}, o)}
-                    </Button>
-                  )}
                 </div>
               </fieldset>
             )}

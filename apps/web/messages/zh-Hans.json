@@ -2019,7 +2019,7 @@
   "classification_create_blocked_unadmitted": "此发布版本不再允许此 Type 用于此栏。您输入的限定条件和证据会保留。",
   "classification_create_cancel": "不创建并返回",
   "classification_create_cancel_confirm": "不创建此概念就返回吗？此处输入的用语会被丢弃。分类草稿会保留。",
-  "classification_create_cancel_return": "继续创建",
+  "classification_create_cancel_return": "不使用此概念",
   "classification_create_choose": "选择此概念",
   "classification_create_context": "预定分类：{relation}。来源：{source}。仅作参考，不会复制到新概念。",
   "classification_create_created_identity": "已创建 {label}（{type}）。请选择它，以填入尚未填写的目标。",

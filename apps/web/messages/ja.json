@@ -2019,7 +2019,7 @@
   "classification_create_blocked_unadmitted": "このリリースでは、この欄にもうこの Type は使えません。入力した限定子と根拠は残します。",
   "classification_create_cancel": "作成せずに戻る",
   "classification_create_cancel_confirm": "この概念を作成せずに戻りますか？ここで入力した語は破棄されます。分類の下書きは残します。",
-  "classification_create_cancel_return": "作成を続ける",
+  "classification_create_cancel_return": "この概念を使わない",
   "classification_create_choose": "この概念を選ぶ",
   "classification_create_context": "予定する分類: {relation}。元: {source}。文脈のみで、新しい概念にはコピーされません。",
   "classification_create_created_identity": "{label}（{type}）を作成しました。開いている対象に入れるには、これを選んでください。",

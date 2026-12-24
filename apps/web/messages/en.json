@@ -2019,7 +2019,7 @@
   "classification_create_blocked_unadmitted": "This release no longer allows this Type for the field. Qualifiers and evidence you entered are kept.",
   "classification_create_cancel": "Return without creating",
   "classification_create_cancel_confirm": "Return without creating this concept? Terms entered here are discarded. The classification draft is kept.",
-  "classification_create_cancel_return": "Continue creating",
+  "classification_create_cancel_return": "Skip this concept",
   "classification_create_choose": "Choose this concept",
   "classification_create_context": "Intended classification: {relation}. Source: {source}. Context only; not copied into the new concept.",
   "classification_create_created_identity": "Created {label} ({type}). Choose it to fill the open target.",
