@@ -83,6 +83,7 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
               : entry.targetKind === 'post'
                 ? m.own_drafts_post()
                 : m.own_drafts_thread();
+            const title = entry.title || (subjectTarget ? m.subject_value_unlabelled() : m.threads_untitled());
             const href = subjectTarget
               ? subjectHref({ id: entry.targetId, label: entry.title ?? '' }, locale).href
               : threadLocation(
@@ -95,22 +96,14 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
               <li key={entry.targetId} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <a href={href} dir="auto" className="font-medium wrap-anywhere hover:underline">
-                    {entry.title || (subjectTarget ? m.subject_value_unlabelled() : m.threads_untitled())}
+                    {title}
                   </a>
-                  <p className="text-sm text-muted-foreground">
-                    {type}
-                    {subject && (
-                      <>
-                        {' '}
-                        · {entry.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}
-                      </>
-                    )}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{type}</p>
                 </div>
                 {subject && (
                   <LikeAction
                     target={{ kind: entry.targetKind, id: entry.targetId }}
-                    selected
+                    record={{ audience: entry.audience, title }}
                     onChange={() => {
                       returnTo.current = { id: entry.targetId, index };
                       void query.refetch();

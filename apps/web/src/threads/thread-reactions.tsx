@@ -505,7 +505,6 @@ function ReactionCaller({
         <LikeAction
           target={target}
           current={current}
-          selected={selection === 'like' || selection === 'love'}
           {...(counts.like || counts.love ? { count: (counts.like ?? 0) + (counts.love ?? 0) } : {})}
         />
       )}
