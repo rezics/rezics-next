@@ -5,6 +5,8 @@ type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
 type ReturnScope =
   | 'home-explore'
   | 'browse-by-type'
+  | 'platform-overview'
+  | 'platform-copies'
   | 'global-discussions'
   | 'public-collections'
   | 'zone-directory'
@@ -27,11 +29,13 @@ type Origin = {
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
-// A public shortcut can lead to another directory with its own opener before Back reaches Home.
-const shortcuts = {
-  'home-explore': new WeakMap<AnyRouter, Origin>(),
-  'browse-by-type': new WeakMap<AnyRouter, Origin>(),
-};
+// A shortcut may lead to another directory whose own opener must survive a separate Back step.
+const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['home-explore', new WeakMap()],
+  ['browse-by-type', new WeakMap()],
+  ['platform-overview', new WeakMap()],
+  ['platform-copies', new WeakMap()],
+]);
 const arrivals = new WeakMap<
   AnyRouter,
   { origin: Origin; restore: (page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) => void }
@@ -69,7 +73,7 @@ export function rememberHistoryReturnFocus(
   // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
   const key = scope === 'home-feed' ? history.state.__TSR_key : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
-  const pending = scope === 'home-explore' || scope === 'browse-by-type' ? shortcuts[scope] : origins;
+  const pending = shortcuts.get(scope) ?? origins;
   pending.set(router, {
     key,
     href: current.publicHref,
@@ -78,6 +82,8 @@ export function rememberHistoryReturnFocus(
     owner,
     ...((scope === 'home-feed' ||
       scope === 'global-discussions' ||
+      scope === 'platform-overview' ||
+      scope === 'platform-copies' ||
       scope === 'public-collections' ||
       scope === 'library-copies' ||
       scope === 'saved-chapters') && {
@@ -89,7 +95,7 @@ export function rememberHistoryReturnFocus(
 
 /** Track deliberate focus changes while a returning page loads its current data. */
 export function beginHistoryReturnFocus(router: AnyRouter, location: Location, document: Document) {
-  const pending = [origins, ...Object.values(shortcuts)].find((entries) => {
+  const pending = [origins, ...shortcuts.values()].find((entries) => {
     const entry = entries.get(router);
     return entry && matches(entry, location);
   });

@@ -622,7 +622,7 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
   if (!currentReader) return <PendingPage />;
   return (
     <SubjectViewPage
-      reviewSummaryPending={personal.preferencesLoading}
+      readerPreferencesPending={personal.preferencesLoading}
       communityQueryKey={communityQueryKey}
       page={page}
       detailIdentity={detailIdentity}

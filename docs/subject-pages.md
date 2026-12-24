@@ -310,17 +310,23 @@ Admitted public containment is independently readable through the [album content
 
 An ordinary `rezics:Platform` Overview uses the current Subject read and its matching released catalogue
 metadata. The native page projection includes the platform’s operator property and incoming listing and client
-relations. The Overview links a publicly readable operator through the selected Context. It omits withheld
-operators and skips the platform section when the release pin differs.
+relations. After the title and available description, show the publicly readable operator as a link in
+the selected Context. Omit withheld operators and skip the platform section when the release pin differs.
+Keep the two public destinations together before Details and community navigation. Give browsing the catalogue
+the primary action and keep client software separate.
 
 **Browse catalogue listings** opens Search with `rezics:distributedOn` set to this platform’s Subject ID.
 **Client apps** uses `rezics:clientOf`. Each link opens an independent catalogue search with its own pagination,
 empty results and recovery. A listing describes availability and makes no ownership claim.
 
-After hydration, the signed-in viewer with `copy.list` access can open My copies for this `platformId`, either
-across all statuses or with `status=owned`. The Overview reads no copies, account labels or inventory counts.
-The current session and operation admission control these links across account changes. Library authorizes
-the destination independently.
+After hydration, show a separate Library row to signed-in viewers with `copy.list` access. They can open
+all their copies for this `platformId` or limit the view to `status=owned`. The Overview reads no copies,
+account labels or inventory counts. The current session and operation admission control these links across
+account changes. Library authorizes the destination independently.
+
+On Back, restore the exact surviving link in the original history entry. A private return also requires the
+same viewer and current admission. Keep the earlier directory opener and let a focus move or scroll during
+loading take priority.
 
 ## Discover and reuse a creative asset
 
@@ -2379,9 +2385,13 @@ The overview answers "what is this, is it for me, and what do I do next" in the 
 order below supplies stable anchors. The [reading-first layouts](#reading-first-overview) arrange the admitted sections
 for Book, Screen, Game and Software. Omit sections that the type does not support.
 
-Decision: render the existing composition-owned header and primary actions once before specialist readers, then render every remaining composition node once in its supplied order.
+Render the composition-owned identity and primary actions once before specialist readers. Both a top-level
+`SubjectHeader` and the `header` slot supply this identity. Keep the remaining nodes in their supplied order.
+Put Atlas and secondary discovery in **Subject views and actions** after the main reading. Start the optional
+map check only when its disclosure is open and the viewer has map access. Its live permission refresh can retire an active reading
+even when the link is hidden.
 
-1. **Identity and next action.** Cover; title in the reader's language with the original title quietly beside it;
+1. **Identity and next action.** Available artwork, title in the reader's language with the original title quietly beside it;
    type and date; principal creators, linked; the headline score with its population and count; the reader's own
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
    beside the title. The primary action area follows that row on phones. The [Collections panel](../apps/web/src/library/subject-collection-journey.md#like)
@@ -2502,9 +2512,8 @@ observation may admit cards again. Mounted regions observe the existing session/
 their cards, media inspection/retry, citations and activity on replacement, and return a removed card's keyboard focus to the surviving heading.
 
 Every preview shows at most twelve items (fewer for reviews, threads and lists) and links to its full view when
-there are more. A subject with only a
-title still renders a complete page: the cover placeholder, the title, an empty-state invitation to add facts, and
-Discussion.
+there are more. When the title is the only known fact, lead with that name, invite contributions and keep
+Discussion available.
 
 Section anchors use their stable composition node IDs. Reader headings and full-view links use familiar localized
 view names, while relation labels still qualify the rows. Subject identity and page/view headings use Manrope;
@@ -2513,11 +2522,12 @@ continuation URLs; Overview performs no extra reads or per-item hydration.
 
 ## Covers on pages
 
-The cover area always renders with a portrait 5:7 default for every subject Type, matching Collection cards and
-lists. Explicit valid released frame ratios remain supported. Wide artwork stays whole inside the reserved frame,
-with the designed placeholder when there is no image. On a subject page, the cover opens a viewer with the original
-image and its credit; credits and notices are collected in Sources at the end of the page, never as a caption. See
-[Cover](../packages/ui/README.md#cover).
+A general Subject identity without artwork uses the full title row. Omit the empty image column and avoid
+printing the title again on a placeholder. Collection cards, list rows and the dedicated Book cover layout
+keep their reserved frames. Use the released frame ratio where supplied, with a portrait 5:7 default.
+Keep wide artwork whole. Preserve placeholders for loading, failed or concealed images within a reserved frame.
+On a Subject page, the cover opens the original image and its credit. Sources collects credits and notices at
+the end of the page. See [Cover](../packages/ui/README.md#cover).
 
 ## Disclosed artwork facts
 

@@ -1,8 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
+import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import { referenceSubjects } from '../../../kernel/fake/reference-showcase';
 import { subjectHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
+
+function preparePlatform() {
+  setCopiesStoryMode('platforms');
+  setLoansStoryMode('copy');
+  return () => {
+    setCopiesStoryMode('many');
+    resetLoansStoryMode();
+  };
+}
 
 function ReferenceSubject({ entry, member = false }: { entry: keyof typeof referenceSubjects; member?: boolean }) {
   const item = referenceSubjects[entry];
@@ -12,6 +23,7 @@ function ReferenceSubject({ entry, member = false }: { entry: keyof typeof refer
       path={path.href}
       visitor={member ? 'Signed In' : 'Signed Out'}
       credentialMode={member ? 'session' : 'anonymous'}
+      prepareFixture={entry === 'platform' ? preparePlatform : undefined}
       previewNewTabs
     />
   );
