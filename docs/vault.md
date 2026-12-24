@@ -44,6 +44,20 @@ attachment bodies. Memory for browsing grows with current items and unresolved b
 values for selected versions and visible codes on demand. Locking discards the summaries and open
 views and invalidates outstanding reads.
 
+### Login library
+
+The bundled Browser manager opens **Logins** on its plain address. Standalone Vault keeps its
+per-vault **All items** landing page. Both expose **Logins** above that scope. Search current
+Login, Password and Website summaries across readable vaults. Use the parsed host and port for
+website matches. Exclude URL credentials, paths and queries from this index. Keep searches and
+selections in the unlocked manager only. Selecting a result opens the source vault and item
+together. A conflict opens the item’s version review. This library grants no website access.
+
+The destination chooser serves both site requests and manual creation. Check the current profile,
+access epoch, write rights and readers before opening the editor. Site requests additionally
+require the live request and permitted origin. An in-page navigation command waits for an open
+item editor to close. Session boundaries still clear drafts.
+
 ### Folders and Authenticator
 
 Folders are ordinary versioned items. Keep parent links inside a vault, reject moves into descendants
