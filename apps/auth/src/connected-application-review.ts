@@ -18,7 +18,12 @@ type NavigationDirection = 'next' | 'previous' | 'reload' | 'first';
 type NavigationTransition = { target?: string; direction: NavigationDirection };
 const MAX_CURSOR_HISTORY = 32;
 
-export type ConnectedApplicationSelection = { consent: GrantedConsent; retained: string[]; confirming: boolean };
+export type ConnectedApplicationSelection = {
+  consent: GrantedConsent;
+  retained: string[];
+  confirming: boolean;
+  focusScope?: string;
+};
 export type ConnectedApplicationReviewOptions = {
   source?: InventorySource;
   preflight?: boolean;
@@ -169,8 +174,16 @@ export function useConnectedApplicationReview({
 
   useLayoutEffect(() => {
     if (observationRetired || pendingRef.current || !page || page.kind !== 'ready' || !selection) return;
-    const target = selection.confirming ? reviewElement.current : reviewElement.current?.querySelector('button');
-    target?.focus();
+    const review = reviewElement.current;
+    if (!review) return;
+    // Keep the same permission in focus as it moves between the retained and removed lists.
+    const control =
+      !selection.confirming && selection.focusScope
+        ? [...review.querySelectorAll<HTMLButtonElement>('button[data-review-scope]')].find(
+            (button) => button.dataset.reviewScope === selection.focusScope,
+          )
+        : null;
+    (control ?? review).focus();
   }, [observationRetired, page, selection]);
 
   async function navigate(target?: string, direction: NavigationDirection = 'first', focusResult = true) {
@@ -364,7 +377,7 @@ export function useConnectedApplicationReview({
     if (lifetime?.aborted || phase.current !== 'review') return;
     setSelection((draft) =>
       draft && !draft.confirming && draft.consent.granted.includes(scope)
-        ? { ...draft, retained: draft.retained.filter((entry) => entry !== scope) }
+        ? { ...draft, focusScope: scope, retained: draft.retained.filter((entry) => entry !== scope) }
         : draft,
     );
   }
@@ -375,7 +388,7 @@ export function useConnectedApplicationReview({
       if (!draft || draft.confirming || !draft.consent.granted.includes(scope)) return draft;
       const retained = new Set(draft.retained);
       retained.add(scope);
-      return { ...draft, retained: draft.consent.granted.filter((entry) => retained.has(entry)) };
+      return { ...draft, focusScope: scope, retained: draft.consent.granted.filter((entry) => retained.has(entry)) };
     });
   }
 

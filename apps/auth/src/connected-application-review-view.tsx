@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type Ref } from 'react';
+import { LockKeyhole } from 'lucide-react';
 import { isDeveloperClientId } from '@rezics/auth-contract';
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@rezics/ui/shadcn/item';
+import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { AuthButton as Button } from './button';
 import { authFocusClass } from './auth-task-view';
 import { sharingMessages } from './sharing-messages';
@@ -11,7 +12,8 @@ import {
   type ConnectedApplicationReviewOptions,
   type ConnectedApplicationReviewViewProps,
 } from './connected-application-review';
-import { Permission, PermissionLimits, RemovablePermission } from './permission-view';
+import { ConnectedPermissions } from './connected-permissions';
+import { PermissionLimits } from './permission-view';
 import { permissionDescription } from './permission-description';
 import type { ConsentOperationBoundary, ConsentReviewHistory, GrantedConsent } from './security-inventory';
 import type { InventoryPage } from './security-inventory';
@@ -58,6 +60,61 @@ function inventoryMessage(kind: Exclude<InventoryPage<'consents'>['kind'], 'read
   if (kind === 'denied') return m.auth_inventory_denied();
   if (kind === 'expired') return m.auth_inventory_expired();
   return m.auth_inventory_unavailable();
+}
+
+function permissionCount(count: number) {
+  return count === 1 ? m.auth_inventory_permission({ count }) : m.auth_inventory_permissions({ count });
+}
+
+function applicationName(row: GrantedConsent, rows: GrantedConsent[]) {
+  const name = row.display_name?.trim();
+  const identifier = m.auth_owned_identifier() + ' \u2066' + row.client_id + '\u2069';
+  if (!name) return identifier;
+  return rows.some((other) => other !== row && other.display_name?.trim() === name)
+    ? name + ' (' + identifier + ')'
+    : name;
+}
+
+function ChangesUnavailable({ unknown = false }: { unknown?: boolean }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+      <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {unknown ? m.auth_inventory_unknown() : m.auth_connected_cannot_change()}
+    </p>
+  );
+}
+
+function ApplicationIdentity({ row, showRestriction }: { row: GrantedConsent; showRestriction: boolean }) {
+  const name = row.display_name?.trim();
+  const identifier = (
+    <>
+      <span className="me-1 text-sm font-normal text-muted-foreground">{m.auth_owned_identifier()}</span>{' '}
+      <bdi dir="ltr" className="select-text font-mono">
+        {row.client_id}
+      </bdi>
+    </>
+  );
+  return (
+    <div className="grid min-w-0 gap-1">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="min-w-0 text-base font-semibold">{name ? <bdi>{name}</bdi> : identifier}</h3>
+        <span className="text-muted-foreground">
+          {row.pending_reduction
+            ? m.auth_inventory_consent_pending()
+            : row.status === 'unavailable'
+              ? m.auth_inventory_consent_unavailable()
+              : row.status === 'inactive'
+                ? m.auth_inventory_consent_inactive()
+                : permissionCount(row.granted.length)}
+        </span>
+      </div>
+      {name ? <p className="text-muted-foreground">{identifier}</p> : null}
+      {isDeveloperClientId(row.client_id) ? <p>{sharingMessages().connection}</p> : null}
+      {showRestriction && row.status === 'current' && !row.pending_reduction && !row.reducible ? (
+        <ChangesUnavailable />
+      ) : null}
+    </div>
+  );
 }
 
 export function ConnectedApplicationReviewView({
@@ -116,19 +173,28 @@ export function ConnectedApplicationReviewView({
     focusReturned.current();
   }, [focusReturnClientId, pending, page]);
 
-  function review(row: GrantedConsent) {
+  const current =
+    page?.kind === 'ready' ? page.rows.filter((row) => row.status === 'current' && !row.pending_reduction) : [];
+  const pageRestricted =
+    current.length > 0 &&
+    (preflight || (!selection && (currentReview || operation?.blocked)) || current.every((row) => !row.reducible));
+  const reviewDisabled = pending || reducing || !!selection || currentReview || operation?.blocked;
+
+  function review(row: GrantedConsent, target: string) {
     if (!selection || selection.consent.client_id !== row.client_id || preflight) return null;
+    const name = row.display_name?.trim() || m.auth_connected_this_app();
     const removed = selection.consent.granted.filter((scope) => !selection.retained.includes(scope));
-    const name = row.display_name?.trim() || m.auth_inventory_unnamed();
     return (
       <fieldset
         ref={reviewElement}
         tabIndex={-1}
         disabled={reducing || pending}
-        className="flex min-w-0 flex-col gap-3 wrap-anywhere"
+        className={
+          authFocusClass + ' flex min-w-0 flex-col gap-5 rounded-sm wrap-anywhere ring-offset-4 ring-offset-background'
+        }
         aria-busy={reducing}
       >
-        <legend className="sr-only">{m.auth_inventory_review_named({ name })}</legend>
+        <legend className="sr-only">{m.auth_inventory_review_named({ name: target })}</legend>
         {selection.confirming ? (
           <p>
             {selection.retained.length > 0
@@ -140,59 +206,39 @@ export function ConnectedApplicationReviewView({
         ) : (
           <p>{m.auth_inventory_choose_removals()}</p>
         )}
-        {selection.confirming ? (
-          <div className="flex min-w-0 flex-col gap-2">
-            <p>{m.auth_inventory_retained()}</p>
-            {selection.retained.length > 0 ? (
-              <ul className="flex min-w-0 flex-col gap-3" aria-label={m.auth_inventory_retained()}>
-                {selection.retained.map((scope) => (
-                  <li key={scope} className="grid min-w-0 gap-1">
-                    <Permission scope={scope} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{m.auth_inventory_permissions({ count: 0 })}</p>
-            )}
-          </div>
-        ) : (
-          <ul className="flex min-w-0 flex-col gap-3" aria-label={m.auth_inventory_retained()}>
-            {selection.retained.map((scope) => (
-              <li key={scope} className="grid min-w-0 gap-2">
-                <RemovablePermission scope={scope} onRemove={() => onRemovePermission(scope)} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="grid min-w-0 gap-3">
+          <h4 className="font-semibold">{m.auth_inventory_retained()}</h4>
+          {selection.retained.length > 0 ? (
+            <ConnectedPermissions
+              scopes={selection.retained}
+              label={m.auth_inventory_retained()}
+              action={selection.confirming ? undefined : { kind: 'remove', select: onRemovePermission }}
+            />
+          ) : (
+            <p>{permissionCount(0)}</p>
+          )}
+        </div>
         {removed.length > 0 ? (
-          <div className="flex min-w-0 flex-col gap-2">
-            <p>{m.auth_inventory_removed()}</p>
-            <ul className="flex min-w-0 flex-col gap-3" aria-label={m.auth_inventory_removed()}>
-              {removed.map((scope) => (
-                <li key={scope} className="grid min-w-0 gap-1">
-                  <Permission scope={scope} />
-                  {!selection.confirming ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="justify-self-start text-start wrap-anywhere"
-                      onClick={() => onRestorePermission(scope)}
-                    >
-                      {m.auth_inventory_restore_permission_exact({
-                        permission: permissionDescription(scope).label,
-                        scope,
-                      })}
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+          <div className="grid min-w-0 gap-3 border-t pt-3">
+            <h4 className="font-semibold">{m.auth_inventory_removed()}</h4>
+            <ConnectedPermissions
+              scopes={removed}
+              label={m.auth_inventory_removed()}
+              showExplanation={!selection.retained.some((scope) => permissionDescription(scope).unknown)}
+              action={selection.confirming ? undefined : { kind: 'restore', select: onRestorePermission }}
+            />
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
           {selection.confirming ? (
             <>
-              <Button type="button" disabled={reducing || pending} aria-busy={reducing} onClick={onReduce}>
+              <Button
+                type="button"
+                className="col-span-2"
+                disabled={reducing || pending}
+                aria-busy={reducing}
+                onClick={onReduce}
+              >
                 {selection.retained.length === 0 ? m.auth_inventory_remove() : m.auth_inventory_reduce()}
               </Button>
               <Button type="button" variant="outline" disabled={reducing || pending} onClick={onEditSelection}>
@@ -223,16 +269,25 @@ export function ConnectedApplicationReviewView({
       <h2 id="inventory-consents-heading" ref={headingRef} tabIndex={-1} className="font-semibold">
         {m.auth_inventory_consents_heading()}
       </h2>
-      {!preflight && !selection ? (
-        <a href="/sharing" className={authFocusClass + ' w-fit text-sm underline underline-offset-4'}>
-          {sharingMessages().heading}
-        </a>
-      ) : null}
-      {page?.kind === 'ready' && page.rows.length > 0 ? (
-        <>
-          <p className="text-muted-foreground">{m.auth_inventory_consents_description()}</p>
-          <PermissionLimits />
-        </>
+      {(page?.kind === 'ready' && page.rows.length > 0) || (!preflight && !selection) ? (
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+          {page?.kind === 'ready' && page.rows.length > 0 ? (
+            <div className="grid min-w-0 flex-1 basis-80 gap-3">
+              <PermissionLimits />
+              {pageRestricted ? <ChangesUnavailable unknown={currentReview} /> : null}
+            </div>
+          ) : null}
+          {!preflight && !selection ? (
+            <a
+              href="/sharing"
+              className={
+                authFocusClass + ' inline-flex min-h-11 w-fit items-center text-sm underline underline-offset-4'
+              }
+            >
+              {sharingMessages().heading}
+            </a>
+          ) : null}
+        </div>
       ) : null}
       {error ? <ErrorAlert>{error}</ErrorAlert> : null}
       {pending ? <p role="status">{m.auth_inventory_loading()}</p> : null}
@@ -289,77 +344,50 @@ export function ConnectedApplicationReviewView({
             <p>{m.auth_inventory_consents_empty()}</p>
           ) : (
             <ItemGroup className="auth-inventory-rows" aria-label={m.auth_inventory_consents_heading()}>
-              {page.rows.map((row) => (
-                <Item key={row.client_id} render={<li />}>
-                  <ItemContent className="min-w-0 gap-3">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <ItemTitle className="line-clamp-none text-base font-semibold wrap-anywhere">
-                        {row.display_name?.trim() || m.auth_inventory_unnamed()}
-                      </ItemTitle>
-                      <ItemDescription className="line-clamp-none">
-                        {row.pending_reduction
-                          ? m.auth_inventory_consent_pending()
-                          : row.status === 'unavailable'
-                            ? m.auth_inventory_consent_unavailable()
-                            : row.status === 'inactive'
-                              ? m.auth_inventory_consent_inactive()
-                              : m.auth_inventory_consent_current()}
-                      </ItemDescription>
-                    </div>
-                    {isDeveloperClientId(row.client_id) ? (
-                      <ItemDescription className="line-clamp-none">{sharingMessages().connection}</ItemDescription>
-                    ) : null}
-                    {selection?.consent.client_id !== row.client_id && row.granted.length > 0 ? (
-                      <ul
-                        className="grid min-w-0 gap-4 rounded-lg bg-muted/50 p-3"
-                        aria-label={
-                          row.granted.length === 1
-                            ? m.auth_inventory_permission({ count: 1 })
-                            : m.auth_inventory_permissions({ count: row.granted.length })
-                        }
-                      >
-                        {row.granted.map((scope) => (
-                          <li key={scope} className="grid min-w-0 gap-1">
-                            <Permission scope={scope} />
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {selection?.consent.client_id !== row.client_id &&
-                    row.reducible &&
-                    row.status === 'current' &&
-                    !row.pending_reduction &&
-                    row.granted.length > 0 &&
-                    !preflight ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          data-review-client={row.client_id}
-                          disabled={pending || reducing || !!selection || operation?.blocked}
-                          onClick={() => onSelect(row, false)}
-                        >
-                          {m.auth_inventory_review_named({
-                            name: row.display_name?.trim() || m.auth_inventory_unnamed(),
-                          })}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          data-review-client={row.client_id}
-                          disabled={pending || reducing || !!selection || operation?.blocked}
-                          onClick={() => onSelect(row, true)}
-                        >
-                          {m.auth_inventory_remove_named({
-                            name: row.display_name?.trim() || m.auth_inventory_unnamed(),
-                          })}
-                        </Button>
-                      </div>
-                    ) : null}
-                    {review(row)}
-                  </ItemContent>
-                </Item>
-              ))}
+              {page.rows.map((row) => {
+                const selected = selection?.consent.client_id === row.client_id;
+                const name = applicationName(row, page.rows);
+                return (
+                  <Item key={row.client_id} render={<li />} className="py-5">
+                    <ItemContent className="min-w-0 gap-3 wrap-anywhere">
+                      <ApplicationIdentity row={row} showRestriction={!pageRestricted} />
+                      {selected ? (
+                        review(row, name)
+                      ) : row.granted.length ? (
+                        <>
+                          <ConnectedPermissions
+                            overview
+                            scopes={row.granted}
+                            label={permissionCount(row.granted.length)}
+                          />
+                          {row.reducible && row.status === 'current' && !row.pending_reduction && !preflight ? (
+                            <div className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
+                              <Button
+                                variant="outline"
+                                data-review-client={row.client_id}
+                                aria-label={m.auth_inventory_review_named({ name })}
+                                disabled={reviewDisabled}
+                                onClick={() => onSelect(row, false)}
+                              >
+                                {m.auth_consent_heading()}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                data-review-client={row.client_id}
+                                aria-label={m.auth_inventory_remove_named({ name })}
+                                disabled={reviewDisabled}
+                                onClick={() => onSelect(row, true)}
+                              >
+                                {m.auth_connected_remove_all()}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </ItemContent>
+                  </Item>
+                );
+              })}
             </ItemGroup>
           )}
           <nav aria-label={m.auth_inventory_consents_heading()} className="flex flex-wrap items-center gap-2">
