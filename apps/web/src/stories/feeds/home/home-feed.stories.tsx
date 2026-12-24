@@ -6,8 +6,9 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
-import { PageStory, pagePaths, pageReady } from '../../page';
+import { PageStory, type PageStoryContext, pagePaths, pageReady } from '../../page';
 import { holdHomeFeedRequest, homeKindStoryPage, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
+import { conversationLong } from '../../../kernel/fake/board-conversation';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 
@@ -86,6 +87,52 @@ function memberHome() {
 export const SignedIn: Story = {
   name: 'Member reading and recommendations',
   render: memberHome,
+};
+
+let discoveryVisit: PageStoryContext | undefined;
+
+export const DiscoverReturn: Story = {
+  name: 'Interaction · browse by type, open a discussion and return',
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+      onReady={(visit) => {
+        discoveryVisit = visit;
+        return () => {
+          if (discoveryVisit === visit) discoveryVisit = undefined;
+        };
+      }}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const explore = () => within(canvas.getByRole('navigation', { name: m.rw_home_explore() }));
+    const browse = () => explore().getByRole('link', { name: m.discover_by_type() });
+    await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    await expect(browse()).toHaveAttribute('href', `/${getLocale()}/discover`);
+    browse().focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: m.discover_by_type() });
+    const discussions = () =>
+      within(canvas.getByRole('main')).getByRole('link', { name: m.board_directory_discussion() });
+    await userEvent.click(discussions());
+    const thread = () => canvas.findByRole('link', { name: conversationLong.title! });
+    (await thread()).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: conversationLong.title!, level: 1 });
+    discoveryVisit!.router.history.back();
+    const returned = await thread();
+    await waitFor(() => expect(returned).toHaveFocus());
+    discoveryVisit!.router.history.back();
+    await waitFor(() => expect(discussions()).toHaveFocus());
+    discoveryVisit!.router.history.back();
+    await waitFor(() => expect(browse()).toHaveFocus());
+  },
 };
 
 export const MemberStreamReturn: Story = {

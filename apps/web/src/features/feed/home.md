@@ -117,18 +117,27 @@ page. Sorting changes neither the signed frontier nor the content of any page.
 
 The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
-level-two stream heading and level-three item titles. The first displayed Discovery work receives the larger title. Continue shows disclosed progress below the title. Open the work to read. For a completed-unit
+level-two stream heading and level-three item titles. The first displayed Discovery work receives the larger title. Let titles wrap through the distinguishing
+words in both the stream and the index. Give covers a narrow column. At 32rem of row width, keep
+actions under the text beside the cover. Below that, use the whole row for touch controls. Continue shows disclosed progress below the title. Open the work to read. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps
 its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle` and `homeFeedDestination` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
 
 The [2026-12-12 desktop review](../../../../../ref/web/reference-structure.md#outside-references) found that LINUX DO
 keeps directory choices distinct from its latest conversations. Home uses that separation for Books, Collections
-and Discussions. Following uses this space for Manage follows and Feeds, including on an empty page.
-On phones those links wrap above the results. On wide screens they sit beside the stream, above
+and Discussions alongside Browse by type. Following uses this space for Manage follows and Feeds, including on an empty page.
+On phones those links form two columns above the results. On wide screens they sit beside the stream, above
 a short index of the mounted page. The index skips the first row, offers up to five more admitted destinations in
 order and disappears when fewer than two remain. Choosing one focuses its primary link and scrolls the row into
 view. It changes neither the address nor history. Replacing the page or retiring its reader replaces the index.
+
+[Browse by type](../../discovery/browse.tsx) pairs Works with Explore before People, Creators and Assets.
+Read each group across rows in keyboard order. Keep each directory and its All link on the same row.
+Use localized links so a direct visit works independently of Home. From a thread, Back restores the current
+list's matching discussion and vertical position. Further Back steps focus Discussions in Browse and
+the visible shortcut on Home. Keep these openers in memory for the current
+router and history entry. A fresh visit starts without an opener.
 
 Douban's book page shows how a reader can evaluate a conversation before leaving a work. Home keeps a review's
 disclosed Subject beside the excerpt and links a Discovery work to public Collections filtered by its confirmed

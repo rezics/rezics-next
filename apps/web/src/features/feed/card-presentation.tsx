@@ -111,7 +111,7 @@ export function FeedCardVisual({ item, title }: { item: FeedItem; title: string 
   if ('label' in summary) {
     const cover = coverOf(summary);
     return (
-      <div className="pointer-events-none w-22 sm:w-28 md:w-32 [&_button]:pointer-events-auto">
+      <div className="pointer-events-none w-18 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto">
         <Cover subject={coverSubject(summary.id, title, summary)} cover={cover} size="fill" src={coverSrc} decorative />
       </div>
     );
@@ -137,7 +137,7 @@ export function FeedCardVisual({ item, title }: { item: FeedItem; title: string 
     const kind = collection.presentationKindSource === 'owner' ? collection.presentationKind : null;
     return (
       <div
-        className="pointer-events-none w-22 sm:w-28 md:w-32 [&_button]:pointer-events-auto"
+        className="pointer-events-none w-18 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto"
         data-collection-cover-source={collection.coverSource}
       >
         <Cover

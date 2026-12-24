@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { conversationLong, conversationUntitled } from './board-conversation';
 import type { FakeRoute } from '../fake-modules.ts';
 
 const threadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b2';
@@ -32,38 +33,10 @@ export const routes: FakeRoute[] = [
       const threads = recording?.threads;
       if (!recording || !Array.isArray(threads) || !threads[0]) return undefined;
       const original = threads[0] as Record<string, unknown>;
-      const firstPost = original.firstPost as Record<string, unknown>;
-      const longTitle = {
-        ...original,
-        id: '01a17a3b-09b4-77bf-a24b-1234ebeab5b3',
-        title: 'A long title about the quiet planet, the little fox, and the stars that guide every traveler home',
-      };
-      const untitled = {
-        ...original,
-        id: '01a17a3b-09b4-77bf-a24b-1234ebeab5b4',
-        title: null,
-        firstPost: {
-          ...firstPost,
-          body: {
-            version: 'rezics-document-v1',
-            profile: 'blocks',
-            doc: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  attrs: { id: 'opening-thought' },
-                  content: [{ type: 'text', text: 'When the stars are quiet, where does the fox sleep?' }],
-                },
-              ],
-            },
-          },
-        },
-      };
       return {
         ...recording,
         placeId: PAGE_GLOBAL_CONTEXT,
-        threads: [original, longTitle, untitled].map((row) => ({ ...row, placeId: PAGE_GLOBAL_CONTEXT })),
+        threads: [{ ...original, placeId: PAGE_GLOBAL_CONTEXT }, conversationLong, conversationUntitled],
       };
     },
   },

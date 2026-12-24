@@ -94,11 +94,14 @@ export function homeFeedItemPresentation(
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',
     className: cn(
-      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-4 wrap-anywhere sm:py-5 [&_[data-content-item-slot=title]]:text-pretty',
+      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 wrap-anywhere sm:py-4 [&_[data-content-item-slot=title]]:text-pretty [&_[data-content-item-slot=title]]:font-bold',
+      '@max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1 [&_[data-slot=vote-control]]:bg-transparent',
+      visual &&
+        '@min-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-2 @min-[32rem]/content-item:[&_:has(>[data-content-item-slot=actions])]:col-auto',
       leadWork
-        ? 'sm:gap-6 sm:py-6 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-[2rem]'
+        ? 'sm:gap-x-5 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight @min-[32rem]/content-item:[&_[data-content-item-slot=title]]:text-[1.75rem]'
         : !conversation &&
-            'sm:gap-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
+            'sm:gap-x-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
     ),
     visual,
     context: (
