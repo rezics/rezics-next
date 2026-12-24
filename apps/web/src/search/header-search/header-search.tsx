@@ -374,7 +374,6 @@ export function HeaderSearchView({
       ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
       : m.header_search_global({}, messageOptions));
   const shortcutLabel = 'Ctrl/⌘ K';
-  const triggerName = keyboardShortcut ? `${triggerLabel} ${shortcutLabel}` : triggerLabel;
   const byteLimit = usesSearchQueryLimit ?? !scope;
   const showQueryLimitError = expanded && byteLimit && queryLimitError;
   const status = !action
@@ -456,7 +455,7 @@ export function HeaderSearchView({
         ref={triggerRef}
         type="button"
         onClick={onOpen}
-        aria-label={triggerName}
+        aria-label={triggerLabel}
         aria-expanded={expanded}
         aria-controls={`${id}-form`}
         aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
@@ -477,12 +476,12 @@ export function HeaderSearchView({
         <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
         {!iconTrigger && <span className="truncate">{triggerLabel}</span>}
         {!iconTrigger && keyboardShortcut && (
-          <>
-            {' '}
-            <Kbd className="ms-auto hidden shrink-0 text-foreground @min-[13rem]/search-trigger:inline-flex">
-              {shortcutLabel}
-            </Kbd>
-          </>
+          <Kbd
+            aria-hidden="true"
+            className="ms-auto hidden shrink-0 text-foreground @min-[22rem]/search-trigger:inline-flex"
+          >
+            {shortcutLabel}
+          </Kbd>
         )}
       </button>
       <div

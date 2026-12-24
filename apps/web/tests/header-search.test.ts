@@ -158,8 +158,8 @@ test('independent HeaderSearch instances own unique forms and shortcut help', ()
   expect(new Set(ids).size).toBe(ids.length);
   const triggers = Array.from(document.querySelectorAll('button[aria-keyshortcuts]'));
   expect(triggers.map((trigger) => trigger.getAttribute('aria-label'))).toEqual([
-    'A visible draft Ctrl/⌘ K',
-    `${m.header_search_in_scope({ scope: 'Reading list' })} Ctrl/⌘ K`,
+    'A visible draft',
+    m.header_search_in_scope({ scope: 'Reading list' }),
   ]);
   const helpIds = new Set<string>();
   const forms = new Set<Element>();

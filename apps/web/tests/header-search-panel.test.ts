@@ -53,9 +53,8 @@ test('the localized phone trigger names its visible query or scope and exposes s
       const check = (label: string, keyboardShortcut = true) => {
         const document = renderedDocument(present(state, { locale, keyboardShortcut }));
         const trigger = document.querySelector('button[aria-controls][aria-expanded]')!;
-        const name = keyboardShortcut ? `${label} Ctrl/⌘ K` : label;
-        expect(trigger.textContent?.trim()).toBe(name);
-        expect(trigger.getAttribute('aria-label')).toBe(name);
+        expect(trigger.querySelector('span')?.textContent).toBe(label);
+        expect(trigger.getAttribute('aria-label')).toBe(label);
         expect(trigger.hasAttribute('aria-labelledby')).toBe(false);
         expect(trigger.getAttribute('aria-keyshortcuts')).toBe(keyboardShortcut ? 'Control+k Meta+k' : null);
         if (keyboardShortcut) {

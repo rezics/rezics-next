@@ -281,7 +281,7 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
     const help = owner.locator('[id$="-keyboard-help"]');
     await trigger.waitFor({ state: 'visible' });
 
-    const visibleName = (await trigger.innerText()).replace(/\s+/gu, ' ').trim();
+    const visibleName = (await trigger.locator('span').first().innerText()).trim();
     expect(await trigger.getAttribute('aria-label')).toBe(visibleName);
     expect(await page.getByRole('button', { name: visibleName, exact: true }).count()).toBe(1);
     expect(await trigger.getAttribute('aria-keyshortcuts')).toBe('Control+k Meta+k');
@@ -301,8 +301,8 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
     await expandedInput.fill('Visible draft');
     await page.keyboard.press('Escape');
     await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
-    const queryName = (await trigger.innerText()).replace(/\s+/gu, ' ').trim();
-    expect(queryName).toBe('Visible draft Ctrl/⌘ K');
+    const queryName = (await trigger.locator('span').first().innerText()).trim();
+    expect(queryName).toBe('Visible draft');
     expect(await trigger.getAttribute('aria-label')).toBe(queryName);
     expect(await page.getByRole('button', { name: queryName, exact: true }).count()).toBe(1);
     expect(await trigger.getAttribute('aria-describedby')).toBe(helpId);
@@ -383,19 +383,22 @@ async function keyboardJourney(page: Page, locale: string) {
     expect(await input.inputValue()).toBe('Keyboard draft');
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
     if (width === 390) {
-      const trigger = owner.getByRole('button', { name: 'Keyboard draft Ctrl/⌘ K', exact: true });
+      const trigger = owner.getByRole('button', { name: 'Keyboard draft', exact: true });
       expect(await trigger.isVisible()).toBe(true);
-      expect(await trigger.getAttribute('aria-label')).toBe('Keyboard draft Ctrl/⌘ K');
-      const visibleName = (query: string, hint: boolean) => (hint ? `${query} Ctrl/⌘ K` : query);
+      expect(await trigger.getAttribute('aria-label')).toBe('Keyboard draft');
       const hint = trigger.locator('kbd');
       expect(await hint.textContent()).toBe('Ctrl/⌘ K');
-      expect((await trigger.innerText()).replace(/\s+/gu, ' ').trim()).toBe(
-        visibleName('Keyboard draft', await hint.isVisible()),
-      );
+      expect(await hint.isVisible()).toBe(false);
+      expect(await trigger.innerText()).toBe('Keyboard draft');
       await page.setViewportSize({ width: 320, height: 900 });
       expect(await hint.isVisible()).toBe(false);
       expect(await trigger.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-      expect(await trigger.locator('span').first().evaluate((element) => element.clientWidth)).toBeGreaterThan(40);
+      expect(
+        await trigger
+          .locator('span')
+          .first()
+          .evaluate((element) => element.clientWidth),
+      ).toBeGreaterThan(40);
       await page.setViewportSize({ width: 700, height: 900 });
       expect(await hint.isVisible()).toBe(true);
       await page.setViewportSize({ width, height: 900 });
@@ -407,12 +410,9 @@ async function keyboardJourney(page: Page, locale: string) {
       await input.fill(quotedDraft);
       await page.keyboard.press('Escape');
       await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
-      const quotedName = `${quotedDraft} Ctrl/⌘ K`;
-      const quotedTrigger = owner.getByRole('button', { name: quotedName, exact: true });
-      expect(await quotedTrigger.getAttribute('aria-label')).toBe(quotedName);
-      expect((await quotedTrigger.innerText()).replace(/\s+/gu, ' ').trim()).toBe(
-        visibleName(quotedDraft, await quotedTrigger.locator('kbd').isVisible()),
-      );
+      const quotedTrigger = owner.getByRole('button', { name: quotedDraft, exact: true });
+      expect(await quotedTrigger.getAttribute('aria-label')).toBe(quotedDraft);
+      expect(await quotedTrigger.innerText()).toBe(quotedDraft);
     }
   }
 
