@@ -107,6 +107,19 @@ test('replacement and destination changes keep old password and autofill results
   expect(page.assign).toHaveBeenCalledWith('https://auth.test/authorize?client_id=reader&scope=openid&scope=');
 });
 
+test('failed passkey options leave typing alone and explain explicit retry before dispatch', async () => {
+  const page = await open();
+  const email = page.host.querySelector<HTMLInputElement>('#login-email')!;
+  email.focus();
+  await flush(() => page.ceremonies[0]!.resolve({ ok: false, reason: 'unavailable' }));
+  expect(document.activeElement).toBe(email);
+  expect(page.host.querySelector('[role="alert"]')).toBeNull();
+  await flush(() => button(page.host, 'Sign in with a passkey')!.click());
+  await flush(() => page.ceremonies[1]!.resolve({ ok: false, reason: 'unavailable' }));
+  expect(page.host.querySelector('[role="alert"]')?.textContent).toContain('Passkey sign-in is unavailable here');
+  expect(button(page.host, 'Sign in')!.disabled).toBe(false);
+});
+
 test('dismissed prompts recover, and departure or cached restoration retires pending work and clears credentials', async () => {
   const page = await open();
   await flush(() => button(page.host, 'Sign in with a passkey')!.click());

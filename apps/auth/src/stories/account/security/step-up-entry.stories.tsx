@@ -24,7 +24,7 @@ const advice = {
   actions: { start: false, complete: false, authenticate: true },
 } satisfies RecoveryPage;
 
-type Scenario = 'ready' | 'unavailable' | 'retry' | 'interrupted';
+type Scenario = 'passkey' | 'ready' | 'unavailable' | 'retry' | 'interrupted';
 type Observation = { adviceReads: number; syntheticSubmissions: boolean[] };
 const observations = new WeakMap<Element, Observation>();
 
@@ -41,8 +41,11 @@ function installStepUpResponses(scenario: Scenario, observation: Observation) {
       observation.adviceReads++;
       if (scenario === 'unavailable' || (scenario === 'retry' && observation.adviceReads === 1))
         return Response.json({ error: 'unavailable' }, { status: 503 });
-      return Response.json(advice);
+      return Response.json(
+        scenario === 'passkey' ? { ...advice, methods: { ...advice.methods, passkey: true } } : advice,
+      );
     }
+    if (url.pathname === '/signin/passkey/options') return new Response(null, { status: 503 });
     if (url.pathname === '/signin') {
       const request = new Request(input instanceof Request ? input : url, init);
       const payload = (await request.json()) as { email?: string; password?: string };
@@ -146,6 +149,7 @@ async function submitPassword(canvas: HTMLElement, notice: () => string, message
     throw new Error('Expected exactly one submission with the synthetic credentials.');
 }
 
+export const PasskeyOptionsUnavailable = { render: () => <StepUpEntry scenario="passkey" /> };
 export const SignedIn = {
   render: () => <StepUpEntry scenario="ready" />,
   play: async ({ canvasElement }: Interaction) => {

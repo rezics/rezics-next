@@ -1,3 +1,4 @@
+import { AccountLabel } from '../sign-in-identity';
 import { ReviewDevice } from '../device-sign-in';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
@@ -71,27 +72,22 @@ function LoginPage() {
 }
 function SignInPage() {
   const { journey, records, dismiss } = useLoginJourney();
-  const current = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!journey && !records.length) current.current?.focus();
-  }, [journey, records.length]);
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
-    <AuthPage heading={m.auth_login_heading()}>
+    <AuthPage heading={m.auth_login_heading()} headingRef={heading} headingTabIndex={-1}>
       <AuthTask>
         <LoginReturnView
           records={records}
           onDismiss={() => {
             dismiss();
-            current.current?.focus();
+            heading.current?.focus();
           }}
         />
-        <div ref={current} tabIndex={-1}>
-          {journey ? (
-            <LoginForm key={journey.key} query={journey.query} attempt={journey.attempt} restored={journey.restored} />
-          ) : (
-            <p role="status">{m.auth_inventory_loading()}</p>
-          )}
-        </div>
+        {journey ? (
+          <LoginForm key={journey.key} query={journey.query} attempt={journey.attempt} restored={journey.restored} />
+        ) : (
+          <p role="status">{m.auth_inventory_loading()}</p>
+        )}
       </AuthTask>
     </AuthPage>
   );
@@ -429,6 +425,8 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
       : null;
   }
 
+  const showPasskey = pageData?.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport);
+
   function finishPasskey(result: PasskeySignInResult, autofill = false) {
     if (result.ok) {
       complete(signInTarget(query, window.location.origin));
@@ -443,6 +441,11 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     }
     if (result.reason === 'unavailable' && ['unknown', 'dispatched'].includes(attempt.snapshot()?.phase ?? '')) {
       uncertain();
+      return;
+    }
+    if (result.reason === 'unavailable' && attempt.snapshot()?.phase === 'options') {
+      // Background suggestions must not take focus from password entry.
+      if (!autofill) setMessage(m.auth_login_passkey_method_unavailable());
       return;
     }
     setMessage(passkeySignInFailure(result));
@@ -622,40 +625,52 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             onSwitch={switchAccount}
             onReview={reviewSession}
           >
-            {saved && choice.kind === 'ready' && !stepUp && !email && !password && (
-              <div className="grid min-w-0 gap-3">
-                {saved.others.map((other) => (
-                  <div key={other.id} className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-w-0"
-                      disabled={pending}
-                      onClick={() => void chooseSaved('select', other.id)}
-                    >
-                      <bdi className="truncate">{other.email ?? other.account_id}</bdi>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={pending}
-                      aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
-                      onClick={() => void chooseSaved('forget', other.id)}
-                    >
-                      {m.auth_security_sign_out()}
-                    </Button>
-                  </div>
-                ))}
-                {saved.current && choice.mode === 'current' && saved.others.length < 4 && (
-                  <div className="grid gap-1">
-                    <Button type="button" variant="outline" disabled={pending} onClick={() => void chooseSaved('add')}>
-                      {m.auth_login_add_account()}
-                    </Button>
-                    <p className="text-sm text-muted-foreground">{m.auth_login_add_help()}</p>
-                  </div>
-                )}
-              </div>
-            )}
+            {saved &&
+              choice.kind === 'ready' &&
+              (choice.mode === 'current' || choice.page.viewer.kind === 'signed-out') &&
+              !stepUp &&
+              !email &&
+              !password && (
+                <div className="grid min-w-0 gap-3">
+                  {saved.others.length > 0 && <h2 className="mt-2">{m.auth_login_browser_accounts()}</h2>}
+                  {saved.others.map((other) => (
+                    <div key={other.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-auto justify-start rounded-lg py-3 text-start"
+                        disabled={pending}
+                        onClick={() => void chooseSaved('select', other.id)}
+                      >
+                        <AccountLabel account={other.email ?? other.account_id} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="text-muted-foreground"
+                        disabled={pending}
+                        aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
+                        onClick={() => void chooseSaved('forget', other.id)}
+                      >
+                        {m.auth_security_sign_out()}
+                      </Button>
+                    </div>
+                  ))}
+                  {saved.current && choice.mode === 'current' && saved.others.length < 4 && (
+                    <div className="grid gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => void chooseSaved('add')}
+                      >
+                        {m.auth_login_add_account()}
+                      </Button>
+                      <p className="text-sm text-muted-foreground">{m.auth_login_add_help()}</p>
+                    </div>
+                  )}
+                </div>
+              )}
             {showCredentials && pageData ? (
               <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>
                 {message ? (
@@ -668,7 +683,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                   aria-busy={passkeySupport === 'checking' || (pending && passkeyPending)}
                   className="grid min-w-0 content-start gap-3 [&_button]:w-full"
                 >
-                  {pageData.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport) ? (
+                  {showPasskey ? (
                     <AuthActions>
                       <Button
                         type="button"
@@ -728,7 +743,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                     <AuthActions>
                       <Button
                         type="submit"
-                        variant="outline"
+                        variant={showPasskey ? 'outline' : 'default'}
                         size="lg"
                         disabled={pending}
                         aria-busy={pending && !passkeyPending}

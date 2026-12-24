@@ -19,6 +19,8 @@ export default {
 };
 
 type Mode =
+  | 'saved'
+  | 'passkey'
   | 'current'
   | 'switching'
   | 'pending'
@@ -55,15 +57,55 @@ function Page({ mode }: { mode: Mode }) {
   useLayoutEffect(() => {
     const original = globalThis.fetch;
     let reads = 0;
+    const accounts = [
+      { id: 'first', account_id: 'story-a', email: 'reader@example.test' },
+      ...['east', 'west'].map((region) => ({
+        id: region,
+        account_id: 'story-' + region,
+        email: `international-reading-community.editor@${region}.example.test`,
+      })),
+      { id: 'last', account_id: 'story-account-004', email: null },
+    ];
+    let current: (typeof accounts)[number] | null = accounts[0]!;
     globalThis.fetch = (async (input, init) => {
+      if (input === '/signin/passkey/options') return new Response(null, { status: 503 });
+      if (mode === 'saved' && input === '/signin/accounts') {
+        const { action, target } = JSON.parse(String(init?.body));
+        if (action === 'list')
+          return Response.json({
+            current: current?.id ?? null,
+            account: current?.account_id ?? null,
+            others: accounts.filter((row) => row !== current),
+          });
+        if (action === 'add') {
+          current = null;
+          return Response.json({});
+        }
+        const next = accounts.find((row) => row.id === target);
+        if (!next || next === current) return new Response(null, { status: 400 });
+        if (action === 'select') current = next;
+        if (action === 'forget') accounts.splice(accounts.indexOf(next), 1);
+        return Response.json({});
+      }
       if (input === '/signin/page') {
+        if (mode === 'saved')
+          return Response.json(
+            {
+              methods: { password: true, passkey: false },
+              viewer: current
+                ? { kind: 'signed-in', account_id: current.account_id, email: current.email }
+                : { kind: 'signed-out' },
+              continuation: { href: '/security', requires_sign_in: false },
+            },
+            { headers: { 'X-Rezics-Account-Chooser': '1' } },
+          );
         reads++;
         if (mode === 'unavailable' || (mode === 'retry' && reads === 1))
           return Response.json({ error: 'unavailable' }, { status: 503 });
         return Response.json({
-          methods: { password: true, passkey: false },
+          methods: { password: true, passkey: mode === 'passkey' },
           viewer:
-            mode === 'signed-out'
+            mode === 'signed-out' || mode === 'passkey'
               ? { kind: 'signed-out' }
               : {
                   kind: 'signed-in',
@@ -117,6 +159,8 @@ const submit = async (canvas: HTMLElement) => {
   await waitFor(() => canvas.querySelector<HTMLInputElement>('#login-password')?.value === 'story-password');
   button(canvas, m.auth_login_heading())!.click();
 };
+export const SavedAccounts = { render: () => <Page mode="saved" /> };
+export const PasskeyOptionsUnavailable = { render: () => <Page mode="passkey" /> };
 export const CurrentAccount = { render: () => <Page mode="current" /> };
 export const Switching = {
   render: () => <Page mode="switching" />,
@@ -167,6 +211,8 @@ export const UnavailableThenRetry = {
     (await waitFor(() => button(canvasElement, m.auth_login_page_retry()))).click();
     await waitFor(() => button(canvasElement, m.auth_login_continue()));
     if (canvasElement.querySelector('#login-password')) throw new Error('Read Retry must not start authentication');
+    if (canvasElement.textContent?.includes(m.auth_login_viewer_changed()))
+      throw new Error('An initial read failure has no previous viewer to compare');
   },
 };
 export const CredentialRefusal = {

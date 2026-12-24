@@ -1,3 +1,4 @@
+import type { LoginPhaseObserver } from './login-return';
 import { failureMessage } from './api';
 import {
   selectOrganizationDeleteStepUp,
@@ -291,10 +292,19 @@ export async function confirmStepUpWithPasskey(
   isCurrent = () => true,
   observer?: StepUpAttemptObserver,
 ): Promise<StepUpOutcome> {
+  let awaitingOptions = false;
+  const onPhase: LoginPhaseObserver = (phase) => {
+    awaitingOptions = phase === 'options';
+  };
+  const failure = (result: Parameters<typeof passkeySignInFailure>[0]) =>
+    awaitingOptions && result.reason === 'unavailable'
+      ? m.auth_login_passkey_method_unavailable()
+      : passkeySignInFailure(result);
   const management = selectManagementOperationStepUp(query);
   if (management.kind === 'invalid') return { ok: false, message: m.auth_account_operation_failure() };
   if (management.kind === 'management') {
     const result = await signInWithPasskey({
+      onPhase,
       management: management.pending.kind,
       isCurrent: passkeyCurrentCheck(isCurrent, observer),
     });
@@ -302,10 +312,11 @@ export async function confirmStepUpWithPasskey(
     observeResult(result, observer);
     if (result.ok) return managementReturn(management.pending, origin, isCurrent);
     if (result.reason === 'second-factor') return credentialFailure(result);
-    return { ok: false, message: result.reason === 'cancelled' ? null : passkeySignInFailure(result) };
+    return { ok: false, message: result.reason === 'cancelled' ? null : failure(result) };
   }
   if (management.kind === 'review') {
     const result = await signInWithPasskey({
+      onPhase,
       management: 'rename',
       isCurrent: passkeyCurrentCheck(isCurrent, observer),
     });
@@ -313,20 +324,22 @@ export async function confirmStepUpWithPasskey(
     observeResult(result, observer);
     if (result.ok) return renameReviewReturn(management.pending, origin, isCurrent);
     if (result.reason === 'second-factor') return credentialFailure(result);
-    return { ok: false, message: result.reason === 'cancelled' ? null : passkeySignInFailure(result) };
+    return { ok: false, message: result.reason === 'cancelled' ? null : failure(result) };
   }
   const selection = selectStepUp(query);
   if (selection.kind === 'invalid') return { ok: false, message: m.auth_account_operation_failure() };
   const current = passkeyCurrentCheck(isCurrent, observer);
   const result =
     selection.kind === 'reading'
-      ? await signInWithPasskey({ readingPreview: true, isCurrent: current })
+      ? await signInWithPasskey({ onPhase, readingPreview: true, isCurrent: current })
       : selection.kind === 'organization-delete' || selection.kind === 'operation'
         ? await signInWithPasskey({
+            onPhase,
             operation: selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind,
             isCurrent: current,
           })
         : await signInWithPasskey({
+            onPhase,
             ...(accountManagementStepUp(query) ? { management: 'security' } : {}),
             isCurrent: current,
           });
@@ -340,5 +353,5 @@ export async function confirmStepUpWithPasskey(
   }
   if (result.reason === 'cancelled') return { ok: false, message: null };
   if (result.reason === 'second-factor') return credentialFailure(result);
-  return { ok: false, message: passkeySignInFailure(result) };
+  return { ok: false, message: failure(result) };
 }
