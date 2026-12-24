@@ -145,6 +145,8 @@ export const SignedOut = {
   ),
 };
 export const ConsentReduced = {
+  name: 'Confirm removal of all app permissions',
+  tags: ['!dev', 'interaction'],
   render: () => (
     <AuthStory>
       <SecurityPage identitySource={identitySource} initial={initial} inventorySource={populatedInventory} />

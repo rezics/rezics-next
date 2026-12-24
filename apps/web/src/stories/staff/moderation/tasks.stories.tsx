@@ -23,7 +23,7 @@ export default meta;
 export const AssignmentsAndTransfers: StoryObj<typeof meta> = {};
 
 export const AcceptHandoff: StoryObj<typeof meta> = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const view = within(await within(canvasElement).findByRole('main'));
     await userEvent.click(await view.findByText(m.staff_triage_incoming()));

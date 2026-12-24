@@ -119,13 +119,23 @@ in the application.
 ## Sidebar organization
 
 Web starts with its product areas folded. Keep new area IDs in [collapsedRoots](manager.ts).
-Overview pairs an ordinary visit and a difficult task with each child catalogue's guide. Follow a guide
-to explore its standalone stories. Use Back to return from a composed story.
+Overview pairs each starting point with a task you can try. Open an example with Enter. The link carries
+the current toolbar choices into the composed story. Back returns through the visit to Overview.
+Child guides link to standalone examples in a new tab.
+
+- **Web → Clear a shelf filter** opens a member's shelf with no planned titles. Clear the filter to find
+  Kokoro, I Am a Cat and The Tale of Genji in the same list layout.
+- **Account Web → Review app access** opens Connected Applications. Choose account-tools and inspect
+  removing one permission. Cancel to return to that app. The read-only example is a separate authority.
+- **Catalogue → Games → Edit Game Facts** lets you edit a cited language code or compare Japanese with
+  a proposed French value. Changing the toolbar locale changes the interface language independently.
+  Use the RTL examples to inspect the same controls in the other text direction.
 
 For example, **Explore by task → Review corrections** opens a language selection across pages or a
 comparison of two sources for the same title. Leave the choice to the reviewer. Keep scripted acceptance
 in a separate regression. The [link resolver](story-link-redirect.js) sends earlier comparison links to
-Subject Candidate Review and restores the locale on earlier editorial reader and Library selection links.
+Subject Candidate Review. It restores the language of older editorial reader, Library selection, game,
+manga, presentation and managed account links unless the URL already specifies a locale.
 In Library → Entries → Selection Review, use the locale toolbar for the same five works. Status Unavailable
 keeps its own example because the reader cannot change the selection's status there.
 
@@ -258,7 +268,7 @@ Give each component one location and use its recognizable name in the leaf label
 
 Search by the task or visible outcome. For “search history”, choose **Search History Page** for a synced visit,
 **Local search history** for the isolated list, **Clear search history** for the completed action or
-**Search history in site navigation** for the open header. In child catalogues try “Connected apps without names”,
+**Search history in site navigation** for the open header. In child catalogues try “Review app access”,
 “Review package updates”, “Clip a Wikipedia passage” or “Deleted and withheld content”.
 
 Start Web and the child catalogues in either order. If Web is already open when a local child starts,

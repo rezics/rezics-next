@@ -3,8 +3,10 @@
 Start with **Staff → Workspace → Overview → Operator overview**. The signed-in example combines a moderation
 queue, personal assignments, account lookup, a Global grant list and recent operator activity. In the header,
 choose User accounts and search for `@mira_atlas`. Open Community Moderator for a reviewer with one queue, Find Account for the keyboard journey and Partial Access
-for a failed availability check. Under **Moderation → My Tasks**, open Accept Handoff to follow an incoming
-assignment into a case, change its priority and leave an internal note. Each visit resets the sample queue.
+for a failed availability check. Under **Moderation → My Tasks**, open **Assignments And Transfers** and
+choose **Transfer offered to you**. Review the handoff before accepting it, changing priority or leaving an internal note.
+Under **Platform → Staff Permissions**, open **Platform Grants** to review the current grants before assigning
+a duty. Each visit resets the sample queue.
 Change locale, theme and width in the toolbar.
 
 | Feature | Review here |

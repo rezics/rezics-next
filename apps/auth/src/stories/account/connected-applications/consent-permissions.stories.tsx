@@ -129,19 +129,20 @@ function enterConnections() {
   return () => window.history.replaceState(window.history.state, '', previous);
 }
 
+export const ReviewUnnamedApplications = {
+  name: 'Review app access or disconnect sign-in',
+  beforeEach: enterConnections,
+  render: () => <EditableApps />,
+};
+
 export const UnnamedApplications = {
-  name: 'Connected apps without names',
+  name: 'Inspect unnamed apps, read-only',
   beforeEach: enterConnections,
   render: () => (
     <AuthStory>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={readOnlyAccess} />
     </AuthStory>
   ),
-};
-export const ReviewUnnamedApplications = {
-  name: 'Remove permissions or disconnect sign-in',
-  beforeEach: enterConnections,
-  render: () => <EditableApps />,
 };
 
 export const FullPage = {
@@ -181,7 +182,8 @@ async function selectSubset(canvas: HTMLElement) {
 }
 
 export const SubsetReduction = {
-  name: 'Reduce app permissions',
+  name: 'Reducing permissions ends the session',
+  tags: ['!dev', 'interaction'],
   render: () => (
     <AuthStory>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={current} />
@@ -200,6 +202,7 @@ export const SubsetReduction = {
   },
 };
 export const UnknownResponse = {
+  name: 'Check grants after an unknown response',
   render: () => (
     <AuthStory mode="unknown">
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={current} />
@@ -218,6 +221,7 @@ export const UnknownResponse = {
   },
 };
 export const PendingOnConfirmation = {
+  name: 'Removal already pending',
   render: () => {
     let reads = 0;
     const source = inventory(() => [{ ...consent, pending_reduction: ++reads > 1 }]);
@@ -236,6 +240,7 @@ export const PendingOnConfirmation = {
   },
 };
 export const StaleReviewRequiresFreshDecision = {
+  name: 'Review changed permissions again',
   render: () => {
     let reads = 0;
     const source = inventory(() => [

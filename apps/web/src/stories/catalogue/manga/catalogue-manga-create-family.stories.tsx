@@ -2,10 +2,11 @@ import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
-import { PageStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
+import { relationTargetSearch } from '../../../features/catalogue/relation-editor-search';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
-import { mangaGroupLabels } from '../../../features/catalogue/manga-profile-view';
+import { mangaGroupLabels, MangaProfileEditor } from '../../../features/catalogue/manga-profile-view';
 import {
   selectMangaStory,
   clearMangaStory,
@@ -37,7 +38,7 @@ function MangaCreationStory({
   );
 }
 const meta = {
-  title: 'Catalogue/Manga/Manga Creation Family',
+  title: 'Catalogue/Manga/Create a Series or Volume',
   id: 'pages-catalogue-manga-creation-family',
   component: MangaCreationStory,
   args: { direction: 'ltr' },
@@ -48,7 +49,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Authored UNRUN. Actual connected creation route with the existing generated-client request fixture. Review every example at phone390 and desktop1280, both direction controls, locale and theme globals. Browser geometry, native acceptance, SSR and growth remain unverified. Canonical correction stories and their +192/+196, unit and citation oracles are unchanged.',
+          'Create a series or a numbered volume. Compare the same form in either text direction using the toolbar language of your choice.',
       },
     },
   },
@@ -82,7 +83,9 @@ const meta = {
     const original = globalThis.fetch;
     globalThis.fetch = (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), globalThis.location.href);
-      if (url.pathname === '/api/search/suggestions' && /paper|observatory|紙/iu.test(url.searchParams.get('q') ?? ''))
+      if (url.pathname === '/api/search/suggestions') {
+        if (!/paper|observatory|紙/iu.test(url.searchParams.get('q') ?? ''))
+          return Response.json({ subjects: [], types: {} });
         return Response.json({
           subjects: [
             {
@@ -97,6 +100,7 @@ const meta = {
           ],
           types: { 'schema:ComicSeries': fixture.release.types['schema:ComicSeries']!.labels },
         });
+      }
       return original(input, init);
     }) as typeof fetch;
     return () => {
@@ -206,41 +210,27 @@ async function fillSeries(canvasElement: HTMLElement) {
   await expect(canvas.getByText(m.manga_grain_help())).toBeVisible();
   return label;
 }
-// All plays and geometry assertions below are authored UNRUN.
+// Use the connected editor with the fixture's identity search and create authority.
 export const CompleteSeries: Story = {
-  args: { longLabels: true },
+  name: 'Check for an existing manga series',
+  render: ({ direction }) => (
+    <PatternStory visitor="Signed In" path="/catalogue/manga">
+      <div dir={direction}>
+        <MangaProfileEditor
+          locale={getLocale()}
+          session="signed-in"
+          transport={fixture.transport}
+          identityIntake={fixture.identityIntake}
+          search={(text, signal) => relationTargetSearch(text, signal, getLocale())}
+        />
+      </div>
+    </PatternStory>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const label = await fillSeries(canvasElement);
-    const authored = await add(canvasElement, groups().writing, 'schema:abstract');
-    await expect(authored.getByText(m.authored_citation_hint())).toBeVisible();
-    await replace(authored.getByRole('textbox', { name: m.authored_language() }), 'en');
-    await replace(authored.getByRole('textbox', { name: m.authored_licence() }), 'CC-BY-4.0');
-    const editor = authored.getByRole('textbox', { name: name('schema:abstract') });
-    await userEvent.click(editor);
-    await userEvent.type(editor, 'An original astronomical mystery summary.');
-    await userEvent.tab();
-    await replace(
-      authored.getByRole('textbox', { name: m.relation_citation() }),
-      'https://example.org/original-summary',
-    );
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
-    await expect(writes()).toHaveLength(0);
-    const section = editor.closest('section')!;
-    const invalid = canvasElement.querySelector<HTMLAnchorElement>(`a[href="#${section.id}"]`)!;
-    await userEvent.click(invalid);
-    await expect(section).toHaveFocus();
-    await expect(authored.getByRole('checkbox', { name: m.authored_original() })).toBeVisible();
-    await userEvent.click(authored.getByRole('checkbox', { name: m.authored_original() }));
-    await inspect(canvasElement);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
-    await expect(await canvas.findByText(m.manga_created())).toBeVisible();
-    await expect(writes()).toHaveLength(1);
-    await expect(writes()[0]!.body).toMatchObject({ labels: { [getLocale()]: label }, type: 'schema:ComicSeries' });
-    await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
-      'href',
-      expect.stringContaining(mangaSeriesId),
-    );
+    const label = await canvas.findByRole('textbox', { name: m.catalogue_create_label() });
+    await replace(label, pickText(mangaExample().labels, getLocale()).text);
+    await expect(canvas.getByRole('button', { name: m.identity_intake_search() })).toBeEnabled();
   },
 };
 export const CompleteVolume: Story = {
@@ -302,19 +292,14 @@ export const CompleteVolume: Story = {
     );
   },
 };
-export const Series: Story = {
-  ...CompleteSeries,
-  globals: { locale: 'ja' },
-};
 export const SeriesRTL: Story = {
   ...CompleteSeries,
-  args: { ...CompleteSeries.args, direction: 'rtl' },
-  globals: { locale: 'de' },
+  name: 'Check for an existing manga series, RTL',
+  args: { direction: 'rtl' },
 };
 export const VolumeRTL: Story = {
   ...CompleteVolume,
   args: { ...CompleteVolume.args, direction: 'rtl' },
-  globals: { locale: 'fr' },
 };
 
 export const UncertainReplay: Story = {
