@@ -64,6 +64,15 @@ export function RevisionProvenance({
     return changed ? [changed] : [];
   });
   const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const ratingLabel = (questionId: string) => {
+    if (!labels.has(questionId) && citations.length === 1) return null;
+    const index = citations.findIndex((item) => item.questionId === questionId);
+    const fallback =
+      questionId === STANDARD_QUESTION_ID
+        ? m.review_rating_global()
+        : `${m.post_history_question()} ${formatNumber(index + 1)}`;
+    return `${citationLabel(labels.get(questionId), fallback)} · `;
+  };
   const formatVoteCitation = (vote: VoteCitation) =>
     m.thread_provenance_vote({
       units: formatNumber(vote.units),
@@ -129,18 +138,10 @@ export function RevisionProvenance({
             <dt className="font-medium">{m.thread_provenance_rating()}</dt>
             {citations.map((item) => (
               <dd key={item.questionId}>
-                {labels.has(item.questionId) || citations.length > 1 ? (
-                  <>
-                    {citationLabel(
-                      labels.get(item.questionId),
-                      item.questionId === STANDARD_QUESTION_ID
-                        ? m.review_rating_global()
-                        : m.thread_provenance_rating(),
-                    )}{' '}
-                    ·{' '}
-                  </>
-                ) : null}
-                {m.discussion_provenance_details_rating_units({ units: formatNumber(item.units) })}
+                {ratingLabel(item.questionId)}
+                {/* A current custom scale cannot establish the scale when the review was written. */}
+                {citationScore(item, undefined, locale) ??
+                  m.discussion_provenance_details_rating_units({ units: formatNumber(item.units) })}
               </dd>
             ))}
           </div>
@@ -149,7 +150,7 @@ export function RevisionProvenance({
               <dt className="font-medium">{m.thread_provenance_current_vote()}</dt>
               {comparisons.map((vote) => (
                 <dd key={vote.questionId}>
-                  {labels.get(vote.questionId)?.label}{' '}
+                  {ratingLabel(vote.questionId)}
                   {citationScore(vote, labels.get(vote.questionId), locale) ??
                     m.discussion_provenance_details_rating_units({ units: formatNumber(vote.units) })}
                 </dd>

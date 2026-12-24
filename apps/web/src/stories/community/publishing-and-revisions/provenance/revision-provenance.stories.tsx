@@ -61,7 +61,7 @@ export const Recorded: Story = {
     await expect(within(canvasElement).queryByText(m.thread_provenance_current_vote())).toBeNull();
     const summary = canvasElement.querySelector('aside > dl');
     if (!summary) throw new Error('The scored revision has no rating summary.');
-    await expect(summary).toHaveTextContent(m.discussion_provenance_details_rating_units({ units: '14' }));
+    await expect(summary).toHaveTextContent('7/10');
     await expect(summary).not.toHaveTextContent(STANDARD_QUESTION_ID);
   },
 };
@@ -77,11 +77,13 @@ export const ChangedVote: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.thread_provenance_rating())).toBeVisible();
-    await expect(canvas.getByText(m.thread_provenance_current_vote())).toBeVisible();
     const summary = canvasElement.querySelector('aside > dl');
     if (!summary) throw new Error('The scored revision has no rating summary.');
     await expect(summary).not.toHaveTextContent(STANDARD_QUESTION_ID);
+    await expect(summary).toHaveTextContent(m.thread_provenance_rating());
+    await expect(summary).toHaveTextContent('7/10');
+    await expect(summary).toHaveTextContent(m.thread_provenance_current_vote());
+    await expect(summary).toHaveTextContent('0/10');
     const detailsSummary = canvas.getByText(m.discussion_provenance_details_heading());
     await userEvent.click(detailsSummary);
     await expect(
@@ -90,6 +92,19 @@ export const ChangedVote: Story = {
     await expect(
       canvas.getByText(m.thread_provenance_vote({ units: '0', questionId: STANDARD_QUESTION_ID, revision: '7' })),
     ).toBeVisible();
+  },
+};
+export const MixedScales: Story = {
+  args: {
+    revision: {
+      ...revision,
+      voteCitations: [citation, { ...citation, questionId: '0192f3a0-6c1e-7b2a-9d4e-000000000021' }],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const summary = canvasElement.querySelector('aside > dl');
+    await expect(summary).toHaveTextContent('7/10');
+    await expect(summary).toHaveTextContent(m.discussion_provenance_details_rating_units({ units: '14' }));
   },
 };
 export const UnavailableReference: Story = {

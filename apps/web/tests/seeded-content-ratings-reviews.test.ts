@@ -418,8 +418,11 @@ async function reviewAndInspectCitation(
   const source = context.locator(
     `[data-review-citation-post="${firstPost.id}"][data-review-citation-revision="${firstPost.revisionId}"]`,
   );
-  const value = en.discussion_provenance_details_rating_units.replace('{units}', String(citation.units));
-  await source.getByText(value, { exact: true }).waitFor();
+  const value = String(citation.units / 2);
+  await source
+    .locator('[data-slot="review-score"]')
+    .filter({ hasText: value + ' / 10' })
+    .waitFor();
   const opening = page.locator(`[id="post-${firstPost.id}"]`);
   await opening.getByRole('button', { name: en.report_more, exact: true }).click();
   await page.getByText(en.conversation_post_details, { exact: true }).click();
@@ -442,7 +445,10 @@ async function reviewAndInspectCitation(
   await page.getByText(en.thread_provenance_heading, { exact: true }).click();
   const revisionDetails = page.getByRole('dialog', { name: en.thread_provenance_heading, exact: true });
   await revisionDetails.getByText(firstPost.revisionId, { exact: true }).waitFor();
-  await revisionDetails.getByText(value, { exact: true }).waitFor();
+  await revisionDetails
+    .locator('aside > dl dd')
+    .filter({ hasText: value + '/10' })
+    .waitFor();
   step('anonymous-review-and-recorded-revision');
 }
 
