@@ -2,8 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
 import { shelfDisplay, validateShelfSearch } from '../../../library/shelf-params';
 import { AppShell } from '../../../shell/shell';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { BulkStatusOperation } from '../../../library/bulk-status';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import {
+  bulkStatusSender,
+  type BulkStatusOperation,
+  type BulkStatusPreviewRequest,
+} from '../../../library/bulk-status';
 import type { PersonalLibraryEntry, PersonalLibraryView } from '../../../library/entries-read';
 import { PersonalLibraryPage } from '../../../library/entries-page';
 import { continueProgress } from '../../../library/continue-read';
@@ -16,6 +20,8 @@ import { libraryShortcuts, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
 import recordedDefinitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateOptions } from '../../../library/profiles';
+import { contextExampleRelease } from '../../../library/shelf-work-context/examples';
+import { prepareShelfWorkContext } from '../../../library/shelf-work-context/context';
 import type { Release } from '../../../subject/definitions';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
 
@@ -273,34 +279,39 @@ export const ChronologicalUnavailable: Story = chronological({
   sort: { orderBy: 'finishedAt', direction: 'asc' },
 });
 
-// Constructed HTTP outcomes exercise the ordinary action adapter; they are not native proof recordings.
+// Constructed outcomes exercise the shelf at its server-function boundary.
 const selectionId = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(6000 + n).padStart(12, '0')}`;
-function selectionEntries(): PersonalLibraryEntry[] {
+function selectionEntries(
+  titles = ['A new reading state', 'A concurrent change', 'A restricted entry', 'Already in this state'],
+): PersonalLibraryEntry[] {
   const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
-  return [1, 2, 3, 4].map((n) => ({
-    subjectId: selectionId(n),
-    state: options[n === 4 ? 1 : 0]!.id,
-    stateLabel: options[n === 4 ? 1 : 0]!.label.text,
-    stateOptions: options,
-    revision: 2,
-    incarnationId: selectionId(100 + n),
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-02T00:00:00.000Z',
-    subject: {
-      id: selectionId(n),
-      type: 'schema:Book',
-      types: ['schema:Book'],
-      label: {
-        value: ['A new reading state', 'A concurrent change', 'A restricted entry', 'Already in this state'][n - 1]!,
-        language: 'en',
+  return titles.map((title, index) => {
+    const n = index + 1;
+    return {
+      subjectId: selectionId(n),
+      state: options[n === 4 ? 1 : 0]!.id,
+      stateLabel: options[n === 4 ? 1 : 0]!.label.text,
+      stateOptions: options,
+      revision: 2,
+      incarnationId: selectionId(100 + n),
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      subject: {
+        id: selectionId(n),
+        type: 'schema:Book',
+        types: ['schema:Book'],
+        label: {
+          value: title,
+          language: 'en',
+        },
+        cover: null,
       },
-      cover: null,
-    },
-    changeKey: crypto.randomUUID(),
-    removeKey: crypto.randomUUID(),
-  }));
+      changeKey: crypto.randomUUID(),
+      removeKey: crypto.randomUUID(),
+    };
+  });
 }
-function selectionExample(incompatible = false): Story {
+function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' = 'standard'): Story {
   return {
     parameters: {
       admitted: [
@@ -314,8 +325,33 @@ function selectionExample(incompatible = false): Story {
       ],
     },
     render: () => {
-      const entries = selectionEntries();
-      if (incompatible)
+      const entries = selectionEntries(
+        scenario === 'ambiguous'
+          ? [
+              'Winter Light',
+              'Night Ferry',
+              '',
+              'The long walk from the western station to the river',
+              'Whisper',
+              'Winter Light',
+              'Atlas',
+            ]
+          : undefined,
+      );
+      if (scenario === 'ambiguous') {
+        for (const [index, author, year] of [
+          [0, 'Min Park', 1997],
+          [5, 'Elena Costa', 2018],
+        ] as const) {
+          const entry = entries[index]!;
+          entry.facts = {
+            'schema:author': [{ kind: 'item', id: selectionId(700 + index), labels: { en: author } }],
+            'schema:datePublished': [{ kind: 'time', year }],
+          };
+          entry.workContext = prepareShelfWorkContext(entry, contextExampleRelease, getLocale());
+        }
+      }
+      if (scenario === 'incompatible')
         entries[1] = {
           ...entries[1]!,
           stateOptions: [{ ...entries[0]!.stateOptions![0]!, label: { text: 'A different meaning', lang: 'en' } }],
@@ -337,15 +373,15 @@ function selectionExample(incompatible = false): Story {
   };
 }
 function statusResponses(loseConfirmation = false) {
-  const original = globalThis.fetch;
   const id = selectionId(500);
-  const path = `/v1/libraryOperations/${id}`;
-  const outcomes = [
-    ['applied', null],
-    ['conflict', 'revision_mismatch'],
-    ['denied', 'target_denied'],
-    ['no_effect', null],
-  ].map(([state, reason], index) => ({
+  const outcomes = (
+    [
+      ['applied', null],
+      ['conflict', 'revision_mismatch'],
+      ['denied', 'target_denied'],
+      ['no_effect', null],
+    ] as const
+  ).map(([state, reason], index) => ({
     ordinal: String(index),
     subjectId: selectionId(index + 1),
     memberId: null,
@@ -394,26 +430,28 @@ function statusResponses(loseConfirmation = false) {
       reason: null,
     };
   };
-  globalThis.fetch = (async (input, init) => {
-    const request = new Request(input, init);
-    const { pathname } = new URL(request.url);
-    if (request.method === 'POST' && pathname === '/v1/libraryOperations') {
-      state = ((await request.json()) as { state: string }).state;
-      return Response.json({ operation: operation('preview') }, { status: 201 });
+  const preview = spyOn(bulkStatusSender, 'preview').mockImplementation(async ({ body }) => {
+    const request = JSON.parse(body) as BulkStatusPreviewRequest;
+    expect(request.selection.targets.map((target) => target.subjectId)).toEqual(outcomes.map((item) => item.subjectId));
+    state = request.state;
+    return operation('preview');
+  });
+  const confirm = spyOn(bulkStatusSender, 'confirm').mockImplementation(async ({ operationId }) => {
+    expect(operationId).toBe(id);
+    if (loseConfirmation) {
+      loseConfirmation = false;
+      throw new TypeError('Confirmation response lost');
     }
-    if (request.method === 'POST' && pathname === `${path}:confirm`) {
-      if (loseConfirmation) {
-        loseConfirmation = false;
-        throw new TypeError('Confirmation response lost');
-      }
-      return Response.json({ operation: operation('queued') });
-    }
-    if (request.method === 'GET' && pathname === path) return Response.json({ operation: operation('completed') });
-    if (request.method === 'GET' && pathname === `${path}/outcomes`) return Response.json({ outcomes, next: null });
-    return original(input, init);
-  }) as typeof fetch;
+    return operation('queued');
+  });
+  const read = spyOn(bulkStatusSender, 'read').mockImplementation(async ({ operationId }) => {
+    expect(operationId).toBe(id);
+    return { operation: operation('completed'), outcomes };
+  });
   return () => {
-    globalThis.fetch = original;
+    preview.mockRestore();
+    confirm.mockRestore();
+    read.mockRestore();
   };
 }
 
@@ -424,7 +462,9 @@ async function reviewSelection(canvasElement: HTMLElement) {
   await waitFor(() => expect(select).toBeEnabled());
   await userEvent.click(select);
   await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_review() }));
-  return within(await within(document.body).findByRole('dialog', { name: m.library_selection_review_title() }));
+  const dialog = await within(document.body).findByRole('dialog', { name: m.library_selection_review_title() });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return within(dialog);
 }
 
 async function confirmStatus(canvasElement: HTMLElement) {
@@ -434,7 +474,10 @@ async function confirmStatus(canvasElement: HTMLElement) {
   await userEvent.click(await within(document.body).findByRole('option', { name: options[1]!.label.text }));
   await userEvent.click(review.getByRole('button', { name: m.library_bulk_status_review() }));
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole('button', { name: m.library_bulk_status_confirm() }));
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  const confirm = await canvas.findByRole('button', { name: m.library_bulk_status_confirm() });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await userEvent.click(confirm);
 }
 
 export const SelectedPartialOutcomes: Story = {
@@ -444,6 +487,11 @@ export const SelectedPartialOutcomes: Story = {
   play: async ({ canvasElement }) => {
     await confirmStatus(canvasElement);
     await within(canvasElement).findByRole('heading', { name: m.library_selection_results() });
+    const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
+    await expect(
+      within(canvasElement).getByText(m.library_bulk_status_requested({ status: options[1]!.label.text })),
+    ).toBeVisible();
+    await expect(within(canvasElement).getByText(m.library_bulk_status_result_shelf())).toBeVisible();
     for (const state of ['applied', 'conflict', 'denied', 'no_effect']) {
       await expect(canvasElement.querySelectorAll(`[data-bulk-status-outcome="${state}"]`)).toHaveLength(1);
     }
@@ -463,8 +511,30 @@ export const SelectedUnknownRecovered: Story = {
   },
 };
 
+export const SelectedAmbiguousTitles: Story = {
+  ...selectionExample('ambiguous'),
+  name: 'Selected entries, missing and repeated titles across review pages',
+  play: async ({ canvasElement }) => {
+    const review = await reviewSelection(canvasElement);
+    await expect(review.getByText(selectionId(1))).toBeVisible();
+    await expect(review.getByText('Min Park')).toBeVisible();
+    await expect(review.getByText(selectionId(3))).toBeVisible();
+    await expect(review.getByText(selectionId(2))).not.toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await expect(review.getByText(selectionId(6))).toBeVisible();
+    await expect(review.getByText('Elena Costa')).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.library_selection_show_ids() }));
+    await expect(review.getByText(selectionId(7))).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
+    await expect(review.getByText(selectionId(2))).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.library_selection_hide_ids() }));
+    await expect(review.getByText(selectionId(2))).not.toBeVisible();
+    await expect(review.getByText(selectionId(1))).toBeVisible();
+  },
+};
+
 export const SelectedNoCommonState: Story = {
-  ...selectionExample(true),
+  ...selectionExample('incompatible'),
   name: 'Selected entries, no common state',
   play: async ({ canvasElement }) => {
     const review = await reviewSelection(canvasElement);

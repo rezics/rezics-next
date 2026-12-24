@@ -2,6 +2,7 @@ import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './sel
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
 import { ShelfWorkContextView } from './shelf-work-context/view';
+import { currentShelfWorkContext } from './shelf-work-context/context';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { EntryRemoveForm } from './entry-undo';
 import { CoverCard, CoverGrid, type CoverDensity } from '@rezics/ui/cover-card';
@@ -323,6 +324,7 @@ function ShelfSelectionBar({
   const reviewTargets: SelectionReviewItem[] = controls.selectedEntries.map((entry) => ({
     subjectId: entry.subjectId,
     title: titleOf(entry, controls.locale).text,
+    context: currentShelfWorkContext(entry, controls.locale),
     ...(stateLabel(entry.state, entry.stateLabel) ? { stateLabel: stateLabel(entry.state, entry.stateLabel)! } : {}),
   }));
   const signature = selectionReviewSignature(controls.selectedEntries);
@@ -403,6 +405,7 @@ function ShelfSelectionBar({
               <Button
                 className="ui-control"
                 variant="outline"
+                data-selection-review-opener
                 disabled={controls.selectionPending || !controls.isCurrent()}
                 onClick={(event) => {
                   launcher.current = event.currentTarget;
@@ -470,6 +473,11 @@ function ShelfSelectionBar({
 function BulkStatusReview({ controls }: { controls: Controls }) {
   const review = controls.bulkStatusReview;
   if (!review) return null;
+  const contexts = new Map(
+    controls.selectedEntries.map(
+      (entry) => [entry.subjectId, currentShelfWorkContext(entry, controls.locale)] as const,
+    ),
+  );
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
@@ -496,7 +504,10 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
         <p>{m.library_bulk_status_review_summary({ count: review.targets.length, status: review.stateLabel })}</p>
       ) : null}
       {hasOutstandingTargets(review.targets, review.outcomes) ? (
-        <SelectionReviewList items={review.targets} labelledBy={m.library_selection_heading()} />
+        <SelectionReviewList
+          items={review.targets.map((target) => ({ ...target, context: contexts.get(target.subjectId) ?? null }))}
+          labelledBy={m.library_selection_heading()}
+        />
       ) : null}
       {review.phase === 'previewing' ? <p role="status">{m.library_bulk_status_previewing()}</p> : null}
       {review.phase === 'preview-uncertain' ? (
@@ -532,7 +543,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
           {m.library_bulk_status_recover()}
         </Button>
       ) : null}
-      <SelectionResultView results={results} />
+      <SelectionResultView results={results} requestedStatus={review.stateLabel} contexts={contexts} />
     </section>
   );
 }
