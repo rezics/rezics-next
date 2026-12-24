@@ -26,6 +26,7 @@ type ReviewFields = {
   subjectId: string;
   subjectIds?: never;
   question?: never;
+  reviewTagIds?: string[];
   voteCitation?: VoteCitation;
   voteCitations?: VoteCitation[];
 };
@@ -80,6 +81,7 @@ export async function startThreadRequest(
       input.kind === 'review'
         ? {
             kind: 'review' as const,
+            ...(input.reviewTagIds ? { reviewTagIds: input.reviewTagIds } : {}),
             ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
             ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
           }

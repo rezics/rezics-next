@@ -41,6 +41,7 @@ import {
   bookFixtureReviewQuery,
   bookFixtureSort,
   bookReviewReaderAuthor,
+  assignHarbourThemes,
   showcaseThreadPage,
   withBookReviewAuthor,
 } from './book-review-fixtures';
@@ -214,7 +215,9 @@ function threadAt(
   };
   if (!primary || kind !== 'review') return row;
   const authored = withBookReviewAuthor(row, index + 2);
-  return index === 0 ? withShowcaseReviewReport(authored, member) : authored;
+  const presented = index === 0 ? withShowcaseReviewReport(authored, member) : authored;
+  assignHarbourThemes(presented, reviewIndex(index));
+  return presented;
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {

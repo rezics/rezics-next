@@ -173,7 +173,6 @@ function GameShowcase({
       reviewer={harbourShowcaseReviewer}
       reviewCount={27}
       followerCount={89}
-      tags={['Environmental puzzles', 'Sound design']}
     >
       {page}
     </SubjectReviewProfileStory>

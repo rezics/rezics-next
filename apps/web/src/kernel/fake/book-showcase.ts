@@ -57,6 +57,8 @@ import {
   withShowcaseReviewReport,
 } from './subject-community';
 import {
+  assignAtlasThemes,
+  bookReviewThemes,
   atlasReviewExamples,
   atlasReviewPopulation,
   bookFixtureReviewQuery,
@@ -261,6 +263,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
         reactions: { upvote: 4 + index * 3, like: Math.max(1, 19 - index), insightful: index + 1 },
         viewerReaction: member ? 'like' : null,
       };
+      if (id === book.id && example) assignAtlasThemes(row, example);
       return id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
     },
   );
@@ -465,10 +468,12 @@ export function bookShowcasePage(
       };
     } else if (read.kind === 'subjectThreads') {
       const subject = { id, label: item.labels.en! };
-      const page = windowOf(
+      const matching =
         sparse || read.place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery, read.sort),
+          : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery, read.sort);
+      const page = windowOf(
+        matching,
         read.limit,
         node,
         read.cursor,
@@ -485,6 +490,7 @@ export function bookShowcasePage(
             read.place,
             bookReviewEntry(read.threadKind, subject, read.place, options.member, options.limited),
           ),
+          ...bookReviewThemes(matching, read.reviewQuery, !read.cursor),
           ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
             ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
             : {}),
@@ -945,10 +951,12 @@ export const routes: FakeRoute[] = [
       const subject = { id: match![1]!, label: bookSubjectMap.get(match![1]!)!.labels.en! };
       const place = query.get('place') ?? GLOBAL;
       const member = request.headers.has('authorization');
-      const page = windowOf(
+      const matching =
         emptyCommunity(subject.id) || place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery, sort),
+          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery, sort);
+      const page = windowOf(
+        matching,
         Number(query.get('limit') ?? 6),
         kind === 'review' ? 'reviews' : 'threads',
         query.get('cursor') ?? undefined,
@@ -964,6 +972,7 @@ export const routes: FakeRoute[] = [
           place,
           bookReviewEntry(kind, subject, place, member, selected.scenario === 'limited'),
         ),
+        ...bookReviewThemes(matching, reviewQuery, query.get('reviewTotal') === '1' && !query.get('cursor')),
         ...(kind === 'review' && query.get('reviewTotal') === '1' && !query.get('cursor') && place === GLOBAL
           ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
           : {}),

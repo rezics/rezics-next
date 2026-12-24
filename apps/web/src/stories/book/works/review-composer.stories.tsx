@@ -51,6 +51,38 @@ async function composerReady({ canvasElement }: { canvasElement: HTMLElement }) 
 
 export const WriteAReview: Story = {
   name: 'Write a Review',
+  beforeEach: () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      if (
+        url.pathname !== '/api/search/suggestions' ||
+        url.searchParams.get('filter') !== JSON.stringify({ type: { in: ['skos:Concept'] } })
+      )
+        return original(input, init);
+      const query = url.searchParams.get('q')?.trim().toLowerCase() ?? '';
+      const labels = { en: 'Illustrations', 'zh-Hant': '插圖', 'zh-Hans': '插图', ja: '挿絵' };
+      return Response.json({
+        types: { 'skos:Concept': { en: 'Concept', 'zh-Hant': '概念' } },
+        subjects: Object.values(labels).some((label) => label.toLowerCase().includes(query))
+          ? [
+              {
+                id: '0193b000-0000-7000-8000-000000080002',
+                type: 'skos:Concept',
+                labels,
+                aliases: {},
+                descriptions: {},
+                summary: null,
+                facts: {},
+              },
+            ]
+          : [],
+      });
+    }) as typeof fetch;
+    return () => {
+      globalThis.fetch = original;
+    };
+  },
   render: () => (
     <PageStory
       visitor="Signed In"

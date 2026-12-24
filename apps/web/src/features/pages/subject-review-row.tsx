@@ -26,7 +26,6 @@ type ReviewProfile = {
   reviewCount?: number;
   followerCount?: number;
   follow?: ReactNode;
-  tags?: readonly string[];
 };
 
 export const SubjectReviewProfileContext = createContext<Readonly<Record<string, ReviewProfile>> | undefined>(
@@ -317,16 +316,6 @@ export function SubjectReviewRow({
           href={href}
           locale={locale}
         />
-        {profile?.tags?.length ? (
-          <ul
-            data-slot="subject-review-tags"
-            className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-muted-foreground"
-          >
-            {profile.tags.map((tag) => (
-              <li key={tag}>{tag}</li>
-            ))}
-          </ul>
-        ) : null}
         {!thread.title && (
           <a data-book-review-return="" className={`${linkClass} inline-block text-sm`} href={href}>
             {m.board_feed_open_thread({}, options)}

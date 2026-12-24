@@ -28,6 +28,10 @@ import type { PublicationScope } from './publication-scope';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { canSubmitThread } from './review-policy';
+import { REVIEW_TAG_LIMIT } from '@rezics/composition';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { coverSrc } from '../media/cover-src';
+import { searchContentSubjects } from './content-subject-search';
 import { DiscussionSubjects } from './discussion-subjects';
 import { CommunityPollFields } from './community-poll-fields';
 import { pollInputFromDraft, type CommunityPollDraft, type CommunityPollInput } from './community-poll-draft';
@@ -165,6 +169,8 @@ function NewThreadEditor({
   const review = origin.purpose === 'reviews';
   const question = origin.publication.kind === 'discussion' && origin.publication.question;
   const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
+  const [overTagLimit, setOverTagLimit] = useState(false);
+  const [reviewTags, setReviewTags] = useState<EntityPickerSubject[]>([]);
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
   const draftOptionId = useId();
   // Even an incomplete poll and a private save are mutually exclusive.
@@ -196,6 +202,8 @@ function NewThreadEditor({
       if (!lifetime.isEditable(ticket)) return;
       setSubjectId(next);
       setVoteCitations([]);
+      setReviewTags([]);
+      setOverTagLimit(false);
     },
     [lifetime, ticket],
   );
@@ -214,6 +222,7 @@ function NewThreadEditor({
           ...publicationScope,
           kind: 'review',
           subjectId: origin.publication.subjectId,
+          ...(reviewTags.length ? { reviewTagIds: reviewTags.map(({ id }) => id) } : {}),
           ...(voteCitations.length === 1
             ? { voteCitation: voteCitations[0]! }
             : voteCitations.length
@@ -299,17 +308,42 @@ function NewThreadEditor({
   const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>
       {review ? (
-        <ReviewFields
-          key={searchScope}
-          {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
-          {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
-          onSubjectChange={handleSubjectChange}
-          onVoteCitationsChange={handleVoteCitationChange}
-          {...(board.realmId ? { realmId: board.realmId } : {})}
-          disabled={!editable}
-          fixedSubject
-          searchScope={searchScope}
-        />
+        <>
+          <ReviewFields
+            key={searchScope}
+            {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
+            {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
+            onSubjectChange={handleSubjectChange}
+            onVoteCitationsChange={handleVoteCitationChange}
+            {...(board.realmId ? { realmId: board.realmId } : {})}
+            disabled={!editable}
+            fixedSubject
+            searchScope={searchScope}
+          />
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{m.review_theme_choose({ limit: REVIEW_TAG_LIMIT })}</p>
+            <EntityPicker
+              key={JSON.stringify([subjectId, searchScope])}
+              multiple
+              src={coverSrc}
+              placeholder={m.review_themes()}
+              label={m.review_theme_choose({ limit: REVIEW_TAG_LIMIT })}
+              search={searchReviewTags}
+              value={reviewTags}
+              disabled={!editable}
+              onValueChange={(items) => {
+                if (!lifetime.isEditable(ticket)) return;
+                setOverTagLimit(items.length > REVIEW_TAG_LIMIT);
+                if (items.length <= REVIEW_TAG_LIMIT) setReviewTags(items);
+              }}
+            />
+            {overTagLimit && (
+              <p role="alert" className="text-sm text-destructive">
+                {m.thread_discussion_subject_limit({ limit: REVIEW_TAG_LIMIT })}
+              </p>
+            )}
+          </div>
+        </>
       ) : (
         <DiscussionSubjects
           key={searchScope}
@@ -450,6 +484,7 @@ function NewThreadEditor({
                           heading,
                           place,
                           origin.subjectRoot ? subjectTitle : null,
+                          ...reviewTags.map(({ title }) => title),
                           ...discussionSubjects.map(({ title }) => title),
                         ]
                           .filter(Boolean)
@@ -598,10 +633,15 @@ function CompositionReturn({ href, meeting, label }: { href: string; meeting: bo
   );
 }
 
+function searchReviewTags(text: string, signal: AbortSignal) {
+  return searchContentSubjects(text, signal, 'skos:Concept');
+}
+
 type ThreadSubmissionContext =
   | (PublicationScope & {
       kind: 'review';
       subjectId: string;
+      reviewTagIds?: string[];
       voteCitation?: VoteCitation;
       voteCitations?: VoteCitation[];
     })
@@ -625,6 +665,7 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
   }
   return {
     ...context,
+    ...(context.reviewTagIds ? { reviewTagIds: [...context.reviewTagIds] } : {}),
     ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
     ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
   };

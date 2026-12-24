@@ -175,6 +175,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       board: validatePageBoard(search.board),
       node,
       q: search.q,
+      reviewTagId: search.reviewTagId,
       ratingQuestionId: search.ratingQuestionId,
       stars: search.stars,
       sort: search.sort,
@@ -192,6 +193,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     board: search.board,
     node: search.node,
     q: search.q,
+    reviewTagId: search.reviewTagId,
     ratingQuestionId: search.ratingQuestionId,
     stars: search.stars,
     sort: search.sort,
@@ -213,6 +215,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         deps.streamProperty ||
         deps.streamDirection ||
         deps.q !== undefined ||
+        deps.reviewTagId !== undefined ||
         deps.ratingQuestionId !== undefined ||
         deps.stars !== undefined ||
         (view === 'questions' && deps.realmsCursor !== undefined)
@@ -285,9 +288,12 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         : null;
     const cursor = validateViewCursor(deps.cursor);
     const reviewQuery = validateSubjectReviewQuery(
-      deps.q === undefined && deps.ratingQuestionId === undefined && deps.stars === undefined
+      deps.q === undefined &&
+        deps.reviewTagId === undefined &&
+        deps.ratingQuestionId === undefined &&
+        deps.stars === undefined
         ? undefined
-        : { q: deps.q, ratingQuestionId: deps.ratingQuestionId, stars: deps.stars },
+        : { q: deps.q, reviewTagId: deps.reviewTagId, ratingQuestionId: deps.ratingQuestionId, stars: deps.stars },
       view,
     );
     const locale = getLocale();

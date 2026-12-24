@@ -59,6 +59,7 @@ import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
+import { ReviewThemes } from './subject-review-themes';
 import { ActiveReviewCriterion, ReviewCriteria } from './subject-review-criteria';
 import { SubjectReviewRow } from './subject-review-row';
 import { rememberBookReviewReturn, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
@@ -491,6 +492,8 @@ function ReviewSearch({ href, request, question, locale, paged, orderControl, so
   if (request?.sort) params.set('sort', request.sort);
   const active = request?.reviewQuery;
   const queryHref = (query: URLSearchParams) => (query.size ? `${base.pathname}?${query}` : base.pathname);
+  const reset = new URLSearchParams(params);
+  if (active?.reviewTagId) params.set('reviewTagId', active.reviewTagId);
   const withCriterion = new URLSearchParams(params);
   if (active?.ratingQuestionId) withCriterion.set('ratingQuestionId', active.ratingQuestionId);
   if (active?.stars !== undefined) withCriterion.set('stars', String(active.stars));
@@ -650,7 +653,10 @@ function ReviewSearch({ href, request, question, locale, paged, orderControl, so
             </ul>
           </details>
         )}
-        {(active?.stars !== undefined || active?.ratingQuestionId || request?.cursor) && (
+        {(active?.stars !== undefined ||
+          active?.ratingQuestionId ||
+          (active?.q && active.reviewTagId) ||
+          request?.cursor) && (
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 text-sm [&_a]:min-h-10">
             {active?.ratingQuestionId && (
               <span className="flex flex-wrap items-center gap-x-3">
@@ -679,8 +685,8 @@ function ReviewSearch({ href, request, question, locale, paged, orderControl, so
                 {m.subject_book_review_first({}, options)}
               </a>
             )}
-            {active?.q && (active.ratingQuestionId || active.stars !== undefined) && (
-              <a className={actionClass} href={queryHref(params)} onClick={followFilter}>
+            {active?.q && (active.reviewTagId || active.ratingQuestionId || active.stars !== undefined) && (
+              <a className={actionClass} href={queryHref(reset)} onClick={followFilter}>
                 {m.subject_book_review_reset({}, options)}
               </a>
             )}
@@ -990,6 +996,19 @@ export function SubjectCommunityRegion({
           sources={ratingSources}
         />
       )}
+      {review &&
+        reading.available &&
+        !updatingReading &&
+        region.state === 'ready' &&
+        region.context.subjectId === subject.id &&
+        region.request && (
+          <ReviewThemes
+            region={region}
+            locale={locale}
+            href={links.ordered(region.request.sort ?? 'active')}
+            follow={(event) => followReviewLink(router, !paged, event)}
+          />
+        )}
       {subjectReviews && count && (
         <p data-slot="book-review-window" role="status" className="text-sm text-muted-foreground tabular-nums">
           {(literary ? m.subject_book_review_window : m.work_review_window)(
