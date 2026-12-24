@@ -198,9 +198,13 @@ destination and never inherits a Thread action. A report requires the source's r
 verification configuration. Sharing uses the canonical discussion address, without the caller's list
 or account coordinates. A visitor can share the public conversation they are reading.
 
-The byline lets a signed-in reader open an author's follow control. A fresh public lookup must match
+The byline opens a follow dialog for the selected handle. Only opening it starts the account lookup.
+Keep lookup and follow failures with that author. A fresh public lookup must match
 the visible handle and account, rule out a move, and supply that account's own Subject. The account
 ID itself never becomes the follow target.
+
+A failed background Like read leaves a refresh action in the same position. Refresh only reads the
+owner record. Keep an unconfirmed change explicit until a fresh read establishes the saved audience.
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
 A question can belong to a place without answer selection. Only the configured place's separate status

@@ -59,10 +59,13 @@ export const LockedDiscussion: Story = {
   args: { visitor: 'Signed Out', credentialMode: 'anonymous' },
   beforeEach: concludeDiscussion,
 };
-export const ReviewCitation: Story = { args: { path: threadHref(conversationReview) } };
-export const LongWriting: Story = { args: { path: threadHref(conversationLong) } };
+export const ReviewCitation: Story = { args: { ...participant, path: threadHref(conversationReview) } };
+export const LongWriting: Story = { args: { ...participant, path: threadHref(conversationLong) } };
 export const SparseContinuation: Story = {
-  args: { path: `${threadHref(conversationDiscussion)}?cursor=${encodeURIComponent(conversationThreadCursor)}` },
+  args: {
+    ...participant,
+    path: `${threadHref(conversationDiscussion)}?cursor=${encodeURIComponent(conversationThreadCursor)}`,
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.rw_discussion_no_replies());
@@ -73,7 +76,7 @@ export const SparseContinuation: Story = {
     );
   },
 };
-export const IndependentFailure: Story = { args: { path: threadHref(conversationFailure) } };
+export const IndependentFailure: Story = { args: { ...participant, path: threadHref(conversationFailure) } };
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
 
 export const LargeConversation: Story = {

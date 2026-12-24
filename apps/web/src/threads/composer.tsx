@@ -1120,7 +1120,8 @@ function PostComposerContent<T, Context = undefined>({
     }
     cancelPendingFocus();
     editor.focus({ preventScroll: true });
-    editor.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Immediate typing can interrupt a smooth scroll before the caret clears the bottom navigation.
+    editor.scrollIntoView({ block: 'center', behavior: 'instant' });
   }
 
   function requestComposerFocus(request: number) {

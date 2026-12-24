@@ -1,3 +1,5 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { UserRoundPlus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
 import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -15,7 +17,7 @@ const FollowTargetControl = lazy(async () => {
 const operations = ['follow.get', 'follow.put', 'follow.delete'] as const;
 type Props = { authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
 
-/** Observe the shell's existing session and exposure. Resolve only bylines approaching the viewport. */
+/** Observe the shell's existing session and exposure. Resolve only the author the reader chooses. */
 export function PostAuthorFollow({
   authorId,
   handle,
@@ -105,50 +107,48 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
     setLookup({ request, isCurrent: current, targetId });
   }
 
-  const anchor = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect();
-          void resolve();
-        }
-      },
-      { rootMargin: '300px' },
-    );
-    observer.observe(anchor.current!);
-    return () => observer.disconnect();
-  }, []);
-
+  const label = `${m.library_follow()}: @${handle}`;
   const visible = lookup?.isCurrent() && isCurrent() ? lookup : null;
   const loading = (
-    <span className="sr-only" role="status">
+    <span className="text-sm text-muted-foreground" role="status">
       {m.library_follow_loading()}
     </span>
   );
   return (
-    <span ref={anchor} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      {visible?.targetId === undefined ? (
-        loading
-      ) : visible.targetId ? (
-        <Suspense fallback={loading}>
-          <FollowTargetControl
-            targetId={visible.targetId}
-            labelContext={`@${handle}`}
-            origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
-            intentOwner={intent}
-          />
-        </Suspense>
-      ) : (
-        <>
-          <span role="status" className="text-sm text-muted-foreground">
-            {m.library_follow_unavailable()}
-          </span>
-          <Button className="ui-control" type="button" variant="outline" onClick={() => void resolve()}>
-            {m.library_follow_retry()}
-          </Button>
-        </>
-      )}
-    </span>
+    <Dialog
+      onOpenChange={(open) => {
+        if (open) void resolve();
+      }}
+    >
+      <DialogTrigger render={<Button type="button" variant="ghost" size="icon" aria-label={label} title={label} />}>
+        <UserRoundPlus aria-hidden />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle className="pe-8 wrap-anywhere">{label}</DialogTitle>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {visible?.targetId === undefined ? (
+            loading
+          ) : visible.targetId ? (
+            <Suspense fallback={loading}>
+              <FollowTargetControl
+                targetId={visible.targetId}
+                labelContext={`@${handle}`}
+                origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
+                intentOwner={intent}
+              />
+            </Suspense>
+          ) : (
+            <>
+              <span role="status" className="text-sm text-muted-foreground">
+                {m.library_follow_unavailable()}
+              </span>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void resolve()}>
+                {m.library_follow_retry()}
+              </Button>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
