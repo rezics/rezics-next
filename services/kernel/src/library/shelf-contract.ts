@@ -294,8 +294,14 @@ export interface ShelfFacetReader {
 }
 export interface ShelfReader extends ShelfPageReader, ShelfSummaryReader, ShelfFacetReader {}
 
+/** Private to one ordered HTTP response and its sequential currentness checks. */
+export type ShelfProgressObservation = { pin: LibraryProfilePin | null; presentation: ProgressPresentation };
+export type ShelfProgressWindow = {
+  observed?: ReadonlyMap<string, ShelfProgressObservation>;
+};
+
 export type ShelfReads = {
-  listShelf(actor: Actor, query: unknown): Promise<ShelfPage>;
+  listShelf(actor: Actor, query: unknown, progressWindow?: ShelfProgressWindow): Promise<ShelfPage>;
   summary(actor: Actor, input: { type?: string }): Promise<ShelfSummary>;
   listTypes(actor: Actor, input: { cursor?: string; limit?: number }): Promise<ShelfTypePage>;
 };

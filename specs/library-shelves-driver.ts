@@ -62,12 +62,25 @@ export interface SessionView {
   startedAt: string;
   completedAt: string | null;
 }
+export interface ShelfSessionView extends SessionView {
+  presentation: {
+    meaning: 'known' | 'unknown' | 'unavailable';
+    unitLabel?: string;
+    unitLabelLanguage?: string;
+    unitCountForms?: { other: string } & Partial<Record<'zero' | 'one' | 'two' | 'few' | 'many', string>>;
+    dimension?: string;
+    structure: 'unverified';
+    recording: { state: 'unavailable' };
+  };
+}
 export interface ShelfItem extends EntryView {
+  audience: 'private' | 'public';
   lastActivityAt: string;
   finishedAt: string | null;
-  activeProgressSession: SessionView | null;
+  activeProgressSession: ShelfSessionView | null;
   /** Present only for view=FULL. */
   subject?: unknown;
+  facts?: Record<string, unknown[]>;
 }
 export interface ShelfSummaryView {
   tabs: Record<ShelfTab, { total: number; shown: number }>;

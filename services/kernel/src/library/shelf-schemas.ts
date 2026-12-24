@@ -38,8 +38,8 @@ export const shelfTypesQuerySchema = t.Object(shelfPageQuery, closed);
 
 // Shelf owns its wire schema; progress routes keep their independent schema ownership.
 const uuid = t.String({ format: 'uuid' });
-export function shelfSessionSchema() {
-  return memoizedValue(shelfSessionSchema, () =>
+export function basicShelfSessionSchema() {
+  return memoizedValue(basicShelfSessionSchema, () =>
     t.Object(
       {
         id: uuid,
@@ -47,7 +47,6 @@ export function shelfSessionSchema() {
         versionSubjectId: t.Union([uuid, t.Null()]),
         mode: t.Union([t.Literal('scalar_amount'), t.Literal('cursor_position'), t.Literal('completed_units')]),
         unit: libraryStoredVocabularySchema,
-        presentation: t.Optional(progressPresentationSchema),
         total: nullable,
         amount: nullable,
         locator: nullable,
@@ -60,6 +59,11 @@ export function shelfSessionSchema() {
       },
       closed,
     ),
+  );
+}
+export function shelfSessionSchema() {
+  return memoizedValue(shelfSessionSchema, () =>
+    t.Object({ ...basicShelfSessionSchema().properties, presentation: progressPresentationSchema }, closed),
   );
 }
 export function shelfEntrySchema() {

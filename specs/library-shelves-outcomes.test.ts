@@ -57,7 +57,7 @@ const DEFAULT_ORDER: Record<EntryState, ShelfOrder> = {
   dropped: 'lastActivity',
 };
 const TABS: readonly ShelfTab[] = ['all', 'in_progress', 'planned', 'completed', 'paused', 'dropped', 'collections'];
-const ENTRY_KEYS = ['createdAt', 'incarnationId', 'revision', 'state', 'subjectId', 'updatedAt'];
+const ENTRY_KEYS = ['audience', 'createdAt', 'incarnationId', 'revision', 'state', 'subjectId', 'updatedAt'];
 const SHELF_KEYS = [...ENTRY_KEYS, 'activeProgressSession', 'finishedAt', 'lastActivityAt'].sort();
 const SESSION_KEYS = [
   'amount',
@@ -75,6 +75,32 @@ const SESSION_KEYS = [
   'unit',
   'versionSubjectId',
 ];
+
+function basicSession(session: NonNullable<ShelfItem['activeProgressSession']>): SessionView {
+  const { presentation, ...basic } = session;
+  expect(Object.keys(basic).sort()).toEqual(SESSION_KEYS);
+  const { meaning, structure, recording, ...labels } = presentation;
+  expect(structure).toBe('unverified');
+  expect(recording).toEqual({ state: 'unavailable' });
+  if (meaning === 'known') {
+    const { unitLabel, unitLabelLanguage, unitCountForms, dimension, ...extra } = labels;
+    expect(extra).toEqual({});
+    expect(unitLabel).toBeString();
+    expect(unitLabelLanguage).toBe('en');
+    if (dimension !== undefined) expect(dimension).toBeString();
+    if (unitCountForms !== undefined) {
+      expect(unitCountForms.other).toBeString();
+      for (const [key, form] of Object.entries(unitCountForms)) {
+        expect(['zero', 'one', 'two', 'few', 'many', 'other']).toContain(key);
+        expect(form).toBeString();
+      }
+    }
+  } else {
+    expect(['unknown', 'unavailable']).toContain(meaning);
+    expect(labels).toEqual({});
+  }
+  return basic;
+}
 
 let serial = 0;
 const key = () => `"shelf-${++serial}"`;
@@ -186,15 +212,14 @@ function shelfPath(parameters: ShelfParameters) {
 }
 async function shelfPage(parameters: ShelfParameters, as: Persona = 'owner') {
   const result = await body<{ libraryEntries: ShelfItem[]; next: string | null }>(await get(shelfPath(parameters), as));
-  expect(Object.keys(result).sort()).toEqual(['libraryEntries', 'next']);
+  expect(Object.keys(result).sort()).toEqual(
+    result.libraryEntries.length ? ['libraryEntries', 'next', 'viewerFacts'] : ['libraryEntries', 'next'],
+  );
   for (const item of result.libraryEntries) {
     expect(Object.keys(item).sort()).toEqual(
-      parameters.view === 'FULL' ? [...SHELF_KEYS, 'subject'].sort() : SHELF_KEYS,
+      parameters.view === 'FULL' ? [...SHELF_KEYS, 'facts', 'subject'].sort() : SHELF_KEYS,
     );
-    expect(
-      item.activeProgressSession === null ||
-        Object.keys(item.activeProgressSession).sort().join() === SESSION_KEYS.join(),
-    ).toBe(true);
+    if (item.activeProgressSession !== null) basicSession(item.activeProgressSession);
   }
   return { items: result.libraryEntries, next: result.next };
 }
@@ -307,7 +332,7 @@ test('an omitted orderBy keeps the existing list payload and updatedAt ordering'
   await record(session, { amount: '3' });
 
   const listed = await body<{ libraryEntries: StoredView[]; next: string | null }>(await get('/v1/libraryEntries'));
-  expect(Object.keys(listed).sort()).toEqual(['libraryEntries', 'next']);
+  expect(Object.keys(listed).sort()).toEqual(['libraryEntries', 'next', 'viewerFacts']);
   expect(listed.next).toBeNull();
   for (const item of listed.libraryEntries) expect(Object.keys(item).sort()).toEqual(ENTRY_KEYS);
   const tied = [first.subjectId, second.subjectId].sort();
@@ -409,7 +434,7 @@ test('progress before an entry exists creates no entry and counts when the entry
   const items = await shelf();
   expect(ids(items)).toEqual([fresh!.id, s!.id]);
   expect(items[1]).toMatchObject({ lastActivityAt: T(5), createdAt: T(3), updatedAt: T(3) });
-  expect(items[1]!.activeProgressSession).toEqual(session);
+  expect(basicSession(items[1]!.activeProgressSession!)).toEqual(session);
   inspection = await driver.inspect();
   expect(inspection.entries.find((row) => row.subjectId === s!.id)).toMatchObject({ activityAt: T(5) });
   await expectCountersMatch();
@@ -493,7 +518,7 @@ test('any session of the subject advances activity and the displayed session is 
   await atMinute(5);
   const touched = await record(first, { amount: '8' });
   let item = await active();
-  expect(item.activeProgressSession).toEqual(touched);
+  expect(basicSession(item.activeProgressSession!)).toEqual(touched);
   expect(item.lastActivityAt).toBe(T(5));
   await atMinute(6);
   await transition(touched, 'complete');
@@ -538,7 +563,7 @@ test('a reread is a new session and never borrows a completed session', async ()
   const reread = await start(s!.id, 'scalar_amount', 'page', { total: '100' });
   const [item] = await shelf();
   expect(reread.id).not.toBe(old.id);
-  expect(item!.activeProgressSession).toEqual(reread);
+  expect(basicSession(item!.activeProgressSession!)).toEqual(reread);
   expect(item!.activeProgressSession).toMatchObject({
     amount: null,
     completedUnitCount: 0,
@@ -560,7 +585,7 @@ test('all three progress modes embed the exact session strings nulls and sparse 
   const s3 = await start(units!.id, 'completed_units', 'episode');
   let items = await shelf({ state: 'in_progress' });
   for (const item of items)
-    expect(item.activeProgressSession).toEqual(await readSession(item.activeProgressSession!.id));
+    expect(basicSession(item.activeProgressSession!)).toEqual(await readSession(item.activeProgressSession!.id));
   expect(items.find((item) => item.subjectId === scalar!.id)!.activeProgressSession).toMatchObject({
     amount: null,
     total: '320.5',
@@ -579,7 +604,7 @@ test('all three progress modes embed the exact session strings nulls and sparse 
   items = await shelf({ state: 'in_progress' });
   expect(items).toHaveLength(3);
   for (const item of items)
-    expect(item.activeProgressSession).toEqual(await readSession(item.activeProgressSession!.id));
+    expect(basicSession(item.activeProgressSession!)).toEqual(await readSession(item.activeProgressSession!.id));
   const byId = Object.fromEntries(items.map((item) => [item.subjectId, item.activeProgressSession!]));
   expect(byId[scalar!.id]).toMatchObject({
     mode: 'scalar_amount',
@@ -896,7 +921,7 @@ test('state filtering and the Continue row use the same shelf mode', async () =>
   await start(c!.id);
   const continueRow = await shelf({ state: 'in_progress', orderBy: 'lastActivity', limit: 48 });
   expect(ids(continueRow)).toEqual([a!.id, b!.id]);
-  expect(continueRow[0]!.activeProgressSession).toEqual(sa);
+  expect(basicSession(continueRow[0]!.activeProgressSession!)).toEqual(sa);
   expect(continueRow[1]!.activeProgressSession).toBeNull();
   expect(ids(await shelf({ state: 'planned' }))).toEqual([c!.id]);
   expect(ids(await shelf())).toEqual([c!.id, a!.id, ...[b!.id, d!.id].sort()]);
@@ -904,10 +929,10 @@ test('state filtering and the Continue row use the same shelf mode', async () =>
   await setState(ea, 'paused');
   expect(ids(await shelf({ state: 'in_progress' }))).toEqual([b!.id]);
   expect(ids(await shelf({ state: 'paused' }))).toEqual([a!.id]);
-  expect((await shelf({ state: 'paused' }))[0]!.activeProgressSession).toEqual(sa);
+  expect(basicSession((await shelf({ state: 'paused' }))[0]!.activeProgressSession!)).toEqual(sa);
 });
 
-test('BASIC and FULL shelf items keep the entry fields and FULL adds only the subject', async () => {
+test('BASIC and FULL shelves share exact session values and historical meaning across subject enrichment', async () => {
   const [a] = await driver.provisionSubjects(1);
   await atMinute(1);
   await entry(a!.id, 'in_progress');
@@ -916,12 +941,17 @@ test('BASIC and FULL shelf items keep the entry fields and FULL adds only the su
   const basic = await shelf({ view: 'BASIC' });
   const full = await shelf({ view: 'FULL' });
   expect(Object.keys(basic[0]!).sort()).toEqual(SHELF_KEYS);
-  expect(Object.keys(full[0]!).sort()).toEqual([...SHELF_KEYS, 'subject'].sort());
-  const { subject, ...rest } = full[0]!;
+  expect(Object.keys(full[0]!).sort()).toEqual([...SHELF_KEYS, 'facts', 'subject'].sort());
+  const { subject, facts, ...rest } = full[0]!;
+  expect(facts).toBeDefined();
   expect(rest).toEqual(basic[0]!);
   expect(subject).toBeTruthy();
-  expect(full[0]!.activeProgressSession).toEqual(session);
-  expect(Object.keys(full[0]!.activeProgressSession!).sort()).toEqual(SESSION_KEYS);
+  expect(basicSession(full[0]!.activeProgressSession!)).toEqual(session);
+  expect(full[0]!.activeProgressSession!.presentation).toMatchObject({
+    meaning: 'known',
+    unitLabel: 'page',
+    unitCountForms: { one: 'page', other: 'pages' },
+  });
 });
 
 test('shelf requests with unknown values are refused as invalid requests', async () => {
