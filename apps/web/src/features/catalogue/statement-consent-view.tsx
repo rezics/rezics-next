@@ -1,12 +1,11 @@
 import { SubjectEditHeading } from './subject-edit-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
-import { useCallback, useId, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { CandidateValue } from '../pages/scalar-value';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './candidate-context';
@@ -38,10 +37,16 @@ export function StatementConsentLink({
   label?: string;
   locale: string;
 }) {
-  const query = new URLSearchParams({ property: address.property, candidate: address.candidate, ...address.slot });
+  const query = new URLSearchParams({ property: address.property, candidate: address.candidate });
+  // Relation drafts carry extra context. Only the exact consent slot may enter the private address.
+  for (const key of ['target', 'sameAs', 'key'] as const) {
+    const value = address.slot?.[key];
+    if (value) query.set(key, value);
+  }
   return (
     <a
-      className="inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className={consentDestination}
+      referrerPolicy="no-referrer"
       href={`${subjectHref({ id: address.id, label: label ?? '' }, locale).href}/statement-consent?${query}`}
     >
       {m.statement_consent_entry({}, { locale: locale as never })}
@@ -83,28 +88,43 @@ function publicResultFor(
   return value;
 }
 
-function PublicResult({ value, locale }: { value: ConsentPublic; locale: string }) {
+function PublicResult({
+  value,
+  locale,
+  disclosed,
+  children,
+}: {
+  value: ConsentPublic;
+  locale: string;
+  disclosed: boolean | undefined;
+  children: ReactNode;
+}) {
   const options = { locale: locale as never };
   return (
     <section aria-label={m.candidate_current({}, options)}>
       <ContentItemFrame
         as="div"
         data-consent-part="public"
-        className="flex min-w-0 flex-col gap-2 border-t border-border pt-5"
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 border-y border-border py-3 text-sm"
       >
-        <ContentItemHeading className="text-lg font-semibold">{m.candidate_current({}, options)}</ContentItemHeading>
-        {value.state === 'present' ? (
-          <>
-            <p>{m.statement_consent_public({}, options)}</p>
-            <CandidateValue snak={value.statement} related={value.related} locale={locale} />
-          </>
-        ) : value.state === 'absent' ? (
-          <p>{m.statement_consent_absent({}, options)}</p>
-        ) : value.state === 'pending' ? (
-          <p>{m.statement_consent_pending({}, options)}</p>
-        ) : (
-          <p role="status">{m.candidate_public_unconfirmed({}, options)}</p>
-        )}
+        <ContentItemHeading className="sr-only">{m.candidate_current({}, options)}</ContentItemHeading>
+        <div role="status" className="min-w-0 space-y-1">
+          {disclosed !== undefined && (
+            <p data-consent-part={disclosed ? 'shared' : 'private'} className="text-base font-semibold">
+              {disclosed ? m.statement_consent_shared({}, options) : m.statement_consent_not_shared({}, options)}
+            </p>
+          )}
+          <p>
+            {value.state === 'present'
+              ? m.statement_consent_public({}, options)
+              : value.state === 'absent'
+                ? m.statement_consent_absent({}, options)
+                : value.state === 'pending'
+                  ? m.statement_consent_pending({}, options)
+                  : m.candidate_public_unconfirmed({}, options)}
+          </p>
+        </div>
+        {children}
       </ContentItemFrame>
     </section>
   );
@@ -208,18 +228,24 @@ function StatementConsentPageLive({
   const observedAtRender = observation.current;
   const actionEpochAtRender = actionEpoch.current;
   const assertionView = (
-    <dl className="grid min-w-0 gap-2 border-y border-border py-3 wrap-anywhere sm:grid-cols-3 sm:gap-6">
+    <dl className="grid min-w-0 gap-1 wrap-anywhere">
       {(
         [
           [m.statement_consent_subject({}, options), assertion?.subject],
           [m.statement_consent_relationship({}, options), assertion?.relationship],
           [m.statement_consent_target({}, options), assertion?.target],
         ] as const
-      ).map(([label, value]) => (
-        <div key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] gap-x-3 sm:block">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd lang={value?.lang ?? undefined} dir="auto" className="font-medium leading-snug sm:mt-1">
-            {value?.text || m.statement_consent_identity_unavailable({}, options)}
+      ).map(([label, value], index) => (
+        <div key={label} className="min-w-0">
+          <dt className="sr-only">{label}</dt>
+          <dd
+            className={
+              index === 1 ? 'text-base text-muted-foreground' : 'text-xl font-semibold leading-snug sm:text-2xl'
+            }
+          >
+            <bdi lang={value?.lang ?? undefined}>
+              {value?.text || m.statement_consent_identity_unavailable({}, options)}
+            </bdi>
           </dd>
         </div>
       ))}
@@ -362,8 +388,11 @@ function StatementConsentPageLive({
       setBusy(false);
     }
   }
+  const error = failure ?? (read && !read.ok ? read : undefined);
   const recoveryLabel = uncertain
-    ? m.candidate_retry({}, options)
+    ? request.current?.operation === 'retract'
+      ? m.statement_consent_retry_retraction({}, options)
+      : m.candidate_retry({}, options)
     : reload
       ? m.candidate_reload({}, options)
       : m.statement_consent_retry_page({}, options);
@@ -461,20 +490,58 @@ function StatementConsentPageLive({
       setBusy(false);
     }
   }
+  const leaveUnchanged = attempt && canDisclose && assertion?.identified && !confirmation && !reload;
+  const back = (
+    <a className={consentDestination} href={backHref} referrerPolicy="no-referrer">
+      {leaveUnchanged ? m.statement_consent_leave({}, options) : m.sources_back({}, options)}
+    </a>
+  );
+  // A pending command may already have taken effect. Do not present either earlier read as current.
+  const publicResult = publicRead && !uncertain && !reload && (
+    <PublicResult
+      value={publicRead}
+      locale={locale}
+      disclosed={attempt && actions?.state === 'available' ? actions.disclosed : undefined}
+    >
+      <nav
+        aria-label={m.statement_consent_title({}, options)}
+        className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
+      >
+        <Button
+          variant="outline"
+          className={consentAction}
+          disabled={busy}
+          onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
+        >
+          {m.statement_consent_refresh_public({}, options)}
+        </Button>
+        {explanation && (
+          <a className={consentDestination} href={explanation} referrerPolicy="no-referrer">
+            {m.value_why({}, options)}
+          </a>
+        )}
+        {!leaveUnchanged && back}
+      </nav>
+    </PublicResult>
+  );
   return (
     <article
       lang={locale}
-      className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-6 p-4 text-start break-words [overflow-wrap:anywhere] sm:p-6"
+      className="mx-auto flex min-w-0 w-full max-w-2xl flex-col gap-5 p-4 text-start break-words [overflow-wrap:anywhere] sm:p-6"
     >
       <StatementConsentNavigation active={uncertain && lifetime.active()} locale={locale} />
       <SubjectEditHeading
         title={m.statement_consent_title({}, options)}
-        identity={{
-          href: backHref,
-          label: publicLabel || m.sources_back({}, options),
-        }}
+        identity={
+          !read && !failure
+            ? {
+                href: backHref,
+                label: publicLabel || m.sources_back({}, options),
+              }
+            : undefined
+        }
       >
-        {!candidate && !terminal && (
+        {!candidate && !terminal && !failure && !read && !busy && (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.statement_consent_intro({}, options)}
           </p>
@@ -492,45 +559,6 @@ function StatementConsentPageLive({
         >
           {m.statement_consent_open({}, options)}
         </Button>
-      )}
-      {(failure || (read && !read.ok)) && (
-        <section
-          ref={recoveryFocusTarget}
-          tabIndex={-1}
-          className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-          aria-label={recoveryLabel}
-        >
-          <ContentItemFrame
-            as="div"
-            data-consent-part="recovery"
-            className="flex min-w-0 flex-col gap-3 border-t border-border pt-4"
-          >
-            <ConsentError reason={(failure ?? (read && !read.ok ? read : undefined))!.reason} locale={locale} />
-            {uncertain && <p>{m.statement_consent_uncertain({}, options)}</p>}
-            <Button
-              variant="outline"
-              className={`${consentAction} self-start`}
-              disabled={busy}
-              onClick={(event) =>
-                void (uncertain
-                  ? change(event, confirmation, actionEpochAtRender)
-                  : load(page.current, event, observedAtRender, actionEpochAtRender))
-              }
-            >
-              {recoveryLabel}
-            </Button>
-            {!uncertain && !terminal && (
-              <Button
-                variant="outline"
-                className={`${consentAction} self-start`}
-                disabled={busy}
-                onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
-              >
-                {m.statement_consent_restart({}, options)}
-              </Button>
-            )}
-          </ContentItemFrame>
-        </section>
       )}
       {terminal ? (
         <ContentItemFrame as="div" data-consent-part="terminal" className="py-3">
@@ -587,80 +615,84 @@ function StatementConsentPageLive({
               <ContentItemFrame
                 as="div"
                 data-consent-part="assertion"
-                className="flex min-w-0 flex-col gap-3 text-sm leading-relaxed [&_dl]:text-base"
+                className="flex min-w-0 flex-col gap-4 text-sm leading-relaxed"
               >
                 <ContentItemHeading lang={assertion?.relationship.lang ?? undefined} className="sr-only">
                   {pickText(current.field, locale).text || m.subject_value_unlabelled({}, options)}
                 </ContentItemHeading>
-                {result?.kind === 'disclosed' && (
-                  <p data-consent-part="shared" role="status" className="text-base font-medium">
-                    {m.statement_consent_shared({}, options)}
-                  </p>
-                )}
                 {!confirmation && assertionView}
-                {!assertion?.identified && <p>{m.statement_consent_identity_help({}, options)}</p>}
-                {result?.kind !== 'disclosed' && (
-                  <p>
-                    {candidate.statement.references.length
-                      ? m.statement_consent_sourced({}, options)
-                      : m.statement_consent_unsourced({}, options)}
-                  </p>
-                )}
-                {!current.disclosure && <p>{m.statement_consent_not_applicable({}, options)}</p>}
-                {attempt && (
+                {!confirmation && publicResult}
+                {!current.disclosure ? (
+                  <p>{m.statement_consent_not_applicable({}, options)}</p>
+                ) : candidate.statement.references.length ? (
+                  <p>{m.statement_consent_sourced({}, options)}</p>
+                ) : null}
+                {attempt && !reload && (
                   <>
-                    {!confirmation && (
-                      <p className="text-sm text-muted-foreground">{m.statement_consent_authority({}, options)}</p>
+                    {actions?.state === 'refused' && (
+                      <div role="status" className="space-y-1">
+                        <p className="font-medium">{m.statement_consent_denied({}, options)}</p>
+                        <p>{m.statement_consent_authority({}, options)}</p>
+                      </div>
                     )}
-                    {actions?.state === 'refused' && <p role="status">{m.statement_consent_denied({}, options)}</p>}
                     {actions?.state === 'unavailable' && (
                       <p role="status">{m.statement_consent_actions_unavailable({}, options)}</p>
                     )}
-                    {!confirmation && !uncertain && (canDisclose || canRetract) && (
-                      <div
-                        className={`grid min-w-0 gap-5 border-t border-border pt-4 text-sm leading-relaxed ${canDisclose && canRetract ? 'sm:grid-cols-2 sm:gap-8' : ''}`}
+                    {actions?.state === 'available' && !assertion?.identified && (
+                      <p>{m.statement_consent_identity_help({}, options)}</p>
+                    )}
+                    {(!assertion?.identified || actions?.state === 'refused' || actions?.state === 'unavailable') && (
+                      <Button
+                        variant="outline"
+                        className={`${consentAction} self-start`}
+                        disabled={busy}
+                        onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
                       >
-                        {canDisclose && (
-                          <div className="flex min-w-0 flex-col items-start gap-3">
-                            <p id={shareHelp} className="flex-1">
-                              {m.statement_consent_share_help({}, options)}
-                            </p>
-                            <Button
-                              aria-describedby={shareHelp}
-                              className={consentAction}
-                              ref={(node) => {
-                                actionButtons.current.disclose = node;
-                              }}
-                              disabled={busy || reload || !assertion?.identified}
-                              onClick={(event) =>
-                                openConfirmation('disclose', event, observedAtRender, actionEpochAtRender)
-                              }
-                            >
-                              {m.statement_consent_share({}, options)}
-                            </Button>
-                          </div>
-                        )}
-                        {canRetract && (
-                          <div className="flex min-w-0 flex-col items-start gap-3">
-                            <p id={retractHelp} className="flex-1 font-medium">
-                              {m.statement_consent_retract_help({}, options)}
-                            </p>
-                            <Button
-                              aria-describedby={retractHelp}
-                              variant="outline"
-                              className={consentAction}
-                              ref={(node) => {
-                                actionButtons.current.retract = node;
-                              }}
-                              disabled={busy || reload || !assertion?.identified}
-                              onClick={(event) =>
-                                openConfirmation('retract', event, observedAtRender, actionEpochAtRender)
-                              }
-                            >
-                              {m.statement_consent_retract({}, options)}
-                            </Button>
-                          </div>
-                        )}
+                        {m.candidate_reload({}, options)}
+                      </Button>
+                    )}
+                    {!confirmation && canDisclose && (
+                      <div className="space-y-3">
+                        <p id={shareHelp} className="max-w-prose text-base">
+                          {m.statement_consent_share_help({}, options)}
+                        </p>
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
+                          <Button
+                            aria-describedby={shareHelp}
+                            className={consentAction}
+                            ref={(node) => {
+                              actionButtons.current.disclose = node;
+                            }}
+                            disabled={busy || !assertion?.identified}
+                            onClick={(event) =>
+                              openConfirmation('disclose', event, observedAtRender, actionEpochAtRender)
+                            }
+                          >
+                            {m.statement_consent_share({}, options)}
+                          </Button>
+                          {leaveUnchanged && back}
+                        </div>
+                      </div>
+                    )}
+                    {!confirmation && canRetract && (
+                      <div
+                        className={`flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 ${canDisclose ? 'mt-2 border-t border-border pt-4' : ''}`}
+                      >
+                        <p id={retractHelp} className="min-w-0 flex-[1_1_16rem]">
+                          {m.statement_consent_retract_help({}, options)}
+                        </p>
+                        <Button
+                          aria-describedby={retractHelp}
+                          variant="outline"
+                          className={consentAction}
+                          ref={(node) => {
+                            actionButtons.current.retract = node;
+                          }}
+                          disabled={busy || !assertion?.identified}
+                          onClick={(event) => openConfirmation('retract', event, observedAtRender, actionEpochAtRender)}
+                        >
+                          {m.statement_consent_retract({}, options)}
+                        </Button>
                       </div>
                     )}
                     {confirmation && (
@@ -668,7 +700,7 @@ function StatementConsentPageLive({
                         <ContentItemFrame
                           as="div"
                           data-consent-part="confirmation"
-                          className="flex min-w-0 flex-col gap-4 border-s-2 border-primary ps-4 sm:ps-6"
+                          className="flex min-w-0 flex-col gap-4"
                         >
                           <h3
                             id={confirmationId}
@@ -680,12 +712,15 @@ function StatementConsentPageLive({
                               ? m.statement_consent_share({}, options)
                               : m.statement_consent_retract({}, options)}
                           </h3>
-                          <p>
+                          {assertionView}
+                          <p className="max-w-prose text-base">
                             {confirmation.operation === 'disclose'
                               ? m.statement_consent_share_help({}, options)
                               : m.statement_consent_retract_help({}, options)}
                           </p>
-                          {assertionView}
+                          {confirmation.operation === 'retract' && (
+                            <p>{m.statement_consent_retract_note({}, options)}</p>
+                          )}
                           <Field
                             orientation="horizontal"
                             className="min-w-0 items-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
@@ -713,7 +748,9 @@ function StatementConsentPageLive({
                                 disabled={busy || !own || !assertion?.identified}
                                 onClick={(event) => void change(event, confirmation, actionEpochAtRender)}
                               >
-                                {m.statement_consent_confirm({}, options)}
+                                {confirmation.operation === 'retract'
+                                  ? m.statement_consent_confirm_retract({}, options)
+                                  : m.statement_consent_confirm({}, options)}
                               </Button>
                               <Button
                                 variant="outline"
@@ -728,19 +765,6 @@ function StatementConsentPageLive({
                         </ContentItemFrame>
                       </section>
                     )}
-                    {(reload ||
-                      !assertion?.identified ||
-                      actions?.state === 'refused' ||
-                      actions?.state === 'unavailable') && (
-                      <Button
-                        variant="outline"
-                        className={`${consentAction} self-start`}
-                        disabled={busy}
-                        onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
-                      >
-                        {m.candidate_reload({}, options)}
-                      </Button>
-                    )}
                   </>
                 )}
               </ContentItemFrame>
@@ -748,34 +772,53 @@ function StatementConsentPageLive({
           )}
         </>
       )}
-      {publicRead && <PublicResult value={publicRead} locale={locale} />}
-      {(publicRead || failure || (read && !read.ok)) && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
-          {publicRead && (
-            <Button
-              variant="outline"
-              className={consentAction}
-              disabled={busy || uncertain}
-              onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
-            >
-              {m.statement_consent_refresh_public({}, options)}
-            </Button>
-          )}
-          <nav
-            aria-label={m.statement_consent_title({}, options)}
-            className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1"
+      {error && (
+        <section
+          ref={recoveryFocusTarget}
+          tabIndex={-1}
+          className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+          aria-label={recoveryLabel}
+        >
+          <ContentItemFrame
+            as="div"
+            data-consent-part="recovery"
+            className="flex min-w-0 flex-col gap-3 border-t border-border pt-4"
           >
-            {explanation && (
-              <a className={consentDestination} href={explanation} referrerPolicy="no-referrer">
-                {m.value_why({}, options)}
-              </a>
+            {uncertain ? (
+              <p role="alert">{m.statement_consent_uncertain({}, options)}</p>
+            ) : (
+              <ConsentError reason={error.reason} locale={locale} />
             )}
-            <a className={consentDestination} href={backHref} referrerPolicy="no-referrer">
-              {m.sources_back({}, options)}
-            </a>
-          </nav>
-        </div>
+            {error.reason === 'denied' ? (
+              <p className="text-sm text-muted-foreground">{m.statement_consent_authority({}, options)}</p>
+            ) : null}
+            <Button
+              variant={request.current?.operation === 'retract' ? 'destructive' : 'outline'}
+              className={`${consentAction} self-start`}
+              disabled={busy}
+              onClick={(event) =>
+                void (uncertain
+                  ? change(event, confirmation, actionEpochAtRender)
+                  : load(page.current, event, observedAtRender, actionEpochAtRender))
+              }
+            >
+              {recoveryLabel}
+            </Button>
+            {!uncertain && !terminal && page.current.cursor && (
+              <Button
+                variant="outline"
+                className={`${consentAction} self-start`}
+                disabled={busy}
+                onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
+              >
+                {m.statement_consent_restart({}, options)}
+              </Button>
+            )}
+          </ContentItemFrame>
+        </section>
       )}
+      {(!candidate || confirmation) && publicResult}
+      {!publicResult && error && <nav aria-label={m.statement_consent_title({}, options)}>{back}</nav>}
     </article>
   );
 }

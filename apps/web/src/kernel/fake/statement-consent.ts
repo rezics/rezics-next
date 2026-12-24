@@ -21,6 +21,7 @@ export type ConsentScenario =
   | 'actions-unavailable'
   | 'actions-terminal'
   | 'public'
+  | 'shared-unlisted'
   | 'sourced'
   | 'empty'
   | 'more'
@@ -37,17 +38,21 @@ export type ConsentScenario =
   | 'lost-response'
   | 'lagging-retraction';
 
+export const penNameOwner = { id: '00000000-0000-8000-8000-000000000882', labels: { en: 'Nora Chen' } };
+
 /** Declared samples for stories/focused request tests only; never a successful runtime mutation handler. */
-export function consentFixture(scenario: ConsentScenario = 'private') {
+export function consentFixture(scenario: ConsentScenario = 'private', profile?: SubjectRead) {
   const subject = structuredClone(recording) as unknown as SubjectRead;
+  if (profile) subject.subject.id = profile.subject.id;
   const id = subject.subject.id;
-  const candidateId = `${id.slice(0, -3)}881`;
-  const target = `${id.slice(0, -3)}882`;
+  // First proposed statement from the companion relation fixture.
+  const candidateId = '00000000-0000-8000-8000-000000000403';
+  const target = penNameOwner.id;
   const property = 'rezics:penNameOf';
   const address: ConsentAddress = { id, property, candidate: candidateId, slot: { target } };
   subject.subject.context = candidateContext;
   subject.subject.type = 'schema:Person';
-  subject.subject.labels = scenario === 'subject-unlabelled' ? {} : { en: 'River Ink' };
+  subject.subject.labels = scenario === 'subject-unlabelled' ? {} : (profile?.subject.labels ?? { en: 'River Ink' });
   subject.subject.statements = {};
   subject.subject.release = definitions.digest;
   subject.related = {};
@@ -63,7 +68,7 @@ export function consentFixture(scenario: ConsentScenario = 'private') {
     rank: 'normal',
     consentIdentity: {
       subject: { id, labels: subject.subject.labels },
-      target: scenario === 'identity-withheld' ? null : { id: target, labels: { en: 'The person behind the name' } },
+      target: scenario === 'identity-withheld' ? null : structuredClone(penNameOwner),
     },
     statement: {
       id: candidateId,
@@ -87,7 +92,11 @@ export function consentFixture(scenario: ConsentScenario = 'private') {
         ],
       },
     ];
-  let disclosed = scenario === 'public' || scenario === 'lagging-retraction' || scenario === 'lagging-deletion';
+  let disclosed =
+    scenario === 'shared-unlisted' ||
+    scenario === 'public' ||
+    scenario === 'lagging-retraction' ||
+    scenario === 'lagging-deletion';
   let retracted = scenario === 'retracted';
   let lost = false;
   const calls: {
@@ -141,7 +150,12 @@ export function consentFixture(scenario: ConsentScenario = 'private') {
     if (path === `/v1/subjects/${id}` && request.method === 'GET') {
       if (scenario === 'read-unavailable') return json({ code: 'semantic_not_ready' }, 503);
       const current = structuredClone(subject);
-      if (disclosed && (!retracted || scenario === 'lagging-retraction') && scenario !== 'pending')
+      if (
+        disclosed &&
+        (!retracted || scenario === 'lagging-retraction') &&
+        scenario !== 'pending' &&
+        scenario !== 'shared-unlisted'
+      )
         current.subject.statements[property] = [structuredClone(candidate.statement)];
       return json(current);
     }
