@@ -25,6 +25,11 @@ owners. A pending caption move keeps the same question’s last labels visible w
 New selections, denial and retirement cannot reuse that display. Check manager, read-only and denied visits,
 long captions, independent paging, conflicting revisions and uncertain retries at desktop and phone widths.
 
+Keep the exact Realm ID behind Realm reference. No public name is inferred from the address.
+New definitions start at 0–10 in whole points. Preview the actual scores before review and publication,
+and when inspecting a definition. A custom 0–20 scale keeps its values. When the step cannot reach
+the maximum, remove the preview and identify the invalid scale before review.
+
 The publication review isolates the new caption, fixed meaning, target and scale from the directory.
 Publication activates the question in this Realm. Existing answers belong to their question and survive
 caption changes. A cleared minimum is missing until explicitly filled, even when zero is allowed.

@@ -21,22 +21,9 @@ function exactKeys(value: Record<string, unknown>, expected: readonly string[]) 
   return Object.keys(value).length === expected.length && expected.every((key) => key in value);
 }
 
-function validDefinition(value: unknown): value is QuestionDefinitionInput {
-  const body = record(value);
-  const scale = record(body?.scale);
+export function validDefinitionScale(value: unknown): value is QuestionDefinitionInput['scale'] {
+  const scale = record(value);
   return Boolean(
-    body &&
-    exactKeys(body, ['meaning', 'label', 'grain', 'scale']) &&
-    typeof body.meaning === 'string' &&
-    [...body.meaning].length >= 1 &&
-    [...body.meaning].length <= 2000 &&
-    !body.meaning.includes('\0') &&
-    typeof body.label === 'string' &&
-    [...body.label].length >= 1 &&
-    [...body.label].length <= 200 &&
-    body.label.trim().length > 0 &&
-    !body.label.includes('\0') &&
-    ['work', 'release', 'episode', 'character'].includes(String(body.grain)) &&
     scale &&
     exactKeys(scale, ['min', 'max', 'displayStep']) &&
     Number.isSafeInteger(scale.min) &&
@@ -47,6 +34,25 @@ function validDefinition(value: unknown): value is QuestionDefinitionInput {
     (scale.min as number) < (scale.max as number) &&
     (scale.displayStep as number) > 0 &&
     ((scale.max as number) - (scale.min as number)) % (scale.displayStep as number) === 0,
+  );
+}
+
+function validDefinition(value: unknown): value is QuestionDefinitionInput {
+  const body = record(value);
+  return Boolean(
+    body &&
+    exactKeys(body, ['meaning', 'label', 'grain', 'scale']) &&
+    typeof body.meaning === 'string' &&
+    body.meaning.trim().length > 0 &&
+    [...body.meaning].length <= 2000 &&
+    !body.meaning.includes('\0') &&
+    typeof body.label === 'string' &&
+    [...body.label].length >= 1 &&
+    [...body.label].length <= 200 &&
+    body.label.trim().length > 0 &&
+    !body.label.includes('\0') &&
+    ['work', 'release', 'episode', 'character'].includes(String(body.grain)) &&
+    validDefinitionScale(body.scale),
   );
 }
 
