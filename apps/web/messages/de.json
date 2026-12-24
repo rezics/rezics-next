@@ -143,7 +143,6 @@
   "access_review_description": "Prüfe den Empfänger, die Berechtigung und die Datumsangaben, bevor du bestätigst.",
   "access_review_edit": "Zurück zur Bearbeitung",
   "access_review_expansion": "Berechtigungen in dieser Rolle",
-  "access_review_no_current": "Es gibt keine aktuelle Zuweisung zum Vergleichen.",
   "access_review_proposed": "Vorgeschlagen",
   "access_review_title": "Änderung der Zuweisung prüfen",
   "access_revoke": "Zuweisung widerrufen",

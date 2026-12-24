@@ -390,13 +390,24 @@ export const OrganizationGroups: Story = {
 
 async function inspectIdentity(element: HTMLElement, id: string) {
   const details = await openResourceDetails(element, m.access_identity_details());
-  await expect(details.getByText(m.access_identity_subject_id())).toBeVisible();
+  await waitFor(() => expect(details.getByText(m.access_identity_subject_id())).toBeVisible());
   const reference = details.getByText(id, { exact: true, selector: 'dd' });
   await expect(reference).toBeVisible();
   await expect(reference).toHaveClass('select-all', 'break-all');
   await expect(reference.scrollWidth).toBeLessThanOrEqual(reference.clientWidth + 1);
   await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: m.access_identity_details() })).toBeNull());
+  await waitFor(() => expect(reference).not.toBeInTheDocument());
+  // On phones the details dialog returns to the grant action sheet.
+  if (
+    screen.queryByRole('dialog', { name: m.access_grant_actions() }) ||
+    screen.queryByRole('dialog', { name: m.report_more() })
+  ) {
+    await userEvent.keyboard('{Escape}');
+  }
+  await waitFor(() =>
+    expect(screen.queryByText(m.access_identity_details(), { selector: '[data-slot="menu-entry-label"]' })).toBeNull(),
+  );
+  await waitFor(() => expect(within(element).getByRole('heading', { level: 3 })).toBeVisible());
 }
 export const DelegatedAccess: Story = {
   args: { scenario: 'delegated' },
