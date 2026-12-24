@@ -1409,6 +1409,8 @@ The two roles have independent entry forms. Keep the walkthrough after both form
 before the three account IDs and show the relationship version that participants confirm. Keep local-file,
 approval, responsibility and unknown-outcome warnings beside their corresponding actions. Replacing a file
 clears the local selection and confirmation, even if the replacement fails. It never replaces a saved command.
+Request fields accept original UTF-8 JSON. Acceptance fields take the original UTF-8 plain-text reference.
+When the acceptance is locked, show the read-only reference without upload or paste instructions.
 After an acceptance import, check source authority before focusing the unchecked confirmation. Show current
 observations separately from the operator at request time and any unresolved earlier outcome.
 A missing submission reply has one unresolved status and a read-only review action. Keep the earlier event

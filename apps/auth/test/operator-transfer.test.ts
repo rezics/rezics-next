@@ -452,7 +452,8 @@ test('The default operator-transfer page supports request and acceptance file ha
     await select('request', [tooLarge]);
     await select('request', [unreadable]);
     await select('request', [new File([requestText], 'a'), new File([requestText], 'b')]);
-    expect(raw('transfer-request-input')).toBe(requestText);
+    expect(raw('transfer-request-input')).toBe('');
+    expect(button(m.auth_transfer_review()).disabled).toBe(true);
     expect(mutations).toHaveLength(0);
     // A slow local read cannot replace a later reviewed attempt.
     let finishRead!: (bytes: ArrayBuffer) => void;
@@ -465,6 +466,8 @@ test('The default operator-transfer page supports request and acceptance file ha
           }),
       },
     ]);
+    expect(button(m.auth_transfer_review()).disabled).toBe(true);
+    await select('request', [new File([requestText], 'request.json')]);
     await click(m.auth_transfer_review());
     expect(reads).toBe(1);
     expect(saved()).toMatchObject({ side: 'destination', phase: 'approve', request: original.request });
@@ -507,8 +510,10 @@ test('The default operator-transfer page supports request and acceptance file ha
       unreadable,
     ])
       await select('acceptance', [file]);
-    expect(raw('transfer-acceptance')).toBe(reference);
+    expect(raw('transfer-acceptance')).toBe('');
     expect(saved()).toEqual(beforeImport);
+    expect(host.querySelector<HTMLInputElement>('#transfer-confirm')!.disabled).toBe(true);
+    await select('acceptance', [new File([reference], 'response.txt')]);
     expect(host.querySelector<HTMLInputElement>('#transfer-confirm')!.checked).toBe(false);
     expect(mutations).toHaveLength(writesBeforeImport);
     const beforeSourceAdvice = reads;
@@ -541,11 +546,12 @@ test('The default operator-transfer page supports request and acceptance file ha
     const uncertain = saved();
     const writesBeforeRefusal = mutations.length;
     expect(uncertain.phase).toBe('execute');
-    expect(host.textContent).toContain(m.auth_transfer_uncertain());
+    expect(host.textContent).toContain(m.auth_transfer_recovery_source_unknown());
     expect(host.querySelector('#transfer-acceptance-file') === null).toBe(true);
     await click(m.auth_transfer_recovery_review());
-    expect(host.querySelector<HTMLInputElement>('#transfer-acceptance-file')!.disabled).toBe(true);
-    await select('acceptance', [new File(['replacement'], 'response.txt')]);
+    expect(host.querySelector('#transfer-acceptance-file')).toBeNull();
+    expect(host.querySelector<HTMLTextAreaElement>('#transfer-acceptance')!.readOnly).toBe(true);
+    expect(host.textContent).not.toContain(m.auth_transfer_handoff_manual_acceptance());
     expect(saved()).toEqual(uncertain);
     expect(raw('transfer-acceptance')).toBe(uncertain.acceptance);
     expect(mutations).toHaveLength(writesBeforeRefusal);

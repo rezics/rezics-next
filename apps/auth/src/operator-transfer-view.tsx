@@ -1040,7 +1040,8 @@ export function OperatorTransferPage({
           }}
         />
         <p className="text-sm leading-relaxed text-muted-foreground" id="transfer-file-help">
-          {m.auth_transfer_guide_file_formats()} {m.auth_transfer_handoff_file_help()}
+          {kind === 'request' ? m.auth_transfer_handoff_request_format() : m.auth_transfer_handoff_acceptance_format()}{' '}
+          {m.auth_transfer_handoff_file_help()}
         </p>
         <div
           id="transfer-file-feedback"
@@ -1384,13 +1385,20 @@ export function OperatorTransferPage({
                     ) : attempt.phase === 'approve' && !uncertain ? (
                       <p>{m.auth_transfer_handoff_preserved()}</p>
                     ) : null}
-                    {fileField('acceptance')}
+                    {acceptanceEditable ? fileField('acceptance') : null}
                     <details>
                       <NativeDisclosureSummary className="auth-disclosure">
-                        {m.auth_transfer_handoff_manual_acceptance()}
+                        {acceptanceEditable
+                          ? m.auth_transfer_handoff_manual_acceptance()
+                          : m.auth_transfer_acceptance()}
                       </NativeDisclosureSummary>
                       <Field>
-                        <FieldLabel htmlFor="transfer-acceptance">{m.auth_transfer_acceptance()}</FieldLabel>
+                        <FieldLabel
+                          className={acceptanceEditable ? undefined : 'sr-only'}
+                          htmlFor="transfer-acceptance"
+                        >
+                          {m.auth_transfer_acceptance()}
+                        </FieldLabel>
                         <Textarea
                           id="transfer-acceptance"
                           value={acceptance}
@@ -1418,11 +1426,17 @@ export function OperatorTransferPage({
                     {attempt.side === 'source' ? m.auth_transfer_review_same_person() : m.auth_transfer_native_review()}
                   </Button>
                 ) : null}
+                {attempt.side === 'destination' ? (
+                  <p id="transfer-return-response" className="text-sm font-medium">
+                    {m.auth_transfer_handoff_return_response()}
+                  </p>
+                ) : null}
                 <Field>
                   <FieldLabel htmlFor="transfer-confirm">
                     <input
                       ref={confirmInput}
                       id="transfer-confirm"
+                      aria-describedby={attempt.side === 'destination' ? 'transfer-return-response' : undefined}
                       className="size-5 shrink-0"
                       type="checkbox"
                       checked={confirmed}

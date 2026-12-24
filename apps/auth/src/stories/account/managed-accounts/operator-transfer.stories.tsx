@@ -60,7 +60,7 @@ function Fixture({
     let transferred: Pick<TransferAttempt['request'], 'previous' | 'operatorAccountId'> | undefined;
     globalThis.fetch = (async (input, init) => {
       const path = String(input);
-      if (path === window.location.origin + '/session')
+      if (path === '/session' || path === window.location.origin + '/session')
         return Response.json({
           account_id: attempt?.accountId ?? session.accountId,
           client_id: session.clientId,
