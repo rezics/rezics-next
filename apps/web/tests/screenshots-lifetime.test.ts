@@ -84,6 +84,7 @@ type Harness = {
 };
 
 type Hooks = {
+  waitForRoute?: (selector: string) => Promise<void>;
   goto?: (index: number, url: string) => Promise<unknown>;
   newContext?: (index: number, width: number) => Promise<BrowserContext>;
   newPage?: (index: number) => Promise<Page>;
@@ -134,8 +135,8 @@ function setup(hooks: Hooks = {}): {
       async evaluate() {
         return { storyId: currentStoryId, renderId: 1, cycle: 1, phase: 'finished', status: 'success', errors: [] };
       },
-      locator() {
-        return { waitFor: async () => undefined };
+      locator(selector: string) {
+        return { waitFor: async () => hooks.waitForRoute?.(selector) };
       },
       async screenshot({ path }: { path: string }) {
         events.files.push(path);
@@ -255,6 +256,32 @@ test('the injected production composition preserves file order, progress and wid
   expect(events.progress.slice(3)).toHaveLength(4);
   expect(events.progress.slice(3).map((line) => line.replace(/^captured \d+\/\d+ /, ''))).toEqual(events.files);
   expect(events.artifactReleases).toBe(1);
+});
+
+test('live stories share one page per width and still visit every selected story', async () => {
+  const { runtime, events } = setup();
+  const stories = ['components-example--a', 'components-example--b'];
+  runtime.readLiveStories = async () => stories;
+  const capture = options(['--origin', 'http://127.0.0.1:16736', '--story', '*', '--width', '400', '--width', '1200']);
+
+  expect(await runCaptureLifecycle(capture, runtime)).toBe(0);
+  expect(events.widths).toEqual([400, 1200]);
+  expect(events.navigations).toEqual([...stories, ...stories]);
+  expect(events.pageClosed).toEqual([0, 1]);
+});
+
+test('a finished story with a busy route retains only a diagnostic and fails the command', async () => {
+  const { runtime, events } = setup({
+    async waitForRoute(selector) {
+      if (selector === 'main:not([aria-busy="true"])') throw new Error('Route still loading');
+    },
+  });
+  runtime.readLiveStories = async () => ['pages-example--busy'];
+  const capture = options(['--origin', 'http://127.0.0.1:16736', '--story', '*', '--width', '400']);
+
+  expect(await runCaptureLifecycle(capture, runtime)).toBe(1);
+  expect(events.output).toContain('Route still loading');
+  expect(events.files).toEqual([`${capture.out}/pages-example--busy.en.dark.diagnostic.png`]);
 });
 
 test('a live capture with no matching story returns an explicit receipt without building or opening a browser', async () => {

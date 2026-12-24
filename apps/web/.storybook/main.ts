@@ -176,15 +176,14 @@ const config: StorybookConfig = {
     if (!scopedReview && componentRefs.account) config.plugins.push(privacyContactPreview(componentRefs.account.url));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
-    if (scopedReview && development && config.server.watch !== null) {
+    if (development && config.server.watch !== null) {
       const previous = config.server.watch?.ignored;
       config.server.watch = {
         ...config.server.watch,
         ignored: [
           ...(Array.isArray(previous) ? previous : previous ? [previous] : []),
           // The translation catalogs and generated entry points remain watched.
-          '**/src/paraglide/messages',
-          '**/src/paraglide/messages/**',
+          /[/\\]src[/\\]paraglide[/\\]messages(?:[/\\]|$)/,
         ],
       };
     }

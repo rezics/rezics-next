@@ -265,8 +265,17 @@ the observed viewport, PNG dimensions and render outcome for each capture.
 
 ```sh
 bun run --cwd apps/web screenshots --operator --origin http://127.0.0.1:16497 \
-  --story pages-library-collection-presentation--ordered --width 390 --width 1280 --receipt
+  --story pages-library-collection-presentation--ordered --locale zh-Hant --theme light \
+  --width 390 --width 1280 --receipt --out .temp/review/library
 ```
+
+Share a loopback server only when reviewing the same source. For edits, point at the server running from
+the edited worktree. Record its revision separately. The receipt identifies the origin, not its Git state.
+Use a fresh output directory per run and select the locale and theme explicitly to avoid the full matrix.
+On Linux, live commands wait up to eight minutes for the same port before starting Chromium. Each command
+uses one page at a time. Keep batches small so the next owner can start. Separate ports run independently.
+Check the exit status, failures and unmatched selectors before inspecting images. Diagnostic PNGs preserve
+failed renders for investigation. Only review successful captures and exercise the mounted story separately.
 
 Use the full Web catalogue for canonical review links. For joint Zone review, keep stories, fixtures and assets in one
 integration worktree with one full Web process. A scoped configuration can shorten an isolated check. Reuse preview
