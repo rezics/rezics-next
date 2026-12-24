@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Download, DownloadCloud, RefreshCw, Trash2 } from 'lucide-react';
+import { Download, DownloadCloud, Ellipsis, RefreshCw, Trash2 } from 'lucide-react';
 import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
@@ -10,7 +10,7 @@ import { readerSessionSource } from '../../reader/lifetime';
 import { exactChapter, hostedBookHref, parseCanonicalChapterHref, type HostedBookVisitInput } from './address';
 import { deviceCheckpointResponseSchema, type CheckpointAddress, type DeviceCheckpoint } from './checkpoint-api';
 import type { CheckpointPosition } from './checkpoint-position';
-import { HostedBookReader } from './hosted-book-reader';
+import { BookReaderSurface } from './book-reader-surface';
 import { createOfflineHostedBookSource, offlineBookHref, type OfflineHostedBook } from './offline-source';
 import type { BookPage } from './source';
 
@@ -293,6 +293,7 @@ export function OfflineBookVisitView({
   locale: Locale;
   reload: () => void;
 }) {
+  const [actions, setActions] = useState(false);
   type Status = 'removing' | 'removed' | 'error';
   const [removal, setRemoval] = useState<{ visit: OfflineVisit; status: Status }>();
   const session = readerSessionSource(useContext(QueryClientContext));
@@ -313,8 +314,8 @@ export function OfflineBookVisitView({
   }, [visit]);
   if (visit.state === 'offline-unavailable' || status === 'removed')
     return (
-      <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8">
-        <h1 className="text-2xl font-semibold">{m.book_reader_title({}, options)}</h1>
+      <section className="mx-auto grid max-w-3xl gap-4 py-8">
+        <h1 className="font-work-title text-2xl font-semibold">{m.book_reader_title({}, options)}</h1>
         <p role="status">{m.book_reader_offline_missing({}, options)}</p>
         <Button variant="outline" className="ui-control w-fit" onClick={reload}>
           {m.book_reader_retry({}, options)}
@@ -336,34 +337,47 @@ export function OfflineBookVisitView({
   }
   return (
     <div data-slot="downloaded-book-chapter">
-      <div className="mx-auto flex min-w-0 max-w-3xl flex-wrap items-center gap-2 border-b py-2 text-sm wrap-anywhere">
-        <p className="me-auto flex items-center gap-2 font-medium">
-          <Download aria-hidden="true" className="size-4 shrink-0" />
-          {m.book_reader_offline_saved({}, options)}
-        </p>
-        <Button
-          variant="ghost"
-          className="ui-control gap-2"
-          disabled={status === 'removing'}
-          onClick={reload}
-        >
-          <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
-          {m.book_reader_retry({}, options)}
-        </Button>
-        {remove ? (
+      <div className="mx-auto max-w-3xl border-b text-sm wrap-anywhere">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-muted-foreground">{m.book_reader_offline_saved({}, options)}</p>
           <Button
+            type="button"
+            size="icon"
             variant="ghost"
-            className="ui-control gap-2 text-muted-foreground"
-            disabled={status === 'removing'}
-            onClick={() => void removeDownload()}
+            className="size-11 shrink-0"
+            aria-label={m.library_copy_more_actions({}, options)}
+            aria-expanded={actions}
+            onClick={() => setActions(!actions)}
           >
-            <Trash2 aria-hidden="true" className="size-4 shrink-0" />
-            {m.book_reader_offline_remove({}, options)}
+            <Ellipsis aria-hidden="true" />
           </Button>
+        </div>
+        {actions ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+            <Button variant="ghost" className="ui-control gap-2" disabled={status === 'removing'} onClick={reload}>
+              <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
+              {m.book_reader_retry({}, options)}
+            </Button>
+            {remove ? (
+              <Button
+                variant="ghost"
+                className="ui-control gap-2 text-muted-foreground"
+                disabled={status === 'removing'}
+                onClick={() => void removeDownload()}
+              >
+                <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+                {m.book_reader_offline_remove({}, options)}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
-        {status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
+        {status === 'error' ? (
+          <p role="status" className="pb-2 text-destructive">
+            {m.book_reader_offline_remove_failed({}, options)}
+          </p>
+        ) : null}
       </div>
-      <HostedBookReader
+      <BookReaderSurface
         address={book.address}
         source={book.source}
         locale={book.locale}

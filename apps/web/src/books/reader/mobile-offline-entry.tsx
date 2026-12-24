@@ -36,7 +36,7 @@ async function openChapter() {
   if (pathname === '/' && !search && bridgeForNativeHost()?.retryOnline) {
     const locale = getLocale();
     document.documentElement.lang = locale;
-    root.render(<DownloadedBookChapters locale={locale} initiallyOpen />);
+    root.render(<DownloadedBookChapters locale={locale} standalone />);
     return;
   }
   const path = /^\/([^/]+)\/books\/([^/]+)\/read$/.exec(pathname);

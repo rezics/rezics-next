@@ -665,11 +665,11 @@ export const DownloadedChapterRecovery: Story = {
     const summary = await summaryFor(canvasElement, m.book_reader_offline_downloads());
     const list = within(summary.parentElement!);
     await userEvent.click(summary);
-    await expect(await list.findByText(m.feed_action_unavailable())).toBeVisible();
+    await expect(await list.findByText(m.book_reader_offline_list_failed())).toBeVisible();
     await userEvent.click(summary);
     await expect(summary.parentElement).not.toHaveAttribute('open');
     await userEvent.click(summary);
-    await expect(await list.findByRole('link', { name: 'Dawn / 黎明' })).toHaveAttribute(
+    await expect(await list.findByRole('link', { name: 'Dawn / 黎明 The keeper of the eastern sky' })).toHaveAttribute(
       'href',
       expect.stringContaining('bodySha256='),
     );

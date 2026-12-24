@@ -93,7 +93,7 @@ nativeTest(
       await page.getByRole('button', { name: 'Download chapter', exact: true }).click();
       await page.getByText('Chapter downloaded on this device.', { exact: true }).waitFor();
       await library.getByText(fixture.manifest.publicationTitle, { exact: true }).waitFor();
-      const localChapter = library.getByRole('link', { name: fixture.chapterTitle, exact: true });
+      const localChapter = library.getByRole('link', { name: `${fixture.chapterTitle} ${fixture.manifest.publicationTitle}`, exact: true });
       expect(await localChapter.getAttribute('href')).toBe(fixture.href);
 
       const reader = page.locator('[data-slot="hosted-book-reader"]');
@@ -128,6 +128,7 @@ nativeTest(
       expect(await downloaded.getByRole('button', { name: 'Contents', exact: true }).count()).toBe(0);
       await openLibrary();
       await localChapter.waitFor();
+      await library.getByRole('button', { name: 'More actions' }).click();
       await library.getByRole('button', { name: 'Remove download' }).click();
       await empty.waitFor();
       await page.getByText('This chapter is not downloaded on this device.', { exact: true }).waitFor();
