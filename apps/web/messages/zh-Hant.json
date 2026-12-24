@@ -5231,6 +5231,7 @@
   "guide_units": "允許的單位",
   "guide_unknown_unit": "單位名稱無法取得",
   "guide_url": "網址",
+  "header_search_clear": "清除搜尋",
   "header_search_close": "關閉搜尋",
   "header_search_filters_unavailable": "此頁面暫不提供篩選。",
   "header_search_global": "搜尋 REZICS",

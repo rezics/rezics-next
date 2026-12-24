@@ -5231,6 +5231,7 @@
   "guide_units": "使用できる単位",
   "guide_unknown_unit": "単位名を利用できません",
   "guide_url": "ウェブアドレス",
+  "header_search_clear": "検索をクリア",
   "header_search_close": "検索を閉じる",
   "header_search_filters_unavailable": "このページでは絞り込みを利用できません。",
   "header_search_global": "REZICS を検索",

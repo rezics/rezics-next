@@ -5231,6 +5231,7 @@
   "guide_units": "允许的单位",
   "guide_unknown_unit": "单位名称不可用",
   "guide_url": "网址",
+  "header_search_clear": "清除搜索",
   "header_search_close": "关闭搜索",
   "header_search_filters_unavailable": "此页面不提供筛选。",
   "header_search_global": "搜索 REZICS",

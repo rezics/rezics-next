@@ -5231,6 +5231,7 @@
   "guide_units": "Unidades permitidas",
   "guide_unknown_unit": "Nombre de unidad no disponible",
   "guide_url": "Dirección web",
+  "header_search_clear": "Borrar búsqueda",
   "header_search_close": "Cerrar búsqueda",
   "header_search_filters_unavailable": "Los filtros no están disponibles en esta página.",
   "header_search_global": "Buscar en REZICS",
