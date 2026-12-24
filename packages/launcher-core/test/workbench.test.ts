@@ -79,13 +79,14 @@ test('local reviews bind the bytes and installation, including racing updates an
   const update = { ...original.manifest, version: '1.1.0' };
   await writeFile(source.file, JSON.stringify(update));
   const first = await workbench.preview(source);
-  expect(first.replaces).toBe('1.0.0');
+  expect(first.replaces).toEqual({ version: '1.0.0', enabled: true, identical: false });
   await writeFile(source.file, JSON.stringify({ ...update, version: '1.2.0' }));
   await expect(workbench.install(source, first.revision)).rejects.toThrow('Review it again');
   const second = await workbench.preview(source);
   await workbench.edit({ action: 'disable', id, revision: configured.extensions[0].revision });
   await expect(workbench.install(source, second.revision)).rejects.toThrow('Review it again');
   const approved = await workbench.preview(source);
+  expect(approved.replaces).toEqual({ version: '1.0.0', enabled: false, identical: false });
   const cancelled = AbortSignal.abort(new Error('Cancelled local review'));
   await expect(workbench.install(source, approved.revision, cancelled)).rejects.toThrow('Cancelled local review');
   const results = await Promise.allSettled([

@@ -171,7 +171,7 @@ test('candidate review identifies added and removed requirements, optional failu
     api.chooseWorkbenchExtension.mockResolvedValueOnce({
       ...example,
       manifest: loader,
-      replaces: '0.9.0',
+      replaces: { version: '0.9.0', enabled: true, identical: false },
       dependencyPlan: {
         ...empty,
         dependencies: [optional],
