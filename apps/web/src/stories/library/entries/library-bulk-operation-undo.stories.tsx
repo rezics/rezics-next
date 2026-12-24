@@ -255,6 +255,7 @@ export const ReviewAndRetry: Story = {
     await expect(canvas.getByText(m.rw_portability_undo_unavailable())).toBeVisible();
     await userEvent.click(undo);
     await expect(await canvas.findByText(m.library_bulk_undo_uncertain())).toBeVisible();
+    await expect(canvas.queryByText(m.library_removed())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.bulk_operation_more() }));
     await expect(canvas.queryByRole('link', { name: m.library_bulk_recovery_heading() })).toBeNull();
