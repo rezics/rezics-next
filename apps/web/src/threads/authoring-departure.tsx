@@ -269,7 +269,12 @@ export function AuthoringDepartureProvider({
   const registerLocaleDeparture = useLocaleNavigation()?.registerDepartureBlocker;
   const client = useContext(QueryClientContext);
   const sessionSubscribe = useCallback(
-    (listener: () => void) => client?.getQueryCache().subscribe(listener) ?? (() => {}),
+    (listener: () => void) =>
+      client?.getQueryCache().subscribe(({ query, type }) => {
+        // Child observers can register during render. Only session data can retire this editor.
+        if (type !== 'added' && type !== 'removed' && type !== 'updated') return;
+        if (query.queryKey.length === 1 && query.queryKey[0] === sessionQueryKey[0]) listener();
+      }) ?? (() => {}),
     [client],
   );
   const sessionSnapshot = useCallback(() => client?.getQueryData<BrowserSession>(sessionQueryKey), [client]);
@@ -436,10 +441,7 @@ function DepartureDialog({
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3 sm:grid-cols-2">
-        <AlertDialogCancel
-          ref={stayButton}
-          className="ui-control shrink text-center leading-snug"
-        >
+        <AlertDialogCancel ref={stayButton} className="ui-control shrink text-center leading-snug">
           <span className="min-w-0">{m.thread_authoring_stay()}</span>
         </AlertDialogCancel>
         <AlertDialogAction

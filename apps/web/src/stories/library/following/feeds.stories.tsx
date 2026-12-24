@@ -189,6 +189,12 @@ function prepareFeeds(saved = false) {
   };
 }
 
+export const FeedDirectory: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepareFeeds(true)} />
+  ),
+};
+
 export const Activity: StoryObj<typeof meta> = {
   name: 'Order releases and retry loading more sources',
   render: () => (
@@ -199,6 +205,20 @@ export const Activity: StoryObj<typeof meta> = {
       prepareFixture={() => prepareFeeds(true)}
     />
   ),
+};
+
+export const MoreSources: StoryObj<typeof meta> = {
+  tags: ['interaction'],
+  render: Activity.render!,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const button = await main.findByRole('button', { name: m.feeds_more_sources() });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await main.findByRole('button', { name: m.library_follow_retry() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await main.findByRole('link', { name: later.label })).toHaveFocus();
+  },
 };
 
 export const Sources: StoryObj<typeof meta> = {
