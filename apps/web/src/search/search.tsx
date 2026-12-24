@@ -1,3 +1,5 @@
+import { useSearchLibraryActionHost } from './library-action-port';
+import { AccountActionDialog } from '../session/account-action-dialog';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import { languageDisplayName } from './language-display-name';
@@ -895,6 +897,25 @@ export function SearchPage({
       }}
     />
   );
+  const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
+  const saveAccess = standalone && session === null ? 'pending' : signedOut ? 'signed-out' : 'host';
+  const savedQuery = selectionFromExecuted(committedState);
+  const save =
+    saveAccess !== 'pending' &&
+    savedQuery.state === 'admitted' &&
+    (saveAccess === 'signed-out' && searchHref ? (
+      <AccountActionDialog
+        returnTo={searchHref}
+        trigger={
+          <Button type="button" variant="outline" className="ui-control">
+            {m.library_saved_query_create({}, options)}
+          </Button>
+        }
+      />
+    ) : (
+      <SaveQuery id="catalogue-search" selection={savedQuery} />
+    ));
+  const saveByCriteria = standalone && constraints.length > 0 && !filtersOnly;
   const results = (
     <SearchResultsRegion
       key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
@@ -904,7 +925,8 @@ export function SearchPage({
       type={type}
       selectedFacets={selectedFacets}
       share={share}
-      saveAccess={standalone && session === null ? 'pending' : signedOut ? 'signed-out' : 'host'}
+      save={saveByCriteria ? null : save}
+      saveAccess={saveAccess}
       data={data}
       pendingWindow={pendingWindow}
       onRetry={onRetry}
@@ -1182,47 +1204,55 @@ export function SearchPage({
         </p>
       )}
       {constraints.length > 0 && (
-        <div className="flex min-w-0 items-start gap-1">
-          <ul aria-label={filterCopy.current} data-search-constraints className="flex min-w-0 flex-wrap gap-1.5">
-            {filterChips.slice(0, 2)}
-            {filterChips.length > 2 && (
-              <li className="min-w-0 max-w-full">
-                <NativeDisclosure
-                  data-search-more-constraints
-                  label={`+${number.format(filterChips.length - 2)} · ${filterCopy.current}`}
-                >
-                  <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(2)}</ul>
-                </NativeDisclosure>
-              </li>
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <div className="flex min-w-0 max-w-full items-start gap-1">
+            <ul aria-label={filterCopy.current} data-search-constraints className="flex min-w-0 flex-wrap gap-1.5">
+              {filterChips.slice(0, 2)}
+              {filterChips.length > 2 && (
+                <li className="min-w-0 max-w-full">
+                  <NativeDisclosure
+                    data-search-more-constraints
+                    label={`+${number.format(filterChips.length - 2)} · ${filterCopy.current}`}
+                  >
+                    <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(2)}</ul>
+                  </NativeDisclosure>
+                </li>
+              )}
+            </ul>
+            {constraints.some(({ details }) => details !== undefined) && (
+              <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
+                <dl data-search-constraint-details className="space-y-3">
+                  {constraints.map(({ key, text, details, description, descriptionLang }, index) =>
+                    details !== undefined ? (
+                      <div key={key} className="min-w-0 space-y-1">
+                        <dt className="font-medium wrap-anywhere">
+                          {m.search_constraint_identity_filter(
+                            { number: number.format(index + 1), label: text },
+                            options,
+                          )}
+                        </dt>
+                        {description && <dd lang={descriptionLang}>{description}</dd>}
+                        <dd className="min-w-0">
+                          <code
+                            tabIndex={0}
+                            className="block max-w-full rounded-sm select-text whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {JSON.stringify(details, null, 2)}
+                          </code>
+                        </dd>
+                      </div>
+                    ) : null,
+                  )}
+                </dl>
+              </ResourceDetails>
             )}
-          </ul>
-          {constraints.some(({ details }) => details !== undefined) && (
-            <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
-              <dl data-search-constraint-details className="space-y-3">
-                {constraints.map(({ key, text, details, description, descriptionLang }, index) =>
-                  details !== undefined ? (
-                    <div key={key} className="min-w-0 space-y-1">
-                      <dt className="font-medium wrap-anywhere">
-                        {m.search_constraint_identity_filter(
-                          { number: number.format(index + 1), label: text },
-                          options,
-                        )}
-                      </dt>
-                      {description && <dd lang={descriptionLang}>{description}</dd>}
-                      <dd className="min-w-0">
-                        <code
-                          tabIndex={0}
-                          className="block max-w-full rounded-sm select-text whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          {JSON.stringify(details, null, 2)}
-                        </code>
-                      </dd>
-                    </div>
-                  ) : null,
-                )}
-              </dl>
-            </ResourceDetails>
-          )}
+          </div>
+          {saveByCriteria &&
+            nativeObservation &&
+            data?.queryState &&
+            (!data.recovery || data.recovery.status === 'ready') &&
+            !editing &&
+            save && <div className="ms-auto">{save}</div>}
         </div>
       )}
     </div>
