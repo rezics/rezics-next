@@ -87,8 +87,8 @@ export const History: Story = {
     await expect(rows.getAllByRole('listitem')).toHaveLength(4);
     const sale = within(rows.getAllByRole('listitem')[0]!);
     await expect(sale.getByText(m.creator_sales_paid(), { exact: true })).toBeVisible();
-    const search = view.getByRole('searchbox', { name: m.creator_review_search() });
-    await userEvent.type(search, 'quiet places');
+    const search = () => within(canvasElement).getByRole('searchbox', { name: m.creator_review_search() });
+    await userEvent.type(search(), 'quiet places{Enter}');
     await expect(view.getByText(m.creator_review_count({ visible: 2, received: 4 }), { exact: false })).toBeVisible();
     const compare = view.getAllByRole('checkbox');
     await userEvent.click(compare[0]!);
@@ -103,11 +103,12 @@ export const History: Story = {
     await expect(details[1]!.closest('details')).not.toHaveAttribute('open');
     await userEvent.keyboard('{Escape}');
     await expect(openComparison).toHaveFocus();
-    await userEvent.type(search, ' missing');
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'quiet places missing{Enter}');
     await expect(view.getByText(m.creator_review_no_matches())).toBeVisible();
     await expect(view.getByText(m.creator_review_hidden_selection({ count: 2 }))).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.creator_review_reset() }));
-    await expect(search).toHaveValue('');
+    await waitFor(() => expect(search()).toHaveValue(''));
     await userEvent.click(view.getByRole('button', { name: m.creator_review_clear_selection() }));
     await expect(view.getByRole('region', { name: m.creator_review_heading() })).toHaveFocus();
     await expect(view.getByRole('link', { name: m.creator_sales_next() })).toHaveAttribute(

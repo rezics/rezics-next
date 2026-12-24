@@ -1,5 +1,14 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Award, LockKeyhole, CircleDashed } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,6 +16,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
+import { usePageFind } from '../../search/header-search/page-find';
 import { getLocale } from '../../paraglide/runtime.js';
 import { AchievementDate, AchievementWindow } from './achievement-date';
 import type { AchievementMemberRow, AchievementVisibility } from './contracts';
@@ -123,12 +133,7 @@ function DisplaySettings({
             </div>
           )}
           <div className="flex basis-full flex-wrap gap-2">
-            <Button
-              className="ui-control"
-              disabled={status === 'saving' || !changed}
-              type="submit"
-              variant="outline"
-            >
+            <Button className="ui-control" disabled={status === 'saving' || !changed} type="submit" variant="outline">
               {status === 'saving' ? m.settings_saving() : m.rwearned_save()}
             </Button>
             {changed && (
@@ -189,7 +194,9 @@ function AchievementRow({
       />
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id={titleId} className="min-w-0 text-lg font-semibold leading-snug wrap-anywhere">{row.title}</h2>
+          <h2 id={titleId} className="min-w-0 text-lg font-semibold leading-snug wrap-anywhere">
+            {row.title}
+          </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {row.state === 'earned' && <span className="font-medium text-primary">{m.rwearned_earned()}</span>}
             {row.state === 'revoked' && <Badge variant="destructive">{m.rwearned_revoked()}</Badge>}
@@ -213,9 +220,7 @@ function AchievementRow({
                 {row.state === 'revoked' && `${m.rwearned_earned()} `}
                 <AchievementDate value={row.earnedAt} />
               </span>
-              {row.state === 'earned' && (
-                <span>{m.rwearned_current({ audience: audience(row, row) })}</span>
-              )}
+              {row.state === 'earned' && <span>{m.rwearned_current({ audience: audience(row, row) })}</span>}
             </p>
             {editable(row) && (
               <DisplaySettings
@@ -283,6 +288,19 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState('');
+  const inHeader = usePageFind({
+    enabled: rows.length > 0,
+    label: m.rwearned_search(),
+    query,
+    onSubmit: setQuery,
+  });
+  const focusSearch = useCallback(() => {
+    const field =
+      search.current ??
+      list.current?.ownerDocument.querySelector<HTMLInputElement>('[data-list-search] input[type="search"]');
+    if (field) field.focus();
+    else list.current?.ownerDocument.getElementById(headingId)?.focus();
+  }, [headingId]);
   const [filter, setFilter] = useState<Filter>('all');
   const [drafts, setDrafts] = useState<ReadonlySet<string>>(() => new Set());
   const [history, setHistory] = useState<string | null>(null);
@@ -321,7 +339,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
   const clear = () => {
     setQuery('');
     setFilter('all');
-    search.current?.focus();
+    focusSearch();
   };
   const resume = (row: AchievementMemberRow, section: 'display' | 'history') => (
     <Button
@@ -351,9 +369,9 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
     if (details) {
       details.open = true;
       details.querySelector('summary')?.focus();
-    } else search.current?.focus();
+    } else focusSearch();
     setJump(null);
-  }, [jump, rows]);
+  }, [jump, rows, focusSearch]);
   const previous = rows.find((row) => row.state !== 'in-progress' && identity(row) === history);
   const pending = rows.filter((row) => editable(row) && drafts.has(identity(row)));
   const hasResults = rows.some(matches);
@@ -365,16 +383,18 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
       {rows.length ? (
         <>
           <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-            <Input
-              ref={search}
-              type="search"
-              autoComplete="off"
-              aria-label={m.rwearned_search()}
-              placeholder={m.rwearned_search()}
-              className="min-w-0 flex-1 basis-64"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-            />
+            {!inHeader && (
+              <Input
+                ref={search}
+                type="search"
+                autoComplete="off"
+                aria-label={m.rwearned_search()}
+                placeholder={m.rwearned_search()}
+                className="min-w-0 flex-1 basis-64"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+              />
+            )}
             <div className="flex min-w-0 flex-wrap gap-1" role="group" aria-label={m.rwearned_title()}>
               {filters.map(([value, label]) => (
                 <Button
@@ -417,7 +437,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
                 onSetVisibility={onSetVisibility}
                 returnToSearch={() => {
                   setHistory(identity(row));
-                  search.current?.focus();
+                  focusSearch();
                 }}
               />
             ))}

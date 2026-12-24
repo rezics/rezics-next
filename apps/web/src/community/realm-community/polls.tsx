@@ -15,6 +15,7 @@ import { useEffect, useId, useState, useSyncExternalStore, type MouseEvent } fro
 import type { OperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
+import { usePageFind } from '../../search/header-search/page-find';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { threadLocation } from '../../threads/thread-href';
@@ -301,6 +302,12 @@ function PollRows({
 }) {
   const id = useId();
   const [filter, setFilter] = useState('');
+  const inHeader = usePageFind({
+    label: m.realm_polls_filter_page(),
+    query: filter,
+    onSubmit: setFilter,
+    isCurrent: resultIsCurrent,
+  });
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const fold = (value: string) => value.normalize('NFC').toLocaleLowerCase(locale);
   const term = fold(filter.trim());
@@ -310,27 +317,27 @@ function PollRows({
 
   return (
     <>
-      <Field>
-        <FieldLabel htmlFor={id}>{m.realm_polls_filter_page()}</FieldLabel>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            id={id}
-            type="search"
-            autoComplete="off"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            className="min-w-0 flex-1"
-          />
-          {filter ? (
-            <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => setFilter('')}>
-              {m.board_discussion_reset()}
-            </Button>
-          ) : null}
-        </div>
-      </Field>
-      {timed && matches.length > 1 ? (
-        <p className="text-sm text-muted-foreground">{m.realm_polls_soonest()}</p>
-      ) : null}
+      {!inHeader && (
+        <Field>
+          <FieldLabel htmlFor={id}>{m.realm_polls_filter_page()}</FieldLabel>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              id={id}
+              type="search"
+              autoComplete="off"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              className="min-w-0 flex-1"
+            />
+            {filter ? (
+              <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => setFilter('')}>
+                {m.board_discussion_reset()}
+              </Button>
+            ) : null}
+          </div>
+        </Field>
+      )}
+      {timed && matches.length > 1 ? <p className="text-sm text-muted-foreground">{m.realm_polls_soonest()}</p> : null}
       {matches.length ? (
         <ul role="list" className="divide-y divide-border">
           {matches.map((poll) => (

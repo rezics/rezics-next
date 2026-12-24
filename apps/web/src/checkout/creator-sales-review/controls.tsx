@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
+import { usePageFind } from '../../search/header-search/page-find';
 import { creatorSaleSettlementLabel } from '../creator-sale-inspection';
 import {
   CREATOR_SALE_SEARCH_LIMIT,
@@ -27,6 +28,13 @@ type Props = {
 /** Received-page filters keep phone and keyboard reading within the existing page. */
 export function CreatorSalesReviewControls({ review, criteria, visible, change, reset, current }: Props) {
   const filtered = reviewIsFiltered(criteria);
+  const inHeader = usePageFind({
+    label: m.creator_review_search(),
+    query: criteria.text,
+    enabled: current,
+    maxLength: CREATOR_SALE_SEARCH_LIMIT,
+    onSubmit: (text) => change({ ...criteria, text }),
+  });
   return (
     <section
       id="creator-sales-review-heading"
@@ -37,73 +45,90 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
       <p id="creator-sales-review-scope" className="sr-only">
         {m.creator_review_scope()}
       </p>
-      <fieldset
-        disabled={!current}
-        aria-describedby="creator-sales-review-scope"
-        className="grid min-w-0 gap-3 @min-[38rem]/review:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] @min-[38rem]/review:items-end"
+      <div
+        className={
+          inHeader
+            ? 'grid min-w-0 items-center gap-x-5 gap-y-2 @min-[38rem]/review:grid-cols-[minmax(12rem,18rem)_minmax(0,1fr)]'
+            : 'space-y-2'
+        }
       >
-        <legend className="sr-only">{m.creator_review_filters()}</legend>
-        <Field className="min-w-0 gap-1.5">
-          <FieldLabel htmlFor="creator-sales-review-text">{m.creator_review_search()}</FieldLabel>
-          <Input
-            id="creator-sales-review-text"
-            type="search"
-            autoComplete="off"
-            maxLength={CREATOR_SALE_SEARCH_LIMIT}
-            value={criteria.text}
-            onChange={(event) => change({ ...criteria, text: event.currentTarget.value })}
-            className={fieldClass}
-            aria-describedby="creator-sales-review-scope"
-          />
-        </Field>
-        <Field className="min-w-0 gap-1.5">
-          <FieldLabel htmlFor="creator-sales-review-settlement" className="block text-sm font-medium">
-            {m.creator_sale_settlement()}
-          </FieldLabel>
-          <Select
-            disabled={!current}
-            items={[
-              { value: 'all', label: m.creator_review_all_settlements() },
-              ...settlementStates.map((value) => ({
-                value,
-                label: `${creatorSaleSettlementLabel(value)} (${review.settlements[value]})`,
-              })),
-            ]}
-            value={criteria.settlement}
-            onValueChange={(value) => {
-              const settlement = value === 'all' ? 'all' : settlementStates.find((state) => state === value);
-              if (settlement) change({ ...criteria, settlement });
-            }}
-          >
-            <SelectTrigger id="creator-sales-review-settlement" className={fieldClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">{m.creator_review_all_settlements()}</SelectItem>
-                {settlementStates.map((state) => (
-                  <SelectItem key={state} value={state}>
-                    {creatorSaleSettlementLabel(state)} ({review.settlements[state]})
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </fieldset>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
-        <p role="status" aria-live="polite" aria-atomic="true" className="text-muted-foreground tabular-nums">
-          {m.rw_creator_page_scope()} · {m.creator_review_count({ visible, received: review.sales.length })}
-        </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ui-control-sm px-1.5"
-          disabled={!current || !filtered}
-          onClick={reset}
+        <fieldset
+          disabled={!current}
+          aria-describedby="creator-sales-review-scope"
+          className={
+            inHeader
+              ? 'min-w-0'
+              : 'grid min-w-0 gap-3 @min-[38rem]/review:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] @min-[38rem]/review:items-end'
+          }
         >
-          {m.creator_review_reset()}
-        </Button>
+          <legend className="sr-only">{m.creator_review_filters()}</legend>
+          {!inHeader && (
+            <Field className="min-w-0 gap-1.5">
+              <FieldLabel htmlFor="creator-sales-review-text">{m.creator_review_search()}</FieldLabel>
+              <Input
+                id="creator-sales-review-text"
+                type="search"
+                autoComplete="off"
+                maxLength={CREATOR_SALE_SEARCH_LIMIT}
+                value={criteria.text}
+                onChange={(event) => change({ ...criteria, text: event.currentTarget.value })}
+                className={fieldClass}
+                aria-describedby="creator-sales-review-scope"
+              />
+            </Field>
+          )}
+          <Field className="min-w-0 gap-1.5">
+            <FieldLabel
+              htmlFor="creator-sales-review-settlement"
+              className={inHeader ? 'sr-only' : 'block text-sm font-medium'}
+            >
+              {m.creator_sale_settlement()}
+            </FieldLabel>
+            <Select
+              disabled={!current}
+              items={[
+                { value: 'all', label: m.creator_review_all_settlements() },
+                ...settlementStates.map((value) => ({
+                  value,
+                  label: `${creatorSaleSettlementLabel(value)} (${review.settlements[value]})`,
+                })),
+              ]}
+              value={criteria.settlement}
+              onValueChange={(value) => {
+                const settlement = value === 'all' ? 'all' : settlementStates.find((state) => state === value);
+                if (settlement) change({ ...criteria, settlement });
+              }}
+            >
+              <SelectTrigger id="creator-sales-review-settlement" className={fieldClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">{m.creator_review_all_settlements()}</SelectItem>
+                  {settlementStates.map((state) => (
+                    <SelectItem key={state} value={state}>
+                      {creatorSaleSettlementLabel(state)} ({review.settlements[state]})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        </fieldset>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
+          <p role="status" aria-live="polite" aria-atomic="true" className="text-muted-foreground tabular-nums">
+            {m.rw_creator_page_scope()} · {m.creator_review_count({ visible, received: review.sales.length })}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ui-control-sm px-1.5"
+            disabled={!current || !filtered}
+            onClick={reset}
+          >
+            {m.creator_review_reset()}
+          </Button>
+        </div>
       </div>
       <NativeDisclosure
         label={criteria.work || criteria.offer ? m.creator_review_active_filters() : m.creator_review_filters()}
