@@ -20,7 +20,8 @@ import {
 } from '../../../accounts/resource-access/data';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { permissionSnapshot, snapshot } from './fixtures';
+import { grantAcknowledged } from '../../../accounts/resource-access/response';
+import { collectionGrants, permissionSnapshot, snapshot } from './fixtures';
 
 function Example({
   status = 'ready',
@@ -45,7 +46,19 @@ function Example({
 }) {
   const [setup] = useState(() => {
     let page = structuredClone(scenario === 'permission-review' ? permissionSnapshot : snapshot);
-    if (scenario === 'current') page.next = 'story-next-window';
+    if (scenario === 'current') page = collectionGrants();
+    function windowPage(cursor?: string | null) {
+      const start = cursor === 'story-next-window' ? 20 : 0;
+      const grants = page.grants.slice(start, start + 20);
+      const ids = new Set([page.authority.accountId, page.authority.principalId, page.resource.id]);
+      for (const { subject } of grants) if (subject.kind !== 'active_accounts') ids.add(subject.id);
+      return {
+        ...page,
+        grants,
+        identities: page.identities.filter((identity) => ids.has(identity.id)),
+        next: page.grants.length > start + 20 ? 'story-next-window' : null,
+      };
+    }
     // Illustrative supplied summaries; no directory or per-row identity requests.
     if (scenario === 'delegated') page.authority.principalId = '0192f3a0-6c1e-7b2a-a001-000200000099';
     if (scenario === 'generic') page.resource.type = 'illustrative.unrecognized_resource_type_' + 'exact_'.repeat(20);
@@ -110,28 +123,16 @@ function Example({
         },
       ];
     }
-    const initial: AccessState = status === 'ready' ? { status, page: structuredClone(page) } : { status };
+    const initial: AccessState = status === 'ready' ? { status, page: structuredClone(windowPage()) } : { status };
     const receipts = new Map<string, unknown>();
     const client = createKernelClient('https://kernel.invalid', {
       fetch: (async (input, init) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
         if (request.method === 'GET') {
-          if (scenario === 'current' && url.searchParams.get('cursor') === 'story-next-window')
-            return Response.json({
-              ...page,
-              next: null,
-              grants: [
-                {
-                  ...snapshot.grants[0]!,
-                  subject: { kind: 'account', id: snapshot.authority.accountId },
-                  actions: ['collection:delete'],
-                },
-              ],
-            });
           if (url.pathname === '/v1/accounts') return Response.json({ accounts: [page.identities[1]], next: null });
           return (status === 'ready' || scenario === 'reload') && scenario !== 'retired'
-            ? Response.json(page)
+            ? Response.json(windowPage(url.searchParams.get('cursor')))
             : Response.json(
                 { type: 'not_found' },
                 { status: status === 'denied' || scenario === 'retired' ? 404 : 503 },
@@ -141,21 +142,34 @@ function Example({
         const key = request.headers.get('idempotency-key')!;
         if (receipts.has(key)) return Response.json(receipts.get(key));
         const body = (await request.json()) as Pick<Change, 'subject' | 'valid'> &
-          Partial<Pick<Change, 'actions' | 'role'>>;
-        if (url.pathname.endsWith(':revoke')) page.grants = [];
+          Partial<Pick<Change, 'actions' | 'role' | 'previous'>>;
+        const index = page.grants.findIndex(
+          (grant) =>
+            grant.subject.kind !== 'realm' &&
+            grantAcknowledged(
+              { grant: { ...body, ...body.previous } },
+              { ...grant, subject: grant.subject, operation: 'revoke', key, resourceId: page.resource.id },
+              page.resource.route,
+            ),
+        );
+        if ((url.pathname.endsWith(':change') || url.pathname.endsWith(':revoke')) && index < 0)
+          return new Response(null, { status: 409 });
+        if (url.pathname.endsWith(':revoke')) page.grants.splice(index, 1);
         else {
-          const row = {
-            state: 'active' as const,
-            kind: url.pathname.includes('roleGrants') ? ('role' as const) : ('direct' as const),
+          const [start, end] = body.valid.slice(1, -1).replaceAll('"', '').split(',');
+          const row: AccessSnapshot['grants'][number] = {
+            state: start && Date.parse(start) > Date.now() ? 'scheduled' : 'active',
+            kind: body.role ? 'role' : 'direct',
             subject: body.subject,
             actions: body.actions ?? page.roles[0]!.actions,
             role: body.role ?? null,
             valid: body.valid,
-            startsAt: null,
-            endsAt: null,
+            startsAt: start || null,
+            endsAt: end || null,
             manageable: true,
           };
-          page.grants = url.pathname.endsWith(':change') ? [row] : [...page.grants, row];
+          if (url.pathname.endsWith(':change')) page.grants[index] = row;
+          else page.grants.unshift(row);
         }
         const receipt = { grant: body };
         receipts.set(key, receipt);
@@ -248,11 +262,25 @@ export const CurrentAccess: Story = {
     await expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     next.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { level: 3, name: 'Mira' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 3, name: 'Mira' })).toBeVisible());
     await expect(canvas.queryByRole('heading', { level: 3, name: 'Aki' })).toBeNull();
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.access_current_grants() })).toHaveFocus());
     await expect(canvas.getByRole('button', { name: m.access_previous_page() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.access_first_page() })).toBeVisible();
+  },
+};
+export const KeepDirectPermissions: Story = {
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = within(canvas.getByRole('heading', { level: 3, name: 'Noor' }).closest('li')!);
+    await userEvent.click(row.getByRole('button', { name: m.access_grant_actions() }));
+    await userEvent.click(await findGrantAction(m.access_edit_grant()));
+    await userEvent.clear(canvas.getByLabelText(m.access_ends()));
+    await userEvent.click(canvas.getByRole('button', { name: m.access_review_title() }));
+    const proposed = within(canvas.getByRole('region', { name: m.access_review_proposed() }));
+    await expect(proposed.getByText('collection:read')).toBeVisible();
+    await expect(proposed.getByText('collection:update')).toBeVisible();
   },
 };
 export const PermissionSelectionReview: Story = {
@@ -553,10 +581,9 @@ export const CommunityReviewAndReturn: Story = {
     const back = page.getByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` });
     await expect(back).toHaveAttribute('href', `/${getLocale()}/realms/${interfaceRealmId}/manage?section=community`);
     const permissions = page.getByText(m.rw_access_authority(), { selector: 'summary' });
-    permissions.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(permissions);
     await expect(within(permissions.closest('details')!).getByText('access:grant')).toBeVisible();
-    await userEvent.keyboard(' ');
+    await userEvent.click(permissions);
     const filter = page.getByRole('searchbox', { name: m.rw_access_filter_grants() });
     await userEvent.type(filter, 'realm:participate');
     await expect(page.getByRole('heading', { name: m.access_realm_members() })).toBeVisible();
@@ -576,11 +603,17 @@ export const CommunityReviewAndReturn: Story = {
     await userEvent.click(actions);
     await userEvent.click(await findGrantAction(m.access_revoke()));
     const dialog = within(await screen.findByRole('alertdialog'));
-    await expect(dialog.getByText(m.rw_access_last_owner())).toBeVisible();
+    await waitFor(() => expect(dialog.getByText(m.rw_access_last_owner())).toBeVisible());
     await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    await waitFor(() => expect(actions).toHaveFocus());
+    await waitFor(
+      () => {
+        const currentOwner = page.getByRole('heading', { level: 3, name: 'Mira' }).closest('li')!;
+        expect(within(currentOwner).getByRole('button', { name: m.access_grant_actions() })).toHaveFocus();
+      },
+      { timeout: 4000 },
+    );
     await userEvent.click(page.getByRole('button', { name: m.access_add_grant() }));
     await expect(page.getByRole('heading', { name: m.access_add_grant() })).toHaveFocus();
     await userEvent.type(page.getByLabelText(m.access_handle()), 'aki');

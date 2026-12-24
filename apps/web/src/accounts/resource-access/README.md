@@ -21,7 +21,10 @@ Loss of admission removes them. Changing the source or losing permission retires
 Grant review leads with the recipient, resource and acting authority. Keep supplied handles and exact IDs
 beside the names so similar labels can be checked without leaving review. Compare only an edited grant with
 its proposal. A new grant shows the addition alone because the recipient may already have other grants.
-Revocation reviews the exact grant. The page cannot determine the last owner from a window of grants.
+When editing a direct grant with multiple permissions, preserve the full selection for date changes.
+Selecting one replacement permission replaces the set. Review shows both sides.
+Revocation shows the exact recipient, resource, acting authority, grant and validity before confirmation.
+The page cannot determine the last owner from a window of grants.
 
 The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md#who-manages-what)
 records SMF's independent moderation checks and XenForo's separate staff powers. Apply the same distinction to
@@ -34,8 +37,11 @@ exercises a read-only group, delayed refresh, owner revocation cancellation and 
 
 Resource identity, acting-as presentation and owner-transfer labels lead with recognizable labels supplied by the
 current DTO. Show a known resource kind, or an honest generic resource when no title is supplied, and retain visible
-organization/Realm role meaning. Missing labels stay unavailable. Full resource ID, route/type and subject IDs
-belong in labeled technical details; exact transfer operands remain inspectable before confirmation.
+organization/Realm role meaning. Missing labels stay unavailable. Show the resource ID with its label and a
+subject ID for an unnamed or deleted recipient.
+Keep route, type and all IDs in technical details. The acting account and any delegating principal describe
+the current authority. The grant records supply no historical grantor. Exact transfer operands remain
+inspectable before confirmation.
 
 This presentation covers `identityName`, `subjectTitle`, `SubjectName`, the ready resource/acting-as area and
 `owner-transfer.tsx`, with consistent stories and regressions. It consumes only the existing 20-grant/22-identity

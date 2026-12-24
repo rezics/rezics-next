@@ -1,10 +1,13 @@
-import { ContentItem } from '@rezics/ui/content-item';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ContentActionTrigger } from '@rezics/ui/content-actions';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Tombstone } from '@rezics/ui/tombstone';
-import { Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
+import { Input } from '@rezics/ui/shadcn/input';
+
+import { Users, Clock, Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceDetails } from '../../resource-details';
@@ -49,7 +52,7 @@ function grantState(grant: Grant) {
 function GrantPermissions({ grant }: { grant: Grant }) {
   if (grant.kind === 'role') {
     return (
-      <details className="min-w-0">
+      <details className="min-w-0 open:basis-full">
         <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
           {m.access_review_expansion()} ({grant.actions.length})
         </NativeDisclosureSummary>
@@ -130,43 +133,71 @@ export function GrantList({
           {m.rw_access_no_matches()}
         </p>
       )}
-      <ul className="divide-y divide-border">
+      <ul className="@container divide-y divide-border">
         {visible.map(({ grant, identity, title, handle, label, status }, index) => {
           const { subject } = grant;
+          const unnamed =
+            (subject.kind === 'account' || subject.kind === 'organization') &&
+            (identity?.state !== 'active' || (!identity.displayName && !identity.handle));
           const description = `${prefix}-recipient-${index}`;
           const editable = mayChangeGrant(page, grant);
           const menuLabel = editable ? m.access_grant_actions() : m.report_more();
           return (
-            <ContentItem
+            <li
               key={grantReference(grant)}
-              className="min-w-0 [overflow-wrap:anywhere] [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
-              title={title}
-              headingLevel={3}
-              railPlacement="beside"
-              metadata={
-                <>
-                  <span id={description} className="sr-only">
-                    {title} · {label}
-                  </span>
-                  {handle && <span>{handle}</span>}
-                  <span className="font-medium text-foreground">{label}</span>
-                  <span>{status}</span>
-                  {!editable && <span>{m.rw_access_view_only()}</span>}
-                </>
-              }
-              preview={
-                <>
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-4 text-sm wrap-anywhere @3xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] @3xl:gap-x-6"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                {identity?.state === 'active' && (identity.displayName || identity.handle) ? (
+                  <AccountAvatar accountId={identity.id} organization={subject.kind === 'organization'}>
+                    {initials(identity.displayName || identity.handle || '')}
+                  </AccountAvatar>
+                ) : subject.kind === 'realm' || subject.kind === 'active_accounts' ? (
+                  <Users
+                    className="size-10 shrink-0 rounded-full bg-muted p-2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <ContentItemHeading
+                    level={3}
+                    className={identity?.state === 'deleted' ? 'sr-only' : 'text-base font-semibold'}
+                  >
+                    <bdi>{title}</bdi>
+                  </ContentItemHeading>
                   {identity?.state === 'deleted' && (
-                    <Tombstone shape="row" reason="deleted" labels={{ deleted: m.access_deleted_account() }} />
+                    <Tombstone shape="row" reason="deleted" labels={{ deleted: title }} />
                   )}
-                  <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4">
-                    {grant.kind === 'direct' && <GrantPermissions grant={grant} />}
-                    <p className="text-muted-foreground">{grantInterval(grant)}</p>
-                  </div>
-                  {grant.kind === 'role' && <GrantPermissions grant={grant} />}
-                </>
-              }
-              actions={
+                  {unnamed && (
+                    <code className="block select-all break-all text-xs text-muted-foreground">{subject.id}</code>
+                  )}
+                  {handle && <bdi className="text-muted-foreground">{handle}</bdi>}
+                  {!editable && <p className="text-muted-foreground">{m.rw_access_view_only()}</p>}
+                </div>
+              </div>
+              <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-3 @3xl:col-span-1 @3xl:block">
+                <p className={grant.role ? 'font-semibold' : 'text-muted-foreground'}>{label}</p>
+                {grant.role && label === m.access_role_installed() && <code className="text-xs">{grant.role}</code>}
+                <GrantPermissions grant={grant} />
+              </div>
+              <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-3 @3xl:col-span-1 @3xl:block">
+                <p className="inline-flex items-center gap-2 font-medium">
+                  {grant.state === 'scheduled' ? (
+                    <Clock aria-hidden="true" className="size-4" />
+                  ) : (
+                    grant.state === 'active' && (
+                      <span aria-hidden="true" className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                    )
+                  )}
+                  {status}
+                </p>
+                <p className="text-pretty text-muted-foreground">{grantInterval(grant)}</p>
+              </div>
+              <div className="col-start-2 row-start-1 @3xl:col-start-4">
+                <span id={description} className="sr-only">
+                  {title} {unnamed ? subject.id : handle} · {grant.role ?? grant.actions.join(', ')} ·{' '}
+                  {grantInterval(grant)}
+                </span>
                 <ResourceDetails
                   label={m.access_identity_details()}
                   renderMenu={(details, triggerRef) => (
@@ -175,6 +206,7 @@ export function GrantList({
                       trigger={
                         <ContentActionTrigger
                           size="icon"
+                          className="min-h-11 min-w-11"
                           ref={triggerRef}
                           aria-label={menuLabel}
                           aria-describedby={description}
@@ -224,8 +256,8 @@ export function GrantList({
                     ]}
                   />
                 </ResourceDetails>
-              }
-            />
+              </div>
+            </li>
           );
         })}
       </ul>
