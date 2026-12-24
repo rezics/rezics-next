@@ -34,6 +34,17 @@
     }
   }
 
+  localeLinks('context-workspace', 'context-workspace--reader', {
+    'reader-english': 'en',
+    'reader-traditional-chinese': 'zh-Hant',
+    'reader-simplified-chinese': 'zh-Hans',
+    'reader-japanese': 'ja',
+    'reader-korean': 'ko',
+    'reader-german': 'de',
+    'reader-french': 'fr',
+    'reader-spanish': 'es',
+  });
+
   const conflict = 'pages-community-edit-conflict-inspection';
   localeLinks(conflict, `${conflict}--inspect-sections`, {
     'english-inspection': 'en',
@@ -190,7 +201,22 @@
   }
   const [sizeTarget, viewport] = previousStories.get(previous) ?? [];
   const localized = localeStories.get(previous);
-  const id = sizeTarget ?? localized?.id;
+  const comparisons = new Map([
+    ['browse-compare-confirm-cancel', 'confirmation'],
+    ['committed-result-and-reload', 'accepted-unselected'],
+    ['adopt-and-public-result', 'selected'],
+    ['reject-and-reload', 'reject-suggestion'],
+    ['ranked-across-bounded-pages', 'ranked-selection'],
+    ['stale-ranked-draft-and-reload', 'stale-ranked-selection'],
+    ['denial-withdraws-private-comparison', 'denied'],
+    ['unavailable-and-reload', 'unavailable'],
+    ['empty', 'empty'],
+    ['loading', 'loading'],
+    ['invalid', 'invalid'],
+    ['public-still-pending', 'pending'],
+  ]);
+  const review = group === 'patterns-candidate-comparison-family' && comparisons.get(previous.split('--')[1]);
+  const id = review ? `patterns-subject-candidate-review--${review}` : (sizeTarget ?? localized?.id);
   if (!id) return;
 
   if (path) url.searchParams.set('path', `/${path[1]}/${id}`);
