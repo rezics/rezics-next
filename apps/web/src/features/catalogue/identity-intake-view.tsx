@@ -33,6 +33,7 @@ export function CreateAuthorityStatus({
   onRetry?: () => void;
 }) {
   const options = { locale: locale as never };
+  const reasonId = useId();
   const signIn = (
     <a className="underline" href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`}>
       {m.account_sign_in({}, options)}
@@ -40,14 +41,16 @@ export function CreateAuthorityStatus({
   );
   const retry =
     onRetry && (pending || authority?.state === 'unknown' || authority?.state === 'refused') ? (
-      <Button className="ui-control" type="button" variant="outline" onClick={onRetry}>
+      <Button className="ui-control" type="button" variant="outline" onClick={onRetry} aria-describedby={reasonId}>
         {m.identity_intake_authority_retry({}, options)}
       </Button>
     ) : null;
   if (pending && !authority)
     return (
       <div className="space-y-2">
-        <p role="status">{m.identity_intake_authority_reading({}, options)}</p>
+        <p id={reasonId} role="status">
+          {m.identity_intake_authority_reading({}, options)}
+        </p>
         {retry}
       </div>
     );
@@ -71,7 +74,9 @@ export function CreateAuthorityStatus({
         : m.identity_intake_authority_unknown({}, options);
   return (
     <div className="space-y-2">
-      <p role="alert">{text}</p>
+      <p id={reasonId} role="alert">
+        {text}
+      </p>
       {retry}
     </div>
   );
@@ -144,8 +149,13 @@ export function IdentityIntakePanel({
     return () => controller.current?.abort();
   }, [intentKey]);
 
+  const admission = useRef<HTMLDivElement>(null);
+  const choice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (confirmed) document.getElementById('create-subject-submit')?.focus();
+    if (!confirmed) return;
+    const review = document.getElementById('create-subject-submit');
+    if (review && !review.matches(':disabled')) review.focus();
+    else (admission.current?.querySelector<HTMLElement>('button, a') ?? choice.current)?.focus();
   }, [confirmed]);
 
   const query = intent ? normalizeIdentityQuery(intent.q) : null;
@@ -369,13 +379,15 @@ export function IdentityIntakePanel({
         </div>
       ) : null}
 
-      <CreateAuthorityStatus
-        locale={locale}
-        authority={authority ?? page?.actions.createAuthority}
-        href={createHref ?? `/${locale}/catalogue/new`}
-        {...(authorityPending ? { pending: true } : {})}
-        {...(onRefreshAuthority ? { onRetry: onRefreshAuthority } : {})}
-      />
+      <div className="contents" ref={admission}>
+        <CreateAuthorityStatus
+          locale={locale}
+          authority={authority ?? page?.actions.createAuthority}
+          href={createHref ?? `/${locale}/catalogue/new`}
+          {...(authorityPending ? { pending: true } : {})}
+          {...(onRefreshAuthority ? { onRetry: onRefreshAuthority } : {})}
+        />
+      </div>
       <div className="flex min-w-0 flex-wrap gap-2">
         {!confirmed && continueWithResults && intentKey ? (
           <Button
@@ -399,9 +411,12 @@ export function IdentityIntakePanel({
             {m.identity_intake_unverified({}, options)}
           </Button>
         ) : null}
-        {confirmed ? (
-          <p role="status" className="content-center text-sm">
-            {confirmedUnverified ? m.identity_intake_unverified({}, options) : m.identity_intake_continue({}, options)}
+        {/* A locked form can represent a pending or uncertain write. Its own receipt owns the outcome. */}
+        {confirmed && !disabled ? (
+          <p ref={choice} role="status" tabIndex={-1} className="content-center text-sm">
+            {confirmedUnverified
+              ? m.identity_intake_draft_unverified({}, options)
+              : m.identity_intake_draft({}, options)}
           </p>
         ) : null}
         {currentState.phase !== 'idle' ? (

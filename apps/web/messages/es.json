@@ -5405,6 +5405,8 @@
   "identity_intake_choose_type": "Elige un tipo antes de buscar.",
   "identity_intake_continue": "Continuar con una ficha nueva",
   "identity_intake_denied": "Ahora no puedes buscar. Inténtalo de nuevo o cambia el nombre.",
+  "identity_intake_draft": "Es solo un borrador. No se ha creado ninguna ficha.",
+  "identity_intake_draft_unverified": "Es solo un borrador. Aún podría haber una ficha duplicada.",
   "identity_intake_empty": "No hay coincidencias para esta búsqueda.",
   "identity_intake_enter_terms": "Indica el nombre y su idioma para buscar.",
   "identity_intake_grain_work": "Obra creativa",

@@ -5405,6 +5405,8 @@
   "identity_intake_choose_type": "搜尋前請先選擇類型。",
   "identity_intake_continue": "繼續新增條目",
   "identity_intake_denied": "目前無法搜尋。請重試或變更名稱。",
+  "identity_intake_draft": "目前只是草稿，尚未建立條目。",
+  "identity_intake_draft_unverified": "目前只是草稿，仍有可能與現有條目重複。",
   "identity_intake_empty": "這次搜尋沒有相符結果。",
   "identity_intake_enter_terms": "填寫名稱及其語言即可搜尋。",
   "identity_intake_grain_work": "創作作品",
