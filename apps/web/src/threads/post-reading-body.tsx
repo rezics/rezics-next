@@ -1,5 +1,6 @@
 import { useCallback, useMemo, type ComponentProps } from 'react';
 import type { DocumentBody, DocumentMentions } from '../document-body';
+import { PostLanguages, type TranslationWriter } from './post-languages';
 import { PostReadingBody } from './reading-body';
 import { PostImageSources } from './document-image-credit';
 import { NativeDocumentImage } from './document-media';
@@ -22,6 +23,7 @@ export function ThreadPostReadingBody({
   locale = getLocale(),
   readerIdentity,
   isReaderCurrent,
+  translationAuthor,
 }: {
   post: ThreadPost;
   author?: string | undefined;
@@ -32,6 +34,7 @@ export function ThreadPostReadingBody({
   locale?: string;
   readerIdentity?: unknown;
   isReaderCurrent?: () => boolean;
+  translationAuthor?: TranslationWriter | undefined;
 }) {
   const images = useMemo(() => documentImagesForPost(documentMedia, post, pageIndex), [documentMedia, post, pageIndex]);
   const renderImage = useCallback<NonNullable<ComponentProps<typeof DocumentBody>['renderImage']>>(
@@ -63,19 +66,29 @@ export function ThreadPostReadingBody({
   );
   if (post.availability !== 'available') return null;
   return (
-    <PreviewImages.Provider value={(id) => images.get(id) ?? null}>
-      <PostImageSources key={`${post.id}:${post.revisionId}:${post.sha256}`} locale={locale} enabled={images.size > 0}>
-        <PostReadingBody
-          readerIdentity={readerIdentity}
-          {...(isReaderCurrent ? { isReaderCurrent } : {})}
-          wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
-          document={post.body}
-          mentions={mentions}
+    <PostLanguages post={post} locale={locale} author={translationAuthor} isCurrent={isReaderCurrent}>
+      <PreviewImages.Provider value={(id) => images.get(id) ?? null}>
+        <PostImageSources
+          key={`${post.id}:${post.revisionId}:${post.sha256}`}
           locale={locale}
-          renderImage={renderImage}
-          renderExtension={renderExtension}
-        />
-      </PostImageSources>
-    </PreviewImages.Provider>
+          enabled={images.size > 0}
+        >
+          <PostReadingBody
+            readerIdentity={readerIdentity}
+            {...(isReaderCurrent ? { isReaderCurrent } : {})}
+            wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
+            documentLanguage={
+              post.translations?.sourceLanguage ??
+              (typeof post.body.doc.attrs?.lang === 'string' ? post.body.doc.attrs.lang : null)
+            }
+            document={post.body}
+            mentions={mentions}
+            locale={locale}
+            renderImage={renderImage}
+            renderExtension={renderExtension}
+          />
+        </PostImageSources>
+      </PreviewImages.Provider>
+    </PostLanguages>
   );
 }

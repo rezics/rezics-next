@@ -666,6 +666,25 @@ within the existing native document/media limits. Prepared multilingual stories 
 journey at 390 and 1280 pixels in both themes, plus keyboard use and unavailable media. They reuse recorded DTO
 shapes and visibly identify prepared content; they are not native disclosure proof.
 
+### Post languages
+
+`PostLanguages` wraps the admitted original in openings and replies. A living summary uses the same
+reader through `RevisionArticle` with `translate`. The [Content revision](../../../../services/kernel/src/content/README.md#author-translations-of-ordinary-posts)
+owns the available languages. Leave a single-language Post quiet for readers. The signed-in author can
+add a translation from the published Post, compare it with the original, and republish after review.
+Retry an uncertain result with the same command. A conflicting head needs fresh author review.
+
+On a fresh visit try exact browser language preferences in order, including the source. Fall back to the
+original if the translation is older than the source or unavailable. Keep interface language independent.
+Explicit choices take priority. An older translation carries a warning. Save only the choice in the
+current history entry and recheck access before showing it on return.
+
+Exact links open the original unless `#translation` selects the translation published in that revision.
+A missing explicit translation stays unavailable. Quote and reply citations use the displayed publishing
+revision. References and mentions belong to that document. Use Original for its source media.
+The Community / Posts / Post languages stories cover first publication, reapproval after a correction,
+a lost response, a withdrawn revision and return from a translated reference.
+
 ### Published post sections
 
 After hydration, `PostReadingBody` offers Sections for visible, nonempty headings in the admitted publication.

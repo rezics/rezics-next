@@ -26,6 +26,7 @@ import { undoToast } from '@rezics/ui/undo-toast';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingFrame } from './post-reading-frame';
 import { PostInspection } from './post-inspection';
+import { rememberTranslation } from './post-languages';
 import { ThreadPostReadingBody } from './post-reading-body';
 import type { DocumentMentions } from '../document-body';
 import type { ThreadDocumentMedia } from './document-media-read';
@@ -976,6 +977,7 @@ export function ThreadReadingPost({
   // The member slot can be known before any public total exists. A private vote never establishes a score.
   const privateVote = signedIn && composed?.viewer.kind === 'account' && canReact && reactionViewerAvailable;
   const [editing, setEditing] = useState(false);
+  const [translating, setTranslating] = useState<PostCommandLifetime>();
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
   const [editTags, setEditTags] = useState<ThemeChoice[] | undefined>();
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
@@ -1522,7 +1524,7 @@ export function ThreadReadingPost({
                   : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
               }
               overflow={
-                editing ? (
+                editing || translating === lifetime ? (
                   <span />
                 ) : !sessionKnown || titleReadbackCurrent ? (
                   <ContentActionMenu
@@ -1716,6 +1718,31 @@ export function ThreadReadingPost({
           ) : null}
           <ThreadPostReadingBody
             post={post}
+            translationAuthor={
+              ownsPost && post.visibility === 'published' && signedIn && personalReady && !titleReadbackCurrent
+                ? {
+                    current: () => commandReady(),
+                    currentHref: actionHref,
+                    onEditing: (active) => setTranslating(active ? lifetime : undefined),
+                    opening: target.kind === 'thread',
+                    write: async (command) => {
+                      if (!commandReady()) return { ok: false, reason: 'forbidden' };
+                      return revisePost({
+                        data: command,
+                        headers: { 'X-CSRF-Token': lifetime.csrfToken },
+                        fetch: draftFetch(command.body),
+                      });
+                    },
+                    committed: (updated, language) => {
+                      if (!current() || updated.availability !== 'available' || updated.id !== post.id) return;
+                      const pin = updated.translations?.choices.find((row) => row.language === language);
+                      if (pin) rememberTranslation(post.id, pin);
+                      onChange(updated);
+                      if (current()) void onMutation();
+                    },
+                  }
+                : undefined
+            }
             author={author?.state !== 'deleted' ? author?.displayName || author?.handle || undefined : undefined}
             reply={
               signedIn && personalReady && !replyPending && !replyUnavailable && !titleReadbackCurrent

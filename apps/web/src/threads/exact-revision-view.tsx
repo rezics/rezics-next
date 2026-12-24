@@ -2,12 +2,13 @@ import { PreviewImages } from '../editor/preview-images';
 import { PreviewScope } from './subject-boards/preview-scope';
 import { renderSubjectExtension } from './subject-boards/reader';
 import { PostImageSources } from './document-image-credit';
+import { PostLanguages } from './post-languages';
 import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -44,6 +45,7 @@ export function ExactRevisionView({
   isReadingCurrent?: () => boolean;
 }) {
   const locale = getLocale();
+  const [citation, setCitation] = useState<string>();
   const threadTitleId = `revision-thread-${useId().replaceAll(':', '')}`;
   if (
     page.state === 'ready' &&
@@ -124,6 +126,7 @@ export function ExactRevisionView({
       {page.state === 'ready' ? (
         <section className="min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
           <RevisionArticle
+            onCitation={setCitation}
             page={page}
             identity={identity}
             readingIdentity={readingIdentity}
@@ -159,7 +162,7 @@ export function ExactRevisionView({
               >
                 {(entries, triggerRef) => (
                   <CopyDiscussionLink
-                    href={exactRevisionHref(identity, locale)}
+                    href={citation ?? exactRevisionHref(identity, locale)}
                     copyOnly
                     extraEntries={entries}
                     triggerRef={triggerRef}
@@ -196,6 +199,8 @@ export function RevisionArticle({
   readingIdentity,
   isReadingCurrent,
   language,
+  translate = false,
+  onCitation,
   summaryHeading,
 }: {
   page: Extract<ExactRevisionState, { state: 'ready' }>;
@@ -203,6 +208,8 @@ export function RevisionArticle({
   readingIdentity?: unknown;
   isReadingCurrent?: (() => boolean) | undefined;
   language?: string;
+  translate?: boolean;
+  onCitation?: (href: string) => void;
   summaryHeading?: ReactNode;
 }) {
   const locale = getLocale();
@@ -222,32 +229,47 @@ export function RevisionArticle({
           </p>
         </div>
       )}
-      <PreviewScope identity={readingIdentity ?? page.revision}>
-        <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
-          <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
-            <PostReadingBody
-              toolsHeading={summaryHeading}
-              renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
-              key={`${page.revision.id}:${page.revision.revisionId}`}
-              readerIdentity={readingIdentity ?? page.revision}
-              {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
-              wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
-              {...(language ? { documentLanguage: language, pinDocumentTools: false } : {})}
-              document={page.revision.body}
-              mentions={page.mentions}
-              locale={locale}
-              renderImage={(occurrence) => (
-                <NativeDocumentImage
-                  image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
-                  occurrence={occurrence}
-                  alt={occurrence.alt}
-                  locale={locale}
-                />
-              )}
-            />
-          </PostImageSources>
-        </PreviewImages.Provider>
-      </PreviewScope>
+      <PostLanguages
+        onCitation={onCitation}
+        post={page.revision}
+        admitted={page}
+        locale={locale}
+        exact={!translate}
+        toolsHeading={summaryHeading}
+        isCurrent={isReadingCurrent}
+      >
+        <PreviewScope identity={readingIdentity ?? page.revision}>
+          <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
+            <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
+              <PostReadingBody
+                toolsHeading={summaryHeading}
+                renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
+                key={`${page.revision.id}:${page.revision.revisionId}`}
+                readerIdentity={readingIdentity ?? page.revision}
+                {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
+                wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
+                documentLanguage={
+                  page.revision.translations?.sourceLanguage ??
+                  language ??
+                  (typeof page.revision.body.doc.attrs?.lang === 'string' ? page.revision.body.doc.attrs.lang : null)
+                }
+                {...(language ? { pinDocumentTools: false } : {})}
+                document={page.revision.body}
+                mentions={page.mentions}
+                locale={locale}
+                renderImage={(occurrence) => (
+                  <NativeDocumentImage
+                    image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
+                    occurrence={occurrence}
+                    alt={occurrence.alt}
+                    locale={locale}
+                  />
+                )}
+              />
+            </PostImageSources>
+          </PreviewImages.Provider>
+        </PreviewScope>
+      </PostLanguages>
     </>
   );
 }

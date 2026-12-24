@@ -37,6 +37,8 @@ function projection(kind: string): object | undefined {
     subject_ids: null,
     media_ids: null,
     body: null,
+    translations: null,
+    translation_body: null,
     sha256: null,
     revised_at: null,
     thread_kind: null,

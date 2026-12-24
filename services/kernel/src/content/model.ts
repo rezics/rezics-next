@@ -190,6 +190,8 @@ export type PostInput = Readonly<{
   mediaIds?: readonly MediaId[];
 }>;
 export type RevisionInput = Readonly<{
+  /** When supplied, body is the translation. The locked head supplies the original. */
+  translation?: import('./post-languages.ts').TranslationInput;
   threadId: ThreadId;
   /** Thread opening title, committed with this body revision. */
   title?: string;
@@ -213,7 +215,7 @@ export type PostBlockRevisionInput = Pick<RevisionInput, 'threadId' | 'itemId'> 
 export type RequestContext = Readonly<{ idempotencyKey: string; deadline: number; requestId: string }>;
 export type AnchoredPosition = Readonly<{ partition: Partition; epoch: number; position: bigint }>;
 export type Anchored<T> = Readonly<{ value: T; anchor: AnchoredPosition }>;
-export type ReadContext = Readonly<{ actor: Actor; deadline: number }>;
+export type ReadContext = Readonly<{ actor: Actor; deadline: number; translationRevisionId?: string }>;
 export type Page<T> = Readonly<{ entries: readonly T[]; nextCursor: string | null; anchor: AnchoredPosition }>;
 export type UnfinishedPortError = Error & { readonly port: string };
 

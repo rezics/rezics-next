@@ -17,7 +17,8 @@ SELECT 'board'::text AS kind, b.board_id AS id, NULL::uuid AS thread_id,
        NULL::timestamptz AS deleted_at, false AS restorable, NULL::uuid AS decision_id,
        NULL::text AS revision_restriction, NULL::uuid AS revision_restriction_decision_id,
        NULL::uuid AS publication_place_id, NULL::boolean AS question, NULL::text AS published_at,
-       NULL::uuid[] AS review_tag_ids, NULL::uuid[] AS platform_review_tag_ids
+       NULL::uuid[] AS review_tag_ids, NULL::uuid[] AS platform_review_tag_ids,
+       NULL::jsonb AS translations, NULL::bytea AS translation_body
 FROM input i JOIN content.publication_policy b ON b.route=i.route AND b.board_id=i.id
 WHERE i.kind='board'
 UNION ALL
@@ -26,7 +27,7 @@ SELECT 'thread', t.thread_id, t.thread_id, t.board_id, NULL::uuid, t.author_acco
        t.availability, t.created_at, NULL::text, NULL::uuid[], NULL::uuid[], NULL::bytea, NULL::bytea,
        NULL::timestamptz, t.kind, NULL::text, NULL::jsonb, NULL::uuid, NULL::timestamptz, false, NULL::uuid,
        NULL::text, NULL::uuid, t.publication_place_id, t.question,
-       to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), NULL::uuid[], NULL::uuid[]
+       to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), NULL::uuid[], NULL::uuid[], NULL::jsonb, NULL::bytea
 FROM input i JOIN content.thread t ON t.route=i.route
   AND t.thread_id=CASE WHEN i.kind='thread' THEN i.id ELSE i.thread_id END
 WHERE i.kind IN ('thread','opening','thread_post')
@@ -37,7 +38,7 @@ SELECT 'post', p.post_id, p.thread_id, NULL::uuid, p.reply_to_post_id, p.author_
        CASE WHEN h.recorded_transaction_id IS DISTINCT FROM p.recorded_transaction_id THEN h.recorded_at ELSE NULL::timestamptz END,
        NULL::text, NULL::text, NULL::jsonb, NULL::uuid, p.deleted_at,
        p.purge_started_at IS NULL AND NOT p.purge_completed AND h.availability='available', d.decision_id,
-       rr.mode, rr.decision_id, NULL::uuid, NULL::boolean, NULL::text, NULL::uuid[], NULL::uuid[]
+       rr.mode, rr.decision_id, NULL::uuid, NULL::boolean, NULL::text, NULL::uuid[], NULL::uuid[], NULL::jsonb, NULL::bytea
 FROM input i JOIN content.post p ON p.route=i.route AND p.thread_id=i.thread_id
   AND p.post_id=CASE WHEN i.kind='opening' THEN (
     SELECT t.first_post_id FROM content.thread t WHERE t.route=i.route AND t.thread_id=i.thread_id
@@ -55,8 +56,9 @@ SELECT 'revision', r.revision_id, r.thread_id, r.board_id, r.post_id, NULL::uuid
        r.availability, r.recorded_at, r.licence, r.subject_ids, r.media_ids,
        CASE WHEN i.include_body THEN r.body ELSE NULL::bytea END, r.body_sha256, NULL::timestamptz,
        NULL::text, NULL::text, r.vote_citation, NULL::uuid, NULL::timestamptz, false, NULL::uuid,
-       rr.mode, rr.decision_id, NULL::uuid, NULL::boolean, NULL::text, r.review_tag_ids, r.platform_review_tag_ids
+       rr.mode, rr.decision_id, NULL::uuid, NULL::boolean, NULL::text, r.review_tag_ids, r.platform_review_tag_ids,
+       r.translations, CASE WHEN i.include_body AND i.kind='translated_revision' THEN r.translation_body ELSE NULL::bytea END
 FROM input i JOIN content.revision r ON r.route=i.route AND r.revision_id=i.id AND r.thread_id=i.thread_id
 LEFT JOIN content.post_revision_restriction rr ON rr.route=r.route AND rr.revision_id=r.revision_id
   AND rr.lifted_at IS NULL
-WHERE i.kind='revision';
+WHERE i.kind IN ('revision','translated_revision');

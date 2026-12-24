@@ -128,6 +128,42 @@ describe('post revise precondition through the mounted kernel', () => {
     return view!.revisedAt;
   }
 
+  test('translation retry preserves one Post, a correction leaves the exact cited words on their old source', async () => {
+    const { firstPost } = await create('Map of 1952');
+    const path = `/v1/posts/${firstPost.id}/revisions`;
+    const command = {
+      body: snapshot('Carte de 1952'),
+      translation: { language: 'fr', sourceLanguage: 'en', title: 'Le port' },
+    };
+    const publish = (head: string, key: string, input: unknown) =>
+      call('POST', path, input, key, { 'if-match': JSON.stringify(head) });
+    const key = randomUUID();
+    const before = await marks(firstPost.id);
+    const translated = await publish(firstPost.revisionId, key, command);
+    expect(translated.response.status).toBe(200);
+    const id = translated.body.post.revisionId;
+    const pin = { language: 'fr', revisionId: id, sourceRevisionId: firstPost.revisionId };
+    expect(translated.body.post.translations.choices).toEqual([pin]);
+    expect(translated.body.post.body).toEqual(snapshot('Map of 1952'));
+    expect((await publish(firstPost.revisionId, key, command)).body.post.revisionId).toBe(id);
+    expect((await marks(firstPost.id)).posts).toBe(before.posts);
+    expect((await publish(firstPost.revisionId, randomUUID(), command)).response.status).toBe(412);
+    const edit = await publish(id, randomUUID(), { body: snapshot('Map of 1953') });
+    expect(edit.response.status).toBe(200);
+    const current = (await call('GET', `/v1/posts/${firstPost.id}`)).body.post;
+    expect(current.translations).toEqual({
+      sourceLanguage: 'en',
+      sourceRevisionId: edit.body.post.revisionId,
+      choices: [pin],
+    });
+    expect(current.translation).toBeUndefined();
+    const confirmed = await publish(current.revisionId, randomUUID(), { ...command, body: snapshot('Carte de 1953') });
+    expect(confirmed.body.post.translations.choices[0].sourceRevisionId).toBe(current.revisionId);
+    const cited = (await call('GET', path + '/' + id)).body.post;
+    expect(cited.licence).toBe('CC-BY-SA-4.0');
+    expect(cited.translation).toEqual({ ...pin, title: 'Le port', body: command.body });
+  });
+
   test('a matching If-Match revises, a stale one is 412 with no write, and readers see one edited time', async () => {
     const thread = await create('Original bytes');
     const postId = thread.firstPost.id;

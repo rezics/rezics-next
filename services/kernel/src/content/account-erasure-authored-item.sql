@@ -28,7 +28,7 @@ WITH input AS NOT MATERIALIZED (
   WHERE p.availability = 'available' AND p.visibility = 'published'
 ), cleared AS (
   UPDATE content.revision r
-  SET body = NULL, body_sha256 = NULL, search_text = NULL, availability = 'erased'
+  SET body = NULL, translations = NULL, translation_body = NULL, body_sha256 = NULL, search_text = NULL, availability = 'erased'
   FROM page p CROSS JOIN input i
   WHERE r.route = i.route AND r.post_id = p.post_id
     AND r.revision_id = p.revision_id AND p.changed
