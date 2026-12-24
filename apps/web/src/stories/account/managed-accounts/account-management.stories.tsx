@@ -37,7 +37,7 @@ export const OwnAccount: Story = {
       `/${getLocale()}/accounts/${automation.id}`,
     );
     await expect(responsibility.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(
-      m.managed_current(),
+      m.acctdirectory_operated_by_you(),
     );
   },
 };

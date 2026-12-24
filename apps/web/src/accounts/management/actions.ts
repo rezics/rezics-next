@@ -16,9 +16,8 @@ import {
   type Inventory,
 } from './data';
 
-async function reader() {
+async function reader(request: Request) {
   setResponseHeader('cache-control', 'private, no-store');
-  const request = getRequest();
   await prepareSession(request, env as Partial<SessionEnv>);
   return viewerCredential(request);
 }
@@ -31,8 +30,9 @@ export const readManagedAccounts = createServerFn({ method: 'GET' })
   .validator(validateCursors)
   .handler(async ({ data }): Promise<Page<Inventory>> => {
     try {
-      const signal = getRequest().signal;
-      const authorization = await reader();
+      const request = getRequest();
+      const { signal } = request;
+      const authorization = await reader(request);
       if (!authorization) return { state: 'signed-out' };
       const page = await loadInventory(kernelClient(), authorization, data, signal);
       if (page.state !== 'ready') return page;
@@ -58,8 +58,9 @@ export const readAccountManagement = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }): Promise<Page<Detail>> => {
     try {
-      const signal = getRequest().signal;
-      const authorization = await reader();
+      const request = getRequest();
+      const { signal } = request;
+      const authorization = await reader(request);
       if (!authorization) return { state: 'signed-out' };
       const page = await loadDetail(kernelClient(), authorization, data.accountId, data, signal);
       if (page.state !== 'ready') return page;
@@ -71,7 +72,7 @@ export const readAccountManagement = createServerFn({ method: 'GET' })
         authNavigation: projectManagedAuthNavigation(
           page.authActions,
           page.value,
-          sessionSubject(getRequest())!,
+          sessionSubject(request)!,
           env as Partial<SessionEnv>,
         ),
       };

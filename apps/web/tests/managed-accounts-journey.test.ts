@@ -32,7 +32,7 @@ installManagedModuleMocks();
 beforeAll(install);
 const { failure, issuerPage, loadDetail, loadInventory, readCursors } = await import('../src/accounts/management/data');
 const { AccountManagementPage, ManagedAccountsPage } = await import('../src/accounts/management/pages');
-const { inventoryExample, detailExample, organization, human, automation } =
+const { inventoryExample, detailExample, organization, human, automation, publisher } =
   await import('../src/accounts/management/story-api');
 const { getLocale, locales, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -122,7 +122,7 @@ test('returning from detail restores only directory coordinates and keeps them o
     `href="/${getLocale()}/accounts?organizationsCursor=group+%2B%2F%26&amp;operatorsCursor=software+%3D%3F"`,
   );
   expect(html).toContain(
-    `href="/${getLocale()}/accounts/${automation.id}?fromOrganizations=group+%2B%2F%26&amp;fromOperators=software+%3D%3F"`,
+    `href="/${getLocale()}/accounts/${publisher.id}?fromOrganizations=group+%2B%2F%26&amp;fromOperators=software+%3D%3F"`,
   );
   expect(html).not.toContain('managedAccountVisit');
   expect(html).not.toContain('returnTo');
@@ -239,7 +239,7 @@ test('current native inventory and detail DTOs retain viewer and navigation and 
   value.responsibilities.items[0]!.navigation = { state: 'unavailable' };
   value.responsibilities.items[1]!.navigation = { state: 'concealed' };
   const detail = detailExample(organization.id);
-  detail.responsibilities = value.responsibilities;
+  detail.responsibilities!.items[0]!.navigation = { state: 'unavailable' };
   const client = createKernelClient('https://kernel.example.test', {
     fetch: (async (input) => Response.json(String(input).endsWith('/management') ? detail : value)) as typeof fetch,
   });
@@ -265,7 +265,7 @@ test('current native inventory and detail DTOs retain viewer and navigation and 
   expect(html).not.toContain(`/${getLocale()}/accounts/${automation.id}`);
   expect(html).toContain('http://127.0.0.1:4200/automated/new');
   expect(html).toContain('http://127.0.0.1:4200/automated/open');
-  const software = detailExample(automation.id);
+  const software = detailExample(publisher.id);
   const authNavigation = projectManagedAuthNavigation(
     {
       state: 'ready',
@@ -293,7 +293,7 @@ test('current native inventory and detail DTOs retain viewer and navigation and 
       retry() {},
     }),
   );
-  expect(target).toContain(`http://127.0.0.1:4200/operators/transfer?accountId=${automation.id}`);
+  expect(target).toContain(`http://127.0.0.1:4200/operators/transfer?accountId=${publisher.id}`);
   expect(target).not.toContain('account:read');
 });
 

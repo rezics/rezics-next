@@ -230,6 +230,11 @@ Organization management requires current membership and the exact organization t
 link back to the original directory window and keep roster and operator windows independent. Filter only the
 displayed roster. A denied roster exposes no rows, filter or cursor. Only a separately projected membership
 action for that organization can open Auth, which rechecks every command and protects the last owner.
+Show the exact organization ID beside that handoff so the reader can compare it with Auth. In the directory
+and its finder, show and match the ID of an admitted organization without a handle. Keep it beside the
+organization title even when member management is unavailable. Mark a visible roster identity as the viewer
+only when its account and membership IDs match the current session subject. Keep missing identities unlinked
+and omit their IDs. Name who operates each current automated account from the enclosing account context.
 [Resource access](../apps/web/src/accounts/resource-access/README.md#review-and-return) checks its own grant authority.
 
 Settings show supplied name/handle and initials avatar, unnamed if neither exists, Identity unavailable if absent.

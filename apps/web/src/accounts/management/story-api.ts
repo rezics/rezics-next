@@ -32,11 +32,36 @@ export const archive = {
   handle: 'night-train-archive',
   displayName: 'Night Train Archive',
 };
-const reservationId = '01a1a000-0000-7000-8000-000000000104';
+export const publisher = {
+  ...automation,
+  id: '01a1a000-0000-7000-8000-000000000111',
+  handle: 'atlas-publisher',
+  displayName: 'Atlas Publisher',
+};
+export const handlelessGroup = {
+  ...organization,
+  id: '01a1a000-0000-7000-8000-000000000115',
+  displayName: null,
+  handle: null,
+};
+const unnamedGroups = Array.from({ length: 5 }, (_, index) => ({
+  ...handlelessGroup,
+  id: handlelessGroup.id.slice(0, -1) + (5 + index),
+}));
 const admitted = { state: 'admitted' as const };
+function operated(account: typeof automation, operator: typeof human | typeof organization, reservationId: string) {
+  return {
+    operator,
+    responsibility: { account, accountId: account.id, reservationId, state: 'current' as const, navigation: admitted },
+  };
+}
+const indexerHold = operated(automation, human, '01a1a000-0000-7000-8000-000000000104');
+const archiveHold = operated(archive, human, '01a1a000-0000-7000-8000-000000000109');
+const publisherHold = operated(publisher, organization, '01a1a000-0000-7000-8000-000000000112');
 const concealed = { state: 'concealed' as const };
 type Mode =
   | 'populated'
+  | 'unnamed'
   | 'loading'
   | 'paged'
   | 'transfer'
@@ -63,7 +88,7 @@ export function inventoryExample(): Inventory {
     },
     responsibilities: {
       items: [
-        { account: automation, accountId: automation.id, reservationId, state: 'current', navigation: admitted },
+        { ...indexerHold.responsibility },
         {
           account: null,
           accountId: '01a1a000-0000-7000-8000-000000000105',
@@ -77,21 +102,31 @@ export function inventoryExample(): Inventory {
   };
 }
 export function detailExample(accountId: string): Detail {
-  const group = accountId === readingGroup.id ? readingGroup : organization;
-  const isOrganization = accountId === group.id;
+  const group = [organization, readingGroup, ...unnamedGroups].find((group) => group.id === accountId);
+  const hold = [indexerHold, archiveHold, publisherHold].find((item) => item.responsibility.accountId === accountId);
+  const isOrganization = !!group;
   const self = accountId === human.id;
   return {
-    account: isOrganization ? group : self ? human : accountId === archive.id ? archive : automation,
+    account: group ?? hold?.responsibility.account ?? human,
     self,
     role: isOrganization ? 'owner' : null,
-    operator: !isOrganization && !self ? organization : null,
-    relation: !isOrganization && !self ? { operatorAccountId: organization.id, reservationId, version: '2' } : null,
+    operator: hold?.operator ?? null,
+    relation: hold
+      ? { operatorAccountId: hold.operator.id, reservationId: hold.responsibility.reservationId, version: '2' }
+      : null,
     members: {
       state: 'ready',
       items: isOrganization ? [{ accountId: human.id, account: human, role: 'owner' }] : [],
       next: null,
     },
-    responsibilities: isOrganization || self ? inventoryExample().responsibilities : null,
+    responsibilities: self
+      ? inventoryExample().responsibilities
+      : group === organization
+        ? {
+            items: [{ ...publisherHold.responsibility }],
+            next: null,
+          }
+        : null,
   };
 }
 function refusal() {
@@ -108,6 +143,10 @@ export const routes: FakeRoute[] = [
       const error = refusal();
       if (error) return error;
       const value = inventoryExample();
+      if (mode === 'unnamed') {
+        value.organizations.items = unnamedGroups.map((account) => ({ account, role: 'owner', navigation: admitted }));
+        value.responsibilities.items = [];
+      }
       if (mode === 'empty' || mode === 'preparing') {
         value.organizations = { state: mode === 'preparing' ? 'preparing' : 'ready', items: [], next: null };
         value.responsibilities = { items: [], next: null };
@@ -121,7 +160,7 @@ export const routes: FakeRoute[] = [
           {
             account: archive,
             accountId: archive.id,
-            reservationId: '01a1a000-0000-7000-8000-000000000109',
+            reservationId: archiveHold.responsibility.reservationId,
             state: 'reconciling',
             navigation: { state: 'unavailable' },
           },
@@ -133,15 +172,7 @@ export const routes: FakeRoute[] = [
           value.organizations.items = [{ account: readingGroup, role: 'member', navigation: admitted }];
         } else value.organizations.next = 'groups-2';
         if (query.get('operatorsCursor') === 'operators-2') {
-          value.responsibilities.items = [
-            {
-              account: archive,
-              accountId: archive.id,
-              reservationId: '01a1a000-0000-7000-8000-000000000109',
-              state: 'current',
-              navigation: admitted,
-            },
-          ];
+          value.responsibilities.items = [{ ...archiveHold.responsibility }];
         } else value.responsibilities.next = 'operators-2';
       }
       if (mode === 'long') {
@@ -168,7 +199,7 @@ export const routes: FakeRoute[] = [
       const error = refusal();
       if (error) return error;
       const value = detailExample(match![1]!);
-      if (mode === 'member' || value.account.id === readingGroup.id) {
+      if ((mode === 'member' && value.account.kind === 'organization') || value.account.id === readingGroup.id) {
         value.role = 'member';
         value.members = { state: 'denied', items: [], next: null };
         value.responsibilities = null;

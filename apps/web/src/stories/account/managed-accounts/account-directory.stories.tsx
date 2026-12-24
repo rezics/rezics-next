@@ -6,6 +6,7 @@ import {
   archive,
   automation,
   human,
+  handlelessGroup,
   inventoryExample,
   organization,
   readingGroup,
@@ -40,13 +41,9 @@ export const Current: Story = {
   play: async (context) => {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(await main.findByText(m.managed_current())).toBeVisible();
+    await expect(await main.findByText(m.acctdirectory_operated_by_you())).toBeVisible();
     await expect(main.queryByRole('searchbox', { name: m.rwacclocate_scope() })).toBeNull();
     await expect(await main.findByText(m.managed_reconciling())).toBeVisible();
-    await expect(main.getByRole('link', { name: directoryLinkName(organization) })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/organizations/'),
-    );
     await expect(main.getByRole('link', { name: m.managed_create_organization() })).toHaveAttribute(
       'href',
       'https://auth.example.test/organizations/new',
@@ -93,6 +90,7 @@ function loadedDirectory() {
       navigation: { state: 'admitted' },
     },
   );
+  inventory.organizations.items.push({ account: handlelessGroup, role: 'owner', navigation: { state: 'admitted' } });
   inventory.responsibilities.next = 'operators-2';
   inventory.responsibilities.items.push({
     account: archive,
@@ -143,6 +141,7 @@ export const LocateLoadedAccount: Story = {
     await expect(input).toHaveFocus();
     await userEvent.type(input, '翻訳');
     await expect(finder.getByRole('status')).toHaveTextContent('Bibliothèque');
+    await expect(finder.getByRole('status')).toHaveTextContent('01a1a000-0000-7000-8000-000000000109');
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     await userEvent.keyboard('{Escape}');
     await userEvent.type(input, '@not-here');
@@ -151,6 +150,24 @@ export const LocateLoadedAccount: Story = {
     await expect(operator).toBeVisible();
     await userEvent.click(main.getByRole('button', { name: m.managed_refresh() }));
     await expect(main.getByRole('searchbox')).toHaveValue('');
+  },
+};
+export const IdentifyById: Story = {
+  render: () => render('unnamed'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const input = main.getByRole('searchbox', { name: m.rwacclocate_scope() });
+    const target = () => main.getByRole('link', { name: new RegExp(handlelessGroup.id) });
+    await userEvent.type(input, handlelessGroup.id);
+    await userEvent.keyboard('{Enter}');
+    await expect(target()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await main.findByRole('link', { name: m.managed_back() });
+    await expect(main.getByText(handlelessGroup.id)).toBeVisible();
+    await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
+    await main.findByRole('searchbox', { name: m.rwacclocate_scope() });
+    await expect(target()).toHaveFocus();
   },
 };
 export const Empty: Story = {
@@ -227,6 +244,10 @@ export const ReturnToSecondPage: Story = {
     }
     await userEvent.click(operated);
     await expect(await main.findByRole('heading', { name: m.managed_operator_title() })).toBeVisible();
+    await expect(main.getByRole('link', { name: human.displayName })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@${human.handle}`,
+    );
     const back = main.getByRole('link', { name: m.managed_back() });
     await expect(back).toHaveAttribute(
       'href',
@@ -297,7 +318,7 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
   };
   await inspect();
   await userEvent.click(main.getByRole('link', { name: directoryLinkName(organization) }));
-  await expect(await main.findByRole('heading', { level: 2, name: m.managed_holders_title() })).toBeVisible();
+  await expect(await main.findByRole('heading', { level: 2, name: m.acctdirectory_members() })).toBeVisible();
   await inspect();
   await expect(main.getByRole('link', { name: m.managed_options() })).toHaveAttribute(
     'href',
