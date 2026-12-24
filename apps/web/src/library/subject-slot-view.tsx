@@ -1970,7 +1970,7 @@ function SubjectLibrarySlotView({
             {showChooser && (
               <Exposure operation="collection.list">
                 <CollectionChooserPanel
-                  key={collectionVisit}
+                  visit={collectionVisit}
                   subject={subject}
                   locale={locale}
                   action={action}

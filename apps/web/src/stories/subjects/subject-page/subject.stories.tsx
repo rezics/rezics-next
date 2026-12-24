@@ -25,6 +25,7 @@ import { storySubjects } from '../../../kernel/story-subjects';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { continuationSubject } from '../../../kernel/fake/view-continuation';
 import { AppShell } from '../../../shell/shell';
+import { collectionItemCount } from '../../../shell/collection-item-count';
 import { Cover, type CoverSubject, type CoverSummary } from '@rezics/ui/cover';
 import { CoverViewer } from '@rezics/ui/cover-viewer';
 
@@ -266,6 +267,29 @@ export const CollectionCounts: Story = {
     await expect(choices.getByRole('button', { name: /Books I come back to/, pressed: false })).toHaveTextContent(
       m.discovery_count_unavailable(),
     );
+  },
+};
+
+export const ConfirmCollectionByKeyboard: Story = {
+  tags: ['interaction', '!dev'],
+  render: CollectionCounts.render!,
+  play: async (context) => {
+    const choices = within(await openCollectionMenu(context));
+    const destination = { name: /To read this winter/, pressed: false };
+    const empty = await choices.findByRole('button', destination);
+    empty.focus();
+    await userEvent.keyboard('{Enter}');
+    const confirm = await choices.findByRole('button', { name: m.library_subject_add_confirm() });
+    confirm.focus();
+    await userEvent.keyboard('{Enter}');
+    const result = within(await choices.findByRole('navigation', { name: m.library_subject_heading() }));
+    // The refreshed list replaces the original controls after the receipt appears.
+    await waitFor(() => expect(choices.getByRole('button', destination)).toHaveTextContent(collectionItemCount(1)));
+    await expect(result.getByRole('status')).toHaveFocus();
+    await userEvent.tab();
+    await expect(
+      result.getByRole('link', { name: m.library_subject_collection_open({ title: 'To read this winter' }) }),
+    ).toHaveFocus();
   },
 };
 

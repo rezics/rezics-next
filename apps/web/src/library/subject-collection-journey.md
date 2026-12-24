@@ -73,7 +73,9 @@ for review. Show the new occurrence consequence before confirmation. Cancel retu
 Send the reviewed visibility as `expectedVisibility` on the member command. Verify the reader and credential
 against the current session. Kernel binds the visibility to the idempotency key and checks it under the
 Collection lock before placement. A conflict requires reopening Collections and choosing again. After success,
-show the receipt and destination link. A second add needs a new selection and confirmation.
+show the receipt and destination link. Keyboard confirmation focuses the receipt so Tab reaches Open.
+Keep that focus through the list refresh. Cancel the transfer if the reader moves away while the write
+is pending. Pointer confirmation keeps native focus. A second add needs a new selection and confirmation.
 Paging, refresh or a later page response
 cannot change that captured target or mint a replacement command key. Previous steps back once; Restart rereads page
 one; Next consumes the opaque frontier. Closing the chooser returns focus to its trigger. Next and Restart expose the
