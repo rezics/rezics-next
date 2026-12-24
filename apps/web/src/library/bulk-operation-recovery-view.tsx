@@ -8,7 +8,11 @@ import { bulkOperationUndoHref } from './bulk-operation-undo';
 import { operationAction, OperationDates, operationLayout, OperationReturn } from './bulk-operation-presentation';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { searchWindowFocus } from '../search/search-window/focus';
-import { canCancelBulkOperation, type LibraryBulkRecoveryRead, type LibraryBulkOutcome } from './bulk-operation-recovery';
+import {
+  canCancelBulkOperation,
+  type LibraryBulkRecoveryRead,
+  type LibraryBulkOutcome,
+} from './bulk-operation-recovery';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { LibraryPageStatus } from './page-status';
@@ -94,11 +98,7 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
             <SelectContent align="start" alignItemWithTrigger={false} className="w-max max-w-[min(22rem,85vw)]">
               <SelectGroup>
                 {items.map(({ value, label }) => (
-                  <SelectItem
-                    key={value}
-                    value={value}
-                    className="[&>span]:min-w-0 [&>span]:whitespace-normal"
-                  >
+                  <SelectItem key={value} value={value} className="[&>span]:min-w-0 [&>span]:whitespace-normal">
                     {label}
                   </SelectItem>
                 ))}
@@ -142,7 +142,9 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
             <span className="text-sm text-muted-foreground tabular-nums">{outcome.ordinal}</span>
             <code className="text-sm">{outcome.subjectId}</code>
             <div className="col-start-2 min-w-0 text-sm sm:col-start-3">
-              <span className="font-medium">{stateLabels[outcome.state]()}</span>
+              <span className={isIssue(outcome) ? 'font-semibold text-destructive' : 'font-medium'}>
+                {stateLabels[outcome.state]()}
+              </span>
               <code className="ml-2 text-xs text-muted-foreground">{outcome.state}</code>
               {outcome.memberId ? (
                 <p className="text-muted-foreground">{m.bulk_operation_member({ id: outcome.memberId })}</p>
@@ -261,29 +263,31 @@ export function LibraryBulkOperationRecoveryView({
         </PageHeading>
         <OperationSummary operation={operation} canLeave={!cancellationOpen} />
       </header>
-      <dl
-        aria-label={m.library_bulk_recovery_progress()}
-        className="grid grid-cols-3 gap-4 border-y py-4 sm:grid-cols-6"
-      >
-        {totals.map(({ label, value }) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd
-              className={typeof value === 'number' ? 'text-2xl font-semibold tracking-tight tabular-nums' : 'text-sm'}
-            >
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <section className="space-y-2 border-y py-3">
+        <h2 className="font-semibold">{m.library_bulk_recovery_progress()}</h2>
+        <dl aria-label={m.library_bulk_recovery_progress()} className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
+          {totals.map(({ label, value }) => (
+            <div key={label} className="flex min-w-0 flex-row-reverse items-baseline justify-end gap-2">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd
+                className={
+                  typeof value === 'number' ? 'min-w-5 text-right font-semibold tabular-nums' : 'text-sm font-semibold'
+                }
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <div className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden">
         {cancelState === 'uncertain' ? (
-          <p role="status" className="max-w-prose text-sm">
+          <p role="status" className="max-w-prose border-l-2 border-destructive pl-3 text-sm font-medium">
             {cancelAvailable ? m.library_bulk_recovery_cancel_uncertain() : m.rwshelfoperation_cancel_unknown()}
           </p>
         ) : cancelState === 'refused' ? (
           <p role="status">{m.library_bulk_recovery_cancel_refused()}</p>
-        ) : cancelState === 'accepted' || (operation.cancelRequested && operation.phase !== 'cancelled') ? (
+        ) : cancelState === 'accepted' || operation.cancelRequested ? (
           <p role="status">
             {operation.phase === 'cancelled' && counts?.pending === 0 && counts?.reconciling === 0
               ? m.library_bulk_recovery_cancel_accepted()
@@ -328,53 +332,55 @@ export function LibraryBulkOperationRecoveryView({
       </div>
       <OperationDates operation={operation} />
       <section aria-busy={busy} className="min-w-0 space-y-3">
-        <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold tracking-tight">
-          {m.bulk_operation_results()}
-        </h2>
-        <nav className="flex flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
-          {previous ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold tracking-tight">
+            {m.bulk_operation_results()}
+          </h2>
+          <nav className="flex flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
+            {previous ? (
+              <Button
+                className="ui-control-sm shrink"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={(event) => activate(event, previous)}
+              >
+                {m.library_window_previous()}
+              </Button>
+            ) : null}
+            {first ? (
+              <Button
+                className="ui-control-sm shrink"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={(event) => activate(event, first)}
+              >
+                {m.library_window_first()}
+              </Button>
+            ) : null}
+            {read.next ? (
+              <Button
+                className="ui-control-sm shrink"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={(event) => activate(event, () => readMore(addressOperationId, read.next!))}
+              >
+                {m.library_bulk_recovery_read_more()}
+              </Button>
+            ) : null}
             <Button
               className="ui-control-sm shrink"
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={(event) => activate(event, previous)}
+              onClick={(event) => activate(event, () => readAgain(addressOperationId))}
             >
-              {m.library_window_previous()}
+              {m.library_vndb_browse_refresh()}
             </Button>
-          ) : null}
-          {first ? (
-            <Button
-              className="ui-control-sm shrink"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={(event) => activate(event, first)}
-            >
-              {m.library_window_first()}
-            </Button>
-          ) : null}
-          {read.next ? (
-            <Button
-              className="ui-control-sm shrink"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={(event) => activate(event, () => readMore(addressOperationId, read.next!))}
-            >
-              {m.library_bulk_recovery_read_more()}
-            </Button>
-          ) : null}
-          <Button
-            className="ui-control-sm shrink"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={(event) => activate(event, () => readAgain(addressOperationId))}
-          >
-            {m.library_vndb_browse_refresh()}
-          </Button>
-        </nav>
+          </nav>
+        </div>
         {readFailed ? (
           <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
             <p role="status">{m.rwshelfoperation_read_retry()}</p>

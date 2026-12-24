@@ -104,13 +104,11 @@ function fixture({
   read,
   addressOperationId = operationId,
   authorized = true,
-  cancelState = 'idle',
 }: {
   label: string;
   read: LibraryBulkRecoveryRead;
   addressOperationId?: string;
   authorized?: boolean;
-  cancelState?: 'idle' | 'capturing' | 'pending' | 'uncertain' | 'refused' | 'accepted';
 }): Story {
   return {
     name: `Constructed fixture / ${label}`,
@@ -125,8 +123,6 @@ function fixture({
         readAgain={fn()}
         readMore={fn()}
         cancel={fn()}
-        retryCancel={fn()}
-        cancelState={cancelState}
       />
     ),
   };
@@ -285,20 +281,38 @@ export const MixedPageReview: Story = {
   },
 };
 
-export const UncertainCancellation = fixture({
-  label: 'uncertain original cancellation',
-  read: {
-    state: 'available',
-    operation: operation('applying'),
-    outcomes: [
-      outcome('applied', '0', 'fixture-subject-one'),
-      outcome('pending', '1', 'fixture-subject-two'),
-      outcome('reconciling', '2', 'fixture-subject-three'),
-    ],
-    next: null,
-  },
-  cancelState: 'uncertain',
-});
+function CancellationJourney() {
+  const [stage, setStage] = useState<'uncertain' | 'requested' | 'cancelled'>('uncertain');
+  const stopped = stage === 'cancelled';
+  const counts = stopped ? { ...workingCounts, pending: 0, reconciling: 0, applied: 2, cancelled: 1 } : workingCounts;
+  return (
+    <LibraryBulkOperationRecoveryView
+      addressOperationId={operationId}
+      authorized
+      read={{
+        state: 'available',
+        operation: { ...operation(stopped ? 'cancelled' : 'applying', counts), cancelRequested: stage !== 'uncertain' },
+        outcomes: [
+          outcome('applied', '0', 'fixture-subject-one'),
+          outcome(stopped ? 'cancelled' : 'pending', '1', 'fixture-subject-two'),
+          outcome(stopped ? 'applied' : 'reconciling', '2', 'fixture-subject-three'),
+        ],
+        next: null,
+      }}
+      readAgain={() => {
+        if (stage === 'requested') setStage('cancelled');
+      }}
+      readMore={fn()}
+      cancelState={stage === 'uncertain' ? 'uncertain' : 'accepted'}
+      retryCancel={() => setStage('requested')}
+    />
+  );
+}
+
+export const UncertainCancellation: Story = {
+  name: 'Constructed fixture / uncertain original cancellation',
+  render: () => <CancellationJourney />,
+};
 
 export const RemovalReport: Story = {
   render: () => (

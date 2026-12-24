@@ -65,9 +65,11 @@ export function EntryUndoForm({
         <input type="hidden" name="revision" value={undo.revision} />
         <input type="hidden" name="idempotencyKey" value={undo.idempotencyKey ?? key} />
         {undo.credential ? <input type="hidden" name="credential" value={undo.credential} /> : null}
-        <p role="status" className="min-w-0 max-w-full">
-          {m.library_removed()}
-        </p>
+        {!retry && (
+          <p role="status" className="min-w-0 max-w-full">
+            {m.library_removed()}
+          </p>
+        )}
         <Button className={entryActionClassName} variant="outline" size="sm" type="submit" disabled={disabled}>
           {retry ? m.library_entry_restore_retry_action() : m.editor_undo()}
         </Button>

@@ -178,7 +178,7 @@ export function BulkOperationUndoView({
     return (
       <section
         key={ordinal}
-        className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full space-y-2 border-l-2 border-foreground pl-3 text-sm [overflow-wrap:anywhere]"
         aria-labelledby={headingId}
       >
         <h3
@@ -216,10 +216,16 @@ export function BulkOperationUndoView({
             ) : null}
           </>
         ) : null}
-        {attempt.status === 'finished' && attempt.result && (
-          <EntryRestoreFeedback restore={attempt.result} locale={locale} />
+        {attempt.result?.ok && (
+          <p role="status" className="font-semibold">
+            {m.library_bulk_undo_restored()}
+          </p>
         )}
-        {attempt.result?.ok && <p role="status">{m.library_bulk_undo_restored()}</p>}
+        {attempt.status === 'finished' &&
+          attempt.result &&
+          (!attempt.result.ok || attempt.result.entry.subject || attempt.result.entry.stateLabel) && (
+            <EntryRestoreFeedback restore={attempt.result} locale={locale} />
+          )}
       </section>
     );
   }
@@ -242,16 +248,19 @@ export function BulkOperationUndoView({
         <div className="space-y-3 border-y py-4">
           <OperationSummary operation={operation} canLeave={!awaitingRestore} />
           {operation.action === 'remove_from_library' ? (
-            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <div className="flex gap-2">
-                <dt>{m.library_bulk_recovery_target_count()}</dt>
-                <dd className="font-semibold tabular-nums">{operation.counts.targets}</dd>
-              </div>
-              <div className="flex gap-2">
-                <dt>{m.library_bulk_recovery_count_success()}</dt>
-                <dd className="font-semibold tabular-nums">{operation.counts.applied}</dd>
-              </div>
-            </dl>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h2 className="font-semibold">{m.library_bulk_recovery_progress()}</h2>
+              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <div className="flex gap-2">
+                  <dt>{m.library_bulk_recovery_target_count()}</dt>
+                  <dd className="font-semibold tabular-nums">{operation.counts.targets}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt>{m.library_bulk_recovery_count_success()}</dt>
+                  <dd className="font-semibold tabular-nums">{operation.counts.applied}</dd>
+                </div>
+              </dl>
+            </div>
           ) : null}
           <OperationDates operation={operation} />
         </div>
@@ -284,71 +293,9 @@ export function BulkOperationUndoView({
                 ? ''
                 : readMessage(state.read)}
       </p>
-      {readable ? (
-        <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
-          <Button
-            className="ui-control-sm shrink"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!authorized || state?.read === 'loading' || busy}
-            onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
-          >
-            {m.managed_refresh()}
-          </Button>
-          <Button
-            className="ui-control-sm shrink"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!authorized || state?.read === 'loading' || busy || !state?.previous}
-            onClick={(event) => beginWindowAction(onPrevious, event.currentTarget)}
-          >
-            {m.library_window_previous()}
-          </Button>
-          <Button
-            className="ui-control-sm shrink"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!authorized || state?.read === 'loading' || busy}
-            onClick={(event) => beginWindowAction(onFirst, event.currentTarget)}
-          >
-            {m.library_window_first()}
-          </Button>
-          {state?.read === 'ready' && state.page?.next && (
-            <Button
-              className="ui-control-sm shrink"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!authorized || busy}
-              onClick={(event) => beginWindowAction(onMore, event.currentTarget)}
-            >
-              {m.bulk_operation_more()}
-            </Button>
-          )}
-        </nav>
-      ) : null}
-      {readable && state?.readRetry ? (
-        <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
-          {operation && state.page ? <p>{m.rwshelfoperation_read_retry()}</p> : null}
-          <Button
-            className="ui-control-sm shrink"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy || reading}
-            onClick={(event) => beginWindowAction(onRetryRead, event.currentTarget)}
-          >
-            {m.library_window_retry()}
-          </Button>
-        </div>
-      ) : null}
-      {readable && state?.failure && <p role="status">{readMessage(state.failure)}</p>}
       <section
         aria-busy={reading}
-        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full space-y-3 [overflow-wrap:anywhere]"
         aria-labelledby={windowHeadingId}
       >
         <h2
@@ -361,6 +308,68 @@ export function BulkOperationUndoView({
         >
           {m.bulk_operation_results()}
         </h2>
+        {readable ? (
+          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
+            <Button
+              className="ui-control-sm shrink"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!authorized || state?.read === 'loading' || busy}
+              onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
+            >
+              {m.managed_refresh()}
+            </Button>
+            <Button
+              className="ui-control-sm shrink"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!authorized || state?.read === 'loading' || busy || !state?.previous}
+              onClick={(event) => beginWindowAction(onPrevious, event.currentTarget)}
+            >
+              {m.library_window_previous()}
+            </Button>
+            <Button
+              className="ui-control-sm shrink"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!authorized || state?.read === 'loading' || busy}
+              onClick={(event) => beginWindowAction(onFirst, event.currentTarget)}
+            >
+              {m.library_window_first()}
+            </Button>
+            {state?.read === 'ready' && state.page?.next && (
+              <Button
+                className="ui-control-sm shrink"
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!authorized || busy}
+                onClick={(event) => beginWindowAction(onMore, event.currentTarget)}
+              >
+                {m.bulk_operation_more()}
+              </Button>
+            )}
+          </nav>
+        ) : null}
+        {readable && state?.readRetry ? (
+          <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
+            {operation && state.page ? <p>{m.rwshelfoperation_read_retry()}</p> : null}
+            <Button
+              className="ui-control-sm shrink"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy || reading}
+              onClick={(event) => beginWindowAction(onRetryRead, event.currentTarget)}
+            >
+              {m.library_window_retry()}
+            </Button>
+          </div>
+        ) : null}
+        {readable && state?.failure && <p role="status">{readMessage(state.failure)}</p>}
         {operation && (
           <>
             {operation.action !== 'remove_from_library' ? (
@@ -436,7 +445,7 @@ export function BulkOperationUndoView({
                               {m.editor_undo()}
                             </Button>
                           ) : expired && outcome.state === 'applied' ? (
-                            <p className="text-muted-foreground">{m.library_bulk_undo_expired()}</p>
+                            <p className="font-medium">{m.library_bulk_undo_expired()}</p>
                           ) : (
                             <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
                           )}

@@ -28,7 +28,14 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
         <dt className="sr-only">{m.library_bulk_recovery_action()}</dt>
         <dd className="text-lg font-semibold">{actionLabel(action)}</dd>
         <dt className="sr-only">{m.library_bulk_recovery_phase()}</dt>
-        <dd role="status" className="text-muted-foreground">
+        <dd
+          role="status"
+          className={
+            operation.phase === 'completed_with_errors' || operation.phase === 'expired'
+              ? 'font-semibold text-destructive'
+              : 'font-medium'
+          }
+        >
           {phaseLabel(operation.phase)}
         </dd>
       </dl>
