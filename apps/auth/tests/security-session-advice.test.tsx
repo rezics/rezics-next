@@ -36,7 +36,7 @@ test('session actions describe exact native advice without an authority read or 
     const hint = document.getElementById(`session-advice-${row.id}`)!;
     expect(hint.textContent).toBe(expected[i]);
     const action = hint.parentElement!.querySelector('button')!;
-    expect(action.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(action.getAttribute('aria-describedby')?.split(' ')).toContain(hint.id);
     expect(action.disabled).toBe(i < 2);
   }
   expect(reads).toBe(0);

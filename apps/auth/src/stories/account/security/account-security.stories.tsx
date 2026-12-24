@@ -89,6 +89,17 @@ export const Empty = {
     </AuthStory>
   ),
 };
+const partialSessions = otherSessionsInitial.page.sessions.rows.map((row) =>
+  row.current
+    ? row
+    : {
+        ...row,
+        client_id: 'reading-companion',
+        client_display_name:
+          'Reading companion for the East Harbour community library and neighbourhood reading groups',
+        user_agent: 'Mozilla/5.0 (Android 15) Firefox/134.0',
+      },
+);
 export const IncompleteCheckup = {
   render: () => (
     <AuthStory>
@@ -96,9 +107,10 @@ export const IncompleteCheckup = {
         identitySource={identitySource}
         initial={{
           ...otherSessionsInitial,
+          sessions: partialSessions,
           page: {
             ...otherSessionsInitial.page,
-            sessions: { ...otherSessionsInitial.page.sessions, truncated: true },
+            sessions: { ...otherSessionsInitial.page.sessions, rows: partialSessions, truncated: true },
             passkeys: { kind: 'unavailable' },
           },
           passkeys: { kind: 'failure', message: m.auth_security_passkeys_failed() },
@@ -186,6 +198,7 @@ function recoveryStory(unavailable: boolean) {
             kind: 'ready',
             sessions: initial.kind === 'ready' ? initial.sessions : [],
             passkeys: [],
+            page: { ...initial.page!, passkeys: { kind: 'ready', rows: [], limit: 32, truncated: false } },
             presence: 'absent',
           },
   };
@@ -233,13 +246,35 @@ export const IdentityUnavailable = {
   },
 };
 
+const partialKeys = Array.from({ length: 32 }, (_, index) => ({
+  id: `saved-key-${index}`,
+  name:
+    index === 0
+      ? ''
+      : index === 1
+        ? 'Work laptop — East Harbour community library and neighbourhood reading groups'
+        : ['Home laptop', 'Phone', 'Tablet'][index % 3]!,
+  created_at: new Date(Date.UTC(2026, 9, 28 - index * 14, 9)).toISOString(),
+  last_used_at: index % 2 ? '2026-10-29T08:00:00Z' : null,
+  remove: 'allowed' as const,
+}));
+
 function targetState(phase: 'review' | 'busy' | 'unknown' | 'present' | 'truncated') {
   const source: SecuritySource = {
     act: () => (phase === 'busy' ? new Promise(() => {}) : Promise.resolve({ kind: 'unknown' })),
     read: async () => ({
       kind: 'ready',
       sessions: initial.kind === 'ready' ? initial.sessions : [],
-      passkeys: initial.kind === 'ready' && initial.passkeys.kind === 'ready' ? initial.passkeys.passkeys : [],
+      passkeys:
+        phase === 'truncated' ? partialKeys : initial.passkeys.kind === 'ready' ? initial.passkeys.passkeys : [],
+      ...(phase === 'truncated'
+        ? {
+            page: {
+              ...initial.page!,
+              passkeys: { kind: 'ready' as const, rows: partialKeys, limit: 32, truncated: true },
+            },
+          }
+        : {}),
       presence: phase === 'truncated' ? 'unknown' : 'present',
     }),
   };

@@ -49,6 +49,7 @@ import type { AuthenticatorTarget, AuthenticatorTransport } from './security-aut
 import {
   SecurityActionReview,
   SecurityTargetReview,
+  sessionIdentity,
   SecurityTargetRecovery,
   securityTargetRow,
   targetAdvice,
@@ -73,7 +74,6 @@ import {
   formatSecurityDate,
   loadSecurity,
   reviewPasskeyRegistration,
-  securityDevice,
   type PasskeysLoad,
   type SecurityPasskey,
   type SecuritySession,
@@ -224,6 +224,7 @@ function SecurityPageView({
   const [passkeys, setPasskeys] = useState<SecurityPasskey[]>([]);
   const [passkeyName, setPasskeyName] = useState('');
   const [passkeyRenameDrafts, setPasskeyRenameDrafts] = useState<ReadonlySet<string>>(() => new Set());
+  const passkeyStatus = useRef<HTMLDivElement>(null);
   const [passkeyNotice, setPasskeyNotice] = useState('');
   const [passkeyError, setPasskeyError] = useState('');
   const [renameUnknown, setRenameUnknown] = useState(false);
@@ -481,8 +482,12 @@ function SecurityPageView({
   }, [loadState, signedOutNotice]);
 
   useLayoutEffect(() => {
-    if (targetReturn) targetReturnStatus.current?.focus();
+    if (targetReturn && activeOperation.current?.kind !== 'recovery') targetReturnStatus.current?.focus();
   }, [targetReturn]);
+
+  useLayoutEffect(() => {
+    if (passkeyError || passkeyNotice) passkeyStatus.current?.focus();
+  }, [passkeyError, passkeyNotice]);
 
   useLayoutEffect(() => {
     if (!blocker || !departure) return;
@@ -736,7 +741,8 @@ function SecurityPageView({
     if (result.presence === 'absent') {
       returnTargetFocus.current = target.kind;
       updateOperation(null);
-      setSessionNotice(target.kind === 'session' ? m.auth_security_session_absent() : m.auth_security_passkey_absent());
+      if (target.kind === 'session') setSessionNotice(m.auth_security_session_absent());
+      else setPasskeyNotice(m.auth_security_passkey_absent());
     } else {
       updateOperation({
         kind: 'recovery',
@@ -782,13 +788,16 @@ function SecurityPageView({
     }
     returnTargetFocus.current = target.kind;
     updateOperation(null);
-    if (target.kind === 'passkey')
+    if (target.kind === 'passkey') {
+      if (result.kind === 'last-credential') {
+        setPasskeys((rows) => rows.map((row) => (row.id === target.id ? { ...row, remove: 'last-credential' } : row)));
+      }
       setPasskeyError(
         result.kind === 'last-credential'
           ? m.auth_security_passkey_last_credential()
           : m.auth_security_passkey_remove_failed(),
       );
-    else setSessionError(m.auth_security_sessions_failed());
+    } else setSessionError(m.auth_security_sessions_failed());
   }
 
   function reviewTarget(target: SecurityTarget, retry = false) {
@@ -1502,13 +1511,6 @@ function SecurityPageView({
           statusRef={enrollmentHistoryStatus}
           dismiss={dismissEnrollmentHistory}
         />
-        {targetReturn ? (
-          <SecurityTargetReturnView
-            outcome={targetReturn}
-            statusRef={targetReturnStatus}
-            dismiss={dismissTargetReturn}
-          />
-        ) : null}
         <div
           className="auth-security-page"
           aria-busy={
@@ -1528,33 +1530,40 @@ function SecurityPageView({
             priorUnknown={firstUnknownConsent.current}
             reference={consentHistoryRef}
           />
+          {loadState === 'ready' && targetReview && securityTargetRow(targetReview.target, sessions, passkeys) ? (
+            <SecurityTargetReview
+              selected={securityTargetRow(targetReview.target, sessions, passkeys)!}
+              locale={locale}
+              retry={targetReview.retry}
+              confirm={() => void confirmTarget(targetReview)}
+              cancel={() => cancelTargetReview(targetReview)}
+            />
+          ) : null}
+          {operation?.kind === 'target' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
+          {loadState === 'ready' && recovery ? (
+            <SecurityTargetRecovery
+              target={recovery.target}
+              phase={recovery.phase}
+              reading={reading}
+              selected={securityTargetRow(recovery.target, sessions, passkeys)}
+              locale={locale}
+              retryAllowed={canAct(targetAdvice(securityTargetRow(recovery.target, sessions, passkeys)))}
+              statusRef={recoveryStatus}
+              check={() => void recoverTarget()}
+              review={() => reviewTarget(recovery.target, true)}
+            />
+          ) : null}
+          {targetReturn ? (
+            <SecurityTargetReturnView
+              outcome={targetReturn}
+              statusRef={targetReturnStatus}
+              dismiss={dismissTargetReturn}
+            />
+          ) : null}
           {loadState === 'loading' ? (
             <p role="status">{m.auth_inventory_loading()}</p>
           ) : (
             <>
-              {targetReview && securityTargetRow(targetReview.target, sessions, passkeys) ? (
-                <SecurityTargetReview
-                  selected={securityTargetRow(targetReview.target, sessions, passkeys)!}
-                  locale={locale}
-                  retry={targetReview.retry}
-                  confirm={() => void confirmTarget(targetReview)}
-                  cancel={() => cancelTargetReview(targetReview)}
-                />
-              ) : null}
-              {operation?.kind === 'target' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
-              {recovery ? (
-                <SecurityTargetRecovery
-                  target={recovery.target}
-                  phase={recovery.phase}
-                  reading={reading}
-                  selected={securityTargetRow(recovery.target, sessions, passkeys)}
-                  locale={locale}
-                  retryAllowed={canAct(targetAdvice(securityTargetRow(recovery.target, sessions, passkeys)))}
-                  statusRef={recoveryStatus}
-                  check={() => void recoverTarget()}
-                  review={() => reviewTarget(recovery.target, true)}
-                />
-              ) : null}
               <PasskeyEnrollmentView
                 state={enrollment}
                 reading={registrationRecovery?.reading ?? false}
@@ -1568,7 +1577,7 @@ function SecurityPageView({
                 check={() => void reviewRegistration()}
                 finish={finishRegistrationReview}
               />
-              {passkeyError ? <ErrorAlert>{passkeyError}</ErrorAlert> : null}
+              {passkeyError && passkeysLoad.kind === 'hidden' ? <ErrorAlert>{passkeyError}</ErrorAlert> : null}
               <div className="auth-security-layout">
                 {page ? (
                   <SecurityCheckup
@@ -1667,10 +1676,17 @@ function SecurityPageView({
                       ) : (
                         <>
                           <p className="auth-security-hint">{m.auth_security_passkeys_description()}</p>
-                          {passkeyNotice ? (
-                            <div className="auth-login-alert" role="status">
+                          {passkeyError ? (
+                            <div tabIndex={-1} ref={passkeyStatus}>
+                              <ErrorAlert>{passkeyError}</ErrorAlert>
+                            </div>
+                          ) : passkeyNotice ? (
+                            <div className="auth-login-alert" role="status" tabIndex={-1} ref={passkeyStatus}>
                               {passkeyNotice}
                             </div>
+                          ) : null}
+                          {page?.passkeys.kind === 'ready' && page.passkeys.truncated ? (
+                            <p>{m.auth_security_inventory_truncated()}</p>
                           ) : null}
                           {passkeys.length ? (
                             <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_passkeys_heading()}>
@@ -1679,7 +1695,9 @@ function SecurityPageView({
                                   <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
                                     <ItemContent className="min-w-0 w-full sm:w-auto">
                                       <ItemTitle className="line-clamp-none wrap-anywhere">
-                                        <h3>{passkey.name.trim() || m.auth_security_passkey_unnamed()}</h3>
+                                        <h3 className="text-base font-semibold">
+                                          <bdi>{passkey.name.trim() || m.auth_security_passkey_unnamed()}</bdi>
+                                        </h3>
                                       </ItemTitle>
                                       <ItemDescription className="line-clamp-none wrap-anywhere">
                                         {historicalTarget('passkey', passkey.id) ? (
@@ -1702,7 +1720,7 @@ function SecurityPageView({
                                         )}
                                       </ItemDescription>
                                     </ItemContent>
-                                    <ItemActions className="max-w-full flex-col items-start">
+                                    <ItemActions className="max-w-full flex-wrap items-start">
                                       <PasskeyRenameView
                                         accountId={accountId}
                                         passkey={passkey}
@@ -1729,7 +1747,10 @@ function SecurityPageView({
                                       >
                                         {m.auth_security_passkey_remove()}
                                       </Button>
-                                      <AdviceHint advice={passkey.remove} />
+                                      {passkey.remove === 'last-credential' &&
+                                      passkeyError === m.auth_security_passkey_last_credential() ? null : (
+                                        <AdviceHint advice={passkey.remove} />
+                                      )}
                                     </ItemActions>
                                   </article>
                                 </Item>
@@ -1738,9 +1759,6 @@ function SecurityPageView({
                           ) : (page?.passkeys.kind === 'ready' && !page.passkeys.truncated) ||
                             (registrationRecovery?.phase === 'reviewed' && !registrationRecovery.truncated) ? (
                             <p>{m.auth_security_passkeys_empty()}</p>
-                          ) : null}
-                          {page?.passkeys.kind === 'ready' && page.passkeys.truncated ? (
-                            <p>{m.auth_security_inventory_truncated()}</p>
                           ) : null}
                           {registrationRecovery ? null : !passkeysSupported() ? (
                             <p>{m.auth_security_passkeys_browser_unavailable()}</p>
@@ -1779,7 +1797,7 @@ function SecurityPageView({
 
                   <section id="devices" tabIndex={-1} aria-labelledby="security-sessions-heading">
                     <h2 id="security-sessions-heading" tabIndex={-1}>
-                      {m.auth_security_sessions_heading()}
+                      {m.auth_security_devices()}
                     </h2>
                     {sessionNotice ? (
                       <div className="auth-login-alert" role="status" tabIndex={-1} ref={sessionStatus}>
@@ -1893,27 +1911,14 @@ function SecurityPageView({
                     ) : null}
                     <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
                       {orderedSessions.map((session) => {
-                        const parsedDevice = securityDevice(session.user_agent);
-                        const device =
-                          session.device?.name ??
-                          (parsedDevice ? m.auth_security_device(parsedDevice) : m.auth_security_unknown_device());
-                        const clientName =
-                          session.client_display_name?.trim() ||
-                          (session.client_id === 'login'
-                            ? m.auth_security_rezics_account()
-                            : session.client_id === 'rezics-website'
-                              ? m.auth_security_rezics()
-                              : session.client_id);
-                        const rawClientId =
-                          !session.client_display_name?.trim() &&
-                          !['login', 'rezics-website'].includes(session.client_id);
+                        const { device, clientName, rawClientId } = sessionIdentity(session);
                         return (
                           <Item key={session.id} render={<li />}>
                             <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
                               <ItemContent className="min-w-0 w-full sm:w-auto">
-                                <ItemTitle className="line-clamp-none wrap-anywhere">
-                                  <h3>
-                                    <bdi>{device}</bdi>
+                                <ItemTitle className="line-clamp-none wrap-anywhere" id={`session-name-${session.id}`}>
+                                  <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                                    <bdi className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</bdi>
                                     {session.current ? (
                                       <Badge variant="secondary">{m.auth_security_this_device()}</Badge>
                                     ) : null}
@@ -1923,18 +1928,20 @@ function SecurityPageView({
                                   {historicalTarget('session', session.id) ? (
                                     <span className="block">{m.auth_security_target_historical()}</span>
                                   ) : null}
-                                  <span className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</span>
-                                  {' · '}
-                                  <span>
-                                    {m.auth_security_created_at()}{' '}
-                                    <time dateTime={session.created_at}>
-                                      {formatSecurityDate(session.created_at, locale)}
-                                    </time>
-                                    {' · '}
-                                    {m.auth_security_expires_at()}{' '}
-                                    <time dateTime={session.expires_at}>
-                                      {formatSecurityDate(session.expires_at, locale)}
-                                    </time>
+                                  <bdi className="block text-foreground">{device}</bdi>
+                                  <span className="flex flex-wrap gap-x-4">
+                                    <span>
+                                      {m.auth_security_created_at()}{' '}
+                                      <time dateTime={session.created_at}>
+                                        {formatSecurityDate(session.created_at, locale)}
+                                      </time>
+                                    </span>
+                                    <span className="block">
+                                      {m.auth_security_expires_at()}{' '}
+                                      <time dateTime={session.expires_at}>
+                                        {formatSecurityDate(session.expires_at, locale)}
+                                      </time>
+                                    </span>
                                   </span>
                                 </ItemDescription>
                                 {session.device && page ? (
@@ -1974,12 +1981,14 @@ function SecurityPageView({
                                   />
                                 ) : null}
                               </ItemContent>
-                              <ItemActions className="flex-col items-start">
+                              <ItemActions className="max-w-full flex-col items-start sm:max-w-56">
                                 <Button
                                   type="button"
                                   variant="outline"
                                   aria-describedby={
-                                    session.revoke === 'allowed' ? undefined : `session-advice-${session.id}`
+                                    session.revoke === 'allowed'
+                                      ? `session-name-${session.id}`
+                                      : `session-name-${session.id} session-advice-${session.id}`
                                   }
                                   onClick={() => void revoke(session)}
                                   disabled={operationBlocked || !canAct(session.revoke)}
