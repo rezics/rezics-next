@@ -46,7 +46,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: 'Data sharing with an app reduced or stopped',
   },
   de: {
-    heading: 'Letzte Sicherheitsaktivitäten',
+    heading: 'Aktuelle Ereignisse zur Kontosicherheit',
     unreviewed: 'Es gibt neue Sicherheitsaktivitäten, die du prüfen solltest.',
     reviewActivity: 'Aktivitäten prüfen',
     markReviewed: 'Als geprüft markieren',

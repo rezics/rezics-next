@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { type AccountIdentityResult, type AccountIdentitySource, loadAccountIdentity } from './account-identity';
 import { downloadAccountData, requestAccountData, type DataCategory, type DataSource } from './account-data';
 
-type Outcome = 'requested' | 'failed' | 'blocked' | 'expired' | 'limited';
+type Outcome = { filename: string } | 'failed' | 'blocked' | 'expired' | 'limited';
 type Part = { cursor: string; number: number; expires: number };
 type Ready = Extract<AccountIdentityResult, { kind: 'ready' }> & {
   pending: DataCategory | null;
@@ -155,14 +155,15 @@ export function useAccountData({
 
     const number = part?.number ?? 1;
     const suffix = category === 'connections' ? '-' + number : '';
+    const filename = `rezics-auth-${category}${suffix}.json`;
     try {
-      if (!download(result.json, `rezics-auth-${category}${suffix}.json`)) return finish('blocked');
+      if (!download(result.json, filename)) return finish('blocked');
     } catch {
       return finish('blocked');
     }
     // Only retain a short-lived position, never the file or a Blob URL.
     const next = result.next ? { cursor: result.next, number: number + 1, expires: started + 900_000 } : null;
-    finish('requested', category === 'connections' ? next : page.next);
+    finish({ filename }, category === 'connections' ? next : page.next);
   }
 
   return { page, interrupted, refresh, save };

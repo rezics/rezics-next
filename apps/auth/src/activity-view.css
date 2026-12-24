@@ -6,7 +6,7 @@
 .activity-workspace {
   display: grid;
   align-items: start;
-  gap: 1.5rem;
+  gap: 1rem;
 }
 
 .auth-activity {
@@ -22,4 +22,18 @@
     grid-template-columns: minmax(0, 1fr) 21rem;
     gap: 2rem;
   }
+}
+
+.activity-day[data-slot='item-group'] {
+  display: grid;
+  grid-template-columns: fit-content(40%) auto 1fr;
+  @media (width < 360px) {
+    grid-template-columns: fit-content(40%) 1fr;
+  }
+}
+
+.activity-day > [data-slot='item'] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
