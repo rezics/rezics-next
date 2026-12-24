@@ -281,7 +281,7 @@ export function LocalTab({ item }: { item?: Local }) {
               setError('');
               try {
                 if ((await path[0].requestPermission({ mode: 'read' })) !== 'granted')
-                  throw new Error('Read access declined. Try again or choose another link in Workspace files.');
+                  throw new Error('Read access declined. Select Allow read access to try again.');
                 setAccess('granted');
               } catch (e) {
                 setError(errorText(e));
